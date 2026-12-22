@@ -112,10 +112,10 @@ function clipToStorylineSegment(
     beatLabel: clip.name?.trim() || `镜头 ${code}`,
     state: isVideo ? "video" : "still",
     durationSec,
-    story: "",
-    subtitle: "",
-    nextFlow: "",
-    engine: "ai_video",
+    story: clip.story ?? "",
+    subtitle: clip.subtitle ?? "",
+    nextFlow: clip.nextFlow ?? "",
+    engine: clip.sourceHtmlPath ? "code" : "ai_video",
     assetRefs: [],
     ...(isVideo ? { videoPath: clip.path } : { stillPath: clip.path }),
     ...(clip.mimeType ? { mimeType: clip.mimeType } : {}),
@@ -215,6 +215,7 @@ export function fromTimelineManifest(
     width,
     height,
     segments,
+    ...(manifest.scriptNodeId ? { scriptNodeId: manifest.scriptNodeId } : {}),
     ...(audioClip ? { music: audioClipToMusicTrack(audioClip) } : {}),
   };
 }
@@ -244,10 +245,19 @@ function reconcileStorylineWithManifest(
     .sort((a, b) => a.start - b.start);
 
   const incomingBySyncKey = new Map<string, LoomTimelineManifestClip>();
+  const incomingVideoByParentId = new Map<string, LoomTimelineManifestClip>();
   for (const clip of visualClips) {
     const syncKey = manifestClipSyncKey(clip);
     if (syncKey && !incomingBySyncKey.has(syncKey)) {
       incomingBySyncKey.set(syncKey, clip);
+    }
+    if (clip.kind === "video") {
+      for (const parentId of clip.derivedFromNodeIds ?? []) {
+        const clean = parentId.trim();
+        if (clean && !incomingVideoByParentId.has(clean)) {
+          incomingVideoByParentId.set(clean, clip);
+        }
+      }
     }
   }
 
@@ -261,23 +271,46 @@ function reconcileStorylineWithManifest(
     existingIds.add(seg.id);
     const segSyncKey = manifestClipSyncKey(seg);
     if (segSyncKey) {
-      const incoming = incomingBySyncKey.get(segSyncKey);
+      let incoming = incomingBySyncKey.get(segSyncKey);
+      let upgradedFromStill = false;
+      if (!incoming && seg.state === "still") {
+        const derived = incomingVideoByParentId.get(segSyncKey);
+        const derivedKey = derived ? manifestClipSyncKey(derived) : null;
+        if (derived && derivedKey && !matchedSyncKeys.has(derivedKey)) {
+          incoming = derived;
+          upgradedFromStill = true;
+        }
+      }
       if (incoming) {
-        matchedSyncKeys.add(segSyncKey);
+        const incomingSyncKey = manifestClipSyncKey(incoming) ?? segSyncKey;
+        matchedSyncKeys.add(incomingSyncKey);
         const currentPath = seg.state === "video" ? seg.videoPath : seg.stillPath;
         const incomingIsVideo = incoming.kind === "video";
         const nextState = incomingIsVideo ? "video" : "still";
         const mediaChanged =
+          upgradedFromStill ||
           currentPath !== incoming.path ||
           seg.state !== nextState ||
           (incoming.sourceHtmlPath && seg.sourceHtmlPath !== incoming.sourceHtmlPath);
-        if (mediaChanged) {
+        const incomingStory = incoming.story?.trim() ?? "";
+        const incomingSubtitle = incoming.subtitle?.trim() ?? "";
+        const incomingNextFlow = incoming.nextFlow?.trim() ?? "";
+        const storySyncChanged =
+          (incomingStory && !seg.story.trim()) ||
+          (incomingSubtitle && !seg.subtitle.trim()) ||
+          (incomingNextFlow && !seg.nextFlow.trim());
+        if (mediaChanged || storySyncChanged) {
           changed = true;
           const nextVersionNum =
             seg.versions.reduce((max, v) => Math.max(max, v.version), seg.activeVersion || 0) + 1;
           const nextSeg: VideoStorylineSegment = {
             ...seg,
             state: nextState,
+            story: seg.story.trim() ? seg.story : incomingStory,
+            subtitle: seg.subtitle.trim() ? seg.subtitle : incomingSubtitle,
+            nextFlow: seg.nextFlow.trim() ? seg.nextFlow : incomingNextFlow,
+            ...(incoming.sourceNodeId ? { sourceNodeId: incoming.sourceNodeId } : {}),
+            ...(incoming.sourceMemberId ? { sourceMemberId: incoming.sourceMemberId } : {}),
             ...(incomingIsVideo
               ? { videoPath: incoming.path }
               : { stillPath: incoming.path, videoPath: undefined }),
@@ -289,23 +322,31 @@ function reconcileStorylineWithManifest(
                 ? { sourceDuration: undefined }
                 : {}),
             sourceIn: incomingIsVideo ? seg.sourceIn : 0,
-            activeVersion: nextVersionNum,
-            versions: [
-              ...seg.versions,
-              {
-                version: nextVersionNum,
-                state: nextState,
-                engine: incoming.sourceHtmlPath ? "code" : seg.engine,
-                note: incoming.sourceHtmlPath
-                  ? `v${nextVersionNum} · 网页动效同步`
-                  : incomingIsVideo
-                    ? `v${nextVersionNum} · 源视频同步`
-                    : `v${nextVersionNum} · 源图片同步`,
-                createdAt: nowIso,
-                ...(incomingIsVideo ? { videoPath: incoming.path } : { stillPath: incoming.path }),
-                ...(incoming.mimeType ? { mimeType: incoming.mimeType } : {}),
-              },
-            ],
+            ...(mediaChanged
+              ? {
+                  activeVersion: nextVersionNum,
+                  versions: [
+                    ...seg.versions,
+                    {
+                      version: nextVersionNum,
+                      state: nextState,
+                      engine: incoming.sourceHtmlPath ? "code" : seg.engine,
+                      note: upgradedFromStill
+                        ? `v${nextVersionNum} · 静帧升级成片`
+                        : incoming.sourceHtmlPath
+                          ? `v${nextVersionNum} · 网页动效同步`
+                          : incomingIsVideo
+                            ? `v${nextVersionNum} · 源视频同步`
+                            : `v${nextVersionNum} · 源图片同步`,
+                      createdAt: nowIso,
+                      ...(incomingIsVideo
+                        ? { videoPath: incoming.path }
+                        : { stillPath: incoming.path }),
+                      ...(incoming.mimeType ? { mimeType: incoming.mimeType } : {}),
+                    },
+                  ],
+                }
+              : {}),
           };
           existingPaths.add(incoming.path);
           return nextSeg;
@@ -346,7 +387,10 @@ function reconcileStorylineWithManifest(
     }
   }
 
-  if (newVisualClips.length === 0 && !changed) {
+  const nextScriptNodeId = manifest.scriptNodeId || saved.scriptNodeId;
+  const scriptNodeChanged = Boolean(nextScriptNodeId && nextScriptNodeId !== saved.scriptNodeId);
+
+  if (newVisualClips.length === 0 && !changed && !scriptNodeChanged) {
     return saved;
   }
 
@@ -355,6 +399,7 @@ function reconcileStorylineWithManifest(
   return {
     ...saved,
     segments: appended.length > 0 ? [...updatedSegments, ...appended] : updatedSegments,
+    ...(nextScriptNodeId ? { scriptNodeId: nextScriptNodeId } : {}),
     ...(nextMusic ? { music: nextMusic } : {}),
   };
 }
@@ -438,6 +483,7 @@ export function serializeStorylineDocument(
       height: project.height,
       clips: projected.clips,
       ...(projected.trackStates ? { trackStates: projected.trackStates } : {}),
+      ...(project.scriptNodeId ? { scriptNodeId: project.scriptNodeId } : {}),
       storyline: project,
     };
     return `${JSON.stringify(envelope, null, 2)}\n`;

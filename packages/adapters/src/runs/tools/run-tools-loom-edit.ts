@@ -322,14 +322,27 @@ function buildQueuedCanvasSpatialOp(args: Record<string, unknown>): LoomCanvasRe
     }
 
     case "group": {
-      const memberIds = stringList(args.card_ids);
+      const rawRows = Array.isArray(args.rows)
+        ? args.rows
+            .filter((row): row is unknown[] => Array.isArray(row))
+            .map((row) =>
+              row.filter((id): id is string => typeof id === "string" && id.trim().length > 0),
+            )
+            .filter((row) => row.length > 0)
+        : undefined;
+      const memberIds =
+        stringList(args.card_ids) ?? (rawRows ? [...new Set(rawRows.flat())] : undefined);
       if (!memberIds || memberIds.length === 0) {
-        throw new Error("card_ids is required for action='group'.");
+        throw new Error("card_ids or rows is required for action='group'.");
       }
+      const groupLayout =
+        args.group_layout === "table" || (rawRows && rawRows.length > 0) ? "table" : undefined;
       return {
         type: "group",
         ...(optString(args.group_id) ? { id: optString(args.group_id) } : {}),
         ...(optString(args.name) ? { name: optString(args.name) } : {}),
+        ...(groupLayout ? { layoutMode: groupLayout } : {}),
+        ...(rawRows ? { rows: rawRows } : {}),
         memberIds,
       };
     }
@@ -917,9 +930,23 @@ async function handleUpsertCardAction(
 ) {
   const filePath = optString(call.args.file_path);
   const content = typeof call.args.content === "string" ? call.args.content : undefined;
+  const rawBriefData = call.args.brief_data;
+  let briefData: LoomCanvasRecord | undefined;
+  if (rawBriefData && typeof rawBriefData === "object" && !Array.isArray(rawBriefData)) {
+    briefData = rawBriefData as LoomCanvasRecord;
+  } else if (typeof rawBriefData === "string" && rawBriefData.trim()) {
+    try {
+      const parsed: unknown = JSON.parse(rawBriefData);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        briefData = parsed as LoomCanvasRecord;
+      }
+    } catch {
+      // Ignore malformed JSON string; let downstream fallback/validation handle it.
+    }
+  }
   const rawTitle = typeof call.args.title === "string" ? call.args.title.trim() : "";
   const { canvasStore } = getLoomServices(ctx.deps.dataDir!);
-  if (!rawTitle && !filePath && !content) {
+  if (!rawTitle && !filePath && !content && !briefData) {
     if (pre && !pre.existedBefore) {
       await applyCanvasOpOnProject(canvasStore, scoped.key, pre.projectId, {
         type: "delete",
@@ -931,9 +958,11 @@ async function handleUpsertCardAction(
   const kind =
     typeof call.args.kind === "string" && call.args.kind.trim()
       ? call.args.kind.trim()
-      : filePath
-        ? inferArtifactKind(filePath, content)
-        : (pre?.kind ?? "note");
+      : briefData
+        ? "brief"
+        : filePath
+          ? inferArtifactKind(filePath, content)
+          : (pre?.kind ?? "note");
   const locale = await resolveRunLocale(ctx);
   const title = resolveSmartCardTitle({
     explicitTitle: rawTitle || undefined,
@@ -985,6 +1014,7 @@ async function handleUpsertCardAction(
       title,
       kind,
       content,
+      ...(briefData ? { briefData } : {}),
       filePath,
       status,
       statusText,

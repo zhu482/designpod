@@ -442,4 +442,102 @@ describe("storyline-bridge", () => {
       fadeOut: 0.8,
     });
   });
+
+  it("upgrades a still segment in place when a derived video card arrives via derivedFromNodeIds and preserves scriptNodeId", () => {
+    const saved = {
+      version: 2 as const,
+      id: "lineage-1",
+      title: "发布片",
+      aspectRatio: "16:9" as const,
+      width: 1280,
+      height: 720,
+      fps: 30 as const,
+      visualStyle: "",
+      beatSnapEnabled: true,
+      scriptNodeId: "script-node-1",
+      assets: [],
+      segments: [
+        {
+          id: "seg-03",
+          code: "01",
+          beatLabel: "声场粒子",
+          state: "still" as const,
+          durationSec: 3.0,
+          story: "140 颗噪点粒子向中心收敛",
+          subtitle: "杂音退场，细节浮现",
+          nextFlow: "叠化切换品牌定版",
+          engine: "ai_video" as const,
+          stillPath: "outputs/demo-aura/shot-03-still.png",
+          sourceNodeId: "img-shot-03",
+          assetRefs: [],
+          sourceIn: 0,
+          playbackRate: 1,
+          volume: 1,
+          muted: false,
+          activeVersion: 1,
+          versions: [
+            {
+              version: 1,
+              state: "still" as const,
+              engine: "ai_video" as const,
+              note: "v1 · 分镜静帧",
+              createdAt: "2026-12-21T00:00:00.000Z",
+              stillPath: "outputs/demo-aura/shot-03-still.png",
+            },
+          ],
+        },
+      ],
+    };
+
+    const manifestJson = JSON.stringify({
+      kind: "loom-timeline-manifest",
+      version: 1,
+      nodeId: "clip-1",
+      title: "发布片",
+      width: 1280,
+      height: 720,
+      scriptNodeId: "script-node-1",
+      clips: [
+        {
+          id: "clip-video-03",
+          kind: "video",
+          name: "03 声场粒子成片",
+          path: "outputs/demo-aura/shot-03.mp4",
+          mimeType: "video/mp4",
+          sourceNodeId: "vid-shot-03",
+          derivedFromNodeIds: ["img-shot-03"],
+          start: 0,
+          sourceIn: 0,
+          duration: 3.0,
+        },
+      ],
+      storyline: saved,
+    });
+
+    const parsed = parseStorylineDocument(manifestJson, { id: "lineage-1", title: "Fallback" });
+    expect(parsed?.project.scriptNodeId).toBe("script-node-1");
+    expect(parsed?.project.segments).toHaveLength(1);
+    expect(parsed?.project.segments[0]).toMatchObject({
+      id: "seg-03",
+      state: "video",
+      sourceNodeId: "vid-shot-03",
+      videoPath: "outputs/demo-aura/shot-03.mp4",
+      story: "140 颗噪点粒子向中心收敛",
+      subtitle: "杂音退场，细节浮现",
+      nextFlow: "叠化切换品牌定版",
+      activeVersion: 2,
+    });
+    expect(parsed?.project.segments[0]?.versions).toHaveLength(2);
+    expect(parsed?.project.segments[0]?.versions[1]?.note).toContain("静帧升级成片");
+
+    const serialized = JSON.parse(
+      serializeStorylineDocument(parsed!.project, {
+        filePath: ".loom/video-edits/timeline-clip-1.timeline.json",
+        sourceKind: "timeline_manifest",
+        sourceNodeId: "clip-1",
+      }),
+    ) as { scriptNodeId?: string; storyline?: { scriptNodeId?: string } };
+    expect(serialized.scriptNodeId).toBe("script-node-1");
+    expect(serialized.storyline?.scriptNodeId).toBe("script-node-1");
+  });
 });

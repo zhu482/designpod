@@ -338,6 +338,9 @@ describe("loom-workflow-bridge", () => {
     };
 
     const detail = loomWorkflowToCanvasDetail(workflow, null);
+    expect(detail.revision).toBe(1);
+    expect(detail.revision).not.toBe(workflow.updatedAt);
+
     const back = canvasGraphToLoomWorkflowInput("Lossless Flags", detail.graph);
     const trig = back.nodes?.find((n) => n.id === "n-trig");
     const media = back.nodes?.find((n) => n.id === "n-media");

@@ -1,5 +1,5 @@
 import type { ClipEditorExportFormat, ClipEditorVisual } from "@designpod/canvas-contracts";
-import { clipCompositionDuration } from "@designpod/canvas-contracts";
+import { clipCompositionDuration, parseShotScriptMarkdown } from "@designpod/canvas-contracts";
 import { cr } from "../locales/canvas-remainder";
 export type CanvasClipMediaKind = "image" | "video" | "audio";
 
@@ -10,12 +10,24 @@ export type CanvasTimelineClip = {
   path: string;
   mimeType: string;
   sourceNodeId?: string;
-  /** Individual member id when synced from an image group. */
+  /** Originating member node id when synced from a multi-item canvas group. */
   sourceMemberId?: string;
+  /** Row index when synced from an Ordered Table Group (`layoutMode === "table"`). */
+  sourceRowIndex?: number;
+  /** Row id when synced from an Ordered Table Group. */
+  sourceRowId?: string;
   /** Originating HTML workspace path when baked from a webpage / motion card. */
   sourceHtmlPath?: string;
   /** Signature of the last baked HTML source (path + updatedAt) for live re-bake detection. */
   bakedSourceSignature?: string;
+  /** 1-hop upstream node IDs when this clip was derived from another card (e.g. still -> video). */
+  derivedFromNodeIds?: string[];
+  /** Per-shot narrative prose synced with the linked script card & storyline detail editor. */
+  story?: string;
+  /** Optional voiceover / subtitle line synced with storyline detail editor. */
+  subtitle?: string;
+  /** Optional transition note describing flow into the next shot. */
+  nextFlow?: string;
   /** Position on the composition timeline, in seconds. */
   start: number;
   /** In-point inside the source media, in seconds. Images always use zero. */
@@ -54,6 +66,10 @@ export type CanvasClipTimeline = {
     muted?: boolean;
     solo?: boolean;
   }[];
+  /** Linked canvas script text card ID acting as bidirectional narrative source of truth. */
+  scriptNodeId?: string;
+  /** Signature of the last synced script text so canvas & detail edits never loop. */
+  scriptSignature?: string;
 };
 
 export const CLIP_MIN_DURATION = 0.25;
@@ -390,6 +406,18 @@ export interface TimelineLinkedMediaInput {
   mimeType: string;
   sourceNodeId: string;
   sourceMemberId?: string;
+  sourceRowIndex?: number;
+  sourceRowId?: string;
+  derivedFromNodeIds?: readonly string[];
+  story?: string;
+  subtitle?: string;
+  nextFlow?: string;
+}
+
+export interface TimelineLinkedScriptInput {
+  sourceNodeId: string;
+  content: string;
+  signature: string;
 }
 
 export function timelineSourceSyncKey(item: {
@@ -401,18 +429,31 @@ export function timelineSourceSyncKey(item: {
 }
 
 /**
- * Reconciles a canvas timeline card against its currently wired upstream media attachments:
+ * Reconciles a canvas timeline card against its currently wired upstream media & script attachments:
  * - Preserves clips when their source card updates its output path (hot-swapping in place so
  *   position, duration, split slices, volume, and playbackRate survive v1 -> v2 updates).
+ * - Upgrades still image clips in place when a derived video card (`still -> video`) is wired,
+ *   preserving shot story, subtitle, transition, and timeline position with zero duplicates.
+ * - Syncs per-shot stories from a linked Script Text Card into visual clips.
  * - Keeps baked HTML clips intact while their originating HTML sourceNodeId remains wired.
  * - Removes clips only when their originating sourceNodeId/sourceMemberId is disconnected.
  * - Appends newly wired attachments that are not yet represented on the timeline.
  */
+export interface TimelineLinkedHtmlMeta {
+  sourceRowIndex?: number;
+  sourceRowId?: string;
+  story?: string;
+  subtitle?: string;
+  nextFlow?: string;
+}
+
 export function syncTimelineWithLinkedAttachments(
   timeline: CanvasClipTimeline,
   mediaInputs: readonly TimelineLinkedMediaInput[],
   options?: {
     connectedHtmlSourceIds?: ReadonlySet<string>;
+    connectedHtmlMetaByKey?: ReadonlyMap<string, TimelineLinkedHtmlMeta>;
+    scriptInput?: TimelineLinkedScriptInput | null;
     createId?: () => string;
   },
 ): { timeline: CanvasClipTimeline; changed: boolean } {
@@ -421,11 +462,46 @@ export function syncTimelineWithLinkedAttachments(
     (() => `clip-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
   const htmlIds = options?.connectedHtmlSourceIds ?? new Set<string>();
 
-  const bySyncKey = new Map<string, TimelineLinkedMediaInput>();
+  // If a derived video card is wired alongside its upstream still image, let the derived video
+  // take over the shot slot so users never see duplicate still + video clips for the same beat.
+  const supersededStillIds = new Set<string>();
   for (const input of mediaInputs) {
+    if (input.kind !== "video") continue;
+    for (const parentId of input.derivedFromNodeIds ?? []) {
+      const clean = parentId.trim();
+      if (clean) supersededStillIds.add(clean);
+    }
+  }
+
+  // Inside an Ordered Table Group row planned for a start+end (`firstlast`) video transition
+  // (`[Story, StartFrame, EndFrame]`), collapse multiple stills in the same row to the first
+  // (start) frame as the timeline preview slot until the derived video takes over.
+  const seenStillRowIds = new Set<string>();
+  const effectiveInputs = mediaInputs.filter((input) => {
+    if (input.kind !== "image") return true;
+    const syncKey = timelineSourceSyncKey(input);
+    if (syncKey && supersededStillIds.has(syncKey)) return false;
+    if (input.sourceRowId) {
+      if (seenStillRowIds.has(input.sourceRowId)) return false;
+      seenStillRowIds.add(input.sourceRowId);
+    }
+    return true;
+  });
+
+  const bySyncKey = new Map<string, TimelineLinkedMediaInput>();
+  const videoByParentId = new Map<string, TimelineLinkedMediaInput>();
+  for (const input of effectiveInputs) {
     const syncKey = timelineSourceSyncKey(input);
     if (syncKey && !bySyncKey.has(syncKey)) {
       bySyncKey.set(syncKey, input);
+    }
+    if (input.kind === "video") {
+      for (const parentId of input.derivedFromNodeIds ?? []) {
+        const clean = parentId.trim();
+        if (clean && !videoByParentId.has(clean)) {
+          videoByParentId.set(clean, input);
+        }
+      }
     }
   }
 
@@ -443,25 +519,77 @@ export function syncTimelineWithLinkedAttachments(
     // HTML-baked clips are managed by the bake pipeline while their source page stays connected.
     if (clip.sourceHtmlPath) {
       if (htmlIds.has(clipKey) || (clip.sourceNodeId && htmlIds.has(clip.sourceNodeId))) {
-        keptClips.push(clip);
+        const htmlMeta =
+          options?.connectedHtmlMetaByKey?.get(clipKey) ??
+          (clip.sourceNodeId ? options?.connectedHtmlMetaByKey?.get(clip.sourceNodeId) : undefined);
+        if (
+          htmlMeta &&
+          (clip.sourceRowIndex !== htmlMeta.sourceRowIndex ||
+            clip.sourceRowId !== htmlMeta.sourceRowId ||
+            (htmlMeta.story !== undefined && (clip.story ?? "") !== htmlMeta.story) ||
+            (htmlMeta.subtitle !== undefined && (clip.subtitle ?? "") !== htmlMeta.subtitle) ||
+            (htmlMeta.nextFlow !== undefined && (clip.nextFlow ?? "") !== htmlMeta.nextFlow))
+        ) {
+          changed = true;
+          keptClips.push({
+            ...clip,
+            ...(htmlMeta.sourceRowIndex !== undefined
+              ? { sourceRowIndex: htmlMeta.sourceRowIndex }
+              : { sourceRowIndex: undefined }),
+            ...(htmlMeta.sourceRowId
+              ? { sourceRowId: htmlMeta.sourceRowId }
+              : { sourceRowId: undefined }),
+            ...(htmlMeta.story !== undefined ? { story: htmlMeta.story } : {}),
+            ...(htmlMeta.subtitle !== undefined ? { subtitle: htmlMeta.subtitle } : {}),
+            ...(htmlMeta.nextFlow !== undefined ? { nextFlow: htmlMeta.nextFlow } : {}),
+          });
+        } else {
+          keptClips.push(clip);
+        }
       } else {
         changed = true;
       }
       continue;
     }
 
-    const incoming = bySyncKey.get(clipKey);
+    let incoming = bySyncKey.get(clipKey);
+    let upgradedFromStill = false;
+    if (!incoming && clip.kind === "image") {
+      const derivedVideo = videoByParentId.get(clipKey);
+      const derivedKey = derivedVideo ? timelineSourceSyncKey(derivedVideo) : null;
+      if (derivedVideo && derivedKey && !matchedKeys.has(derivedKey)) {
+        incoming = derivedVideo;
+        upgradedFromStill = true;
+      }
+    }
+
     if (!incoming) {
       changed = true;
       continue;
     }
 
-    matchedKeys.add(clipKey);
+    const incomingKey = timelineSourceSyncKey(incoming) ?? clipKey;
+    matchedKeys.add(incomingKey);
     const pathChanged = clip.path !== incoming.path;
     const kindChanged = clip.kind !== incoming.kind;
+    const nextDerivedIds = incoming.derivedFromNodeIds?.length
+      ? [...incoming.derivedFromNodeIds]
+      : undefined;
+    const derivedChanged =
+      (clip.derivedFromNodeIds?.join(",") ?? "") !== (nextDerivedIds?.join(",") ?? "");
+    const rowMetaChanged =
+      clip.sourceRowIndex !== incoming.sourceRowIndex || clip.sourceRowId !== incoming.sourceRowId;
+    const rowStoryChanged =
+      (incoming.story !== undefined && (clip.story ?? "") !== incoming.story) ||
+      (incoming.subtitle !== undefined && (clip.subtitle ?? "") !== incoming.subtitle) ||
+      (incoming.nextFlow !== undefined && (clip.nextFlow ?? "") !== incoming.nextFlow);
     const metaChanged =
+      upgradedFromStill ||
       pathChanged ||
       kindChanged ||
+      derivedChanged ||
+      rowMetaChanged ||
+      rowStoryChanged ||
       clip.mimeType !== incoming.mimeType ||
       clip.name !== incoming.name ||
       clip.sourceNodeId !== incoming.sourceNodeId ||
@@ -481,6 +609,18 @@ export function syncTimelineWithLinkedAttachments(
       mimeType: incoming.mimeType,
       sourceNodeId: incoming.sourceNodeId,
       ...(incoming.sourceMemberId ? { sourceMemberId: incoming.sourceMemberId } : {}),
+      ...(incoming.sourceRowIndex !== undefined
+        ? { sourceRowIndex: incoming.sourceRowIndex }
+        : { sourceRowIndex: undefined }),
+      ...(incoming.sourceRowId
+        ? { sourceRowId: incoming.sourceRowId }
+        : { sourceRowId: undefined }),
+      ...(nextDerivedIds
+        ? { derivedFromNodeIds: nextDerivedIds }
+        : { derivedFromNodeIds: undefined }),
+      ...(incoming.story !== undefined ? { story: incoming.story } : {}),
+      ...(incoming.subtitle !== undefined ? { subtitle: incoming.subtitle } : {}),
+      ...(incoming.nextFlow !== undefined ? { nextFlow: incoming.nextFlow } : {}),
       // Reset sourceDuration on path/kind change so metadata duration re-probes cleanly.
       ...(pathChanged || kindChanged ? { sourceDuration: undefined } : {}),
       // Switching to an image always uses sourceIn = 0.
@@ -491,7 +631,7 @@ export function syncTimelineWithLinkedAttachments(
 
   let next: CanvasClipTimeline = changed ? { ...timeline, clips: keptClips } : timeline;
 
-  for (const input of mediaInputs) {
+  for (const input of effectiveInputs) {
     const syncKey = timelineSourceSyncKey(input);
     if (!syncKey || matchedKeys.has(syncKey)) continue;
     matchedKeys.add(syncKey);
@@ -503,9 +643,116 @@ export function syncTimelineWithLinkedAttachments(
       mimeType: input.mimeType,
       sourceNodeId: input.sourceNodeId,
       ...(input.sourceMemberId ? { sourceMemberId: input.sourceMemberId } : {}),
+      ...(input.sourceRowIndex !== undefined ? { sourceRowIndex: input.sourceRowIndex } : {}),
+      ...(input.sourceRowId ? { sourceRowId: input.sourceRowId } : {}),
+      ...(input.derivedFromNodeIds?.length
+        ? { derivedFromNodeIds: [...input.derivedFromNodeIds] }
+        : {}),
+      ...(input.story !== undefined ? { story: input.story } : {}),
+      ...(input.subtitle !== undefined ? { subtitle: input.subtitle } : {}),
+      ...(input.nextFlow !== undefined ? { nextFlow: input.nextFlow } : {}),
       duration: input.kind === "image" ? CLIP_DEFAULT_IMAGE_DURATION : CLIP_DEFAULT_MEDIA_DURATION,
     });
     changed = true;
+  }
+
+  // When clips carry explicit row indices from an Ordered Table Group, keep visual clips
+  // strictly aligned to the group's row order (e.g. when the user drags Row 02 above Row 01).
+  const rowOrderedVisuals = next.clips.filter(
+    (c) => (c.kind === "image" || c.kind === "video") && c.sourceRowIndex !== undefined,
+  );
+  if (rowOrderedVisuals.length >= 2) {
+    const sortedVisuals = next.clips
+      .filter((c) => c.kind === "image" || c.kind === "video")
+      .slice()
+      .sort((a, b) => {
+        const ra = a.sourceRowIndex ?? Number.MAX_SAFE_INTEGER;
+        const rb = b.sourceRowIndex ?? Number.MAX_SAFE_INTEGER;
+        if (ra !== rb) return ra - rb;
+        return a.start - b.start;
+      });
+    const currentVisualIds = next.clips
+      .filter((c) => c.kind === "image" || c.kind === "video")
+      .slice()
+      .sort((a, b) => a.start - b.start)
+      .map((c) => c.id);
+    const desiredVisualIds = sortedVisuals.map((c) => c.id);
+    const orderChanged = currentVisualIds.some((id, idx) => id !== desiredVisualIds[idx]);
+    if (orderChanged) {
+      let cursor = 0;
+      const resequencedVisuals = sortedVisuals.map((clip) => {
+        const updated = { ...clip, start: Math.round(cursor * 1000) / 1000 };
+        cursor += clip.duration;
+        return updated;
+      });
+      const audioClips = next.clips.filter((c) => c.kind === "audio");
+      next = { ...next, clips: [...resequencedVisuals, ...audioClips] };
+      changed = true;
+    }
+  }
+
+  // Sync structured per-shot stories from the linked Script Text Card (single source of truth).
+  const scriptInput = options?.scriptInput;
+  if (scriptInput?.sourceNodeId && scriptInput.content.trim()) {
+    const scriptChanged =
+      next.scriptNodeId !== scriptInput.sourceNodeId ||
+      next.scriptSignature !== scriptInput.signature;
+    const visualClipsChrono = next.clips
+      .filter((c) => c.kind === "image" || c.kind === "video")
+      .sort((a, b) => a.start - b.start);
+    const hasMissingStory = visualClipsChrono.some((c) => !c.story?.trim());
+
+    if (scriptChanged || hasMissingStory) {
+      const parsedShots = parseShotScriptMarkdown(scriptInput.content);
+      if (parsedShots.length > 0 && visualClipsChrono.length > 0) {
+        const shotByClipId = new Map<string, (typeof parsedShots)[number]>();
+        for (let i = 0; i < visualClipsChrono.length; i += 1) {
+          const clip = visualClipsChrono[i]!;
+          const shot = parsedShots[i];
+          if (shot) shotByClipId.set(clip.id, shot);
+        }
+
+        let storyUpdated = false;
+        const enrichedClips = next.clips.map((clip) => {
+          const shot = shotByClipId.get(clip.id);
+          if (!shot) return clip;
+          const nextStory = shot.story || clip.story || "";
+          const nextSubtitle = shot.subtitle || clip.subtitle || "";
+          const nextFlow = shot.nextFlow || clip.nextFlow || "";
+          if (
+            (clip.story ?? "") === nextStory &&
+            (clip.subtitle ?? "") === nextSubtitle &&
+            (clip.nextFlow ?? "") === nextFlow
+          ) {
+            return clip;
+          }
+          storyUpdated = true;
+          return {
+            ...clip,
+            ...(nextStory ? { story: nextStory } : {}),
+            ...(nextSubtitle ? { subtitle: nextSubtitle } : {}),
+            ...(nextFlow ? { nextFlow } : {}),
+          };
+        });
+
+        if (storyUpdated || scriptChanged) {
+          next = {
+            ...next,
+            clips: storyUpdated ? enrichedClips : next.clips,
+            scriptNodeId: scriptInput.sourceNodeId,
+            scriptSignature: scriptInput.signature,
+          };
+          changed = true;
+        }
+      } else if (next.scriptNodeId !== scriptInput.sourceNodeId) {
+        next = {
+          ...next,
+          scriptNodeId: scriptInput.sourceNodeId,
+          scriptSignature: scriptInput.signature,
+        };
+        changed = true;
+      }
+    }
   }
 
   return { timeline: next, changed };

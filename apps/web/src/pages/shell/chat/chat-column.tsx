@@ -207,6 +207,7 @@ export function ChatColumn({
   floatingDrawer,
   floatingStatus,
   floatingPlacement,
+  dockedRightComposer = false,
   onFloatingComposerInteract,
   onFloatingDrawerClose,
   findOpen,
@@ -236,6 +237,8 @@ export function ChatColumn({
   floatingStatus?: ReactNode;
   /** Position of the floating canvas chat ("bottom" centered or "right" floating panel). */
   floatingPlacement?: FloatingChatPlacement;
+  /** Dock the right-side chat panel inline beside the stage (side-by-side split, zero overlap). */
+  dockedRightComposer?: boolean;
   /** Called when the user clicks or focuses into the floating canvas composer input to wake the chat popover. */
   onFloatingComposerInteract?: () => void;
   /** Called when the user clicks outside the expanded floating chat popover to collapse it. */
@@ -288,32 +291,50 @@ export function ChatColumn({
           </div>
         ) : null}
         {header}
-        <AttachmentPlaybackPausedContext value={drawerOpen || covered}>
-          {children}
-        </AttachmentPlaybackPausedContext>
+        <div
+          className={
+            dockedRightComposer && floatingComposer
+              ? "relative flex min-h-0 flex-1 flex-row overflow-hidden"
+              : "contents"
+          }
+        >
+          <div
+            className={
+              dockedRightComposer && floatingComposer
+                ? "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+                : "contents"
+            }
+          >
+            <AttachmentPlaybackPausedContext value={drawerOpen || covered}>
+              {children}
+            </AttachmentPlaybackPausedContext>
+          </div>
+          {composer ? (
+            <FloatingCanvasDock
+              floating={floatingComposer}
+              dockedRight={dockedRightComposer}
+              dropZone={dropZone}
+              floatingDrawerEnabled={floatingDrawerEnabled}
+              floatingDrawerOpen={floatingDrawerOpen}
+              floatingDrawerControllerRef={floatingDrawerControllerRef}
+              floatingDrawer={floatingDrawer}
+              floatingStatus={floatingStatus}
+              placement={floatingPlacement}
+              rightTopOffsetClass="top-6"
+              onFloatingComposerInteract={onFloatingComposerInteract}
+              onFloatingDrawerClose={onFloatingDrawerClose}
+              composer={composer}
+            />
+          ) : null}
+        </div>
       </div>
-      {composer ? (
-        <FloatingCanvasDock
-          floating={floatingComposer}
-          dropZone={dropZone}
-          floatingDrawerEnabled={floatingDrawerEnabled}
-          floatingDrawerOpen={floatingDrawerOpen}
-          floatingDrawerControllerRef={floatingDrawerControllerRef}
-          floatingDrawer={floatingDrawer}
-          floatingStatus={floatingStatus}
-          placement={floatingPlacement}
-          rightTopOffsetClass="top-6"
-          onFloatingComposerInteract={onFloatingComposerInteract}
-          onFloatingDrawerClose={onFloatingDrawerClose}
-          composer={composer}
-        />
-      ) : null}
     </main>
   );
 }
 
 export function FloatingCanvasDock({
   floating,
+  dockedRight = false,
   dropZone,
   floatingDrawerEnabled = true,
   floatingDrawerOpen,
@@ -327,6 +348,8 @@ export function FloatingCanvasDock({
   composer,
 }: {
   floating: boolean;
+  /** Dock the right panel side-by-side inline instead of floating absolutely over the stage. */
+  dockedRight?: boolean;
   dropZone: HTMLElement | null;
   floatingDrawerEnabled?: boolean;
   floatingDrawerOpen?: boolean;
@@ -343,13 +366,16 @@ export function FloatingCanvasDock({
   const { t } = useLingui();
   const [savedPlacement] = useFloatingChatPlacement();
   const placement: FloatingChatPlacement = controlledPlacement ?? savedPlacement;
-  const isRightFloating = floating && floatingDrawerEnabled && placement === "right";
+  const isRightDocked = floating && floatingDrawerEnabled && dockedRight;
+  const isRightFloating =
+    floating && floatingDrawerEnabled && !dockedRight && placement === "right";
+  const isRightPanel = isRightDocked || isRightFloating;
   const isControlled = floatingDrawerOpen !== undefined;
   const [localOpen, setLocalOpen] = useState(false);
   const effectiveOpen =
     floating &&
     floatingDrawerEnabled &&
-    (isRightFloating || (isControlled ? floatingDrawerOpen : localOpen));
+    (isRightPanel || (isControlled ? floatingDrawerOpen : localOpen));
   const effectiveOpenRef = useRef(effectiveOpen);
   effectiveOpenRef.current = effectiveOpen;
 
@@ -694,7 +720,7 @@ export function FloatingCanvasDock({
   // Collapse the expanded bottom-center popover when clicking outside on the canvas.
   // In right-floating mode, keep the panel pinned open so the user can interact with the canvas side-by-side.
   useEffect(() => {
-    if (!effectiveOpen || isRightFloating) return;
+    if (!effectiveOpen || isRightPanel) return;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
       if (!target) return;
@@ -712,7 +738,7 @@ export function FloatingCanvasDock({
     };
     document.addEventListener("pointerdown", onPointerDown, true);
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
-  }, [effectiveOpen, isControlled, isRightFloating, onFloatingDrawerClose]);
+  }, [effectiveOpen, isControlled, isRightPanel, onFloatingDrawerClose]);
 
   const handleCollapsedComposerInteract = (event: React.SyntheticEvent) => {
     const target = event.target as HTMLElement | null;
@@ -732,16 +758,16 @@ export function FloatingCanvasDock({
     onFloatingComposerInteract?.();
   };
 
-  const isBottomFloating = floating && !isRightFloating;
+  const isBottomFloating = floating && !isRightPanel;
 
   // Keep an identical outer/card/composer element hierarchy across Chat mode,
-  // right-sidebar floating mode, and bottom floating mode so toggling modes or
+  // right-sidebar docked/floating mode, and bottom floating mode so toggling modes or
   // placements never unmounts and remounts `composer` (preserving draft/focus state).
   return (
     <FileDropZoneContext value={floating ? floatingCardEl : dropZone}>
       <div
         ref={floatingContainerRef}
-        data-floating-placement={floating ? (isRightFloating ? "right" : "bottom") : undefined}
+        data-floating-placement={floating ? (isRightPanel ? "right" : "bottom") : undefined}
         className={
           isRightFloating
             ? `pointer-events-none absolute inset-x-0 bottom-6 ${rightTopOffsetClass} z-40 flex flex-col items-end justify-end px-5`
@@ -766,22 +792,35 @@ export function FloatingCanvasDock({
         {/* biome-ignore lint/a11y/noStaticElementInteractions: floating chat card delegates header drag/double-click reset and focus-expand capture */}
         <div
           ref={setFloatingCardNode}
-          data-testid={isRightFloating ? "floating-right-chat-panel" : undefined}
+          data-testid={
+            isRightDocked
+              ? "docked-right-chat-panel"
+              : isRightFloating
+                ? "floating-right-chat-panel"
+                : undefined
+          }
           data-floating-chat-drop-zone={floating ? "true" : undefined}
-          data-floating-placement={isRightFloating ? "right" : undefined}
+          data-floating-placement={isRightPanel ? "right" : undefined}
           data-dragging={isRightFloating && draggingPosition ? "true" : undefined}
           style={
-            isRightFloating
+            isRightDocked
               ? ({
                   "--floating-right-width": `${rightWidth}px`,
-                  width: "min(var(--floating-right-width, 350px), calc(100vw - 40px))",
-                  ...(rightHeight !== null ? { height: `${rightHeight}px` } : {}),
-                  transform: `translate3d(${rightOffset.x}px, ${rightOffset.y}px, 0)`,
-                  willChange: draggingPosition || resizing ? "transform, width, height" : undefined,
+                  width: "min(var(--floating-right-width, 350px), 44vw)",
+                  willChange: resizing ? "width" : undefined,
                 } as CSSProperties)
-              : isBottomFloating
-                ? ({ "--floating-drawer-height": `${drawerHeight}px` } as CSSProperties)
-                : undefined
+              : isRightFloating
+                ? ({
+                    "--floating-right-width": `${rightWidth}px`,
+                    width: "min(var(--floating-right-width, 350px), calc(100vw - 40px))",
+                    ...(rightHeight !== null ? { height: `${rightHeight}px` } : {}),
+                    transform: `translate3d(${rightOffset.x}px, ${rightOffset.y}px, 0)`,
+                    willChange:
+                      draggingPosition || resizing ? "transform, width, height" : undefined,
+                  } as CSSProperties)
+                : isBottomFloating
+                  ? ({ "--floating-drawer-height": `${drawerHeight}px` } as CSSProperties)
+                  : undefined
           }
           onPointerDown={isRightFloating ? handleRightPanelPointerDown : undefined}
           onDoubleClick={isRightFloating ? handleRightPanelDoubleClick : undefined}
@@ -792,16 +831,18 @@ export function FloatingCanvasDock({
             isBottomFloating && !effectiveOpen ? handleCollapsedComposerInteract : undefined
           }
           className={
-            isRightFloating
-              ? `rk-canvas-floating-dock--right pointer-events-auto relative flex flex-col overflow-hidden rounded-[24px] border border-black/[0.08] bg-white shadow-[0_18px_48px_rgba(20,21,24,0.12),0_2px_10px_rgba(20,21,24,0.05)] dark:border-border dark:bg-card ${
-                  rightHeight === null ? "h-full" : ""
-                }`
-              : isBottomFloating
-                ? "pointer-events-auto relative w-full max-w-[620px]"
-                : "contents"
+            isRightDocked
+              ? "rk-canvas-floating-dock--right relative z-20 flex h-full shrink-0 flex-col overflow-hidden border-s border-black/[0.08] bg-white dark:border-border dark:bg-card"
+              : isRightFloating
+                ? `rk-canvas-floating-dock--right pointer-events-auto relative flex flex-col overflow-hidden rounded-[24px] border border-black/[0.08] bg-white shadow-[0_18px_48px_rgba(20,21,24,0.12),0_2px_10px_rgba(20,21,24,0.05)] dark:border-border dark:bg-card ${
+                    rightHeight === null ? "h-full" : ""
+                  }`
+                : isBottomFloating
+                  ? "pointer-events-auto relative w-full max-w-[620px]"
+                  : "contents"
           }
         >
-          {isRightFloating ? (
+          {isRightPanel ? (
             <button
               type="button"
               data-testid="floating-right-resize-handle"
@@ -853,7 +894,7 @@ export function FloatingCanvasDock({
             </button>
           ) : null}
           {/* Keep the mini-chat transcript mounted once and pre-rasterized via inert for smooth 120Hz GPU translate/opacity animation */}
-          {isRightFloating ? (
+          {isRightPanel ? (
             floatingDrawer ? (
               <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{floatingDrawer}</div>
             ) : null
@@ -925,7 +966,7 @@ export function FloatingCanvasDock({
                 : undefined
             }
             className={
-              isRightFloating
+              isRightPanel
                 ? "rk-canvas-floating-composer rk-canvas-floating-composer--docked rk-canvas-floating-composer--right-card relative z-[2] mx-3 mb-3 mt-1.5 rounded-[18px] border border-black/[0.08] bg-white shadow-[0_2px_10px_rgba(20,21,24,0.04)] dark:border-border dark:bg-card"
                 : isBottomFloating
                   ? `rk-canvas-floating-composer rk-canvas-floating-composer--docked relative z-[2] border border-black/[0.08] bg-white shadow-[0_12px_36px_rgba(20,21,24,0.08),0_2px_6px_rgba(20,21,24,0.04)] dark:border-border dark:bg-card ${

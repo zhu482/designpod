@@ -47,6 +47,8 @@ export interface LoomWorkflowLlmCardProps {
   allNodes?: readonly { id: string; kind: LoomWorkflowNodeKind; title: string }[];
   bots?: readonly LoomWorkflowBotOption[];
   connectedModels?: readonly ConnectedModelChoice[];
+  defaultModelKey?: string | undefined;
+  modelsLoaded?: boolean | undefined;
   installedSkills?: readonly InstalledSkillOption[];
   stepRun?: LoomWorkflowStepRun | undefined;
   selected: boolean;
@@ -70,6 +72,8 @@ export function LoomWorkflowLlmCard({
   allNodes = [],
   bots = [],
   connectedModels = [],
+  defaultModelKey = "",
+  modelsLoaded = false,
   installedSkills = [],
   stepRun,
   selected,
@@ -163,8 +167,12 @@ export function LoomWorkflowLlmCard({
 
   const activeModel = typeof node.config.model === "string" ? node.config.model.trim() : "";
   const modelDisplay = useMemo(
-    () => resolveWorkflowModelDisplay(connectedModels, activeModel),
-    [connectedModels, activeModel],
+    () =>
+      resolveWorkflowModelDisplay(connectedModels, activeModel, {
+        defaultModelKey,
+        modelsLoaded,
+      }),
+    [connectedModels, activeModel, defaultModelKey, modelsLoaded],
   );
   const activeModelDisplay = modelDisplay.label || t`Default chat model`;
 
@@ -268,8 +276,7 @@ export function LoomWorkflowLlmCard({
     });
   };
 
-  const subtitleLabel =
-    node.subtitle && node.subtitle !== "AI 执行" ? node.subtitle : t`Canvas · Native Text Card`;
+  const subtitleLabel = node.subtitle && node.subtitle !== "AI 执行" ? node.subtitle : t`AI Step`;
 
   const extrasCount = mountedSkills.length + assetIds.length;
   const trimmedSkillQuery = skillInput.trim();
@@ -731,6 +738,8 @@ export function LoomWorkflowLlmCard({
               <div className="absolute left-0 top-[calc(100%+8px)] z-50">
                 <LoomWorkflowModelPopover
                   connectedModels={connectedModels}
+                  defaultModelKey={defaultModelKey}
+                  modelsLoaded={modelsLoaded}
                   value={activeModel}
                   onSelect={(key) => {
                     onUpdateNode({ config: { ...node.config, model: key } });
@@ -898,7 +907,7 @@ export function LoomWorkflowLlmCard({
           </div>
         )}
 
-        {/* Primary CTA Button */}
+        {/* Secondary Step Test Action */}
         <button
           type="button"
           disabled={isRunningWorkflow}
@@ -907,17 +916,17 @@ export function LoomWorkflowLlmCard({
             if (stepRun) onRerunStep();
             else onRunWorkflow();
           }}
-          className="nodrag flex w-full items-center justify-center gap-1.5 rounded-full bg-primary py-2.5 text-body font-medium text-primary-foreground shadow-[0_2px_8px_rgba(20,21,24,0.12)] transition-all duration-120 hover:bg-primary-hover active:scale-[0.99] disabled:opacity-50"
+          className="nodrag flex w-full items-center justify-center gap-1.5 rounded-xl border border-border/80 bg-background py-2 text-body-sm font-medium text-foreground/85 transition-colors duration-120 hover:bg-muted active:scale-[0.99] disabled:opacity-50"
         >
           {isRunningWorkflow ? (
-            <LoaderCircle className="size-4 animate-spin" />
+            <LoaderCircle className="size-3.5 animate-spin" />
           ) : (
             <>
-              <span>{stepRun ? t`Rerun` : t`Run Step`}</span>
+              <span>{stepRun ? t`Rerun this step` : t`Test this step`}</span>
               {stepRun ? (
-                <RotateCw className="size-3.5" />
+                <RotateCw className="size-3 opacity-75" />
               ) : (
-                <Play className="size-3.5 fill-current" />
+                <Play className="size-3 fill-current opacity-75" />
               )}
             </>
           )}

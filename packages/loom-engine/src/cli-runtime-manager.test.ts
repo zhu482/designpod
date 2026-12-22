@@ -876,4 +876,53 @@ Available models:
     edgeMgrA.dispose();
     edgeMgrB.dispose();
   });
+
+  it("clears #inFlightProbe after completion so invalidateModelCaches re-reads updated CLI models", async () => {
+    const root = makeTempDir("loom-cli-invalidate-");
+    const homeDir = join(root, "home");
+    mkdirSync(join(homeDir, ".codex"), { recursive: true });
+    writeFileSync(join(homeDir, ".codex", "auth.json"), JSON.stringify({ access_token: "tok-1" }));
+    writeFileSync(
+      join(homeDir, ".codex", "models_cache.json"),
+      JSON.stringify({
+        models: [{ slug: "gpt-codex-v1", visibility: "list", supported_in_api: true }],
+      }),
+    );
+
+    const manager = new LoomCliRuntimeManager({
+      configFilePath: join(root, "loom-cli-config.json"),
+      cipher: testCipher,
+      managementEnabled: true,
+      deps: {
+        homedir: () => homeDir,
+        env: {},
+        execFileImpl: async (file, args) => {
+          if (file === "codex" && args[0] === "--version") {
+            return { stdout: "0.170.0", stderr: "" };
+          }
+          throw new Error(`ENOENT ${file}`);
+        },
+      },
+    });
+
+    const snap1 = await manager.listSnapshot({ checkUpdates: false });
+    expect(snap1.providers.find((p) => p.id === "codex")?.models.map((m) => m.id)).toContain(
+      "gpt-codex-v1",
+    );
+
+    // Update the local cache file and invalidate: next snapshot MUST re-probe and pick up v2.
+    writeFileSync(
+      join(homeDir, ".codex", "models_cache.json"),
+      JSON.stringify({
+        models: [{ slug: "gpt-codex-v2", visibility: "list", supported_in_api: true }],
+      }),
+    );
+    manager.invalidateModelCaches();
+
+    const snap2 = await manager.listSnapshot({ checkUpdates: false });
+    expect(snap2.providers.find((p) => p.id === "codex")?.models.map((m) => m.id)).toContain(
+      "gpt-codex-v2",
+    );
+    manager.dispose();
+  });
 });

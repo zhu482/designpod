@@ -137,6 +137,17 @@ export function classifyPersonalAssetUsageRole(asset: LoomPersonalAsset): Person
   }
   if (asset.kind === "slides" || asset.kind === "webpage") return "style-reference";
   if (isLogoOrDocumentAsset(asset)) return "subject-embed";
+  const origin = asset.source?.origin;
+  if (
+    (origin === "inspiration" || origin === "canvas-output" || origin === "browser-capture") &&
+    asset.taxonomy?.assetRole !== "real-product" &&
+    asset.taxonomy?.assetRole !== "people-team"
+  ) {
+    return "style-reference";
+  }
+  if (asset.taxonomy?.assetRole === "scene-atmosphere") {
+    return "style-reference";
+  }
   const cueText = `${asset.name} ${asset.usage ?? ""} ${asset.description} ${asset.tags.join(" ")} ${(asset.aiTags ?? []).join(" ")}`;
   if (STYLE_REF_CUE_RE.test(cueText)) return "style-reference";
   return "subject-embed";
@@ -276,6 +287,44 @@ function extractSpecificRecallQuery(rawQuery: string, modality: ReferenceModalit
  * Recalls modality-matched style/layout references from the user's Personal Asset Library.
  * Enforces strict domain/modality guardrails so logos, documents, or unrelated photos never leak.
  */
+function isUntaggedFreshUploadEligible(
+  asset: LoomPersonalAsset,
+  modality: ReferenceModality,
+): boolean {
+  if (asset.deletedAt || asset.kind === "folder") return false;
+  if (isLogoOrDocumentAsset(asset)) return false;
+  const hasAnyTag =
+    asset.tags.length > 0 ||
+    (asset.aiTags?.length ?? 0) > 0 ||
+    asset.description.trim().length > 0 ||
+    Boolean(asset.usage?.trim()) ||
+    Boolean(asset.style?.trim());
+  if (hasAnyTag) return false;
+  if (modality === "slides" && asset.kind === "slides") return true;
+  if (modality === "webpage" && asset.kind === "webpage") return true;
+  if (asset.kind !== "image") return false;
+  const name = asset.name || "";
+  if (
+    modality === "poster" &&
+    (SLIDE_CUE_RE.test(name) || DATAVIZ_CUE_RE.test(name) || WEBPAGE_CUE_RE.test(name))
+  ) {
+    return false;
+  }
+  if (
+    modality === "slides" &&
+    (POSTER_VISUAL_CUE_RE.test(name) || DATAVIZ_CUE_RE.test(name) || WEBPAGE_CUE_RE.test(name))
+  ) {
+    return false;
+  }
+  if (
+    modality === "webpage" &&
+    (POSTER_VISUAL_CUE_RE.test(name) || SLIDE_CUE_RE.test(name) || DATAVIZ_CUE_RE.test(name))
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export async function recallPersonalStyleReferences(
   input: RecallPersonalStyleReferencesInput,
 ): Promise<PersonalStyleReferenceHit[]> {
@@ -295,13 +344,32 @@ export async function recallPersonalStyleReferences(
 
   const assetById = new Map<string, LoomPersonalAsset>();
   const eligibleAssets: LoomPersonalAsset[] = [];
+  const untaggedFallbackAssets: LoomPersonalAsset[] = [];
+  let taggedEligibleCount = 0;
   for (const asset of allAssets) {
     const usageRole = classifyPersonalAssetUsageRole(asset);
-    if (!isEligibleForModality(asset, input.modality, usageRole)) continue;
-    assetById.set(asset.id, asset);
-    eligibleAssets.push(asset);
+    const isUntagged = isUntaggedFreshUploadEligible(asset, input.modality);
+    if (isEligibleForModality(asset, input.modality, usageRole)) {
+      assetById.set(asset.id, asset);
+      eligibleAssets.push(asset);
+      if (!isUntagged) {
+        taggedEligibleCount += 1;
+      } else if (strategy === "library_first" || strategy === "library_only") {
+        untaggedFallbackAssets.push(asset);
+      }
+    } else if ((strategy === "library_first" || strategy === "library_only") && isUntagged) {
+      assetById.set(asset.id, asset);
+      untaggedFallbackAssets.push(asset);
+    }
   }
-  if (eligibleAssets.length === 0) return [];
+  if (eligibleAssets.length === 0 && untaggedFallbackAssets.length === 0) return [];
+
+  const graphLinks =
+    typeof input.store.listGraphLinks === "function" ? input.store.listGraphLinks() : [];
+  const useCounts =
+    typeof input.store.listUseCountsForAgent === "function"
+      ? input.store.listUseCountsForAgent()
+      : undefined;
 
   const specificQuery = extractSpecificRecallQuery(input.query, input.modality);
   const recallRes =
@@ -311,9 +379,13 @@ export async function recallPersonalStyleReferences(
           {
             query: specificQuery || input.query.trim(),
             limit: Math.min(20, Math.max(maxRefs * 4, 12)),
-            includeLineage: false,
+            includeLineage: true,
           },
-          input.semanticScorer ? { semanticScorer: input.semanticScorer } : undefined,
+          {
+            graphLinks,
+            useCounts,
+            ...(input.semanticScorer ? { semanticScorer: input.semanticScorer } : {}),
+          },
         )
       : { hits: [] };
 
@@ -335,13 +407,14 @@ export async function recallPersonalStyleReferences(
       browsedFallback = true;
     }
   }
-  if (baseHits.length === 0) return [];
+  if (baseHits.length === 0 && untaggedFallbackAssets.length === 0) return [];
 
   const desiredOrientation = desiredOrientationForAspectRatio(input.aspectRatio);
-  const minScore = strategy === "library_only" ? 6 : 14;
+  const minScore = strategy === "library_only" ? 6 : 10;
   const store = input.store;
 
   const ranked: PersonalStyleReferenceHit[] = [];
+  const pickedIds = new Set<string>();
   for (const hit of baseHits) {
     const asset = assetById.get(hit.assetId);
     if (!asset) continue;
@@ -355,6 +428,7 @@ export async function recallPersonalStyleReferences(
     }
     if (finalScore < minScore) continue;
 
+    pickedIds.add(asset.id);
     ranked.push({
       id: `personal-asset:${asset.id}`,
       assetId: asset.id,
@@ -375,6 +449,54 @@ export async function recallPersonalStyleReferences(
         }
       },
     });
+  }
+
+  // Safe untagged upload fallback:
+  // - Under `library_only`: always backfill remaining slots with untagged fresh uploads.
+  // - Under `library_first`: surface untagged uploads when the user has no tagged style refs yet
+  //   for this modality (so freshly uploaded screenshots never vanish silently on day one).
+  const allowUntaggedFallback =
+    strategy === "library_only" || (strategy === "library_first" && taggedEligibleCount === 0);
+  if (ranked.length < maxRefs && untaggedFallbackAssets.length > 0 && allowUntaggedFallback) {
+    const sortedUntagged = [...untaggedFallbackAssets]
+      .filter((a) => !pickedIds.has(a.id))
+      .sort((a, b) => {
+        const oriA = desiredOrientation && a.taxonomy?.orientation === desiredOrientation ? 1 : 0;
+        const oriB = desiredOrientation && b.taxonomy?.orientation === desiredOrientation ? 1 : 0;
+        if (oriB !== oriA) return oriB - oriA;
+        const favA = a.favorite ? 1 : 0;
+        const favB = b.favorite ? 1 : 0;
+        if (favB !== favA) return favB - favA;
+        return (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0);
+      });
+    for (const asset of sortedUntagged) {
+      if (ranked.length >= maxRefs) break;
+      let fallbackScore = 7;
+      if (asset.favorite) fallbackScore += 3;
+      if (desiredOrientation && asset.taxonomy?.orientation === desiredOrientation) {
+        fallbackScore += 4;
+      }
+      ranked.push({
+        id: `personal-asset:${asset.id}`,
+        assetId: asset.id,
+        title: asset.name || "个人资产参考",
+        origin: "personal-library",
+        source: "personal-library",
+        kind: asset.kind,
+        score: fallbackScore,
+        matchedBy: ["untagged-recent-fallback"],
+        readBytes: () => {
+          try {
+            const payload = store.content(asset.id);
+            return payload.bytes && payload.bytes.byteLength > 0
+              ? Buffer.from(payload.bytes)
+              : null;
+          } catch {
+            return null;
+          }
+        },
+      });
+    }
   }
 
   ranked.sort((a, b) => b.score - a.score);

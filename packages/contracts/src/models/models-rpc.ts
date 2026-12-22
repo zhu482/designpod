@@ -101,6 +101,9 @@ export const modelsRpc = {
       )
       .output(MediaModelsViewSchema),
     list: oc.output(z.array(ModelCatalogEntrySchema)),
+    refreshCatalog: oc
+      .input(z.object({ provider: z.string().trim().min(1).optional() }).optional())
+      .output(z.object({ ok: z.literal(true), modelCount: z.number().int().nonnegative() })),
     credentials: oc.output(z.array(ModelCredentialSchema)),
     backups: oc.output(z.array(ModelRoleChoiceSchema)),
     setBackups: oc

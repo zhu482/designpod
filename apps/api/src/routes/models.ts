@@ -6,19 +6,23 @@ import {
 import type { CatalogReads, PiOAuthPersist } from "@designpod/adapters";
 import {
   assertModelProviderAllowed,
+  CHATGPT_OAUTH_PROVIDER,
   catalogProviderProbeBaseUrl,
   compatibleEndpointPreset,
   defaultCatalogModelId,
   listModelCredentials,
   listPiCatalog,
+  loadProviderOAuth,
   ModelSignInError,
   mediaModelsView,
   oauthCredentialEmail,
   parseModelSecret,
   prepareStoredModelAuth,
+  probeCatalogProviderModelEntries,
   probeCatalogProviderModels,
   probeOpenAiCompatibleModels,
   providerCatalogCache,
+  secretCatalogVersion,
   selectDefaultCredentialId,
   serializeModelSecret,
   setMediaModel,
@@ -57,8 +61,8 @@ import {
 } from "@designpod/db";
 import { getLogger } from "@designpod/logging";
 import { markExpectedFailure } from "@designpod/logging/hono";
-import { ORPCError } from "@orpc/server";
 import { pickLoomText } from "@designpod/studio-engine";
+import { ORPCError } from "@orpc/server";
 import {
   assertCompatibleDefaultChange,
   disconnectedModelChoices,
@@ -162,6 +166,12 @@ export function modelsRoutes(ctx: RouterContext) {
           ...(login.mode ? { flow: signInFlow(login.mode) } : {}),
           ...(login.startedAt ? { durationMs: signInDurationMs(login.startedAt) } : {}),
         });
+        const activeProviderCache = deps.providerCatalog ?? providerCatalogCache;
+        if (canonicalPiProviderId(login.provider) === CHATGPT_OAUTH_PROVIDER) {
+          codexCatalog.invalidate?.(`${actor.userId}:`);
+        } else {
+          activeProviderCache.invalidate(login.provider);
+        }
         return saved;
       } catch (error) {
         // The member is told why a save was refused; anything else is reported generically.
@@ -178,6 +188,26 @@ export function modelsRoutes(ctx: RouterContext) {
           await chatCatalog(context.actor, "main", undefined, context.locale),
         ),
       ),
+      refreshCatalog: authed.models.refreshCatalog.handler(async ({ context, input }) => {
+        const provider = input?.provider ? canonicalPiProviderId(input.provider) : undefined;
+        const activeProviderCache = deps.providerCatalog ?? providerCatalogCache;
+        if (provider) {
+          if (provider === CHATGPT_OAUTH_PROVIDER) {
+            codexCatalog.invalidate?.(`${context.actor.userId}:`);
+          } else {
+            activeProviderCache.invalidate(provider);
+          }
+        } else {
+          activeProviderCache.invalidate();
+          codexCatalog.invalidate?.(`${context.actor.userId}:`);
+          deps.cliManager?.invalidateModelCaches();
+        }
+        const refreshed = await withServingConnections(
+          context.actor,
+          await chatCatalog(context.actor, "main", undefined, context.locale),
+        );
+        return { ok: true as const, modelCount: refreshed.length };
+      }),
       credentials: authed.models.credentials.handler(async ({ context }) => {
         try {
           const [stored, cliProviders, disabledCredentialIds] = await Promise.all([
@@ -325,6 +355,7 @@ export function modelsRoutes(ctx: RouterContext) {
         });
         try {
           const saved = await connectModelCredential(context.actor, input, context.signal);
+          (deps.providerCatalog ?? providerCatalogCache).invalidate(input.provider);
           record(input.provider, { name: "model_connected" });
           return saved;
         } catch (error) {
@@ -420,6 +451,7 @@ export function modelsRoutes(ctx: RouterContext) {
 
         let savedPlaintext: string | undefined;
         let savedSecret: ReturnType<typeof parseModelSecret> | undefined;
+        let savedSecretRow: { id: string; ciphertext: string } | undefined;
         if (input.credentialId) {
           const row = await deps.prisma.userModelCredential.findFirst({
             where: {
@@ -434,6 +466,7 @@ export function modelsRoutes(ctx: RouterContext) {
               select: { id: true, ciphertext: true },
             });
             if (secret?.ciphertext) {
+              savedSecretRow = secret;
               try {
                 savedPlaintext = await deps.secrets.load(secret.ciphertext, secret.id);
                 savedSecret = parseModelSecret(savedPlaintext);
@@ -532,6 +565,64 @@ export function modelsRoutes(ctx: RouterContext) {
               ),
             };
           }
+          if (
+            canonicalPiProviderId(input.provider) !== CHATGPT_OAUTH_PROVIDER &&
+            catalogProviderProbeBaseUrl(input.provider)
+          ) {
+            const oauth = loadProviderOAuth(input.provider);
+            if (oauth) {
+              try {
+                const resolved = await oauth.toAuth(savedSecret.credential);
+                const oauthHeaders = resolved.headers
+                  ? Object.fromEntries(
+                      Object.entries(resolved.headers).filter(
+                        (entry): entry is [string, string] =>
+                          typeof entry[1] === "string" && entry[1].trim().length > 0,
+                      ),
+                    )
+                  : undefined;
+                const entries = await probeCatalogProviderModelEntries(
+                  {
+                    provider: input.provider,
+                    authKind: "oauth",
+                    ...(typeof resolved.apiKey === "string" && resolved.apiKey.trim()
+                      ? { apiKey: resolved.apiKey }
+                      : {}),
+                    ...(oauthHeaders && Object.keys(oauthHeaders).length > 0
+                      ? { headers: oauthHeaders }
+                      : {}),
+                    ...(typeof resolved.baseUrl === "string" && resolved.baseUrl.trim()
+                      ? { baseUrl: resolved.baseUrl }
+                      : {}),
+                  },
+                  deps.modelConnectionFetch,
+                  context.signal,
+                );
+                if (savedSecretRow) {
+                  (deps.providerCatalog ?? providerCatalogCache).seed(
+                    {
+                      provider: input.provider,
+                      secretId: savedSecretRow.id,
+                      version: secretCatalogVersion(savedSecretRow.ciphertext),
+                    },
+                    entries,
+                  );
+                }
+                return {
+                  ok: true,
+                  latencyMs: latency(),
+                  modelCount: entries.length,
+                  message: pickLoomText(
+                    context.locale,
+                    `连接正常，检测到 ${entries.length} 个可用模型`,
+                    `Connected — detected ${entries.length} available model(s)`,
+                  ),
+                };
+              } catch {
+                // Fall back to reporting valid authorization if the provider's /models endpoint rejects OAuth listing.
+              }
+            }
+          }
           return {
             ok: true,
             latencyMs: latency(),
@@ -557,28 +648,38 @@ export function modelsRoutes(ctx: RouterContext) {
         }
 
         try {
+          if (catalogProviderProbeBaseUrl(input.provider)) {
+            const entries = await probeCatalogProviderModelEntries(
+              { provider: input.provider, apiKey, authKind: "api_key" },
+              deps.modelConnectionFetch,
+              context.signal,
+            );
+            if (savedSecretRow && !draftKey) {
+              (deps.providerCatalog ?? providerCatalogCache).seed(
+                {
+                  provider: input.provider,
+                  secretId: savedSecretRow.id,
+                  version: secretCatalogVersion(savedSecretRow.ciphertext),
+                },
+                entries,
+              );
+            }
+            return {
+              ok: true,
+              latencyMs: latency(),
+              modelCount: entries.length,
+              message: pickLoomText(
+                context.locale,
+                `连接正常，检测到 ${entries.length} 个可用模型`,
+                `Connected — detected ${entries.length} available model(s)`,
+              ),
+            };
+          }
           await verifyCatalogProviderApiKey(
             { provider: input.provider, apiKey },
             deps.modelConnectionFetch,
             context.signal,
           );
-          if (catalogProviderProbeBaseUrl(input.provider)) {
-            const models = await probeCatalogProviderModels(
-              { provider: input.provider, apiKey },
-              deps.modelConnectionFetch,
-              context.signal,
-            );
-            return {
-              ok: true,
-              latencyMs: latency(),
-              modelCount: models.length,
-              message: pickLoomText(
-                context.locale,
-                `连接正常，检测到 ${models.length} 个可用模型`,
-                `Connected — detected ${models.length} available model(s)`,
-              ),
-            };
-          }
           if (deps.modelConnectionCheck) {
             const modelId = usableModelId(input.modelId) ?? defaultCatalogModelId(input.provider);
             if (modelId) {

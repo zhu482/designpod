@@ -87,7 +87,7 @@ export function createPresenter(o) {
     box.setAttribute("role", "dialog");
     box.setAttribute("aria-label", "Prototype");
     const name = esc(o.name || "");
-    box.innerHTML = `<div data-stage style="position:absolute;inset:0;overflow:hidden"><div data-wrap><div data-shell><div data-screen><iframe data-frame title="Prototype" sandbox="allow-scripts allow-forms allow-popups"></iframe></div>
+    box.innerHTML = `<div data-stage style="position:absolute;inset:0;overflow:hidden"><div data-wrap><div data-shell><div data-screen><iframe data-frame title="Prototype" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" allow="clipboard-write"></iframe></div>
         <span data-notch style="display:none"></span><span data-cam style="display:none"></span><span data-side style="display:none"></span></div></div></div>
     <div data-hot style="position:absolute;left:0;right:0;top:0;height:20px;z-index:205"></div>
     <div data-dock class="pv-dock" style="right:12px;top:12px">

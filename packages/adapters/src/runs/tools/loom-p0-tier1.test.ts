@@ -13,7 +13,7 @@ import {
   extractGeneratedArtifactHtml,
   waitForBackgroundArtifactJobs,
 } from "./run-tools-loom-artifact.js";
-import { getLoomServices, precreateLoomCanvasCardForStream } from "./run-tools-loom-shared.js";
+import { getLoomServices } from "./run-tools-loom-shared.js";
 
 const tempDirs: string[] = [];
 
@@ -251,18 +251,13 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
     const ctx = makeFakeContext({ dataDir, events, runtime: mockRuntime });
     const execId = "exec-ppt-stream-1";
 
-    // Simulate stream pre-creation before tool call completes
+    // Short-arg async generation tools skip speculative stream pre-creation and spawn one authoritative card on execute
     const preview = extractStreamableLoomCardPreview(
       "loom_slides",
       { action: "generate", title: "Q4 增长复盘", prompt: "做一份 6 页复盘" },
       '{"action":"generate","title":"Q4 增长复盘","prompt":"做一份 6 页复盘',
     );
-    expect(preview).toMatchObject({ kind: "presentation", title: "Q4 增长复盘" });
-    await precreateLoomCanvasCardForStream(ctx, {
-      executionId: execId,
-      name: "loom_slides",
-      args: { ...preview! },
-    });
+    expect(preview).toBeNull();
 
     const created = await runTool(
       "loom_slides",

@@ -12,10 +12,14 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
+import type { CanvasVisualBriefData } from "@designpod/canvas-contracts";
 import {
+  buildFallbackVisualBrief,
   normalizeStoryboardAspectRatio,
   normalizeStoryboardCameraMovement,
   normalizeStoryboardShotSize,
+  parseVisualBriefData,
+  serializeVisualBriefSummary,
   storyboardAssetId,
 } from "@designpod/canvas-contracts";
 import type {
@@ -76,6 +80,18 @@ const DESIGNPOD_DIR = ".loom";
 const CANVAS_STATE_FILE = "canvas-state.json";
 const CANVAS_OPS_DIR = "ops";
 const CANVAS_TOOL_FILE = "canvas-tool.mjs";
+
+function resolveBriefCardHeight(brief: CanvasVisualBriefData): number {
+  let fieldsCount = 0;
+  let beatsCount = 0;
+  for (const block of brief.blocks) {
+    if (block.type === "fields") fieldsCount += block.items.length;
+    if (block.type === "beats") beatsCount += block.items.length;
+  }
+  if (beatsCount === 0 && fieldsCount === 0) return 580;
+  const estimated = 220 + (fieldsCount > 0 ? 32 + fieldsCount * 38 : 0) + beatsCount * 108;
+  return Math.max(640, Math.min(780, estimated));
+}
 const PROJECTS_INDEX_FILE = "projects.json";
 const PROJECTS_DIR = "projects";
 const DEFAULT_PROJECT_ID = "default";
@@ -313,6 +329,8 @@ async function main() {
         if (n.kind === "text") {
           const text = n.text || (filePath ? await readWorkspaceFile(filePath) : "") || "";
           summary = briefText(text, 120);
+        } else if (n.kind === "brief") {
+          summary = briefText(n.text || n.title || "", 120);
         } else if (n.kind === "page" && n.artifactFormat === "presentation" && filePath) {
           const html = await readWorkspaceFile(filePath);
           if (html) {
@@ -449,6 +467,9 @@ async function main() {
       if (node.kind === "text") {
         const fileText = filePath ? await readWorkspaceFile(filePath) : null;
         out.content = fileText ?? node.text ?? "";
+      } else if (node.kind === "brief") {
+        out.briefData = node.briefData;
+        out.content = node.text ?? "";
       } else if (node.kind === "page" && node.artifactFormat === "presentation" && filePath) {
         const html = (await readWorkspaceFile(filePath)) || "";
         const slides = parseSlidesFromDeck(html);
@@ -2632,6 +2653,40 @@ export function applyQueuedOp(
         if (parsedTable) {
           updated.tableData = parsedTable;
         }
+      } else if (
+        item.kind === "brief" ||
+        rawOp.kind === "brief" ||
+        isDynamicRecord(rawOp.briefData)
+      ) {
+        const fallbackTitle =
+          typeof updated.title === "string" && updated.title.trim() ? updated.title : "视觉简报";
+        updated.kind = "brief";
+        const parsedBrief = isDynamicRecord(rawOp.briefData)
+          ? parseVisualBriefData(rawOp.briefData, fallbackTitle)
+          : typeof rawOp.text === "string" && rawOp.text.trim()
+            ? (parseVisualBriefData(rawOp.text, fallbackTitle) ??
+              buildFallbackVisualBrief(fallbackTitle, rawOp.text))
+            : null;
+        if (parsedBrief) {
+          updated.briefData = toCanvasRecord(parsedBrief);
+          updated.text = serializeVisualBriefSummary(parsedBrief, fallbackTitle);
+          const targetHeight = resolveBriefCardHeight(parsedBrief);
+          if (
+            typeof item.height === "number" &&
+            item.height < 640 &&
+            item.height < targetHeight &&
+            typeof rawOp.height !== "number"
+          ) {
+            updated.height = targetHeight;
+          }
+        }
+        if (
+          typeof item.width === "number" &&
+          item.width <= 440 &&
+          typeof rawOp.width !== "number"
+        ) {
+          updated.width = 560;
+        }
       } else if (item.kind === "storyboard" && isDynamicRecord(rawOp.plan)) {
         const plan = normalizeStoryboardPlan(rawOp.plan, locale, id);
         updated.storyboardEntryMode = "edit";
@@ -3734,7 +3789,7 @@ export function applyQueuedOp(
       images,
       instances,
       { width, height },
-      { edges, ...groupOpts, artifactGroup: "text", upstreamNodeId, viewport },
+      { edges, ...groupOpts, artifactGroup: "table", upstreamNodeId, viewport },
     );
     const statusText = typeof rawOp.statusText === "string" ? rawOp.statusText : undefined;
     const errorText = typeof rawOp.error === "string" ? rawOp.error : undefined;
@@ -3750,6 +3805,72 @@ export function applyQueuedOp(
         ? { projectFilePath: file, sourceMime: inferMimeType(file) }
         : { sourceMime: "text/csv" }),
       tableData: parsedTable,
+      ...(status === "generating"
+        ? {
+            generation: buildGenerationRecord(id, "generating", {
+              previewPath: file,
+              statusText,
+              locale,
+            }),
+          }
+        : status === "failed"
+          ? { generation: buildGenerationRecord(id, "failed", { error: errorText, locale }) }
+          : {}),
+      x: finiteNumber(rawOp.x, fallback.x),
+      y: finiteNumber(rawOp.y, fallback.y),
+      width,
+      height,
+    };
+    const filtered = basicNodes.filter((item) => item.id !== id);
+    const nextEdges = withOptionalUpstreamEdge(edges, upstreamNodeId, id);
+    return stampAiTouched(
+      {
+        ...state,
+        workbenchBasicNodes: [...filtered, node],
+        ...(nextEdges ? { workbenchEdges: nextEdges } : {}),
+      },
+      [id],
+      resolveAiPhase(rawOp, status === "failed" ? "failed" : "creating"),
+    );
+  }
+
+  if (opType === "add-brief") {
+    const status = resolveOpCardStatus(rawOp);
+    const file = typeof rawOp.file === "string" ? sanitizeWorkspaceRelativePath(rawOp.file) : null;
+    const title =
+      typeof rawOp.title === "string" && rawOp.title.trim()
+        ? rawOp.title.trim()
+        : pickLoomText(locale, "视觉简报", "Visual Brief");
+    const rawText = typeof rawOp.text === "string" ? rawOp.text : undefined;
+    const parsedBrief =
+      (isDynamicRecord(rawOp.briefData) ? parseVisualBriefData(rawOp.briefData, title) : null) ??
+      (rawText?.trim() ? parseVisualBriefData(rawText, title) : null) ??
+      buildFallbackVisualBrief(title, rawText);
+    const id =
+      typeof rawOp.id === "string" && rawOp.id
+        ? rawOp.id
+        : `basic-brief-${randomUUID().slice(0, 8)}`;
+    const width = finiteNumber(rawOp.width, 620);
+    const height = finiteNumber(rawOp.height, resolveBriefCardHeight(parsedBrief));
+    const upstreamNodeId = resolveUpstreamNodeId(rawOp);
+    const fallback = computeNextGridPosition(
+      basicNodes,
+      images,
+      instances,
+      { width, height },
+      { edges, ...groupOpts, artifactGroup: "text", upstreamNodeId, viewport },
+    );
+    const statusText = typeof rawOp.statusText === "string" ? rawOp.statusText : undefined;
+    const errorText = typeof rawOp.error === "string" ? rawOp.error : undefined;
+    const node: LoomCanvasRecord = {
+      id,
+      kind: "brief",
+      chatSyncZone: "creation",
+      title,
+      ...(file ? { projectFilePath: file } : {}),
+      sourceMime: "application/json",
+      briefData: toCanvasRecord(parsedBrief),
+      text: serializeVisualBriefSummary(parsedBrief, title),
       ...(status === "generating"
         ? {
             generation: buildGenerationRecord(id, "generating", {
@@ -3795,7 +3916,7 @@ export function applyQueuedOp(
       images,
       instances,
       { width, height },
-      { edges, ...groupOpts, artifactGroup: "video", upstreamNodeId, viewport },
+      { edges, ...groupOpts, artifactGroup: "audio", upstreamNodeId, viewport },
     );
     const statusText = typeof rawOp.statusText === "string" ? rawOp.statusText : undefined;
     const errorText = typeof rawOp.error === "string" ? rawOp.error : undefined;
@@ -4109,11 +4230,43 @@ export function applyQueuedOp(
   }
 
   if (opType === "group") {
-    const memberIds = Array.isArray(rawOp.memberIds)
+    const rawRows = Array.isArray(rawOp.rows) ? rawOp.rows : undefined;
+    const parsedRows: Array<{ id: string; memberIds: string[] }> | undefined = rawRows
+      ? rawRows
+          .map((row, idx) => {
+            if (Array.isArray(row)) {
+              const ids = row.filter(
+                (item): item is string => typeof item === "string" && item.length > 0,
+              );
+              return { id: `row-${idx + 1}`, memberIds: ids };
+            }
+            if (row && typeof row === "object") {
+              const rec = row as Record<string, unknown>;
+              const ids = Array.isArray(rec.memberIds)
+                ? rec.memberIds.filter(
+                    (item): item is string => typeof item === "string" && item.length > 0,
+                  )
+                : [];
+              return {
+                id: typeof rec.id === "string" && rec.id ? rec.id : `row-${idx + 1}`,
+                memberIds: ids,
+              };
+            }
+            return null;
+          })
+          .filter((r): r is { id: string; memberIds: string[] } => Boolean(r))
+      : undefined;
+    const rawMemberIds = Array.isArray(rawOp.memberIds)
       ? rawOp.memberIds.filter(
           (item): item is string => typeof item === "string" && item.length > 0,
         )
       : [];
+    const memberIds =
+      rawMemberIds.length > 0
+        ? rawMemberIds
+        : parsedRows
+          ? [...new Set(parsedRows.flatMap((r) => r.memberIds))]
+          : [];
     if (memberIds.length === 0) return null;
     const id =
       typeof rawOp.id === "string" && rawOp.id ? rawOp.id : `group-${randomUUID().slice(0, 8)}`;
@@ -4121,10 +4274,13 @@ export function applyQueuedOp(
       typeof rawOp.name === "string" && rawOp.name
         ? rawOp.name
         : pickLoomText(locale, "新建分组", "New Group");
+    const layoutMode =
+      rawOp.layoutMode === "table" || (parsedRows && parsedRows.length > 0) ? "table" : "free";
     const memberCoords = [...basicNodes, ...images, ...instances].filter(
       (item) => typeof item.id === "string" && memberIds.includes(item.id),
     );
     if (memberCoords.length === 0) return null;
+
     let minX = Number.POSITIVE_INFINITY;
     let minY = Number.POSITIVE_INFINITY;
     let maxX = Number.NEGATIVE_INFINITY;
@@ -4139,6 +4295,80 @@ export function applyQueuedOp(
       maxX = Math.max(maxX, mx + mw);
       maxY = Math.max(maxY, my + mh);
     }
+
+    if (layoutMode === "table") {
+      const existingGroup = groups.find((g) => g.id === id);
+      const originX = Math.round(finiteNumber(existingGroup?.x, minX));
+      const originY = Math.round(finiteNumber(existingGroup?.y, minY));
+      const railW = 56;
+      const padTop = 46;
+      const padBottom = 24;
+      const padRight = 24;
+      const gapX = 24;
+      const emptyRowH = 96;
+      const footerH = 40;
+      const minW = 380;
+      const rowsToLayout =
+        parsedRows && parsedRows.length > 0
+          ? parsedRows
+          : memberIds.map((mid, idx) => ({ id: `row-${idx + 1}`, memberIds: [mid] }));
+      const coordById = new Map(memberCoords.map((m) => [String(m.id), m]));
+      const nextPositions = new Map<string, { x: number; y: number }>();
+      let cursorY = 0;
+      let maxRight = minW;
+      for (const row of rowsToLayout) {
+        const items = row.memberIds.map((mid) => {
+          const rec = coordById.get(mid);
+          const isPage = rec?.kind === "page";
+          return {
+            id: mid,
+            width: finiteNumber(rec?.width, isPage ? 534 : 340),
+            height: finiteNumber(rec?.height, isPage ? 334 : 200),
+          };
+        });
+        const contentH = items.length > 0 ? Math.max(...items.map((i) => i.height)) : 0;
+        const rowH = items.length > 0 ? Math.round(contentH + padTop + padBottom) : emptyRowH;
+        let cursorX = railW;
+        for (const item of items) {
+          nextPositions.set(item.id, {
+            x: Math.round(originX + cursorX),
+            y: Math.round(originY + cursorY + padTop),
+          });
+          cursorX += item.width + gapX;
+        }
+        if (items.length > 0) {
+          maxRight = Math.max(maxRight, cursorX - gapX + padRight);
+        }
+        cursorY += rowH;
+      }
+      const reposition = (list: LoomCanvasRecord[]) =>
+        list.map((item) => {
+          const pos = typeof item.id === "string" ? nextPositions.get(item.id) : undefined;
+          return pos ? { ...item, x: pos.x, y: pos.y } : item;
+        });
+      const groupNode: LoomCanvasRecord = {
+        id,
+        name,
+        memberIds: [...new Set(rowsToLayout.flatMap((r) => r.memberIds))],
+        layoutMode: "table",
+        rows: rowsToLayout,
+        x: originX,
+        y: originY,
+        width: Math.max(minW, Math.round(maxRight)),
+        height: Math.max(120, Math.round(cursorY + footerH)),
+      };
+      const filtered = groups.filter((g) => g.id !== id);
+      return stampAiTouched(
+        {
+          ...state,
+          workbenchBasicNodes: reposition(basicNodes),
+          workbenchImages: reposition(images),
+          workbenchOrganizationGroups: [...filtered, groupNode],
+        },
+        memberIds,
+      );
+    }
+
     const groupNode: LoomCanvasRecord = {
       id,
       name,

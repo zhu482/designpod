@@ -533,7 +533,14 @@ export function withLiveModelSettings(
     const secretId =
       auth.secretIdByModel[entry.provider]?.[entry.id] ?? auth.secretIdByProvider[entry.provider];
     const settings = secretId ? auth.modelSettingsBySecretId?.[secretId]?.[entry.id] : undefined;
-    const described = liveCatalogEntry(entry.provider, entry.id, settings);
+    const effectiveSettings: ModelSettings = {
+      ...(entry.images !== undefined ? { images: entry.images } : {}),
+      ...(entry.reasoning !== undefined ? { reasoning: entry.reasoning } : {}),
+      ...(entry.contextWindow !== undefined ? { contextWindow: entry.contextWindow } : {}),
+      ...(entry.maxTokens !== undefined ? { maxTokens: entry.maxTokens } : {}),
+      ...(settings ?? {}),
+    };
+    const described = liveCatalogEntry(entry.provider, entry.id, effectiveSettings, entry.label);
     return described
       ? {
           ...entry,
@@ -546,6 +553,10 @@ export function withLiveModelSettings(
           reasoning: described.reasoning,
           thinkingLevels: described.thinkingLevels,
           images: described.images,
+          ...(described.contextWindow !== undefined
+            ? { contextWindow: described.contextWindow }
+            : {}),
+          ...(described.maxTokens !== undefined ? { maxTokens: described.maxTokens } : {}),
         }
       : entry;
   });

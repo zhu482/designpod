@@ -433,6 +433,10 @@ describe("LoomArtifactPreview single-live static screenshot policy", () => {
       expect(stabilizer).not.toBeNull();
       expect(stabilizer?.textContent).toContain(".min-h-screen{min-height:900px !important;}");
       expect(stabilizer?.textContent).toContain(
+        "backdrop-filter:none!important;-webkit-backdrop-filter:none!important",
+      );
+      expect(stabilizer?.textContent).toContain("text-wrap:auto!important");
+      expect(stabilizer?.textContent).toContain(
         ".hero{min-height:900px !important;padding-top:90px !important;}",
       );
       const token = section.getAttribute("data-loom-vh-id");
@@ -787,10 +791,79 @@ describe("LoomArtifactPreview single-live static screenshot policy", () => {
         );
         expect(img?.getAttribute("src")).toContain("mode=canvas&w=1440");
       });
+      expect(hostEl?.querySelector("iframe")).toBeNull();
       expect(hostEl?.querySelector(".canvas-artifact-cover")).toBeNull();
     } finally {
       delete (window as unknown as { odbDesktop?: unknown }).odbDesktop;
       fetchSpy.mockRestore();
+    }
+  });
+
+  it("hides the static thumbnail bitmap once the live iframe finishes loading and restores it on deselect", async () => {
+    const uiHost = createLoomCanvasUiHost(STUB_BACKEND, {
+      agentId: "bot-1",
+      locale: "zh-CN",
+    });
+    const renderPreview = uiHost.renderArtifactPreview!;
+
+    const clientWidthSpy = vi
+      .spyOn(HTMLElement.prototype, "clientWidth", "get")
+      .mockReturnValue(600);
+    const clientHeightSpy = vi
+      .spyOn(HTMLElement.prototype, "clientHeight", "get")
+      .mockReturnValue(800);
+
+    const renderCard = (active: boolean) => {
+      act(() => {
+        root?.render(
+          <div style={{ width: 600, height: 800 }}>
+            {renderPreview({
+              src: "/api/loom/files/agent/bot-1/outputs/pages/hide-under-live.html?v=1",
+              title: "Hide Under Live",
+              presentation: false,
+              detail: true,
+              nearby: true,
+              active,
+              viewportWidth: 1440,
+              allowPointerEvents: false,
+              onFrameReady: vi.fn(),
+            })}
+          </div>,
+        );
+      });
+    };
+
+    try {
+      renderCard(false);
+      const img = hostEl?.querySelector<HTMLImageElement>("img:not([data-thumb-preload])");
+      expect(img).not.toBeNull();
+      act(() => {
+        img?.dispatchEvent(new Event("load"));
+      });
+      expect(img?.style.opacity).toBe("1");
+      expect(img?.style.visibility).toBe("visible");
+
+      renderCard(true);
+      act(() => {
+        vi.advanceTimersByTime(180);
+      });
+      const iframe = hostEl?.querySelector<HTMLIFrameElement>("iframe");
+      expect(iframe).not.toBeNull();
+      await act(async () => {
+        iframe?.dispatchEvent(new Event("load"));
+        await Promise.resolve();
+      });
+      expect(hostEl?.querySelector("img:not([data-thumb-preload])")).toBe(img);
+      expect(img?.style.opacity).toBe("0");
+      expect(img?.style.visibility).toBe("hidden");
+
+      renderCard(false);
+      expect(hostEl?.querySelector("iframe")).toBeNull();
+      expect(img?.style.opacity).toBe("1");
+      expect(img?.style.visibility).toBe("visible");
+    } finally {
+      clientWidthSpy.mockRestore();
+      clientHeightSpy.mockRestore();
     }
   });
 });

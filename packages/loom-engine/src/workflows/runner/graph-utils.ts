@@ -6,7 +6,7 @@ import type {
   LoomWorkflowStepRun,
 } from "@designpod/canvas-contracts/workflow-graph";
 import type { LoomWorkflowStore } from "../workflow-store.js";
-import type { WorkflowUpstreamContext } from "./types.js";
+import type { WorkflowUpstreamContext, WorkflowUpstreamMediaItem } from "./types.js";
 
 export function isConditionEdgeMatched(
   edge: LoomWorkflowEdge,
@@ -15,7 +15,7 @@ export function isConditionEdgeMatched(
   allEdges: readonly LoomWorkflowEdge[],
   backEdgeIds: ReadonlySet<string>,
 ): boolean {
-  if (!srcNode || srcNode.kind !== "condition" || !srcStep.branchTaken) {
+  if (srcNode?.kind !== "condition" || !srcStep.branchTaken) {
     return true;
   }
   const outgoingForward = allEdges.filter(
@@ -43,7 +43,7 @@ export function resolveWorkflowTemplate(
   let resolved = tpl;
   for (const otherNode of workflow.nodes) {
     const otherStep = stepRuns[otherNode.id];
-    if (!otherStep || otherStep.status !== "succeeded") continue;
+    if (otherStep?.status !== "succeeded") continue;
     const otherOut = otherStep.outputText?.trim() || "";
     if (resolved.includes(`{{${otherNode.id}.output}}`)) {
       resolved = resolved.replaceAll(`{{${otherNode.id}.output}}`, otherOut);
@@ -195,8 +195,20 @@ export function formatUpstreamContext(
   const parts: string[] = [];
   const rawParts: string[] = [];
   const imagePaths: string[] = [];
+  const generatedMedia: WorkflowUpstreamMediaItem[] = [];
+  const seenMediaPaths = new Set<string>();
   const assetIds: string[] = [];
   let lastImageUrl: string | undefined;
+
+  const recordMedia = (entry: WorkflowUpstreamMediaItem) => {
+    const cleanPath = entry.path.trim();
+    if (!cleanPath || seenMediaPaths.has(cleanPath)) return;
+    seenMediaPaths.add(cleanPath);
+    generatedMedia.push({ ...entry, path: cleanPath });
+    if (entry.kind === "image" && !imagePaths.includes(cleanPath)) {
+      imagePaths.push(cleanPath);
+    }
+  };
 
   for (const edge of incomingEdges) {
     const srcNode = workflow.nodes.find((n) => n.id === edge.source);
@@ -211,18 +223,63 @@ export function formatUpstreamContext(
       parts.push(`【来自「${srcNode.title}」】\n${trimmed}`);
       rawParts.push(trimmed);
     }
-    if (srcRun.outputImagePaths?.length) {
-      for (const imgPath of srcRun.outputImagePaths) {
-        if (imgPath && !imagePaths.includes(imgPath)) {
-          imagePaths.push(imgPath);
+    if (srcRun.outputItems?.length) {
+      for (const item of srcRun.outputItems) {
+        const itemPath = item.outputPath?.trim();
+        if (!itemPath) continue;
+        const isImg = item.kind === "image" || /\.(png|jpe?g|webp|gif|avif)$/i.test(itemPath);
+        const isVid = item.kind === "video" || /\.(mp4|webm|mov)$/i.test(itemPath);
+        if (isImg || isVid) {
+          recordMedia({
+            sourceNodeTitle: srcNode.title,
+            title: item.title || srcNode.title,
+            kind: isVid && !isImg ? "video" : "image",
+            path: itemPath,
+            ...(item.outputImageUrl ? { url: item.outputImageUrl } : {}),
+            ...(item.placement ? { placement: item.placement } : {}),
+            ...(item.caption ? { caption: item.caption } : {}),
+          });
         }
       }
+    }
+    if (srcRun.outputImagePaths?.length) {
+      srcRun.outputImagePaths.forEach((imgPath, idx) => {
+        if (!imgPath) return;
+        if (!imagePaths.includes(imgPath)) {
+          imagePaths.push(imgPath);
+        }
+        const url =
+          srcRun.outputImageUrls?.[idx] ?? (idx === 0 ? srcRun.outputImageUrl : undefined);
+        recordMedia({
+          sourceNodeTitle: srcNode.title,
+          title:
+            srcRun.outputImagePaths!.length > 1 ? `${srcNode.title} #${idx + 1}` : srcNode.title,
+          kind: "image",
+          path: imgPath,
+          ...(url ? { url } : {}),
+        });
+      });
     }
     if (srcRun.outputPath) {
       if (/\.(png|jpe?g|webp|gif|avif)$/i.test(srcRun.outputPath)) {
         if (!imagePaths.includes(srcRun.outputPath)) {
           imagePaths.push(srcRun.outputPath);
         }
+        recordMedia({
+          sourceNodeTitle: srcNode.title,
+          title: srcNode.title,
+          kind: "image",
+          path: srcRun.outputPath,
+          ...(srcRun.outputImageUrl ? { url: srcRun.outputImageUrl } : {}),
+        });
+      } else if (/\.(mp4|webm|mov)$/i.test(srcRun.outputPath)) {
+        recordMedia({
+          sourceNodeTitle: srcNode.title,
+          title: srcNode.title,
+          kind: "video",
+          path: srcRun.outputPath,
+          ...(srcRun.outputImageUrl ? { url: srcRun.outputImageUrl } : {}),
+        });
       } else {
         parts.push(`【产出于「${srcNode.title}」文件路径】${srcRun.outputPath}`);
       }
@@ -239,6 +296,7 @@ export function formatUpstreamContext(
     text: parts.join("\n\n"),
     rawText: rawParts.join("\n\n"),
     imagePaths,
+    generatedMedia,
     assetIds,
     ...(lastImageUrl ? { lastImageUrl } : {}),
   };

@@ -1,9 +1,9 @@
-import type { OAuthCredential } from "@earendil-works/pi-ai";
 import type { SecretStore } from "@designpod/adapter-kit";
 import type { ThinkingLevel } from "@designpod/contracts";
 import { ThinkingLevelSchema } from "@designpod/contracts";
 import { readResponseWithin } from "@designpod/core";
 import type { PrismaClient } from "@designpod/db";
+import type { OAuthCredential } from "@earendil-works/pi-ai";
 import type { StoredModelSecret } from "../../../models/model-secret.js";
 import { parseModelSecret } from "../../../models/model-secret.js";
 import { listAvailablePiCatalog } from "./pi-catalog-availability.js";
@@ -70,6 +70,7 @@ export interface CodexLiveCatalog {
     account: CodexCatalogAccount,
     opts?: { waitMs?: number },
   ): Promise<CodexCatalogModel[] | undefined>;
+  invalidate?(prefix?: string): void;
 }
 
 /**
@@ -248,6 +249,9 @@ export class CodexCatalogCache implements CodexLiveCatalog {
       staleMaxAgeMs: opts.staleMaxAgeMs ?? CATALOG_STALE_MAX_AGE_MS,
       maxEntries: MAX_CATALOG_CACHE_ENTRIES,
     });
+  }
+  invalidate(prefix = ""): void {
+    this.cache.invalidate(prefix);
   }
   read(
     userId: string,

@@ -22,7 +22,8 @@
     "./office-file-parser": "./src/library/office-file-parser.ts",
     "./text": "./src/text/index.ts",
     "./workflow-canvas-convert": "./src/workflow-canvas-convert.ts",
-    "./workflow-graph": "./src/workflow-graph.ts"
+    "./workflow-graph": "./src/workflow-graph.ts",
+    "./workflow-node-specs": "./src/workflow-node-specs.ts"
   },
   "scripts": {
     "typecheck": "tsrs --noEmit -p tsconfig.json"

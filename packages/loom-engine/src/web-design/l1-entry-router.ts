@@ -7,10 +7,7 @@
  * (`loom-canvas-artifact-jobs.ts`), L2 retrieval, L3 director, and L4/L5.
  */
 
-import type {
-  AppStyleId,
-  AppViewTypeId,
-} from "@designpod/canvas-contracts/asset-taxonomy";
+import type { AppStyleId, AppViewTypeId } from "@designpod/canvas-contracts/asset-taxonomy";
 import type {
   DesignSystemDepth,
   DesignSystemGranularity,
@@ -99,7 +96,7 @@ export const LIGHT_POLARITY_HOSPITALITY_DOMAIN_RE =
  * Consumed by L1 routing, L2 App retrieval, L3 director, L4 streaming, L5 visual QA, and `search_web`.
  */
 export const MOBILE_APP_VIEWPORT_RE =
-  /(?:移动端|手机端|小程序|竖屏|390\s*[×x]\s*844|伴侣\s*app|手机\s*app|app\s*(?:界面|页面|设计|ui|原型)|ios\b|android\b|mobile[- ]?(?:ui|app|screen|page)|h5\s*(?:页面|界面))/i;
+  /(?:移动端|手机端|小程序|竖屏|390\s*[×x]\s*844|伴侣\s*app|手机\s*app|app\s*(?:界面|页面|设计|ui|原型)|\biphone\b|\bipad\b|\bios\b|\bandroid\b|mobile[- ]?(?:ui|app|screen|page)|h5\s*(?:页面|界面))/i;
 
 const APP_DASHBOARD_SIGNAL_RE =
   /(?:仪表盘|监控台|监控大屏|数据看板|观测视图|实时监控|集群监控|指标看板|bi\s*看板|数据大屏|毛利测算|投放台|分析台|dashboard|telemetry|observability|analytics\s+panel|metrics\s+console|monitoring\s+ui|ops\s+console)/i;
@@ -119,22 +116,58 @@ const EXPLICIT_PROCESS_MILESTONE_REQUEST_RE =
 const EXTERNAL_URL_RE = /\bhttps?:\/\/[^\s"'<>)]+/i;
 
 const APP_VIEW_TYPE_PATTERNS: ReadonlyArray<readonly [AppViewTypeId, RegExp]> = [
-  ["media-stage", /(?:播放器|音乐|播客|冥想|白噪音|声景|音频|视频播放|专辑|media\s*player|audio\s*player|podcast|meditation|music\s*app|soundscape)/i],
-  ["ai-copilot", /(?:ai\s*副驾|ai\s*助手|智能助手|对话工作区|copilot|chat\s*(?:workspace|ui|app)|assistant\s*ui|prompt\s*studio)/i],
-  ["editor-canvas", /(?:编辑器|画布|剪辑台|设计工具|原型工具|白板|文档编辑|写作工具|editor\s*ui|canvas\s*(?:app|tool)|figma|whiteboard|ide\b|timeline\s*editor)/i],
-  ["kanban-schedule", /(?:看板|排程|日历|日程|任务板|冲刺|甘特|kanban|sprint\s*board|calendar\s*(?:app|ui)|schedule|roadmap\s*board)/i],
-  ["table-list", /(?:表格|订单|工单|审批流|库存|仓储|调拨|客户列表|权限管理|crm|erp|wms|crud|data\s*table|order\s*management|inventory|ticket\s*list|back[- ]?office)/i],
-  ["analytics-dataviz", /(?:数据图表|趋势分析|转化漏斗|投放分析|报表|bi\s*分析|监控大屏|观测|telemetry|analytics|funnel|metrics\s*console|observability)/i],
-  ["settings-form", /(?:设置页|偏好设置|账号设置|表单配置|权限设置|密钥管理|settings\s*page|preferences|configuration\s*form|billing\s*settings)/i],
-  ["auth-paywall", /(?:登录页|注册页|引导页|订阅页|付费墙|会员充值|onboarding|login\s*screen|sign\s*in|paywall|subscription\s*screen)/i],
-  ["dashboard-overview", /(?:仪表盘|总览|看板|健康|体征|睡眠|运动|财务总览|控制台|工作台|dashboard|overview|workspace|control\s*center)/i],
+  [
+    "media-stage",
+    /(?:播放器|音乐|播客|冥想|白噪音|声景|音频|视频播放|专辑|media\s*player|audio\s*player|podcast|meditation|music\s*app|soundscape)/i,
+  ],
+  [
+    "ai-copilot",
+    /(?:ai\s*副驾|ai\s*助手|智能助手|对话工作区|copilot|chat\s*(?:workspace|ui|app)|assistant\s*ui|prompt\s*studio)/i,
+  ],
+  [
+    "editor-canvas",
+    /(?:编辑器|画布|剪辑台|设计工具|原型工具|白板|文档编辑|写作工具|editor\s*ui|canvas\s*(?:app|tool)|figma|whiteboard|ide\b|timeline\s*editor)/i,
+  ],
+  [
+    "kanban-schedule",
+    /(?:看板|排程|日历|日程|任务板|冲刺|甘特|kanban|sprint\s*board|calendar\s*(?:app|ui)|schedule|roadmap\s*board)/i,
+  ],
+  [
+    "table-list",
+    /(?:表格|订单|工单|审批流|库存|仓储|调拨|客户列表|权限管理|crm|erp|wms|crud|data\s*table|order\s*management|inventory|ticket\s*list|back[- ]?office)/i,
+  ],
+  [
+    "analytics-dataviz",
+    /(?:数据图表|趋势分析|转化漏斗|投放分析|报表|bi\s*分析|监控大屏|观测|telemetry|analytics|funnel|metrics\s*console|observability)/i,
+  ],
+  [
+    "settings-form",
+    /(?:设置页|偏好设置|账号设置|表单配置|权限设置|密钥管理|settings\s*page|preferences|configuration\s*form|billing\s*settings)/i,
+  ],
+  [
+    "auth-paywall",
+    /(?:登录页|注册页|引导页|订阅页|付费墙|会员充值|onboarding|login\s*screen|sign\s*in|paywall|subscription\s*screen)/i,
+  ],
+  [
+    "dashboard-overview",
+    /(?:仪表盘|总览|看板|健康|体征|睡眠|运动|财务总览|控制台|工作台|dashboard|overview|workspace|control\s*center)/i,
+  ],
 ];
 
 const APP_STYLE_PATTERNS: ReadonlyArray<readonly [AppStyleId, RegExp]> = [
-  ["liquid-glass", /(?:液态玻璃|毛玻璃|磨砂玻璃|空间音频|visionos|liquid[- ]?glass|frosted\s*glass)/i],
-  ["soft-aurora", /(?:弥散柔光|弥散|柔光|极光柔和|健康体征|睡眠|b端c化|soft[- ]?aurora|aurora\s*glow)/i],
+  [
+    "liquid-glass",
+    /(?:液态玻璃|毛玻璃|磨砂玻璃|空间音频|visionos|liquid[- ]?glass|frosted\s*glass)/i,
+  ],
+  [
+    "soft-aurora",
+    /(?:弥散柔光|弥散|柔光|极光柔和|健康体征|睡眠|b端c化|soft[- ]?aurora|aurora\s*glow)/i,
+  ],
   ["tactile-skeuo", /(?:轻拟物|拟物|旋钮|实体质感|硬件控制|tactile|skeuo|neumorph)/i],
-  ["precision-ui", /(?:精密工程|精密|极细线|高密度|金融风控|运维监控|开发者控制台|precision[- ]?ui|linear\s*style)/i],
+  [
+    "precision-ui",
+    /(?:精密工程|精密|极细线|高密度|金融风控|运维监控|开发者控制台|precision[- ]?ui|linear\s*style)/i,
+  ],
   ["editorial", /(?:纸感编辑|暖纸|阅读器|书卷|杂志感|editorial\s*app|paper\s*ui)/i],
   ["playful-pop", /(?:波普撞色|波普|趣味打卡|多邻国|游戏化|playful[- ]?pop|gamified)/i],
   ["neobrutalism", /(?:新粗野|粗黑描边|硬阴影|neobrutal|brutalist\s*ui)/i],
@@ -202,9 +235,10 @@ export function classifyWebEntryChannel(
 
   const isDashboard = APP_DASHBOARD_SIGNAL_RE.test(hay);
   const isAdmin = APP_ADMIN_WORKBENCH_SIGNAL_RE.test(hay);
+  const isMobileApp = MOBILE_APP_VIEWPORT_RE.test(hay);
   const explicitWebsite = EXPLICIT_WEBSITE_MARKETING_RE.test(hay);
 
-  if (!explicitWebsite && (isAdmin || isDashboard)) {
+  if (!explicitWebsite && (isAdmin || isDashboard || isMobileApp)) {
     const appViewport = detectAppViewport(prompt, designSystemOrTitle);
     const legacyTrack: L1LegacyWebpageTrack =
       isAdmin && !isDashboard

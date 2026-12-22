@@ -423,6 +423,15 @@ function kindBadgeLabel(kind: LoomPersonalAssetKind): string {
   return "图片";
 }
 
+function resolveAssetOriginHint(asset: LoomPersonalAsset): string {
+  const origin = asset.source?.origin;
+  if (origin === "inspiration") return "灵感库收藏（默认倾向风格参考）";
+  if (origin === "canvas-output") return "画布生成成品（若为海报/视觉大片，默认倾向风格参考）";
+  if (origin === "browser-capture") return "浏览器采集参考（默认倾向风格参考）";
+  if (asset.source?.url?.trim()) return "外部网址收藏（默认倾向风格参考）";
+  return "用户本地上传";
+}
+
 function buildMetadataInstruction(
   asset: LoomPersonalAsset,
   modality: AnalysisModality,
@@ -433,6 +442,7 @@ function buildMetadataInstruction(
   const contextLines = [
     `资料名称：${asset.name}`,
     `资料类别：${asset.kind}`,
+    `来源类型：${resolveAssetOriginHint(asset)}`,
     `来源网址：${asset.source.url || "无"}`,
     `现有标签：${asset.tags.join(", ") || "无"}`,
   ];
@@ -456,9 +466,10 @@ function buildMetadataInstruction(
         ? '- "style": 简短设计风格与工艺（如“浅雾极细线极简”、“暗黑毛玻璃科技”，12 字以内）'
         : '- "style": 简短风格描述（例如“自然光写实摄影”、“极简棚拍静物”，10 字以内）',
       '- "usage": 1句使用场景（适合放在什么项目、页面或汇报环节中复用）',
-      '- "aiTags": 3 到 5 个简短精准的实体与视觉特征标签数组（每个 2~8 字，禁止输出“图片”“网页”“幻灯片”“素材”等泛泛大类词）',
+      '- "aiTags": 3 到 5 个具体主体、项目、品牌或营销场景实体标签（每个 2~8 字，如“双11大促”“美妆礼盒”“咖啡品牌”；严禁填“图片/网页/幻灯片/素材/极简/红色/深色”等泛类或纯颜色词，视觉属性统一填在 taxonomy 里）',
       '- "ocrText": 若图中有明显可见标题/品牌字样则提取，否则返回空字符串 ""',
-      '- "taxonomy": 结构化统一视觉指纹（严格按以下枚举值填写，供跨库检索与审美偏好归纳复用）：',
+      '- "taxonomy": 结构化统一视觉指纹（严格按以下枚举值填写，供跨库检索与图谱关联复用）：',
+      '  角色判定硬规则：若来源是「灵感收藏 / 画布生成成品 / 浏览器采集」且画面为完整海报、版式或视觉参考图，assetRole 必须优先填 "style-reference-only" 且 slotFit 填 "not-for-embed"；仅当画面是明确可直嵌的透明底 Logo、真实商品实拍、真实产品界面截图、人物头像或品牌文档时，才填 brand-logo / real-product / ui-screenshot / people-team / brand-document。',
       ...buildTaxonomyPromptSpec("personal")
         .split("\n")
         .map((line) => `  ${line}`),
@@ -522,6 +533,7 @@ export function buildBatchVisualMetadataInstruction(
   const slotLines = slots.map((entry) => {
     const parts = [
       `#${entry.slot} [${kindBadgeLabel(entry.asset.kind)}] 名称：${entry.asset.name}`,
+      `来源：${resolveAssetOriginHint(entry.asset)}`,
     ];
     if (entry.palette && entry.palette.colors.length > 0) {
       parts.push(
@@ -544,9 +556,10 @@ export function buildBatchVisualMetadataInstruction(
     '- "description": 1~2 句简洁中文视觉概述（图片写主体、媒介、光影材质与构图；网页写明暗、首屏布局、表面工艺与字体质感；幻灯片写配色、版式网格与信息密度）',
     '- "style": 简短风格描述（12 字以内，如“自然光极简摄影”“浅雾细线科技风”“暖纸汇报版式”）',
     '- "usage": 1 句适用复用场景',
-    '- "aiTags": 3~5 个具体实体或视觉特征词（每个 2~8 字，禁止“图片/网页/幻灯片/素材”等泛词）',
+    '- "aiTags": 3~5 个具体主体、项目、品牌或场景实体词（每个 2~8 字，禁“图片/网页/幻灯片/素材/极简/红色/深色”等泛词，视觉属性填到 taxonomy）',
     '- "ocrText": 若格内有清晰可见的主标题或品牌字样则提取，否则 ""',
-    '- "taxonomy": 结构化统一视觉指纹（严格按以下枚举填写，供跨库检索与审美偏好聚合）：',
+    '- "taxonomy": 结构化统一视觉指纹（严格按以下枚举填写，供跨库检索与图谱关联）：',
+    '  角色硬规则：来源为灵感收藏/画布成品/浏览器采集的完整海报或视觉参考图，assetRole 优先填 "style-reference-only"、slotFit 填 "not-for-embed"；仅真实 Logo/商品实拍/产品 UI/团队人像/品牌文档填对应可直嵌角色。',
     ...buildTaxonomyPromptSpec("personal")
       .split("\n")
       .map((line) => `  ${line}`),

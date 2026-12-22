@@ -23,6 +23,7 @@ import styles from "./WebpageDirectEditor.module.css";
 import type {
   HtmlHistoryStack,
   WebpageElementAnchor,
+  WebpageElementKind,
   WebpageInteractionMode,
   WebpageLayerItem,
 } from "./webpage-dom-editor";
@@ -31,6 +32,7 @@ import {
   applyImageReplace,
   applyInlineTextEdit,
   buildElementAiPrompt,
+  classifyWebpageElement,
   collectElementLayerTree,
   deleteWebpageElement,
   ensureEditorStyleTag,
@@ -159,7 +161,8 @@ export function WebpageDirectEditor({
   const copy = bn().actions;
   const overlayRef = React.useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = React.useState<{
-    anchor: WebpageElementAnchor;
+    kind: WebpageElementKind;
+    tag: string;
     box: ElementBox;
   } | null>(null);
   const [selected, setSelected] = React.useState<{
@@ -184,6 +187,8 @@ export function WebpageDirectEditor({
 
   const selectedElRef = React.useRef<Element | null>(null);
   const hoveredElRef = React.useRef<Element | null>(null);
+  const pendingHoverCoordsRef = React.useRef<{ x: number; y: number } | null>(null);
+  const hoverRafRef = React.useRef<number | null>(null);
   const editSnapshotRef = React.useRef<string | null>(null);
   const pointerDownPosRef = React.useRef<{ x: number; y: number } | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -199,12 +204,7 @@ export function WebpageDirectEditor({
 
   const getFrameTransform = React.useCallback(
     () =>
-      computeOverlayFrameTransform(
-        overlayRef.current,
-        frameRef.current,
-        viewportWidth,
-        cardWidth,
-      ),
+      computeOverlayFrameTransform(overlayRef.current, frameRef.current, viewportWidth, cardWidth),
     [cardWidth, frameRef, viewportWidth],
   );
 
@@ -258,11 +258,20 @@ export function WebpageDirectEditor({
     [copy.webSaveFailed, copy.webSaved],
   );
 
+  const cancelPendingHover = React.useCallback(() => {
+    pendingHoverCoordsRef.current = null;
+    if (hoverRafRef.current !== null) {
+      cancelAnimationFrame(hoverRafRef.current);
+      hoverRafRef.current = null;
+    }
+  }, []);
+
   React.useEffect(
     () => () => {
+      cancelPendingHover();
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     },
-    [],
+    [cancelPendingHover],
   );
 
   const clearSelection = React.useCallback(() => {
@@ -396,6 +405,7 @@ export function WebpageDirectEditor({
 
   React.useEffect(() => {
     if (!active || mode !== "select") {
+      cancelPendingHover();
       if (hoveredElRef.current) {
         hoveredElRef.current.removeAttribute("data-loom-hover");
         hoveredElRef.current = null;
@@ -418,12 +428,13 @@ export function WebpageDirectEditor({
     window.addEventListener("keydown", handleWindowKeyDown);
     return () => {
       window.removeEventListener("keydown", handleWindowKeyDown);
+      cancelPendingHover();
       if (hoveredElRef.current) {
         hoveredElRef.current.removeAttribute("data-loom-hover");
         hoveredElRef.current = null;
       }
     };
-  }, [active, mode, editingText, clearSelection, handleDeleteSelected]);
+  }, [active, mode, editingText, clearSelection, handleDeleteSelected, cancelPendingHover]);
 
   // Re-measure highlight boxes when card resizes, frame loads, or iframe fonts settle.
   React.useEffect(() => {
@@ -480,21 +491,37 @@ export function WebpageDirectEditor({
 
   const handleOverlayMouseMove = (event: React.MouseEvent<HTMLDivElement>) => {
     if (editingText || event.target !== overlayRef.current) return;
-    const target = hitTestElement(event.clientX, event.clientY);
-    if (hoveredElRef.current && hoveredElRef.current !== target) {
-      hoveredElRef.current.removeAttribute("data-loom-hover");
-    }
-    if (!target || target === selectedElRef.current) {
-      hoveredElRef.current = null;
-      setHovered(null);
-      return;
-    }
-    target.setAttribute("data-loom-hover", "true");
-    hoveredElRef.current = target;
-    setHovered({ anchor: extractElementAnchor(target), box: measureBox(target) });
+    pendingHoverCoordsRef.current = { x: event.clientX, y: event.clientY };
+    if (hoverRafRef.current !== null) return;
+    hoverRafRef.current = requestAnimationFrame(() => {
+      hoverRafRef.current = null;
+      const coords = pendingHoverCoordsRef.current;
+      pendingHoverCoordsRef.current = null;
+      if (!coords) return;
+      const target = hitTestElement(coords.x, coords.y);
+      if (target === hoveredElRef.current) return;
+      if (hoveredElRef.current) {
+        hoveredElRef.current.removeAttribute("data-loom-hover");
+      }
+      if (!target || target === selectedElRef.current) {
+        if (hoveredElRef.current !== null) {
+          hoveredElRef.current = null;
+          setHovered(null);
+        }
+        return;
+      }
+      target.setAttribute("data-loom-hover", "true");
+      hoveredElRef.current = target;
+      setHovered({
+        kind: classifyWebpageElement(target),
+        tag: target.tagName.toLowerCase(),
+        box: measureBox(target),
+      });
+    });
   };
 
   const handleOverlayMouseLeave = () => {
+    cancelPendingHover();
     if (hoveredElRef.current) {
       hoveredElRef.current.removeAttribute("data-loom-hover");
       hoveredElRef.current = null;
@@ -503,6 +530,7 @@ export function WebpageDirectEditor({
   };
 
   const handleOverlayPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    cancelPendingHover();
     if (event.target !== overlayRef.current) return;
     pointerDownPosRef.current = { x: event.clientX, y: event.clientY };
   };
@@ -671,7 +699,7 @@ export function WebpageDirectEditor({
               top: hovered.box.top - 24,
             }}
           >
-            {elementKindLabel(hovered.anchor.kind)} · {hovered.anchor.tag.toUpperCase()}
+            {elementKindLabel(hovered.kind)} · {hovered.tag.toUpperCase()}
           </div>
         </>
       )}
@@ -767,7 +795,11 @@ export function WebpageDirectEditor({
                   <button
                     type="button"
                     className={`${styles.bubbleButton} loom-tooltip`}
-                    data-tooltip={isZh ? "新建关联生图卡片，自动带入参考图并回填" : "Spawn connected image card and auto-sync"}
+                    data-tooltip={
+                      isZh
+                        ? "新建关联生图卡片，自动带入参考图并回填"
+                        : "Spawn connected image card and auto-sync"
+                    }
                     aria-label={isZh ? "AI 生图" : "AI Image"}
                     disabled={busy}
                     onClick={() => {
@@ -795,7 +827,11 @@ export function WebpageDirectEditor({
               <button
                 type="button"
                 className={`${styles.bubbleButton} ${styles.bubbleButtonPrimary} loom-tooltip`}
-                data-tooltip={isZh ? "把选中区块塞入下方输入框，让 AI 精准修改" : "Attach element to prompt for AI edit"}
+                data-tooltip={
+                  isZh
+                    ? "把选中区块塞入下方输入框，让 AI 精准修改"
+                    : "Attach element to prompt for AI edit"
+                }
                 aria-label={isZh ? "发给 AI" : "Ask AI"}
                 disabled={busy}
                 onClick={() => {
@@ -925,25 +961,25 @@ export function WebpageDirectEditor({
                     {PRESET_SWATCHES.map((swatch) => {
                       const swatchLabel = isZh ? swatch.labelZh : swatch.labelEn;
                       return (
-                      <button
-                        key={swatch.id}
-                        type="button"
-                        className={`${styles.swatchDot} loom-tooltip ${swatch.id === "lavender" ? styles.swatchLavender : swatch.id === "white" ? styles.swatchWhite : ""} ${activeSwatchColor === swatch.color ? styles.swatchDotActive : ""}`}
-                        style={
-                          swatch.id === "obsidian" || swatch.id === "mist"
-                            ? { background: swatch.color }
-                            : undefined
-                        }
-                        data-tooltip={swatchLabel}
-                        aria-label={swatchLabel}
-                        onClick={() => {
-                          if (selected.anchor.kind === "text") {
-                            void handleApplyStylePatch({ color: swatch.color });
-                          } else {
-                            void handleApplyStylePatch({ backgroundColor: swatch.color });
+                        <button
+                          key={swatch.id}
+                          type="button"
+                          className={`${styles.swatchDot} loom-tooltip ${swatch.id === "lavender" ? styles.swatchLavender : swatch.id === "white" ? styles.swatchWhite : ""} ${activeSwatchColor === swatch.color ? styles.swatchDotActive : ""}`}
+                          style={
+                            swatch.id === "obsidian" || swatch.id === "mist"
+                              ? { background: swatch.color }
+                              : undefined
                           }
-                        }}
-                      />
+                          data-tooltip={swatchLabel}
+                          aria-label={swatchLabel}
+                          onClick={() => {
+                            if (selected.anchor.kind === "text") {
+                              void handleApplyStylePatch({ color: swatch.color });
+                            } else {
+                              void handleApplyStylePatch({ backgroundColor: swatch.color });
+                            }
+                          }}
+                        />
                       );
                     })}
                     <input
@@ -996,7 +1032,9 @@ export function WebpageDirectEditor({
                         <span className={styles.layerRowLabel}>{item.label}</span>
                       </span>
                       {item.selected ? (
-                        <span className={styles.layerSelectedTag}>{isZh ? "已选" : "Selected"}</span>
+                        <span className={styles.layerSelectedTag}>
+                          {isZh ? "已选" : "Selected"}
+                        </span>
                       ) : null}
                     </button>
                   ))}

@@ -8,13 +8,18 @@ import type {
   LoomWorkflowStepRun,
 } from "@designpod/canvas-contracts/workflow-graph";
 import { DESIGNPOD_WORKFLOW_NODE_KINDS } from "@designpod/canvas-contracts/workflow-graph";
+import { buildWorkflowNodeCatalogForAi } from "@designpod/canvas-contracts/workflow-node-specs";
+import { SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX } from "@designpod/contracts";
 import { compileMarkdownToWhiteboardJson } from "@designpod/core/diagram";
 import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
 import { LoomNotificationChannelStore } from "@designpod/studio-engine/notification-channels";
 import { createDefaultPresetWorkflows } from "@designpod/studio-engine/workflows/workflow-presets";
 import { findBackEdgeIds } from "@designpod/studio-engine/workflows/workflow-runner";
+import { listModelCredentials } from "../../../models/model-credential-list.js";
+import { listAgentSkillRecords } from "../../../tools/skill-tools.js";
 import type { RunContext } from "../../assembly/run-context.js";
 import { createAesSecretCipher, getLoomServices } from "../run-tools-loom-shared.js";
+import type { WorkflowLintEnvironment } from "./graph-linter.js";
 
 const VALID_NODE_KINDS = new Set<string>(DESIGNPOD_WORKFLOW_NODE_KINDS);
 
@@ -35,20 +40,214 @@ export function formatWorkflowSummaryPayload(wf: LoomWorkflowDefinition) {
   };
 }
 
-export function formatRunSummary(run: LoomWorkflowRun) {
+function isRawHtmlPreview(text: string): boolean {
+  const trimmed = text.trim();
+  return /^<!doctype\s+html/i.test(trimmed) || /^<html[\s>]/i.test(trimmed);
+}
+
+function summarizeDiagnosticText(text: string | undefined, maxLen = 500): string | undefined {
+  if (typeof text !== "string") return undefined;
+  const trimmed = text.trim();
+  if (!trimmed) return undefined;
+  if (isRawHtmlPreview(trimmed)) return "[HTML deliverable omitted]";
+  return trimmed.length > maxLen ? `${trimmed.slice(0, maxLen)}…` : trimmed;
+}
+
+function renderDiagnosticTemplate(
+  template: string,
+  workflow: LoomWorkflowDefinition,
+  run: LoomWorkflowRun,
+  upstreamCombined: string,
+): string {
+  const fallback = upstreamCombined || run.triggerInput || "";
+  let rendered = template.replace(/\{\{\s*(?:input|prev)\s*\}\}/g, fallback);
+  rendered = rendered.replace(/\{\{\s*([a-zA-Z0-9_-]+)\.output\s*\}\}/g, (_full, refId: string) => {
+    const refStep = run.stepRuns[refId];
+    if (!refStep) return `{{${refId}.output}}`;
+    return summarizeDiagnosticText(refStep.outputText, 400) ?? "";
+  });
+  for (const n of workflow.nodes) {
+    if (!n.title) continue;
+    const token = `@${n.title}`;
+    if (rendered.includes(token)) {
+      const refStep = run.stepRuns[n.id];
+      const replacement = summarizeDiagnosticText(refStep?.outputText, 400) ?? "";
+      if (replacement) rendered = rendered.split(token).join(replacement);
+    }
+  }
+  return rendered;
+}
+
+function sanitizeNodeConfigForDiagnostics(
+  config: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, val] of Object.entries(config)) {
+    if (/secret|token|password|apikey|api_key/i.test(key)) {
+      out[key] = "[REDACTED]";
+      continue;
+    }
+    if (typeof val === "string" && val.length > 600) {
+      out[key] = `${val.slice(0, 600)}…`;
+      continue;
+    }
+    out[key] = val;
+  }
+  return out;
+}
+
+export interface WorkflowStepDiagnostic {
+  readonly nodeId: string;
+  readonly kind: string;
+  readonly title: string;
+  readonly status: string;
+  readonly error?: string | undefined;
+  readonly durationMs?: number | undefined;
+  readonly nodeConfig: Record<string, unknown>;
+  readonly upstreamInputs: ReadonlyArray<{
+    readonly nodeId: string;
+    readonly title: string;
+    readonly kind: string;
+    readonly status: string;
+    readonly outputPreview?: string | undefined;
+    readonly outputImageCount?: number | undefined;
+    readonly outputPath?: string | undefined;
+  }>;
+  readonly renderedInputPreview?: string | undefined;
+  readonly unresolvedPlaceholders?: readonly string[] | undefined;
+  readonly repairHint?: string | undefined;
+}
+
+/**
+ * Builds rich, secret-free diagnostic snapshots for failed (or all requested) steps
+ * directly from the persisted workflow definition + run record so the Copilot can
+ * inspect actual upstream inputs and rendered prompts and patch surgically.
+ */
+export function buildWorkflowRunDiagnostics(
+  run: LoomWorkflowRun,
+  workflow: LoomWorkflowDefinition | null | undefined,
+  includeAllSteps = false,
+): WorkflowStepDiagnostic[] {
+  if (!workflow) return [];
+  const nodeById = new Map(workflow.nodes.map((n) => [n.id, n]));
+  const targetSteps = Object.values(run.stepRuns).filter(
+    (step) => includeAllSteps || step.status === "failed",
+  );
+  if (targetSteps.length === 0) return [];
+
+  return targetSteps.map((step) => {
+    const node = nodeById.get(step.nodeId);
+    const parentEdges = workflow.edges.filter((e) => e.target === step.nodeId);
+    const upstreamInputs = parentEdges.map((edge) => {
+      const parentNode = nodeById.get(edge.source);
+      const parentStep = run.stepRuns[edge.source];
+      const imgCount =
+        parentStep?.outputImageUrls?.length ??
+        parentStep?.outputImagePaths?.length ??
+        (parentStep?.outputImageUrl ? 1 : 0);
+      const preview = summarizeDiagnosticText(parentStep?.outputText, 400);
+      return {
+        nodeId: edge.source,
+        title: parentNode?.title ?? edge.source,
+        kind: parentNode?.kind ?? "unknown",
+        status: parentStep?.status ?? "pending",
+        ...(preview ? { outputPreview: preview } : {}),
+        ...(imgCount > 0 ? { outputImageCount: imgCount } : {}),
+        ...(parentStep?.outputPath ? { outputPath: parentStep.outputPath } : {}),
+      };
+    });
+
+    const upstreamCombined = upstreamInputs
+      .map((u) => (u.outputPreview ? `[${u.title}]\n${u.outputPreview}` : ""))
+      .filter(Boolean)
+      .join("\n\n");
+
+    const cfg = node?.config ?? {};
+    const templateField =
+      typeof cfg.prompt === "string" && cfg.prompt.trim()
+        ? cfg.prompt
+        : typeof cfg.url === "string" && cfg.url.trim()
+          ? cfg.url
+          : typeof cfg.rule === "string" && cfg.rule.trim()
+            ? cfg.rule
+            : typeof cfg.message === "string" && cfg.message.trim()
+              ? cfg.message
+              : undefined;
+
+    const rendered = templateField
+      ? renderDiagnosticTemplate(templateField, workflow, run, upstreamCombined)
+      : undefined;
+    const unresolvedMatches = rendered
+      ? Array.from(new Set(rendered.match(/\{\{[^}]+\}\}/g) ?? []))
+      : [];
+
+    const durationMs =
+      typeof step.startedAt === "number" && typeof step.finishedAt === "number"
+        ? Math.max(0, step.finishedAt - step.startedAt)
+        : undefined;
+
+    return {
+      nodeId: step.nodeId,
+      kind: node?.kind ?? "unknown",
+      title: node?.title ?? step.nodeId,
+      status: step.status,
+      ...(step.error ? { error: step.error } : {}),
+      ...(durationMs !== undefined ? { durationMs } : {}),
+      nodeConfig: sanitizeNodeConfigForDiagnostics(cfg),
+      upstreamInputs,
+      ...(rendered
+        ? {
+            renderedInputPreview: rendered.length > 1200 ? `${rendered.slice(0, 1200)}…` : rendered,
+          }
+        : {}),
+      ...(unresolvedMatches.length > 0 ? { unresolvedPlaceholders: unresolvedMatches } : {}),
+      ...(step.status === "failed"
+        ? {
+            repairHint: `Patch node "${step.nodeId}" with loom_workflow(action="patch", workflow_id="${workflow.id}", patch_nodes=[{ id: "${step.nodeId}", config: ... }]) and resume via loom_workflow(action="rerun_step", run_id="${run.id}", node_id="${step.nodeId}", cascade=true).`,
+          }
+        : {}),
+    };
+  });
+}
+
+export function formatRunSummary(
+  run: LoomWorkflowRun,
+  options?: {
+    workflow?: LoomWorkflowDefinition | null | undefined;
+    includeDiagnostics?: boolean | undefined;
+  },
+) {
   const steps = Object.values(run.stepRuns).map((step: LoomWorkflowStepRun) => ({
     nodeId: step.nodeId,
     status: step.status,
-    ...(typeof step.outputText === "string" && step.outputText
+    ...(typeof step.outputText === "string" && step.outputText && !isRawHtmlPreview(step.outputText)
       ? { outputText: step.outputText.slice(0, 600) }
       : {}),
     ...(step.outputPath ? { outputPath: step.outputPath } : {}),
     ...(step.outputImageUrl ? { outputImageUrl: step.outputImageUrl } : {}),
+    ...(step.outputImageUrls?.length ? { outputImageUrls: step.outputImageUrls } : {}),
+    ...(step.outputItems?.length
+      ? {
+          outputItems: step.outputItems.map((item) => ({
+            title: item.title,
+            kind: item.kind,
+            ...(item.placement ? { placement: item.placement } : {}),
+            ...(item.outputPath ? { outputPath: item.outputPath } : {}),
+            ...(item.outputCanvasCardId ? { outputCanvasCardId: item.outputCanvasCardId } : {}),
+          })),
+        }
+      : {}),
     ...(step.outputAssetIds?.length ? { outputAssetIds: step.outputAssetIds } : {}),
     ...(step.approvalQuestions?.length ? { approvalQuestions: step.approvalQuestions } : {}),
     ...(step.approvalAnswers ? { approvalAnswers: step.approvalAnswers } : {}),
     ...(step.error ? { error: step.error } : {}),
   }));
+
+  const shouldIncludeDiagnostics =
+    Boolean(options?.workflow) && (options?.includeDiagnostics === true || run.status === "failed");
+  const diagnostics = shouldIncludeDiagnostics
+    ? buildWorkflowRunDiagnostics(run, options?.workflow, options?.includeDiagnostics === true)
+    : [];
 
   return {
     id: run.id,
@@ -60,6 +259,7 @@ export function formatRunSummary(run: LoomWorkflowRun) {
     ...(run.finishedAt ? { finishedAt: run.finishedAt } : {}),
     ...(run.error ? { error: run.error } : {}),
     steps,
+    ...(diagnostics.length > 0 ? { diagnostics } : {}),
   };
 }
 
@@ -462,128 +662,6 @@ export function applyIncrementalWorkflowPatch(
   };
 }
 
-const WORKFLOW_NODE_CATALOG = [
-  {
-    kind: "trigger",
-    category: "input",
-    summary: "Workflow entry point: manual brief, chat intent match, cron schedule, or webhook.",
-    keyConfig: {
-      triggerType: ["manual", "chat", "schedule", "webhook"],
-      defaultInput: "Default brief when started manually",
-      includeCanvasContext: "Boolean — read cards from active canvas project",
-      scenario: "Natural-language trigger scenario for chat-triggered workflows",
-      scheduleFreq: ["daily", "weekly", "monthly", "hourly", "once", "cron"],
-      scheduleTime: "Time string e.g. '09:00'",
-    },
-  },
-  {
-    kind: "asset",
-    category: "input",
-    summary:
-      "Inject personal library assets (reference images, docs, brand guidelines) or fixed text.",
-    keyConfig: {
-      assetIds: "Array of personal asset IDs",
-      text: "Optional inline reference text or brand/style constraints",
-    },
-  },
-  {
-    kind: "llm",
-    category: "ai",
-    summary: "AI reasoning / copywriting / prompt-engineering step with template variables.",
-    keyConfig: {
-      executionMode: ["model", "agent"],
-      model: "Optional text model override (provider::modelId)",
-      agentId: "Optional specialized assistant ID when executionMode='agent'",
-      prompt: "Prompt template supporting {{input}} and {{<nodeId>.output}}",
-      system: "Optional system role instruction",
-      skills: "Optional skill names array",
-      assetIds: "Optional personal asset IDs",
-    },
-  },
-  {
-    kind: "condition",
-    category: "condition",
-    summary:
-      "AI or rule-based branching node routing downstream edges by branch ID (e.g. yes / no).",
-    keyConfig: {
-      rule: "Evaluation criterion for routing",
-      routes: "Array of { id, label, condition? } matched against outgoing edge.branch",
-      maxLoops: "1-5 (default 2) for bounded rewrite loops",
-    },
-  },
-  {
-    kind: "approval",
-    category: "condition",
-    summary:
-      "Human-in-the-loop pause node presenting interactive choices or feedback before continuing.",
-    keyConfig: {
-      mode: ["ai", "custom"],
-      questionPrompt: "Instruction for AI to generate structured review questions",
-      maxQuestions: "1-5 (default 3)",
-      questions: "Static [{ id, title, type, options }] list when mode='custom'",
-    },
-  },
-  {
-    kind: "artifact",
-    category: "output",
-    summary:
-      "Generate rich creative outputs (document, webpage, slides, whiteboard, image, video) and deliver to canvas.",
-    keyConfig: {
-      kind: ["document", "webpage", "slides", "whiteboard", "image", "video"],
-      title: "Deliverable title shown on canvas card",
-      prompt: "Generation prompt template ({{input}} / {{<nodeId>.output}})",
-      model: "Optional configured image/video model ID from mediaModels",
-      aspect: "Aspect ratio (e.g. '1:1', '3:4', '16:9', '9:16')",
-      resolution: "Image quality ('1K', '2K', '4K')",
-      deliverToCanvas: "Boolean (default true) to place output card on canvas",
-    },
-  },
-  {
-    kind: "notify",
-    category: "output",
-    summary:
-      "Send completion alerts, save files, post to chat, or push to external IM channels / webhooks.",
-    keyConfig: {
-      target: ["notify", "file", "channel", "messaging", "webhook"],
-      title: "Notification title",
-      message: "Notification body supporting {{input}} and {{<nodeId>.output}}",
-      channelIds: "Array of configured channel IDs when target='messaging'",
-      filePath: "Workspace file path when target='file'",
-    },
-  },
-  {
-    kind: "browser",
-    category: "advanced",
-    summary:
-      "Open URL, inspect page DOM/snapshot, extract text, or capture reference screenshot inside workflow.",
-    keyConfig: { action: ["open", "snapshot", "extract", "screenshot"], url: "Target URL" },
-  },
-  {
-    kind: "tool",
-    category: "advanced",
-    summary: "Invoke a Loom MCP tool directly inside a deterministic step.",
-    keyConfig: { toolName: "Registered Loom tool name", args: "JSON tool arguments" },
-  },
-  {
-    kind: "canvas_op",
-    category: "advanced",
-    summary: "Read or mutate cards on a target canvas project.",
-    keyConfig: { operation: "Canvas operation type", projectId: "Target project ID" },
-  },
-  {
-    kind: "subworkflow",
-    category: "advanced",
-    summary: "Invoke another saved workflow as a reusable modular step.",
-    keyConfig: { workflowId: "Child workflow ID", inputTemplate: "Prompt forwarded to child" },
-  },
-  {
-    kind: "note",
-    category: "annotation",
-    summary: "Non-executable sticky note explaining workflow sections or team conventions.",
-    keyConfig: { text: "Annotation text" },
-  },
-] as const;
-
 export async function buildWorkflowCapabilitiesPayload(
   ctx: RunContext,
   spaceKey: string,
@@ -594,6 +672,51 @@ export async function buildWorkflowCapabilitiesPayload(
   const store = services.getWorkflowStore(spaceKey);
   const assetStore = services.getPersonalAssetStore(spaceKey);
   const engineDataRoot = join(resolve(dataDir), "loom-engine");
+
+  let textModels: Array<{
+    id: string;
+    provider: string;
+    modelId: string;
+    label?: string;
+    isDefault?: boolean;
+  }> = [];
+  try {
+    if (ctx.deps.prisma && ctx.deps.secretStore) {
+      const creds = await listModelCredentials(
+        { prisma: ctx.deps.prisma, secretStore: ctx.deps.secretStore },
+        { userId: ctx.run.userId, spaceId: ctx.run.spaceId },
+        { showMainModel: true, runnable: true },
+      );
+      const seen = new Set<string>();
+      for (const cred of creds) {
+        const provider = cred.provider?.trim();
+        if (!provider) continue;
+        const ids = Array.from(
+          new Set(
+            [cred.modelId, ...(cred.enabledModelIds ?? [])].filter(
+              (m): m is string => typeof m === "string" && m.trim().length > 0,
+            ),
+          ),
+        );
+        for (const modelId of ids) {
+          const composite = `${provider}::${modelId}`;
+          if (seen.has(composite)) continue;
+          seen.add(composite);
+          textModels.push({
+            id: composite,
+            provider,
+            modelId,
+            ...(cred.label ? { label: cred.label } : {}),
+            ...(cred.isDefault && cred.modelId === modelId ? { isDefault: true } : {}),
+          });
+          if (textModels.length >= 40) break;
+        }
+        if (textModels.length >= 40) break;
+      }
+    }
+  } catch {
+    textModels = [];
+  }
 
   let mediaModels: {
     imageModels?: readonly { id: string; label?: string; provider?: string }[];
@@ -621,6 +744,57 @@ export async function buildWorkflowCapabilitiesPayload(
     // Non-fatal if media bridge is unavailable
   }
 
+  let installedSkills: Array<{ name: string; description?: string }> = [];
+  try {
+    if (ctx.deps.prisma) {
+      const records = await listAgentSkillRecords(ctx.deps.prisma, {
+        spaceId: ctx.run.spaceId,
+        userId: ctx.run.userId,
+      });
+      installedSkills = records.slice(0, 40).map((skill) => ({
+        name: skill.name,
+        ...(skill.description ? { description: skill.description.slice(0, 120) } : {}),
+      }));
+    }
+  } catch {
+    installedSkills = [];
+  }
+
+  let availableAgents: Array<{ id: string; name: string; description?: string }> = [];
+  try {
+    const botModel = (
+      ctx.deps.prisma as unknown as {
+        bot?: {
+          findMany?: (
+            args: unknown,
+          ) => Promise<Array<{ id: string; name: string; description?: string | null }>>;
+        };
+      }
+    )?.bot;
+    if (botModel?.findMany) {
+      const bots = await botModel.findMany({
+        where: {
+          spaceId: ctx.run.spaceId,
+          archivedAt: null,
+          OR: [
+            { spawnKey: null },
+            { NOT: { spawnKey: { startsWith: SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX } } },
+          ],
+        },
+        orderBy: [{ pinned: "desc" }, { position: "asc" }, { createdAt: "asc" }],
+        take: 25,
+        select: { id: true, name: true, description: true },
+      });
+      availableAgents = bots.map((bot) => ({
+        id: bot.id,
+        name: bot.name,
+        ...(bot.description ? { description: bot.description.slice(0, 120) } : {}),
+      }));
+    }
+  } catch {
+    availableAgents = [];
+  }
+
   let notificationChannels: Array<{
     id: string;
     name: string;
@@ -643,15 +817,30 @@ export async function buildWorkflowCapabilitiesPayload(
   }
 
   let recentAssets: Array<{ id: string; name: string; kind: string }> = [];
+  let designSystems: Array<{ id: string; name: string; style?: string }> = [];
   let totalAssets = 0;
   try {
     const listed = assetStore.list();
     const items = Array.isArray(listed)
-      ? listed
+      ? (listed as Array<{ id: string; name: string; kind: string; style?: string }>)
       : Array.isArray((listed as { items?: unknown[] })?.items)
-        ? (listed as { items: Array<{ id: string; name: string; kind: string }> }).items
+        ? (listed as { items: Array<{ id: string; name: string; kind: string; style?: string }> })
+            .items
         : [];
     totalAssets = items.length;
+    designSystems = items
+      .filter(
+        (item) =>
+          item.kind === "design-system" ||
+          item.kind === "design_system" ||
+          /design\.md/i.test(item.name),
+      )
+      .slice(0, 20)
+      .map((item) => ({
+        id: item.id,
+        name: item.name,
+        ...(item.style ? { style: item.style } : {}),
+      }));
     recentAssets = items.slice(0, 15).map((item) => ({
       id: item.id,
       name: item.name,
@@ -661,21 +850,135 @@ export async function buildWorkflowCapabilitiesPayload(
     // Non-fatal if asset store fails
   }
 
+  const savedWorkflows = store.list();
+  const reusableSubworkflows = savedWorkflows.slice(0, 25).map((wf) => ({
+    id: wf.id,
+    name: wf.name,
+    ...(wf.description ? { description: wf.description.slice(0, 120) } : {}),
+    nodeCount: wf.nodes.length,
+  }));
+
   return {
     ok: true,
     action: "capabilities",
-    nodeCatalog: WORKFLOW_NODE_CATALOG,
+    nodeCatalog: buildWorkflowNodeCatalogForAi(),
     templateVariables: [
       "{{input}} — combined output from upstream connected nodes (or trigger input)",
       "{{<nodeId>.output}} — exact text output from a specific upstream node ID",
+      "@<nodeTitle> — alias referencing a specific upstream node by title",
     ],
+    textModels,
     mediaModels,
+    installedSkills,
+    availableAgents,
+    designSystems,
     notificationChannels,
+    reusableSubworkflows,
     librarySummary: {
       totalAssets,
       recentAssets,
     },
-    savedWorkflowCount: store.list().length,
+    savedWorkflowCount: savedWorkflows.length,
     presetCount: createDefaultPresetWorkflows().length,
+  };
+}
+
+/**
+ * Collects live workspace resource IDs for the pre-save workflow static compiler.
+ * Reuses the exact same stores as `buildWorkflowCapabilitiesPayload` so validation
+ * and AI discovery never drift apart.
+ */
+export async function collectWorkflowLintEnvironment(
+  ctx: RunContext,
+  spaceKey: string,
+  locale: string | null,
+  currentWorkflowId?: string,
+): Promise<WorkflowLintEnvironment> {
+  const dataDir = ctx.deps.dataDir!;
+  const services = getLoomServices(dataDir);
+  const store = services.getWorkflowStore(spaceKey);
+  const assetStore = services.getPersonalAssetStore(spaceKey);
+  const engineDataRoot = join(resolve(dataDir), "loom-engine");
+
+  const savedWorkflowIds = new Set(store.list().map((wf) => wf.id));
+
+  let assetIds: Set<string> | undefined;
+  try {
+    const listed = assetStore.list();
+    const items = Array.isArray(listed)
+      ? (listed as Array<{ id: string }>)
+      : Array.isArray((listed as { items?: unknown[] })?.items)
+        ? (listed as { items: Array<{ id: string }> }).items
+        : [];
+    assetIds = new Set(items.map((item) => item.id));
+  } catch {
+    assetIds = undefined;
+  }
+
+  let channelIds: Set<string> | undefined;
+  try {
+    const channelStore = new LoomNotificationChannelStore(
+      engineDataRoot,
+      createAesSecretCipher(resolveEncryptionKey(process.env)),
+    );
+    channelIds = new Set(channelStore.list(spaceKey, locale).map((ch) => ch.id));
+  } catch {
+    channelIds = undefined;
+  }
+
+  let imageModelIds: Set<string> | undefined;
+  let videoModelIds: Set<string> | undefined;
+  try {
+    await services.mediaReady;
+    const raw = services.mediaService.getModels(locale ?? undefined) as {
+      imageModels?: { id: string }[];
+      videoModels?: { id: string }[];
+    };
+    if (raw.imageModels?.length) imageModelIds = new Set(raw.imageModels.map((m) => m.id));
+    if (raw.videoModels?.length) videoModelIds = new Set(raw.videoModels.map((m) => m.id));
+  } catch {
+    // Non-fatal
+  }
+
+  let agentIds: Set<string> | undefined;
+  try {
+    const botModel = (
+      ctx.deps.prisma as unknown as {
+        bot?: { findMany?: (args: unknown) => Promise<Array<{ id: string }>> };
+      }
+    )?.bot;
+    if (botModel?.findMany) {
+      const bots = await botModel.findMany({
+        where: { spaceId: ctx.run.spaceId, archivedAt: null },
+        select: { id: true },
+      });
+      agentIds = new Set(bots.map((b) => b.id));
+    }
+  } catch {
+    agentIds = undefined;
+  }
+
+  let installedSkills: Set<string> | undefined;
+  try {
+    if (ctx.deps.prisma) {
+      const skills = await listAgentSkillRecords(ctx.deps.prisma, {
+        spaceId: ctx.run.spaceId,
+        userId: ctx.run.userId,
+      });
+      installedSkills = new Set(skills.map((s) => s.name.trim().toLowerCase()));
+    }
+  } catch {
+    installedSkills = undefined;
+  }
+
+  return {
+    ...(currentWorkflowId ? { currentWorkflowId } : {}),
+    savedWorkflowIds,
+    ...(assetIds ? { assetIds } : {}),
+    ...(channelIds ? { channelIds } : {}),
+    ...(agentIds ? { agentIds } : {}),
+    ...(imageModelIds ? { imageModelIds } : {}),
+    ...(videoModelIds ? { videoModelIds } : {}),
+    ...(installedSkills ? { installedSkills } : {}),
   };
 }

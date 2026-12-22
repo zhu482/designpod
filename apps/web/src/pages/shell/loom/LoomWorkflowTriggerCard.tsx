@@ -3,6 +3,7 @@ import type {
   LoomWorkflowStepRun,
 } from "@designpod/canvas-contracts/workflow-graph";
 import { Handle, Position } from "@designpod/canvas-workbench";
+import { useTimeout } from "@designpod/chat-ui/hooks";
 import { toast } from "@designpod/ui-web";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
@@ -13,17 +14,17 @@ import {
   ChevronDown,
   Copy,
   LoaderCircle,
-  MessageSquare as MessageSquareText,
   MousePointerClick,
   Play,
   Plus,
+  Terminal,
   Trash2,
   Webhook,
   Zap,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-type TriggerModeId = "chat" | "schedule" | "manual" | "webhook";
+type TriggerModeId = "manual" | "schedule" | "webhook";
 
 const TRIGGER_MODE_LIST: ReadonlyArray<{
   id: TriggerModeId;
@@ -32,10 +33,10 @@ const TRIGGER_MODE_LIST: ReadonlyArray<{
   icon: typeof CalendarClock;
 }> = [
   {
-    id: "chat",
-    label: msg`Chat Mention`,
-    iconBg: "bg-[#C7BEDB]/35",
-    icon: MessageSquareText,
+    id: "manual",
+    label: msg`Manual`,
+    iconBg: "bg-muted",
+    icon: MousePointerClick,
   },
   {
     id: "schedule",
@@ -44,14 +45,8 @@ const TRIGGER_MODE_LIST: ReadonlyArray<{
     icon: CalendarClock,
   },
   {
-    id: "manual",
-    label: msg`Manual`,
-    iconBg: "bg-muted",
-    icon: MousePointerClick,
-  },
-  {
     id: "webhook",
-    label: msg`Webhook`,
+    label: msg`External Trigger (Webhook)`,
     iconBg: "bg-muted",
     icon: Webhook,
   },
@@ -66,7 +61,23 @@ const FREQ_OPTIONS: ReadonlyArray<{ value: string; label: MessageDescriptor }> =
   { value: "每年", label: msg`Yearly` },
   { value: "自定义", label: msg`Custom` },
 ];
-const TIME_PRESETS = ["09:00", "12:30", "18:00", "21:00"] as const;
+
+const SCHEDULE_FREQ_ALIASES: Record<string, string> = {
+  once: "一次",
+  hourly: "每小时",
+  daily: "每天",
+  weekly: "每周",
+  monthly: "每月",
+  yearly: "每年",
+  custom: "自定义",
+  cron: "自定义",
+};
+
+function normalizeUiScheduleFreq(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "每天";
+  return SCHEDULE_FREQ_ALIASES[trimmed.toLowerCase()] ?? trimmed;
+}
 const WEEKDAYS: ReadonlyArray<{ value: string; label: MessageDescriptor }> = [
   { value: "周一", label: msg`Mon` },
   { value: "周二", label: msg`Tue` },
@@ -172,7 +183,6 @@ export interface LoomWorkflowTriggerCardProps {
 }
 
 export function LoomWorkflowTriggerCard({
-  workflowId,
   node,
   stepRun,
   selected,
@@ -189,9 +199,12 @@ export function LoomWorkflowTriggerCard({
   const [titleDraft, setTitleDraft] = useState(node.title);
   const [modeDropdownOpen, setModeDropdownOpen] = useState(false);
   const [freqDropdownOpen, setFreqDropdownOpen] = useState(false);
-  const [copiedWebhook, setCopiedWebhook] = useState(false);
+  const [copiedKind, setCopiedKind] = useState<"url" | "curl" | null>(null);
   const [justTriggered, setJustTriggered] = useState(false);
   const [webhookSecretDraft, setWebhookSecretDraft] = useState("");
+
+  useTimeout(() => setCopiedKind(null), copiedKind ? 1500 : null, copiedKind);
+  useTimeout(() => setJustTriggered(false), justTriggered ? 1200 : null, justTriggered);
 
   useEffect(() => {
     setTitleDraft(node.title);
@@ -221,11 +234,11 @@ export function LoomWorkflowTriggerCard({
   const triggerType: TriggerModeId = TRIGGER_MODE_LIST.some((m) => m.id === rawTriggerType)
     ? (rawTriggerType as TriggerModeId)
     : "manual";
-  const activeMode = TRIGGER_MODE_LIST.find((m) => m.id === triggerType) ?? TRIGGER_MODE_LIST[2]!;
+  const activeMode = TRIGGER_MODE_LIST.find((m) => m.id === triggerType) ?? TRIGGER_MODE_LIST[0]!;
   const ActiveModeIcon = activeMode.icon;
 
   const includeCanvasContext = node.config.includeCanvasContext === true;
-  const scheduleFreq = asStr("scheduleFreq", "每天");
+  const scheduleFreq = normalizeUiScheduleFreq(asStr("scheduleFreq", "每天"));
   const scheduleTime = asStr("scheduleTime", "09:00");
   const scheduleDate = asStr("scheduleDate", new Date().toISOString().slice(0, 10));
   const scheduleSubfreq = asStr(
@@ -292,21 +305,15 @@ export function LoomWorkflowTriggerCard({
   };
 
   const resolveScheduleLabel = (rawValue: string): string => {
+    const normalized = normalizeUiScheduleFreq(rawValue);
     const match =
-      FREQ_OPTIONS.find((item) => item.value === rawValue) ??
+      FREQ_OPTIONS.find((item) => item.value === normalized) ??
       WEEKDAYS.find((item) => item.value === rawValue) ??
       MONTH_DAYS.find((item) => item.value === rawValue);
     return match ? i18n._(match.label) : rawValue;
   };
 
-  const handleCycleTime = () => {
-    const idx = TIME_PRESETS.indexOf(scheduleTime as (typeof TIME_PRESETS)[number]);
-    const nextTime = TIME_PRESETS[(idx + 1) % TIME_PRESETS.length]!;
-    updateSchedule(scheduleFreq, scheduleSubfreq, nextTime);
-  };
-
-  const subtitleLabel =
-    node.subtitle && node.subtitle !== "表单入口" ? node.subtitle : t`Canvas · Form Card (Entry)`;
+  const subtitleLabel = node.subtitle && node.subtitle !== "表单入口" ? node.subtitle : t`Entry`;
 
   const cardRingClass = selected
     ? "border-foreground ring-[3px] ring-foreground/10 shadow-[0_14px_34px_rgba(20,21,24,0.10)]"
@@ -520,14 +527,17 @@ export function LoomWorkflowTriggerCard({
                   {resolveScheduleLabel(scheduleSubfreq)}
                 </button>
                 <span className="text-body leading-[21px] text-muted-foreground">{t`at`}</span>
-                <button
-                  type="button"
-                  onClick={handleCycleTime}
-                  title={t`Click to cycle run time`}
-                  className="rounded-lg border border-border bg-muted px-3 py-1 font-mono text-label leading-[18px] text-foreground transition-colors duration-120 hover:border-foreground/30 hover:bg-card"
-                >
-                  {scheduleTime}
-                </button>
+                <input
+                  type="time"
+                  aria-label={t`Run time`}
+                  value={/^\d{2}:\d{2}$/.test(scheduleTime) ? scheduleTime : "09:00"}
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      updateSchedule(scheduleFreq, scheduleSubfreq, e.target.value);
+                    }
+                  }}
+                  className="rounded-lg border border-border bg-muted px-2.5 py-1 font-mono text-label leading-[18px] text-foreground transition-colors duration-120 hover:border-foreground/30 hover:bg-card focus:border-ring focus:outline-none"
+                />
 
                 {scheduleFreq === "一次" && (
                   <input
@@ -612,51 +622,6 @@ export function LoomWorkflowTriggerCard({
             </div>
           )}
 
-          {/* Dynamic Body: Mode = Chat */}
-          {triggerType === "chat" && (
-            <div className="divide-y divide-border">
-              <div className="flex flex-col gap-2 px-3 py-3">
-                <span className="text-label font-medium leading-[16px] tracking-[0.1px] text-muted-foreground">
-                  {t`Trigger command or keywords`}
-                </span>
-                <div className="flex items-center gap-2 rounded-[10px] border border-border bg-card px-3 py-1.5 focus-within:border-foreground/30">
-                  <span className="font-mono text-label leading-[18px] text-muted-foreground">
-                    /
-                  </span>
-                  <input
-                    type="text"
-                    value={asStr("scenario")}
-                    placeholder={t`poster-gen or describe matching chat scenarios...`}
-                    onChange={(e) =>
-                      onUpdateNode({ config: { ...node.config, scenario: e.target.value } })
-                    }
-                    className="w-full border-0 bg-transparent p-0 font-mono text-label leading-[18px] text-foreground placeholder:text-faint-foreground focus:outline-none"
-                  />
-                </div>
-              </div>
-              <div className="flex items-center justify-between px-3 py-3">
-                <span className="text-label leading-[18px] text-muted-foreground">
-                  {t`Include chat context and images`}
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onUpdateNode({
-                      config: { ...node.config, includeCanvasContext: !includeCanvasContext },
-                    })
-                  }
-                  className={`rounded-full px-2.5 py-1 text-label font-medium leading-[16px] tracking-[0.1px] transition-colors ${
-                    includeCanvasContext
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-foreground hover:bg-card"
-                  }`}
-                >
-                  {includeCanvasContext ? t`On` : t`Enable`}
-                </button>
-              </div>
-            </div>
-          )}
-
           {/* Dynamic Body: Mode = Manual */}
           {triggerType === "manual" && (
             <div className="divide-y divide-border">
@@ -665,7 +630,7 @@ export function LoomWorkflowTriggerCard({
                   {t`Manual trigger`}
                 </span>
                 <p className="text-label leading-[18px] text-muted-foreground">
-                  {t`Click "Run Now" below or "Run Workflow" in the top bar to start.`}
+                  {t`Click "Run Now", or @mention this workflow directly in chat.`}
                 </p>
                 <input
                   type="text"
@@ -713,37 +678,64 @@ export function LoomWorkflowTriggerCard({
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2 rounded-[10px] border border-border bg-card px-2.5 py-1.5">
-                  <span className="truncate font-mono text-label leading-[18px] text-foreground">
+                  <span
+                    className={`truncate text-label leading-[18px] ${
+                      asStr("webhookId") ? "font-mono text-foreground" : "text-muted-foreground"
+                    }`}
+                  >
                     {asStr("webhookId")
                       ? `/api/loom/webhook/workflows/${asStr("webhookId")}`
-                      : `/api/loom/workflows/${workflowId || "..."}/webhook`}
+                      : t`Save workflow to generate callback URL`}
                   </span>
-                  <button
-                    type="button"
-                    title={t`Copy URL`}
-                    aria-label={t`Copy URL`}
-                    onClick={() => {
-                      const origin =
-                        typeof window !== "undefined"
-                          ? window.location.origin
-                          : "http://127.0.0.1:5203";
-                      const webhookPath = asStr("webhookId")
-                        ? `/api/loom/webhook/workflows/${asStr("webhookId")}`
-                        : `/api/loom/workflows/${workflowId || "wf"}/webhook`;
-                      const url = `${origin}${webhookPath}`;
-                      void navigator.clipboard.writeText(url);
-                      setCopiedWebhook(true);
-                      toast.success(t`Webhook URL copied`);
-                      setTimeout(() => setCopiedWebhook(false), 1500);
-                    }}
-                    className="shrink-0 text-muted-foreground hover:text-foreground"
-                  >
-                    {copiedWebhook ? (
-                      <Check className="size-3.5 text-success" />
-                    ) : (
-                      <Copy className="size-3.5" />
-                    )}
-                  </button>
+                  {asStr("webhookId") && (
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        title={t`Copy URL`}
+                        aria-label={t`Copy URL`}
+                        onClick={() => {
+                          const origin =
+                            typeof window !== "undefined"
+                              ? window.location.origin
+                              : "http://127.0.0.1:5203";
+                          const url = `${origin}/api/loom/webhook/workflows/${asStr("webhookId")}`;
+                          void navigator.clipboard.writeText(url);
+                          setCopiedKind("url");
+                          toast.success(t`Webhook URL copied`);
+                        }}
+                        className="text-muted-foreground hover:text-foreground"
+                      >
+                        {copiedKind === "url" ? (
+                          <Check className="size-3.5 text-success" />
+                        ) : (
+                          <Copy className="size-3.5" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        title={t`Copy cURL`}
+                        aria-label={t`Copy cURL`}
+                        onClick={() => {
+                          const origin =
+                            typeof window !== "undefined"
+                              ? window.location.origin
+                              : "http://127.0.0.1:5203";
+                          const url = `${origin}/api/loom/webhook/workflows/${asStr("webhookId")}`;
+                          const curlCmd = `curl -X POST "${url}" -H "Authorization: Bearer YOUR_SECRET" -H "Content-Type: application/json" -d '{"input":"Hello"}'`;
+                          void navigator.clipboard.writeText(curlCmd);
+                          setCopiedKind("curl");
+                          toast.success(t`cURL command copied`);
+                        }}
+                        className="text-muted-foreground hover:text-foreground"
+                      >
+                        {copiedKind === "curl" ? (
+                          <Check className="size-3.5 text-success" />
+                        ) : (
+                          <Terminal className="size-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="flex flex-col gap-2 px-3 py-3">
@@ -830,17 +822,16 @@ export function LoomWorkflowTriggerCard({
           </div>
         )}
 
-        {/* Bottom Primary CTA Button */}
+        {/* Secondary Trigger Test Button */}
         <button
           type="button"
           disabled={isRunningWorkflow}
           onMouseDown={stopCanvasInteraction}
           onClick={() => {
             setJustTriggered(true);
-            setTimeout(() => setJustTriggered(false), 1200);
             onRunWorkflow(asStr("defaultInput"));
           }}
-          className="nodrag flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-primary py-3 text-body-sm font-medium leading-[18px] text-primary-foreground shadow-sm transition-colors duration-120 hover:bg-primary-hover disabled:opacity-60"
+          className="nodrag flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border/80 bg-background py-2 text-body-sm font-medium leading-[18px] text-foreground/85 transition-colors duration-120 hover:bg-muted disabled:opacity-60"
         >
           <span>
             {isRunningWorkflow
@@ -854,7 +845,7 @@ export function LoomWorkflowTriggerCard({
           ) : justTriggered ? (
             <Check className="size-3.5" />
           ) : (
-            <Play className="size-3.5 fill-current" />
+            <Play className="size-3 fill-current opacity-75" />
           )}
         </button>
       </article>

@@ -1287,4 +1287,106 @@ describe("applyQueuedOp add-image layout", () => {
     expect(imgs).toHaveLength(1);
     expect(imgs[0]!.sourceInstanceId).toBe("sb-shot-img-1");
   });
+
+  it("clusters consecutive add-audio and add-table cards horizontally with 48px gap", () => {
+    let audioState: LoomCanvasRecord = {
+      workbenchBasicNodes: [],
+      workbenchImages: [],
+      workbenchInstances: [],
+      workbenchEdges: [],
+    };
+    audioState = applyQueuedOp(audioState, {
+      type: "add-audio",
+      id: "audio-1",
+      title: "配乐 1",
+      status: "generating",
+    })!;
+    audioState = applyQueuedOp(audioState, {
+      type: "add-audio",
+      id: "audio-2",
+      title: "配乐 2",
+      status: "generating",
+    })!;
+    const audios = audioState.workbenchBasicNodes as Array<{
+      id: string;
+      x: number;
+      y: number;
+      width: number;
+    }>;
+    expect(audios[1]!.y).toBe(audios[0]!.y);
+    expect(audios[1]!.x - (audios[0]!.x + audios[0]!.width)).toBe(CANVAS_GAP_X);
+
+    let tableState: LoomCanvasRecord = {
+      workbenchBasicNodes: [],
+      workbenchImages: [],
+      workbenchInstances: [],
+      workbenchEdges: [],
+    };
+    tableState = applyQueuedOp(tableState, {
+      type: "add-table",
+      id: "table-1",
+      title: "表格 1",
+      status: "generating",
+    })!;
+    tableState = applyQueuedOp(tableState, {
+      type: "add-table",
+      id: "table-2",
+      title: "表格 2",
+      status: "generating",
+    })!;
+    const tables = tableState.workbenchBasicNodes as Array<{
+      id: string;
+      x: number;
+      y: number;
+      width: number;
+    }>;
+    expect(tables[1]!.y).toBe(tables[0]!.y);
+    expect(tables[1]!.x - (tables[0]!.x + tables[0]!.width)).toBe(CANVAS_GAP_X);
+  });
+
+  it("upgrades a pre-created text card to kind='brief' when update-card includes briefData", () => {
+    let state: LoomCanvasRecord = {
+      workbenchBasicNodes: [
+        {
+          id: "basic-text-legacy",
+          kind: "text",
+          title: "30s 竖屏宣传片 · 视觉定调卡",
+          text: "旧占位内容",
+          x: 80,
+          y: 80,
+          width: 420,
+          height: 360,
+        },
+      ],
+      workbenchImages: [],
+      workbenchInstances: [],
+      workbenchEdges: [],
+    };
+    state = applyQueuedOp(state, {
+      type: "update-card",
+      id: "basic-text-legacy",
+      title: "30s 竖屏宣传片 · 视觉定调卡",
+      briefData: {
+        template: "video-direction",
+        blocks: [
+          { type: "header", headline: "前 2 秒强钩子抓停" },
+          {
+            type: "diagram",
+            preset: "curve",
+            points: [
+              { label: "钩子", time: "0-2s", level: 0.9 },
+              { label: "落版", time: "27-30s", level: 0.5 },
+            ],
+          },
+        ],
+      },
+    })!;
+    const nodes = state.workbenchBasicNodes as Array<Record<string, unknown>>;
+    const updated = nodes.find((n) => n.id === "basic-text-legacy");
+    expect(updated?.kind).toBe("brief");
+    expect(updated?.width).toBe(560);
+    expect(updated?.height).toBe(580);
+    expect(updated?.briefData).toBeTruthy();
+    expect(updated?.text).toContain("前 2 秒强钩子抓停");
+  });
 });

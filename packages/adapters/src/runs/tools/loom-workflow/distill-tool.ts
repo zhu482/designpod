@@ -13,8 +13,14 @@ import {
   resolveTargetProjectId,
   scopedKeyForRun,
 } from "../run-tools-loom-shared.js";
+import { deliverWorkflowSummaryCard } from "./chat-callback.js";
 import { loadChatTraceForDistillation } from "./chat-trace.js";
-import { formatWorkflowSummaryPayload, normalizeAndValidateGraph } from "./graph-ops.js";
+import { lintAndNormalizeWorkflowGraph } from "./graph-linter.js";
+import {
+  collectWorkflowLintEnvironment,
+  formatWorkflowSummaryPayload,
+  normalizeAndValidateGraph,
+} from "./graph-ops.js";
 
 function buildDistillLlmRunner(ctx: RunContext): ((prompt: string) => Promise<string>) | undefined {
   if (!ctx.runModel) return undefined;
@@ -163,11 +169,15 @@ export async function loomDistillWorkflow(ctx: RunContext, call: ToolCall) {
     if ("error" in validated) {
       return call.finish({ error: validated.error });
     }
-    const allWarnings = [...distilled.warnings, ...validated.warnings];
+    const lintEnv = await collectWorkflowLintEnvironment(ctx, scoped.spaceKey, locale ?? null);
+    const lint = lintAndNormalizeWorkflowGraph(validated.nodes, validated.edges, lintEnv);
+    const allWarnings = Array.from(
+      new Set([...distilled.warnings, ...validated.warnings, ...lint.warnings]),
+    );
 
     if (!save) {
       return call.finish({
-        ok: true,
+        ok: lint.errors.length === 0,
         action: "distilled_preview",
         saved: false,
         source: distilled.source,
@@ -179,7 +189,23 @@ export async function loomDistillWorkflow(ctx: RunContext, call: ToolCall) {
         draft: {
           name: distilled.name,
           description: distilled.description,
-          nodes: validated.nodes,
+          nodes: lint.nodes,
+          edges: validated.edges,
+        },
+        ...(lint.errors.length > 0 ? { validationErrors: lint.errors } : {}),
+        ...(allWarnings.length > 0 ? { warnings: allWarnings } : {}),
+        ...(lint.autoFixes.length > 0 ? { autoFixes: lint.autoFixes } : {}),
+      });
+    }
+
+    if (lint.errors.length > 0) {
+      return call.finish({
+        error: `Distilled workflow validation failed with ${lint.errors.length} issue(s). Inspect validationErrors and save a repaired graph.`,
+        validationErrors: lint.errors,
+        draft: {
+          name: distilled.name,
+          description: distilled.description,
+          nodes: lint.nodes,
           edges: validated.edges,
         },
         ...(allWarnings.length > 0 ? { warnings: allWarnings } : {}),
@@ -191,16 +217,34 @@ export async function loomDistillWorkflow(ctx: RunContext, call: ToolCall) {
         name: distilled.name,
         description: distilled.description,
         ...(icon ? { icon } : {}),
-        nodes: validated.nodes,
+        nodes: lint.nodes,
         edges: validated.edges,
       },
       locale,
     );
 
+    const summaryCardPosted = await deliverWorkflowSummaryCard({
+      prisma: ctx.deps.prisma,
+      events: ctx.deps.events,
+      spaceId: ctx.run.spaceId,
+      threadId: ctx.run.threadId,
+      botId: ctx.bot.id,
+      workflow: created,
+      mode: "created",
+      locale,
+    });
+
     return call.finish({
       ok: true,
       action: "distilled",
       saved: true,
+      ...(summaryCardPosted
+        ? {
+            summaryCardPosted: true,
+            replyHint:
+              "An interactive workflow summary card is already displayed in chat. Reply in 1-2 concise plain sentences without repeating the node list or exposing internal IDs.",
+          }
+        : {}),
       source: distilled.source,
       parameterized: distilled.parameterized,
       mappedCount: distilled.mappedCount,
@@ -209,6 +253,7 @@ export async function loomDistillWorkflow(ctx: RunContext, call: ToolCall) {
       ...(distilled.cardIdByNodeId ? { cardIdByNodeId: distilled.cardIdByNodeId } : {}),
       workflow: formatWorkflowSummaryPayload(created),
       ...(allWarnings.length > 0 ? { warnings: allWarnings } : {}),
+      ...(lint.autoFixes.length > 0 ? { autoFixes: lint.autoFixes } : {}),
     });
   } catch (error) {
     return call.finish({ error: error instanceof Error ? error.message : String(error) });

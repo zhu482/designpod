@@ -8,37 +8,33 @@ import {
   RichInlineSurface,
 } from "@designpod/canvas-components";
 import type {
-  LoomMediaAudioMode,
   LoomMediaSpeechCapability,
   LoomMediaSpeechProviderOption,
 } from "@designpod/canvas-contracts/ipc";
-import { Clock, Cpu, FileText, Link2, Mic, Sparkles } from "lucide-react";
+import { Cpu, FileText, Link2, Mic, Sparkles } from "lucide-react";
 import type { CanvasMediaModel } from "../../platform/media-catalog";
 import type { CanvasUiHost } from "../../platform/ui-host";
-import { requireCanvasMenuRenderer, requireCanvasPopoverRenderer } from "../../platform/ui-host";
+import { requireCanvasMenuRenderer } from "../../platform/ui-host";
 import type { BasicCanvasNodeData, CanvasAudioResult } from "../BasicCanvasNode";
 import { CanvasCardComposer, CanvasCardComposerExpandButton } from "../CanvasCardComposer";
-import { CanvasSelectionItem } from "../CanvasSelectionItem";
 import type { useInlineAttachmentEditor } from "../useInlineCanvasTokens";
 import styles from "./AudioCanvasNode.module.css";
-import { audioModeLabel, audioPromptPlaceholder, formatAudioDuration } from "./audio-node-helpers";
+import type { AudioComposerMode } from "./audio-node-helpers";
+import { audioPromptPlaceholder } from "./audio-node-helpers";
 
-const AUDIO_MODES: readonly LoomMediaAudioMode[] = ["music", "sfx", "speech"];
+const AUDIO_COMPOSER_MODES: readonly AudioComposerMode[] = ["music", "speech"];
 
 export interface AudioComposerPanelProps {
   item: BasicCanvasNodeData["node"];
   uiHost: CanvasUiHost | null;
-  mode: LoomMediaAudioMode;
-  onModeChange: (next: LoomMediaAudioMode) => void;
+  mode: AudioComposerMode;
+  onModeChange: (next: AudioComposerMode) => void;
   selectedModel: string;
   onModelChange: (next: string) => void;
   visibleMusicModels: readonly CanvasMediaModel[];
   speech: LoomMediaSpeechCapability | undefined;
   selectedVoiceId: string;
   onVoiceChange: (next: string) => void;
-  lengthSec: number;
-  lengthOptions: readonly number[];
-  onLengthChange: (next: number) => void;
   modeReady: boolean;
   busy: boolean;
   submitting: boolean;
@@ -50,8 +46,8 @@ export interface AudioComposerPanelProps {
   isZh: boolean;
   expanded: boolean;
   onToggleExpand: () => void;
-  openToolbarMenu: "" | "model" | "params" | "voice";
-  setOpenToolbarMenu: (next: "" | "model" | "params" | "voice") => void;
+  openToolbarMenu: "" | "model" | "voice";
+  setOpenToolbarMenu: (next: "" | "model" | "voice") => void;
   audioInlineEditor: ReturnType<typeof useInlineAttachmentEditor>;
   textByTokenId: ReadonlyMap<string, { name: string; path: string; linked: boolean }>;
   onGenerate: () => void;
@@ -69,9 +65,6 @@ export function AudioComposerPanel({
   speech,
   selectedVoiceId,
   onVoiceChange,
-  lengthSec,
-  lengthOptions,
-  onLengthChange,
   modeReady,
   busy,
   submitting,
@@ -91,7 +84,6 @@ export function AudioComposerPanel({
   onCancelActiveTask,
 }: AudioComposerPanelProps) {
   const renderMenu = requireCanvasMenuRenderer(uiHost);
-  const renderPopover = requireCanvasPopoverRenderer(uiHost);
   const disabled = busy || submitting;
 
   const speechProviders: readonly LoomMediaSpeechProviderOption[] =
@@ -103,7 +95,7 @@ export function AudioComposerPanel({
         : speechProviders[0]
       : undefined;
   const activeMusicModel =
-    mode !== "speech" && selectedModel !== "auto"
+    mode === "music" && selectedModel !== "auto"
       ? visibleMusicModels.find((entry) => entry.id === selectedModel)
       : undefined;
   const voiceOptions = activeSpeechProvider?.voices ?? speech?.voices ?? [];
@@ -111,15 +103,7 @@ export function AudioComposerPanel({
 
   const autoHint =
     mode === "speech"
-      ? speech?.source === "dedicated_voice"
-        ? isZh
-          ? "专用语音"
-          : "Voice"
-        : speech?.source === "llm_fallback"
-          ? isZh
-            ? "大模型兜底"
-            : "LLM"
-          : undefined
+      ? activeSpeechProvider?.label || speech?.providerLabel || undefined
       : visibleMusicModels[0]
         ? formatCleanModelLabel(visibleMusicModels[0].label)
         : undefined;
@@ -176,14 +160,6 @@ export function AudioComposerPanel({
       if (speechProviders.length > 0) {
         items.push({ id: "sep-speech", kind: "separator" });
         for (const entry of speechProviders) {
-          const channel =
-            entry.source === "llm_fallback"
-              ? isZh
-                ? "大模型兜底"
-                : "LLM"
-              : isZh
-                ? "专用语音"
-                : "Voice";
           items.push({
             id: `speech:${entry.id}`,
             value: `speech:${entry.id}`,
@@ -191,7 +167,6 @@ export function AudioComposerPanel({
               <>
                 {renderModelIcon(entry.model || entry.id, entry.id, entry.label)}
                 <span className="loom-model-menu-name">{entry.label}</span>
-                <span className="loom-model-menu-channel">{channel}</span>
               </>
             ),
           });
@@ -224,17 +199,18 @@ export function AudioComposerPanel({
         });
       }
     }
+
     return items;
   })();
 
   const unconfiguredMessage =
     mode === "speech"
       ? isZh
-        ? "未检测到可用语音渠道。请在「设置 → 语音」绑定服务，或连接 OpenAI / OpenRouter / xAI 密钥。"
-        : "No speech provider configured. Connect one in Settings → Voice or add an OpenAI, OpenRouter, or xAI key."
+        ? "未检测到可用配音渠道。请在「设置 → 语音」绑定服务，或连接 Google / OpenAI / OpenRouter / xAI 密钥。"
+        : "No voice provider configured. Connect one in Settings → Voice or add a Google, OpenAI, OpenRouter, or xAI key."
       : isZh
-        ? "未检测到可用音乐/音效渠道。请在「模型设置 → 音乐」配置 API Key。"
-        : "No music/SFX provider configured. Add an API key under Model Settings → Music.";
+        ? "未检测到可用音乐渠道。请在「模型设置 → 音乐」配置 API Key。"
+        : "No music provider configured. Add an API key under Model Settings → Music.";
 
   return (
     <CanvasCardComposer
@@ -257,9 +233,9 @@ export function AudioComposerPanel({
             <div
               className="loom-card-composer-mode-tabs"
               role="tablist"
-              aria-label={isZh ? "音频模式" : "Audio mode"}
+              aria-label={isZh ? "音频类型" : "Audio type"}
             >
-              {AUDIO_MODES.map((entry) => (
+              {AUDIO_COMPOSER_MODES.map((entry) => (
                 <button
                   key={entry}
                   type="button"
@@ -270,7 +246,7 @@ export function AudioComposerPanel({
                   disabled={disabled}
                   onClick={() => onModeChange(entry)}
                 >
-                  {audioModeLabel(entry, isZh)}
+                  {entry === "speech" ? (isZh ? "配音" : "Voice") : isZh ? "音乐" : "Music"}
                 </button>
               ))}
             </div>
@@ -345,7 +321,7 @@ export function AudioComposerPanel({
                   selectedModel === "auto"
                     ? isZh
                       ? "自动按优先级选择可用渠道"
-                      : "Automatically routes to best available provider"
+                      : "Automatically selects the best available provider"
                     : currentModelLabel
                 }
               >
@@ -369,51 +345,7 @@ export function AudioComposerPanel({
             items: modelMenuItems,
           })}
 
-          {mode !== "speech" ? (
-            <>
-              <span className="minimax-image-divider" aria-hidden="true" />
-              {renderPopover({
-                open: openToolbarMenu === "params",
-                onOpenChange: (next) => setOpenToolbarMenu(next ? "params" : ""),
-                contentClassName: "is-params-menu",
-                ariaLabel: isZh ? "音频时长" : "Audio duration",
-                side: "top",
-                align: "start",
-                trigger: (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="minimax-image-chip is-params"
-                    data-testid="audio-length-trigger"
-                    disabled={disabled}
-                    aria-expanded={openToolbarMenu === "params"}
-                  >
-                    <Clock size={13.5} strokeWidth={1.75} aria-hidden="true" />
-                    <span>{formatAudioDuration(lengthSec, isZh)}</span>
-                  </Button>
-                ),
-                children: (
-                  <section>
-                    <strong>{isZh ? "时长" : "Duration"}</strong>
-                    <div className="minimax-image-option-grid is-duration">
-                      {lengthOptions.map((sec) => (
-                        <CanvasSelectionItem
-                          key={sec}
-                          selected={lengthSec === sec}
-                          onClick={() => {
-                            onLengthChange(sec);
-                            setOpenToolbarMenu("");
-                          }}
-                        >
-                          {formatAudioDuration(sec, isZh)}
-                        </CanvasSelectionItem>
-                      ))}
-                    </div>
-                  </section>
-                ),
-              })}
-            </>
-          ) : voiceOptions.length > 0 ? (
+          {mode === "speech" && voiceOptions.length > 0 ? (
             <>
               <span className="minimax-image-divider" aria-hidden="true" />
               {renderMenu({

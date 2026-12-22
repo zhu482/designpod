@@ -1,6 +1,6 @@
 "use client";
 
-import type { LoomMediaAudioMode } from "@designpod/canvas-contracts/ipc";
+import { formatCleanModelLabel } from "@designpod/canvas-components";
 import { ChevronLeft, ChevronRight, Music2, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import React from "react";
 import type { BasicCanvasNodeData, CanvasAudioResult } from "../BasicCanvasNode";
@@ -12,12 +12,7 @@ import { CanvasEmptyCardSurface } from "../CanvasNodeStarter";
 import { CanvasOutputFrame, CanvasOutputStatus } from "../CanvasOutputNode";
 import { CanvasSaveAssetButton } from "../CanvasSaveAssetButton";
 import styles from "./AudioCanvasNode.module.css";
-import {
-  audioModeLabel,
-  audioRouteBadgeLabel,
-  computeWaveformBars,
-  formatClockTime,
-} from "./audio-node-helpers";
+import { computeWaveformBars, formatClockTime } from "./audio-node-helpers";
 
 export interface AudioOutputPreviewProps {
   item: BasicCanvasNodeData["node"];
@@ -25,7 +20,6 @@ export interface AudioOutputPreviewProps {
   busy: boolean;
   submitting: boolean;
   isZh: boolean;
-  mode: LoomMediaAudioMode;
   statusText: string;
   results: readonly CanvasAudioResult[];
   activeResultIndex: number;
@@ -47,7 +41,6 @@ export function AudioOutputPreview({
   busy,
   submitting,
   isZh,
-  mode,
   statusText,
   results,
   activeResultIndex,
@@ -80,20 +73,22 @@ export function AudioOutputPreview({
   );
 
   const progress = duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0;
-  const displayMode = activeResult?.mode ?? mode;
-  const routeBadge = audioRouteBadgeLabel(
-    activeResult?.routeReason ?? item.audioTask?.routeReason,
-    activeResult?.routeSource ?? item.audioTask?.routeSource,
-    isZh,
-  );
   const extLabel =
     activeResult?.path.split(".").pop()?.toUpperCase() ||
     activeResult?.mime?.split("/").pop()?.toUpperCase() ||
     item.sourceMime?.split("/").pop()?.toUpperCase() ||
     "MP3";
-  const modelLabel = activeResult?.model || "";
+  const modelLabel = activeResult?.model ? formatCleanModelLabel(activeResult.model) : "";
   const effectiveDuration =
     duration > 0 ? duration : typeof activeResult?.length === "number" ? activeResult.length : 0;
+  const subtitleText = [modelLabel, effectiveDuration > 0 ? formatClockTime(effectiveDuration) : ""]
+    .filter(Boolean)
+    .join(" · ");
+  const trackTitle = item.title?.trim() || (isZh ? "音频" : "Audio");
+  const captionText =
+    activeResult?.prompt?.trim() ||
+    item.text?.trim() ||
+    (isZh ? "点击卡片继续调整或重新生成" : "Select card to refine or regenerate");
 
   const togglePlay = () => {
     const el = audioRef.current;
@@ -183,73 +178,91 @@ export function AudioOutputPreview({
               }}
             />
 
-            <div className={styles.playerTop}>
-              <div className={styles.metaCluster}>
-                <span className={styles.modePill}>{audioModeLabel(displayMode, isZh)}</span>
-                {routeBadge ? (
-                  <span className={styles.modePill} data-testid="audio-route-badge">
-                    {routeBadge}
-                  </span>
-                ) : null}
-                {modelLabel ? <span className={styles.modelMeta}>{modelLabel}</span> : null}
-              </div>
-              {results.length > 1 ? (
-                <div
-                  className={`${styles.versionNav} nodrag nopan`}
-                  onPointerDown={(event) => event.stopPropagation()}
-                >
-                  <button
-                    type="button"
-                    className={styles.versionBtn}
-                    aria-label={isZh ? "上一版本" : "Previous version"}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onStepVersion(-1);
-                    }}
-                  >
-                    <ChevronLeft size={12} aria-hidden="true" />
-                  </button>
-                  <span className={styles.versionLabel} data-testid="audio-version-indicator">
-                    {activeResultIndex + 1}/{results.length}
-                  </span>
-                  <button
-                    type="button"
-                    className={styles.versionBtn}
-                    aria-label={isZh ? "下一版本" : "Next version"}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onStepVersion(1);
-                    }}
-                  >
-                    <ChevronRight size={12} aria-hidden="true" />
-                  </button>
+            <header className={styles.playerHeader}>
+              <div className={styles.headerMain}>
+                <div className={styles.trackBadge} aria-hidden="true">
+                  <Music2 size={16} strokeWidth={1.75} />
                 </div>
-              ) : null}
-            </div>
+                <div className={styles.trackMeta}>
+                  <h3 className={styles.trackTitle} title={trackTitle}>
+                    {trackTitle}
+                  </h3>
+                  {subtitleText ? (
+                    <span className={styles.trackSub} title={activeResult.model || subtitleText}>
+                      {subtitleText}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className={styles.headerRight}>
+                {results.length > 1 ? (
+                  <div
+                    className={`${styles.versionNav} nodrag nopan`}
+                    onPointerDown={(event) => event.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      className={styles.versionBtn}
+                      aria-label={isZh ? "上一版本" : "Previous version"}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onStepVersion(-1);
+                      }}
+                    >
+                      <ChevronLeft size={12} aria-hidden="true" />
+                    </button>
+                    <span className={styles.versionLabel} data-testid="audio-version-indicator">
+                      {activeResultIndex + 1}/{results.length}
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.versionBtn}
+                      aria-label={isZh ? "下一版本" : "Next version"}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onStepVersion(1);
+                      }}
+                    >
+                      <ChevronRight size={12} aria-hidden="true" />
+                    </button>
+                  </div>
+                ) : null}
+                <span className={styles.formatPill} data-testid="audio-format-pill">
+                  {extLabel}
+                </span>
+              </div>
+            </header>
 
             <div
-              className={`${styles.playerMain} nodrag nopan`}
+              className={`${styles.playerWell} nodrag nopan`}
               onPointerDown={(e) => e.stopPropagation()}
             >
-              <button
-                type="button"
-                className={styles.playBtn}
-                disabled={!mediaSrc}
-                data-testid="audio-play-btn"
-                aria-label={playing ? (isZh ? "暂停" : "Pause") : isZh ? "播放" : "Play"}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  togglePlay();
-                }}
-              >
-                {playing ? (
-                  <Pause size={16} fill="currentColor" strokeWidth={1.75} aria-hidden="true" />
-                ) : (
-                  <Play size={16} fill="currentColor" strokeWidth={1.75} aria-hidden="true" />
-                )}
-              </button>
+              <div className={styles.wellControls}>
+                <button
+                  type="button"
+                  className={styles.playBtn}
+                  disabled={!mediaSrc}
+                  data-testid="audio-play-btn"
+                  aria-label={playing ? (isZh ? "暂停" : "Pause") : isZh ? "播放" : "Play"}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    togglePlay();
+                  }}
+                >
+                  {playing ? (
+                    <Pause size={16} fill="currentColor" strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <Play
+                      size={16}
+                      fill="currentColor"
+                      strokeWidth={1.75}
+                      className={styles.playIconShift}
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
 
-              <div className={styles.waveWrap}>
                 <button
                   type="button"
                   className={styles.waveBars}
@@ -272,39 +285,34 @@ export function AudioOutputPreview({
                     );
                   })}
                 </button>
-                <div className={styles.timeRow}>
-                  <span>{formatClockTime(currentTime)}</span>
-                  <span>
-                    {effectiveDuration > 0 ? formatClockTime(effectiveDuration) : "--:--"}
-                  </span>
-                </div>
+
+                <button
+                  type="button"
+                  className={styles.muteBtn}
+                  data-testid="audio-mute-btn"
+                  aria-label={muted ? (isZh ? "取消静音" : "Unmute") : isZh ? "静音" : "Mute"}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    toggleMute();
+                  }}
+                >
+                  {muted ? (
+                    <VolumeX size={16} strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <Volume2 size={16} strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                </button>
               </div>
 
-              <button
-                type="button"
-                className={styles.muteBtn}
-                data-testid="audio-mute-btn"
-                aria-label={muted ? (isZh ? "取消静音" : "Unmute") : isZh ? "静音" : "Mute"}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  toggleMute();
-                }}
-              >
-                {muted ? (
-                  <VolumeX size={15} strokeWidth={1.75} aria-hidden="true" />
-                ) : (
-                  <Volume2 size={15} strokeWidth={1.75} aria-hidden="true" />
-                )}
-              </button>
+              <div className={styles.timeRow}>
+                <span>{formatClockTime(currentTime)}</span>
+                <span>{effectiveDuration > 0 ? formatClockTime(effectiveDuration) : "--:--"}</span>
+              </div>
             </div>
 
-            <div className={styles.footerCaption}>
-              <span className={styles.promptSnippet}>
-                {item.text?.trim() ||
-                  (isZh ? "点击卡片继续调整或重新生成" : "Select card to refine or regenerate")}
-              </span>
-              <span className={styles.extTag}>{extLabel}</span>
-            </div>
+            <footer className={styles.footerCaption}>
+              <span className={styles.promptSnippet}>{captionText}</span>
+            </footer>
           </div>
         ) : audioFailed ? (
           <CanvasFailedState
@@ -315,11 +323,7 @@ export function AudioOutputPreview({
         ) : (
           <CanvasEmptyCardSurface
             icon={<Music2 size={22} strokeWidth={1.75} />}
-            hint={
-              isZh
-                ? "点击输入描述，生成配乐、音效或配音"
-                : "Enter a prompt below to generate music, SFX, or voiceover"
-            }
+            hint={isZh ? "点击输入描述，生成音频" : "Enter a prompt below to generate audio"}
             ariaLabel={isZh ? "音频预览区" : "Audio preview area"}
           />
         )}

@@ -85,6 +85,8 @@ function resolveReasoningIndex(raw: unknown): number {
 export interface LoomWorkflowConditionCardProps {
   node: LoomWorkflowNode;
   connectedModels?: readonly ConnectedModelChoice[];
+  defaultModelKey?: string | undefined;
+  modelsLoaded?: boolean | undefined;
   stepRun?: LoomWorkflowStepRun | undefined;
   selected: boolean;
   hasUpstreamInput: boolean;
@@ -103,6 +105,8 @@ export interface LoomWorkflowConditionCardProps {
 export function LoomWorkflowConditionCard({
   node,
   connectedModels = [],
+  defaultModelKey = "",
+  modelsLoaded = false,
   stepRun,
   selected,
   hasUpstreamInput,
@@ -168,8 +172,12 @@ export function LoomWorkflowConditionCard({
   const ruleText = typeof node.config.rule === "string" ? node.config.rule : "";
   const activeModelKey = typeof node.config.model === "string" ? node.config.model.trim() : "";
   const modelDisplay = useMemo(
-    () => resolveWorkflowModelDisplay(connectedModels, activeModelKey),
-    [connectedModels, activeModelKey],
+    () =>
+      resolveWorkflowModelDisplay(connectedModels, activeModelKey, {
+        defaultModelKey,
+        modelsLoaded,
+      }),
+    [connectedModels, activeModelKey, defaultModelKey, modelsLoaded],
   );
   const activeModelLabel = modelDisplay.label || t`Default model`;
   const reasoningIdx = resolveReasoningIndex(node.config.reasoning);
@@ -222,7 +230,7 @@ export function LoomWorkflowConditionCard({
   const subtitleLabel =
     node.subtitle && node.subtitle !== "条件分流" && node.subtitle !== "分支判断"
       ? node.subtitle
-      : t`Canvas · Form Card (Branch)`;
+      : t`Branch`;
 
   const cardRingClass = selected
     ? "border-foreground ring-[3px] ring-foreground/10 shadow-[0_14px_34px_rgba(20,21,24,0.10)]"
@@ -413,6 +421,8 @@ export function LoomWorkflowConditionCard({
                   <div className="absolute left-0 top-[calc(100%+6px)] z-50">
                     <LoomWorkflowModelPopover
                       connectedModels={connectedModels}
+                      defaultModelKey={defaultModelKey}
+                      modelsLoaded={modelsLoaded}
                       value={activeModelKey}
                       onSelect={(key) => {
                         onUpdateNode({ config: { ...node.config, model: key } });
@@ -663,20 +673,20 @@ export function LoomWorkflowConditionCard({
           </div>
         )}
 
-        {/* Primary CTA Button */}
+        {/* Secondary Step Test Action */}
         <button
           type="button"
           disabled={isRunningWorkflow}
           onMouseDown={stopCanvasInteraction}
           onClick={handleRunClick}
-          className="nodrag flex w-full items-center justify-center gap-1.5 rounded-full bg-primary py-2.5 text-body font-medium text-primary-foreground shadow-[0_2px_8px_rgba(20,21,24,0.12)] transition-all duration-120 hover:bg-primary-hover active:scale-[0.99] disabled:opacity-50"
+          className="nodrag flex w-full items-center justify-center gap-1.5 rounded-xl border border-border/80 bg-background py-2 text-body-sm font-medium text-foreground/85 transition-colors duration-120 hover:bg-muted active:scale-[0.99] disabled:opacity-50"
         >
           {isRunningWorkflow ? (
-            <LoaderCircle className="size-4 animate-spin" />
+            <LoaderCircle className="size-3.5 animate-spin" />
           ) : (
             <>
-              <span>{t`Run`}</span>
-              <Play className="size-3.5 fill-current" />
+              <span>{stepRun ? t`Rerun this step` : t`Test this step`}</span>
+              <Play className="size-3 fill-current opacity-75" />
             </>
           )}
         </button>

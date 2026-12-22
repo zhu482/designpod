@@ -372,9 +372,9 @@ export function buildLoomWorkflowHint(
   if (matches.length > 0) {
     const topList = matches
       .slice(0, 2)
-      .map((m) => `「${m.name}」(id: ${m.workflowId}, score=${m.score})`)
+      .map((m) => `「${m.name}」(id: ${m.workflowId}, 用途: "${m.scenario}", score=${m.score})`)
       .join("、");
-    return `<loom-workflow-hint>\n命中已保存工作流：${topList}（如需直接执行或查看节点详情，可调用 loom_workflow）。\n</loom-workflow-hint>`;
+    return `<loom-workflow-hint>\n命中已保存工作流：${topList}。若用户本轮明确意图执行该工作流，请直接调用 loom_workflow(action="start", workflow_id="...", trigger_input="...") 启动执行。\n</loom-workflow-hint>`;
   }
 
   const sampleNames = workflows

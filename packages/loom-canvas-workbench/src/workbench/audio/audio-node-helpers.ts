@@ -1,8 +1,4 @@
-import type {
-  LoomMediaAudioMode,
-  LoomMediaAudioRouteReason,
-  LoomMediaAudioRouteSource,
-} from "@designpod/canvas-contracts/ipc";
+import type { LoomMediaAudioMode } from "@designpod/canvas-contracts/ipc";
 import { projectFileUrl } from "../../platform/api-base";
 import type { CanvasMediaModel } from "../../platform/media-catalog";
 import type { BasicCanvasNodeData, CanvasAudioResult, CanvasBasicNode } from "../BasicCanvasNode";
@@ -11,43 +7,28 @@ import {
   extractReadableCanvasAttachmentText,
 } from "../canvas-linked-attachments";
 
-export const AUDIO_CARD_DEFAULT_WIDTH = 380;
-export const AUDIO_CARD_DEFAULT_HEIGHT = 188;
-export const AUDIO_CARD_MIN_WIDTH = 320;
-export const AUDIO_CARD_MIN_HEIGHT = 160;
-export const DEFAULT_AUDIO_LENGTHS_SEC = [15, 30, 60, 120, 180] as const;
+export const AUDIO_CARD_DEFAULT_WIDTH = 420;
+export const AUDIO_CARD_DEFAULT_HEIGHT = 224;
+export const AUDIO_CARD_MIN_WIDTH = 340;
+export const AUDIO_CARD_MIN_HEIGHT = 188;
+
+export type AudioComposerMode = "music" | "speech";
 
 export function normalizeAudioMode(raw: unknown): LoomMediaAudioMode {
   return raw === "sfx" || raw === "speech" ? raw : "music";
 }
 
-export function audioModeLabel(mode: LoomMediaAudioMode, isZh: boolean): string {
-  if (mode === "sfx") return isZh ? "音效" : "SFX";
-  if (mode === "speech") return isZh ? "配音" : "Voice";
-  return isZh ? "配乐" : "Music";
+export function normalizeAudioComposerMode(raw: unknown): AudioComposerMode {
+  return raw === "speech" ? "speech" : "music";
 }
 
-export function audioPromptPlaceholder(mode: LoomMediaAudioMode, isZh: boolean): string {
-  if (mode === "sfx") {
-    return isZh ? "描述需要的环境音或转场音效…" : "Describe the ambient sound or SFX…";
-  }
+export function audioPromptPlaceholder(mode: AudioComposerMode, isZh: boolean): string {
   if (mode === "speech") {
-    return isZh ? "输入要朗读的口播或旁白文案…" : "Enter the script or narration to speak…";
+    return isZh ? "输入要朗读的口播或旁白文案…" : "Enter the script or narration to speak...";
   }
-  return isZh ? "描述配乐风格、情绪与乐器…" : "Describe music style, mood, and instruments…";
-}
-
-export function audioRouteBadgeLabel(
-  reason: LoomMediaAudioRouteReason | undefined,
-  source: LoomMediaAudioRouteSource | undefined,
-  isZh: boolean,
-): string | null {
-  if (reason === "user_specified") return isZh ? "指定模型" : "Pinned";
-  if (reason === "fallback_chain") return isZh ? "备用切换" : "Failover";
-  if (reason === "llm_fallback" || source === "llm") return isZh ? "大模型兜底" : "LLM fallback";
-  if (reason === "dedicated_voice" || source === "voice") return isZh ? "专用语音" : "Voice";
-  if (reason === "dedicated_music" || source === "music") return isZh ? "专用音乐" : "Music";
-  return null;
+  return isZh
+    ? "描述想要的音乐风格、情绪、乐器或时长…"
+    : "Describe music style, mood, instruments, or duration...";
 }
 
 export function selectVisibleMusicModels(
@@ -139,14 +120,6 @@ export async function resolveAudioGenerationPrompt(
   );
   const parts = [draftText.trim(), ...resolved.map((text) => text.trim()).filter(Boolean)];
   return parts.filter(Boolean).join("\n\n");
-}
-
-export function formatAudioDuration(seconds: number | undefined, isZh = true): string {
-  if (!seconds || !Number.isFinite(seconds)) return isZh ? "30秒" : "30s";
-  if (seconds >= 60 && seconds % 60 === 0) {
-    return isZh ? `${seconds / 60}分钟` : `${seconds / 60}m`;
-  }
-  return isZh ? `${Math.round(seconds)}秒` : `${Math.round(seconds)}s`;
 }
 
 export function formatClockTime(seconds: number): string {

@@ -3,12 +3,29 @@ import type {
   VideoProjectAssetKind,
   VideoStorylineProject,
 } from "@designpod/canvas-contracts";
-import { Box, Globe, Image, Music, Plus, Sparkles, User } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Box,
+  Captions,
+  ChevronRight,
+  Film,
+  Globe,
+  Image,
+  ImagePlus,
+  Music,
+  PenLine,
+  Plus,
+  Sparkles,
+  User,
+} from "lucide-react";
 import React from "react";
+import { buildLoomFileUrl } from "../../loom-file-url";
 
 export type StorylineSidebarTab = "story" | "assets";
 
 export interface StorylineSidebarProps {
+  agentId: string;
+  serverId?: string | undefined;
   isEn: boolean;
   tab: StorylineSidebarTab;
   project: VideoStorylineProject;
@@ -18,6 +35,7 @@ export interface StorylineSidebarProps {
     segmentId: string,
     patch: { story?: string; subtitle?: string; nextFlow?: string },
   ) => void;
+  onResizeSegment?: (segmentId: string, nextDurationSec: number) => void;
   onReorderSegment: (fromId: string, toId: string) => void;
   onAddSegment: () => void;
   onUpdateMusicBpm?: (bpm: number | undefined) => void;
@@ -63,6 +81,19 @@ export const StorylineSidebar = React.memo(function StorylineSidebar(props: Stor
   const { isEn, tab, project, selectedSegmentId } = props;
   const dragIdRef = React.useRef<string | null>(null);
   const [dragOverId, setDragOverId] = React.useState<string | null>(null);
+  const [editingDurId, setEditingDurId] = React.useState<string | null>(null);
+  const [durDraft, setDurDraft] = React.useState("");
+
+  const commitDuration = React.useCallback(
+    (segmentId: string) => {
+      const parsed = Number.parseFloat(durDraft);
+      setEditingDurId(null);
+      if (Number.isFinite(parsed) && parsed >= 0.4 && parsed <= 60) {
+        props.onResizeSegment?.(segmentId, Math.round(parsed * 10) / 10);
+      }
+    },
+    [durDraft, props],
+  );
 
   if (tab === "assets") {
     const assets: VideoProjectAsset[] = project.assets;
@@ -155,6 +186,9 @@ export const StorylineSidebar = React.memo(function StorylineSidebar(props: Stor
           const isGap = seg.state === "gap";
           const isVideo = seg.state === "video";
           const hasNext = idx + 1 < project.segments.length;
+          const thumbUrl = seg.stillPath
+            ? buildLoomFileUrl(props.agentId, seg.stillPath, props.serverId)
+            : null;
           return (
             <div
               key={seg.id}
@@ -201,8 +235,20 @@ export const StorylineSidebar = React.memo(function StorylineSidebar(props: Stor
             >
               <div className="loom-sl-row-head">
                 <span className="loom-sl-row-head-left">
-                  <span className="loom-sl-code">{seg.code}</span>
-                  <span className={`loom-sl-pill${isVideo ? " is-video" : ""}`}>
+                  <span
+                    className={`loom-sl-thumb${!thumbUrl ? " is-empty" : ""}${isGap ? " is-gap" : ""}`}
+                    aria-hidden="true"
+                  >
+                    {thumbUrl ? (
+                      <img src={thumbUrl} alt="" draggable={false} />
+                    ) : isVideo ? (
+                      <Film size={13} strokeWidth={1.75} />
+                    ) : isGap ? null : (
+                      <ImagePlus size={13} strokeWidth={1.7} />
+                    )}
+                  </span>
+                  <span className={`loom-sl-code${active ? " is-active" : ""}`}>{seg.code}</span>
+                  <span className={`loom-sl-kind-pill${active ? " is-active" : ""}`}>
                     {isGap
                       ? isEn
                         ? "Gap"
@@ -216,45 +262,102 @@ export const StorylineSidebar = React.memo(function StorylineSidebar(props: Stor
                           : "静帧"}
                   </span>
                 </span>
-                <span className="loom-sl-dur">{`${seg.durationSec.toFixed(1)}s`}</span>
+
+                {active && !isGap && props.onResizeSegment ? (
+                  editingDurId === seg.id ? (
+                    <input
+                      type="number"
+                      min={0.4}
+                      max={60}
+                      step={0.1}
+                      aria-label={isEn ? "Duration seconds" : "镜头时长（秒）"}
+                      className="loom-sl-dur-input"
+                      value={durDraft}
+                      ref={(el) => {
+                        if (el) el.focus();
+                      }}
+                      onClick={(ev) => ev.stopPropagation()}
+                      onChange={(ev) => setDurDraft(ev.target.value)}
+                      onBlur={() => commitDuration(seg.id)}
+                      onKeyDown={(ev) => {
+                        if (ev.key === "Enter") {
+                          ev.preventDefault();
+                          commitDuration(seg.id);
+                        } else if (ev.key === "Escape") {
+                          ev.preventDefault();
+                          setEditingDurId(null);
+                        }
+                      }}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      className="loom-sl-dur-pill"
+                      title={isEn ? "Click to edit duration" : "点击修改时长"}
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        setDurDraft(seg.durationSec.toFixed(1));
+                        setEditingDurId(seg.id);
+                      }}
+                    >
+                      {`${seg.durationSec.toFixed(1)}s`}
+                    </button>
+                  )
+                ) : (
+                  <span className="loom-sl-dur-right">
+                    <span className="loom-sl-dur">{`${seg.durationSec.toFixed(1)}s`}</span>
+                    {!active ? (
+                      <ChevronRight size={13} strokeWidth={1.75} aria-hidden="true" />
+                    ) : null}
+                  </span>
+                )}
               </div>
 
               {active && !isGap ? (
-                <>
-                  <textarea
-                    rows={3}
-                    className="loom-sl-textarea"
-                    aria-label={isEn ? "Segment story" : "本镜故事"}
-                    placeholder={
-                      isEn ? "Describe what happens in this shot…" : "写下这一镜想讲的故事…"
-                    }
-                    value={seg.story}
-                    onClick={(ev) => ev.stopPropagation()}
-                    onChange={(ev) => props.onUpdateSegment(seg.id, { story: ev.target.value })}
-                  />
-                  <div className="loom-sl-inline-field">
-                    <span>“</span>
+                <div className="loom-sl-editor-body">
+                  <div className="loom-sl-field-section">
+                    <div className="loom-sl-field-label">
+                      <PenLine size={12} strokeWidth={1.8} aria-hidden="true" />
+                      <span>{isEn ? "Scene Story" : "画面故事"}</span>
+                    </div>
+                    <textarea
+                      rows={3}
+                      className="loom-sl-textarea-box"
+                      aria-label={isEn ? "Segment story" : "画面故事"}
+                      placeholder={
+                        isEn
+                          ? "Click to describe what happens in this shot…"
+                          : "点击输入这一镜想讲的故事…"
+                      }
+                      value={seg.story}
+                      onClick={(ev) => ev.stopPropagation()}
+                      onChange={(ev) => props.onUpdateSegment(seg.id, { story: ev.target.value })}
+                    />
+                  </div>
+
+                  <div className="loom-sl-input-pill">
+                    <Captions size={13.5} strokeWidth={1.75} aria-hidden="true" />
                     <input
                       type="text"
                       className="loom-sl-inline-input"
                       aria-label={isEn ? "Subtitle" : "旁白字幕"}
-                      placeholder={isEn ? "Subtitle or voiceover…" : "旁白或字幕…"}
+                      placeholder={isEn ? "Add voiceover or subtitle…" : "添加旁白或字幕…"}
                       value={seg.subtitle}
                       onClick={(ev) => ev.stopPropagation()}
                       onChange={(ev) =>
                         props.onUpdateSegment(seg.id, { subtitle: ev.target.value })
                       }
                     />
-                    <span>”</span>
                   </div>
+
                   {hasNext ? (
-                    <div className="loom-sl-inline-field">
-                      <span>↳</span>
+                    <div className="loom-sl-input-pill">
+                      <ArrowLeftRight size={13} strokeWidth={1.75} aria-hidden="true" />
                       <input
                         type="text"
                         className="loom-sl-inline-input"
-                        aria-label={isEn ? "Transition to next" : "到下一镜的转变"}
-                        placeholder={isEn ? "How it flows into next shot…" : "到下一镜怎么过渡…"}
+                        aria-label={isEn ? "Transition to next" : "到下一镜的过渡"}
+                        placeholder={isEn ? "Set transition to next shot…" : "设置到下一镜的过渡…"}
                         value={seg.nextFlow}
                         onClick={(ev) => ev.stopPropagation()}
                         onChange={(ev) =>
@@ -263,18 +366,37 @@ export const StorylineSidebar = React.memo(function StorylineSidebar(props: Stor
                       />
                     </div>
                   ) : null}
-                </>
+                </div>
               ) : (
-                <p className="loom-sl-prose">
-                  {seg.story ||
-                    (isGap
-                      ? isEn
-                        ? "Deleted gap. Ready to fill"
-                        : "已删空档，待补齐"
-                      : isEn
-                        ? "Click to write this shot's story…"
-                        : "点击编辑本镜故事…")}
-                </p>
+                <div className="loom-sl-summary-foot">
+                  <div className="loom-sl-summary-copy">
+                    <p className="loom-sl-prose">
+                      {seg.story ||
+                        (isGap
+                          ? isEn
+                            ? "Deleted gap. Ready to fill"
+                            : "已删空档，待补齐"
+                          : isEn
+                            ? "Click to edit this shot & story"
+                            : "点击编辑本镜画面与故事")}
+                    </p>
+                    {!isGap && seg.subtitle.trim() ? (
+                      <div className="loom-sl-prose-sub">{`“${seg.subtitle.trim()}”`}</div>
+                    ) : null}
+                  </div>
+                  {!isGap ? (
+                    <button
+                      type="button"
+                      className="loom-sl-edit-chip"
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        props.onSelectSegment(seg.id);
+                      }}
+                    >
+                      {isEn ? "Edit" : "编辑"}
+                    </button>
+                  ) : null}
+                </div>
               )}
             </div>
           );

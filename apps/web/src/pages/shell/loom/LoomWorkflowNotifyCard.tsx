@@ -191,7 +191,7 @@ export function LoomWorkflowNotifyCard({
   const subtitleLabel =
     node.subtitle && node.subtitle !== "通知与同步" && node.subtitle !== "结果通知"
       ? node.subtitle
-      : t`Canvas · Form Card (Output)`;
+      : t`Notify`;
 
   const cardRingClass = selected
     ? "border-foreground ring-[3px] ring-foreground/10 shadow-[0_14px_34px_rgba(20,21,24,0.10)]"
@@ -674,24 +674,24 @@ export function LoomWorkflowNotifyCard({
           </div>
         )}
 
-        {/* Primary Run Button */}
+        {/* Secondary Step Test Action */}
         <button
           type="button"
           disabled={isRunningWorkflow}
           onMouseDown={stopCanvasInteraction}
           onClick={handleRunClick}
-          className={`nodrag flex w-full items-center justify-center gap-1.5 rounded-full py-2.5 text-body font-medium transition-all duration-120 disabled:opacity-50 ${
+          className={`nodrag flex w-full items-center justify-center gap-1.5 rounded-xl border py-2 text-body-sm font-medium transition-colors duration-120 disabled:opacity-50 ${
             canRun
-              ? "bg-primary text-primary-foreground shadow-[0_2px_8px_rgba(20,21,24,0.12)] hover:bg-primary-hover active:scale-[0.99]"
-              : "cursor-not-allowed bg-muted text-muted-foreground hover:bg-muted/80"
+              ? "border-border/80 bg-background text-foreground/85 hover:bg-muted active:scale-[0.99]"
+              : "cursor-not-allowed border-border/60 bg-muted/60 text-muted-foreground"
           }`}
         >
           {isRunningWorkflow ? (
-            <LoaderCircle className="size-4 animate-spin" />
+            <LoaderCircle className="size-3.5 animate-spin" />
           ) : (
             <>
-              <span>{i18n._(activeChannel.cta)}</span>
-              <Play className="size-3.5 fill-current" />
+              <span>{stepRun ? t`Rerun this step` : t`Test this step`}</span>
+              <Play className="size-3 fill-current opacity-75" />
             </>
           )}
         </button>

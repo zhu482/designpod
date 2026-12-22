@@ -7,6 +7,7 @@ import { recordArtifactVersion } from "@designpod/studio-engine/artifact-version
 import type { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
 import type { LoomLocale } from "@designpod/studio-engine/locale-utils";
 import { pickLoomText, resolveRequestLocale } from "@designpod/studio-engine/locale-utils";
+import { isPostGenQaEnabled } from "@designpod/studio-engine/post-gen-qa-gates";
 import type {
   TextGenerationAttachment,
   TextGenerationLength,
@@ -98,6 +99,7 @@ export interface MountLoomCanvasTextJobRoutesDeps {
   readonly runtime?: AgentRuntime;
   readonly resolveModel?: CanvasTextResolveModel;
   readonly runPersonalAssetPrompt?: CanvasTextFallbackRunner;
+  readonly enableLightQa?: boolean;
 }
 
 const MAX_STORED_JOBS = 120;
@@ -454,8 +456,11 @@ export function mountLoomCanvasTextJobRoutes(
           },
         });
         const content = outcome.content;
+        const textQaEnabled = deps.enableLightQa ?? isPostGenQaEnabled("textLightQa");
         const qaInspection =
-          outputKind === "text" && content.trim() ? inspectTextDocumentQuality(content) : null;
+          textQaEnabled && outputKind === "text" && content.trim()
+            ? inspectTextDocumentQuality(content)
+            : null;
         const qaNeedsAsyncRepair = Boolean(qaInspection?.needsRepair);
 
         let persistedVersionId: string | undefined;
@@ -498,7 +503,11 @@ export function mountLoomCanvasTextJobRoutes(
         const current = jobs.get(jobId);
         if (current) {
           const initialQaStatus: LoomCanvasTextQaStatus | undefined =
-            outputKind === "text" ? (qaNeedsAsyncRepair ? "checking" : "passed") : undefined;
+            textQaEnabled && outputKind === "text"
+              ? qaNeedsAsyncRepair
+                ? "checking"
+                : "passed"
+              : undefined;
           const settled: LoomCanvasTextJobRecord = {
             ...current,
             status: "succeeded",

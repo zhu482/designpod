@@ -188,7 +188,7 @@ export const editorHtml = `<div class="flex h-full flex-col">
                 </div>
                 <div id="plane" class="absolute left-0 top-0" style="transform-origin:0 0">
                     <div id="frames"></div>
-                    <iframe id="frame" aria-label="Design canvas" sandbox="allow-scripts" class="block bg-white"
+                    <iframe id="frame" aria-label="Design canvas" sandbox="allow-scripts allow-same-origin" allow="clipboard-write" class="block bg-white"
                         style="border:0;position:absolute;left:0;top:0"></iframe>
                     <div id="pgrid" class="pointer-events-none absolute hidden"></div>
                 </div>

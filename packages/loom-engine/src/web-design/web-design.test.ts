@@ -960,4 +960,78 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
     expect(res.level).toBe("L1-inspiration");
     expect(res.inspirationRefs.map((r) => r.id)).toEqual(["web:c-end-coffee"]);
   });
+
+  it("prevents austere minimalist DESIGN.md specs from hijacking high-energy promo pages while forwarding industry/tone", async () => {
+    const minimalSpec = {
+      id: "ds-minimal-shop",
+      name: "Swiss Minimal Retail",
+      description:
+        "Minimalist monochrome Swiss editorial ecommerce storefront with generous whitespace",
+      tags: ["ecommerce", "shop", "minimal", "editorial", "whitespace"],
+      previewTheme: { isDark: false, background: "#ffffff", accent: "#111111" },
+      previewSwatches: [],
+      depth: "full",
+    } as never;
+    const promoSpec = {
+      id: "ds-vibrant-promo",
+      name: "Festive Promo Campaign",
+      description:
+        "Bold vibrant colorful ecommerce promo campaign landing page with energetic deals",
+      tags: ["ecommerce", "shop", "promo", "campaign", "vibrant", "bold"],
+      previewTheme: { isDark: false, background: "#fff5f2", accent: "#ff2d55" },
+      previewSwatches: [],
+      depth: "full",
+    } as never;
+
+    const promoPick = pickMatchingV4DesignSystem(
+      [minimalSpec, promoSpec],
+      "做一个双11电商大促活动落地页，满减狂欢爆款热卖",
+      "c-side-showcase",
+    );
+    expect(promoPick?.id).toBe("ds-vibrant-promo");
+
+    const minimalPromoPick = pickMatchingV4DesignSystem(
+      [minimalSpec, promoSpec],
+      "做一个极简留白高级克制的双11护肤电商活动页",
+      "c-side-showcase",
+    );
+    expect(minimalPromoPick?.id).toBe("ds-minimal-shop");
+
+    const searchChannel = vi.fn(async () => ({
+      items: [
+        {
+          id: "web:promo-landing",
+          title: "Vibrant Holiday Campaign Storefront",
+          description: "High-energy promo landing page",
+          thumbnailUrl: "https://example.com/promo.webp",
+          scope: "full-site" as const,
+          platform: "web" as const,
+          webScope: "full-site" as const,
+          carrier: "screenshot" as const,
+          category: "Hero 首屏",
+          styles: ["撞色"],
+          tags: ["promo", "ecommerce"],
+          sourceId: "curated",
+          sourceName: "Curated",
+          fetchedAt: Date.now(),
+        },
+      ],
+      total: 1,
+      facets: { categories: [], styles: [], tones: [] },
+    }));
+
+    const res = await retrieveWebDesignReferenceAsync({
+      title: "双11美妆大促",
+      prompt: "做一个暗黑炫酷的双11电商大促活动页，满减狂欢",
+      cloudClient: {
+        isConfigured: () => true,
+        searchChannel: searchChannel as never,
+      },
+    });
+    expect(searchChannel).toHaveBeenCalled();
+    const callArgs = searchChannel.mock.calls[0] as unknown[];
+    expect(callArgs[0]).toBe("web");
+    expect(callArgs[1]).toMatchObject({ platform: "web", tone: "dark", industry: "电商" });
+    expect(res.inspirationRefs[0]?.id).toBe("web:promo-landing");
+  });
 });

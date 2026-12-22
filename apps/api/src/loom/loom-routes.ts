@@ -24,7 +24,13 @@ import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
 import type { Duplex } from "node:stream";
 import { Readable } from "node:stream";
-import type { JobPublisher, RealtimeFanout, SecretStore } from "@designpod/adapter-kit";
+import type {
+  AgentRunModel,
+  AgentRuntime,
+  JobPublisher,
+  RealtimeFanout,
+  SecretStore,
+} from "@designpod/adapter-kit";
 import type { McpStdioPolicy } from "@designpod/adapters";
 import {
   agentCli,
@@ -36,6 +42,7 @@ import {
   WebSocketServer,
 } from "@designpod/adapters";
 import {
+  createWorkflowCanonicalArtifactBridge,
   deliverWorkflowOriginEvent,
   loadChatTraceForDistillation,
 } from "@designpod/adapters/loom-workflow-callback";
@@ -135,6 +142,7 @@ import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets
 import {
   ChromeUnavailableError,
   CodeVideoValidationError,
+  collectHyperframesDependencyPaths,
   renderCodeAnimationToVideo,
 } from "@designpod/studio-engine/video/code-video-renderer";
 import type { StartVideoExportInput } from "@designpod/studio-engine/video-export";
@@ -226,6 +234,11 @@ export interface MountLoomRoutesDeps {
     scope: { userId: string; spaceId: string },
     input: { runId?: string; botId?: string },
   ) => Promise<boolean>;
+  readonly isWorkflowModelAvailable?: (
+    scope: { userId: string; spaceId: string },
+    provider: string,
+    modelId: string,
+  ) => Promise<boolean>;
   readonly runPersonalAssetPrompt?: (
     scope: { userId: string; spaceId: string },
     prompt: string,
@@ -240,6 +253,13 @@ export interface MountLoomRoutesDeps {
       signal?: AbortSignal | undefined;
     },
   ) => Promise<string>;
+  readonly runtime?: AgentRuntime;
+  readonly resolveWorkflowModel?: (input: {
+    userId: string;
+    spaceId: string;
+    botId?: string | undefined;
+    requestedModel?: string | undefined;
+  }) => Promise<AgentRunModel>;
   readonly generateWorkflowMedia?: LoomWorkflowRunnerDeps["generateMedia"];
   readonly deliverWorkflowChannelMessage?: LoomWorkflowRunnerDeps["deliverChannelMessage"];
   readonly sendWorkflowWebhook?: LoomWorkflowRunnerDeps["sendWebhook"];
@@ -781,6 +801,18 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         },
         ...(deps.generateWorkflowMedia
           ? { generateMediaOverride: deps.generateWorkflowMedia }
+          : {}),
+        ...(deps.runtime && deps.resolveWorkflowModel && !deps.generateWorkflowMedia
+          ? {
+              generateCanonicalArtifact: createWorkflowCanonicalArtifactBridge({
+                dataDir: deps.dataDir,
+                spaceId,
+                runtime: deps.runtime,
+                resolveUserId: () => resolveActorUserIdForSpace(spaceId),
+                resolveRunModel: deps.resolveWorkflowModel,
+                getLocale: getWorkflowLocale,
+              }),
+            }
           : {}),
         ...(deps.deliverWorkflowChannelMessage
           ? { deliverChannelMessageOverride: deps.deliverWorkflowChannelMessage }
@@ -2198,6 +2230,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         width?: unknown;
         height?: unknown;
         transparent?: unknown;
+        variables?: unknown;
       } | null;
       const htmlPath = typeof body?.htmlPath === "string" ? body.htmlPath.trim() : "";
       if (!htmlPath || !/\.html?$/i.test(htmlPath)) {
@@ -2230,29 +2263,63 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const width = rawWidth - (rawWidth % 2);
       const height = rawHeight - (rawHeight % 2);
       const transparent = body?.transparent === true;
+      const variables =
+        body?.variables && typeof body.variables === "object" && !Array.isArray(body.variables)
+          ? (body.variables as Record<string, unknown>)
+          : undefined;
       const ext = transparent ? "webm" : "mp4";
       const mimeType = transparent ? "video/webm" : "video/mp4";
 
       const htmlBytes = await readFile(absHtml);
-      const hash = createHash("sha256")
-        .update(htmlBytes)
-        .update(`|${durationSec}|${fps}|${width}x${height}|${transparent ? "alpha" : "opaque"}`)
-        .digest("hex")
-        .slice(0, 16);
+      const depPaths = await collectHyperframesDependencyPaths(absHtml);
+      const hasher = createHash("sha256");
+      hasher.update(htmlBytes);
+      for (const depPath of depPaths) {
+        hasher.update(`|dep:${depPath}:`);
+        try {
+          hasher.update(await readFile(depPath));
+        } catch {
+          hasher.update("MISSING");
+        }
+      }
+      hasher.update(
+        `|${durationSec}|${fps}|${width}x${height}|${transparent ? "alpha" : "opaque"}|${variables ? JSON.stringify(variables) : ""}`,
+      );
+      const hash = hasher.digest("hex").slice(0, 16);
 
       const relOutput = `.loom/video-baked/html-${hash}.${ext}`;
       const absOutput = await canvasStore.resolveSafeFilePath(key, relOutput);
+      const absMeta = `${absOutput}.meta.json`;
       const workspaceRoot = canvasStore.getAgentWorkspaceRoot(key);
 
       if (existsSync(absOutput)) {
+        let cachedMeta: {
+          durationSec?: number;
+          width?: number;
+          height?: number;
+          fps?: number;
+        } | null = null;
+        if (existsSync(absMeta)) {
+          try {
+            cachedMeta = JSON.parse(await readFile(absMeta, "utf8")) as {
+              durationSec?: number;
+              width?: number;
+              height?: number;
+              fps?: number;
+            };
+          } catch {
+            cachedMeta = null;
+          }
+        }
         return c.json({
           ok: true,
           outputPath: relOutput,
           mimeType,
-          durationSec,
-          width,
-          height,
-          fps,
+          durationSec:
+            typeof cachedMeta?.durationSec === "number" ? cachedMeta.durationSec : durationSec,
+          width: typeof cachedMeta?.width === "number" ? cachedMeta.width : width,
+          height: typeof cachedMeta?.height === "number" ? cachedMeta.height : height,
+          fps: typeof cachedMeta?.fps === "number" ? cachedMeta.fps : fps,
           cached: true,
           hash,
         });
@@ -2273,7 +2340,25 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
             format: ext,
             transparent,
             quality: "high",
+            lint: true,
+            ...(variables ? { variables } : {}),
           });
+          try {
+            const { writeFile } = await import("node:fs/promises");
+            await writeFile(
+              absMeta,
+              JSON.stringify({
+                durationSec: rendered.durationSec,
+                width: rendered.width,
+                height: rendered.height,
+                fps: rendered.fps,
+                driveMode: rendered.driveMode,
+              }),
+              "utf8",
+            );
+          } catch {
+            // Sidecar metadata write failure must not fail a completed render.
+          }
           return {
             ok: true as const,
             outputPath: relOutput,
@@ -2307,7 +2392,15 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         return c.json({ ok: false, code: error.code, error: error.message }, 503);
       }
       if (error instanceof CodeVideoValidationError) {
-        return c.json({ ok: false, code: "INVALID_CODE_VIDEO", error: error.message }, 400);
+        return c.json(
+          {
+            ok: false,
+            code: "INVALID_CODE_VIDEO",
+            error: error.message,
+            ...(error.lintErrors ? { lintErrors: error.lintErrors } : {}),
+          },
+          400,
+        );
       }
       return jsonError(c, error);
     }
@@ -3438,7 +3531,92 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       });
       const workflows = collectWorkflowLineageFromStore(getWorkflowStore(actor.spaceId));
       const lineage: LibraryGraphLineageData = { workflows, canvases };
-      return c.json({ ok: true, lineage });
+      const manualLinks = store.listGraphLinks("manual");
+      return c.json({ ok: true, lineage, manualLinks });
+    } catch (error) {
+      return jsonError(c, error);
+    }
+  });
+
+  app.get("/api/loom/personal-assets/links", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    try {
+      const store = getPersonalAssetStore(actor.spaceId);
+      const rawKind = c.req.query("kind")?.trim();
+      const kind =
+        rawKind === "manual" || rawKind === "canvas" || rawKind === "workflow" || rawKind === "chat"
+          ? rawKind
+          : undefined;
+      return c.json({ ok: true, links: store.listGraphLinks(kind) });
+    } catch (error) {
+      return jsonError(c, error);
+    }
+  });
+
+  app.post("/api/loom/personal-assets/links", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    try {
+      const body = await c.req.json();
+      const store = getPersonalAssetStore(actor.spaceId);
+      const rawList =
+        isPlainObject(body) && Array.isArray(body.links)
+          ? body.links
+          : isPlainObject(body)
+            ? [body]
+            : [];
+      const saved = [];
+      for (const item of rawList.slice(0, 200)) {
+        if (!isPlainObject(item)) continue;
+        const sourceAssetId =
+          typeof item.sourceAssetId === "string"
+            ? item.sourceAssetId
+            : typeof item.source === "string"
+              ? item.source
+              : "";
+        const targetAssetId =
+          typeof item.targetAssetId === "string"
+            ? item.targetAssetId
+            : typeof item.target === "string"
+              ? item.target
+              : "";
+        if (!sourceAssetId.trim() || !targetAssetId.trim()) continue;
+        const rawKind = typeof item.kind === "string" ? item.kind : "manual";
+        const kind =
+          rawKind === "manual" ||
+          rawKind === "canvas" ||
+          rawKind === "workflow" ||
+          rawKind === "chat"
+            ? rawKind
+            : "manual";
+        saved.push(
+          store.upsertGraphLink({
+            ...(typeof item.id === "string" ? { id: item.id } : {}),
+            sourceAssetId,
+            targetAssetId,
+            kind,
+            ...(typeof item.label === "string" ? { label: item.label } : {}),
+            ...(typeof item.strength === "number" ? { strength: item.strength } : {}),
+            ...(typeof item.createdAt === "number" ? { createdAt: item.createdAt } : {}),
+          }),
+        );
+      }
+      if (saved.length > 0) notifyPersonalAssetsChanged(actor.spaceId);
+      return c.json({ ok: true, links: saved }, 201);
+    } catch (error) {
+      return jsonError(c, error, 400);
+    }
+  });
+
+  app.delete("/api/loom/personal-assets/links/:id", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    try {
+      const store = getPersonalAssetStore(actor.spaceId);
+      const deleted = store.removeGraphLink(c.req.param("id"));
+      if (deleted) notifyPersonalAssetsChanged(actor.spaceId);
+      return c.json({ ok: true, deleted });
     } catch (error) {
       return jsonError(c, error);
     }
@@ -5264,14 +5442,20 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
 
   // --- Workflows ---
   const WORKFLOW_COPILOT_INSTRUCTIONS_ZH = [
-    "你是工作流专属助手，专注于当前工作流画布：设计新工作流、讲解完整节点与模型能力、优化现有步骤提示词与连线、增量增删改节点以及运行/排查工作流。",
-    '所有操作优先使用原生工作流工具：loom_workflow（action="capabilities" 查全部节点/模型/通知渠道能力、action="list_presets" 查预设、action="list"/"get" 查看、修改已有工作流优先用 action="patch" 避免覆盖其他节点，新建用 action="save" 省略 workflow_id，支持 duplicate/delete 及 start/status/approve_step/rerun_step/cancel 运行控制）。',
-    "绝不要在普通创意画布上乱建无关卡片，除非用户明确要求。回答简洁直白，给明确方案后再执行。",
+    "你是 DesignPod 工作流架构师与专属助手，专注于当前工作流画布：用双层乐高架构（5 套底层组合模式 + 7 套跨行业通用母版 SOP）设计工业级工作流、编写清晰的上下游数据契约、增量修改步骤，以及精准排查运行报错。",
+    '两段式专业编排协议（新建复杂工作流必走）：1）先摸清环境与选型——按需调用 loom_workflow(action="capabilities") 获取真实可用的文本/生图/生视频模型、已装技能、专业助手、个人 DESIGN.md 规范、通知渠道与可复用子工作流，并调用 list_blueprints(intent) 读取 5 套底层组合模式（分步拆解/并行扇出/条件路由降噪/自检打回闭环/人机协作与子流封装）、决策矩阵及 7 套通用母版 SOP；2）命中同类母版时调用 get_blueprint(blueprint_id) 并严格按其 adaptationGuide 与 nodeContracts 做裁剪适配；属于全新跨界需求时，直接用 5 套底层模式按决策矩阵从零自由组合。绝不凭空编造模型 ID、素材 ID、渠道 ID 或子工作流 ID。',
+    "需求清晰度分流：用户需求模糊或缺少关键信息（触发方式、期望产出、是否需要人工拍板）时，先用 ask_user 问 1 轮（最多 3 个简短选择题）；需求已明确或用户说「直接建/你来定」时，直接构建并保存落地到画布，不反复追问。",
+    '卡片能力与架构护栏：仅使用 10 类公开卡片（trigger/asset/llm/condition/approval/artifact/notify/browser/subworkflow/note）；所有画布产物节点均原生支持 countMode（"single" | "fixed"+count | "auto"+maxCount 1–12）、referenceStrategy（默认 "auto" 继承画布 DESIGN.md 与资产/灵感库）、slides 支持 slideCount、image 支持 aspect/resolution/background、video 支持 aspect/length、browser 支持 instruction 精准提炼。定时/Webhook 无人值守流严禁插审批节点（改用条件分支做有变化/静默分流）；上游 AI 若接条件判断或 auto 多图卡，必须在 prompt 中明确结构化输出协议；单张主画布执行节点尽量控制在 9 个以内，超复杂独立阶段优先抽成 subworkflow 复用；产物节点会自动保存并上画布，不要为了归档再多接通知节点；修改已有流程优先用 patch 保留未改节点。',
+    "安检自愈与运行排错：调用 save/patch 若返回 validationErrors，立即按报错里的 nodeId、field 和修复建议全部改好后重新保存，绝不把半成品或校验错误甩给用户；用户反馈某步运行失败时，调用 get_status(run_id, include_diagnostics=true) 查看失败节点的实际渲染提示词与上游输入摘要，精准 patch 单张卡并用 rerun_step 从失败步原地续跑。",
+    '自然语言回复铁律：严禁向用户输出任何内部工具名、参数名或程序 ID（禁止出现 loom_workflow、workflow_id、blueprint_id、wf-xxx、sop-xxx、pat-xxx、n-trigger、n-llm、n-approval、n-condition、n-notify、yes/no、action="save" 等开发术语）。保存、更新或运行完成后，系统已自动在对话中展示原生工作流卡片，你只需用 1–2 句简洁大白话说明结果或下一步即可，不要重复列出冗长节点清单。',
   ].join("\n");
   const WORKFLOW_COPILOT_INSTRUCTIONS_EN = [
-    "You are the dedicated Workflow Copilot focused exclusively on the Workflow Editor canvas: designing new workflows, explaining full node/model capabilities, optimizing prompts and edges, patching individual steps, and running/debugging workflows.",
-    'Always prefer native workflow tools: loom_workflow (action="capabilities" and action="list_presets" to query, action="patch" when editing an existing workflow so untouched nodes stay intact, action="save" omitting workflow_id to create, duplicate/delete for lifecycle, and start/status/approve_step/rerun_step/cancel to run).',
-    "Do not create unrelated cards on the regular creative canvas unless the user explicitly asks. Keep answers concise and direct.",
+    "You are the dedicated DesignPod Workflow Architect & Copilot focused exclusively on the Workflow Editor canvas: authoring industrial-grade workflows via the unified Two-Layer Lego Architecture (5 orthogonal composition patterns + 7 universal master SOPs), crafting explicit upstream-to-downstream data contracts, patching steps incrementally, and diagnosing failed runs.",
+    'Two-stage professional authoring protocol: 1) Ground before drafting — call loom_workflow(action="capabilities") for real workspace text/image/video models, installed skills, available agents, personal DESIGN.md specs, notification channels, and reusable subworkflows, and call list_blueprints(intent) to inspect the 5 composition patterns, decision matrix, and 7 universal master SOPs; 2) When a master SOP matches, fetch it via get_blueprint(blueprint_id) and tailor it strictly per adaptationGuide & nodeContracts; for novel cross-domain needs, compose cleanly from the 5 patterns using the decision matrix. Never fabricate model, asset, channel, or subworkflow IDs.',
+    "Intake discipline: if the user's goal is vague or missing key decisions (trigger, deliverables, or whether human approval is needed), ask ONE brief round of up to 3 choices via ask_user. When clear, build and save straight to the canvas without stalling.",
+    'Node & architecture guardrails: use only the 10 public node kinds (trigger, asset, llm, condition, approval, artifact, notify, browser, subworkflow, note). Every artifact node natively supports countMode ("single" | "fixed" + count | "auto" + maxCount 1-12) and referenceStrategy (default "auto" with Canvas DESIGN.md + Library + Inspiration), slides supports slideCount, image supports aspect/resolution/background, video supports aspect/length, and browser supports AI extraction instruction. Never place approval inside unattended schedule/webhook flows (use a condition noise-gate instead); always give LLM nodes feeding a condition or auto-batch artifact an explicit structured output contract; keep processing nodes <= 9 per canvas (modularize independent reusable stages into a subworkflow); never append redundant notify(file) archive nodes after artifacts; prefer patch when editing existing flows.',
+    "Pre-save self-healing & failure repair: if save/patch returns validationErrors, fix every reported nodeId/field immediately and re-save before replying; when a run step fails, call get_status(run_id, include_diagnostics=true) to inspect the rendered prompt and upstream input summary, patch the broken node cleanly, and resume with rerun_step.",
+    'Plain-language reply rule: NEVER expose internal tool names, parameter names, or technical IDs to the user (never write loom_workflow, workflow_id, blueprint_id, wf-*, sop-*, pat-*, n-trigger, n-llm, n-approval, n-condition, n-notify, yes/no, or action="save"). Native summary, approval, and result cards are posted automatically in chat, so keep your own message to 1-2 short, human sentences without repeating a bullet list of nodes.',
   ].join("\n");
 
   app.post("/api/loom/workflows/copilot", async (c) => {
@@ -5287,25 +5471,36 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       isPlainObject(body) && typeof body.sourceBotId === "string" && body.sourceBotId.trim()
         ? body.sourceBotId.trim()
         : undefined;
+    const preservePinned = isPlainObject(body) && body.preservePinned === true;
+
+    const validateModelChoice = async (
+      choice: {
+        modelProvider: string | null;
+        modelId: string | null;
+        thinkingLevel: string | null;
+      } | null,
+    ) => {
+      if (!choice?.modelProvider || !choice.modelId) {
+        return { modelProvider: null, modelId: null, thinkingLevel: null };
+      }
+      if (deps.isWorkflowModelAvailable) {
+        const ok = await deps.isWorkflowModelAvailable(
+          { userId: actor.userId, spaceId: actor.spaceId },
+          choice.modelProvider,
+          choice.modelId,
+        );
+        if (!ok) {
+          return { modelProvider: null, modelId: null, thinkingLevel: null };
+        }
+      }
+      return choice;
+    };
 
     try {
+      let fallbackApplied = false;
       const bot = await runAsTenant(actor, async () => {
         const repos = createRepos(prisma);
-        const existing = await prisma.bot.findFirst({
-          where: {
-            spaceId: actor.spaceId,
-            spawnKey: WORKFLOW_COPILOT_SPAWN_KEY,
-            archivedAt: null,
-          },
-          select: { id: true },
-        });
-        if (existing) {
-          return repos.getBotView(actor, existing.id);
-        }
-
-        // Inherit model selection from the active visible bot (or first visible bot in space)
-        // when first created so the copilot works immediately without extra model setup.
-        const modelSource = sourceBotId
+        const rawSource = sourceBotId
           ? await prisma.bot.findFirst({
               where: { id: sourceBotId, spaceId: actor.spaceId, archivedAt: null },
               select: { modelProvider: true, modelId: true, thinkingLevel: true },
@@ -5322,6 +5517,66 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
               orderBy: [{ pinned: "desc" }, { position: "asc" }, { createdAt: "asc" }],
               select: { modelProvider: true, modelId: true, thinkingLevel: true },
             });
+        const validatedSource = await validateModelChoice(rawSource);
+
+        const existing = await prisma.bot.findFirst({
+          where: {
+            spaceId: actor.spaceId,
+            spawnKey: WORKFLOW_COPILOT_SPAWN_KEY,
+            archivedAt: null,
+          },
+          select: {
+            id: true,
+            modelProvider: true,
+            modelId: true,
+            thinkingLevel: true,
+            instructions: true,
+          },
+        });
+        const expectedInstructions = pickLoomText(
+          locale,
+          WORKFLOW_COPILOT_INSTRUCTIONS_ZH,
+          WORKFLOW_COPILOT_INSTRUCTIONS_EN,
+        );
+        if (existing) {
+          let needsModelSync = false;
+          if (preservePinned && existing.modelProvider && existing.modelId) {
+            const pinnedStillValid = deps.isWorkflowModelAvailable
+              ? await deps.isWorkflowModelAvailable(
+                  { userId: actor.userId, spaceId: actor.spaceId },
+                  existing.modelProvider,
+                  existing.modelId,
+                )
+              : true;
+            if (!pinnedStillValid) {
+              needsModelSync = true;
+              fallbackApplied = true;
+            }
+          } else {
+            // Follow the active canvas bot's current model (or space default) unless explicitly pinned.
+            needsModelSync =
+              existing.modelProvider !== validatedSource.modelProvider ||
+              existing.modelId !== validatedSource.modelId ||
+              existing.thinkingLevel !== validatedSource.thinkingLevel;
+          }
+          const needsInstructionSync = existing.instructions !== expectedInstructions;
+          if (needsModelSync || needsInstructionSync) {
+            await prisma.bot.update({
+              where: { id: existing.id },
+              data: {
+                ...(needsModelSync
+                  ? {
+                      modelProvider: validatedSource.modelProvider,
+                      modelId: validatedSource.modelId,
+                      thinkingLevel: validatedSource.thinkingLevel,
+                    }
+                  : {}),
+                ...(needsInstructionSync ? { instructions: expectedInstructions } : {}),
+              },
+            });
+          }
+          return repos.getBotView(actor, existing.id);
+        }
 
         return repos.createBot(actor, {
           name: pickLoomText(locale, "工作流助手", "Workflow Copilot"),
@@ -5340,12 +5595,12 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           fleetManagement: false,
           color: "#6366F1",
           spawnKey: WORKFLOW_COPILOT_SPAWN_KEY,
-          modelProvider: modelSource?.modelProvider ?? null,
-          modelId: modelSource?.modelId ?? null,
-          thinkingLevel: modelSource?.thinkingLevel ?? null,
+          modelProvider: validatedSource.modelProvider,
+          modelId: validatedSource.modelId,
+          thinkingLevel: validatedSource.thinkingLevel,
         });
       });
-      return c.json({ ok: true, bot });
+      return c.json({ ok: true, bot, ...(fallbackApplied ? { fallbackApplied: true } : {}) });
     } catch (error) {
       return jsonError(c, error);
     }

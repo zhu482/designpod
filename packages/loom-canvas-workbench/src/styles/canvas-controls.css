@@ -230,6 +230,8 @@
 .canvas-workbench .basic-text-artifact-node.is-selected .basic-canvas-label,
 .canvas-workbench .basic-table-artifact-node:hover .basic-canvas-label,
 .canvas-workbench .basic-table-artifact-node.is-selected .basic-canvas-label,
+.canvas-workbench .basic-brief-artifact-node:hover .basic-canvas-label,
+.canvas-workbench .basic-brief-artifact-node.is-selected .basic-canvas-label,
 .canvas-workbench .basic-chart-artifact-node:hover .basic-canvas-label,
 .canvas-workbench .basic-chart-artifact-node.is-selected .basic-canvas-label,
 .canvas-workbench .basic-audio-artifact-node:hover .basic-canvas-label,
@@ -4204,6 +4206,13 @@
   padding: 2px 4px;
   cursor: default;
 }
+.canvas-workbench .audio-asset-node > .basic-output-primary-actions {
+  top: auto;
+  left: auto;
+  right: 0;
+  bottom: calc(100% + 12px);
+  transform: none;
+}
 .canvas-workbench .basic-output-primary-actions > button {
   height: 26px;
   min-width: 26px;
@@ -4630,6 +4639,7 @@
 }
 .canvas-workbench .basic-canvas-node.is-selected .basic-node-handle,
 .canvas-workbench .basic-table-artifact-node.is-selected .basic-node-handle,
+.canvas-workbench .basic-brief-artifact-node.is-selected .basic-node-handle,
 .canvas-workbench .basic-chart-artifact-node.is-selected .basic-node-handle,
 .canvas-workbench .basic-audio-artifact-node.is-selected .basic-node-handle {
   opacity: 1;
@@ -5437,3 +5447,4 @@
     transition: none;
   }
 }
+

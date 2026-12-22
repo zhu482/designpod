@@ -10,7 +10,12 @@ import {
   countMatchedTaxonomyAxes,
   taxonomyToSearchTerms,
 } from "@designpod/canvas-contracts/asset-taxonomy";
-import type { LoomPersonalAsset, LoomPersonalAssetKind } from "@designpod/canvas-contracts/ipc";
+import type {
+  LoomPersonalAsset,
+  LoomPersonalAssetGraphLink,
+  LoomPersonalAssetGraphLinkKind,
+  LoomPersonalAssetKind,
+} from "@designpod/canvas-contracts/ipc";
 import { Effect } from "effect";
 import { matchesLoomBotId } from "./atomic-fs.js";
 
@@ -90,12 +95,20 @@ interface RecallCard extends AssetRecallHit {
   related: RecallRelated[];
 }
 
+export interface AssetStrongGraphEdge {
+  readonly targetAssetId: string;
+  readonly kind: LoomPersonalAssetGraphLinkKind;
+  readonly label: string;
+  readonly decay: number;
+}
+
 export interface AssetLineageIndex {
   workflowsByAssetId: ReadonlyMap<string, ReadonlyArray<{ workflowId: string; title: string }>>;
   derivedFromByAssetId: ReadonlyMap<string, readonly RecallLineageEdge[]>;
   derivedToByAssetId: ReadonlyMap<string, readonly RecallLineageEdge[]>;
   workflowSiblingsByAssetId: ReadonlyMap<string, readonly RecallRelated[]>;
   entitySiblingsByAssetId: ReadonlyMap<string, readonly RecallRelated[]>;
+  strongEdgesByAssetId: ReadonlyMap<string, readonly AssetStrongGraphEdge[]>;
 }
 
 /** What `collectWorkflowLineage` needs of a workflow runtime. `WorkflowTools` satisfies this. */
@@ -192,6 +205,179 @@ const DIRECT_IMAGE_LABEL = "参考图衍生";
 const DIRECT_FLOW_LABEL = "流程下游";
 const TRANSITIVE_LABEL = "同流程衍生";
 
+const STRONG_EDGE_DECAY: Readonly<Record<LoomPersonalAssetGraphLinkKind, number>> = {
+  manual: 0.65,
+  canvas: 0.58,
+  workflow: 0.5,
+  chat: 0.35,
+};
+
+const GENERIC_SIBLING_STYLE_BLOCKLIST = new Set([
+  "极简",
+  "极简主义",
+  "极简克制",
+  "商业",
+  "现代",
+  "科技",
+  "高级",
+  "简约",
+  "深色",
+  "暗黑",
+  "浅色",
+  "明亮",
+  "红色",
+  "蓝色",
+  "绿色",
+  "黄色",
+  "白色",
+  "黑色",
+  "minimal",
+  "minimalist",
+  "modern",
+  "clean",
+  "dark",
+  "light",
+  "commercial",
+  "tech",
+]);
+
+const PERSONAL_BILINGUAL_BRIDGE: ReadonlyArray<readonly [readonly string[], readonly string[]]> = [
+  [
+    ["大促", "促销", "双11", "双十一", "618", "年货节", "狂欢", "满减", "折扣", "热卖", "电商"],
+    ["promo", "promotion", "sale", "campaign", "ecommerce", "shop", "促销", "大促", "折扣", "活动"],
+  ],
+  [
+    ["美妆", "护肤", "口红", "精华", "香水", "香氛", "彩妆"],
+    ["beauty", "skincare", "cosmetic", "perfume", "fragrance", "makeup", "护肤", "美妆", "香水"],
+  ],
+  [
+    ["包装", "礼盒", "瓶身", "静物", "产品图", "实拍"],
+    ["packaging", "package", "box", "bottle", "product"],
+  ],
+  [
+    ["奢华", "高端", "轻奢", "尊享", "大牌"],
+    ["luxury", "premium", "high-end", "elegant"],
+  ],
+  [
+    ["金色", "金黄", "香槟金", "黑金", "红金", "流金"],
+    ["gold", "golden", "champagne"],
+  ],
+  [
+    ["海报", "主视觉", "横幅", "封面", "banner", "kv"],
+    ["poster", "banner", "cover", "keyvisual", "campaign"],
+  ],
+  [
+    ["定价", "价格表", "套餐", "订阅", "付费", "会员"],
+    ["pricing", "price", "plan", "tier", "subscription", "paywall"],
+  ],
+  [
+    ["网页", "官网", "落地页", "首页", "首屏"],
+    ["web", "website", "landing", "hero", "page"],
+  ],
+  [
+    ["科技", "未来", "人工智能", "数码", "硬件", "耳机", "手机"],
+    ["tech", "technology", "futuristic", "ai", "hardware", "gadget"],
+  ],
+  [
+    ["建筑", "空间", "室内", "家居", "展厅"],
+    ["architecture", "interior", "space", "home", "gallery"],
+  ],
+  [
+    ["时尚", "穿搭", "服装", "人像", "大片"],
+    ["fashion", "editorial", "portrait", "lookbook", "apparel"],
+  ],
+  [
+    ["咖啡", "茶饮", "奶茶", "餐饮", "美食", "甜品"],
+    ["coffee", "cafe", "tea", "food", "drink", "restaurant", "咖啡", "茶饮", "餐饮"],
+  ],
+  [
+    ["暗黑", "深色", "深底", "炫酷", "赛博", "霓虹"],
+    ["dark", "neon", "cyber", "futuristic", "暗黑", "深色"],
+  ],
+  [
+    ["极简", "留白", "克制", "杂志", "编辑风", "瑞士网格"],
+    ["minimal", "minimalist", "editorial", "swiss", "clean", "whitespace", "极简", "留白"],
+  ],
+  [
+    ["仪表盘", "控制台", "后台", "看板", "工作台"],
+    ["dashboard", "admin", "console", "analytics", "workspace", "仪表盘", "看板"],
+  ],
+  [
+    ["路演", "融资", "汇报", "年终", "财报", "总结"],
+    ["pitch", "deck", "report", "summary", "kpi", "metrics", "汇报", "路演"],
+  ],
+  [
+    ["漏斗", "桑基", "折线", "柱状", "地图", "雷达"],
+    ["funnel", "sankey", "line", "bar", "map", "radar", "chart", "漏斗", "图表"],
+  ],
+  [
+    ["中秋", "月饼", "春节", "新春", "国潮", "东方"],
+    ["mid-autumn", "mooncake", "cny", "oriental", "guochao", "节庆", "国潮", "中式"],
+  ],
+];
+
+const QUERY_DARK_RE = /(?:暗黑|深色|深底|黑底|夜景|赛博|暗调|dark|noir|obsidian)/i;
+const QUERY_LIGHT_RE = /(?:浅色|浅底|白底|明亮|清新|暖白|light|bright|airy)/i;
+const QUERY_RICH_RE =
+  /(?:大促|促销|双11|双十一|618|年货节|狂欢|满减|高密度|丰富|饱满|撞色|热闹|promo|campaign|vibrant|rich)/i;
+const QUERY_MINIMAL_RE =
+  /(?:极简|留白|克制|冷淡|禅意|编辑风|瑞士网格|minimal|minimalist|whitespace|editorial)/i;
+const QUERY_HUE_PATTERNS: ReadonlyArray<readonly [string, RegExp]> = [
+  ["red", /(?:红金|红色|朱红|赤红|绯红|红底|\bred\b|crimson)/i],
+  ["orange", /(?:橙色|暖橙|琥珀|焦糖|\borange\b|amber)/i],
+  ["yellow", /(?:黄色|明黄|金黄|\byellow\b|\bgold\b)/i],
+  ["green", /(?:绿色|翠绿|抹茶|森系|\bgreen\b|emerald)/i],
+  ["blue", /(?:蓝色|深蓝|克莱因蓝|青蓝|\bblue\b|cobalt|navy)/i],
+  ["purple", /(?:紫色|紫罗兰|薰衣草|\bpurple\b|violet)/i],
+];
+
+interface QueryVisualSignals {
+  readonly wantsDark: boolean;
+  readonly wantsLight: boolean;
+  readonly wantsRich: boolean;
+  readonly wantsMinimal: boolean;
+  readonly wantedHue: string | undefined;
+  readonly synonymTokens: readonly string[];
+}
+
+function extractQueryVisualSignals(
+  rawQuery: string,
+  baseTokens: readonly string[],
+): QueryVisualSignals {
+  const lower = normalize(rawQuery);
+  const wantsMinimal = QUERY_MINIMAL_RE.test(lower);
+  const wantsRich = QUERY_RICH_RE.test(lower) && !wantsMinimal;
+  const wantsDark = QUERY_DARK_RE.test(lower);
+  const wantsLight = QUERY_LIGHT_RE.test(lower) && !wantsDark;
+  let wantedHue: string | undefined;
+  for (const [hue, re] of QUERY_HUE_PATTERNS) {
+    if (re.test(lower)) {
+      wantedHue = hue;
+      break;
+    }
+  }
+  const baseSet = new Set(baseTokens);
+  const synSet = new Set<string>();
+  for (const [triggers, expansions] of PERSONAL_BILINGUAL_BRIDGE) {
+    if (triggers.some((t) => lower.includes(t))) {
+      for (const exp of expansions) {
+        const normExp = normalize(exp);
+        if (normExp.length >= 2 && !baseSet.has(normExp)) {
+          synSet.add(normExp);
+        }
+      }
+    }
+  }
+  return {
+    wantsDark,
+    wantsLight,
+    wantsRich,
+    wantsMinimal,
+    wantedHue,
+    synonymTokens: [...synSet].slice(0, 24),
+  };
+}
+
 let querySegmenter: Intl.Segmenter | null = null;
 
 function segmenter(): Intl.Segmenter {
@@ -231,7 +417,12 @@ export function normalizeEntityTag(raw: string): string | null {
 }
 
 function entityTagKeys(asset: LoomPersonalAsset): string[] {
-  return uniqueStrings([...(asset.tags ?? []), ...(asset.aiTags ?? [])])
+  const subject = asset.taxonomy?.subjectEntity?.trim();
+  return uniqueStrings([
+    ...(subject ? [subject] : []),
+    ...(asset.tags ?? []),
+    ...(asset.aiTags ?? []),
+  ])
     .map((tag) => normalizeEntityTag(tag))
     .filter((tag): tag is string => tag !== null)
     .map((tag) => normalize(tag));
@@ -314,22 +505,6 @@ function containsToken(haystack: string, token: string): boolean {
   return haystack.length > 0 && haystack.includes(token);
 }
 
-function tagsMatchToken(tags: readonly string[], token: string): boolean {
-  for (const tag of tags) {
-    const norm = normalize(tag);
-    if (!norm) continue;
-    if (norm.includes(token)) return true;
-    if (norm.length >= 2 && token.includes(norm)) return true;
-  }
-  return false;
-}
-
-function explicitTagHit(tags: readonly string[], wanted: string): boolean {
-  const needle = normalize(wanted.trim());
-  if (needle.length === 0) return false;
-  return tagsMatchToken(tags, needle);
-}
-
 interface RankedAsset {
   asset: LoomPersonalAsset;
   score: number;
@@ -337,50 +512,112 @@ interface RankedAsset {
   agentMatch: boolean;
 }
 
-function scoreAsset(
-  asset: LoomPersonalAsset,
-  tokens: readonly string[],
-  explicitTags: readonly string[],
-  currentAgentId: string | undefined,
-  semanticScore: number,
-  browsing: boolean,
-  preferenceTerms?: readonly string[],
-  avoidTerms?: readonly string[],
-): RankedAsset {
+interface NormalizedAssetSnapshot {
+  readonly nameBlob: string;
+  readonly normTags: readonly string[];
+  readonly styleBlob: string;
+  readonly usageBlob: string;
+  readonly descriptionBlob: string;
+  readonly prompt: string;
+  readonly ocr: string;
+  readonly visualBlob: string;
+}
+
+const normalizedSnapshotCache = new WeakMap<LoomPersonalAsset, NormalizedAssetSnapshot>();
+
+function getNormalizedSnapshot(asset: LoomPersonalAsset): NormalizedAssetSnapshot {
+  const cached = normalizedSnapshotCache.get(asset);
+  if (cached) return cached;
   const displayName = resolveAssetDisplayName(asset);
   const nameBlob = normalize(uniqueStrings([asset.name, displayName]).join("\n"));
   const taxTerms = taxonomyToSearchTerms(asset.taxonomy);
   const tagList = uniqueStrings([...(asset.tags ?? []), ...(asset.aiTags ?? []), ...taxTerms]);
+  const normTags = tagList.map((tag) => normalize(tag)).filter((t) => t.length > 0);
   const styleBlob = normalize(asset.style ?? "");
   const usageBlob = normalize(asset.usage ?? "");
   const descriptionBlob = normalize(asset.description);
   const prompt = normalize(promptBlob(asset));
   const ocr = normalize(asset.ocrText ?? "");
+  const visualBlob = `${styleBlob} ${descriptionBlob} ${normTags.join(" ")}`;
+  const snap: NormalizedAssetSnapshot = {
+    nameBlob,
+    normTags,
+    styleBlob,
+    usageBlob,
+    descriptionBlob,
+    prompt,
+    ocr,
+    visualBlob,
+  };
+  normalizedSnapshotCache.set(asset, snap);
+  return snap;
+}
+
+function normTagsMatchToken(normTags: readonly string[], token: string): boolean {
+  for (const norm of normTags) {
+    if (norm.includes(token)) return true;
+    if (norm.length >= 2 && token.includes(norm)) return true;
+  }
+  return false;
+}
+
+function scoreAsset(
+  asset: LoomPersonalAsset,
+  tokens: readonly string[],
+  tokensJoined: string,
+  explicitTagsNorm: readonly string[],
+  currentAgentId: string | undefined,
+  semanticScore: number,
+  browsing: boolean,
+  signals: QueryVisualSignals,
+  useCount: number,
+  tasteTokens: readonly string[],
+  avoidTokens: readonly string[],
+): RankedAsset {
+  const snap = getNormalizedSnapshot(asset);
   let score = 0;
   const matched = new Set<string>();
-  const hit = (field: keyof typeof FIELD_WEIGHT, matchedField: boolean) => {
+  const hit = (field: keyof typeof FIELD_WEIGHT, matchedField: boolean, mult = 1) => {
     if (!matchedField) return;
-    score += FIELD_WEIGHT[field];
+    score += FIELD_WEIGHT[field] * mult;
     matched.add(field === "ocr" ? "ocr" : field === "description" ? "description" : field);
   };
   for (const token of tokens) {
-    hit("name", containsToken(nameBlob, token));
-    hit("tags", tagsMatchToken(tagList, token));
-    hit("style", containsToken(styleBlob, token));
-    hit("usage", containsToken(usageBlob, token));
-    hit("description", containsToken(descriptionBlob, token));
-    hit("prompt", containsToken(prompt, token));
-    hit("ocr", containsToken(ocr, token));
+    hit("name", containsToken(snap.nameBlob, token));
+    hit("tags", normTagsMatchToken(snap.normTags, token));
+    hit("style", containsToken(snap.styleBlob, token));
+    hit("usage", containsToken(snap.usageBlob, token));
+    hit("description", containsToken(snap.descriptionBlob, token));
+    hit("prompt", containsToken(snap.prompt, token));
+    hit("ocr", containsToken(snap.ocr, token));
+  }
+  // Bilingual & scenario synonym bridge (proportional field weight so cross-lingual hits stay competitive)
+  for (const syn of signals.synonymTokens) {
+    let synBonus = 0;
+    if (containsToken(snap.nameBlob, syn)) synBonus += 9;
+    if (normTagsMatchToken(snap.normTags, syn)) synBonus += 7;
+    if (
+      synBonus === 0 &&
+      (containsToken(snap.styleBlob, syn) ||
+        containsToken(snap.descriptionBlob, syn) ||
+        containsToken(snap.usageBlob, syn))
+    ) {
+      synBonus += 5;
+    }
+    if (synBonus > 0) {
+      score += synBonus;
+      matched.add("bilingual-synonym");
+    }
   }
   if (tokens.length > 0 && asset.taxonomy) {
-    const axisHits = countMatchedTaxonomyAxes(tokens.join(" "), asset.taxonomy);
+    const axisHits = countMatchedTaxonomyAxes(tokensJoined, asset.taxonomy);
     if (axisHits > 0) {
       score += axisHits * 6;
       matched.add("taxonomy");
     }
   }
-  for (const tag of explicitTags) {
-    if (!explicitTagHit(tagList, tag)) continue;
+  for (const needle of explicitTagsNorm) {
+    if (!normTagsMatchToken(snap.normTags, needle)) continue;
     score += EXPLICIT_TAG_BONUS;
     matched.add("tags");
   }
@@ -388,6 +625,29 @@ function scoreAsset(
     score += semanticScore * SEMANTIC_WEIGHT;
     matched.add("semantic");
   }
+
+  // Directional visual-coordinate scoring using AI-extracted taxonomy (tone / density / colorHue)
+  if (score > 0 && asset.taxonomy) {
+    const tax = asset.taxonomy;
+    if (signals.wantsDark && tax.tone) {
+      score += tax.tone === "dark" ? 4 : -6;
+    } else if (signals.wantsLight && tax.tone) {
+      score += tax.tone === "light" ? 4 : -6;
+    }
+    if (signals.wantsRich && tax.density) {
+      if (tax.density === "compact") score += 5;
+      else if (tax.density === "airy") score -= 6;
+    } else if (signals.wantsMinimal && tax.density) {
+      if (tax.density === "airy") score += 4;
+      else if (tax.density === "compact") score -= 5;
+    }
+    if (signals.wantedHue && tax.colorHue === signals.wantedHue) {
+      score += 3;
+      matched.add("hue");
+    }
+    score = Math.max(1, score);
+  }
+
   const agentMatch = matchesLoomBotId(asset.source.projectId, currentAgentId);
   if (score > 0 || browsing) {
     if (agentMatch) {
@@ -398,13 +658,15 @@ function scoreAsset(
       score += FAVORITE_BOOST;
       matched.add("favorite");
     }
-    if (preferenceTerms && preferenceTerms.length > 0) {
-      const visualBlob = normalize([styleBlob, descriptionBlob, ...tagList].join(" "));
-      const tasteTokens = tokenizeRecallQuery(preferenceTerms.join(" "));
+    if (useCount > 0) {
+      score += Math.min(4, Math.log2(1 + useCount) * 1.2);
+      matched.add("reused");
+    }
+    if (tasteTokens.length > 0) {
       let tasteBoost = 0;
       for (const term of tasteTokens) {
         if (term.length < 2) continue;
-        if (visualBlob.includes(term)) {
+        if (snap.visualBlob.includes(term)) {
           tasteBoost += 1.5;
           if (tasteBoost >= 4.5) break;
         }
@@ -414,13 +676,10 @@ function scoreAsset(
         matched.add("taste");
       }
     }
-    if (avoidTerms && avoidTerms.length > 0) {
-      const queryJoined = tokens.join(" ");
-      const visualBlob = normalize([styleBlob, descriptionBlob, ...tagList].join(" "));
-      const avoidTokens = tokenizeRecallQuery(avoidTerms.join(" "));
+    if (avoidTokens.length > 0) {
       for (const term of avoidTokens) {
-        if (term.length < 2 || queryJoined.includes(term)) continue;
-        if (visualBlob.includes(term)) {
+        if (term.length < 2 || tokensJoined.includes(term)) continue;
+        if (snap.visualBlob.includes(term)) {
           score = Math.max(browsing ? 0 : 0.5, score - 1.5);
           break;
         }
@@ -444,6 +703,7 @@ function emptyIndex(): AssetLineageIndex {
     derivedToByAssetId: new Map(),
     workflowSiblingsByAssetId: new Map(),
     entitySiblingsByAssetId: new Map(),
+    strongEdgesByAssetId: new Map(),
   };
 }
 
@@ -470,6 +730,8 @@ function pushCapped<T>(
 export function buildAssetLineageIndex(
   assets: readonly LoomPersonalAsset[],
   workflows: readonly AssetWorkflowLineageInput[],
+  graphLinks: readonly LoomPersonalAssetGraphLink[] = [],
+  focusAssetIds?: ReadonlySet<string>,
 ): AssetLineageIndex {
   const live = assets.filter(isLiveAsset);
   const byId = new Map(live.map((asset) => [asset.id, asset]));
@@ -479,12 +741,30 @@ export function buildAssetLineageIndex(
     const attachmentId = asset.source.attachmentId;
     if (attachmentId) assetIdByKey.set(attachmentId, asset.id);
   }
-  const resolve = (fileId: string) => assetIdByKey.get(fileId);
+  const resolve = (fileId: string) => assetIdByKey.get(fileId.replace(/^asset:/, ""));
 
   const workflowsByAssetId = new Map<string, Array<{ workflowId: string; title: string }>>();
   const derivedFromByAssetId = new Map<string, RecallLineageEdge[]>();
   const derivedToByAssetId = new Map<string, RecallLineageEdge[]>();
   const workflowSiblingsByAssetId = new Map<string, RecallRelated[]>();
+  const strongEdgesByAssetId = new Map<string, AssetStrongGraphEdge[]>();
+
+  const pushStrongEdge = (
+    fromId: string,
+    toId: string,
+    kind: LoomPersonalAssetGraphLinkKind,
+    label: string,
+    decay: number,
+  ) => {
+    if (fromId === toId) return;
+    pushCapped(
+      strongEdgesByAssetId,
+      fromId,
+      { targetAssetId: toId, kind, label, decay },
+      DERIVED_CAP * 2,
+      (item) => item.targetAssetId === toId && item.kind === kind,
+    );
+  };
 
   for (const workflow of workflows) {
     const memberIds = uniqueStrings(
@@ -536,7 +816,43 @@ export function buildAssetLineageIndex(
         DERIVED_CAP,
         (item) => item.assetId === fromId,
       );
+      pushStrongEdge(fromId, toId, "workflow", label, STRONG_EDGE_DECAY.workflow);
+      pushStrongEdge(toId, fromId, "workflow", label, STRONG_EDGE_DECAY.workflow * 0.9);
     }
+  }
+
+  // Unified persisted factual edges (user manual links, canvas wires, workflow/chat links)
+  for (const link of graphLinks) {
+    const fromId = resolve(link.sourceAssetId);
+    const toId = resolve(link.targetAssetId);
+    if (!fromId || !toId || fromId === toId) continue;
+    const fromAsset = byId.get(fromId);
+    const toAsset = byId.get(toId);
+    if (!fromAsset || !toAsset) continue;
+    const label =
+      link.label.trim() ||
+      (link.kind === "manual"
+        ? "手动关联"
+        : link.kind === "canvas"
+          ? "画布关联"
+          : DIRECT_FLOW_LABEL);
+    const decay = STRONG_EDGE_DECAY[link.kind] ?? 0.5;
+    pushCapped(
+      derivedToByAssetId,
+      fromId,
+      { assetId: toId, name: resolveAssetDisplayName(toAsset), label },
+      DERIVED_CAP,
+      (item) => item.assetId === toId,
+    );
+    pushCapped(
+      derivedFromByAssetId,
+      toId,
+      { assetId: fromId, name: resolveAssetDisplayName(fromAsset), label },
+      DERIVED_CAP,
+      (item) => item.assetId === fromId,
+    );
+    pushStrongEdge(fromId, toId, link.kind, label, decay);
+    pushStrongEdge(toId, fromId, link.kind, label, link.kind === "manual" ? decay : decay * 0.92);
   }
 
   return {
@@ -544,19 +860,64 @@ export function buildAssetLineageIndex(
     derivedFromByAssetId,
     derivedToByAssetId,
     workflowSiblingsByAssetId,
-    entitySiblingsByAssetId: entitySiblings(live),
+    entitySiblingsByAssetId: entitySiblings(live, focusAssetIds),
+    strongEdgesByAssetId,
   };
 }
 
-function entitySiblings(assets: readonly LoomPersonalAsset[]): Map<string, RecallRelated[]> {
+function entitySiblings(
+  assets: readonly LoomPersonalAsset[],
+  focusAssetIds?: ReadonlySet<string>,
+): Map<string, RecallRelated[]> {
+  if (focusAssetIds && focusAssetIds.size === 0) return new Map();
+  const dfCap =
+    assets.length >= 10 ? Math.max(4, Math.floor(assets.length * 0.4)) : Number.POSITIVE_INFINITY;
   const postings = new Map<string, string[]>();
+  const tagsByAssetId = new Map<string, readonly string[]>();
   for (const asset of assets) {
-    for (const tag of new Set(entityTagKeys(asset))) {
+    const keys = [...new Set(entityTagKeys(asset))].filter(
+      (tag) => !GENERIC_SIBLING_STYLE_BLOCKLIST.has(tag),
+    );
+    if (focusAssetIds?.has(asset.id)) {
+      tagsByAssetId.set(asset.id, keys);
+    }
+    for (const tag of keys) {
       const list = postings.get(tag);
       if (list) list.push(asset.id);
       else postings.set(tag, [asset.id]);
     }
   }
+  const byId = new Map(assets.map((asset) => [asset.id, asset]));
+  const result = new Map<string, RecallRelated[]>();
+
+  if (focusAssetIds) {
+    for (const targetId of focusAssetIds) {
+      const keys = tagsByAssetId.get(targetId);
+      if (!keys || keys.length < 2) continue;
+      const counts = new Map<string, number>();
+      for (const tag of keys) {
+        const ids = postings.get(tag);
+        if (!ids || ids.length < 2 || ids.length > dfCap) continue;
+        for (const otherId of ids) {
+          if (otherId === targetId) continue;
+          counts.set(otherId, (counts.get(otherId) ?? 0) + 1);
+        }
+      }
+      const pairs = [...counts.entries()].filter(([, count]) => count >= 2);
+      if (pairs.length === 0) continue;
+      pairs.sort((left, right) => right[1] - left[1] || compareIds(left[0], right[0]));
+      const ranked: RecallRelated[] = [];
+      for (const [assetId] of pairs) {
+        if (ranked.length >= ENTITY_SIBLING_CAP) break;
+        const sibling = byId.get(assetId);
+        if (!sibling) continue;
+        ranked.push({ assetId, name: resolveAssetDisplayName(sibling) });
+      }
+      if (ranked.length > 0) result.set(targetId, ranked);
+    }
+    return result;
+  }
+
   const shared = new Map<string, Map<string, number>>();
   const bump = (left: string, right: string) => {
     let row = shared.get(left);
@@ -567,7 +928,7 @@ function entitySiblings(assets: readonly LoomPersonalAsset[]): Map<string, Recal
     row.set(right, (row.get(right) ?? 0) + 1);
   };
   for (const ids of postings.values()) {
-    if (ids.length < 2) continue;
+    if (ids.length < 2 || ids.length > dfCap) continue;
     for (let left = 0; left < ids.length; left += 1) {
       const leftId = ids[left]!;
       for (let right = left + 1; right < ids.length; right += 1) {
@@ -577,8 +938,6 @@ function entitySiblings(assets: readonly LoomPersonalAsset[]): Map<string, Recal
       }
     }
   }
-  const byId = new Map(assets.map((asset) => [asset.id, asset]));
-  const result = new Map<string, RecallRelated[]>();
   for (const asset of assets) {
     const row = shared.get(asset.id);
     if (!row) continue;
@@ -770,14 +1129,23 @@ export async function searchPersonalAssetsWithGraph(
   input: SearchPersonalAssetsInput,
   extras?: {
     workflows?: readonly AssetWorkflowLineageInput[] | undefined;
+    graphLinks?: readonly LoomPersonalAssetGraphLink[] | undefined;
+    useCounts?:
+      | ReadonlyMap<
+          string,
+          { readonly count: number; readonly lastUsedAt?: number | null | undefined }
+        >
+      | undefined;
     semanticScorer?: AssetRecallSemanticScorer | undefined;
   },
 ): Promise<PersonalAssetRecallResult> {
   const started = performance.now();
   const live = assets.filter(isLiveAsset);
-  const tokens = tokenizeRecallQuery(input.query ?? "");
+  const rawQuery = input.query ?? "";
+  const tokens = tokenizeRecallQuery(rawQuery);
+  const signals = extractQueryVisualSignals(rawQuery, tokens);
   const explicitTags = (input.tags ?? []).map((tag) => tag.trim()).filter((tag) => tag.length > 0);
-  const browsing = tokens.length === 0 && explicitTags.length === 0;
+  const browsing = rawQuery.trim().length === 0 && explicitTags.length === 0;
   const includeLineage = input.includeLineage !== false;
   const limit = clampLimit(input.limit);
   const folderId = input.folderId?.trim();
@@ -797,36 +1165,97 @@ export async function searchPersonalAssetsWithGraph(
     }
     return true;
   });
-  const semantics = await semanticScores(extras?.semanticScorer, input.query ?? "", pool);
+  const tokensJoined = tokens.join(" ");
+  const explicitTagsNorm = explicitTags.map((tag) => normalize(tag)).filter((t) => t.length > 0);
+  const tasteTokens =
+    input.preferenceTerms && input.preferenceTerms.length > 0
+      ? tokenizeRecallQuery(input.preferenceTerms.join(" "))
+      : [];
+  const avoidTokens =
+    input.avoidTerms && input.avoidTerms.length > 0
+      ? tokenizeRecallQuery(input.avoidTerms.join(" "))
+      : [];
+  const poolById = new Map(pool.map((a) => [a.id, a]));
+  const semantics = await semanticScores(extras?.semanticScorer, rawQuery, pool);
   const ranked = pool.map((asset) =>
     scoreAsset(
       asset,
       tokens,
-      explicitTags,
+      tokensJoined,
+      explicitTagsNorm,
       input.currentAgentId,
       semantics.get(asset.id) ?? 0,
       browsing,
-      input.preferenceTerms,
-      input.avoidTerms,
+      signals,
+      extras?.useCounts?.get(asset.id)?.count ?? 0,
+      tasteTokens,
+      avoidTokens,
     ),
   );
   const matched = browsing ? ranked : ranked.filter((item) => item.score > 0);
-  matched.sort((left, right) => {
-    if (browsing) {
-      if (left.agentMatch !== right.agentMatch) return left.agentMatch ? -1 : 1;
-      if (left.asset.favorite !== right.asset.favorite) return left.asset.favorite ? -1 : 1;
-      if (left.score !== right.score) return right.score - left.score;
-    } else if (left.score !== right.score) {
-      return right.score - left.score;
-    }
-    if (left.asset.updatedAt !== right.asset.updatedAt)
-      return right.asset.updatedAt - left.asset.updatedAt;
-    return compareIds(left.asset.id, right.asset.id);
-  });
+  const sortRanked = (list: RankedAsset[]) => {
+    list.sort((left, right) => {
+      if (browsing) {
+        if (left.agentMatch !== right.agentMatch) return left.agentMatch ? -1 : 1;
+        if (left.asset.favorite !== right.asset.favorite) return left.asset.favorite ? -1 : 1;
+        if (left.score !== right.score) return right.score - left.score;
+      } else if (left.score !== right.score) {
+        return right.score - left.score;
+      }
+      if (left.asset.updatedAt !== right.asset.updatedAt)
+        return right.asset.updatedAt - left.asset.updatedAt;
+      return compareIds(left.asset.id, right.asset.id);
+    });
+  };
+  sortRanked(matched);
+
+  const focusIds = new Set(matched.slice(0, Math.max(limit * 2, 16)).map((m) => m.asset.id));
   const index =
     includeLineage && matched.length > 0
-      ? buildAssetLineageIndex(live, extras?.workflows ?? [])
+      ? buildAssetLineageIndex(live, extras?.workflows ?? [], extras?.graphLinks ?? [], focusIds)
       : emptyIndex();
+
+  // True 1-hop Graph Recall: propagate strong factual edges (manual > canvas > workflow) from
+  // top matched seeds so linked series/downstream assets without full literal tags are recalled.
+  if (!browsing && includeLineage && matched.length > 0 && index.strongEdgesByAssetId.size > 0) {
+    const matchedById = new Map(matched.map((item) => [item.asset.id, item]));
+    const seeds = matched.slice(0, 5).filter((item) => item.score >= 8);
+    let expanded = false;
+    for (const seed of seeds) {
+      const edges = index.strongEdgesByAssetId.get(seed.asset.id);
+      if (!edges || edges.length === 0) continue;
+      for (const edge of edges) {
+        const neighbor = poolById.get(edge.targetAssetId);
+        if (!neighbor) continue;
+        const propagated = Math.min(seed.score * edge.decay, Math.max(1, seed.score - 2));
+        if (propagated < 4) continue;
+        const existing = matchedById.get(neighbor.id);
+        if (existing) {
+          if (propagated > existing.score) {
+            existing.score = propagated;
+            if (!existing.matchedBy.includes("graph-1hop")) existing.matchedBy.push("graph-1hop");
+            expanded = true;
+          }
+        } else {
+          const useCnt = extras?.useCounts?.get(neighbor.id)?.count ?? 0;
+          const bonus =
+            (neighbor.favorite ? FAVORITE_BOOST : 0) +
+            (useCnt > 0 ? Math.min(3, Math.log2(1 + useCnt)) : 0);
+          const hopItem: RankedAsset = {
+            asset: neighbor,
+            score: Math.min(seed.score - 1.5, propagated + bonus),
+            matchedBy: ["graph-1hop", `${edge.kind}-link`],
+            agentMatch: matchesLoomBotId(neighbor.source.projectId, input.currentAgentId),
+          };
+          matched.push(hopItem);
+          matchedById.set(neighbor.id, hopItem);
+          expanded = true;
+        }
+      }
+    }
+    if (expanded) sortRanked(matched);
+  }
+
   const cards = matched.slice(0, limit).map((item) => toCard(item, index, includeLineage));
   const durationMs = Math.round((performance.now() - started) * 100) / 100;
   const yaml = formatAssetRecallYaml({

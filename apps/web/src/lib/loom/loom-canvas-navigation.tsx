@@ -26,6 +26,7 @@ export type CanvasCardRetryTarget = CanvasCardRef & {
 };
 
 type OpenCanvasCardHandler = (ref: CanvasCardRef) => void;
+type OpenWorkflowHandler = (workflowId?: string) => void;
 type LocateChatArtifactHandler = (target: ChatCanvasLocateTarget) => Promise<void> | void;
 type LocatePendingAttachmentHandler = (
   attachment: PendingAttachmentLocateTarget,
@@ -41,6 +42,7 @@ export type LoomCanvasContextValue = {
 };
 
 const LoomCanvasNavigationContext = createContext<OpenCanvasCardHandler | undefined>(undefined);
+const LoomOpenWorkflowContext = createContext<OpenWorkflowHandler | undefined>(undefined);
 const LoomCanvasInfoContext = createContext<LoomCanvasContextValue>({
   agentId: undefined,
   activeProjectId: undefined,
@@ -54,14 +56,13 @@ const LoomPendingAttachmentLocateContext = createContext<
 >(undefined);
 const LoomSendToCanvasContext = createContext<SendToCanvasHandler | undefined>(undefined);
 const LoomRetryCanvasCardContext = createContext<RetryCanvasCardHandler | undefined>(undefined);
-const LoomRestoreCanvasCardContext = createContext<RestoreCanvasCardHandler | undefined>(
-  undefined,
-);
+const LoomRestoreCanvasCardContext = createContext<RestoreCanvasCardHandler | undefined>(undefined);
 
 export function LoomCanvasNavigationProvider({
   agentId,
   activeProjectId,
   onOpenCanvasCard,
+  onOpenWorkflow,
   onLocateChatArtifact,
   onLocatePendingAttachment,
   onSendToCanvas,
@@ -72,6 +73,7 @@ export function LoomCanvasNavigationProvider({
   agentId?: string | undefined;
   activeProjectId?: string | null | undefined;
   onOpenCanvasCard: OpenCanvasCardHandler | undefined;
+  onOpenWorkflow?: OpenWorkflowHandler | undefined;
   onLocateChatArtifact?: LocateChatArtifactHandler | undefined;
   onLocatePendingAttachment?: LocatePendingAttachmentHandler | undefined;
   onSendToCanvas?: SendToCanvasHandler | undefined;
@@ -83,6 +85,8 @@ export function LoomCanvasNavigationProvider({
   // high-frequency chat streaming tokens so memo(MessageView) is never defeated.
   const openRef = useRef(onOpenCanvasCard);
   openRef.current = onOpenCanvasCard;
+  const openWorkflowRef = useRef(onOpenWorkflow);
+  openWorkflowRef.current = onOpenWorkflow;
   const locateArtifactRef = useRef(onLocateChatArtifact);
   locateArtifactRef.current = onLocateChatArtifact;
   const locateAttachmentRef = useRef(onLocatePendingAttachment);
@@ -95,6 +99,7 @@ export function LoomCanvasNavigationProvider({
   restoreRef.current = onRestoreCanvasCard;
 
   const hasOpen = Boolean(onOpenCanvasCard);
+  const hasOpenWorkflow = Boolean(onOpenWorkflow);
   const hasLocateArtifact = Boolean(onLocateChatArtifact);
   const hasLocateAttachment = Boolean(onLocatePendingAttachment);
   const hasSend = Boolean(onSendToCanvas);
@@ -103,6 +108,9 @@ export function LoomCanvasNavigationProvider({
 
   const stableOpen = useCallback<OpenCanvasCardHandler>((ref) => {
     openRef.current?.(ref);
+  }, []);
+  const stableOpenWorkflow = useCallback<OpenWorkflowHandler>((workflowId) => {
+    openWorkflowRef.current?.(workflowId);
   }, []);
   const stableLocateArtifact = useCallback<LocateChatArtifactHandler>((target) => {
     return locateArtifactRef.current?.(target);
@@ -121,6 +129,7 @@ export function LoomCanvasNavigationProvider({
   }, []);
 
   const exposedOpen = hasOpen ? stableOpen : undefined;
+  const exposedOpenWorkflow = hasOpenWorkflow ? stableOpenWorkflow : undefined;
   const exposedLocateArtifact = hasLocateArtifact ? stableLocateArtifact : undefined;
   const exposedLocateAttachment = hasLocateAttachment ? stableLocateAttachment : undefined;
   const exposedSend = hasSend ? stableSend : undefined;
@@ -134,17 +143,19 @@ export function LoomCanvasNavigationProvider({
   return (
     <LoomCanvasInfoContext.Provider value={infoValue}>
       <LoomCanvasNavigationContext.Provider value={exposedOpen}>
-        <LoomChatArtifactLocateContext.Provider value={exposedLocateArtifact}>
-          <LoomPendingAttachmentLocateContext.Provider value={exposedLocateAttachment}>
-            <LoomSendToCanvasContext.Provider value={exposedSend}>
-              <LoomRetryCanvasCardContext.Provider value={exposedRetry}>
-                <LoomRestoreCanvasCardContext.Provider value={exposedRestore}>
-                  {children}
-                </LoomRestoreCanvasCardContext.Provider>
-              </LoomRetryCanvasCardContext.Provider>
-            </LoomSendToCanvasContext.Provider>
-          </LoomPendingAttachmentLocateContext.Provider>
-        </LoomChatArtifactLocateContext.Provider>
+        <LoomOpenWorkflowContext.Provider value={exposedOpenWorkflow}>
+          <LoomChatArtifactLocateContext.Provider value={exposedLocateArtifact}>
+            <LoomPendingAttachmentLocateContext.Provider value={exposedLocateAttachment}>
+              <LoomSendToCanvasContext.Provider value={exposedSend}>
+                <LoomRetryCanvasCardContext.Provider value={exposedRetry}>
+                  <LoomRestoreCanvasCardContext.Provider value={exposedRestore}>
+                    {children}
+                  </LoomRestoreCanvasCardContext.Provider>
+                </LoomRetryCanvasCardContext.Provider>
+              </LoomSendToCanvasContext.Provider>
+            </LoomPendingAttachmentLocateContext.Provider>
+          </LoomChatArtifactLocateContext.Provider>
+        </LoomOpenWorkflowContext.Provider>
       </LoomCanvasNavigationContext.Provider>
     </LoomCanvasInfoContext.Provider>
   );
@@ -152,6 +163,10 @@ export function LoomCanvasNavigationProvider({
 
 export function useOpenCanvasCard(): OpenCanvasCardHandler | undefined {
   return useContext(LoomCanvasNavigationContext);
+}
+
+export function useOpenWorkflow(): OpenWorkflowHandler | undefined {
+  return useContext(LoomOpenWorkflowContext);
 }
 
 export function useLoomCanvasContext(): LoomCanvasContextValue {

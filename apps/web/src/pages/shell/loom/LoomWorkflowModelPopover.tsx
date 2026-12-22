@@ -7,8 +7,8 @@ import {
   modelMark,
 } from "@designpod/core";
 import { ListSearchInput } from "@designpod/ui-web";
-import { Check, ChevronDown, Search } from "lucide-react";
 import { useLingui } from "@lingui/react/macro";
+import { Check, ChevronDown } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ModelMarkIcon } from "../../../components/models/ModelMarkIcon";
 
@@ -25,27 +25,74 @@ function shortProviderLabel(heading: string): string {
 export function resolveWorkflowModelDisplay(
   connectedModels: readonly ConnectedModelChoice[],
   rawModelKey: string,
-): { label: string; mark: ModelMark | undefined } {
+  options?: {
+    defaultModelKey?: string | undefined;
+    modelsLoaded?: boolean | undefined;
+  },
+): {
+  label: string;
+  mark: ModelMark | undefined;
+  isDefault: boolean;
+  fellBackFromDeleted: boolean;
+} {
   const trimmed = rawModelKey.trim();
+  const defaultKey = options?.defaultModelKey?.trim() ?? "";
+  const modelsLoaded = options?.modelsLoaded ?? connectedModels.length > 0;
+  const choices = chatModelChoices(connectedModels, defaultKey);
+
+  const resolveDefault = (fellBackFromDeleted: boolean) => {
+    const defaultMatch = defaultKey
+      ? choices.find((c) => c.key === defaultKey || c.modelId === defaultKey)
+      : undefined;
+    if (defaultMatch) {
+      return {
+        label:
+          defaultMatch.title ??
+          defaultMatch.modelLabel ??
+          defaultMatch.modelId ??
+          defaultMatch.label,
+        mark: modelMark(defaultMatch),
+        isDefault: true,
+        fellBackFromDeleted,
+      };
+    }
+    return {
+      label: "",
+      mark: undefined,
+      isDefault: true,
+      fellBackFromDeleted,
+    };
+  };
+
   if (!trimmed) {
-    return { label: "", mark: undefined };
+    return resolveDefault(false);
   }
-  const choices = chatModelChoices(connectedModels, "");
   const matched = choices.find((c) => c.key === trimmed || c.modelId === trimmed);
   if (matched) {
     return {
       label: matched.title ?? matched.modelLabel ?? matched.modelId ?? matched.label,
       mark: modelMark(matched),
+      isDefault: false,
+      fellBackFromDeleted: false,
     };
+  }
+  // If connected models have loaded and the card's previously remembered model no longer exists
+  // (e.g. provider key removed or local CLI uninstalled), fall back cleanly to the current default.
+  if (modelsLoaded) {
+    return resolveDefault(true);
   }
   return {
     label: trimmed.includes("::") ? trimmed.split("::").slice(1).join("::") : trimmed,
     mark: undefined,
+    isDefault: false,
+    fellBackFromDeleted: false,
   };
 }
 
 export interface LoomWorkflowModelPopoverProps {
   connectedModels: readonly ConnectedModelChoice[];
+  defaultModelKey?: string | undefined;
+  modelsLoaded?: boolean | undefined;
   value: string;
   onSelect: (key: string) => void;
   ariaLabel?: string;
@@ -54,6 +101,8 @@ export interface LoomWorkflowModelPopoverProps {
 
 export function LoomWorkflowModelPopover({
   connectedModels,
+  defaultModelKey = "",
+  modelsLoaded = true,
   value,
   onSelect,
   ariaLabel,
@@ -106,7 +155,24 @@ export function LoomWorkflowModelPopover({
   };
 
   const trimmedQuery = query.trim();
-  const defaultModelLabel = t`Default chat model`;
+  const displayState = useMemo(
+    () =>
+      resolveWorkflowModelDisplay(connectedModels, value, {
+        defaultModelKey,
+        modelsLoaded,
+      }),
+    [connectedModels, defaultModelKey, modelsLoaded, value],
+  );
+  const defaultDisplay = useMemo(
+    () =>
+      resolveWorkflowModelDisplay(connectedModels, "", {
+        defaultModelKey,
+        modelsLoaded,
+      }),
+    [connectedModels, defaultModelKey, modelsLoaded],
+  );
+  const effectiveValue = displayState.isDefault ? "" : value;
+  const defaultModelLabel = defaultDisplay.label || t`Default chat model`;
   const showDefaultRow =
     !trimmedQuery ||
     defaultModelLabel.toLowerCase().includes(trimmedQuery.toLowerCase()) ||
@@ -182,27 +248,32 @@ export function LoomWorkflowModelPopover({
           <button
             type="button"
             role="option"
-            aria-selected={value === ""}
+            aria-selected={effectiveValue === ""}
             onClick={() => onSelect("")}
             className={`flex h-9 w-full cursor-pointer items-center justify-between gap-2.5 rounded-[10px] px-2.5 text-left transition-colors ${
-              value === "" ? "bg-muted text-foreground" : "text-foreground hover:bg-background"
+              effectiveValue === ""
+                ? "bg-muted text-foreground"
+                : "text-foreground hover:bg-background"
             }`}
           >
             <div className="flex min-w-0 items-center gap-2">
+              {defaultDisplay.mark ? (
+                <ModelMarkIcon mark={defaultDisplay.mark} className="size-3.5 shrink-0" />
+              ) : null}
               <span
                 className={`truncate text-body-sm leading-5 ${
-                  value === "" ? "font-semibold" : "font-medium"
+                  effectiveValue === "" ? "font-semibold" : "font-medium"
                 }`}
               >
                 {defaultModelLabel}
               </span>
               <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-caption font-medium text-muted-foreground">
-                {t`Follow workspace`}
+                {t`Default`}
               </span>
             </div>
             <span
               className={`flex size-4 shrink-0 items-center justify-center rounded-full transition-colors ${
-                value === "" ? "bg-primary text-primary-foreground" : "text-transparent"
+                effectiveValue === "" ? "bg-primary text-primary-foreground" : "text-transparent"
               }`}
             >
               <Check className="size-2.5" />
@@ -233,7 +304,9 @@ export function LoomWorkflowModelPopover({
                 </div>
               ) : null}
               {section.data.map((choice) => {
-                const isChecked = choice.key === value || choice.modelId === value;
+                const isChecked =
+                  effectiveValue !== "" &&
+                  (choice.key === effectiveValue || choice.modelId === effectiveValue);
                 return (
                   <button
                     key={choice.key}

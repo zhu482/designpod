@@ -6,6 +6,7 @@ import {
   classifyPosterFastLane,
   directPosterPrompt,
   inferPosterArchetypeAndPlan,
+  resolvePosterDirectorBrief,
   stripLoomTurnPrefixes,
 } from "./poster-director.js";
 
@@ -130,9 +131,7 @@ describe("poster-director (4-Node Creative Visual Closed Loop)", () => {
 
     const mockRuntime = {
       run: vi.fn((req: { runId: string; prompt: string; currentTurnImages?: unknown[] }) => {
-        const label = req.runId.startsWith("visual-creative-spark")
-          ? "spark"
-          : "select";
+        const label = req.runId.startsWith("visual-creative-spark") ? "spark" : "select";
         llmCalls.push({
           label,
           imageCount: req.currentTurnImages?.length ?? 0,
@@ -158,7 +157,8 @@ describe("poster-director (4-Node Creative Visual Closed Loop)", () => {
                 borrowFromRef: "借鉴编号2的65%暖白宣纸负空间、中轴对称秩序与纤细竖排衬线字阶",
                 banFromRef: "彻底清除原图器物与红印，保持高调暖白但将台座改为阶梯薄石",
                 forbiddenFromRef: ["青瓷花瓶"],
-                subjectScene: "一枚月饼切面化作悬置月相日晷置于暖白宣纸阶梯中央，侧窗光投下修长月影",
+                subjectScene:
+                  "一枚月饼切面化作悬置月相日晷置于暖白宣纸阶梯中央，侧窗光投下修长月影",
                 materialAndLight: "85mm中长焦棚拍，柔和侧窗光与手工宣纸细腻纤维",
                 palette: "暖白65% 墨炭25% 哑金10%",
                 headline: "月相归圆",
@@ -204,7 +204,9 @@ describe("poster-director (4-Node Creative Visual Closed Loop)", () => {
     expect(res.candidateRefCount).toBe(6);
     expect(res.references).toHaveLength(1);
     expect(res.references[0]?.id).toBe("vis_2");
-    expect(res.prompt).toContain("画面核心主角（必须以真实、清晰、一眼可辨的形态呈现在画面中）：黑金中秋月饼礼盒、切面月饼");
+    expect(res.prompt).toContain(
+      "画面核心主角（必须以真实、清晰、一眼可辨的形态呈现在画面中）：黑金中秋月饼礼盒、切面月饼",
+    );
     expect(res.prompt).toContain("仅清除以下原图物体/原文：青瓷花瓶");
     expect(res.prompt).toContain("母本构图与光影骨架");
     expect(res.prompt).toContain("主标题「月相归圆」");
@@ -241,7 +243,8 @@ describe("poster-director (4-Node Creative Visual Closed Loop)", () => {
         const text = req.runId.startsWith("visual-creative-spark")
           ? JSON.stringify({
               creativeIdea: "将降噪耳机抽象为悬浮半透光学棱镜环，折射一缕冷青焦散光",
-              aestheticQuery: "极简纯白浅灰居中孤立3D玻璃折射物体，柔和棚拍漫射光，无文字干净负空间",
+              aestheticQuery:
+                "极简纯白浅灰居中孤立3D玻璃折射物体，柔和棚拍漫射光，无文字干净负空间",
               domain: "illus_graphic",
               tone: "light",
               excludeWords: ["耳机"],
@@ -280,5 +283,17 @@ describe("poster-director (4-Node Creative Visual Closed Loop)", () => {
     expect(res.prompt).toContain("纯视觉作品（无任何文字）");
     expect(res.prompt).not.toContain("主标题「");
     expect(res.qaPlan?.mode).toBe("plate");
+  });
+
+  it("never prepends Selected choice or workflow acks into detailed tool prompts", () => {
+    const detailed =
+      "Minimalist obsidian studio product hero shot of a sleek infinite-canvas UI workstation, soft rim lighting, 85mm prime lens, crisp dark charcoal palette, 16:9 composition, ample negative space for clean editorial typography.";
+    const resolved = resolvePosterDirectorBrief(
+      detailed,
+      "Selected choice choice-1: 新建独立项目并启动 Stage 1（推荐）",
+      "03 · 主视觉静帧",
+    );
+    expect(resolved).toBe(detailed);
+    expect(resolved).not.toContain("Selected choice");
   });
 });

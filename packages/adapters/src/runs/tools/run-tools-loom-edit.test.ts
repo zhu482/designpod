@@ -514,4 +514,122 @@ describe("loom_canvas project lifecycle and archive", () => {
     });
     expect(deleted.ok).toBe(true);
   });
+
+  it("creates, reads back, and reorders a generic non-video ordered table group cleanly", async () => {
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+
+    const briefA = String(
+      (
+        await runTool("loom_canvas", ctx, {
+          action: "upsert_card",
+          kind: "note",
+          title: "方案 A · 极简白底定位",
+          content: "突出留白与产品材质",
+        })
+      ).nodeId,
+    );
+    const pageARes = await runTool("loom_canvas", ctx, {
+      action: "write_file",
+      path: "outputs/pages/variant-a.html",
+      card_title: "方案 A 首页",
+      text: "<!doctype html><html><body><h1>Variant A</h1></body></html>",
+    });
+    const pageA = (pageARes.canvasCard as { nodeId: string }).nodeId;
+    const briefB = String(
+      (
+        await runTool("loom_canvas", ctx, {
+          action: "upsert_card",
+          kind: "note",
+          title: "方案 B · 暗调科技风定位",
+          content: "突出参数对比与动效",
+        })
+      ).nodeId,
+    );
+    const pageBRes = await runTool("loom_canvas", ctx, {
+      action: "write_file",
+      path: "outputs/pages/variant-b.html",
+      card_title: "方案 B 首页",
+      text: "<!doctype html><html><body><h1>Variant B</h1></body></html>",
+    });
+    const pageB = (pageBRes.canvasCard as { nodeId: string }).nodeId;
+
+    const created = await runTool("loom_canvas", ctx, {
+      action: "group",
+      group_id: "grp-design-compare",
+      name: "首页双方案对照",
+      group_layout: "table",
+      rows: [
+        [briefA, pageA],
+        [briefB, pageB],
+      ],
+    });
+    expect(created.ok).toBe(true);
+
+    const overview1 = await runTool("loom_canvas_query", ctx, {
+      action: "overview",
+      include_raw_state: true,
+    });
+    const groups1 = overview1.groups as Array<{
+      id: string;
+      name: string;
+      layoutMode: string;
+      memberIds: string[];
+      rows?: Array<{ id: string; memberIds: string[] }>;
+    }>;
+    expect(groups1).toEqual([
+      {
+        id: "grp-design-compare",
+        name: "首页双方案对照",
+        layoutMode: "table",
+        memberIds: [briefA, pageA, briefB, pageB],
+        rows: [
+          { id: "row-1", memberIds: [briefA, pageA] },
+          { id: "row-2", memberIds: [briefB, pageB] },
+        ],
+      },
+    ]);
+
+    const rawBefore = overview1.state as {
+      workbenchOrganizationGroups: Array<Record<string, unknown>>;
+    };
+    const groupBefore = rawBefore.workbenchOrganizationGroups.find(
+      (g) => g.id === "grp-design-compare",
+    )!;
+
+    // Reorder rows in place and verify group origin stays anchored with zero drift
+    const reordered = await runTool("loom_canvas", ctx, {
+      action: "group",
+      group_id: "grp-design-compare",
+      name: "首页双方案对照",
+      group_layout: "table",
+      rows: [
+        [briefB, pageB],
+        [briefA, pageA],
+      ],
+    });
+    expect(reordered.ok).toBe(true);
+
+    const overview2 = await runTool("loom_canvas_query", ctx, {
+      action: "overview",
+      include_raw_state: true,
+    });
+    const groups2 = overview2.groups as Array<{
+      id: string;
+      rows?: Array<{ id: string; memberIds: string[] }>;
+    }>;
+    expect(groups2[0]?.rows).toEqual([
+      { id: "row-1", memberIds: [briefB, pageB] },
+      { id: "row-2", memberIds: [briefA, pageA] },
+    ]);
+
+    const rawAfter = overview2.state as {
+      workbenchOrganizationGroups: Array<Record<string, unknown>>;
+    };
+    const groupAfter = rawAfter.workbenchOrganizationGroups.find(
+      (g) => g.id === "grp-design-compare",
+    )!;
+    expect(groupAfter.x).toBe(groupBefore.x);
+    expect(groupAfter.y).toBe(groupBefore.y);
+  });
 });

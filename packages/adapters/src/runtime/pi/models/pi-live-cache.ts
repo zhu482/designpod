@@ -29,10 +29,35 @@ export class LiveCatalogCache<T> {
     },
   ) {}
 
-  invalidate(prefix: string): void {
+  invalidate(prefix = ""): void {
     for (const map of [this.entries, this.inflight]) {
+      if (!prefix) {
+        map.clear();
+        continue;
+      }
       for (const key of map.keys()) if (key.startsWith(prefix)) map.delete(key);
     }
+  }
+
+  /** Return trusted cached entries without starting a fetch. */
+  peek(key: string): T[] | undefined {
+    const entry = this.entries.get(key);
+    return entry ? this.trusted(entry) : undefined;
+  }
+
+  /** Seed a fresh entry directly (e.g. after a connection test already fetched `/models`). */
+  set(key: string, models: T[]): void {
+    if (!models.length) return;
+    this.inflight.delete(key);
+    if (!this.entries.has(key) && this.entries.size >= this.options.maxEntries) {
+      this.entries.delete(this.entries.keys().next().value!);
+    }
+    const now = this.now();
+    this.entries.set(key, {
+      models,
+      fetchedAt: now,
+      expiresAt: now + this.options.ttlMs,
+    });
   }
 
   async read(

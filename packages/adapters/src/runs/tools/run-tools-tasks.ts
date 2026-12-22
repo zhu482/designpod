@@ -1,8 +1,8 @@
+import { redactSecrets } from "@designpod/core";
 import {
   readLoomBotDisabledSkillsSync,
   syncLoomSkillRenameOrDelete,
 } from "@designpod/studio-engine/lifecycle-cleanup";
-import { redactSecrets } from "@designpod/core";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import { approvalDetailLength, MAX_APPROVAL_SUMMARY_LENGTH } from "../../approvals/approval-ask.js";
 import {
@@ -282,6 +282,8 @@ export const taskTools: ToolHandlers = {
         skillId: args.skillId ? String(args.skillId) : undefined,
         file: args.file ? String(args.file) : undefined,
       },
+      ctx.source.inlineSkills,
+      deps.dataDir,
     );
     if (
       result &&

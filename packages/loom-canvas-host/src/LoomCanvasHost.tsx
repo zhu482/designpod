@@ -344,6 +344,12 @@ export const LoomCanvasHost = React.memo(function LoomCanvasHost(props: LoomCanv
           ...(clip.sourceNodeId ? { sourceNodeId: clip.sourceNodeId } : {}),
           ...(clip.sourceMemberId ? { sourceMemberId: clip.sourceMemberId } : {}),
           ...(clip.sourceHtmlPath ? { sourceHtmlPath: clip.sourceHtmlPath } : {}),
+          ...(clip.derivedFromNodeIds?.length
+            ? { derivedFromNodeIds: [...clip.derivedFromNodeIds] }
+            : {}),
+          ...(clip.story?.trim() ? { story: clip.story } : {}),
+          ...(clip.subtitle?.trim() ? { subtitle: clip.subtitle } : {}),
+          ...(clip.nextFlow?.trim() ? { nextFlow: clip.nextFlow } : {}),
           start: clip.start,
           sourceIn: clip.sourceIn,
           duration: clip.duration,
@@ -358,6 +364,7 @@ export const LoomCanvasHost = React.memo(function LoomCanvasHost(props: LoomCanv
           ...(clip.fadeOut !== undefined ? { fadeOut: clip.fadeOut } : {}),
         })),
         ...(request.timeline.trackStates ? { trackStates: request.timeline.trackStates } : {}),
+        ...(request.timeline.scriptNodeId ? { scriptNodeId: request.timeline.scriptNodeId } : {}),
         ...(request.autoAction ? { autoAction: request.autoAction } : {}),
         ...(existingStoryline ? { storyline: existingStoryline } : {}),
       };

@@ -58,6 +58,8 @@ export interface L2DesignSystemSearchInput {
   readonly surfaceCraft?: string | undefined;
   readonly density?: string | undefined;
   readonly minScore?: number | undefined;
+  /** Minimum pre-boost relevance score required when `query` is non-empty (prevents weak auto-matches). */
+  readonly minRelevanceScore?: number | undefined;
   readonly limit?: number | undefined;
   readonly poolKey?: string | undefined;
   /** Optional deterministic seed for reproducible tests. */
@@ -80,11 +82,14 @@ export interface L2DesignSystemSearchResult {
 export const L2_DEPTH_FULL_QUERY_BOOST = 14;
 export const L2_V6_VISUAL_QUERY_BOOST = 4;
 export const L2_V4_LEGACY_QUERY_BOOST = 1;
+export const L2_QUERY_MIN_RELEVANCE_SCORE = 12;
 export const L2_PERSONAL_HIGH_MATCH_THRESHOLD = 12;
 export const L2_PERSONAL_HIGH_MATCH_BOOST = 8;
 export const L2_VECTOR_SCORE_WEIGHT = 18;
 
 const LIGHT_POLARITY_DOMAIN_RE = LIGHT_POLARITY_HOSPITALITY_DOMAIN_RE;
+const GENERIC_WEB_CARRIER_FILLER_RE =
+  /(?:做一个|帮我做|设计一个|生成一个|打造一个|品牌官网|官方网站|官方站点|官网首页|品牌站|官网|网站|落地页|着陆页|独立站|页面|网页|\bwebsite\b|\blanding\s*page\b|\bhomepage\b|\bweb\s*page\b)/gi;
 
 export function resolveSummaryDepth(summary: DesignSystemAssetSummary): DesignSystemDepth {
   if (summary.depth === "full" || summary.depth === "visual") {
@@ -118,12 +123,19 @@ export function computeDesignSystemPriorityBoost(input: {
   let boost = 0;
 
   if (hasQuery) {
-    if (depth === "full") {
-      boost += L2_DEPTH_FULL_QUERY_BOOST;
-    } else if (item.schemaVersion === "6.0") {
-      boost += L2_V6_VISUAL_QUERY_BOOST;
-    } else if (item.schemaVersion === "4.0") {
-      boost += L2_V4_LEGACY_QUERY_BOOST;
+    const meetsRelevanceGate =
+      relevanceScore >= L2_QUERY_MIN_RELEVANCE_SCORE ||
+      (typeof vectorScore === "number" && Number.isFinite(vectorScore) && vectorScore >= 0.45);
+    if (meetsRelevanceGate) {
+      if (depth === "full") {
+        // Proportional tie-breaker capped at L2_DEPTH_FULL_QUERY_BOOST so equally relevant
+        // full specs always win, while a weak off-topic full spec can never hijack an on-topic visual spec.
+        boost += Math.min(L2_DEPTH_FULL_QUERY_BOOST, relevanceScore * 0.28);
+      } else if (item.schemaVersion === "6.0") {
+        boost += Math.min(L2_V6_VISUAL_QUERY_BOOST, relevanceScore * 0.12);
+      } else if (item.schemaVersion === "4.0") {
+        boost += L2_V4_LEGACY_QUERY_BOOST;
+      }
     }
     if (!item.isPreset && relevanceScore >= L2_PERSONAL_HIGH_MATCH_THRESHOLD) {
       boost += L2_PERSONAL_HIGH_MATCH_BOOST;
@@ -272,7 +284,13 @@ export function searchDesignSystemCatalog(
   const seed = input.seed ?? (process.env.VITEST ? 1 : undefined);
 
   if (query) {
-    const expanded = tokenizeAndExpandDesignQuery(query);
+    const minRel = input.minRelevanceScore ?? 0;
+    const strippedCarrierQuery =
+      minRel > 0
+        ? query.replace(GENERIC_WEB_CARRIER_FILLER_RE, " ").replace(/\s+/g, " ").trim()
+        : query;
+    const effectiveQuery = strippedCarrierQuery.length >= 2 ? strippedCarrierQuery : query;
+    const expanded = tokenizeAndExpandDesignQuery(effectiveQuery);
     const softPreferLight =
       !expanded.wantsDark && !expanded.wantsLight && LIGHT_POLARITY_DOMAIN_RE.test(query);
 
@@ -280,10 +298,12 @@ export function searchDesignSystemCatalog(
     for (const item of structurallyFiltered) {
       const pre = getPrebuiltL2SearchEntry(item);
       const hit = scoreDesignCandidate(expanded, pre.fields);
-      const axisHits = item.taxonomy ? countMatchedTaxonomyAxes(query, item.taxonomy) : 0;
+      const axisHits = item.taxonomy ? countMatchedTaxonomyAxes(effectiveQuery, item.taxonomy) : 0;
       const vectorScore = input.vectorScores?.get(item.id);
       const relevanceScore = hit.score + axisHits * 6;
+      const hasStrongVector = Boolean(vectorScore && vectorScore >= 0.45);
       if (relevanceScore <= 0 && !(vectorScore && vectorScore > 0)) continue;
+      if (minRel > 0 && relevanceScore < minRel && !hasStrongVector) continue;
 
       let score =
         relevanceScore +

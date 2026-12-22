@@ -1,5 +1,11 @@
-import type { CanvasTableData } from "@designpod/canvas-contracts";
-import { canvasTextPath, PROJECT_LAYOUT, projectLayoutPath } from "@designpod/canvas-contracts";
+import type { CanvasTableData, CanvasVisualBriefData } from "@designpod/canvas-contracts";
+import {
+  canvasTextPath,
+  PROJECT_LAYOUT,
+  parseVisualBriefData,
+  projectLayoutPath,
+  serializeVisualBriefSummary,
+} from "@designpod/canvas-contracts";
 import { cr } from "../locales/canvas-remainder";
 import { getCanvasActiveLocale } from "../platform/canvas-locale";
 import { resolveCanvasEdgeKind } from "./canvas-edge-rules";
@@ -20,8 +26,14 @@ export type CanvasLinkedAttachment = {
   sourceNodeId: string;
   /** Individual member node id when resolved from a multi-item group. */
   sourceMemberId?: string;
+  /** Zero-based row index when resolved from an Ordered Table Group (`layoutMode === "table"`). */
+  sourceRowIndex?: number;
+  /** Row identifier when resolved from an Ordered Table Group. */
+  sourceRowId?: string;
   /** Upstream card revision timestamp when known (used to trigger live re-sync / HTML re-bake). */
   sourceUpdatedAt?: string | number;
+  /** 1-hop upstream canvas node IDs that fed into `sourceNodeId` (e.g. still image -> derived video). */
+  derivedFromNodeIds?: string[];
   /** Original image dimensions, used by downstream media nodes to follow the source ratio. */
   naturalWidth?: number;
   naturalHeight?: number;
@@ -42,6 +54,7 @@ type BasicArtifactSource = {
     | "clip"
     | "browser"
     | "design-system"
+    | "brief"
     | "table"
     | "chart"
     | "audio";
@@ -60,6 +73,7 @@ type BasicArtifactSource = {
   };
   sourceMime?: string;
   tableData?: CanvasTableData;
+  briefData?: CanvasVisualBriefData;
   artifactFormat?: "html" | "presentation";
   updatedAt?: string | number;
 };
@@ -143,6 +157,12 @@ function defaultBasicPath(source: BasicArtifactSource): string | undefined {
 
 function basicInlineContent(source: BasicArtifactSource): string | undefined {
   if (source.kind === "text" || source.kind === "design-system") return source.text;
+  if (source.kind === "brief") {
+    const parsed =
+      parseVisualBriefData(source.briefData, source.title) ??
+      parseVisualBriefData(source.text, source.title);
+    return parsed ? serializeVisualBriefSummary(parsed, source.title) : source.text;
+  }
   if (source.kind === "browser") {
     const isZh = getCanvasActiveLocale() === "zh-CN";
     const url = (source as { browserUrl?: string }).browserUrl;
@@ -183,6 +203,7 @@ function basicMime(source: BasicArtifactSource, path: string): string {
   if (source.sourceMime) return source.sourceMime;
   if (
     source.kind === "text" ||
+    source.kind === "brief" ||
     source.kind === "storyboard" ||
     source.kind === "browser" ||
     source.kind === "design-system"
@@ -330,26 +351,40 @@ export function extractReadableCanvasAttachmentText(
  * to expose a durable project path here. Every connection mode then consumes
  * the same attachment contract instead of implementing its own copy logic.
  */
+export type GroupAttachmentSource = {
+  id: string;
+  memberIds: string[];
+  layoutMode?: "free" | "table";
+  rows?: readonly { id: string; memberIds: string[] }[];
+};
+
 export function resolveCanvasSourceAttachments(args: {
   sourceNodeId: string;
   basicNodes: readonly BasicArtifactSource[];
   images: readonly ImageArtifactSource[];
-  groups?: readonly { id: string; memberIds: string[] }[];
+  groups?: readonly GroupAttachmentSource[];
 }): CanvasLinkedAttachment[] {
   const { sourceNodeId, basicNodes, images } = args;
   const group = args.groups?.find((item) => item.id === sourceNodeId);
   if (group) {
-    const members = group.memberIds.map((id) =>
-      resolveCanvasSourceAttachments({ sourceNodeId: id, basicNodes, images }),
-    );
-    const error = !members.length
-      ? cr().linkedGroupEmpty
-      : members.some((items) => !items.length)
-        ? cr().linkedMissing
-        : members.some((items) => items.some((item) => !item.mimeType.startsWith("image/")))
-          ? cr().linkedImagesOnly
-          : "";
-    if (error)
+    const orderedEntries: Array<{ id: string; rowIndex?: number; rowId?: string }> = [];
+    const seenMemberIds = new Set<string>();
+    if (group.layoutMode === "table" && group.rows && group.rows.length > 0) {
+      group.rows.forEach((row, rowIndex) => {
+        for (const id of row.memberIds) {
+          if (seenMemberIds.has(id)) continue;
+          seenMemberIds.add(id);
+          orderedEntries.push({ id, rowIndex, rowId: row.id });
+        }
+      });
+    }
+    for (const id of group.memberIds) {
+      if (seenMemberIds.has(id)) continue;
+      seenMemberIds.add(id);
+      orderedEntries.push({ id });
+    }
+
+    if (orderedEntries.length === 0) {
       return [
         {
           name: cr().groupRefUnavailable,
@@ -357,22 +392,49 @@ export function resolveCanvasSourceAttachments(args: {
           size: 0,
           mimeType: "application/x-canvas-reference-error",
           sourceNodeId,
-          validationError: error,
+          validationError: cr().linkedGroupEmpty,
         },
       ];
-    const resolved = members.flat();
-    return [
-      ...new Map(
-        resolved.map((item) => [
-          item.path,
-          {
-            ...item,
-            sourceMemberId: item.sourceMemberId ?? item.sourceNodeId,
-            sourceNodeId,
-          },
-        ]),
-      ).values(),
-    ];
+    }
+
+    const resolved: CanvasLinkedAttachment[] = [];
+    for (const entry of orderedEntries) {
+      const memberItems = resolveCanvasSourceAttachments({
+        sourceNodeId: entry.id,
+        basicNodes,
+        images,
+      });
+      for (const item of memberItems) {
+        if (item.validationError) continue;
+        resolved.push({
+          ...item,
+          sourceMemberId: item.sourceMemberId ?? item.sourceNodeId,
+          sourceNodeId,
+          ...(entry.rowIndex !== undefined ? { sourceRowIndex: entry.rowIndex } : {}),
+          ...(entry.rowId ? { sourceRowId: entry.rowId } : {}),
+        });
+      }
+    }
+
+    if (resolved.length === 0) {
+      return [
+        {
+          name: cr().groupRefUnavailable,
+          path: "",
+          size: 0,
+          mimeType: "application/x-canvas-reference-error",
+          sourceNodeId,
+          validationError: cr().linkedMissing,
+        },
+      ];
+    }
+
+    const deduped = new Map<string, CanvasLinkedAttachment>();
+    for (const item of resolved) {
+      const key = `${item.sourceRowId ?? ""}::${item.sourceMemberId ?? ""}::${item.path}`;
+      if (!deduped.has(key)) deduped.set(key, item);
+    }
+    return [...deduped.values()];
   }
   const basic = basicNodes.find((node) => node.id === sourceNodeId);
   if (basic) {
@@ -564,10 +626,24 @@ export function linkedAttachmentsByTarget(args: {
   edges: readonly CanvasEdgeLike[];
   basicNodes: readonly BasicArtifactSource[];
   images: readonly ImageArtifactSource[];
-  groups?: readonly { id: string; memberIds: string[] }[];
+  groups?: readonly GroupAttachmentSource[];
   orderByTarget?: ReadonlyMap<string, readonly string[]>;
 }): Map<string, CanvasLinkedAttachment[]> {
   const result = new Map<string, CanvasLinkedAttachment[]>();
+  const upstreamByNode = new Map<string, string[]>();
+  const basicById = new Map<string, BasicArtifactSource>();
+  for (const node of args.basicNodes) basicById.set(node.id, node);
+
+  for (const edge of args.edges) {
+    const edgeKind = resolveCanvasEdgeKind({ id: edge.id ?? "", data: edge.data });
+    if (edgeKind !== "data" || edge.data?.paused) continue;
+    const parents = upstreamByNode.get(edge.target) ?? [];
+    if (!parents.includes(edge.source)) {
+      parents.push(edge.source);
+      upstreamByNode.set(edge.target, parents);
+    }
+  }
+
   for (const edge of args.edges) {
     const edgeKind = resolveCanvasEdgeKind({ id: edge.id ?? "", data: edge.data });
     if (edgeKind !== "data" || edge.data?.paused) continue;
@@ -578,14 +654,57 @@ export function linkedAttachmentsByTarget(args: {
       groups: args.groups,
     });
     if (resolved.length === 0) continue;
+    const derivedParents = upstreamByNode.get(edge.source);
     const current = result.get(edge.target) || [];
     const byFile = new Map(current.map((item) => [attachmentDedupeKey(item), item]));
-    for (const attachment of resolved) {
+    for (const rawAttachment of resolved) {
+      const memberParents = rawAttachment.sourceMemberId
+        ? upstreamByNode.get(rawAttachment.sourceMemberId)
+        : undefined;
+      const effectiveParents =
+        memberParents && memberParents.length > 0 ? memberParents : derivedParents;
+      const attachment: CanvasLinkedAttachment =
+        effectiveParents && effectiveParents.length > 0
+          ? { ...rawAttachment, derivedFromNodeIds: [...effectiveParents] }
+          : rawAttachment;
       const key = attachmentDedupeKey(attachment);
       if (!byFile.has(key)) byFile.set(key, attachment);
     }
     result.set(edge.target, [...byFile.values()]);
   }
+
+  // For timeline (`clip`) targets without a directly wired script text card, inherit 1-hop upstream
+  // script text cards connected to its visual shot sources (`Script -> Shots -> Timeline`).
+  for (const [targetId, items] of result.entries()) {
+    const targetBasic = basicById.get(targetId);
+    if (targetBasic?.kind !== "clip") continue;
+    const hasDirectText = items.some((item) => {
+      const src = basicById.get(item.sourceNodeId);
+      return src?.kind === "text" && Boolean(item.content?.trim());
+    });
+    if (hasDirectText) continue;
+    const byFile = new Map(items.map((item) => [attachmentDedupeKey(item), item]));
+    for (const item of items) {
+      for (const parentId of item.derivedFromNodeIds ?? []) {
+        const parentBasic = basicById.get(parentId);
+        if (parentBasic?.kind !== "text") continue;
+        const parentAttachments = resolveCanvasSourceAttachments({
+          sourceNodeId: parentId,
+          basicNodes: args.basicNodes,
+          images: args.images,
+          groups: args.groups,
+        });
+        for (const textAttachment of parentAttachments) {
+          const key = attachmentDedupeKey(textAttachment);
+          if (!byFile.has(key)) byFile.set(key, textAttachment);
+        }
+      }
+    }
+    if (byFile.size !== items.length) {
+      result.set(targetId, [...byFile.values()]);
+    }
+  }
+
   if (args.orderByTarget) {
     for (const [targetId, items] of result.entries()) {
       const order = args.orderByTarget.get(targetId);
@@ -626,10 +745,15 @@ export function sameLinkedAttachments(
       existing.size === attachment.size &&
       existing.mimeType === attachment.mimeType &&
       existing.sourceNodeId === attachment.sourceNodeId &&
+      existing.sourceMemberId === attachment.sourceMemberId &&
+      existing.sourceRowIndex === attachment.sourceRowIndex &&
+      existing.sourceRowId === attachment.sourceRowId &&
       existing.naturalWidth === attachment.naturalWidth &&
       existing.naturalHeight === attachment.naturalHeight &&
       existing.validationError === attachment.validationError &&
-      existing.content === attachment.content
+      existing.content === attachment.content &&
+      (existing.derivedFromNodeIds?.join(",") ?? "") ===
+        (attachment.derivedFromNodeIds?.join(",") ?? "")
     );
   });
 }

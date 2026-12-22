@@ -47,6 +47,11 @@ export type AgentSkillCatalogEntry = z.infer<typeof AgentSkillCatalogEntrySchema
 
 export const CreateAgentSkillInput = z
   .object({
+    marketplaceSlug: z
+      .string()
+      .max(80)
+      .regex(/^[a-zA-Z0-9._-]+$/)
+      .optional(),
     content: z.string().min(1).max(100_000).optional(),
     name: z.string().min(1).max(80).optional(),
     description: z.string().min(1).max(2000).optional(),
@@ -54,6 +59,20 @@ export const CreateAgentSkillInput = z
     organization: z.boolean().optional(),
   })
   .superRefine((input, ctx) => {
+    if (input.marketplaceSlug) {
+      if (
+        Object.entries(input).some(
+          ([key, value]) => key !== "marketplaceSlug" && value !== undefined,
+        )
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Install a marketplace skill by slug alone.",
+          path: ["marketplaceSlug"],
+        });
+      }
+      return;
+    }
     if (input.content?.trim()) return;
     if (!input.name?.trim() || !input.description?.trim()) {
       ctx.addIssue({
@@ -67,7 +86,7 @@ export const CreateAgentSkillInput = z
 const MAX_SKILL_FILE_PATH_LENGTH = 240;
 const MAX_SKILL_FILE_BYTES = 100_000;
 
-const AgentSkillFileInput = z.strictObject({
+export const AgentSkillFileInput = z.strictObject({
   path: z
     .string()
     .min(1)

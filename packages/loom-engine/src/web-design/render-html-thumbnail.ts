@@ -223,6 +223,8 @@ const EXTERNAL_CSS_IMPORT_RE =
 const THUMBNAIL_SCROLL_REVEAL_CSS = [
   "::-webkit-scrollbar{display:none!important}",
   "html,body{scrollbar-width:none!important}",
+  "p,li{text-wrap:auto!important}",
+  "*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}",
   "[data-reveal]:not([aria-hidden='true']):not([hidden]):not(.is-hidden),",
   "[data-aos]:not([aria-hidden='true']):not([hidden]):not(.is-hidden),",
   "[data-scroll]:not([aria-hidden='true']):not([hidden]):not(.is-hidden),",
@@ -454,7 +456,7 @@ function buildThumbnailSettleScript(fullPage: boolean): string {
  * the viewport) to span the full document height right before `--full` screenshot capture so
  * tall canvas thumbnails never exhibit a hard horizontal cut seam at the 900px fold line.
  */
-function buildFullPageBackdropExpandScript(): string {
+export function buildFullPageBackdropExpandScript(): string {
   return `(() => {
     const vw = window.innerWidth || 1440;
     const vh = window.innerHeight || 900;
@@ -494,6 +496,21 @@ function buildFullPageBackdropExpandScript(): string {
       vh,
     );
     if (docH <= vh + 24) return;
+    const anchorFixedToDocY = (el, targetDocTop) => {
+      el.style.setProperty("position", "absolute", "important");
+      el.style.setProperty("bottom", "auto", "important");
+      const offsetParent = el.offsetParent;
+      const parentTop =
+        offsetParent && offsetParent !== document.documentElement && offsetParent !== document.body
+          ? offsetParent.getBoundingClientRect().top + (window.scrollY || 0)
+          : offsetParent === document.body
+            ? offsetParent.getBoundingClientRect().top + (window.scrollY || 0)
+            : 0;
+      el.style.setProperty("top", Math.max(0, Math.round(targetDocTop - parentTop)) + "px", "important");
+    };
+    const fixedBackdrops = [];
+    const fixedTopBars = [];
+    const fixedBottomBars = [];
     for (const el of Array.from(document.body?.querySelectorAll("*") ?? [])) {
       if (!(el instanceof HTMLElement)) continue;
       const cs = getComputedStyle(el);
@@ -502,16 +519,25 @@ function buildFullPageBackdropExpandScript(): string {
       const opacity = Number.parseFloat(cs.opacity || "1");
       if (!Number.isFinite(opacity) || opacity <= 0.01) continue;
       const z = Number.parseInt(cs.zIndex || "0", 10);
-      if (!Number.isFinite(z) || z > 0) continue;
       const rect = el.getBoundingClientRect();
-      if (rect.width >= vw * 0.9 && rect.height >= vh * 0.85) {
-        el.style.setProperty("position", "absolute", "important");
-        el.style.setProperty("top", "0px", "important");
-        el.style.setProperty("left", "0px", "important");
-        el.style.setProperty("width", "100%", "important");
-        el.style.setProperty("height", docH + "px", "important");
+      if (Number.isFinite(z) && z <= 0 && rect.width >= vw * 0.9 && rect.height >= vh * 0.85) {
+        fixedBackdrops.push(el);
+      } else if (rect.top >= vh * 0.5 && rect.height > 0 && rect.height <= vh * 0.35) {
+        const bottomGap = Math.max(0, vh - rect.bottom);
+        fixedBottomBars.push({ el, targetDocTop: Math.max(0, docH - rect.height - bottomGap) });
+      } else if (rect.top <= 48 && rect.height > 0 && rect.height <= vh * 0.25) {
+        fixedTopBars.push({ el, targetDocTop: Math.max(0, rect.top) });
       }
     }
+    for (const el of fixedBackdrops) {
+      el.style.setProperty("position", "absolute", "important");
+      el.style.setProperty("top", "0px", "important");
+      el.style.setProperty("left", "0px", "important");
+      el.style.setProperty("width", "100%", "important");
+      el.style.setProperty("height", docH + "px", "important");
+    }
+    for (const item of fixedTopBars) anchorFixedToDocY(item.el, item.targetDocTop);
+    for (const item of fixedBottomBars) anchorFixedToDocY(item.el, item.targetDocTop);
   })()`;
 }
 

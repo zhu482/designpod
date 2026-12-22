@@ -9,12 +9,20 @@
  * `data/loom-engine/official-skills/` so skills can be updated and re-synced
  * anytime without bloating the git repository or desktop bundle.
  *
+ * Optional companion references live at `md/<slug>/references/<path>` next to `md/<slug>.md`
+ * and are bundled into `md/<slug>.<sha256>.json`. Missing companion references warn by default
+ * and only abort staging when `--strict-references` is passed.
+ *
  * Usage:
- *   node scripts/sync-official-skills-cloud.mjs [--dry-run] [--target remote:bucket/dir|host:/dir] [--source-dir path]
+ *   node scripts/sync-official-skills-cloud.mjs [--dry-run] [--strict-references] [--target remote:bucket/dir|host:/dir] [--source-dir path]
  */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {
+  officialSkillFilesPath,
+  officialSkillReferences,
+} from "../packages/loom-engine/src/official-skill-files.ts";
 import { defaultMirrorTarget, syncDirectoryToCloud } from "./cloud/r2-mirror-sync.mjs";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..");
@@ -50,6 +58,7 @@ const TS_CATALOG_PATH = path.join(
 
 function parseArgs(argv) {
   let dryRun = false;
+  let strictReferences = false;
   let target = DEFAULT_TARGET;
   let sourceDir = DEFAULT_SOURCE_DIR;
 
@@ -57,13 +66,15 @@ function parseArgs(argv) {
     const arg = argv[i];
     if (arg === "--dry-run") {
       dryRun = true;
+    } else if (arg === "--strict-references") {
+      strictReferences = true;
     } else if (arg === "--target" && argv[i + 1]) {
       target = argv[++i];
     } else if (arg === "--source-dir" && argv[i + 1]) {
       sourceDir = path.resolve(argv[++i]);
     }
   }
-  return { dryRun, target, sourceDir };
+  return { dryRun, strictReferences, target, sourceDir };
 }
 
 function loadSkillsFromTsCatalog(tsPath) {
@@ -113,7 +124,7 @@ function copyIfDifferent(src, dest) {
 }
 
 async function main() {
-  const { dryRun, target, sourceDir } = parseArgs(process.argv.slice(2));
+  const { dryRun, strictReferences, target, sourceDir } = parseArgs(process.argv.slice(2));
   const rawItems = loadCatalogItems(sourceDir);
   if (!Array.isArray(rawItems) || rawItems.length === 0) {
     throw new Error("Official skills catalog is empty.");
@@ -138,12 +149,17 @@ async function main() {
     const copiedMds = new Set();
     let previewBytes = 0;
     let mdBytes = 0;
+    let refBundleCount = 0;
+    let refBundleBytes = 0;
     const missing = [];
+    const missingReferences = [];
 
     const normalizedItems = rawItems.map((item) => {
       const slug = String(item.slug || item.id || "").trim();
-      if (!slug) {
-        throw new Error(`Skill entry missing slug/id: ${JSON.stringify(item).slice(0, 120)}`);
+      if (!/^[a-zA-Z0-9._-]{1,128}$/.test(slug)) {
+        throw new Error(
+          `Skill entry missing or invalid slug/id: ${JSON.stringify(item).slice(0, 120)}`,
+        );
       }
 
       const rawGallery = Array.isArray(item.previewGallery)
@@ -190,6 +206,36 @@ async function main() {
           const stageMdDest = path.join(stageMdDir, mdFilename);
           fs.copyFileSync(authorMdDest, stageMdDest);
           mdBytes += fs.statSync(stageMdDest).size;
+          const markdown = fs.readFileSync(authorMdDest, "utf8");
+          const refPaths = officialSkillReferences(markdown);
+          if (refPaths.length) {
+            const files = {};
+            const authorMdRealDir = fs.realpathSync(authorMdDir);
+            for (const relative of refPaths) {
+              const file = path.join(authorMdDir, slug, relative);
+              const expectedReal = path.join(authorMdRealDir, slug, relative);
+              if (
+                !fs.existsSync(file) ||
+                fs.realpathSync(file) !== expectedReal ||
+                !fs.statSync(file).isFile()
+              ) {
+                missingReferences.push(`${slug}/${relative}`);
+                continue;
+              }
+              const text = fs.readFileSync(file, "utf8");
+              if (!text.trim()) {
+                missingReferences.push(`${slug}/${relative}`);
+                continue;
+              }
+              files[relative] = text;
+            }
+            if (Object.keys(files).length > 0) {
+              const bundleDest = path.join(stageDir, officialSkillFilesPath(slug, markdown));
+              fs.writeFileSync(bundleDest, JSON.stringify(files), "utf8");
+              refBundleCount += 1;
+              refBundleBytes += fs.statSync(bundleDest).size;
+            }
+          }
           copiedMds.add(mdFilename);
         }
       }
@@ -205,9 +251,19 @@ async function main() {
       };
     });
 
+    if (strictReferences && missingReferences.length > 0) {
+      missing.push(...missingReferences.map((entry) => `ref:${entry}`));
+    }
+
     if (missing.length > 0) {
       throw new Error(
         `Missing ${missing.length} referenced asset(s): ${missing.slice(0, 10).join(", ")}`,
+      );
+    }
+
+    if (missingReferences.length > 0) {
+      process.stderr.write(
+        `Warning: ${missingReferences.length} optional skill reference file(s) not staged locally (pass --strict-references to fail): ${missingReferences.slice(0, 5).join(", ")}${missingReferences.length > 5 ? ", ..." : ""}\n`,
       );
     }
 
@@ -223,8 +279,9 @@ async function main() {
 
     const previewMb = (previewBytes / (1024 * 1024)).toFixed(2);
     const mdMb = (mdBytes / (1024 * 1024)).toFixed(2);
+    const refKb = (refBundleBytes / 1024).toFixed(1);
     process.stdout.write(
-      `Prepared ${normalizedItems.length} official skills (${copiedPreviews.size} previews = ${previewMb} MB, ${copiedMds.size} SKILL.md = ${mdMb} MB)\n`,
+      `Prepared ${normalizedItems.length} official skills (${copiedPreviews.size} previews = ${previewMb} MB, ${copiedMds.size} SKILL.md = ${mdMb} MB, ${refBundleCount} reference bundles = ${refKb} KB)\n`,
     );
     process.stdout.write(`Saved authoring copy at ${sourceDir}\n`);
 

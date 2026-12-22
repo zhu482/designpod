@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { basename, dirname } from "node:path";
+import { serializeStorylineToScriptMarkdown } from "@designpod/canvas-contracts";
 import type { LoomCanvasRecord, LoomJsonValue } from "@designpod/canvas-contracts/ipc";
 import { pickLoomText } from "@designpod/studio-engine";
 import type {
@@ -7,7 +8,10 @@ import type {
   EditClipTimelineInput,
 } from "@designpod/studio-engine/surgical-edits";
 import { editClipTimeline } from "@designpod/studio-engine/surgical-edits";
-import { renderCodeAnimationToVideo } from "@designpod/studio-engine/video/code-video-renderer";
+import {
+  CodeVideoValidationError,
+  renderCodeAnimationToVideo,
+} from "@designpod/studio-engine/video/code-video-renderer";
 import type {
   StartVideoExportInput,
   VideoExportClipInput,
@@ -47,6 +51,15 @@ function readClipAddOrUpdateFields(source: Record<string, unknown>) {
     name: optString(source.name),
     path: optString(source.path),
     mimeType: optString(source.mime_type) ?? optString(source.mimeType),
+    sourceNodeId: optString(source.source_node_id) ?? optString(source.sourceNodeId),
+    story: typeof source.story === "string" ? source.story : undefined,
+    subtitle: typeof source.subtitle === "string" ? source.subtitle : undefined,
+    nextFlow:
+      typeof source.next_flow === "string"
+        ? source.next_flow
+        : typeof source.nextFlow === "string"
+          ? source.nextFlow
+          : undefined,
     start: optNumber(source.start),
     sourceIn: optNumber(source.source_in) ?? optNumber(source.sourceIn),
     duration: optNumber(source.duration),
@@ -236,6 +249,264 @@ function findClipCardNode(
   return undefined;
 }
 
+function timelineDetailManifestPath(nodeId: string): string {
+  const safeId =
+    nodeId
+      .trim()
+      .replace(/[^A-Za-z0-9_-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 64) || "timeline";
+  return `.loom/video-edits/timeline-${safeId}.timeline.json`;
+}
+
+/**
+ * Keeps `.loom/video-edits/timeline-<cardId>.timeline.json` (watched by the open
+ * Storyline Timeline Player) and `filePath` in sync whenever the Agent modifies
+ * clips via `loom_clip`, while preserving any authored storyline notes/subtitles/BPM.
+ */
+async function syncTimelineDetailManifest(params: {
+  canvasStore: ReturnType<typeof getLoomServices>["canvasStore"];
+  agentKey: string;
+  projectId?: string;
+  cardId: string;
+  title: string;
+  timeline: ClipTimelineDoc;
+  filePath: string;
+}): Promise<void> {
+  const { canvasStore, agentKey, projectId, cardId, title, timeline, filePath } = params;
+  const manifestPath = timelineDetailManifestPath(cardId);
+
+  let existingStoryline: Record<string, unknown> | undefined;
+  for (const candidate of [manifestPath, filePath]) {
+    try {
+      const raw = await canvasStore.readTextFile(agentKey, candidate);
+      const parsed = JSON.parse(raw.content) as Record<string, unknown> | null;
+      if (parsed && typeof parsed.storyline === "object" && parsed.storyline !== null) {
+        existingStoryline = parsed.storyline as Record<string, unknown>;
+        break;
+      }
+    } catch {
+      // Missing or unparseable prior manifest; build fresh envelope.
+    }
+  }
+
+  const hasStorylineContent =
+    Boolean(existingStoryline) ||
+    Boolean(timeline.scriptNodeId) ||
+    typeof timeline.bpm === "number" ||
+    timeline.clips.some((c) =>
+      Boolean(c.story?.trim() || c.subtitle?.trim() || c.nextFlow?.trim()),
+    );
+
+  let reconciledStoryline = existingStoryline;
+  if (hasStorylineContent) {
+    const prevSegments = Array.isArray(existingStoryline?.segments)
+      ? (existingStoryline.segments as Array<Record<string, unknown>>)
+      : [];
+    const prevById = new Map<string, Record<string, unknown>>();
+    const prevByPath = new Map<string, Record<string, unknown>>();
+    const prevBySourceNodeId = new Map<string, Record<string, unknown>>();
+    for (const seg of prevSegments) {
+      if (typeof seg.id === "string") prevById.set(seg.id, seg);
+      if (typeof seg.videoPath === "string" && seg.videoPath) prevByPath.set(seg.videoPath, seg);
+      if (typeof seg.stillPath === "string" && seg.stillPath) prevByPath.set(seg.stillPath, seg);
+      if (typeof seg.sourceNodeId === "string" && seg.sourceNodeId) {
+        prevBySourceNodeId.set(seg.sourceNodeId, seg);
+      }
+    }
+
+    const visualClips = timeline.clips
+      .filter((c) => c.kind === "video" || c.kind === "image")
+      .sort((a, b) => a.start - b.start);
+    const nextSegments: Array<Record<string, unknown>> = [];
+    for (let i = 0; i < visualClips.length; i += 1) {
+      const clip = visualClips[i]!;
+      const matched =
+        prevById.get(clip.id) ??
+        (clip.sourceNodeId ? prevBySourceNodeId.get(clip.sourceNodeId) : undefined) ??
+        prevByPath.get(clip.path);
+      const isVideo = clip.kind === "video";
+      const code = String(i + 1).padStart(2, "0");
+      if (matched) {
+        nextSegments.push({
+          ...matched,
+          id: clip.id,
+          code,
+          beatLabel: clip.name || (matched.beatLabel as string) || `镜头 ${code}`,
+          state: isVideo ? "video" : "still",
+          durationSec: Math.max(0.4, Math.round(clip.duration * 1000) / 1000),
+          story: clip.story !== undefined ? clip.story : ((matched.story as string) ?? ""),
+          subtitle:
+            clip.subtitle !== undefined ? clip.subtitle : ((matched.subtitle as string) ?? ""),
+          nextFlow:
+            clip.nextFlow !== undefined ? clip.nextFlow : ((matched.nextFlow as string) ?? ""),
+          ...(clip.sourceNodeId ? { sourceNodeId: clip.sourceNodeId } : {}),
+          ...(isVideo ? { videoPath: clip.path } : { stillPath: clip.path }),
+          ...(clip.mimeType ? { mimeType: clip.mimeType } : {}),
+          sourceIn: Math.max(0, clip.sourceIn ?? 0),
+        });
+      } else {
+        nextSegments.push({
+          id: clip.id,
+          code,
+          beatLabel: clip.name || `镜头 ${code}`,
+          state: isVideo ? "video" : "still",
+          durationSec: Math.max(0.4, Math.round(clip.duration * 1000) / 1000),
+          story: clip.story ?? "",
+          subtitle: clip.subtitle ?? "",
+          nextFlow: clip.nextFlow ?? "",
+          engine: clip.sourceHtmlPath ? "code" : "ai_video",
+          assetRefs: [],
+          ...(clip.sourceNodeId ? { sourceNodeId: clip.sourceNodeId } : {}),
+          ...(isVideo ? { videoPath: clip.path } : { stillPath: clip.path }),
+          ...(clip.mimeType ? { mimeType: clip.mimeType } : {}),
+          sourceIn: Math.max(0, clip.sourceIn ?? 0),
+          playbackRate: clip.playbackRate ?? 1,
+          volume: clip.volume ?? 1,
+          muted: Boolean(clip.muted),
+          activeVersion: 1,
+          versions: [],
+        });
+      }
+    }
+    const audioClip = timeline.clips.find((c) => c.kind === "audio" && c.path);
+    const existingMusic =
+      typeof existingStoryline?.music === "object" && existingStoryline.music !== null
+        ? (existingStoryline.music as Record<string, unknown>)
+        : undefined;
+    const resolvedBpm =
+      typeof timeline.bpm === "number" && Number.isFinite(timeline.bpm) && timeline.bpm > 0
+        ? Math.round(timeline.bpm)
+        : typeof existingMusic?.bpm === "number"
+          ? existingMusic.bpm
+          : undefined;
+    const nextMusic = audioClip
+      ? {
+          ...(existingMusic ?? {}),
+          id: audioClip.id,
+          name: audioClip.name || (existingMusic?.name as string) || "配乐",
+          path: audioClip.path,
+          mimeType: audioClip.mimeType || "audio/mpeg",
+          ...(audioClip.sourceNodeId ? { sourceNodeId: audioClip.sourceNodeId } : {}),
+          ...(resolvedBpm ? { bpm: resolvedBpm } : {}),
+          offsetSec: Math.max(0, audioClip.sourceIn ?? 0),
+          volume: audioClip.volume ?? (existingMusic?.volume as number) ?? 0.8,
+          muted: Boolean(audioClip.muted),
+          fadeIn: audioClip.fadeIn ?? (existingMusic?.fadeIn as number) ?? 0,
+          fadeOut: audioClip.fadeOut ?? (existingMusic?.fadeOut as number) ?? 0,
+        }
+      : existingMusic;
+
+    const resolvedScriptNodeId =
+      (typeof timeline.scriptNodeId === "string" && timeline.scriptNodeId.trim()) ||
+      (typeof existingStoryline?.scriptNodeId === "string" &&
+        existingStoryline.scriptNodeId.trim()) ||
+      undefined;
+
+    reconciledStoryline = {
+      version: 2,
+      id: cardId,
+      aspectRatio: "16:9",
+      fps: 30,
+      visualStyle: "",
+      beatSnapEnabled: true,
+      assets: [],
+      ...(existingStoryline ?? {}),
+      title,
+      width: timeline.width || (existingStoryline?.width as number) || 1280,
+      height: timeline.height || (existingStoryline?.height as number) || 720,
+      segments: nextSegments,
+      ...(resolvedScriptNodeId ? { scriptNodeId: resolvedScriptNodeId } : {}),
+      ...(nextMusic ? { music: nextMusic } : {}),
+    };
+  }
+
+  const scriptNodeId =
+    (typeof timeline.scriptNodeId === "string" && timeline.scriptNodeId.trim()) ||
+    (typeof reconciledStoryline?.scriptNodeId === "string" &&
+      reconciledStoryline.scriptNodeId.trim()) ||
+    undefined;
+
+  const envelope = {
+    kind: "loom-timeline-manifest" as const,
+    version: 1 as const,
+    nodeId: cardId,
+    title,
+    width: timeline.width || 1280,
+    height: timeline.height || 720,
+    clips: timeline.clips,
+    ...(timeline.trackStates ? { trackStates: timeline.trackStates } : {}),
+    ...(scriptNodeId ? { scriptNodeId } : {}),
+    ...(reconciledStoryline ? { storyline: reconciledStoryline } : {}),
+  };
+  const manifestText = `${JSON.stringify(envelope, null, 2)}\n`;
+  await canvasStore.writeFile({
+    agentId: agentKey,
+    path: manifestPath,
+    text: manifestText,
+  });
+  if (filePath && filePath !== manifestPath) {
+    await canvasStore.writeFile({
+      agentId: agentKey,
+      path: filePath,
+      text: `${JSON.stringify(timeline, null, 2)}\n`,
+    });
+  }
+
+  // Bidirectional write-back: when a linked Script Text Card exists on canvas, keep its
+  // Markdown in sync whenever the Agent updates shot stories/subtitles/transitions via loom_clip.
+  if (
+    scriptNodeId &&
+    projectId &&
+    reconciledStoryline &&
+    Array.isArray(reconciledStoryline.segments)
+  ) {
+    const markdown = serializeStorylineToScriptMarkdown({
+      title,
+      segments: reconciledStoryline.segments as Parameters<
+        typeof serializeStorylineToScriptMarkdown
+      >[0]["segments"],
+      music: reconciledStoryline.music as Parameters<
+        typeof serializeStorylineToScriptMarkdown
+      >[0]["music"],
+    });
+    try {
+      const currentState = await canvasStore.getCanvasState(agentKey, projectId);
+      const basicNodes = Array.isArray(currentState.state.workbenchBasicNodes)
+        ? (currentState.state.workbenchBasicNodes as Array<Record<string, unknown>>)
+        : [];
+      const scriptNode = basicNodes.find(
+        (n) => n.id === scriptNodeId && (n.kind === "text" || n.kind === "document"),
+      );
+      if (scriptNode && String(scriptNode.text ?? "").trim() !== markdown.trim()) {
+        const scriptFilePath =
+          typeof scriptNode.projectFilePath === "string" && scriptNode.projectFilePath.trim()
+            ? scriptNode.projectFilePath.trim()
+            : undefined;
+        if (scriptFilePath) {
+          await canvasStore.writeFile({
+            agentId: agentKey,
+            path: scriptFilePath,
+            text: markdown,
+          });
+        }
+        const nextNodes = basicNodes.map((n) =>
+          n.id === scriptNodeId ? { ...n, text: markdown, updatedAt: Date.now() } : n,
+        );
+        await canvasStore.patchCanvasState({
+          agentId: agentKey,
+          projectId,
+          expectedRevision: currentState.revision,
+          base: { workbenchBasicNodes: currentState.state.workbenchBasicNodes ?? [] },
+          changes: { workbenchBasicNodes: nextNodes as unknown as LoomJsonValue },
+        });
+      }
+    } catch {
+      // Non-fatal: timeline manifest is already saved.
+    }
+  }
+}
+
 function slugifyTitle(raw: string): string {
   return (
     raw
@@ -270,12 +541,16 @@ async function loomEditClip(ctx: RunContext, call: ToolCall) {
         optString(call.args.title) || pickLoomText(locale, "视频剪辑工程", "Video Timeline");
       const filePath =
         optString(call.args.file_path) || `outputs/clips/${slugifyTitle(title)}.clip.json`;
+      const scriptNodeId = optString(call.args.script_node_id) ?? optString(call.args.scriptNodeId);
+      const bpm = optNumber(call.args.bpm);
       let doc: ClipTimelineDoc = {
         version: 1,
         clips: [],
         playhead: 0,
         ...(typeof call.args.width === "number" ? { width: Math.round(call.args.width) } : {}),
         ...(typeof call.args.height === "number" ? { height: Math.round(call.args.height) } : {}),
+        ...(scriptNodeId ? { scriptNodeId } : {}),
+        ...(bpm && bpm > 0 ? { bpm: Math.round(bpm) } : {}),
         ...(optString(call.args.export_format)
           ? { exportFormat: optString(call.args.export_format) as "mp4" | "webm" | "mov" }
           : { exportFormat: "mp4" }),
@@ -309,6 +584,15 @@ async function loomEditClip(ctx: RunContext, call: ToolCall) {
         filePath,
         status: "done",
         phase: "creating",
+      });
+      await syncTimelineDetailManifest({
+        canvasStore,
+        agentKey: scoped.key,
+        projectId: created.projectId,
+        cardId: created.nodeId,
+        title,
+        timeline: doc,
+        filePath,
       });
       await notifyLoomCanvasUpdated(ctx, {
         projectId: created.projectId,
@@ -347,8 +631,13 @@ async function loomEditClip(ctx: RunContext, call: ToolCall) {
       const width = optNumber(call.args.width) ?? 1920;
       const height = optNumber(call.args.height) ?? 1080;
       const transparent = Boolean(call.args.transparent);
-      const format: "mp4" | "webm" =
-        transparent || call.args.export_format === "webm" ? "webm" : "mp4";
+      const rawFmt = optString(call.args.export_format);
+      const format: "mp4" | "webm" | "mov" | "gif" =
+        rawFmt === "webm" || rawFmt === "mov" || rawFmt === "gif"
+          ? rawFmt
+          : transparent
+            ? "webm"
+            : "mp4";
       const quality =
         call.args.quality === "low" ||
         call.args.quality === "medium" ||
@@ -356,6 +645,22 @@ async function loomEditClip(ctx: RunContext, call: ToolCall) {
         call.args.quality === "ultra"
           ? call.args.quality
           : "high";
+      const variables =
+        call.args.variables &&
+        typeof call.args.variables === "object" &&
+        !Array.isArray(call.args.variables)
+          ? (call.args.variables as Record<string, unknown>)
+          : undefined;
+      const rawBlur = call.args.motion_blur;
+      const motionBlur =
+        rawBlur === true
+          ? { samples: 4, shutterAngle: 180 }
+          : rawBlur && typeof rawBlur === "object" && !Array.isArray(rawBlur)
+            ? {
+                samples: optNumber((rawBlur as Record<string, unknown>).samples),
+                shutterAngle: optNumber((rawBlur as Record<string, unknown>).shutterAngle),
+              }
+            : undefined;
       const title =
         optString(call.args.title) || pickLoomText(locale, "代码动效视频", "Code Motion Video");
       const stem = slugifyTitle(title);
@@ -380,23 +685,38 @@ async function loomEditClip(ctx: RunContext, call: ToolCall) {
         ? await canvasStore.resolveSafeFilePath(scoped.key, audioRelPath)
         : undefined;
 
-      const rendered = await renderCodeAnimationToVideo({
-        ...(inlineHtml?.trim() ? { html: inlineHtml } : { htmlPath: htmlRelPath }),
-        workspaceRoot,
-        outputPath: outputAbsPath,
-        durationSec,
-        fps,
-        width,
-        height,
-        format,
-        transparent,
-        quality,
-        ...(audioAbsPath ? { audioPath: audioAbsPath } : {}),
-        audioOffsetSec: optNumber(call.args.audio_offset),
-        audioVolume: optNumber(call.args.audio_volume),
-        audioFadeInSec: optNumber(call.args.fade_in),
-        audioFadeOutSec: optNumber(call.args.fade_out),
-      });
+      let rendered: Awaited<ReturnType<typeof renderCodeAnimationToVideo>>;
+      try {
+        rendered = await renderCodeAnimationToVideo({
+          ...(inlineHtml?.trim() ? { html: inlineHtml } : { htmlPath: htmlRelPath }),
+          workspaceRoot,
+          outputPath: outputAbsPath,
+          durationSec,
+          fps,
+          width,
+          height,
+          format,
+          transparent,
+          quality,
+          lint: true,
+          ...(variables ? { variables } : {}),
+          ...(motionBlur ? { motionBlur } : {}),
+          ...(audioAbsPath ? { audioPath: audioAbsPath } : {}),
+          audioOffsetSec: optNumber(call.args.audio_offset),
+          audioVolume: optNumber(call.args.audio_volume),
+          audioFadeInSec: optNumber(call.args.fade_in),
+          audioFadeOutSec: optNumber(call.args.fade_out),
+        });
+      } catch (err) {
+        if (err instanceof CodeVideoValidationError) {
+          return call.finish({
+            ok: false,
+            error: err.message,
+            ...(err.lintErrors ? { lintErrors: err.lintErrors } : {}),
+          });
+        }
+        throw err;
+      }
 
       const placeOnCanvas = call.args.place_on_canvas !== false;
       let canvasCard: { nodeId: string; projectId: string } | undefined;
@@ -431,40 +751,57 @@ async function loomEditClip(ctx: RunContext, call: ToolCall) {
         const node = findClipCardNode((snap.state ?? {}) as LoomCanvasRecord, targetCardId);
         if (node) {
           const tlFilePath =
+            (typeof node.timelineFilePath === "string" && node.timelineFilePath.trim()
+              ? node.timelineFilePath.trim()
+              : undefined) ||
             (typeof node.projectFilePath === "string" &&
             /\.json$/i.test(node.projectFilePath.trim())
               ? node.projectFilePath.trim()
-              : undefined) || `outputs/clips/${targetCardId}.clip.json`;
+              : undefined) ||
+            `outputs/clips/${targetCardId}.clip.json`;
           let existingTimeline: ClipTimelineDoc = { version: 1, clips: [], playhead: 0 };
-          try {
-            const readRes = await canvasStore.readTextFile(scoped.key, tlFilePath);
-            const parsed = JSON.parse(readRes.content) as ClipTimelineDoc;
-            if (parsed && Array.isArray(parsed.clips)) existingTimeline = parsed;
-          } catch {
-            if (node.clipTimeline && typeof node.clipTimeline === "object") {
-              const fromNode = node.clipTimeline as ClipTimelineDoc;
-              if (Array.isArray(fromNode.clips)) existingTimeline = fromNode;
+          if (node.clipTimeline && typeof node.clipTimeline === "object") {
+            const fromNode = node.clipTimeline as ClipTimelineDoc;
+            if (Array.isArray(fromNode.clips)) existingTimeline = fromNode;
+          } else {
+            try {
+              const readRes = await canvasStore.readTextFile(scoped.key, tlFilePath);
+              const parsed = JSON.parse(readRes.content) as ClipTimelineDoc;
+              if (parsed && Array.isArray(parsed.clips)) existingTimeline = parsed;
+            } catch {
+              // Start from empty timeline if backing file does not exist yet.
             }
           }
+          const clipMimeType =
+            rendered.format === "webm"
+              ? "video/webm"
+              : rendered.format === "mov"
+                ? "video/quicktime"
+                : rendered.format === "gif"
+                  ? "image/gif"
+                  : "video/mp4";
           const edited = editClipTimeline(existingTimeline, {
             action: "add_clip",
-            kind: "video",
+            kind: rendered.format === "gif" ? "image" : "video",
             name: title,
             path: outPath,
-            mimeType: format === "webm" ? "video/webm" : "video/mp4",
+            mimeType: clipMimeType,
             duration: rendered.durationSec,
             start: optNumber(call.args.start),
             track: optNumber(call.args.track),
           });
-          await canvasStore.writeFile({
-            agentId: scoped.key,
-            path: tlFilePath,
-            text: `${JSON.stringify(edited.timeline, null, 2)}\n`,
+          await syncTimelineDetailManifest({
+            canvasStore,
+            agentKey: scoped.key,
+            cardId: targetCardId,
+            title: String(node.title || title),
+            timeline: edited.timeline,
+            filePath: tlFilePath,
           });
           const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, projectId, {
             type: "update-clip",
             id: targetCardId,
-            file: tlFilePath,
+            timelineFilePath: tlFilePath,
             clipTimeline: edited.timeline as unknown as LoomJsonValue,
           });
           await notifyLoomCanvasUpdated(ctx, {
@@ -497,6 +834,7 @@ async function loomEditClip(ctx: RunContext, call: ToolCall) {
         driveMode: rendered.driveMode,
         transparent: rendered.transparent,
         renderMs: rendered.renderMs,
+        ...(rendered.warnings?.length ? { warnings: rendered.warnings } : {}),
         downloadUrl: `/api/loom/files/agent/${encodeURIComponent(scoped.agentId)}/${outPath
           .split("/")
           .map((seg) => encodeURIComponent(seg))
@@ -663,20 +1001,26 @@ async function loomEditClip(ctx: RunContext, call: ToolCall) {
           ? call.args.export_format
           : undefined,
       playhead: optNumber(call.args.playhead),
+      scriptNodeId: optString(call.args.script_node_id) ?? optString(call.args.scriptNodeId),
+      bpm: optNumber(call.args.bpm),
     };
 
     const edited = editClipTimeline(currentTimeline, editInput);
-    const jsonText = `${JSON.stringify(edited.timeline, null, 2)}\n`;
-    await canvasStore.writeFile({
-      agentId: scoped.key,
-      path: filePath,
-      text: jsonText,
+    const nextTitle = optString(call.args.title) || String(node.title || "时间轴");
+    await syncTimelineDetailManifest({
+      canvasStore,
+      agentKey: scoped.key,
+      projectId,
+      cardId,
+      title: nextTitle,
+      timeline: edited.timeline,
+      filePath,
     });
     const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, projectId, {
       type: "update-clip",
       id: cardId,
       ...(optString(call.args.title) ? { title: optString(call.args.title)! } : {}),
-      file: filePath,
+      timelineFilePath: filePath,
       clipTimeline: edited.timeline as unknown as LoomJsonValue,
     });
     await notifyLoomCanvasUpdated(ctx, {

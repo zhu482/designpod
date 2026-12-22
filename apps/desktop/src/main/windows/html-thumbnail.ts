@@ -54,6 +54,8 @@ const WEBPAGE_SNAPSHOT_CSS = `
 html, body {
   overflow: hidden !important;
 }
+p, li { text-wrap: auto !important; }
+*, *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 ::-webkit-scrollbar { display: none !important; }
 [data-reveal]:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
 [data-aos]:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
@@ -89,6 +91,8 @@ function buildDesktopFullPagePrepareScript(foldHeight: number): string {
       return false;
     };
     const fixedBackdrops = [];
+    const fixedTopBars = [];
+    const fixedBottomBars = [];
     for (const el of Array.from(document.body?.querySelectorAll("*") || [])) {
       if (!(el instanceof HTMLElement)) continue;
       if (el.tagName === "CANVAS") {
@@ -126,6 +130,11 @@ function buildDesktopFullPagePrepareScript(foldHeight: number): string {
         const z = parseInt(cs.zIndex || "0", 10);
         if (Number.isFinite(z) && z <= 0 && rect.width >= vw * 0.9 && rect.height >= vh * 0.85) {
           fixedBackdrops.push(el);
+        } else if (rect.top >= vh * 0.5 && rect.height > 0 && rect.height <= vh * 0.35) {
+          const bottomGap = Math.max(0, vh - rect.bottom);
+          fixedBottomBars.push({ el, height: rect.height, bottomGap });
+        } else if (rect.top <= 48 && rect.height > 0 && rect.height <= vh * 0.25) {
+          fixedTopBars.push({ el, top: Math.max(0, rect.top) });
         }
         continue;
       }
@@ -187,6 +196,22 @@ function buildDesktopFullPagePrepareScript(foldHeight: number): string {
       el.style.setProperty("left", "0px", "important");
       el.style.setProperty("width", "100%", "important");
       el.style.setProperty("height", docH + "px", "important");
+    }
+    if (docH > vh + 24) {
+      const anchorFixedToDocY = (el, targetDocTop) => {
+        el.style.setProperty("position", "absolute", "important");
+        el.style.setProperty("bottom", "auto", "important");
+        const offsetParent = el.offsetParent;
+        const parentTop =
+          offsetParent && offsetParent !== document.documentElement
+            ? offsetParent.getBoundingClientRect().top + (window.scrollY || 0)
+            : 0;
+        el.style.setProperty("top", Math.max(0, Math.round(targetDocTop - parentTop)) + "px", "important");
+      };
+      for (const item of fixedTopBars) anchorFixedToDocY(item.el, item.top);
+      for (const item of fixedBottomBars) {
+        anchorFixedToDocY(item.el, Math.max(0, docH - item.height - item.bottomGap));
+      }
     }
     return docH;
   })()`;

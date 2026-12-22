@@ -1,5 +1,6 @@
 import type { LoomPersonalAsset } from "../ipc.js";
-import { classifyLibraryAsset, type LibraryAssetCategory } from "./library-asset-cards.js";
+import type { LibraryAssetCategory } from "./library-asset-cards.js";
+import { classifyLibraryAsset } from "./library-asset-cards.js";
 import type { LoomAgentProfileLike, LoomLibraryFolderLike, LoomStoredFileRow } from "./types.js";
 
 export type KnowledgeNodeKind = "asset" | "concept" | "agent" | "folder" | "workflow";
@@ -150,7 +151,11 @@ function fileExtension(name: string, mimeType: string): string {
   }
   const slash = mimeType.indexOf("/");
   if (slash > 0) {
-    return mimeType.slice(slash + 1).replace(/^x-/, "").slice(0, 5).toUpperCase();
+    return mimeType
+      .slice(slash + 1)
+      .replace(/^x-/, "")
+      .slice(0, 5)
+      .toUpperCase();
   }
   return "FILE";
 }
@@ -206,7 +211,9 @@ export function buildLibraryKnowledgeGraph<
   TFile extends LoomStoredFileRow = LoomStoredFileRow,
   TAgent extends LoomAgentProfileLike = LoomAgentProfileLike,
   TFolder extends LoomLibraryFolderLike = LoomLibraryFolderLike,
->(input: LoomBuildLibraryGraphInput<TFile, TAgent, TFolder>): LoomKnowledgeGraphModel<TFile, TAgent, TFolder> {
+>(
+  input: LoomBuildLibraryGraphInput<TFile, TAgent, TFolder>,
+): LoomKnowledgeGraphModel<TFile, TAgent, TFolder> {
   const {
     files,
     personalByRowId,
@@ -286,7 +293,9 @@ export function buildLibraryKnowledgeGraph<
     if (analyzed) analyzedCount += 1;
 
     const rawTags = [...(personal?.tags ?? []), ...(personal?.aiTags ?? [])];
-    const cleanTags = [...new Set(rawTags.map(normalizeEntityTag).filter((x): x is string => Boolean(x)))];
+    const cleanTags = [
+      ...new Set(rawTags.map(normalizeEntityTag).filter((x): x is string => Boolean(x))),
+    ];
     const promptExtra = personal?.prompt as { text?: string; zh?: string; en?: string } | undefined;
     const summary = (
       personal?.description ||
@@ -305,9 +314,8 @@ export function buildLibraryKnowledgeGraph<
     else if (agent) clusterId = agentNodeId(agent.id);
 
     const rawLabel = personal?.name?.trim() || file.name;
-    const isGenericGeneratedName = /^(generated[-_]?image|visual-[a-z0-9-]+|image[-_]?\d*)(\.[a-z0-9]+)?$/i.test(
-      rawLabel,
-    );
+    const isGenericGeneratedName =
+      /^(generated[-_]?image|visual-[a-z0-9-]+|image[-_]?\d*)(\.[a-z0-9]+)?$/i.test(rawLabel);
     const displayLabel =
       isGenericGeneratedName && cleanTags.length >= 2
         ? `${cleanTags[0]}·${cleanTags[1]}`
@@ -354,6 +362,14 @@ export function buildLibraryKnowledgeGraph<
 
     if (showConcepts) {
       const tagSet = new Set<string>();
+      const subjectEntity = personal?.taxonomy?.subjectEntity?.trim();
+      if (subjectEntity) {
+        const normSubj = normalizeEntityTag(subjectEntity);
+        if (normSubj) {
+          addEntity(normSubj, isZh ? "核心主体" : "Subject", id);
+          tagSet.add(normSubj);
+        }
+      }
       for (const tag of personal?.tags ?? []) {
         const norm = normalizeEntityTag(tag);
         if (norm) {
@@ -372,7 +388,7 @@ export function buildLibraryKnowledgeGraph<
         const normStyle = normalizeEntityTag(personal.style);
         if (normStyle) {
           addEntity(normStyle, isZh ? "风格" : "Style", id);
-          tagSet.add(normStyle);
+          // Style forms a concept hub node, but stays out of cross-asset `cooccur` hairballs.
         }
       }
       assetEntityTags.set(id, tagSet);
@@ -434,7 +450,9 @@ export function buildLibraryKnowledgeGraph<
         id: wid,
         kind: "workflow",
         label: wf.workflowTitle,
-        subtitle: isZh ? `工作流 · 产出 ${matchingIds.length} 项` : `Workflow · ${matchingIds.length} outputs`,
+        subtitle: isZh
+          ? `工作流 · 产出 ${matchingIds.length} 项`
+          : `Workflow · ${matchingIds.length} outputs`,
         workflowId: wf.workflowId,
         tags: [],
         degree: matchingIds.length,
@@ -450,7 +468,13 @@ export function buildLibraryKnowledgeGraph<
       }
       for (const deriv of wf.derivations) {
         if (fileIdSet.has(deriv.fromFileId) && fileIdSet.has(deriv.toFileId)) {
-          pushEdge(assetNodeId(deriv.fromFileId), assetNodeId(deriv.toFileId), "lineage", deriv.label, 1.05);
+          pushEdge(
+            assetNodeId(deriv.fromFileId),
+            assetNodeId(deriv.toFileId),
+            "lineage",
+            deriv.label,
+            1.05,
+          );
           lineageCount += 1;
         }
       }
@@ -459,7 +483,13 @@ export function buildLibraryKnowledgeGraph<
     for (const canvas of lineage?.canvases ?? []) {
       for (const edge of canvas.edges) {
         if (fileIdSet.has(edge.fromFileId) && fileIdSet.has(edge.toFileId)) {
-          pushEdge(assetNodeId(edge.fromFileId), assetNodeId(edge.toFileId), "lineage", edge.label, 0.95);
+          pushEdge(
+            assetNodeId(edge.fromFileId),
+            assetNodeId(edge.toFileId),
+            "lineage",
+            edge.label,
+            0.95,
+          );
           lineageCount += 1;
         }
       }
@@ -496,7 +526,9 @@ export function buildLibraryKnowledgeGraph<
       id: cid,
       kind: "concept",
       label: meta.label,
-      subtitle: isZh ? `实体 · 关联 ${meta.assetIds.size} 项` : `Entity · ${meta.assetIds.size} items`,
+      subtitle: isZh
+        ? `实体 · 关联 ${meta.assetIds.size} 项`
+        : `Entity · ${meta.assetIds.size} items`,
       tags: [],
       degree: meta.assetIds.size,
       clusterId: cid,
@@ -510,34 +542,85 @@ export function buildLibraryKnowledgeGraph<
     }
   }
 
-  // 5. Direct cross-asset semantic edge ONLY when two assets share >= 2 REAL AI/user entity tags.
+  // 5. Direct cross-asset semantic edge ONLY when two assets share >= 2 SPECIFIC entity tags.
+  // Excludes generic visual buckets and ubiquitous tags (>40% DF on >=10 assets) to prevent hairballs.
   if (showConcepts) {
+    const GENERIC_COOCCUR_BLOCKLIST = new Set([
+      "极简",
+      "极简主义",
+      "极简克制",
+      "商业",
+      "现代",
+      "科技",
+      "高级",
+      "简约",
+      "深色",
+      "暗黑",
+      "浅色",
+      "明亮",
+      "红色",
+      "蓝色",
+      "绿色",
+      "黄色",
+      "白色",
+      "黑色",
+      "minimal",
+      "minimalist",
+      "modern",
+      "clean",
+      "dark",
+      "light",
+      "commercial",
+      "tech",
+    ]);
     const assetList = nodes.filter((n) => n.kind === "asset");
-    const linkBudget = new Map<string, number>();
-    for (let i = 0; i < assetList.length; i++) {
-      const a = assetList[i]!;
+    const dfCap =
+      assetList.length >= 10
+        ? Math.max(4, Math.floor(assetList.length * 0.4))
+        : Number.POSITIVE_INFINITY;
+    const postings = new Map<string, string[]>();
+    for (const a of assetList) {
       const tagsA = assetEntityTags.get(a.id);
-      if (!tagsA || tagsA.size < 2 || (linkBudget.get(a.id) ?? 0) >= 2) continue;
-      for (let j = i + 1; j < assetList.length; j++) {
-        const b = assetList[j]!;
-        const tagsB = assetEntityTags.get(b.id);
-        if (!tagsB || tagsB.size < 2 || (linkBudget.get(b.id) ?? 0) >= 2) continue;
-        const shared: string[] = [];
-        for (const t of tagsA) {
-          if (tagsB.has(t)) shared.push(t);
-        }
-        if (shared.length >= 2) {
-          pushEdge(
-            a.id,
-            b.id,
-            "cooccur",
-            isZh ? `共现：${shared.slice(0, 2).join("·")}` : `Shared: ${shared.slice(0, 2).join(" · ")}`,
-            0.7,
-          );
-          linkBudget.set(a.id, (linkBudget.get(a.id) ?? 0) + 1);
-          linkBudget.set(b.id, (linkBudget.get(b.id) ?? 0) + 1);
+      if (!tagsA) continue;
+      for (const t of tagsA) {
+        if (GENERIC_COOCCUR_BLOCKLIST.has(t.toLowerCase())) continue;
+        const list = postings.get(t);
+        if (list) list.push(a.id);
+        else postings.set(t, [a.id]);
+      }
+    }
+    const pairShared = new Map<string, string[]>();
+    for (const [tag, ids] of postings.entries()) {
+      if (ids.length < 2 || ids.length > dfCap) continue;
+      for (let i = 0; i < ids.length; i += 1) {
+        const left = ids[i]!;
+        for (let j = i + 1; j < ids.length; j += 1) {
+          const right = ids[j]!;
+          const pairKey = left < right ? `${left}<>${right}` : `${right}<>${left}`;
+          const arr = pairShared.get(pairKey);
+          if (arr) arr.push(tag);
+          else pairShared.set(pairKey, [tag]);
         }
       }
+    }
+    const rankedPairs = [...pairShared.entries()]
+      .filter(([, shared]) => shared.length >= 2)
+      .sort((a, b) => b[1].length - a[1].length);
+    const linkBudget = new Map<string, number>();
+    for (const [pairKey, shared] of rankedPairs) {
+      const [aId, bId] = pairKey.split("<>") as [string, string];
+      if ((linkBudget.get(aId) ?? 0) >= 2 || (linkBudget.get(bId) ?? 0) >= 2) continue;
+      pushEdge(
+        aId,
+        bId,
+        "cooccur",
+        isZh
+          ? `共现：${shared.slice(0, 2).join("·")}`
+          : `Shared: ${shared.slice(0, 2).join(" · ")}`,
+        0.7,
+      );
+      linkBudget.set(aId, (linkBudget.get(aId) ?? 0) + 1);
+      linkBudget.set(bId, (linkBudget.get(bId) ?? 0) + 1);
     }
   }
 
@@ -546,7 +629,14 @@ export function buildLibraryKnowledgeGraph<
   let manualCount = 0;
   for (const link of manualLinks) {
     if (nodeById.has(link.source) && nodeById.has(link.target)) {
-      pushEdge(link.source, link.target, "manual", link.label || (isZh ? "手动关联" : "Linked"), 0.95, link.id);
+      pushEdge(
+        link.source,
+        link.target,
+        "manual",
+        link.label || (isZh ? "手动关联" : "Linked"),
+        0.95,
+        link.id,
+      );
       manualCount += 1;
     }
   }
@@ -599,7 +689,9 @@ function runDeterministicLayout<
   if (nodes.length === 0) return;
   type GraphNode = LoomKnowledgeGraphNode<TFile, TAgent, TFolder>;
 
-  const hubs = nodes.filter((n) => n.kind !== "asset").sort((a, b) => b.degree - a.degree || a.id.localeCompare(b.id));
+  const hubs = nodes
+    .filter((n) => n.kind !== "asset")
+    .sort((a, b) => b.degree - a.degree || a.id.localeCompare(b.id));
   const assets = nodes.filter((n) => n.kind === "asset");
 
   const ringRadius = Math.max(195, Math.sqrt(nodes.length) * 58);
@@ -650,36 +742,89 @@ function runDeterministicLayout<
   const vx = new Float64Array(nodes.length);
   const vy = new Float64Array(nodes.length);
   const indexById = new Map(nodes.map((n, idx) => [n.id, idx]));
-  const iterations = nodes.length > 140 ? 85 : 130;
+  const useSpatialGrid = nodes.length > 240;
+  const iterations =
+    nodes.length > 800 ? 26 : nodes.length > 240 ? 42 : nodes.length > 140 ? 85 : 130;
+  const CELL_SIZE = 180;
 
   for (let step = 0; step < iterations; step++) {
     const cooling = 1 - step / (iterations + 15);
 
-    for (let i = 0; i < nodes.length; i++) {
-      const a = nodes[i]!;
-      for (let j = i + 1; j < nodes.length; j++) {
-        const b = nodes[j]!;
-        let dx = b.x - a.x;
-        let dy = b.y - a.y;
-        let distSq = dx * dx + dy * dy;
-        if (distSq < 1) {
-          dx = (hashSeed(a.id + b.id) - 0.5) * 4 || 1;
-          dy = (hashSeed(b.id + a.id) - 0.5) * 4 || 1;
-          distSq = dx * dx + dy * dy;
+    if (useSpatialGrid) {
+      // O(N) spatial hash grid repulsion prevents O(N^2) freezes on 500..2000+ node libraries.
+      const grid = new Map<string, number[]>();
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i]!;
+        const gx = Math.floor(n.x / CELL_SIZE);
+        const gy = Math.floor(n.y / CELL_SIZE);
+        const key = `${gx},${gy}`;
+        const bucket = grid.get(key);
+        if (bucket) bucket.push(i);
+        else grid.set(key, [i]);
+      }
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i]!;
+        const gx = Math.floor(a.x / CELL_SIZE);
+        const gy = Math.floor(a.y / CELL_SIZE);
+        for (let ox = -1; ox <= 1; ox++) {
+          for (let oy = -1; oy <= 1; oy++) {
+            const bucket = grid.get(`${gx + ox},${gy + oy}`);
+            if (!bucket) continue;
+            for (const j of bucket) {
+              if (j <= i) continue;
+              const b = nodes[j]!;
+              let dx = b.x - a.x;
+              let dy = b.y - a.y;
+              let distSq = dx * dx + dy * dy;
+              if (distSq > CELL_SIZE * CELL_SIZE) continue;
+              if (distSq < 1) {
+                dx = (hashSeed(a.id + b.id) - 0.5) * 4 || 1;
+                dy = (hashSeed(b.id + a.id) - 0.5) * 4 || 1;
+                distSq = dx * dx + dy * dy;
+              }
+              const dist = Math.sqrt(distSq);
+              const minGap = a.radius + b.radius + 54;
+              let force = 12500 / (distSq + 450);
+              if (dist < minGap) {
+                force += (minGap - dist) * 0.42;
+              }
+              const fx = (dx / dist) * force;
+              const fy = (dy / dist) * force;
+              vx[i] = (vx[i] ?? 0) - fx;
+              vy[i] = (vy[i] ?? 0) - fy;
+              vx[j] = (vx[j] ?? 0) + fx;
+              vy[j] = (vy[j] ?? 0) + fy;
+            }
+          }
         }
-        const dist = Math.sqrt(distSq);
-        const minGap = a.radius + b.radius + 54;
-        const repulse = 12500 / (distSq + 450);
-        let force = repulse;
-        if (dist < minGap) {
-          force += (minGap - dist) * 0.42;
+      }
+    } else {
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i]!;
+        for (let j = i + 1; j < nodes.length; j++) {
+          const b = nodes[j]!;
+          let dx = b.x - a.x;
+          let dy = b.y - a.y;
+          let distSq = dx * dx + dy * dy;
+          if (distSq < 1) {
+            dx = (hashSeed(a.id + b.id) - 0.5) * 4 || 1;
+            dy = (hashSeed(b.id + a.id) - 0.5) * 4 || 1;
+            distSq = dx * dx + dy * dy;
+          }
+          const dist = Math.sqrt(distSq);
+          const minGap = a.radius + b.radius + 54;
+          const repulse = 12500 / (distSq + 450);
+          let force = repulse;
+          if (dist < minGap) {
+            force += (minGap - dist) * 0.42;
+          }
+          const fx = (dx / dist) * force;
+          const fy = (dy / dist) * force;
+          vx[i] = (vx[i] ?? 0) - fx;
+          vy[i] = (vy[i] ?? 0) - fy;
+          vx[j] = (vx[j] ?? 0) + fx;
+          vy[j] = (vy[j] ?? 0) + fy;
         }
-        const fx = (dx / dist) * force;
-        const fy = (dy / dist) * force;
-        vx[i] = (vx[i] ?? 0) - fx;
-        vy[i] = (vy[i] ?? 0) - fy;
-        vx[j] = (vx[j] ?? 0) + fx;
-        vy[j] = (vy[j] ?? 0) + fy;
       }
     }
 

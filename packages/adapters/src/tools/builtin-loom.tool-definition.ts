@@ -44,6 +44,7 @@ export const loomTools: ConnectorTool[] = [
             "page",
             "presentation",
             "text",
+            "brief",
             "image",
             "video",
             "audio",
@@ -119,6 +120,7 @@ export const loomTools: ConnectorTool[] = [
         kind: {
           type: "string",
           enum: [
+            "brief",
             "note",
             "document",
             "webpage",
@@ -132,7 +134,7 @@ export const loomTools: ConnectorTool[] = [
             "reasoning",
           ],
           description:
-            "Notes/quick cards only; use dedicated App tools for webpage/slides/storyboard/clip.",
+            "Prefer 'brief' (with brief_data) for visual direction, storyboards, architectures, PRDs, and comparisons. Use 'note'/'document' for long prose, 'table' for raw data; use dedicated App tools for webpage/slides/clip.",
         },
         path: { type: "string", description: "Path (write_file)." },
         card_title: { type: "string", description: "Title (write_file)." },
@@ -150,7 +152,77 @@ export const loomTools: ConnectorTool[] = [
         file_path: { type: "string" },
         status: { type: "string", enum: ["generating", "done", "failed"] },
         status_text: { type: "string" },
-        content: { type: "string", description: "Emit LAST (upsert_card body)." },
+        content: {
+          type: "string",
+          description:
+            "Emit LAST (upsert_card body for note/document/table; omit when kind='brief' and populate brief_data instead).",
+        },
+        brief_data: {
+          type: "object",
+          description:
+            "For video planning use template='video-plan' with ONLY header (headline+story outline, no chips), fields (items:{id,label,value,choices?,editable?} where value MUST exactly match one choice), beats (AV shots: items:{code,time,duration,camera,tag,visual,caption?,audio?,transition}), and actions (primary + optional options, no secondary). Other scenes reuse header/fields/metrics/diagram/moodboard/beats/compare/actions.",
+          properties: {
+            template: {
+              type: "string",
+              enum: [
+                "video-plan",
+                "video-direction",
+                "storyboard",
+                "architecture",
+                "decision",
+                "custom",
+              ],
+            },
+            blocks: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  type: {
+                    type: "string",
+                    enum: [
+                      "header",
+                      "fields",
+                      "metrics",
+                      "diagram",
+                      "moodboard",
+                      "beats",
+                      "compare",
+                      "actions",
+                    ],
+                  },
+                  eyebrow: { type: "string" },
+                  headline: { type: "string" },
+                  subtitle: { type: "string" },
+                  chips: { type: "array", items: { type: "string" } },
+                  title: { type: "string" },
+                  choices: { type: "array", items: { type: "string" } },
+                  editable: { type: "boolean" },
+                  preset: {
+                    type: "string",
+                    enum: ["curve", "flow", "layers", "timeline", "matrix", "svg"],
+                  },
+                  points: { type: "array", items: { type: "object" } },
+                  steps: { type: "array", items: { type: "object" } },
+                  layers: { type: "array", items: { type: "object" } },
+                  milestones: { type: "array", items: { type: "object" } },
+                  quadrants: { type: "array", items: { type: "object" } },
+                  svgMarkup: { type: "string" },
+                  typography: { type: "string" },
+                  swatches: { type: "array", items: { type: "object" } },
+                  references: { type: "array", items: { type: "object" } },
+                  items: { type: "array", items: { type: "object" } },
+                  columns: { type: "array", items: { type: "string" } },
+                  rows: { type: "array", items: { type: "array", items: { type: "string" } } },
+                  highlightCol: { type: "number" },
+                  options: { type: "array", items: { type: "object" } },
+                  secondary: { type: "object" },
+                  primary: { type: "object" },
+                },
+              },
+            },
+          },
+        },
         x: { type: "number" },
         y: { type: "number" },
         width: { type: "number" },
@@ -171,6 +243,18 @@ export const loomTools: ConnectorTool[] = [
           ],
         },
         layout_mode: { type: "string", enum: ["flow", "type"] },
+        group_layout: {
+          type: "string",
+          enum: ["free", "table"],
+          description:
+            "Group layout mode for action='group': use 'table' for any ordered row matrix (paired deliverables like brief+page/copy+visual, multi-option comparisons, sequential steps/journeys, before/after revisions, or shot lists).",
+        },
+        rows: {
+          type: "array",
+          items: { type: "array", items: { type: "string" } },
+          description:
+            "Ordered rows of card IDs for action='group' with group_layout='table' (e.g. [[briefA, pageA], [briefB, pageB]]); passing an existing group_id reorders or updates rows in place.",
+        },
         group_id: { type: "string" },
         name: { type: "string" },
         from_card_id: { type: "string" },
@@ -659,7 +743,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_workflow",
     description:
-      "Loom Workflow lifecycle (工作流查询/编排/蒸馏/运行). Actions: list|list_presets|capabilities(); get|delete(workflow_id); match_intent(intent); save(name,nodes,edges|from_canvas_project); patch(workflow_id,patch_nodes?|add_nodes?|remove_node_ids?|add_edges?|remove_edge_ids?); duplicate(workflow_id,name?); distill_from_chat(name?,goal?,parameterize?,include_approval_gates?,save?,thread_id?,message_limit?); distill_from_canvas(from_canvas_project?|project_id?,node_ids?,name?,goal?,parameterize?,save?); start(workflow_id,trigger_input?,asset_ids?,image_paths?,canvas_card_ids?,inherit_turn_images?,project_id?); get_status|status|cancel(run_id); approve_step(run_id,answers?|skipped?|regenerate?); rerun_step(run_id,node_id,cascade?).",
+      "Loom Workflow lifecycle (工作流查询/配方检索/编排/校验/蒸馏/运行). Actions: list|list_presets|capabilities(); list_blueprints(intent?); get_blueprint(blueprint_id); validate(nodes,edges); get|delete(workflow_id); match_intent(intent); save(name,nodes,edges|from_canvas_project); patch(workflow_id,patch_nodes?|add_nodes?|remove_node_ids?|add_edges?|remove_edge_ids?); duplicate(workflow_id,name?); distill_from_chat(name?,goal?,parameterize?,include_approval_gates?,save?,thread_id?,message_limit?); distill_from_canvas(from_canvas_project?|project_id?,node_ids?,name?,goal?,parameterize?,save?); start(workflow_id,trigger_input?,asset_ids?,image_paths?,canvas_card_ids?,inherit_turn_images?,project_id?); get_status|status|cancel(run_id,include_diagnostics?); approve_step(run_id,answers?|skipped?|regenerate?); rerun_step(run_id,node_id,cascade?). When summaryCardPosted or resultCardPosted is true, an interactive card is already rendered in chat: reply in 1-2 short plain sentences without repeating step lists or exposing internal IDs.",
     inputSchema: {
       type: "object",
       properties: {
@@ -670,7 +754,10 @@ export const loomTools: ConnectorTool[] = [
             "get",
             "match_intent",
             "list_presets",
+            "list_blueprints",
+            "get_blueprint",
             "capabilities",
+            "validate",
             "save",
             "patch",
             "duplicate",
@@ -686,6 +773,8 @@ export const loomTools: ConnectorTool[] = [
           ],
         },
         workflow_id: { type: "string" },
+        blueprint_id: { type: "string" },
+        include_diagnostics: { type: "boolean" },
         intent: { type: "string" },
         from_canvas_project: { type: "string" },
         node_ids: { type: "array", items: { type: "string" } },
@@ -705,14 +794,11 @@ export const loomTools: ConnectorTool[] = [
                   "trigger",
                   "asset",
                   "llm",
-                  "media",
                   "condition",
                   "approval",
                   "artifact",
                   "notify",
                   "browser",
-                  "tool",
-                  "canvas_op",
                   "subworkflow",
                   "note",
                 ],
@@ -724,7 +810,11 @@ export const loomTools: ConnectorTool[] = [
                 properties: { x: { type: "number" }, y: { type: "number" } },
                 required: ["x", "y"],
               },
-              config: { type: "object" },
+              config: {
+                type: "object",
+                description:
+                  "Node-specific configuration matching action='capabilities' nodeCatalog. Key fields: trigger(triggerType,defaultInput,includeCanvasContext,scenario,scheduleFreq,scheduleTime); asset(assetIds,text); llm(executionMode,prompt,system,model,reasoning,agentId,skills,assetIds); condition(rule,routes,maxLoops); approval(mode,questionPrompt,maxQuestions,allowedTypes,allowOther,questions); artifact(kind,title,prompt,countMode,count,maxCount,referenceStrategy,designSystemId,deliverToCanvas,detailLevel,slideCount,model,aspect,resolution,background,length); notify(target,title,message,filePath,targetBotId,channelIds,webhookUrl); browser(action,url,instruction); subworkflow(workflowId,inputTemplate); note(text).",
+              },
             },
             required: ["id", "kind", "title"],
           },
@@ -1001,7 +1091,7 @@ export const loomTools: ConnectorTool[] = [
             "render_code_video",
           ],
           description:
-            "Clip timeline operation to perform. Use 'render_code_video' to render a single-file HTML/CSS/SVG/Canvas/Three.js animation (with window.__dpRenderAt(timeSec) or CSS keyframes) into a frame-accurate MP4 or transparent WebM video.",
+            "Clip timeline operation to perform. Use 'render_code_video' to render HyperFrames compositions (data-composition-id / GSAP / Three.js / hf-seek / multi-track media) or single-file HTML animations (window.__dpRenderAt or CSS keyframes) into frame-accurate MP4, transparent WebM, MOV, or GIF.",
         },
         card_id: {
           type: "string",
@@ -1054,6 +1144,32 @@ export const loomTools: ConnectorTool[] = [
           type: "string",
           description: "Workspace media path for add_clip / update_clip.",
         },
+        source_node_id: {
+          type: "string",
+          description:
+            "Originating canvas card ID for add_clip / update_clip (links shot clips to source image/video/page/audio cards).",
+        },
+        script_node_id: {
+          type: "string",
+          description: "Linked canvas script text card ID for bidirectional story <-> script sync.",
+        },
+        story: {
+          type: "string",
+          description:
+            "Per-shot narrative prose shown in the Storyline sidebar and canvas shot strip.",
+        },
+        subtitle: {
+          type: "string",
+          description: "Per-shot voiceover or on-screen subtitle line.",
+        },
+        next_flow: {
+          type: "string",
+          description: "Transition note describing how this shot flows into the next shot.",
+        },
+        bpm: {
+          type: "number",
+          description: "Music tempo in BPM for timeline beat-snap grid (e.g. 120).",
+        },
         mime_type: {
           type: "string",
           description: "MIME type override.",
@@ -1076,14 +1192,14 @@ export const loomTools: ConnectorTool[] = [
         height: { type: "integer", description: "Timeline height in pixels." },
         export_format: {
           type: "string",
-          enum: ["mp4", "webm", "mov"],
+          enum: ["mp4", "webm", "mov", "gif"],
           description: "Export video container format.",
         },
         playhead: { type: "number", description: "Current playhead position in seconds." },
         html: {
           type: "string",
           description:
-            "Inline single-file HTML animation source for action='render_code_video'. Expose window.__dpRenderAt(timeSec, meta) for deterministic frame rendering, or use CSS animations.",
+            "Inline HTML source for action='render_code_video'. Supports native HyperFrames compositions (data-composition-id, hf-seek, GSAP window.__timelines) as well as window.__dpRenderAt(timeSec, meta) or CSS animations.",
         },
         html_path: {
           type: "string",
@@ -1117,6 +1233,19 @@ export const loomTools: ConnectorTool[] = [
         audio_volume: {
           type: "number",
           description: "Audio volume multiplier (0..2) for action='render_code_video'.",
+        },
+        variables: {
+          type: "object",
+          description:
+            "Optional render-time variable overrides injected into HyperFrames compositions (window.__hfVariables).",
+        },
+        motion_blur: {
+          type: "object",
+          properties: {
+            samples: { type: "integer", minimum: 2, maximum: 16 },
+            shutterAngle: { type: "number", minimum: 1, maximum: 360 },
+          },
+          description: "Optional subframe multi-sample motion blur for action='render_code_video'.",
         },
       },
       required: ["action"],
@@ -1154,8 +1283,9 @@ export const loomTools: ConnectorTool[] = [
             "manage_sources",
           ],
         },
-        mode: { type: "string", enum: ["search", "anchor_set"] },
+        mode: { type: "string", enum: ["gallery", "ai_reference", "search", "anchor_set"] },
         q: { type: "string" },
+        neg_query: { type: "string" },
         query: { type: "string" },
         queries: { type: "array", maxItems: 5, items: { type: "string" } },
         channel: { type: "string", enum: ["visual", "web", "slides", "dataviz"] },

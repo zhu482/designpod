@@ -1,9 +1,9 @@
-import { createRouterClient } from "@orpc/server";
-import { RPCHandler } from "@orpc/server/fetch";
 import { SecretStoreUnavailableError } from "@designpod/adapter-kit";
 import * as adapters from "@designpod/adapters";
 import { CodexCatalogCache, listPiCatalog } from "@designpod/adapters";
 import type { Actor } from "@designpod/contracts";
+import { createRouterClient } from "@orpc/server";
+import { RPCHandler } from "@orpc/server/fetch";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import type { RouterHandler } from "../router-test-support.js";
@@ -698,4 +698,133 @@ describe("API-key live model catalog", () => {
       );
     },
   );
+
+  it("refreshes provider, codex, and CLI caches on models.refreshCatalog", async () => {
+    const base = adapters.listPiCatalog().filter((entry) => entry.provider === "openai");
+    const ids = base.map((entry) => entry.id);
+    let wave = 1;
+    const probe = vi.fn(async () => (wave === 1 ? ids : [...ids, "gpt-wave-2-chat"]));
+    const codexInvalidate = vi.fn();
+    const cliInvalidate = vi.fn();
+    const prisma = {
+      userModelCredential: {
+        findMany: vi.fn(async () => [
+          {
+            id: "cred-openai",
+            provider: "openai",
+            secretId: "secret-openai",
+            updatedAt: new Date(1),
+            createdAt: new Date(1),
+            userPreferences: [],
+          },
+        ]),
+      },
+      bot: { findMany: vi.fn(async () => []) },
+      routine: { findMany: vi.fn(async () => []) },
+      userModelRoleChoice: { findMany: vi.fn(async () => []) },
+      spaceModelRoleChoice: { findMany: vi.fn(async () => []) },
+      deploymentSettings: { findFirst: vi.fn(async () => null) },
+      secret: {
+        findMany: vi.fn(async () => [{ id: "secret-openai", ciphertext: "cipher-openai" }]),
+      },
+    } as unknown as RouterDeps["prisma"];
+    const deps = {
+      prisma,
+      secrets: { load: vi.fn(async () => "fake-api-key") },
+      providerCatalog: new adapters.ProviderCatalogCache({ enabled: true, probe }),
+      codexCatalog: { read: vi.fn(async () => undefined), invalidate: codexInvalidate },
+      cliManager: {
+        listActiveChatProviders: vi.fn(async () => []),
+        getDisabledCredentialIds: vi.fn(async () => new Set<string>()),
+        invalidateModelCaches: cliInvalidate,
+      },
+      env: { agentRuntime: "pi", defaultProvider: "fake", defaultModel: "fake" },
+    } as unknown as RouterDeps;
+    const actor = {
+      userId: "user-test",
+      spaceId: "space-test",
+      email: "user@example.test",
+      isDeploymentOwner: false,
+    } satisfies Actor;
+    const client = createRouterClient(createRouter(deps), { context: { actor } as never });
+
+    const initial = await client.models.list();
+    expect(initial.some((entry) => entry.id === "gpt-wave-2-chat")).toBe(false);
+    expect(probe).toHaveBeenCalledTimes(1);
+
+    wave = 2;
+    const refreshed = await client.models.refreshCatalog({});
+    expect(refreshed.ok).toBe(true);
+    expect(codexInvalidate).toHaveBeenCalledWith("user-test:");
+    expect(cliInvalidate).toHaveBeenCalledTimes(1);
+    expect(probe).toHaveBeenCalledTimes(2);
+
+    const updated = await client.models.list();
+    expect(updated.some((entry) => entry.id === "gpt-wave-2-chat")).toBe(true);
+  });
+
+  it("seeds the live catalog cache directly when models.testConnection succeeds", async () => {
+    const base = adapters.listPiCatalog().filter((entry) => entry.provider === "openai");
+    const ids = base.map((entry) => entry.id);
+    const liveNew = "gpt-tested-and-seeded";
+    const modelConnectionFetch = vi.fn<typeof fetch>(async () =>
+      Response.json({ data: [...ids, liveNew].map((id) => ({ id })) }),
+    );
+    const cacheProbe = vi.fn(async () => ids);
+    const prisma = {
+      userModelCredential: {
+        findMany: vi.fn(async () => [
+          {
+            id: "cred-openai",
+            provider: "openai",
+            secretId: "secret-openai",
+            updatedAt: new Date(1),
+            createdAt: new Date(1),
+            userPreferences: [],
+          },
+        ]),
+        findFirst: vi.fn(async () => ({
+          id: "cred-openai",
+          provider: "openai",
+          secretId: "secret-openai",
+        })),
+      },
+      bot: { findMany: vi.fn(async () => []) },
+      routine: { findMany: vi.fn(async () => []) },
+      userModelRoleChoice: { findMany: vi.fn(async () => []) },
+      spaceModelRoleChoice: { findMany: vi.fn(async () => []) },
+      deploymentSettings: { findFirst: vi.fn(async () => null) },
+      secret: {
+        findFirst: vi.fn(async () => ({ id: "secret-openai", ciphertext: "cipher-openai" })),
+        findMany: vi.fn(async () => [{ id: "secret-openai", ciphertext: "cipher-openai" }]),
+      },
+    } as unknown as RouterDeps["prisma"];
+    const deps = {
+      prisma,
+      secrets: { load: vi.fn(async () => "sk-fake-openai-key") },
+      providerCatalog: new adapters.ProviderCatalogCache({ enabled: true, probe: cacheProbe }),
+      modelConnectionFetch,
+      env: { agentRuntime: "pi", defaultProvider: "fake", defaultModel: "fake" },
+    } as unknown as RouterDeps;
+    const actor = {
+      userId: "user-test",
+      spaceId: "space-test",
+      email: "user@example.test",
+      isDeploymentOwner: false,
+    } satisfies Actor;
+    const client = createRouterClient(createRouter(deps), { context: { actor } as never });
+
+    const tested = await client.models.testConnection({
+      provider: "openai",
+      credentialId: "cred-openai",
+    });
+    expect(tested.ok).toBe(true);
+    expect(tested.modelCount).toBe(ids.length + 1);
+
+    // Cache was seeded directly by testConnection: models.list() immediately sees the new model
+    // with ZERO extra upstream probes.
+    const listed = await client.models.list();
+    expect(listed.some((entry) => entry.provider === "openai" && entry.id === liveNew)).toBe(true);
+    expect(cacheProbe).not.toHaveBeenCalled();
+  });
 });

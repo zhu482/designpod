@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { SkillRecord, SkillSource } from "@designpod/core";
+import type { InlineSkill, SkillRecord, SkillSource } from "@designpod/core";
 import {
   buildSkillMd,
   ClientError,
@@ -23,6 +23,7 @@ import {
   spaceAvailability,
 } from "@designpod/db";
 import { BUILTIN_AGENT_SKILLS } from "./builtin-skills.prompt.js";
+import { resolveMarketplaceReferenceFile } from "./marketplace-skill.js";
 
 export const SKILL_TOOL_NAMES = new Set([
   "skill_read",
@@ -318,6 +319,8 @@ export async function skillReadFromTool(
   prisma: PrismaClient,
   owner: SkillOwner,
   input: { name?: string; skillId?: string; file?: string },
+  inlineSkills: readonly InlineSkill[] = [],
+  dataDir?: string,
 ): Promise<Record<string, unknown>> {
   const keys = await prisma.agentSkill.findMany({
     ...visibleSkillQuery(owner),
@@ -329,7 +332,24 @@ export async function skillReadFromTool(
     keys,
   );
   const key = matchSkill(catalog, input);
-  if (!key) return { error: "Skill not found." };
+  if (!key) {
+    const name = input.name?.trim().toLowerCase();
+    if (!name || input.skillId) return { error: "Skill not found." };
+    for (const skill of [...inlineSkills].reverse()) {
+      const parsed = parseSkillMd(skill.content);
+      if ("error" in parsed || !parsed.body.trim()) continue;
+      const aliases = [skill.name, skill.title, parsed.name];
+      if (!aliases.some((alias) => alias.trim().toLowerCase() === name)) continue;
+      const meta = { name: skill.name, source: "inline", readOnly: true };
+      if (!input.file) return { ...meta, description: parsed.description, content: skill.content };
+      const file = input.file.trim().replace(/^\.\//, "");
+      const text = await resolveMarketplaceReferenceFile(skill.name, skill.content, file, dataDir);
+      return text !== undefined
+        ? { ...meta, file, content: text }
+        : { error: `No file "${file}" in this skill.` };
+    }
+    return { error: "Skill not found." };
+  }
 
   const builtin = "readOnly" in key ? key : undefined;
   const row = builtin
@@ -358,8 +378,17 @@ export async function skillReadFromTool(
   if (wanted) {
     // Only exact stored paths resolve, so no path can reach outside the skill.
     const text = Object.hasOwn(files, wanted) ? files[wanted] : undefined;
-    if (text === undefined) return { error: `No file "${wanted}" in this skill.`, files: paths };
-    return { name: skill.name, file: wanted, content: text };
+    if (text !== undefined) return { name: skill.name, file: wanted, content: text };
+    if (!builtin && dataDir) {
+      const fallback = await resolveMarketplaceReferenceFile(
+        skill.name,
+        skill.content,
+        wanted,
+        dataDir,
+      );
+      if (fallback !== undefined) return { name: skill.name, file: wanted, content: fallback };
+    }
+    return { error: `No file "${wanted}" in this skill.`, files: paths };
   }
   return {
     name: skill.name,
@@ -375,6 +404,7 @@ export async function skillCreateFromTool(
   prisma: PrismaClient,
   owner: SkillOwner,
   input: { name?: string; description?: string; body?: string; content?: string },
+  files?: Record<string, string>,
 ): Promise<Record<string, unknown>> {
   let name = "";
   let description = "";
@@ -413,6 +443,7 @@ export async function skillCreateFromTool(
         name,
         description,
         content,
+        ...(files ? { files } : {}),
         source: "user",
       },
     });

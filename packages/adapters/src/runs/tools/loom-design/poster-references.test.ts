@@ -5,13 +5,13 @@ import type { LoomInspirationService } from "@designpod/studio-engine/inspiratio
 import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
+import type { PosterReference } from "./poster-references.js";
 import {
   aspectBucketForRatio,
   buildReferenceContactSheet,
   collectFirstReferences,
   extractAntiCopyExcludeWords,
   hydrateChosenReference,
-  type PosterReference,
   searchPosterReferences,
 } from "./poster-references.js";
 
@@ -244,5 +244,62 @@ describe("poster-references (Phase B 6-candidate + 2x3 contact sheet + payload h
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("maps commercial promo briefs to commercial_poster, forwards full coordinates, and triggers the 10ms data gate retry when minimal items flood a rich request", async () => {
+    const tiny = await makeColoredJpeg(200, 30, 30, 120, 160);
+    const seenQueries: Array<Record<string, unknown>> = [];
+    let callNum = 0;
+    const mockService = {
+      searchGallery: vi.fn(async (q: Record<string, unknown>) => {
+        seenQueries.push(q);
+        callNum += 1;
+        // Call 1 returns flooded minimal items; Call 2 (data gate retry) returns rich items.
+        const density = callNum === 1 ? "minimal" : "rich";
+        return {
+          searchId: `srch_promo_${callNum}`,
+          items: Array.from({ length: 6 }, (_, idx) => ({
+            id: `${density}_${idx + 1}`,
+            source: "pinterest",
+            title: `${density} 参考 ${idx + 1}`,
+            thumbnailUrl: `https://assets.bezier.top/visual-gallery/images/${density}_${idx + 1}.webp`,
+            url: `https://assets.bezier.top/visual-gallery/images/${density}_${idx + 1}.webp`,
+            domain: "editorial_poster",
+            tone: "dark",
+            style: "3D渲染",
+            density,
+            vecScore: callNum === 1 ? 0.42 : 0.56,
+          })),
+        };
+      }),
+      getOriginalImageBuffer: vi.fn(async () => ({ contentType: "image/jpeg", body: tiny })),
+    } as unknown as LoomInspirationService;
+
+    const refs = await searchPosterReferences({
+      inspirationService: mockService,
+      aspectRatio: "3:4",
+      userPrompt: "做一张双11电商大促活动海报",
+      aestheticQuery: "高饱和红金撞色，满幅立体商业狂欢张力，大字冲击层级",
+      domain: "editorial_poster",
+      density: "rich",
+      hue: "red",
+      negQuery: "冷淡极简",
+      hasText: "yes",
+      maxRefs: 6,
+    });
+
+    expect(seenQueries).toHaveLength(2);
+    expect(seenQueries[0]).toMatchObject({
+      mode: "ai_reference",
+      domain: "editorial_poster",
+      purpose: "commercial_poster",
+      density: "rich",
+      hue: "red",
+      hasText: "yes",
+      negQuery: "冷淡极简",
+    });
+    expect(String(seenQueries[1]?.negQuery ?? "")).toContain("大面积留白");
+    expect(refs[0]?.id).toBe("rich_1");
+    expect(refs[0]?.density).toBe("rich");
   });
 });

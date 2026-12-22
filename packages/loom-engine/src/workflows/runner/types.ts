@@ -1,6 +1,7 @@
 import type {
   LoomWorkflowDefinition,
   LoomWorkflowNode,
+  LoomWorkflowReferenceStrategy,
   LoomWorkflowRun,
   LoomWorkflowRunStartInput,
   LoomWorkflowStepRun,
@@ -25,6 +26,40 @@ export type LoomWorkflowArtifactModality =
   | "whiteboard"
   | "webpage"
   | "slides";
+
+export interface LoomWorkflowCanonicalArtifactInput {
+  readonly agentId: string;
+  readonly projectId?: string | undefined;
+  readonly workflowId: string;
+  readonly runId: string;
+  readonly nodeId: string;
+  readonly batchIndex: number;
+  readonly modality: LoomWorkflowArtifactModality;
+  readonly title: string;
+  readonly prompt: string;
+  readonly detailLevel?: string | undefined;
+  readonly slideCount?: number | undefined;
+  readonly aspect?: string | undefined;
+  readonly model?: string | undefined;
+  readonly resolution?: string | undefined;
+  readonly length?: number | undefined;
+  readonly background?: string | undefined;
+  readonly designSystemId?: string | undefined;
+  readonly referenceStrategy?: LoomWorkflowReferenceStrategy | undefined;
+  readonly upstreamImagePaths?: readonly string[] | undefined;
+  readonly deliverToCanvas: boolean;
+  readonly mappedCanvasCardId?: string | undefined;
+  readonly signal?: AbortSignal | undefined;
+}
+
+export interface LoomWorkflowCanonicalArtifactResult {
+  readonly text: string;
+  readonly outputPath?: string | undefined;
+  readonly previewUrl?: string | undefined;
+  readonly cardId?: string | undefined;
+  readonly assetId?: string | undefined;
+  readonly matchedDesignSystemName?: string | undefined;
+}
 
 export interface LoomWorkflowCanvasCardInfo {
   readonly id: string;
@@ -95,6 +130,14 @@ export interface LoomWorkflowRunnerDeps {
     projectId?: string;
     signal?: AbortSignal | undefined;
   }) => Promise<{ id: string; outputPath?: string; previewUrl?: string }>;
+  /**
+   * Single-source canonical artifact pipeline delegate injected by composition roots so workflow
+   * artifact nodes invoke the exact same webpage/slides/document/media/whiteboard engines as Chat
+   * (including DESIGN.md, Personal Asset Library recall, Public Inspiration, and visual QA).
+   */
+  readonly generateCanonicalArtifact?: (
+    input: LoomWorkflowCanonicalArtifactInput,
+  ) => Promise<LoomWorkflowCanonicalArtifactResult>;
   readonly readAsset?: (assetId: string) => LoomWorkflowAssetInfo | null;
   readonly saveArtifactToCanvas?: (input: {
     agentId: string;
@@ -102,6 +145,7 @@ export interface LoomWorkflowRunnerDeps {
     workflowId?: string;
     runId?: string;
     nodeId?: string;
+    batchIndex?: number;
     title: string;
     content?: string;
     imagePath?: string;
@@ -171,10 +215,21 @@ export interface LoomWorkflowRunnerDeps {
   readonly locale?: string | null | undefined;
 }
 
+export interface WorkflowUpstreamMediaItem {
+  readonly sourceNodeTitle: string;
+  readonly title: string;
+  readonly kind: "image" | "video";
+  readonly path: string;
+  readonly url?: string | undefined;
+  readonly placement?: string | undefined;
+  readonly caption?: string | undefined;
+}
+
 export interface WorkflowUpstreamContext {
   readonly text: string;
   readonly rawText: string;
   readonly imagePaths: string[];
+  readonly generatedMedia: WorkflowUpstreamMediaItem[];
   readonly assetIds: string[];
   readonly lastImageUrl?: string;
 }

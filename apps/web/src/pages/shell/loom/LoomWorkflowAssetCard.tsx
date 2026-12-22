@@ -322,7 +322,7 @@ export function LoomWorkflowAssetCard({
   };
 
   const subtitleLabel =
-    node.subtitle && node.subtitle !== "产品资料" ? node.subtitle : t`Canvas · Form Card (Assets)`;
+    node.subtitle && node.subtitle !== "产品资料" ? node.subtitle : t`Reference Assets`;
 
   const cardRingClass = assetDragActive
     ? "border-[#C7BEDB] ring-[4px] ring-[#C7BEDB]/30 bg-muted/50 shadow-[0_14px_34px_rgba(20,21,24,0.10)]"

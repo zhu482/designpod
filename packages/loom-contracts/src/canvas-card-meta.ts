@@ -13,6 +13,7 @@ export type CanonicalCanvasCardKind =
   | "storyboard"
   | "sketch"
   | "text"
+  | "brief"
   | "table"
   | "chart"
   | "audio"
@@ -41,6 +42,7 @@ export function normalizeCanvasCardKind(
   if (kind === "webpage" || kind === "page" || kind === "html") return "webpage";
   if (kind === "storyboard") return "storyboard";
   if (kind === "sketch" || kind === "reasoning" || kind === "whiteboard") return "sketch";
+  if (kind === "brief" || kind === "visual-brief" || kind === "visual_brief") return "brief";
   if (kind === "table" || kind === "spreadsheet") return "table";
   if (kind === "chart") return "chart";
   if (kind === "audio") return "audio";
@@ -63,6 +65,7 @@ const LABELS_ZH: Record<CanonicalCanvasCardKind, string> = {
   storyboard: "分镜",
   sketch: "白板",
   text: "文本",
+  brief: "视觉简报",
   table: "表格",
   chart: "图表",
   audio: "音频",
@@ -80,6 +83,7 @@ const LABELS_EN: Record<CanonicalCanvasCardKind, string> = {
   storyboard: "Storyboard",
   sketch: "Whiteboard",
   text: "Text",
+  brief: "Visual Brief",
   table: "Table",
   chart: "Chart",
   audio: "Audio",

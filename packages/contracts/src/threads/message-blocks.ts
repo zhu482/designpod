@@ -483,6 +483,65 @@ export const MessageBlock = z.discriminatedUnion("kind", [
       .max(12),
   }),
   z.object({
+    /**
+     * Structured workflow creation or update summary rendered as a native card in chat
+     * (compact receipt inside the Workflows editor, full step+branch overview in Canvas/Chat).
+     */
+    kind: z.literal("workflow_summary"),
+    workflowId: z.string().min(1).max(160),
+    workflowName: z.string().max(200),
+    mode: z.enum(["created", "updated"]),
+    stepCount: z.number().int().nonnegative().max(200),
+    steps: z
+      .array(
+        z.object({
+          title: z.string().max(200),
+          role: z.string().max(80),
+          kind: z.string().max(40),
+          change: z.enum(["added", "updated"]).optional(),
+        }),
+      )
+      .max(20),
+    branches: z
+      .array(
+        z.object({
+          label: z.string().max(120),
+          steps: z.array(z.string().max(160)).max(12),
+        }),
+      )
+      .max(8)
+      .optional(),
+    changedSummary: z.string().max(300).optional(),
+  }),
+  z.object({
+    /**
+     * Structured workflow completion or failure receipt rendered as a native card in chat
+     * with deliverable links, clean summary, and one-click retry on failure.
+     */
+    kind: z.literal("workflow_result"),
+    workflowId: z.string().min(1).max(160),
+    workflowName: z.string().max(200),
+    runId: z.string().min(1).max(160),
+    status: z.enum(["succeeded", "failed"]),
+    completedSteps: z.number().int().nonnegative().max(200),
+    totalSteps: z.number().int().nonnegative().max(200),
+    projectId: z.string().max(160).optional(),
+    summary: z.string().max(800).optional(),
+    deliverables: z
+      .array(
+        z.object({
+          title: z.string().max(200),
+          kind: z.string().max(40),
+          canvasCardId: z.string().max(160).optional(),
+          outputPath: z.string().max(400).optional(),
+        }),
+      )
+      .max(12)
+      .optional(),
+    failedStepTitle: z.string().max(200).optional(),
+    error: z.string().max(600).optional(),
+  }),
+  z.object({
     /** A page the bot saved. Title and version are as sent; read the page for its latest. */
     kind: z.literal("page"),
     pageId: Id,

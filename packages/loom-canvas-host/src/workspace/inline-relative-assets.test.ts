@@ -254,4 +254,120 @@ describe("inlineRelativeAssetsInHtml & restoreRelativeAssetsInHtml", () => {
     expect(fetcher).not.toHaveBeenCalled();
     expect(result).toBe(rawHtml);
   });
+
+  it("rewrites relative, loom-file, and CSS assets to direct HTTP URLs without fetching in http runtime", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const rawHtml = `<!DOCTYPE html>
+<html>
+<head>
+<style>.hero { background-image: url("../images/bg.png"); }</style>
+</head>
+<body>
+  <img src="../images/hero.png" alt="hero">
+  <img src="/api/loom/files/agent/bot-1/outputs/images/already.png" alt="already">
+  <img src="loom-file://agent/bot-1/outputs/images/local.jpg" alt="local">
+  <video poster="../images/poster.jpg"></video>
+</body>
+</html>`;
+
+    const reverseMap = new Map<string, string>();
+    const hydrated = await inlineRelativeAssetsInHtml(rawHtml, {
+      agentId: "bot-1",
+      filePath: "outputs/pages/demo.html",
+      reverseMap,
+    });
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(hydrated).not.toContain("data:image/");
+    expect(hydrated).toContain('src="/api/loom/files/agent/bot-1/outputs/images/hero.png"');
+    expect(hydrated).toContain('data-loom-orig-src="../images/hero.png"');
+    expect(hydrated).toContain('url("/api/loom/files/agent/bot-1/outputs/images/bg.png")');
+    expect(hydrated).toContain('src="/api/loom/files/agent/bot-1/outputs/images/local.jpg"');
+    expect(hydrated).toContain(
+      'data-loom-orig-src="loom-file://agent/bot-1/outputs/images/local.jpg"',
+    );
+    expect(hydrated).toContain('poster="/api/loom/files/agent/bot-1/outputs/images/poster.jpg"');
+    expect(hydrated).toContain('data-loom-orig-poster="../images/poster.jpg"');
+    // Already-matching same-origin URLs stay untouched without redundant attributes.
+    expect(hydrated).toContain(
+      '<img src="/api/loom/files/agent/bot-1/outputs/images/already.png" alt="already">',
+    );
+    expect(hydrated).not.toContain(
+      'data-loom-orig-src="/api/loom/files/agent/bot-1/outputs/images/already.png"',
+    );
+
+    const restored = restoreRelativeAssetsInHtml(hydrated, reverseMap);
+    expect(restored).toContain('src="../images/hero.png"');
+    expect(restored).toContain('url("../images/bg.png")');
+    expect(restored).toContain('src="loom-file://agent/bot-1/outputs/images/local.jpg"');
+    expect(restored).toContain('poster="../images/poster.jpg"');
+    expect(restored).toContain('src="/api/loom/files/agent/bot-1/outputs/images/already.png"');
+    expect(restored).not.toContain("data-loom-orig-");
+    fetchSpy.mockRestore();
+  });
+
+  it("preserves user-replaced images when restoring HTTP URL rewritten assets", async () => {
+    const rawHtml = `<!DOCTYPE html><html><body>
+  <img src="../images/old-a.png" alt="a">
+  <img src="../images/old-b.png" alt="b">
+</body></html>`;
+    const reverseMap = new Map<string, string>();
+    const hydrated = await inlineRelativeAssetsInHtml(rawHtml, {
+      agentId: "bot-1",
+      filePath: "outputs/pages/demo.html",
+      mode: "url",
+      reverseMap,
+    });
+
+    const edited = hydrated
+      .replace(
+        'src="/api/loom/files/agent/bot-1/outputs/images/old-a.png"',
+        'src="data:image/jpeg;base64,/9j/USERDATA"',
+      )
+      .replace(
+        'src="/api/loom/files/agent/bot-1/outputs/images/old-b.png"',
+        'src="/api/loom/files/agent/bot-1/outputs/images/new-b.png"',
+      );
+    const saved = restoreRelativeAssetsInHtml(edited, reverseMap);
+    expect(saved).toContain('src="data:image/jpeg;base64,/9j/USERDATA"');
+    expect(saved).toContain('src="/api/loom/files/agent/bot-1/outputs/images/new-b.png"');
+    expect(saved).not.toContain("../images/old-a.png");
+    expect(saved).not.toContain("../images/old-b.png");
+    expect(saved).not.toContain("data-loom-orig-");
+  });
+
+  it("leaves already-valid space-scoped URLs untouched and restores rewritten ones", async () => {
+    window.localStorage.setItem("odb:space-id", "space-1");
+    try {
+      const rawHtml = `<!DOCTYPE html><html><body>
+  <img src="/api/loom/files/agent/bot-1/outputs/images/unscoped.png" alt="u">
+  <img src="/api/loom/spaces/space-1/files/agent/bot-1/outputs/images/scoped.png" alt="s">
+</body></html>`;
+      const reverseMap = new Map<string, string>();
+      const hydrated = await inlineRelativeAssetsInHtml(rawHtml, {
+        agentId: "bot-1",
+        filePath: "outputs/pages/demo.html",
+        reverseMap,
+      });
+
+      expect(hydrated).toContain(
+        'src="/api/loom/spaces/space-1/files/agent/bot-1/outputs/images/unscoped.png"',
+      );
+      expect(hydrated).toContain(
+        'data-loom-orig-src="/api/loom/files/agent/bot-1/outputs/images/unscoped.png"',
+      );
+      expect(hydrated).toContain(
+        '<img src="/api/loom/spaces/space-1/files/agent/bot-1/outputs/images/scoped.png" alt="s">',
+      );
+
+      const restored = restoreRelativeAssetsInHtml(hydrated, reverseMap);
+      expect(restored).toContain('src="/api/loom/files/agent/bot-1/outputs/images/unscoped.png"');
+      expect(restored).toContain(
+        'src="/api/loom/spaces/space-1/files/agent/bot-1/outputs/images/scoped.png"',
+      );
+      expect(restored).not.toContain("data-loom-orig-");
+    } finally {
+      window.localStorage.removeItem("odb:space-id");
+    }
+  });
 });

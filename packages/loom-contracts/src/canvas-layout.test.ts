@@ -324,4 +324,31 @@ describe("Organize-isomorphic incremental canvas placement", () => {
       height: 360,
     });
   });
+
+  it("fits four consecutive 16:9 images on one row and wraps the fifth to row two", () => {
+    const images: Array<{
+      id: string;
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      chatSyncZone: "creation";
+    }> = [];
+    for (let i = 0; i < 5; i += 1) {
+      const size = { width: 462, height: 260 };
+      const pos = computeCreationZonePlacement({ images, basicNodes: [] }, size, {
+        artifactGroup: "image",
+      });
+      images.push({ id: `wide-${i + 1}`, ...pos, ...size, chatSyncZone: "creation" });
+    }
+
+    expect(images.slice(0, 4).map((img) => img.y)).toEqual([
+      CREATION_ORIGIN_Y,
+      CREATION_ORIGIN_Y,
+      CREATION_ORIGIN_Y,
+      CREATION_ORIGIN_Y,
+    ]);
+    expect(images[4]!.x).toBe(CREATION_ORIGIN_X);
+    expect(images[4]!.y).toBe(CREATION_ORIGIN_Y + 260 + FLOW_STANDALONE_GAP_Y);
+  });
 });

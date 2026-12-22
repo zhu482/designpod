@@ -1,8 +1,6 @@
-'use client';
+"use client";
 
-import React from 'react';
-import { createPortal } from 'react-dom';
-import { Button } from '@designpod/canvas-components';
+import { Button } from "@designpod/canvas-components";
 import {
   BookmarkPlus,
   Check,
@@ -11,6 +9,7 @@ import {
   CopyPlus,
   Download,
   LayoutGrid,
+  ListOrdered,
   MessageSquarePlus,
   Minimize2,
   MoreHorizontal,
@@ -19,13 +18,18 @@ import {
   Sparkles,
   Trash2,
   Ungroup,
-} from 'lucide-react';
-import type { OrganizationGroupColor } from './canvas-organization-groups';
-import { CompositionSafeInput } from './CompositionSafeField';
-import { useCanvasLocale } from '../platform/canvas-locale';
-import { notifyCanvasToast } from '../platform/canvas-toast';
+} from "lucide-react";
+import React from "react";
+import { createPortal } from "react-dom";
+import { useCanvasLocale } from "../platform/canvas-locale";
+import { notifyCanvasToast } from "../platform/canvas-toast";
+import { CompositionSafeInput } from "./CompositionSafeField";
+import type {
+  OrganizationGroupColor,
+  OrganizationGroupLayoutMode,
+} from "./canvas-organization-groups";
 
-export type GroupArrangeMode = 'grid' | 'row' | 'column';
+export type GroupArrangeMode = "grid" | "row" | "column";
 
 export const GROUP_COLOR_SWATCHES: ReadonlyArray<{
   readonly id: OrganizationGroupColor;
@@ -33,16 +37,16 @@ export const GROUP_COLOR_SWATCHES: ReadonlyArray<{
   readonly labelEn: string;
   readonly dot: string;
 }> = [
-  { id: 'neutral', labelZh: '雾灰', labelEn: 'Mist', dot: '#9ca3af' },
-  { id: 'lavender', labelZh: '薰衣草', labelEn: 'Lavender', dot: '#a896cf' },
-  { id: 'apricot', labelZh: '暖杏', labelEn: 'Apricot', dot: '#df9a75' },
-  { id: 'mist', labelZh: '冰蓝', labelEn: 'Ice', dot: '#7ba0bf' },
-  { id: 'sage', labelZh: '鼠尾草', labelEn: 'Sage', dot: '#7fa68f' },
-  { id: 'obsidian', labelZh: '曜石', labelEn: 'Obsidian', dot: '#27292f' },
+  { id: "neutral", labelZh: "雾灰", labelEn: "Mist", dot: "#9ca3af" },
+  { id: "lavender", labelZh: "薰衣草", labelEn: "Lavender", dot: "#a896cf" },
+  { id: "apricot", labelZh: "暖杏", labelEn: "Apricot", dot: "#df9a75" },
+  { id: "mist", labelZh: "冰蓝", labelEn: "Ice", dot: "#7ba0bf" },
+  { id: "sage", labelZh: "鼠尾草", labelEn: "Sage", dot: "#7fa68f" },
+  { id: "obsidian", labelZh: "曜石", labelEn: "Obsidian", dot: "#27292f" },
 ];
 
 export function resolveGroupSwatch(color?: OrganizationGroupColor) {
-  const id = color ?? 'neutral';
+  const id = color ?? "neutral";
   return GROUP_COLOR_SWATCHES.find((item) => item.id === id) ?? GROUP_COLOR_SWATCHES[0]!;
 }
 
@@ -50,7 +54,7 @@ type PopoverAnchor = {
   top: number;
   left: number;
   right: number;
-  align: 'center' | 'end';
+  align: "center" | "end";
 };
 
 /**
@@ -60,7 +64,7 @@ export function CanvasGroupCollapsedCard({
   name,
   countText,
   color,
-  dragHandleClassName = 'node-drag-surface',
+  dragHandleClassName = "node-drag-surface",
   onExpand,
 }: {
   name: string;
@@ -70,9 +74,9 @@ export function CanvasGroupCollapsedCard({
   onExpand?: () => void;
 }) {
   const locale = useCanvasLocale();
-  const isChinese = locale !== 'en';
+  const isChinese = locale !== "en";
   const swatch = resolveGroupSwatch(color);
-  const expandTip = isChinese ? '展开分组' : 'Expand group';
+  const expandTip = isChinese ? "展开分组" : "Expand group";
 
   return (
     <div
@@ -124,9 +128,12 @@ export function CanvasGroupCollapsedCard({
 export function CanvasGroupHeaderBar({
   name,
   count,
+  countLabel,
   color,
   selected,
-  dragHandleClassName = 'node-drag-surface',
+  dragHandleClassName = "node-drag-surface",
+  layoutMode,
+  onSetLayoutMode,
   onRename,
   onSetColor,
   onArrangeMembers,
@@ -145,9 +152,12 @@ export function CanvasGroupHeaderBar({
 }: {
   name: string;
   count: number;
+  countLabel?: string;
   color?: OrganizationGroupColor;
   selected: boolean;
   dragHandleClassName?: string;
+  layoutMode?: OrganizationGroupLayoutMode;
+  onSetLayoutMode?: (mode: OrganizationGroupLayoutMode) => void;
   onRename?: (nextName: string) => void;
   onSetColor?: (color: OrganizationGroupColor) => void;
   onArrangeMembers?: (mode: GroupArrangeMode) => void;
@@ -165,13 +175,13 @@ export function CanvasGroupHeaderBar({
   removeLabel?: string;
 }) {
   const locale = useCanvasLocale();
-  const isChinese = locale !== 'en';
-  const currentColor: OrganizationGroupColor = color ?? 'neutral';
+  const isChinese = locale !== "en";
+  const currentColor: OrganizationGroupColor = color ?? "neutral";
   const currentSwatch = resolveGroupSwatch(currentColor);
 
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState(name);
-  const [openMenu, setOpenMenu] = React.useState<'none' | 'color' | 'arrange' | 'more'>('none');
+  const [openMenu, setOpenMenu] = React.useState<"none" | "color" | "arrange" | "more">("none");
   const [popoverAnchor, setPopoverAnchor] = React.useState<PopoverAnchor | null>(null);
 
   const toolbarRef = React.useRef<HTMLDivElement | null>(null);
@@ -183,13 +193,13 @@ export function CanvasGroupHeaderBar({
 
   React.useEffect(() => {
     if (!selected) {
-      setOpenMenu('none');
+      setOpenMenu("none");
       setPopoverAnchor(null);
     }
   }, [selected]);
 
   React.useEffect(() => {
-    if (openMenu === 'none') return;
+    if (openMenu === "none") return;
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target instanceof globalThis.Node ? event.target : null;
       if (
@@ -198,35 +208,35 @@ export function CanvasGroupHeaderBar({
       ) {
         return;
       }
-      setOpenMenu('none');
+      setOpenMenu("none");
       setPopoverAnchor(null);
     };
     const handleDismiss = () => {
-      setOpenMenu('none');
+      setOpenMenu("none");
       setPopoverAnchor(null);
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') handleDismiss();
+      if (event.key === "Escape") handleDismiss();
     };
-    window.addEventListener('pointerdown', handlePointerDown, true);
-    window.addEventListener('wheel', handleDismiss, { capture: true, passive: true });
-    window.addEventListener('resize', handleDismiss);
-    window.addEventListener('keydown', handleKeyDown, true);
+    window.addEventListener("pointerdown", handlePointerDown, true);
+    window.addEventListener("wheel", handleDismiss, { capture: true, passive: true });
+    window.addEventListener("resize", handleDismiss);
+    window.addEventListener("keydown", handleKeyDown, true);
     return () => {
-      window.removeEventListener('pointerdown', handlePointerDown, true);
-      window.removeEventListener('wheel', handleDismiss, true);
-      window.removeEventListener('resize', handleDismiss);
-      window.removeEventListener('keydown', handleKeyDown, true);
+      window.removeEventListener("pointerdown", handlePointerDown, true);
+      window.removeEventListener("wheel", handleDismiss, true);
+      window.removeEventListener("resize", handleDismiss);
+      window.removeEventListener("keydown", handleKeyDown, true);
     };
   }, [openMenu]);
 
   function toggleMenu(
-    kind: 'color' | 'arrange' | 'more',
+    kind: "color" | "arrange" | "more",
     triggerEl: HTMLElement,
-    align: 'center' | 'end' = 'center',
+    align: "center" | "end" = "center",
   ) {
     if (openMenu === kind) {
-      setOpenMenu('none');
+      setOpenMenu("none");
       setPopoverAnchor(null);
       return;
     }
@@ -248,28 +258,28 @@ export function CanvasGroupHeaderBar({
       onRemove,
   );
 
-  const colorTip = isChinese ? '分组配色' : 'Group color';
-  const arrangeTip = isChinese ? '整理组内卡片' : 'Arrange cards';
-  const sendAiTip = isChinese ? '发给 AI 对话' : 'Send to AI chat';
-  const collapseTip = isChinese ? '折叠分组' : 'Collapse group';
-  const ungroupTip = isChinese ? '解散分组' : 'Ungroup';
-  const moreTip = isChinese ? '更多操作' : 'More actions';
-  const resolvedGenTip = generateLabel ?? (isChinese ? '参考整组生图' : 'Generate from group');
+  const colorTip = isChinese ? "分组配色" : "Group color";
+  const arrangeTip = isChinese ? "整理组内卡片" : "Arrange cards";
+  const sendAiTip = isChinese ? "发给 AI 对话" : "Send to AI chat";
+  const collapseTip = isChinese ? "折叠分组" : "Collapse group";
+  const ungroupTip = isChinese ? "解散分组" : "Ungroup";
+  const moreTip = isChinese ? "更多操作" : "More actions";
+  const resolvedGenTip = generateLabel ?? (isChinese ? "参考整组生图" : "Generate from group");
 
   const portalStyle: React.CSSProperties | undefined = popoverAnchor
-    ? popoverAnchor.align === 'end'
+    ? popoverAnchor.align === "end"
       ? {
-          position: 'fixed',
+          position: "fixed",
           top: popoverAnchor.top,
           left: Math.max(8, popoverAnchor.right),
-          transform: 'translateX(-100%)',
+          transform: "translateX(-100%)",
           zIndex: 9999,
         }
       : {
-          position: 'fixed',
+          position: "fixed",
           top: popoverAnchor.top,
           left: popoverAnchor.left,
-          transform: 'translateX(-50%)',
+          transform: "translateX(-50%)",
           zIndex: 9999,
         }
     : undefined;
@@ -278,12 +288,12 @@ export function CanvasGroupHeaderBar({
     <div className="image-group-chrome nopan">
       {/* Left: quiet label pill (native drag handle, double-click to inline rename) */}
       <div
-        className={`loom-group-label-pill ${editing ? 'is-editing nodrag' : dragHandleClassName}`}
+        className={`loom-group-label-pill ${editing ? "is-editing nodrag" : dragHandleClassName}`}
         data-tip={
           !editing && onRename
             ? isChinese
-              ? '拖动整组 · 双击重命名'
-              : 'Drag group · Double-click to rename'
+              ? "拖动整组 · 双击重命名"
+              : "Drag group · Double-click to rename"
             : undefined
         }
         onDoubleClick={(event) => {
@@ -301,7 +311,7 @@ export function CanvasGroupHeaderBar({
           <CompositionSafeInput
             autoFocus
             className="loom-group-label-input nodrag nopan"
-            aria-label={isChinese ? '分组名称' : 'Group name'}
+            aria-label={isChinese ? "分组名称" : "Group name"}
             value={draft}
             onValueChange={setDraft}
             onPointerDown={(event) => event.stopPropagation()}
@@ -314,10 +324,10 @@ export function CanvasGroupHeaderBar({
             onKeyDown={(event) => {
               event.stopPropagation();
               if (event.nativeEvent.isComposing) return;
-              if (event.key === 'Escape') {
+              if (event.key === "Escape") {
                 event.preventDefault();
                 setEditing(false);
-              } else if (event.key === 'Enter') {
+              } else if (event.key === "Enter") {
                 event.preventDefault();
                 onRename?.(draft.trim() || name);
                 setEditing(false);
@@ -327,7 +337,7 @@ export function CanvasGroupHeaderBar({
         ) : (
           <span className="loom-group-label-title">{name}</span>
         )}
-        <span className="loom-group-label-count">{count}</span>
+        <span className="loom-group-label-count">{countLabel ?? count}</span>
       </div>
 
       {/* Right: action capsule (shown when selected, rigidly locked inside viewport) */}
@@ -336,7 +346,7 @@ export function CanvasGroupHeaderBar({
           ref={toolbarRef}
           className="canvas-action-surface loom-group-toolbar nodrag nopan"
           role="toolbar"
-          aria-label={isChinese ? '分组操作' : 'Group actions'}
+          aria-label={isChinese ? "分组操作" : "Group actions"}
           onPointerDown={(event) => event.stopPropagation()}
           onMouseDown={(event) => event.stopPropagation()}
           onClick={(event) => event.stopPropagation()}
@@ -347,11 +357,11 @@ export function CanvasGroupHeaderBar({
               <Button
                 variant="ghost"
                 size="icon"
-                className={openMenu === 'color' ? 'is-active' : ''}
+                className={openMenu === "color" ? "is-active" : ""}
                 aria-label={colorTip}
-                aria-expanded={openMenu === 'color'}
+                aria-expanded={openMenu === "color"}
                 data-tip={colorTip}
-                onClick={(event) => toggleMenu('color', event.currentTarget, 'center')}
+                onClick={(event) => toggleMenu("color", event.currentTarget, "center")}
               >
                 <span
                   className="loom-group-color-dot is-swatch-btn"
@@ -361,17 +371,21 @@ export function CanvasGroupHeaderBar({
               </Button>
             ) : null}
 
-            {onArrangeMembers && count >= 2 ? (
+            {(onArrangeMembers && count >= 2) || onSetLayoutMode ? (
               <Button
                 variant="ghost"
                 size="icon"
-                className={openMenu === 'arrange' ? 'is-active' : ''}
+                className={openMenu === "arrange" || layoutMode === "table" ? "is-active" : ""}
                 aria-label={arrangeTip}
-                aria-expanded={openMenu === 'arrange'}
+                aria-expanded={openMenu === "arrange"}
                 data-tip={arrangeTip}
-                onClick={(event) => toggleMenu('arrange', event.currentTarget, 'center')}
+                onClick={(event) => toggleMenu("arrange", event.currentTarget, "center")}
               >
-                <LayoutGrid size={14} strokeWidth={1.75} aria-hidden="true" />
+                {layoutMode === "table" ? (
+                  <ListOrdered size={14} strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <LayoutGrid size={14} strokeWidth={1.75} aria-hidden="true" />
+                )}
               </Button>
             ) : null}
 
@@ -384,11 +398,11 @@ export function CanvasGroupHeaderBar({
                 variant="ghost"
                 size="icon"
                 disabled={!count}
-                className={generateActive ? 'is-active' : ''}
+                className={generateActive ? "is-active" : ""}
                 aria-label={resolvedGenTip}
                 data-tip={resolvedGenTip}
                 onClick={(event) => {
-                  setOpenMenu('none');
+                  setOpenMenu("none");
                   setPopoverAnchor(null);
                   onToggleGenerate(event.currentTarget.getBoundingClientRect());
                 }}
@@ -404,7 +418,7 @@ export function CanvasGroupHeaderBar({
                 aria-label={sendAiTip}
                 data-tip={sendAiTip}
                 onClick={() => {
-                  setOpenMenu('none');
+                  setOpenMenu("none");
                   setPopoverAnchor(null);
                   onSendToAi();
                 }}
@@ -426,7 +440,7 @@ export function CanvasGroupHeaderBar({
                 aria-label={collapseTip}
                 data-tip={collapseTip}
                 onClick={() => {
-                  setOpenMenu('none');
+                  setOpenMenu("none");
                   setPopoverAnchor(null);
                   onToggleCollapse();
                 }}
@@ -441,10 +455,10 @@ export function CanvasGroupHeaderBar({
               aria-label={ungroupTip}
               data-tip={ungroupTip}
               onClick={() => {
-                setOpenMenu('none');
+                setOpenMenu("none");
                 setPopoverAnchor(null);
                 const error = onUngroup();
-                if (error) notifyCanvasToast(error, 'error');
+                if (error) notifyCanvasToast(error, "error");
               }}
             >
               <Ungroup size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -454,11 +468,11 @@ export function CanvasGroupHeaderBar({
               <Button
                 variant="ghost"
                 size="icon"
-                className={openMenu === 'more' ? 'is-active' : ''}
+                className={openMenu === "more" ? "is-active" : ""}
                 aria-label={moreTip}
-                aria-expanded={openMenu === 'more'}
+                aria-expanded={openMenu === "more"}
                 data-tip={moreTip}
-                onClick={(event) => toggleMenu('more', event.currentTarget, 'end')}
+                onClick={(event) => toggleMenu("more", event.currentTarget, "end")}
               >
                 <MoreHorizontal size={14} strokeWidth={1.75} aria-hidden="true" />
               </Button>
@@ -468,7 +482,7 @@ export function CanvasGroupHeaderBar({
       ) : null}
 
       {/* Body-portaled popover menus: ONLY mounted when open, z-index 9999 above all cards */}
-      {openMenu !== 'none' && portalStyle && typeof document !== 'undefined'
+      {openMenu !== "none" && portalStyle && typeof document !== "undefined"
         ? createPortal(
             <div
               ref={portalRef}
@@ -479,7 +493,7 @@ export function CanvasGroupHeaderBar({
               onMouseDown={(event) => event.stopPropagation()}
               onClick={(event) => event.stopPropagation()}
             >
-              {openMenu === 'color' && onSetColor ? (
+              {openMenu === "color" && onSetColor ? (
                 <div
                   className="selection-align-popover loom-group-color-popover is-portaled"
                   role="menu"
@@ -496,10 +510,10 @@ export function CanvasGroupHeaderBar({
                         aria-checked={active}
                         aria-label={label}
                         data-tip={label}
-                        className={`loom-group-color-chip${active ? ' is-active' : ''}`}
+                        className={`loom-group-color-chip${active ? " is-active" : ""}`}
                         onClick={() => {
                           onSetColor(swatch.id);
-                          setOpenMenu('none');
+                          setOpenMenu("none");
                           setPopoverAnchor(null);
                         }}
                       >
@@ -512,55 +526,110 @@ export function CanvasGroupHeaderBar({
                 </div>
               ) : null}
 
-              {openMenu === 'arrange' && onArrangeMembers ? (
+              {openMenu === "arrange" && (onArrangeMembers || onSetLayoutMode) ? (
                 <div
                   className="selection-align-popover loom-group-menu-popover is-portaled"
                   role="menu"
                   aria-label={arrangeTip}
                 >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="selection-align-option"
-                    onClick={() => {
-                      onArrangeMembers('grid');
-                      setOpenMenu('none');
-                      setPopoverAnchor(null);
-                    }}
-                  >
-                    <LayoutGrid size={13} strokeWidth={1.75} aria-hidden="true" />
-                    <span>{isChinese ? '宫格排列' : 'Grid layout'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="selection-align-option"
-                    onClick={() => {
-                      onArrangeMembers('row');
-                      setOpenMenu('none');
-                      setPopoverAnchor(null);
-                    }}
-                  >
-                    <Columns3 size={13} strokeWidth={1.75} aria-hidden="true" />
-                    <span>{isChinese ? '水平排列' : 'Row layout'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="selection-align-option"
-                    onClick={() => {
-                      onArrangeMembers('column');
-                      setOpenMenu('none');
-                      setPopoverAnchor(null);
-                    }}
-                  >
-                    <Rows3 size={13} strokeWidth={1.75} aria-hidden="true" />
-                    <span>{isChinese ? '垂直排列' : 'Column layout'}</span>
-                  </button>
+                  {onSetLayoutMode ? (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={layoutMode === "table"}
+                        className="selection-align-option"
+                        onClick={() => {
+                          onSetLayoutMode("table");
+                          setOpenMenu("none");
+                          setPopoverAnchor(null);
+                        }}
+                      >
+                        <ListOrdered size={13} strokeWidth={1.75} aria-hidden="true" />
+                        <span>{isChinese ? "排序表" : "Ordered table"}</span>
+                        {layoutMode === "table" ? (
+                          <Check
+                            size={12}
+                            strokeWidth={2.2}
+                            style={{ marginLeft: "auto" }}
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={layoutMode !== "table"}
+                        className="selection-align-option"
+                        onClick={() => {
+                          onSetLayoutMode("free");
+                          setOpenMenu("none");
+                          setPopoverAnchor(null);
+                        }}
+                      >
+                        <LayoutGrid size={13} strokeWidth={1.75} aria-hidden="true" />
+                        <span>{isChinese ? "自由布局" : "Free canvas"}</span>
+                        {layoutMode !== "table" ? (
+                          <Check
+                            size={12}
+                            strokeWidth={2.2}
+                            style={{ marginLeft: "auto" }}
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                      </button>
+                      {onArrangeMembers && count >= 2 ? (
+                        <hr className="loom-group-menu-divider" />
+                      ) : null}
+                    </>
+                  ) : null}
+                  {onArrangeMembers && count >= 2 ? (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="selection-align-option"
+                        onClick={() => {
+                          onArrangeMembers("grid");
+                          setOpenMenu("none");
+                          setPopoverAnchor(null);
+                        }}
+                      >
+                        <LayoutGrid size={13} strokeWidth={1.75} aria-hidden="true" />
+                        <span>{isChinese ? "宫格排列" : "Grid layout"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="selection-align-option"
+                        onClick={() => {
+                          onArrangeMembers("row");
+                          setOpenMenu("none");
+                          setPopoverAnchor(null);
+                        }}
+                      >
+                        <Columns3 size={13} strokeWidth={1.75} aria-hidden="true" />
+                        <span>{isChinese ? "水平排列" : "Row layout"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="selection-align-option"
+                        onClick={() => {
+                          onArrangeMembers("column");
+                          setOpenMenu("none");
+                          setPopoverAnchor(null);
+                        }}
+                      >
+                        <Rows3 size={13} strokeWidth={1.75} aria-hidden="true" />
+                        <span>{isChinese ? "垂直排列" : "Column layout"}</span>
+                      </button>
+                    </>
+                  ) : null}
                 </div>
               ) : null}
 
-              {openMenu === 'more' ? (
+              {openMenu === "more" ? (
                 <div
                   className="selection-align-popover loom-group-menu-popover is-portaled"
                   role="menu"
@@ -572,13 +641,13 @@ export function CanvasGroupHeaderBar({
                       role="menuitem"
                       className="selection-align-option"
                       onClick={() => {
-                        setOpenMenu('none');
+                        setOpenMenu("none");
                         setPopoverAnchor(null);
                         setEditing(true);
                       }}
                     >
                       <Pencil size={13} strokeWidth={1.75} aria-hidden="true" />
-                      <span>{isChinese ? '重命名分组' : 'Rename group'}</span>
+                      <span>{isChinese ? "重命名分组" : "Rename group"}</span>
                     </button>
                   ) : null}
 
@@ -588,13 +657,13 @@ export function CanvasGroupHeaderBar({
                       role="menuitem"
                       className="selection-align-option"
                       onClick={() => {
-                        setOpenMenu('none');
+                        setOpenMenu("none");
                         setPopoverAnchor(null);
                         onSaveAllAssets();
                       }}
                     >
                       <BookmarkPlus size={13} strokeWidth={1.75} aria-hidden="true" />
-                      <span>{isChinese ? '批量存入资料库' : 'Save all to library'}</span>
+                      <span>{isChinese ? "批量存入资料库" : "Save all to library"}</span>
                     </button>
                   ) : null}
 
@@ -604,13 +673,13 @@ export function CanvasGroupHeaderBar({
                       role="menuitem"
                       className="selection-align-option"
                       onClick={() => {
-                        setOpenMenu('none');
+                        setOpenMenu("none");
                         setPopoverAnchor(null);
                         onDownloadAll();
                       }}
                     >
                       <Download size={13} strokeWidth={1.75} aria-hidden="true" />
-                      <span>{isChinese ? '批量下载' : 'Download all'}</span>
+                      <span>{isChinese ? "批量下载" : "Download all"}</span>
                     </button>
                   ) : null}
 
@@ -620,13 +689,13 @@ export function CanvasGroupHeaderBar({
                       role="menuitem"
                       className="selection-align-option"
                       onClick={() => {
-                        setOpenMenu('none');
+                        setOpenMenu("none");
                         setPopoverAnchor(null);
                         onDuplicate();
                       }}
                     >
                       <CopyPlus size={13} strokeWidth={1.75} aria-hidden="true" />
-                      <span>{duplicateLabel ?? (isChinese ? '复制整组' : 'Duplicate group')}</span>
+                      <span>{duplicateLabel ?? (isChinese ? "复制整组" : "Duplicate group")}</span>
                     </button>
                   ) : null}
 
@@ -638,13 +707,13 @@ export function CanvasGroupHeaderBar({
                         role="menuitem"
                         className="selection-align-option is-danger"
                         onClick={() => {
-                          setOpenMenu('none');
+                          setOpenMenu("none");
                           setPopoverAnchor(null);
                           onRemove();
                         }}
                       >
                         <Trash2 size={13} strokeWidth={1.75} aria-hidden="true" />
-                        <span>{removeLabel ?? (isChinese ? '删除整组' : 'Delete group')}</span>
+                        <span>{removeLabel ?? (isChinese ? "删除整组" : "Delete group")}</span>
                       </button>
                     </>
                   ) : null}

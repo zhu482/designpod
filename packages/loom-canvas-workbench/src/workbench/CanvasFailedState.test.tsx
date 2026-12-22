@@ -5,7 +5,7 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CanvasFailedState, humanizeCanvasFailureReason } from "./CanvasFailedState";
-import { CanvasWorkflowStepBadge } from "./CanvasWorkflowStepBadge";
+import { CanvasWorkflowStepBadge, resolveWorkflowStepFailure } from "./CanvasWorkflowStepBadge";
 
 describe("humanizeCanvasFailureReason", () => {
   it("maps 502/503/504 gateway errors to a calm retry message", () => {
@@ -116,5 +116,21 @@ describe("CanvasFailedState", () => {
     expect(container.textContent).toContain("执行失败");
     expect(container.textContent).not.toContain("Codex CLI");
     expect(container.querySelector("button")).toBeNull();
+  });
+
+  it("resolveWorkflowStepFailure exposes workflow error and step-level retry callback for artifact cards", () => {
+    const onRetryStep = vi.fn();
+    const resolved = resolveWorkflowStepFailure({
+      roleLabel: "画布产物",
+      status: "failed",
+      stepId: "wfr-1::n-preview",
+      error: "Request aborted",
+      onRetryStep,
+    });
+    expect(resolved.failed).toBe(true);
+    expect(resolved.running).toBe(false);
+    expect(resolved.error).toBe("Request aborted");
+    resolved.onRetry?.();
+    expect(onRetryStep).toHaveBeenCalledWith("wfr-1::n-preview");
   });
 });

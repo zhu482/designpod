@@ -1,4 +1,5 @@
 import { basename, join, resolve } from "node:path";
+import type { AgentRunModel } from "@designpod/adapter-kit";
 import type {
   LoomWorkflowApprovalSubmitInput,
   LoomWorkflowRun,
@@ -17,10 +18,13 @@ import type { LoomWorkflowRunner } from "@designpod/studio-engine/workflows/work
 import { createLoomWorkflowRunner } from "@designpod/studio-engine/workflows/workflow-runner-factory";
 import { runOneShotModelPrompt } from "../../models/model-oneshot.js";
 import type { RunContext } from "../assembly/run-context.js";
+import { resolveConnectedRunModel } from "../turn/run-model.js";
 import { loomDistillWorkflow } from "./loom-workflow/distill-tool.js";
+import { lintAndNormalizeWorkflowGraph } from "./loom-workflow/graph-linter.js";
 import {
   applyIncrementalWorkflowPatch,
   buildWorkflowCapabilitiesPayload,
+  collectWorkflowLintEnvironment,
   compileWorkflowWhiteboardJson,
   formatRunSummary,
   formatWorkflowSummaryPayload,
@@ -28,7 +32,10 @@ import {
   normalizeAndValidateGraph,
 } from "./loom-workflow/graph-ops.js";
 import {
+  createWorkflowCanonicalArtifactBridge,
+  deliverWorkflowOriginChatEvent,
   deliverWorkflowOriginEvent,
+  deliverWorkflowSummaryCard,
   markChatRunAwaitingWorkflow,
   resolveWorkflowStartAttachments,
 } from "./loom-workflow/index.js";
@@ -41,6 +48,11 @@ import {
   MAX_WORKFLOW_WAIT_MS,
   waitForWorkflowWindow,
 } from "./loom-workflow/runner-cache.js";
+import {
+  getWorkflowBlueprintById,
+  getWorkflowPatternsCatalog,
+  searchWorkflowBlueprints,
+} from "./loom-workflow/workflow-blueprints.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import {
   applyCanvasOpOnProject,
@@ -71,6 +83,57 @@ function buildWorkflowRunner(
     createAesSecretCipher(resolveEncryptionKey(process.env)),
   );
 
+  const resolveRunModelForWorkflow = async (input: {
+    requestedModel?: string | undefined;
+    reasoning?: "off" | "low" | "medium" | "high" | undefined;
+  }): Promise<AgentRunModel> => {
+    if (!ctx.runModel) {
+      throw new Error(
+        pickLoomText(
+          locale,
+          "当前运行未配置可用文本模型，无法执行工作流 AI 节点。",
+          "No text model is configured for this run to execute workflow AI nodes.",
+        ),
+      );
+    }
+    let effectiveModel: AgentRunModel = ctx.runModel;
+    const requestedModel = input.requestedModel?.trim();
+    if (requestedModel) {
+      let reqProvider = "";
+      let reqModelId = "";
+      if (requestedModel.includes("::")) {
+        const [p, ...rest] = requestedModel.split("::");
+        reqProvider = (p ?? "").trim();
+        reqModelId = rest.join("::").trim();
+      } else if (requestedModel.includes("/")) {
+        const slashIdx = requestedModel.indexOf("/");
+        reqProvider = requestedModel.slice(0, slashIdx).trim();
+        reqModelId = requestedModel.slice(slashIdx + 1).trim();
+      }
+      if (reqProvider && reqModelId) {
+        if (reqProvider === ctx.runModel.provider) {
+          effectiveModel = { ...effectiveModel, id: reqModelId };
+        } else {
+          try {
+            effectiveModel = await resolveConnectedRunModel(
+              ctx.deps,
+              { userId: ctx.run.userId, spaceId: ctx.run.spaceId },
+              reqProvider,
+              reqModelId,
+            );
+          } catch {
+            // Remembered card model's credential/provider was deleted or disconnected:
+            // fall back cleanly to the current run's active default model.
+          }
+        }
+      }
+    }
+    if (input.reasoning) {
+      effectiveModel = { ...effectiveModel, thinkingLevel: input.reasoning };
+    }
+    return effectiveModel;
+  };
+
   return createLoomWorkflowRunner({
     dataDir,
     engineDataRoot,
@@ -85,6 +148,20 @@ function buildWorkflowRunner(
     mediaReady: services.mediaReady,
     getLocale: () => locale,
     compileWhiteboardJson: compileWorkflowWhiteboardJson,
+    ...(ctx.deps.runtime && ctx.runModel
+      ? {
+          generateCanonicalArtifact: createWorkflowCanonicalArtifactBridge({
+            dataDir,
+            spaceId: ctx.run.spaceId,
+            runtime: ctx.deps.runtime,
+            resolveUserId: async () => ctx.run.userId,
+            resolveRunModel: ({ requestedModel }) => resolveRunModelForWorkflow({ requestedModel }),
+            getLocale: () => locale,
+            shutdownSignal: ctx.deps.shutdownSignal,
+            existingRunContext: ctx,
+          }),
+        }
+      : {}),
     onRunUpdated: () => {
       notifyLoomWorkflowsSpaceChanged(ctx);
     },
@@ -102,32 +179,10 @@ function buildWorkflowRunner(
       );
     },
     runLlmPrompt: async (prompt, imagePaths, options) => {
-      if (!ctx.runModel) {
-        throw new Error(
-          pickLoomText(
-            locale,
-            "当前运行未配置可用文本模型，无法执行工作流 AI 节点。",
-            "No text model is configured for this run to execute workflow AI nodes.",
-          ),
-        );
-      }
-      let effectiveModel = ctx.runModel;
-      const requestedModel = options?.model?.trim();
-      if (requestedModel) {
-        const slashIdx = requestedModel.indexOf("/");
-        if (slashIdx > 0) {
-          const reqProvider = requestedModel.slice(0, slashIdx).trim();
-          const reqModelId = requestedModel.slice(slashIdx + 1).trim();
-          if (reqProvider === ctx.runModel.provider && reqModelId) {
-            effectiveModel = { ...effectiveModel, id: reqModelId };
-          }
-        } else {
-          effectiveModel = { ...effectiveModel, id: requestedModel };
-        }
-      }
-      if (options?.reasoning) {
-        effectiveModel = { ...effectiveModel, thinkingLevel: options.reasoning };
-      }
+      const effectiveModel = await resolveRunModelForWorkflow({
+        requestedModel: options?.model,
+        reasoning: options?.reasoning,
+      });
       return runOneShotModelPrompt(effectiveModel, {
         prompt,
         imagePaths,
@@ -155,7 +210,7 @@ function buildWorkflowRunner(
     saveArtifactToCanvasOverride: async (input) => {
       const cleanAgent = sanitizeSegment(input.agentId) ?? ctx.bot.id;
       const compositeKey = `${spaceKey}::${cleanAgent}`;
-      const isHtml = input.kind === "webpage";
+      const isHtml = input.kind === "webpage" || input.kind === "slides";
       const isWhiteboard = input.kind === "whiteboard";
       const safeSlug =
         input.title
@@ -166,7 +221,9 @@ function buildWorkflowRunner(
         input.imagePath?.trim() ||
         (isWhiteboard
           ? `outputs/whiteboards/${Date.now().toString(36)}-${safeSlug}.reasoning.json`
-          : `workflows/outputs/${Date.now().toString(36)}-${safeSlug}.${isHtml ? "html" : "md"}`);
+          : input.kind === "slides"
+            ? `outputs/presentations/${Date.now().toString(36)}-${safeSlug}.html`
+            : `workflows/outputs/${Date.now().toString(36)}-${safeSlug}.${isHtml ? "html" : "md"}`);
       if (!input.imagePath && typeof input.content === "string") {
         const textToWrite = isWhiteboard
           ? compileWorkflowWhiteboardJson(input.title, input.content)
@@ -191,11 +248,13 @@ function buildWorkflowRunner(
         const existingCanvasSnap = await services.canvasStore
           .getCanvasState(compositeKey, targetProjectId)
           .catch(() => null);
-        const mappedFlowCardId = findCanvasWorkflowMappedCardId(existingCanvasSnap?.state, {
-          workflowId: input.workflowId,
-          runId: input.runId,
-          nodeId: input.nodeId,
-        });
+        const mappedFlowCardId = !input.batchIndex
+          ? findCanvasWorkflowMappedCardId(existingCanvasSnap?.state, {
+              workflowId: input.workflowId,
+              runId: input.runId,
+              nodeId: input.nodeId,
+            })
+          : null;
         if (mappedFlowCardId) {
           cardId = mappedFlowCardId;
         } else {
@@ -309,6 +368,69 @@ async function loomListWorkflows(ctx: RunContext, call: ToolCall) {
       return call.finish(
         await buildWorkflowCapabilitiesPayload(ctx, scoped.spaceKey, locale ?? null),
       );
+    }
+
+    if (action === "list_blueprints") {
+      return call.finish({
+        ok: true,
+        action: "list_blueprints",
+        ...getWorkflowPatternsCatalog(),
+        blueprints: searchWorkflowBlueprints(intentText || undefined),
+      });
+    }
+
+    if (action === "get_blueprint") {
+      const blueprintId =
+        typeof call.args.blueprint_id === "string" ? call.args.blueprint_id.trim() : "";
+      if (!blueprintId) {
+        return call.finish({
+          error:
+            "blueprint_id is required when action='get_blueprint'. Call list_blueprints first.",
+        });
+      }
+      const blueprint = getWorkflowBlueprintById(blueprintId);
+      if (!blueprint) {
+        return call.finish({
+          error: `Workflow blueprint not found: ${blueprintId}. Call action='list_blueprints' to see available IDs.`,
+        });
+      }
+      return call.finish({
+        ok: true,
+        action: "get_blueprint",
+        blueprint,
+        adaptationHint:
+          "Follow blueprint.adaptationGuide (coreNodeIds, optionalNodeRules, parameterSlots) and blueprint.nodeContracts to tailor prompts, platform ratios, and branches to the user's exact request; remove approval nodes for unattended flows, replace placeholder URLs/defaultInput, then call save.",
+      });
+    }
+
+    if (action === "validate") {
+      const validated = normalizeAndValidateGraph(
+        call.args.nodes,
+        call.args.edges ?? [],
+        call.args.auto_layout !== false,
+      );
+      if ("error" in validated) {
+        return call.finish({
+          ok: false,
+          action: "validate",
+          error: validated.error,
+        });
+      }
+      const lintEnv = await collectWorkflowLintEnvironment(
+        ctx,
+        scoped.spaceKey,
+        locale ?? null,
+        workflowId || undefined,
+      );
+      const lint = lintAndNormalizeWorkflowGraph(validated.nodes, validated.edges, lintEnv);
+      const warnings = Array.from(new Set([...validated.warnings, ...lint.warnings]));
+      return call.finish({
+        ok: lint.errors.length === 0,
+        action: "validate",
+        ...(lint.errors.length > 0 ? { validationErrors: lint.errors } : {}),
+        ...(warnings.length > 0 ? { warnings } : {}),
+        ...(lint.autoFixes.length > 0 ? { autoFixes: lint.autoFixes } : {}),
+      });
     }
 
     if (action === "match_intent") {
@@ -428,7 +550,12 @@ async function loomRunWorkflow(ctx: RunContext, call: ToolCall) {
         return call.finish({ error: "run_id is required when inspecting workflow status." });
       const run = store.getRun(runId);
       if (!run) return call.finish({ error: `Workflow run not found: ${runId}` });
-      return call.finish({ ok: true, run: formatRunSummary(run) });
+      const workflow = store.get(run.workflowId);
+      const includeDiagnostics = call.args.include_diagnostics === true;
+      return call.finish({
+        ok: true,
+        run: formatRunSummary(run, { workflow, includeDiagnostics }),
+      });
     }
 
     if (action === "approve_step") {
@@ -483,12 +610,17 @@ async function loomRunWorkflow(ctx: RunContext, call: ToolCall) {
       } finally {
         releaseInline();
       }
+      const resultCardPosted = await maybePostInlineTerminalResult(ctx, store, latest, locale);
+      const wfForDiag = store.get(latest.workflowId);
       return call.finish({
         ok: true,
         action: "approve_step",
         completed: isTerminalWorkflowRunStatus(latest.status),
         ...(latest.status === "waiting" ? { approvalCardPosted: true } : {}),
-        run: formatRunSummary(latest),
+        ...(resultCardPosted
+          ? { resultCardPosted: true, replyHint: WORKFLOW_RESULT_CARD_REPLY_HINT }
+          : {}),
+        run: formatRunSummary(latest, { workflow: wfForDiag }),
       });
     }
 
@@ -510,12 +642,17 @@ async function loomRunWorkflow(ctx: RunContext, call: ToolCall) {
       } finally {
         releaseInline();
       }
+      const resultCardPosted = await maybePostInlineTerminalResult(ctx, store, latest, locale);
+      const wfForDiag = store.get(latest.workflowId);
       return call.finish({
         ok: true,
         action: "rerun_step",
         completed: isTerminalWorkflowRunStatus(latest.status),
         ...(latest.status === "waiting" ? { approvalCardPosted: true } : {}),
-        run: formatRunSummary(latest),
+        ...(resultCardPosted
+          ? { resultCardPosted: true, replyHint: WORKFLOW_RESULT_CARD_REPLY_HINT }
+          : {}),
+        run: formatRunSummary(latest, { workflow: wfForDiag }),
       });
     }
 
@@ -586,11 +723,15 @@ async function loomRunWorkflow(ctx: RunContext, call: ToolCall) {
     } finally {
       releaseInline();
     }
+    const resultCardPosted = await maybePostInlineTerminalResult(ctx, store, latest, locale);
     return call.finish({
       ok: true,
       completed: isTerminalWorkflowRunStatus(latest.status),
       ...(latest.status === "waiting" ? { approvalCardPosted: true } : {}),
-      run: formatRunSummary(latest),
+      ...(resultCardPosted
+        ? { resultCardPosted: true, replyHint: WORKFLOW_RESULT_CARD_REPLY_HINT }
+        : {}),
+      run: formatRunSummary(latest, { workflow: wf }),
     });
   } catch (error) {
     return call.finish({ error: error instanceof Error ? error.message : String(error) });
@@ -725,10 +866,23 @@ async function loomSaveWorkflow(ctx: RunContext, call: ToolCall) {
           target: nodeIdMap.get(e.target) ?? e.target,
         })),
       });
+      const summaryCardPosted = await deliverWorkflowSummaryCard({
+        prisma: ctx.deps.prisma,
+        events: ctx.deps.events,
+        spaceId: ctx.run.spaceId,
+        threadId: ctx.run.threadId,
+        botId: ctx.bot.id,
+        workflow: cloned,
+        mode: "created",
+        locale,
+      });
       return call.finish({
         ok: true,
         action: "duplicated",
         sourceWorkflowId: workflowId,
+        ...(summaryCardPosted
+          ? { summaryCardPosted: true, replyHint: WORKFLOW_SUMMARY_CARD_REPLY_HINT }
+          : {}),
         workflow: formatWorkflowSummaryPayload(cloned),
       });
     }
@@ -755,6 +909,22 @@ async function loomSaveWorkflow(ctx: RunContext, call: ToolCall) {
         return call.finish({ error: patched.error });
       }
 
+      const lintEnv = await collectWorkflowLintEnvironment(
+        ctx,
+        scoped.spaceKey,
+        locale ?? null,
+        workflowId,
+      );
+      const lint = lintAndNormalizeWorkflowGraph(patched.nodes, patched.edges, lintEnv);
+      const patchWarnings = Array.from(new Set([...patched.warnings, ...lint.warnings]));
+      if (lint.errors.length > 0) {
+        return call.finish({
+          error: `Workflow validation failed with ${lint.errors.length} issue(s). Fix every item in validationErrors and call loom_workflow(action="patch") again.`,
+          validationErrors: lint.errors,
+          ...(patchWarnings.length > 0 ? { warnings: patchWarnings } : {}),
+        });
+      }
+
       const updated = store.update(
         workflowId,
         {
@@ -762,20 +932,37 @@ async function loomSaveWorkflow(ctx: RunContext, call: ToolCall) {
           ...(name ? { name } : {}),
           ...(description !== undefined ? { description } : {}),
           ...(icon ? { icon } : {}),
-          nodes: patched.nodes,
+          nodes: lint.nodes,
           edges: patched.edges,
         },
         locale,
       );
 
+      const summaryCardPosted = await deliverWorkflowSummaryCard({
+        prisma: ctx.deps.prisma,
+        events: ctx.deps.events,
+        spaceId: ctx.run.spaceId,
+        threadId: ctx.run.threadId,
+        botId: ctx.bot.id,
+        workflow: updated,
+        mode: "updated",
+        addedNodeIds: patched.addedNodeIds,
+        patchedNodeIds: patched.patchedNodeIds,
+        removedCount: patched.removedNodeIds.length,
+        locale,
+      });
       return call.finish({
         ok: true,
         action: "patched",
+        ...(summaryCardPosted
+          ? { summaryCardPosted: true, replyHint: WORKFLOW_SUMMARY_CARD_REPLY_HINT }
+          : {}),
         patchedNodeIds: patched.patchedNodeIds,
         addedNodeIds: patched.addedNodeIds,
         removedNodeIds: patched.removedNodeIds,
         workflow: formatWorkflowSummaryPayload(updated),
-        ...(patched.warnings.length > 0 ? { warnings: patched.warnings } : {}),
+        ...(patchWarnings.length > 0 ? { warnings: patchWarnings } : {}),
+        ...(lint.autoFixes.length > 0 ? { autoFixes: lint.autoFixes } : {}),
       });
     }
 
@@ -819,6 +1006,7 @@ async function loomSaveWorkflow(ctx: RunContext, call: ToolCall) {
       let nextNodes = existing.nodes;
       let nextEdges = existing.edges;
       let warnings: string[] = [];
+      let autoFixes: string[] = [];
 
       if (rawNodesArg !== undefined || rawEdgesArg !== undefined) {
         const validated = normalizeAndValidateGraph(
@@ -829,9 +1017,24 @@ async function loomSaveWorkflow(ctx: RunContext, call: ToolCall) {
         if ("error" in validated) {
           return call.finish({ error: validated.error });
         }
-        nextNodes = validated.nodes;
+        const lintEnv = await collectWorkflowLintEnvironment(
+          ctx,
+          scoped.spaceKey,
+          locale ?? null,
+          workflowId,
+        );
+        const lint = lintAndNormalizeWorkflowGraph(validated.nodes, validated.edges, lintEnv);
+        warnings = Array.from(new Set([...validated.warnings, ...lint.warnings]));
+        if (lint.errors.length > 0) {
+          return call.finish({
+            error: `Workflow validation failed with ${lint.errors.length} issue(s). Fix every item in validationErrors and call loom_workflow(action="save") again.`,
+            validationErrors: lint.errors,
+            ...(warnings.length > 0 ? { warnings } : {}),
+          });
+        }
+        nextNodes = lint.nodes;
         nextEdges = validated.edges;
-        warnings = validated.warnings;
+        autoFixes = lint.autoFixes;
       }
 
       const updated = store.update(
@@ -847,9 +1050,22 @@ async function loomSaveWorkflow(ctx: RunContext, call: ToolCall) {
         locale,
       );
 
+      const summaryCardPosted = await deliverWorkflowSummaryCard({
+        prisma: ctx.deps.prisma,
+        events: ctx.deps.events,
+        spaceId: ctx.run.spaceId,
+        threadId: ctx.run.threadId,
+        botId: ctx.bot.id,
+        workflow: updated,
+        mode: "updated",
+        locale,
+      });
       return call.finish({
         ok: true,
         action: "updated",
+        ...(summaryCardPosted
+          ? { summaryCardPosted: true, replyHint: WORKFLOW_SUMMARY_CARD_REPLY_HINT }
+          : {}),
         ...(convertedProjectId ? { convertedFromCanvasProject: convertedProjectId } : {}),
         ...(mappedCardCount !== undefined ? { mappedCardCount } : {}),
         workflow: {
@@ -867,6 +1083,7 @@ async function loomSaveWorkflow(ctx: RunContext, call: ToolCall) {
           edges: updated.edges,
         },
         ...(warnings.length > 0 ? { warnings } : {}),
+        ...(autoFixes.length > 0 ? { autoFixes } : {}),
       });
     }
 
@@ -878,6 +1095,16 @@ async function loomSaveWorkflow(ctx: RunContext, call: ToolCall) {
     if ("error" in validated) {
       return call.finish({ error: validated.error });
     }
+    const lintEnv = await collectWorkflowLintEnvironment(ctx, scoped.spaceKey, locale ?? null);
+    const lint = lintAndNormalizeWorkflowGraph(validated.nodes, validated.edges, lintEnv);
+    const createWarnings = Array.from(new Set([...validated.warnings, ...lint.warnings]));
+    if (lint.errors.length > 0) {
+      return call.finish({
+        error: `Workflow validation failed with ${lint.errors.length} issue(s). Fix every item in validationErrors and call loom_workflow(action="save") again.`,
+        validationErrors: lint.errors,
+        ...(createWarnings.length > 0 ? { warnings: createWarnings } : {}),
+      });
+    }
 
     const created = store.create({
       name: finalName,
@@ -887,19 +1114,32 @@ async function loomSaveWorkflow(ctx: RunContext, call: ToolCall) {
           ? {
               description: pickLoomText(
                 locale,
-                `由画布项目（${convertedProjectId}）的 ${mappedCardCount ?? validated.nodes.length} 张卡片自动转化。`,
-                `Converted automatically from ${mappedCardCount ?? validated.nodes.length} card(s) in canvas project (${convertedProjectId}).`,
+                `由画布项目（${convertedProjectId}）的 ${mappedCardCount ?? lint.nodes.length} 张卡片自动转化。`,
+                `Converted automatically from ${mappedCardCount ?? lint.nodes.length} card(s) in canvas project (${convertedProjectId}).`,
               ),
             }
           : {}),
       ...(icon ? { icon } : {}),
-      nodes: validated.nodes,
+      nodes: lint.nodes,
       edges: validated.edges,
     });
 
+    const summaryCardPosted = await deliverWorkflowSummaryCard({
+      prisma: ctx.deps.prisma,
+      events: ctx.deps.events,
+      spaceId: ctx.run.spaceId,
+      threadId: ctx.run.threadId,
+      botId: ctx.bot.id,
+      workflow: created,
+      mode: "created",
+      locale,
+    });
     return call.finish({
       ok: true,
       action: "created",
+      ...(summaryCardPosted
+        ? { summaryCardPosted: true, replyHint: WORKFLOW_SUMMARY_CARD_REPLY_HINT }
+        : {}),
       ...(convertedProjectId ? { convertedFromCanvasProject: convertedProjectId } : {}),
       ...(mappedCardCount !== undefined ? { mappedCardCount } : {}),
       workflow: {
@@ -916,7 +1156,8 @@ async function loomSaveWorkflow(ctx: RunContext, call: ToolCall) {
         })),
         edges: created.edges,
       },
-      ...(validated.warnings.length > 0 ? { warnings: validated.warnings } : {}),
+      ...(createWarnings.length > 0 ? { warnings: createWarnings } : {}),
+      ...(lint.autoFixes.length > 0 ? { autoFixes: lint.autoFixes } : {}),
     });
   } catch (error) {
     return call.finish({ error: error instanceof Error ? error.message : String(error) });
@@ -928,7 +1169,10 @@ const WORKFLOW_QUERY_ACTIONS = new Set([
   "get",
   "match_intent",
   "list_presets",
+  "list_blueprints",
+  "get_blueprint",
   "capabilities",
+  "validate",
 ]);
 const WORKFLOW_SAVE_ACTIONS = new Set(["save", "patch", "duplicate", "delete"]);
 const WORKFLOW_DISTILL_ACTIONS = new Set(["distill_from_chat", "distill_from_canvas"]);
@@ -940,6 +1184,34 @@ const WORKFLOW_RUN_ACTIONS = new Set([
   "rerun_step",
   "cancel",
 ]);
+
+const WORKFLOW_SUMMARY_CARD_REPLY_HINT =
+  "An interactive workflow summary card is already displayed in chat. Reply in 1-2 concise plain sentences without repeating the node list or exposing internal IDs/tool names.";
+const WORKFLOW_RESULT_CARD_REPLY_HINT =
+  "An interactive workflow result card is already displayed in chat. Reply in 1-2 concise plain sentences without repeating the full output or exposing internal IDs.";
+
+async function maybePostInlineTerminalResult(
+  ctx: RunContext,
+  store: ReturnType<ReturnType<typeof getLoomServices>["getWorkflowStore"]>,
+  run: LoomWorkflowRun,
+  locale?: string | null,
+): Promise<boolean> {
+  if (run.status !== "succeeded" && run.status !== "failed") return false;
+  const wf = store.get(run.workflowId, locale);
+  if (!wf) return false;
+  return deliverWorkflowOriginChatEvent(
+    {
+      spaceId: ctx.run.spaceId,
+      store,
+      prisma: ctx.deps.prisma,
+      events: ctx.deps.events,
+      locale,
+    },
+    run.status === "succeeded"
+      ? { type: "completed", run, workflow: wf }
+      : { type: "failed", run, workflow: wf, error: run.error ?? "Workflow failed" },
+  );
+}
 
 function notifyLoomWorkflowsSpaceChanged(ctx: RunContext): void {
   const publish = ctx.deps.events?.publishSpaceChange;

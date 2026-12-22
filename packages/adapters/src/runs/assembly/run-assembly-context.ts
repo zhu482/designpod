@@ -1,17 +1,18 @@
 import { existsSync } from "node:fs";
-import { extractProjectIdFromPromptText } from "@designpod/studio-engine/canvas-context";
-import { readLoomBotDisabledSkillsSync } from "@designpod/studio-engine/lifecycle-cleanup";
 import type { AgentRunRequest } from "@designpod/adapter-kit";
 import {
   expandSkillReferencesInPrompt,
   formatSkillRunPrompt,
   formatSkillsCatalogInstruction,
+  inlineSkillsInText,
   promptInvokesSkill,
   redactSecrets,
   renderBotDirectory,
   resolveExpandedSkillNames,
 } from "@designpod/core";
 import { bestEffort } from "@designpod/logging";
+import { extractProjectIdFromPromptText } from "@designpod/studio-engine/canvas-context";
+import { readLoomBotDisabledSkillsSync } from "@designpod/studio-engine/lifecycle-cleanup";
 import { loadBotGroupDirectory } from "../../bots/group-handoff.js";
 import { parsePlaybook } from "../../bots/teaching-session.js";
 import type { RunMediaSources } from "../../media/media-sources.js";
@@ -72,6 +73,21 @@ import {
   buildUnconnectedAppHint,
   loadConnectedCuratedApps,
 } from "./unconnected-app-hint.js";
+
+/** Only the owner's messages still visible to this turn may supply temporary documents. */
+export function inlineSkillsForTurn(
+  userId: string,
+  turn: Pick<TurnContext, "historyMessages" | "history" | "currentTurnMessage">,
+) {
+  const visible = new Set(turn.history.map((message) => message.id));
+  return turn.historyMessages.flatMap((message) => {
+    if (message.role !== "user" || message.authorUserId !== userId) return [];
+    if (message.id !== turn.currentTurnMessage?.id && !visible.has(message.id)) return [];
+    return message.blocks.flatMap((block) =>
+      block.kind === "text" ? inlineSkillsInText(block.text) : [],
+    );
+  });
+}
 
 export async function createRunContext(
   services: RunExecutorServices,
@@ -193,6 +209,7 @@ export async function createRunContext(
     vaultUses: new Set(),
     precreatedCanvasCards: new Map(),
     pendingPrecreatePromises: new Map(),
+    claimedPrecreateExecutionIds: new Set(),
     handedOff: false,
     terminalCheckpointComplete: false,
   };
@@ -224,6 +241,12 @@ export async function createRunContext(
     secrets: runSecrets,
     source: {
       ownerStartedRun,
+      inlineSkills:
+        ownerStartedRun &&
+        !nonOwnerChatRun &&
+        (run.trigger === "user" || run.trigger === "follow_up")
+          ? inlineSkillsForTurn(run.userId, parts.turnContext)
+          : [],
       meetingChat: parts.meetingChat,
       messagingChannelRun: nonOwnerChatRun,
       channelId,

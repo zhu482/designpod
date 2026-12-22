@@ -56,6 +56,10 @@ export interface PreviewStageProps {
   onDropTextPreset?: (preset: TextStylePresetMeta, pos: { x: number; y: number }) => void;
   onDropFiles?: (files: FileList) => void;
   onSnapshotSaved?: (message: string) => void;
+  /** Light studio mist surface (Ethereal Mist dot-grid + framed card) for storyline mode. */
+  studioSurface?: "dark" | "light" | undefined;
+  /** Hide free-transform corner handles when clips are locked to full-frame composition. */
+  hideTransformHandles?: boolean | undefined;
 }
 
 export const PreviewStage = React.memo(function PreviewStage(props: PreviewStageProps) {
@@ -99,8 +103,10 @@ export const PreviewStage = React.memo(function PreviewStage(props: PreviewStage
     if (!el) return;
     const updateSize = () => {
       const rect = el.getBoundingClientRect();
-      const maxW = Math.max(160, rect.width);
-      const maxH = Math.max(120, rect.height);
+      const padX = props.studioSurface === "light" ? 48 : 0;
+      const padY = props.studioSurface === "light" ? 40 : 0;
+      const maxW = Math.max(160, rect.width - padX);
+      const maxH = Math.max(120, rect.height - padY);
       const aspect = props.project.settings.width / Math.max(1, props.project.settings.height);
       let fitW = maxW;
       let fitH = fitW / aspect;
@@ -796,7 +802,7 @@ export const PreviewStage = React.memo(function PreviewStage(props: PreviewStage
 
   return (
     <section
-      className="loom-vs-pane-center"
+      className={`loom-vs-pane-center${props.studioSurface === "light" ? " is-studio-light" : ""}`}
       aria-label={isZh ? "视频预览" : "Video Preview"}
       onDragEnter={(ev) => {
         if (!hasVideoOrFileDrag(ev)) return;
@@ -858,7 +864,10 @@ export const PreviewStage = React.memo(function PreviewStage(props: PreviewStage
             style={{
               width: stageBox.width,
               height: stageBox.height,
-              backgroundColor: props.project.settings.backgroundColor || "#000000",
+              backgroundColor:
+                props.studioSurface === "light" && activeVisuals.length === 0
+                  ? "var(--vs-surface)"
+                  : props.project.settings.backgroundColor || "#000000",
             }}
             onPointerDown={(ev) => {
               if (ev.target === ev.currentTarget) {
@@ -875,7 +884,10 @@ export const PreviewStage = React.memo(function PreviewStage(props: PreviewStage
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  color: "rgba(255,255,255,0.45)",
+                  color:
+                    props.studioSurface === "light"
+                      ? "var(--vs-ink-faint)"
+                      : "rgba(255,255,255,0.45)",
                   fontSize: 12,
                   pointerEvents: "none",
                 }}
@@ -930,7 +942,9 @@ export const PreviewStage = React.memo(function PreviewStage(props: PreviewStage
           </div>
 
           {/* Unscaled sibling selection overlay: always 1.5px crisp, never blurred, never clipped by borderRadius or canvas edges */}
-          {selectedActiveVisual && editingTextId !== selectedActiveVisual.id
+          {!props.hideTransformHandles &&
+          selectedActiveVisual &&
+          editingTextId !== selectedActiveVisual.id
             ? (() => {
                 const liveTime = props.clock.getTime();
                 const vs = computeClipVisualStateAtTime(selectedActiveVisual, liveTime);

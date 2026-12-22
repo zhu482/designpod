@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ThumbnailBrowserRunner } from "./render-html-thumbnail.js";
 import {
+  buildFullPageBackdropExpandScript,
   disposeThumbnailWorkers,
   prepareThumbnailHtml,
   renderHtmlThumbnailsToBuffers,
@@ -104,6 +105,15 @@ describe("prepareThumbnailHtml", () => {
     );
     expect(prepared).not.toContain("@import url(");
     expect(prepared).toContain(".reveal:not([aria-hidden='true']):not([hidden]):not(.is-hidden)");
+    expect(prepared).toContain("backdrop-filter:none!important");
+    expect(prepared).toContain("text-wrap:auto!important");
+  });
+
+  it("anchors foreground position:fixed bottom and top bars cleanly in full-page capture script", () => {
+    const script = buildFullPageBackdropExpandScript();
+    expect(script).toContain("fixedTopBars");
+    expect(script).toContain("fixedBottomBars");
+    expect(script).toContain("anchorFixedToDocY");
   });
 });
 

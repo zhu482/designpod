@@ -1,4 +1,8 @@
-import type { LoomPersonalAsset, LoomPersonalAssetKind } from "@designpod/canvas-contracts/ipc";
+import type {
+  LoomPersonalAsset,
+  LoomPersonalAssetGraphLink,
+  LoomPersonalAssetKind,
+} from "@designpod/canvas-contracts/ipc";
 import { Effect } from "effect";
 import type { PersonalAssetRecallResult, WorkflowLineageReader } from "../personal-asset-recall.js";
 import { collectWorkflowLineage, searchPersonalAssetsWithGraph } from "../personal-asset-recall.js";
@@ -81,6 +85,15 @@ export interface LibraryAssetSearchDependencies {
   listAssets(): readonly LoomPersonalAsset[];
   /** Read when a search runs. The workflow runtime may be built after the agent service. */
   workflows(): WorkflowLineageReader | null;
+  /** Optional persisted manual/canvas/workflow graph links from personal_asset_links. */
+  graphLinks?: (() => readonly LoomPersonalAssetGraphLink[]) | undefined;
+  /** Optional reuse counts from personal_asset_uses for adoption-weighted ranking. */
+  useCounts?:
+    | (() => ReadonlyMap<
+        string,
+        { readonly count: number; readonly lastUsedAt?: number | null | undefined }
+      >)
+    | undefined;
 }
 
 export interface LibraryAssetOpenDependencies {
@@ -155,6 +168,8 @@ export async function searchLibraryAssets(
   } catch {
     workflows = [];
   }
+  const graphLinks = deps.graphLinks ? deps.graphLinks() : [];
+  const useCounts = deps.useCounts ? deps.useCounts() : undefined;
   return searchPersonalAssetsWithGraph(
     assets,
     {
@@ -170,7 +185,7 @@ export async function searchLibraryAssets(
       ...(args.preference_terms?.length ? { preferenceTerms: args.preference_terms } : {}),
       ...(args.avoid_terms?.length ? { avoidTerms: args.avoid_terms } : {}),
     },
-    { workflows },
+    { workflows, graphLinks, useCounts },
   );
 }
 

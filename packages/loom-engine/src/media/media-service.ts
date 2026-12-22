@@ -184,6 +184,7 @@ import {
   testApiProviderConnection,
 } from "./api-providers.js";
 import {
+  inferLoomAudioModeFromPrompt,
   isExplicitAudioModelId,
   normalizeLoomAudioMode,
   rankMusicOrSfxModels,
@@ -769,6 +770,8 @@ export class LoomMediaService {
       openai: "openai",
       openrouter: "openrouter",
       xai: "grok",
+      minimax: "minimax",
+      elevenlabs: "elevenlabs",
     };
     const mediaProvider = map[voiceProviderId.trim().toLowerCase()];
     if (!mediaProvider) return null;
@@ -1080,13 +1083,34 @@ export class LoomMediaService {
         surface === "music" && canonicalRequested
           ? findLoomMusicModel(canonicalRequested)
           : undefined;
+      const preloadedSpeechCap =
+        surface === "music" && !input.audioMode && !rawInputModel && this.#speechBridge
+          ? await this.getSpeechCapabilities()
+          : undefined;
+      const configuredMusicCatalog: LoomMediaModelSpec[] = [];
+      if (surface === "music" && !input.audioMode && !rawInputModel) {
+        const musicCatalog = this.getModels(resolvedLocale).music ?? DESIGNPOD_MUSIC_MODELS;
+        for (const model of musicCatalog) {
+          if (await this.#isModelReady(model)) configuredMusicCatalog.push(model);
+        }
+      }
       const audioMode: LoomMediaAudioMode | undefined =
         surface === "music"
-          ? normalizeLoomAudioMode({
-              audioMode: input.audioMode,
-              model: canonicalRequested,
-              modelCaps: requestedMusicSpec?.caps,
-            })
+          ? !input.audioMode && !rawInputModel
+            ? inferLoomAudioModeFromPrompt({
+                prompt: input.prompt,
+                hasMusicModels: configuredMusicCatalog.length > 0,
+                hasSfxModels: configuredMusicCatalog.some((model) => model.caps.includes("sfx")),
+                hasSpeechProviders: Boolean(
+                  preloadedSpeechCap?.ready ||
+                    (preloadedSpeechCap?.availableProviders?.length ?? 0) > 0,
+                ),
+              })
+            : normalizeLoomAudioMode({
+                audioMode: input.audioMode,
+                model: canonicalRequested,
+                modelCaps: requestedMusicSpec?.caps,
+              })
           : undefined;
 
       if (surface === "music" && audioMode === "speech") {
@@ -1099,9 +1123,11 @@ export class LoomMediaService {
             ),
           );
         }
-        const speechCap = await this.#speechBridge.inspectCapabilities({
-          resolveMediaApiKey: (id) => this.#resolveSpeechMediaApiKey(id),
-        });
+        const speechCap =
+          preloadedSpeechCap ??
+          (await this.#speechBridge.inspectCapabilities({
+            resolveMediaApiKey: (id) => this.#resolveSpeechMediaApiKey(id),
+          }));
         const route = resolveSpeechRoute({
           requestedModel: rawInputModel,
           capability: speechCap,
@@ -1490,10 +1516,13 @@ export class LoomMediaService {
 
     let imagesChanged = false;
     const settledCutoutTaskIds = new Set<string>();
-    const firstPassImages = images.map((img) => {
+    const removedGhostIds = new Set<string>();
+    const firstPassImages: LoomCanvasRecord[] = [];
+    for (const img of images) {
       const id = typeof img.id === "string" ? img.id : "";
       if (img.status !== "generating" || (id && activeCardIds?.has(id))) {
-        return img;
+        firstPassImages.push(img);
+        continue;
       }
 
       const taskId = typeof img.taskId === "string" ? img.taskId : "";
@@ -1503,7 +1532,8 @@ export class LoomMediaService {
         (taskId && this.#inflightJobs.has(taskId)) ||
         (task && this.#inflightJobs.has(task.taskId))
       ) {
-        return img;
+        firstPassImages.push(img);
+        continue;
       }
       const recordSettledTask = () => {
         if (taskId) settledCutoutTaskIds.add(taskId);
@@ -1517,7 +1547,8 @@ export class LoomMediaService {
             this.#inflightJobs.has(task.taskId) ||
             isProcessAlive(this.#taskOwnerPids.get(task.taskId))
           ) {
-            return img;
+            firstPassImages.push(img);
+            continue;
           }
         }
         if (task.status === "done" && task.file?.name) {
@@ -1532,7 +1563,8 @@ export class LoomMediaService {
           delete nextImg.error;
           delete nextImg.generatingStartedAt;
           delete nextImg.cutoutTaskId;
-          return nextImg;
+          firstPassImages.push(nextImg);
+          continue;
         }
         if (
           task.status === "failed" ||
@@ -1559,7 +1591,8 @@ export class LoomMediaService {
           };
           delete nextImg.generatingStartedAt;
           delete nextImg.cutoutTaskId;
-          return nextImg;
+          firstPassImages.push(nextImg);
+          continue;
         }
       }
 
@@ -1567,6 +1600,11 @@ export class LoomMediaService {
       if (options?.isStartupRecovery || !startedAt || now - startedAt >= imageStaleAfterMs) {
         imagesChanged = true;
         recordSettledTask();
+        const hasPath = typeof img.path === "string" && img.path.trim().length > 0;
+        if (!taskId && !imgCutoutTaskId && !hasPath) {
+          if (id) removedGhostIds.add(id);
+          continue;
+        }
         const nextImg: LoomCanvasRecord = {
           ...img,
           status: "failed",
@@ -1578,11 +1616,12 @@ export class LoomMediaService {
         };
         delete nextImg.generatingStartedAt;
         delete nextImg.cutoutTaskId;
-        return nextImg;
+        firstPassImages.push(nextImg);
+        continue;
       }
 
-      return img;
-    });
+      firstPassImages.push(img);
+    }
 
     // Pass 2: heal stale or orphaned `cutoutTaskId` markers on source images and settled derivatives.
     // A `status: "ready"` source image is skipped by Pass 1 above; without this sweep, any server
@@ -1780,9 +1819,21 @@ export class LoomMediaService {
 
     if (!imagesChanged && !basicChanged) return false;
 
+    const existingEdges = asLoomList(state.workbenchEdges);
+    const nextEdges =
+      removedGhostIds.size > 0
+        ? existingEdges.filter((edge) => {
+            const src = typeof edge.source === "string" ? edge.source : "";
+            const dst = typeof edge.target === "string" ? edge.target : "";
+            return !removedGhostIds.has(src) && !removedGhostIds.has(dst);
+          })
+        : existingEdges;
+    const edgesChanged = removedGhostIds.size > 0 && nextEdges.length !== existingEdges.length;
+
     const changes: LoomCanvasRecord = {
       ...(imagesChanged ? { workbenchImages: nextImages } : {}),
       ...(basicChanged ? { workbenchBasicNodes: nextBasicNodes } : {}),
+      ...(edgesChanged ? { workbenchEdges: nextEdges } : {}),
     };
     const base: LoomCanvasRecord = {
       ...(imagesChanged && state.workbenchImages !== undefined
@@ -1790,6 +1841,9 @@ export class LoomMediaService {
         : {}),
       ...(basicChanged && state.workbenchBasicNodes !== undefined
         ? { workbenchBasicNodes: state.workbenchBasicNodes }
+        : {}),
+      ...(edgesChanged && state.workbenchEdges !== undefined
+        ? { workbenchEdges: state.workbenchEdges }
         : {}),
     };
 
@@ -2748,7 +2802,8 @@ export class LoomMediaService {
           mode: initial.audioMode ?? "music",
           model: activeModelSpec.id,
           provider: activeModelSpec.provider,
-          length: input.length,
+          prompt: input.prompt,
+          ...(typeof input.length === "number" && input.length > 0 ? { length: input.length } : {}),
           routeReason: finalRouteReason,
           routeSource: "music",
           progress: latestProgress,
@@ -3271,6 +3326,7 @@ export class LoomMediaService {
           mode: "speech",
           model: synthesized.model,
           provider: synthesized.provider,
+          prompt: input.prompt,
           voiceId: synthesized.voiceId ?? voiceId,
           routeReason: synthesized.routeReason,
           routeSource: synthesized.routeSource,
@@ -3427,6 +3483,7 @@ export class LoomMediaService {
       mode: LoomMediaAudioMode;
       model: string;
       provider: string;
+      prompt?: string | undefined;
       voiceId?: string | undefined;
       length?: number | undefined;
       routeReason?: LoomMediaAudioRouteReason | undefined;
@@ -3464,6 +3521,7 @@ export class LoomMediaService {
         const existingResults = asLoomList(targetNode.audioResults).filter(
           (entry) => entry.id !== taskId,
         );
+        const trimmedPrompt = meta.prompt?.trim() ?? "";
         const newResult: LoomCanvasRecord = {
           id: taskId,
           path: outputPath,
@@ -3472,6 +3530,7 @@ export class LoomMediaService {
           mode: meta.mode,
           model: meta.model,
           provider: meta.provider,
+          ...(trimmedPrompt ? { prompt: trimmedPrompt } : {}),
           ...(meta.voiceId ? { voiceId: meta.voiceId } : {}),
           ...(typeof meta.length === "number" ? { length: meta.length } : {}),
           ...(meta.routeReason ? { routeReason: meta.routeReason } : {}),

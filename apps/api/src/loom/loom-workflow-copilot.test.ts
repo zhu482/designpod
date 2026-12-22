@@ -1,12 +1,12 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Hono } from "hono";
-import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX,
   WORKFLOW_COPILOT_SPAWN_KEY,
 } from "@designpod/contracts";
+import { Hono } from "hono";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { mountLoomRoutes } from "./loom-routes.js";
 
 const mockCreateBot = vi.fn();
@@ -35,7 +35,10 @@ describe("POST /api/loom/workflows/copilot", () => {
     }
   });
 
-  function setupApp(prismaOverrides: { findFirst: ReturnType<typeof vi.fn> }) {
+  function setupApp(prismaOverrides: {
+    findFirst: ReturnType<typeof vi.fn>;
+    update?: ReturnType<typeof vi.fn>;
+  }) {
     const dir = mkdtempSync(join(tmpdir(), "odb-wf-copilot-"));
     tempDirs.push(dir);
     const app = new Hono();
@@ -51,6 +54,7 @@ describe("POST /api/loom/workflows/copilot", () => {
       prisma: {
         bot: {
           findFirst: prismaOverrides.findFirst,
+          update: prismaOverrides.update ?? vi.fn().mockResolvedValue({}),
         },
       } as never,
     });
@@ -60,12 +64,12 @@ describe("POST /api/loom/workflows/copilot", () => {
   it("creates a hidden workflow copilot inheriting the active bot model on first open", async () => {
     const findFirst = vi
       .fn()
-      .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({
         modelProvider: "openai",
         modelId: "gpt-5.4",
         thinkingLevel: "medium",
-      });
+      })
+      .mockResolvedValueOnce(null);
     const createdBot = {
       id: "bot-wf-1",
       spaceId: "space-1",
@@ -104,7 +108,21 @@ describe("POST /api/loom/workflows/copilot", () => {
   });
 
   it("reuses the existing hidden workflow copilot without creating a duplicate", async () => {
-    const findFirst = vi.fn().mockResolvedValueOnce({ id: "bot-wf-existing" });
+    const findFirst = vi
+      .fn()
+      .mockResolvedValueOnce({
+        modelProvider: "openai",
+        modelId: "gpt-5.4",
+        thinkingLevel: "medium",
+      })
+      .mockResolvedValueOnce({
+        id: "bot-wf-existing",
+        modelProvider: "openai",
+        modelId: "gpt-5.4",
+        thinkingLevel: "medium",
+        instructions: "old",
+      });
+    const update = vi.fn().mockResolvedValue({});
     const existingView = {
       id: "bot-wf-existing",
       spaceId: "space-1",
@@ -113,7 +131,7 @@ describe("POST /api/loom/workflows/copilot", () => {
     };
     mockGetBotView.mockResolvedValueOnce(existingView);
 
-    const app = setupApp({ findFirst });
+    const app = setupApp({ findFirst, update });
     const res = await app.request("/api/loom/workflows/copilot", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -125,6 +143,7 @@ describe("POST /api/loom/workflows/copilot", () => {
     expect(body.ok).toBe(true);
     expect(body.bot.id).toBe("bot-wf-existing");
     expect(mockCreateBot).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledTimes(1);
     expect(mockGetBotView).toHaveBeenCalledWith(
       expect.objectContaining({ spaceId: "space-1" }),
       "bot-wf-existing",

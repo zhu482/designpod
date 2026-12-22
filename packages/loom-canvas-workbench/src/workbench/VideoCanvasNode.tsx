@@ -20,6 +20,7 @@ import { useCanvasUiHost } from "../platform/ui-host";
 import { Icon } from "../ui/Icon";
 import type { BasicCanvasNodeData } from "./BasicCanvasNode";
 import { CanvasOutputNode } from "./CanvasOutputNode";
+import { resolveWorkflowStepFailure } from "./CanvasWorkflowStepBadge";
 import { useCanvasRenderDetail } from "./CanvasRenderPolicy";
 import { useRegisterCascadeRunner } from "./canvas-cascade-refresh";
 import {
@@ -95,7 +96,8 @@ function EnabledVideoCanvasNode({
   const item = data.node;
   const frameSize = getVideoFrameSize(item.videoAspect);
   const task = item.videoTask;
-  const busy = task?.status === "running";
+  const wfStep = resolveWorkflowStepFailure(data.workflowStepBadge);
+  const busy = task?.status === "running" || wfStep.running;
   const [submissionInFlight, setSubmitting] = React.useState(false);
   const [cancelling, setCancelling] = React.useState(false);
   const [acceptedTaskId, setAcceptedTaskId] = React.useState<string | null>(null);
@@ -813,14 +815,17 @@ function EnabledVideoCanvasNode({
   }, [activeResult]);
 
   const videoCanRun =
-    !busy &&
-    !submitting &&
-    !disabled &&
-    hasPromptSource &&
-    supportsCurrentMode &&
-    selectedProviderReady;
-  const videoError = !busy && !submitting ? providerError || taskError || note : "";
-  const videoFailed = Boolean(!busy && !submitting && (task?.status === "failed" || videoError));
+    (!busy &&
+      !submitting &&
+      !disabled &&
+      hasPromptSource &&
+      supportsCurrentMode &&
+      selectedProviderReady) ||
+    Boolean(wfStep.onRetry);
+  const videoError = !busy && !submitting ? providerError || taskError || wfStep.error || note : "";
+  const videoFailed = Boolean(
+    !busy && !submitting && (task?.status === "failed" || wfStep.failed || videoError),
+  );
   useRegisterCascadeRunner(item.id, {
     title: () => item.title || vn().labels.video,
     trigger: () => generate(true),
@@ -886,7 +891,13 @@ function EnabledVideoCanvasNode({
         onOpenPreview={() => setPreviewOpen(true)}
         onDuplicate={() => data.onDuplicate(item.id)}
         onRemove={() => data.onRemove(item.id)}
-        onRetry={() => void generate()}
+        onRetry={() => {
+          if (wfStep.onRetry) {
+            wfStep.onRetry();
+            return;
+          }
+          void generate();
+        }}
         onPlaybackChange={setPlaybackRequested}
         onVideoClick={handleVideoClick}
         onVideoPointerDown={handleVideoPointerDown}

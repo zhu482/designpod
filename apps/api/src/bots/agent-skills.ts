@@ -1,8 +1,8 @@
-import { syncLoomSkillRenameOrDelete } from "@designpod/studio-engine/lifecycle-cleanup";
 import {
   BUILTIN_AGENT_SKILLS,
   MAX_SKILL_FILES,
   MAX_SKILL_FILES_BYTES,
+  prepareMarketplaceInstall,
   renameSkillInRoutines,
   signalRenamedRoutines,
 } from "@designpod/adapters";
@@ -35,6 +35,7 @@ import {
   TransactionConflictError,
   withTransactionRetry,
 } from "@designpod/db";
+import { syncLoomSkillRenameOrDelete } from "@designpod/studio-engine/lifecycle-cleanup";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { userAddedAvailability } from "../spaces/name-claims.js";
@@ -318,9 +319,14 @@ export function createAgentSkillsService(
         description?: string;
         body?: string;
         organization?: boolean;
+        marketplaceSlug?: string;
       },
     ): Promise<AgentSkill> {
-      const resolved = resolveSkillContent(input);
+      const install = input.marketplaceSlug
+        ? await prepareMarketplaceInstall(prisma, actor, input.marketplaceSlug, dataDir)
+        : undefined;
+      if (install?.legacy) return mapAgentSkill(install.legacy);
+      const resolved = resolveSkillContent(install ? { content: install.document } : input);
       if (builtinCatalog().some((s) => s.name.toLowerCase() === resolved.name.toLowerCase())) {
         throw new ORPCError("CONFLICT", { message: "A skill with that name already exists." });
       }
@@ -345,6 +351,7 @@ export function createAgentSkillsService(
               name: resolved.name,
               description: resolved.description,
               content: resolved.content,
+              ...(install?.files ? { files: install.files } : {}),
               source: "user",
               allSpaces: !organizationId,
             },

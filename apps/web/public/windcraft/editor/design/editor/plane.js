@@ -279,6 +279,7 @@ export function layout() {
 export function placePills() {
     if (isSinglePage() && $("topDock")) return;
     const left = $("pillL"), right = $("pillR");
+    if (!left || !right) return;
     right.style.top = "";
     left.style.maxWidth = "none";
     left.classList.remove("tight");

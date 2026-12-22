@@ -49,6 +49,8 @@ import {
 } from "../../../components/messages/ToolActivityDisclosure";
 import { ToolQuestionCard } from "../../../components/messages/ToolQuestionCard";
 import { WorkflowApprovalMessageCard } from "../../../components/messages/WorkflowApprovalMessageCard";
+import { WorkflowResultMessageCard } from "../../../components/messages/WorkflowResultMessageCard";
+import { WorkflowSummaryMessageCard } from "../../../components/messages/WorkflowSummaryMessageCard";
 import { PageBlockCard } from "../../../components/pages/PageBlockCard";
 import { SkillDraftCard } from "../../../components/teach/SkillDraftCard";
 import {
@@ -124,6 +126,7 @@ export const MessageView = memo(function MessageView({
   onMarkUnread,
   markedUnread = false,
   onReact,
+  compactWorkflowReceipt = false,
 }: {
   artifactTarget: ArtifactTarget;
   canAnswer: boolean;
@@ -185,6 +188,8 @@ export const MessageView = memo(function MessageView({
   onMarkUnread: (message: ThreadMessage) => void;
   markedUnread?: boolean;
   onReact: (message: ThreadMessage, reaction: MessageReaction) => Promise<void>;
+  /** True inside the Workflows editor dock where the left canvas already displays the full graph. */
+  compactWorkflowReceipt?: boolean;
 }) {
   const { t } = useLingui();
   const isNarration =
@@ -617,6 +622,20 @@ export const MessageView = memo(function MessageView({
             return (
               <div key={i} className="flex justify-start">
                 <WorkflowApprovalMessageCard block={block} />
+              </div>
+            );
+          }
+          if (block.kind === "workflow_summary") {
+            return (
+              <div key={i} className="flex justify-start">
+                <WorkflowSummaryMessageCard block={block} compact={compactWorkflowReceipt} />
+              </div>
+            );
+          }
+          if (block.kind === "workflow_result") {
+            return (
+              <div key={i} className="flex justify-start">
+                <WorkflowResultMessageCard block={block} compact={compactWorkflowReceipt} />
               </div>
             );
           }

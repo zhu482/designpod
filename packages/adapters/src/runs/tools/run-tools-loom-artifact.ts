@@ -12,6 +12,7 @@ import {
 } from "@designpod/studio-engine/artifact-versions";
 import { readConfirmedLoomBotHabitsPrompt } from "@designpod/studio-engine/bot-habits";
 import { resolveUpstreamDesignSystemFromCanvasState } from "@designpod/studio-engine/canvas-context";
+import { isPostGenQaEnabled } from "@designpod/studio-engine/post-gen-qa-gates";
 import { parseReferenceStrategy } from "@designpod/studio-engine/reference-hub";
 import type {
   LoomMediaCapabilities,
@@ -103,6 +104,7 @@ import {
   discardSupersededPrecreatedCard,
   findExistingCardIdByPath,
   getLoomServices,
+  getRunLocale,
   notifyLoomCanvasUpdated,
   resolveLoomWorkspacePathForRun,
   resolveSmartCardTitle,
@@ -413,7 +415,9 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
   }
 
   const format = normalizeLoomArtifactFormat(call.args.format);
+  const locale = getRunLocale(ctx);
   const shouldWait = call.args.wait === true;
+  const placeOnCanvas = call.args.place_on_canvas !== false;
   const pre = await claimPrecreatedCanvasCard(ctx, call.executionId);
   const requestedProjectId =
     typeof call.args.project_id === "string" && call.args.project_id.trim()
@@ -581,6 +585,18 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
 
   // Step 1: Immediately spawn or reuse the pure light-wave generating card (<20ms + SSE delta).
   let activeCardId = requestedCardId;
+  const headlessCardId = `headless-${randomUUID().slice(0, 8)}`;
+  const upsertArtifactCard: typeof upsertNodeOnCanvas = placeOnCanvas
+    ? upsertNodeOnCanvas
+    : async (_store, _key, opts) => ({
+        nodeId: opts.cardId || activeCardId || headlessCardId,
+        projectId,
+        revision: 0,
+        existedBefore: false,
+      });
+  const notifyArtifactCanvas: typeof notifyLoomCanvasUpdated = placeOnCanvas
+    ? notifyLoomCanvasUpdated
+    : async () => undefined;
   const reserveDeckCorridor =
     format === "presentation"
       ? routeL1PresentationEntry({
@@ -591,7 +607,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         }).shouldEmitProcessMilestones
       : undefined;
   try {
-    const spawned = await upsertNodeOnCanvas(canvasStore, scoped.key, {
+    const spawned = await upsertArtifactCard(canvasStore, scoped.key, {
       projectId,
       cardId: activeCardId,
       title: initialTitle,
@@ -609,7 +625,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       phase: (pre && !pre.existedBefore) || activeCardId ? "updated" : "creating",
     });
     activeCardId = spawned.nodeId;
-    await notifyLoomCanvasUpdated(ctx, {
+    await notifyArtifactCanvas(ctx, {
       projectId: spawned.projectId,
       revision: spawned.revision,
       nodeIds: [spawned.nodeId],
@@ -811,7 +827,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
               source: "initial",
               label: "修改前快照",
             });
-            await upsertNodeOnCanvas(canvasStore, scoped.key, {
+            await upsertArtifactCard(canvasStore, scoped.key, {
               projectId,
               cardId: cardIdForJob,
               title: initialTitle,
@@ -911,7 +927,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
 
       // Any Design System actually used to style this card MUST be materialized on the canvas first
       // (reusing an existing card of the same system) and wired with an explicit edge to this card.
-      if (designSystemAsset && format !== "document") {
+      if (placeOnCanvas && designSystemAsset && format !== "document") {
         try {
           const linkedDs = await ensureDesignSystemCardLinkedOnCanvas({
             canvasStore,
@@ -1283,7 +1299,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
 
       // Unified independent PPT 4-stage pipeline + Webpage adaptive process-artifact milestones
       // (shared with Canvas Card generation).
-      const shouldEmitProcessMilestones = !process.env.VITEST;
+      const shouldEmitProcessMilestones = placeOnCanvas && !process.env.VITEST;
       const processSlug = slugifyFilePart(initialTitle, format);
       const emitProcessMilestoneOnChatCanvas = async (
         milestone: ProcessMilestonePayload,
@@ -1792,9 +1808,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             traceId: traceId ?? genRunId,
             signal: linkedSignal,
             touchWatchdog: () => watchdog.touch(),
-            ...(modelSeesImages && referenceTurnImages.length > 0
-              ? { referenceTurnImages }
-              : {}),
+            ...(modelSeesImages && referenceTurnImages.length > 0 ? { referenceTurnImages } : {}),
             locale,
             instruction: prompt,
             builtPrompt,
@@ -1906,7 +1920,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       } catch {
         // Non-blocking: proceed even if version snapshot write fails.
       }
-      if (format === "presentation" || format === "webpage") {
+      if (placeOnCanvas && (format === "presentation" || format === "webpage")) {
         await stampTargetLastGeneratedInputsHash({
           canvasStore,
           agentKey: scoped.key,
@@ -1914,7 +1928,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           targetCardId: cardIdForJob,
         }).catch(() => null);
       }
-      let finished = await upsertNodeOnCanvas(canvasStore, scoped.key, {
+      let finished = await upsertArtifactCard(canvasStore, scoped.key, {
         projectId,
         cardId: cardIdForJob,
         title: finalTitle,
@@ -1927,7 +1941,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         ...(activeVersionId ? { activeVersionId } : {}),
         phase: "updated",
       });
-      await notifyLoomCanvasUpdated(ctx, {
+      await notifyArtifactCanvas(ctx, {
         projectId: finished.projectId,
         revision: finished.revision,
         nodeIds: [finished.nodeId],
@@ -1937,7 +1951,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         ...(finished.delta ? { delta: finished.delta } : {}),
       });
 
-      if (format === "document" && !process.env.VITEST) {
+      if (placeOnCanvas && format === "document" && !process.env.VITEST) {
         scheduleNativeDocLightQaRepair({
           runtime,
           runModel,
@@ -1978,6 +1992,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         ]),
       ];
       if (
+        isPostGenQaEnabled("artifactVisual") &&
         (format === "webpage" || format === "presentation") &&
         extractedBody &&
         !usedSurgicalPatch &&
@@ -2123,7 +2138,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             } catch {
               // Non-blocking snapshot recording.
             }
-            finished = await upsertNodeOnCanvas(canvasStore, scoped.key, {
+            finished = await upsertArtifactCard(canvasStore, scoped.key, {
               projectId,
               cardId: cardIdForJob,
               title: finalTitle,
@@ -2134,7 +2149,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
               ...(activeVersionId ? { activeVersionId } : {}),
               phase: "updated",
             });
-            await notifyLoomCanvasUpdated(ctx, {
+            await notifyArtifactCanvas(ctx, {
               projectId: finished.projectId,
               revision: finished.revision,
               nodeIds: [finished.nodeId],
@@ -2303,7 +2318,9 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         ? 'STOP_AND_DELIVER: Built-in rendered DOM audit, visual screenshot review, and auto-polish already completed on this card. Deliver the canvas link directly to the user — do NOT call generate again or run a duplicate loom_webpage(action: "audit").'
         : visualQaCompleted
           ? `SURGICAL_FIX_ONLY: Built-in visual QA completed with ${remainingBlockingErrors} remaining blocking error(s). Apply at most ONE targeted loom_webpage(action: "patch") fix if needed — do NOT call loom_webpage(action: "generate") a second time.`
-          : undefined;
+          : format === "webpage" || format === "presentation"
+            ? 'STOP_AND_DELIVER: Card generated and saved to canvas. Deliver the canvas link directly to the user — do NOT call generate again or run loom_webpage(action: "audit") unless the user explicitly asks for an audit.'
+            : undefined;
 
       return {
         ok: true,
@@ -2362,7 +2379,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         // Keep the existing canvas card intact in `done` state (original file untouched).
         await bestEffort(
           "loom-artifact-restore-done",
-          upsertNodeOnCanvas(canvasStore, scoped.key, {
+          upsertArtifactCard(canvasStore, scoped.key, {
             projectId,
             cardId: cardIdForJob,
             title: initialTitle,
@@ -2371,7 +2388,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             status: "done",
             phase: "updated",
           }).then((restoredCard) =>
-            notifyLoomCanvasUpdated(ctx, {
+            notifyArtifactCanvas(ctx, {
               projectId: restoredCard.projectId,
               revision: restoredCard.revision,
               nodeIds: [restoredCard.nodeId],
@@ -2394,7 +2411,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       });
       await bestEffort(
         "loom-artifact-mark-failed",
-        upsertNodeOnCanvas(canvasStore, scoped.key, {
+        upsertArtifactCard(canvasStore, scoped.key, {
           projectId,
           cardId: cardIdForJob,
           title: initialTitle,
@@ -2403,7 +2420,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           error: message,
           phase: "failed",
         }).then((failedCard) =>
-          notifyLoomCanvasUpdated(ctx, {
+          notifyArtifactCanvas(ctx, {
             projectId: failedCard.projectId,
             revision: failedCard.revision,
             nodeIds: [failedCard.nodeId],

@@ -43,6 +43,7 @@ export * from "./personal-asset-analysis.js";
 export * from "./personal-asset-recall.js";
 export * from "./personal-assets-store.js";
 export * from "./project-meta.js";
+export * from "./quality/post-gen-qa-gates.js";
 export * from "./video/code-video-renderer.js";
 export * from "./video/storyline-store.js";
 export * from "./web-design/index.js";

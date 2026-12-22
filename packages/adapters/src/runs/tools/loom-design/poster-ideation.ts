@@ -1,7 +1,15 @@
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import type { ReferenceOrigin, ReferenceStrategy } from "@designpod/studio-engine/reference-hub";
 import { extractJsonObject, runPosterLlm } from "./poster-llm.js";
-import type { VisualAestheticCategory, VisualAestheticDomain } from "./poster-references.js";
+import type {
+  VisualAestheticCategory,
+  VisualAestheticDomain,
+  VisualDensity,
+  VisualHue,
+  VisualMedium,
+  VisualSkeleton,
+} from "./poster-references.js";
+import { normalizeVisualCategory } from "./poster-references.js";
 
 /**
  * Clean 2-Beat Creative Visual Director:
@@ -26,9 +34,19 @@ export interface CreativeSparkResult {
   readonly domain: VisualAestheticDomain;
   /** Optional fine-grained category slug tried before relaxing to domain (e.g. `character_ip`). */
   readonly category?: VisualAestheticCategory | undefined;
+  /** Preferred visual information density ("minimal" | "moderate" | "rich"). */
+  readonly density?: VisualDensity | undefined;
+  /** Optional explicit visual medium when the brief clearly favors or requests one. */
+  readonly medium?: VisualMedium | undefined;
   /** Preferred tone polarity ("light" | "dark") or undefined for open. */
   readonly tone?: "light" | "dark" | undefined;
-  /** Concrete subject nouns to exclude from reference search (anti-copy). */
+  /** Optional dominant color family when clearly implied by the brief. */
+  readonly hue?: VisualHue | undefined;
+  /** Optional preferred composition skeleton. */
+  readonly skeleton?: VisualSkeleton | undefined;
+  /** Optional pure opposing-trait query subtracted in vector space to avoid mismatched vibes. */
+  readonly negQuery?: string | undefined;
+  /** Concrete replaceable single-object nouns to exclude from reference search (anti-copy). */
   readonly excludeWords: readonly string[];
   /** Whether this visual naturally carries on-image typography (posters/covers=true; pure still-life/IP/icon=false). */
   readonly wantsText: boolean;
@@ -72,19 +90,35 @@ const VALID_DOMAINS: ReadonlySet<VisualAestheticDomain> = new Set([
   "illus_graphic",
 ]);
 
-const VALID_CATEGORIES: ReadonlySet<VisualAestheticCategory> = new Set([
-  "cultural_poster",
-  "commercial_poster",
-  "media_cover",
-  "typography_art",
-  "product_still",
-  "packaging",
-  "scene_space",
-  "portrait_fashion",
-  "character_ip",
-  "art_illustration",
-  "logo_vi",
-  "element_texture",
+const VALID_DENSITIES: ReadonlySet<VisualDensity> = new Set(["minimal", "moderate", "rich"]);
+
+const VALID_MEDIUMS: ReadonlySet<VisualMedium> = new Set([
+  "摄影",
+  "3D渲染",
+  "平面排版",
+  "插画绘画",
+  "综合媒介",
+  "超现实数字",
+]);
+
+const VALID_HUES: ReadonlySet<VisualHue> = new Set([
+  "neutral",
+  "red",
+  "orange",
+  "yellow",
+  "green",
+  "blue",
+  "purple",
+]);
+
+const VALID_SKELETONS: ReadonlySet<VisualSkeleton> = new Set([
+  "symmetrical",
+  "centered",
+  "asymmetrical",
+  "grid",
+  "framed",
+  "fullbleed",
+  "collage",
 ]);
 
 const VALID_ASPECTS: ReadonlySet<string> = new Set([
@@ -126,13 +160,19 @@ const CREATIVE_SPARK_SYSTEM = [
   "",
   "A. **定主角与立意方向（不要在看参考图前把机位/背景色写死）**：",
   "   - `subjects`（1–4 个具体实体）：画面里必须真实、清晰、一眼可辨的核心主角（例如用户要游戏主机就写具体手柄/主机，要饮品就写茶杯与鲜果，要手办就写具体穿戴角色），绝不丢掉或偷换成抽象图形。",
-  "   - `creativeIdea`（20–50 字）：围绕这些真实主角定一个有巧思的**创意立意与情绪破题方向**（如夏日爽烈反差、微缩仪式感、冷峻收藏质感、幽默视觉双关），**先不要锁死具体机位角度、具体底色或排版位置**——具体构图骨架与光影打法将在第 3 步顺着选中的高分参考图来落地。",
+  "   - `creativeIdea`（20–50 字）：围绕这些真实主角定一个有巧思的**创意立意与情绪破题方向**（如夏日爽烈反差、狂欢立体层次、微缩仪式感、冷峻收藏质感、幽默视觉双关），**先不要锁死具体机位角度或排版位置**——具体构图骨架与光影打法将在第 3 步顺着选中的高分参考图来落地。",
   "",
-  "B. **去云端图库搜什么（仅用于 2B 纯美学搜图）**：",
-  "   - `aestheticQuery`（40–65 字中文）：把你想要的构图气质、视觉张力、留白节奏、明暗基调、色彩能量、光影氛围与媒介质感写成去物体化的纯美学词，**只在这一栏去掉具体商品/物体名**，用来精准召回跨品类高分参考。",
+  "B. **输出通用视觉坐标（用于云端美学检索，严禁套用“极简留白”默认口癖！）**：",
+  '   - **铁律**：先判断需求真实的视觉能量象限——**商业大促/电商狂欢/节庆热闹/波普潮牌/游戏活动**应主动给 `density: "rich"` 或 `"moderate"`、高饱和强冲击描述与对应主色系，**严禁默认写成「极简主义 / 大面积留白 / 瑞士构成」**；反之只有用户明确要极简/静奢/艺术展/禅意（或复合需求如“极简高级感大促”）时才给 `density: "minimal"`。',
+  "   - `aestheticQuery`（40–65 字中文）：把你想要的构图气质、视觉张力、信息密度、明暗基调、色彩能量、光影氛围与媒介质感写成去具体商品名的美学词，但**保留场景与氛围词**（如商业促销张力、国潮节庆、潮流波普、东方意境）。",
   "   - `domain`（4 选 1）：`editorial_poster`（海报/KV/封面/战报/字效）| `object_space`（产品静物/包装/空间建筑）| `portrait_char`（时尚人像/潮玩盲盒/IP角色）| `illus_graphic`（插画/版画/3D图标/Logo/纹理）。",
-  "   - `category`（可选，12 选 1 或 `any`）：题材非常明确时精准锁定细类，避免被同类其他题材淹没——例如潮玩/手办/盲盒/IP角色锁 `character_ip`，时尚真人锁 `portrait_fashion`，产品静物锁 `product_still`，包装礼盒锁 `packaging`，商业促销海报锁 `commercial_poster`，文化展览/市集锁 `cultural_poster`，杂志/专辑封面锁 `media_cover`，字效锁 `typography_art`，建筑空间锁 `scene_space`，插画锁 `art_illustration`，Logo锁 `logo_vi`，纹理锁 `element_texture`；不确定则填 `any`。",
-  "   - `excludeWords`（1–4 个）：用户当前的具体物体名词，用于反抄图排除。",
+  "   - `category`（可选，12 选 1 或 `any`）：题材明确时精准锁定细类——商业促销/电商活动/新品海报锁 `commercial_poster`，文化展览/音乐节锁 `cultural_poster`，杂志/专辑封面锁 `media_cover`，字效锁 `typography_art`，产品静物锁 `product_still`，包装礼盒锁 `packaging`，建筑空间锁 `scene_space`，时尚真人锁 `portrait_fashion`，潮玩/手办/盲盒/IP角色锁 `character_ip`，插画锁 `illustration_art`，Logo锁 `brand_vi_logo`，图标纹理锁 `elements_bg`；不确定填 `any`。",
+  "   - `density`（3 选 1 或 `any`）：`rich`（丰富满幅、热闹高密度、强视觉冲击）| `moderate`（适中均衡、有层次也有呼吸）| `minimal`（极简高留白、克制冷淡）。",
+  "   - `medium`（可选，6 选 1 或 `any`）：仅在需求明确指向或强烈适合某媒介时填 `摄影` / `3D渲染` / `平面排版` / `插画绘画` / `综合媒介` / `超现实数字`；开放海报题材优先填 `any` 让多媒介竞选。",
+  "   - `hue`（可选）：`neutral` | `red` | `orange` | `yellow` | `green` | `blue` | `purple` | `any`。",
+  "   - `skeleton`（可选）：`symmetrical` | `centered` | `asymmetrical` | `grid` | `framed` | `fullbleed` | `collage` | `any`。",
+  "   - `negQuery`（可选，0–24 字纯反义特征词）：**仅当目标氛围容易被相反画风带偏且用户未要求该画风时填**（例如热闹大促可填 `大面积留白 冷淡黑白 细线构成`；极简艺术展可填 `高饱和杂乱 喧闹满版`）；**严禁写入「海报 / 排版 / 摄影 / 设计」等品类词，复合需求（如“极简高级大促”）留空！**",
+  "   - `excludeWords`（0–4 个）：**仅列可替换的单一具体商品/物体名词**（如 `月饼`、`耳机`、`口红`），用于反抄图；**严禁写入节日名（中秋/圣诞/春节）、颜色词或场景氛围词！**",
   "   - `wantsText`：海报/封面/战报/活动宣传设为 `true`；纯产品静物/人像大片/手办角色/3D图标/无字底图设为 `false`。",
   "",
   "只输出严格 JSON，不要 markdown 代码块或额外解释。",
@@ -141,11 +181,16 @@ const CREATIVE_SPARK_SYSTEM = [
 const CREATIVE_SPARK_SCHEMA = `{
   "subjects": ["画面必须清晰呈现的真实核心主角，1-4个"],
   "creativeIdea": "一句话（20–50字）：围绕真实主角的创意立意与情绪破题方向（不提前锁死机位与背景色）",
-  "aestheticQuery": "40–65字纯美学搜图词（仅用于搜图：构图气质/留白/明暗/色彩张力/材质/光影/氛围，不含具体物体名）",
+  "aestheticQuery": "40–65字纯美学搜图词（构图气质/密度/明暗/色彩张力/材质/光影/氛围，不含具体商品名，保留场景氛围词）",
   "domain": "editorial_poster | object_space | portrait_char | illus_graphic",
-  "category": "commercial_poster | cultural_poster | media_cover | typography_art | product_still | packaging | scene_space | portrait_fashion | character_ip | art_illustration | logo_vi | element_texture | any",
+  "category": "commercial_poster | cultural_poster | media_cover | typography_art | product_still | packaging | scene_space | portrait_fashion | character_ip | illustration_art | brand_vi_logo | elements_bg | any",
+  "density": "minimal | moderate | rich | any",
+  "medium": "摄影 | 3D渲染 | 平面排版 | 插画绘画 | 综合媒介 | 超现实数字 | any",
   "tone": "light | dark | any",
-  "excludeWords": ["当前需求的具体物体名词，1-4个"],
+  "hue": "neutral | red | orange | yellow | green | blue | purple | any",
+  "skeleton": "symmetrical | centered | asymmetrical | grid | framed | fullbleed | collage | any",
+  "negQuery": "可选反义排斥词（≤24字纯反义特征，不含品类词；不需要则留空）",
+  "excludeWords": ["仅可替换的具体单一商品物体名词，0-4个，严禁写节日名或场景词"],
   "wantsText": true,
   "aspectHint": "3:4 | 9:16 | 16:9 | 1:1 | 4:3 | 21:9"
 }`;
@@ -158,13 +203,23 @@ export function parseCreativeSpark(raw: string): CreativeSparkResult | null {
   if (!creativeIdea && !aestheticQuery) return null;
   const domRaw = str(obj.domain, 32) as VisualAestheticDomain;
   const domain: VisualAestheticDomain = VALID_DOMAINS.has(domRaw) ? domRaw : "editorial_poster";
-  const catRaw = str(obj.category, 32) as VisualAestheticCategory;
-  const category: VisualAestheticCategory | undefined = VALID_CATEGORIES.has(catRaw)
-    ? catRaw
+  const category = normalizeVisualCategory(str(obj.category, 32));
+  const densityRaw = str(obj.density, 16).toLowerCase() as VisualDensity;
+  const density: VisualDensity | undefined = VALID_DENSITIES.has(densityRaw)
+    ? densityRaw
     : undefined;
+  const mediumRaw = str(obj.medium, 16) as VisualMedium;
+  const medium: VisualMedium | undefined = VALID_MEDIUMS.has(mediumRaw) ? mediumRaw : undefined;
   const toneRaw = str(obj.tone, 12).toLowerCase();
   const tone: "light" | "dark" | undefined =
     toneRaw === "light" || toneRaw === "dark" ? toneRaw : undefined;
+  const hueRaw = str(obj.hue, 16).toLowerCase() as VisualHue;
+  const hue: VisualHue | undefined = VALID_HUES.has(hueRaw) ? hueRaw : undefined;
+  const skeletonRaw = str(obj.skeleton, 20).toLowerCase() as VisualSkeleton;
+  const skeleton: VisualSkeleton | undefined = VALID_SKELETONS.has(skeletonRaw)
+    ? skeletonRaw
+    : undefined;
+  const negQuery = str(obj.negQuery, 60) || undefined;
   const aspectRaw = str(obj.aspectHint, 10);
   return {
     subjects: strList(obj.subjects, 4, 48),
@@ -172,7 +227,12 @@ export function parseCreativeSpark(raw: string): CreativeSparkResult | null {
     aestheticQuery: aestheticQuery || creativeIdea,
     domain,
     ...(category ? { category } : {}),
+    ...(density ? { density } : {}),
+    ...(medium ? { medium } : {}),
     ...(tone ? { tone } : {}),
+    ...(hue ? { hue } : {}),
+    ...(skeleton ? { skeleton } : {}),
+    ...(negQuery ? { negQuery } : {}),
     excludeWords: strList(obj.excludeWords, 6, 20),
     wantsText: typeof obj.wantsText === "boolean" ? obj.wantsText : domain === "editorial_poster",
     ...(VALID_ASPECTS.has(aspectRaw) ? { aspectHint: aspectRaw } : {}),
@@ -233,10 +293,10 @@ const SELECTION_SYSTEM = [
   "你是视觉执行导演。你会收到：用户需求、核心主角、创意情绪方向，以及一张带编号（1～N）的候选参考拼图。",
   "你的核心纪律是**「看图借骨、顺势落地、绝不挂羊头卖狗肉」**：",
   "",
-  "1. **优先借高分母本破平庸（跨品类借骨，非全毁不弃选）**：",
-  "   - 检索高分参考的核心目的是**借跨品类的构图骨架、光影能量、色彩张力或大胆字图关系，把画面拉出平庸常规模板**。不需要候选图题材与本次需求相同（例如护肤/鸡尾酒/艺术海报的构图与大字关系完全可以拿来拍茶饮海报）。",
-  '   - 横向扫完编号 1～N，果断挑出**构图骨架、光影打法或版式张力最炸、最能抬升本次主角质感**的那 **1 张**（`selectedRefIndex: 1..N`，`track: "adapt_reference"`）。',
-  '   - 只有当全部候选媒介/画幅彻底冲突或质量崩坏、完全无法借骨时，才选 `selectedRefIndex: 0`（`track: "original_concept"`）。',
+  "1. **跨品类借骨 + 调性门禁（宁缺毋滥，绝不拿错调性母本带偏成图）**：",
+  "   - 检索高分参考的核心目的是**借跨品类的构图骨架、光影能量、色彩张力或大胆字图关系，把画面拉出平庸常规模板**。不需要候选图题材与本次需求相同（例如护肤/鸡尾酒/潮牌海报的构图与大字关系完全可以拿来拍茶饮或活动海报）。",
+  '   - 横向扫完编号 1～N，先核对候选的**视觉能量、信息密度与情绪氛围是否与用户需求同频**，再果断挑出最能抬升本次主角质感的那 **1 张**（`selectedRefIndex: 1..N`，`track: "adapt_reference"`）。',
+  '   - **调性拒收闸门**：如果全部候选的氛围、密度或媒介与本次需求明显背道而驰（例如用户要热烈饱满的商业大促，但 6 张全是冷淡极简黑白几何构成；或画幅/媒介彻底冲突），**宁可弃选**——直接设 `selectedRefIndex: 0`（`track: "original_concept"`），绝不硬挑错图去绑死构图。',
   "",
   "2. **一旦选中某张图，必须顺着这张图的真实骨架长出新画面（严禁左右互搏）**：",
   "   - `adaptedIdea`（25–55 字）：一句话说明如何把我们的真实主角装进**这张选中图的构图骨架、光影能量或字图穿插关系**里。",
@@ -282,6 +342,7 @@ export interface SelectionPromptInput {
         readonly origin?: ReferenceOrigin | undefined;
         readonly tone?: string | undefined;
         readonly style?: string | undefined;
+        readonly density?: string | undefined;
         readonly paletteSummary?: string | undefined;
       }>
     | undefined;
@@ -365,8 +426,17 @@ export function buildSelectionUserPrompt(input: SelectionPromptInput): string {
           ? "【个人资产库优先】"
           : "个人资产库"
         : "公共灵感库";
+    const densityLabel =
+      m.density === "rich"
+        ? "满幅丰富"
+        : m.density === "moderate"
+          ? "适中均衡"
+          : m.density === "minimal"
+            ? "极简留白"
+            : "";
     const attrs = [
       m.style,
+      densityLabel,
       m.tone === "dark" ? "深底" : m.tone === "light" ? "浅底" : "",
       m.paletteSummary,
     ]
@@ -400,7 +470,7 @@ export function buildSelectionUserPrompt(input: SelectionPromptInput): string {
       : "",
     trackNote,
     count > 0 && input.contactSheet
-      ? `已附带 1 张编号 1～${count} 的候选参考拼图：\n${metaLines.join("\n")}\n请善用跨品类借骨：从编号 1..${count} 里果断挑出构图、光影、色彩能量或字图关系最炸的 1 张，并**严格顺着这张选中图的构图机位、光影打法、色彩张力和字图关系**落地新画面（绝不选了图又推翻它的构图或底色）；仅在全部候选彻底不可用时才选 0。${libOnlyNote ? `\n${libOnlyNote}` : ""}`
+      ? `已附带 1 张编号 1～${count} 的候选参考拼图：\n${metaLines.join("\n")}\n请善用跨品类借骨：先核对候选的视觉密度与氛围是否契合需求，再从编号 1..${count} 里挑出构图、光影、色彩能量或字图关系最契合的 1 张，并**严格顺着这张选中图的构图机位、光影打法、色彩张力和字图关系**落地新画面；如果全部候选的氛围密度与本次需求明显背道而驰，宁可设 selectedRefIndex=0 走原创，绝不硬选错图。${libOnlyNote ? `\n${libOnlyNote}` : ""}`
       : "本次无候选参考图，请走 original_concept（selectedRefIndex=0），直接基于创意方向写出完整高质感画面。",
     `严格按此 JSON 输出：\n${SELECTION_SCHEMA}`,
   ]

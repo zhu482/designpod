@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
 import type { WebAssetTaxonomy } from "@designpod/canvas-contracts/asset-taxonomy";
 import type { WebInspirationItem } from "@designpod/canvas-contracts/inspiration";
+import { describe, expect, it, vi } from "vitest";
 import {
   APP_DESIGN_SYSTEM_TOKEN_BRIDGE_CSS,
   auditAppUiStaticSignals,
@@ -183,7 +183,8 @@ describe("Unified L1–L5 App UI Convergence", () => {
 
     // Complex enterprise admin workbench gets ALL needed components (uncapped > 6!)
     const adminComponents = selectNeededAppComponents({
-      prompt: "企业级订单表格管理后台，带筛选搜索、多选批量栏、状态标签、右侧详情抽屉、删除确认弹窗与偏好表单设置",
+      prompt:
+        "企业级订单表格管理后台，带筛选搜索、多选批量栏、状态标签、右侧详情抽屉、删除确认弹窗与偏好表单设置",
       viewport: "desktop",
       viewType: "table-list",
     });
@@ -343,5 +344,16 @@ describe("Unified L1–L5 App UI Convergence", () => {
     });
     expect(fallbackHit?.source).toBe("local");
     expect(fallbackHit?.id).toBe("verified:finance_8pt");
+  });
+
+  it("routes iPhone and mobile App page phrasing to mobile app-ui instead of website", () => {
+    const route = resolveWebpageEntryRoute({
+      prompt: "设计一个 iPhone 移动端每日健身运动打卡与步数统计 App 页面",
+    });
+    expect(route.channel).toBe("app-ui");
+    expect(route.isAppUi).toBe(true);
+    expect(route.appViewport).toBe("mobile");
+    expect(route.shouldAutoMatchAppRef).toBe(true);
+    expect(route.shouldAutoMatchWebsiteSpec).toBe(false);
   });
 });

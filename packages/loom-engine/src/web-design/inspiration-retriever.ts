@@ -34,8 +34,8 @@ import {
 import type { BuiltInDesignSystemPreset } from "../design-system/presets.js";
 import { BUILT_IN_DESIGN_SYSTEM_PRESETS } from "../design-system/presets.js";
 import { CloudAestheticSearchClient } from "../inspiration/cloud-search-client.js";
-import { searchUnifiedReferences } from "../inspiration/unified-reference-search.js";
 import { assertOutboundHttpUrl } from "../inspiration/public-fetch.js";
+import { searchUnifiedReferences } from "../inspiration/unified-reference-search.js";
 import {
   buildWebDiversityStyleKey,
   buildWebReferenceCraftBrief,
@@ -90,6 +90,7 @@ export interface MatchedV4DesignSystem {
   readonly coverImageUrl?: string;
   readonly liveUrl?: string;
   readonly score: number;
+  readonly rawScore?: number;
   readonly isCustom?: boolean;
   readonly origin?: ReferenceOrigin;
   readonly depth?: "full" | "visual";
@@ -381,6 +382,35 @@ const DOMAIN_RULES: readonly DomainMatchRule[] = [
       "preset-swiss-grid-vermilion",
       "preset-swiss-editorial-hairline",
       "preset-b2b-finance-ledger",
+    ],
+  },
+  {
+    id: "b2b-admin-crm",
+    pattern:
+      /crm|erp|工单|权限|管理后台|企业内部|后台系统|控制台|仪表盘|admin|console|dashboard|workbench|backoffice/i,
+    fullSiteCategories: ["SaaS 工具", "AI 与科技"],
+    preferredStyles: ["极简克制", "科技未来"],
+    includeTerms: [
+      "saas",
+      "workspace",
+      "workbench",
+      "dashboard",
+      "admin",
+      "console",
+      "enterprise",
+      "table",
+      "crm",
+      "linear",
+      "retool",
+      "analytics",
+      "工具",
+    ],
+    excludePattern:
+      /\b(dam|weather|rainfall|fashion|wedding|museum|ceramic|restaurant|cafe|coffee|bakery)\b|水坝|蓄水|降雨|咖啡馆|烘焙/i,
+    presetIds: [
+      "preset-b2b-linear-workspace",
+      "preset-b2b-precision-light",
+      "preset-b2b-ops-dark-console",
     ],
   },
   {
@@ -864,11 +894,40 @@ interface V4ScoreContext {
   readonly promptLatin: readonly string[];
   readonly wantsDark: boolean;
   readonly wantsLight: boolean;
+  readonly wantsHighEnergyPromo: boolean;
+  readonly wantsMinimal: boolean;
+}
+
+const HIGH_ENERGY_PROMO_RE =
+  /(?:大促|促销|双11|双十一|618|年货节|狂欢|满减|秒杀|活动页|爆款|热卖|promo|campaign|mega\s*sale|flash\s*sale|festival\s*sale)/i;
+const EXPLICIT_MINIMAL_RE =
+  /(?:极简|克制|留白|冷淡|禅意|编辑风|瑞士网格|minimal|minimalist|whitespace|editorial)/i;
+const SPEC_MINIMAL_AUSTERE_RE =
+  /(?:minimal|minimalist|minimalism|editorial|swiss|monochrome|quiet|austere|zen|极简|留白|克制|杂志|编辑)/i;
+const SPEC_PROMO_VIBRANT_RE =
+  /(?:promo|campaign|vibrant|bold|colorful|playful|ecommerce|e-commerce|retail|festive|neon|3d|大促|促销|电商|高饱和|撞色|活力|热闹)/i;
+
+function inferWebIndustryFromPrompt(prompt: string): string | undefined {
+  if (
+    /(?:电商|大促|双11|双十一|618|商城|购物|零售|卖货|ecommerce|e-commerce|shop|store)/i.test(
+      prompt,
+    )
+  ) {
+    return "电商";
+  }
+  if (/(?:\bai\b|人工智能|大模型|智能体|copilot|llm|agent)/i.test(prompt)) return "AI";
+  if (/(?:金融|支付|银行|理财|fintech|finance|crypto|wallet)/i.test(prompt)) return "金融";
+  if (/(?:saas|企业软件|云服务|b2b|开发者|devtools)/i.test(prompt)) return "SaaS";
+  if (/(?:作品集|工作室|设计机构|画廊|portfolio|agency|studio)/i.test(prompt)) return "创意设计";
+  if (/(?:效率|协作|办公|工作台|productivity|workspace)/i.test(prompt)) return "效率工具";
+  return undefined;
 }
 
 function createV4ScoreContext(prompt: string, track: WebpageTrack): V4ScoreContext {
   const expanded = tokenizeAndExpandDesignQuery(prompt);
   const matchedRules = DOMAIN_RULES.filter((r) => r.pattern.test(prompt));
+  const wantsMinimal = EXPLICIT_MINIMAL_RE.test(prompt);
+  const wantsHighEnergyPromo = HIGH_ENERGY_PROMO_RE.test(prompt) && !wantsMinimal;
   return {
     queryLower: prompt.toLowerCase(),
     prompt,
@@ -879,6 +938,8 @@ function createV4ScoreContext(prompt: string, track: WebpageTrack): V4ScoreConte
     promptLatin: tokenizeLatinKeywords(prompt),
     wantsDark: expanded.wantsDark,
     wantsLight: expanded.wantsLight,
+    wantsHighEnergyPromo,
+    wantsMinimal,
   };
 }
 
@@ -886,7 +947,13 @@ function scoreV4Summary(
   s: DesignSystemAssetSummary,
   ctx: V4ScoreContext,
   allowExclude: boolean,
-): { excluded: boolean; score: number; domainHits: number } {
+): {
+  excluded: boolean;
+  score: number;
+  rawScore: number;
+  domainHits: number;
+  isBSideMatch: boolean;
+} {
   const projectedTax = s.taxonomy ?? projectDesignSystemToWebTaxonomy(s);
   const projectedTerms = taxonomyToSearchTerms(projectedTax);
   const facetText = [
@@ -912,7 +979,7 @@ function scoreV4Summary(
     .toLowerCase();
 
   if (allowExclude && ctx.matchedRules.some((r) => r.excludePattern?.test(searchable))) {
-    return { excluded: true, score: 0, domainHits: 0 };
+    return { excluded: true, score: 0, rawScore: 0, domainHits: 0, isBSideMatch: false };
   }
 
   let score = 0;
@@ -952,16 +1019,22 @@ function scoreV4Summary(
     }
   }
 
+  let isBSideMatch = false;
   if (ctx.track === "b-side-admin" || ctx.track === "b-side-dashboard") {
-    if (
-      /(saas|b2b|dashboard|console|analytics|telemetry|admin|数据|看板|监控|后台)/i.test(searchable)
+    const isOffTopicForBSide =
+      /(luxury|editorial|ceramic|fashion|restaurant|magazine|gallery|museum|dam|weather|rainfall|水坝|蓄水|降雨|杂志|建筑|时尚|餐饮)/i.test(
+        searchable,
+      );
+    if (isOffTopicForBSide) {
+      score -= 10;
+    } else if (
+      /(saas|b2b|dashboard|console|analytics|telemetry|admin|crm|workspace|workbench|erp|数据|看板|监控|后台|工作台)/i.test(
+        searchable,
+      )
     ) {
       score += 6;
       domainHits += 1;
-    } else if (
-      /(luxury|editorial|ceramic|fashion|restaurant|杂志|建筑|时尚|餐饮)/i.test(searchable)
-    ) {
-      score -= 6;
+      isBSideMatch = true;
     }
   } else if (s.coverImageUrl) {
     score += 2;
@@ -970,12 +1043,33 @@ function scoreV4Summary(
   const isDark = s.previewTheme?.isDark === true;
   if (ctx.wantsDark) score += isDark ? 6 : -8;
   if (ctx.wantsLight) score += !isDark ? 6 : -8;
+
+  // Density/vibe polarity guard: stop austere minimalist DESIGN.md specs from hijacking
+  // high-energy commercial promo pages (while keeping explicit minimalist promos safe).
+  const isSpecMinimal = SPEC_MINIMAL_AUSTERE_RE.test(searchable);
+  const isSpecPromoVibrant = SPEC_PROMO_VIBRANT_RE.test(searchable);
+  if (ctx.wantsHighEnergyPromo) {
+    if (isSpecPromoVibrant) {
+      score += 6;
+    } else if (isSpecMinimal) {
+      score -= 10;
+    }
+  } else if (ctx.wantsMinimal) {
+    if (isSpecMinimal) {
+      score += 4;
+    } else if (isSpecPromoVibrant) {
+      score -= 5;
+    }
+  }
+
+  const rawScore = score;
   // L2 Priority Layer: surface advanced `depth: "full"` (v6 complete) specs ahead of legacy v4/visual.
-  if (score > 0 && resolveSummaryDepth(s) === "full") {
+  // Relevance gating MUST inspect `rawScore` so low-relevance specs cannot pass via the depth bonus alone.
+  if (rawScore > 0 && resolveSummaryDepth(s) === "full") {
     score += L2_DEPTH_FULL_QUERY_BOOST;
   }
 
-  return { excluded: false, score, domainHits };
+  return { excluded: false, score, rawScore, domainHits, isBSideMatch };
 }
 
 export function pickMatchingV4DesignSystem(
@@ -985,12 +1079,17 @@ export function pickMatchingV4DesignSystem(
 ): MatchedV4DesignSystem | undefined {
   if (summaries.length === 0 || !prompt.trim()) return undefined;
   const ctx = createV4ScoreContext(prompt, track);
-  const candidates: Array<{ summary: DesignSystemAssetSummary; score: number }> = [];
+  const isBSideTrack = track === "b-side-admin" || track === "b-side-dashboard";
+  const candidates: Array<{ summary: DesignSystemAssetSummary; score: number; rawScore: number }> =
+    [];
 
   for (const s of summaries) {
     const hit = scoreV4Summary(s, ctx, true);
-    if (!hit.excluded && hit.score >= 12 && hit.domainHits >= 1) {
-      candidates.push({ summary: s, score: hit.score });
+    if (hit.excluded || hit.domainHits < 1) continue;
+    // Gate on pre-depth `rawScore` so unrelated `depth: "full"` sites cannot hijack low-match queries.
+    const minRawScore = isBSideTrack ? (hit.isBSideMatch ? 12 : 22) : 12;
+    if (hit.rawScore >= minRawScore && hit.score >= 12) {
+      candidates.push({ summary: s, score: hit.score, rawScore: hit.rawScore });
     }
   }
 
@@ -1019,6 +1118,7 @@ export function pickMatchingV4DesignSystem(
     ...(best.summary.coverImageUrl ? { coverImageUrl: best.summary.coverImageUrl } : {}),
     ...(best.summary.liveUrl ? { liveUrl: best.summary.liveUrl } : {}),
     score: best.score,
+    rawScore: best.rawScore,
     depth: resolveSummaryDepth(best.summary),
     granularity: best.summary.granularity === "section" ? "section" : "site",
     ...(best.summary.schemaVersion ? { schemaVersion: best.summary.schemaVersion } : {}),
@@ -1245,7 +1345,8 @@ export function retrieveWebDesignReference(input: {
     input.fastMode ||
     input.skipLegacyWebRefs ||
     strategy === "library_only" ||
-    matchedDesignSystem?.depth === "full"
+    (matchedDesignSystem?.depth === "full" &&
+      (matchedDesignSystem.isCustom === true || (matchedDesignSystem.rawScore ?? 0) >= 20))
   ) {
     return {
       track,
@@ -1369,9 +1470,15 @@ export async function retrieveWebDesignReferenceAsync(input: {
       : `[官方 v4.0 设计系统自动匹配：${matchedDesignSystem.name}（id: ${matchedDesignSystem.id}）${matchedDesignSystem.coverImageUrl ? " · 已附带真实视觉封面截图参考" : ""}]`
     : undefined;
 
-  // Fast-path short-circuit: when caller skips legacy screenshot refs or L2 already matched a
-  // self-contained `depth: "full"` (Route A) design system, skip the 2s remote cloud search entirely.
-  if (input.skipLegacyWebRefs || matchedDesignSystem?.depth === "full") {
+  const queryCtx = createV4ScoreContext(fullQuery, track);
+  // Fast-path short-circuit: skip remote screenshot lookup when caller explicitly opts out or
+  // L2 already matched a self-contained `depth: "full"` spec — EXCEPT on high-energy promo
+  // campaigns where visual reference diversity prevents austere specs from dominating.
+  const canShortCircuitFullDs =
+    matchedDesignSystem?.depth === "full" &&
+    (!queryCtx.wantsHighEnergyPromo || matchedDesignSystem.isCustom === true) &&
+    (matchedDesignSystem.isCustom === true || (matchedDesignSystem.rawScore ?? 0) >= 20);
+  if (input.skipLegacyWebRefs || canShortCircuitFullDs) {
     return {
       track,
       level: "L2-preset",
@@ -1388,6 +1495,9 @@ export async function retrieveWebDesignReferenceAsync(input: {
     };
   }
 
+  const inferredTone = queryCtx.wantsDark ? "dark" : queryCtx.wantsLight ? "light" : undefined;
+  const inferredIndustry = inferWebIndustryFromPrompt(fullQuery);
+
   try {
     const unified = await searchUnifiedReferences({
       profile: "website",
@@ -1395,6 +1505,7 @@ export async function retrieveWebDesignReferenceAsync(input: {
       hardFilters: { excludeBEnd: true },
       limit: 3,
       minDesired: 2,
+      diversify: true,
       timeoutMs: input.timeoutMs,
       cacheNamespace: input.cloudClient ? undefined : "webpage-cloud-fallback",
       fetchCloud: async ({ q, timeoutMs }) => {
@@ -1403,6 +1514,8 @@ export async function retrieveWebDesignReferenceAsync(input: {
           {
             ...(q ? { q } : {}),
             platform: "web",
+            ...(inferredTone ? { tone: inferredTone } : {}),
+            ...(inferredIndustry ? { industry: inferredIndustry } : {}),
             limit: 12,
           },
           { timeoutMs },

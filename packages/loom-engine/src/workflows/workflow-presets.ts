@@ -92,7 +92,7 @@ function buildZhPresetWorkflows(): LoomWorkflowCreateInput[] {
           subtitle: "完成提醒",
           position: { x: 1476, y: 520 },
           config: {
-            target: "workspace",
+            target: "notify",
             message: "「新品主视觉海报」工作流已执行完成，产出已同步至画布。",
           },
         },
@@ -161,7 +161,7 @@ function buildZhPresetWorkflows(): LoomWorkflowCreateInput[] {
           subtitle: "补全提示",
           position: { x: 1412, y: 520 },
           config: {
-            target: "workspace",
+            target: "notify",
             message: "脚本尚缺少结构要素，请补充卖点后重新运行。",
           },
         },
@@ -269,7 +269,7 @@ function buildEnPresetWorkflows(): LoomWorkflowCreateInput[] {
           subtitle: "Completion Notice",
           position: { x: 1476, y: 520 },
           config: {
-            target: "workspace",
+            target: "notify",
             message:
               '"Product Key Visual Poster" workflow completed and outputs are synced to the canvas.',
           },
@@ -341,7 +341,7 @@ function buildEnPresetWorkflows(): LoomWorkflowCreateInput[] {
           subtitle: "Completion Prompt",
           position: { x: 1412, y: 520 },
           config: {
-            target: "workspace",
+            target: "notify",
             message:
               "The script is missing key structural elements. Add more product highlights and run again.",
           },

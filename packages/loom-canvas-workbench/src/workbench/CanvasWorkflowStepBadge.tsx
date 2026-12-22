@@ -14,6 +14,29 @@ export type CanvasWorkflowStepBadgeInfo = {
 };
 
 /**
+ * Single source of truth for mapping workflow step execution state into any canvas
+ * artifact card's unified running/failed/retry surface (`CanvasFailedState`).
+ */
+export function resolveWorkflowStepFailure(info?: CanvasWorkflowStepBadgeInfo): {
+  readonly running: boolean;
+  readonly failed: boolean;
+  readonly error?: string;
+  readonly onRetry?: () => void;
+} {
+  if (!info) return { running: false, failed: false };
+  const running = info.status === "running";
+  const failed = info.status === "failed";
+  const onRetry =
+    failed && info.stepId && info.onRetryStep ? () => info.onRetryStep?.(info.stepId!) : undefined;
+  return {
+    running,
+    failed,
+    ...(failed && info.error?.trim() ? { error: info.error.trim() } : {}),
+    ...(onRetry ? { onRetry } : {}),
+  };
+}
+
+/**
  * Top workflow-step status pill.
  * Failure details & retry actions live exclusively inside the card's unified CanvasFailedState
  * so a card never displays duplicate top/center/bottom failure banners.

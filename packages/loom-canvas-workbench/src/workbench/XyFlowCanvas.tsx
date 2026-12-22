@@ -138,6 +138,7 @@ import {
   isCanvasWorkflowSaveableNode,
   resolveCanvasNodeSummary,
 } from "./canvas-node-operations";
+import { reconcileOrganizationTableGroups } from "./canvas-organization-groups";
 import type { CanvasAlignMode, CanvasAlignmentGuide, CanvasNodeBox } from "./canvas-power-ops";
 import {
   computeAlignedNodePositions,
@@ -2596,7 +2597,7 @@ function CanvasSurface({
         };
       });
       if (!changed) return currentNodes;
-      return fitGroupDragBounds(nextNodes);
+      return reconcileOrganizationTableGroups(fitGroupDragBounds(nextNodes));
     });
   }, [desiredNodes, setNodes]);
 
@@ -3166,7 +3167,7 @@ function CanvasSurface({
         }
 
         let next = applyNodeChanges(adjustedChanges, current);
-        next = fitGroupDragBounds(next);
+        next = reconcileOrganizationTableGroups(fitGroupDragBounds(next));
         liveDragNodes.current = next;
         return next;
       });

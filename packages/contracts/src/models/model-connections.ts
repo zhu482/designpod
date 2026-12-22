@@ -157,8 +157,10 @@ export const ModelCredentialSchema = z.object({
   supportsImages: z.boolean().optional(),
   maxImagesPerPrompt: z.number().int().min(1).max(1000).optional(),
   thinkingLevels: z.array(ThinkingLevelSchema).optional(),
-  /** Openai-compatible only; always contains `modelId` when set. */
+  /** Openai-compatible allow-list (and legacy catalog allow-list); always contains `modelId` when set. */
   enabledModelIds: z.array(z.string()).optional(),
+  /** Catalog models explicitly hidden by the member; newly discovered models stay visible by default. */
+  disabledModelIds: z.array(z.string()).optional(),
   /** The connection's enabled models that accept images, where it declares them per model. */
   visionModelIds: z.array(z.string()).optional(),
   /** Settings saved for individual models on this connection. */
@@ -422,6 +424,10 @@ export const ModelConnectInputSchema = z
     supportsImages: z.boolean().optional(),
     maxImagesPerPrompt: z.number().int().min(1).max(1000).nullable().optional(),
     enabledModelIds: z
+      .array(z.string().trim().min(1).max(512))
+      .max(MAX_ENABLED_MODEL_IDS)
+      .optional(),
+    disabledModelIds: z
       .array(z.string().trim().min(1).max(512))
       .max(MAX_ENABLED_MODEL_IDS)
       .optional(),

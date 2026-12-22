@@ -50,6 +50,8 @@ export interface LoomWorkflowNodeCardProps {
   bots?: readonly LoomWorkflowBotOption[];
   mediaModels?: LoomMediaModelsResult | null | undefined;
   connectedModels?: readonly ConnectedModelChoice[];
+  defaultModelKey?: string | undefined;
+  modelsLoaded?: boolean | undefined;
   installedSkills?: readonly {
     name: string;
     description?: string | null;
@@ -143,6 +145,8 @@ export function LoomWorkflowNodeCard({
   bots = [],
   mediaModels,
   connectedModels = [],
+  defaultModelKey = "",
+  modelsLoaded = false,
   installedSkills = [],
   notificationChannels = [],
   stepRun,
@@ -199,6 +203,8 @@ export function LoomWorkflowNodeCard({
       <LoomWorkflowConditionCard
         node={node}
         connectedModels={connectedModels}
+        defaultModelKey={defaultModelKey}
+        modelsLoaded={modelsLoaded}
         stepRun={stepRun}
         selected={selected}
         hasUpstreamInput={hasUpstreamInput}
@@ -219,6 +225,8 @@ export function LoomWorkflowNodeCard({
         allNodes={allNodes}
         bots={bots}
         connectedModels={connectedModels}
+        defaultModelKey={defaultModelKey}
+        modelsLoaded={modelsLoaded}
         installedSkills={installedSkills}
         stepRun={stepRun}
         selected={selected}
@@ -480,6 +488,8 @@ export const LoomWorkflowFlowNode = memo(
       p.personalAssets === n.personalAssets &&
       p.mediaModels === n.mediaModels &&
       p.connectedModels === n.connectedModels &&
+      p.defaultModelKey === n.defaultModelKey &&
+      p.modelsLoaded === n.modelsLoaded &&
       p.bots === n.bots &&
       p.installedSkills === n.installedSkills &&
       p.notificationChannels === n.notificationChannels &&

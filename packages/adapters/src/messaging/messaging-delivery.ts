@@ -1583,6 +1583,53 @@ function formatWorkflowApprovalForChatApp(
   return lines.join("\n").trim();
 }
 
+function formatWorkflowSummaryForChatApp(
+  block: Extract<MessageBlock, { kind: "workflow_summary" }>,
+): string {
+  const verb = block.mode === "updated" ? "Updated" : "Saved";
+  const lines: string[] = [
+    `[${block.workflowName || "Workflow"}] ${verb} (${block.stepCount} steps)`,
+  ];
+  if (block.changedSummary?.trim()) {
+    lines.push(block.changedSummary.trim());
+  } else {
+    for (let i = 0; i < Math.min(block.steps.length, 8); i += 1) {
+      const step = block.steps[i];
+      if (!step) continue;
+      lines.push(`${i + 1}. ${step.title}${step.role ? ` (${step.role})` : ""}`);
+    }
+    if (block.branches?.length) {
+      for (const branch of block.branches.slice(0, 4)) {
+        if (branch.steps.length > 0) {
+          lines.push(`   - ${branch.label}: ${branch.steps.join(" -> ")}`);
+        }
+      }
+    }
+  }
+  return lines.join("\n").trim();
+}
+
+function formatWorkflowResultForChatApp(
+  block: Extract<MessageBlock, { kind: "workflow_result" }>,
+): string {
+  const statusLabel = block.status === "succeeded" ? "Completed" : "Failed";
+  const lines: string[] = [
+    `[${block.workflowName || "Workflow"}] ${statusLabel} (${block.completedSteps}/${block.totalSteps})`,
+  ];
+  if (block.status === "failed") {
+    if (block.failedStepTitle) lines.push(`Step: ${block.failedStepTitle}`);
+    if (block.error) lines.push(block.error);
+  } else {
+    if (block.deliverables?.length) {
+      lines.push(block.deliverables.map((d) => `- ${d.title}`).join("\n"));
+    }
+    if (block.summary?.trim()) {
+      lines.push(block.summary.trim());
+    }
+  }
+  return lines.join("\n").trim();
+}
+
 function linkedPageIds(messages: readonly { blocks: unknown }[]): Set<string> {
   const ids = new Set<string>();
   for (const message of messages)
@@ -1627,6 +1674,18 @@ function extractText(
             options.appUrl,
           );
           return wfAsk ? [wfAsk] : [];
+        }
+        if (block?.kind === "workflow_summary") {
+          const summary = formatWorkflowSummaryForChatApp(
+            block as Extract<MessageBlock, { kind: "workflow_summary" }>,
+          );
+          return summary ? [summary] : [];
+        }
+        if (block?.kind === "workflow_result") {
+          const result = formatWorkflowResultForChatApp(
+            block as Extract<MessageBlock, { kind: "workflow_result" }>,
+          );
+          return result ? [result] : [];
         }
         if (options.asks && block?.kind === "computer") {
           const takeover = chatAppTakeoverText(block as Parameters<typeof chatAppTakeoverText>[0]);

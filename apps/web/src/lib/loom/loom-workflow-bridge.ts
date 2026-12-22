@@ -277,7 +277,7 @@ export function loomWorkflowToCanvasDetail(
       edges: graphEdges,
       strokes: [],
     },
-    revision: workflow.updatedAt,
+    revision: workflow.revision ?? 1,
   };
 }
 

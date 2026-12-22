@@ -11,6 +11,7 @@ import {
 import type { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
 import type { LoomLocale } from "@designpod/studio-engine/locale-utils";
 import { pickLoomText } from "@designpod/studio-engine/locale-utils";
+import { isPostGenQaEnabled } from "@designpod/studio-engine/post-gen-qa-gates";
 import type { SurgicalTextPatchHunk } from "@designpod/studio-engine/text-engine";
 import {
   applySurgicalTextPatches,
@@ -227,7 +228,7 @@ export async function loomPatchDoc(ctx: RunContext, call: ToolCall) {
       ...(synced.delta ? { delta: synced.delta } : {}),
     });
 
-    const qa = inspectTextDocumentQuality(nextContent);
+    const qa = isPostGenQaEnabled("textLightQa") ? inspectTextDocumentQuality(nextContent) : null;
     return call.finish({
       ok: true,
       action: "patch",
@@ -239,7 +240,7 @@ export async function loomPatchDoc(ctx: RunContext, call: ToolCall) {
       ...(failedCount > 0 ? { failedCount } : {}),
       revision: synced.revision,
       ...(versionId ? { versionId } : {}),
-      ...(qa.issues.length > 0
+      ...(qa && qa.issues.length > 0
         ? {
             qaWarnings: qa.issues.map((issue) => ({
               code: issue.code,
@@ -474,6 +475,7 @@ export function scheduleNativeDocLightQaRepair(
     readonly title: string;
   },
 ): void {
+  if (!isPostGenQaEnabled("textLightQa")) return;
   const inspection = inspectTextDocumentQuality(pass.generatedBody);
   if (!inspection.needsRepair) return;
 

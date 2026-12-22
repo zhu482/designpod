@@ -295,11 +295,23 @@ export async function resolveDesignPacketForArtifact(input: {
         .filter((a) => !a.deletedAt && isPersonalAssetAutoEmbeddable(a));
       if (embeddableAssets.length > 0) {
         const assetById = new Map(embeddableAssets.map((asset) => [asset.id, asset]));
-        const recall = await searchPersonalAssetsWithGraph(embeddableAssets, {
-          query: input.queryText.trim(),
-          limit: 6,
-          includeLineage: false,
-        });
+        const graphLinks =
+          typeof input.personalAssetStore.listGraphLinks === "function"
+            ? input.personalAssetStore.listGraphLinks()
+            : [];
+        const useCounts =
+          typeof input.personalAssetStore.listUseCountsForAgent === "function"
+            ? input.personalAssetStore.listUseCountsForAgent(input.scopedKey)
+            : undefined;
+        const recall = await searchPersonalAssetsWithGraph(
+          embeddableAssets,
+          {
+            query: input.queryText.trim(),
+            limit: 6,
+            includeLineage: true,
+          },
+          { graphLinks, useCounts },
+        );
         const minAutoScore = referenceStrategy === "library_only" ? 10 : 14;
         const selected = recall.hits
           .filter((hit) => hit.score >= minAutoScore)

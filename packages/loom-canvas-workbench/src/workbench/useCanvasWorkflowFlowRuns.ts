@@ -304,10 +304,10 @@ export function useCanvasWorkflowFlowRuns({
               typeof step.outputPath === "string" && step.outputPath.trim()
                 ? step.outputPath.trim()
                 : undefined;
-            basicUpdates.set(canvasNodeId, {
-              ...(outputPath ? { projectFilePath: outputPath } : {}),
-              text: rawOutput,
-            });
+            basicUpdates.set(
+              canvasNodeId,
+              outputPath ? { projectFilePath: outputPath, text: "" } : { text: rawOutput },
+            );
           } else {
             basicUpdates.set(canvasNodeId, { text: rawOutput });
           }

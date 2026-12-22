@@ -48,7 +48,6 @@ import type {
   CloudInspirationSchema,
 } from "./cloud-search-client.js";
 import { CloudAestheticSearchClient } from "./cloud-search-client.js";
-import { cleanReferenceSearchQuery } from "./unified-reference-search.js";
 import { PromptGalleryCollector } from "./collector.js";
 import { isValidReportDate } from "./daily-report/report.js";
 import { DailyReportService } from "./daily-report/service.js";
@@ -82,6 +81,7 @@ import {
   PURPOSE_TO_JIMENG_SCENE,
 } from "./taxonomy.js";
 import { ThumbProxy } from "./thumb-proxy.js";
+import { cleanReferenceSearchQuery } from "./unified-reference-search.js";
 import {
   DATAVIZ_INSPIRATION_CATEGORIES,
   SLIDES_INSPIRATION_CATEGORIES,
@@ -825,6 +825,9 @@ export class LoomInspirationService {
       }
     }
     const visualFacets = this.getGalleryFacets({});
+    const visualPurposes = visualFacets.purposes ?? [];
+    const visualStyles = visualFacets.styles ?? [];
+    const visualAspects = visualFacets.aspects ?? [];
     const webRes = this.webInspiration.search({ limit: 1 });
     const slidesRes = this.slidesInspiration.search({ limit: 1 });
     const datavizRes = this.datavizInspiration.search({ limit: 1 });
@@ -833,13 +836,13 @@ export class LoomInspirationService {
       channels: [
         {
           id: "visual",
-          total: visualFacets.purposes.reduce((acc, p) => acc + p.count, 0),
+          total: visualPurposes.reduce((acc, p) => acc + p.count, 0),
           vectorBacked: false,
           supportsSimilar: false,
           facets: {
-            categories: visualFacets.purposes,
-            styles: visualFacets.styles,
-            aspects: visualFacets.aspects,
+            categories: visualPurposes,
+            styles: visualStyles,
+            aspects: visualAspects,
           },
         },
         {
@@ -848,7 +851,7 @@ export class LoomInspirationService {
           vectorBacked: false,
           supportsSimilar: false,
           facets: {
-            categories: webRes.categories,
+            categories: webRes.categories ?? [],
             styles: webRes.styles,
           },
         },
@@ -858,7 +861,7 @@ export class LoomInspirationService {
           vectorBacked: false,
           supportsSimilar: false,
           facets: {
-            categories: slidesRes.categories,
+            categories: slidesRes.categories ?? [],
             styles: slidesRes.styles,
           },
         },
@@ -868,7 +871,7 @@ export class LoomInspirationService {
           vectorBacked: false,
           supportsSimilar: false,
           facets: {
-            categories: datavizRes.categories,
+            categories: datavizRes.categories ?? [],
             styles: datavizRes.styles,
           },
         },
@@ -1087,10 +1090,7 @@ export class LoomInspirationService {
     // When `q` semantic search ran, keep semantic relevance order while prioritizing >=8 aesthetic tier
     // instead of wiping out query relevance by sorting purely on aestheticScore.
     const ranked = preserveRelevanceOrder
-      ? [
-          ...pool.filter((it) => scoreOf(it) >= 8),
-          ...pool.filter((it) => scoreOf(it) < 8),
-        ]
+      ? [...pool.filter((it) => scoreOf(it) >= 8), ...pool.filter((it) => scoreOf(it) < 8)]
       : [...pool].sort((a, b) => scoreOf(b) - scoreOf(a));
     const topPool = ranked.filter((it) => scoreOf(it) >= 8);
     const primaryPool = topPool.length >= 3 ? topPool : ranked;
@@ -1159,9 +1159,8 @@ export class LoomInspirationService {
     const resolvedStyle = this.resolveSlidesAnchorStyle(input);
     const tone = input.tone === "light" || input.tone === "dark" ? input.tone : "all";
 
-    // Semantic-first anchor retrieval: honor `q` across the 1,079-item library (respecting tone
-    // and any explicitly requested style), only falling back to style-bucket browsing when `q`
-    // yields fewer than 3 strong matches.
+    // Single-pass structured retrieval: Track 2 cloud engine applies soft tag scoring + bilingual
+    // BM25 so explicit style/tone never zero-out; keep one clean style-bucket fallback for local offline mode.
     if (cleanQ) {
       const semanticRes = await this.searchSlidesInspirationAsync(
         {
@@ -1184,34 +1183,22 @@ export class LoomInspirationService {
       }
     }
 
-    const poolRes = await this.searchSlidesInspirationAsync(
+    const fallbackRes = await this.searchSlidesInspirationAsync(
       {
         style: resolvedStyle,
-        ...(cleanQ ? { q: cleanQ } : {}),
         ...(tone !== "all" ? { tone } : {}),
         limit: 60,
         ...(input.seed !== undefined ? { sort: "random" as const, seed: input.seed } : {}),
       },
       { diversify: true },
     );
-    if (poolRes.items.length >= 3) {
-      return this.selectSlidesAnchorItems(
-        poolRes.items,
-        poolRes.total,
-        resolvedStyle,
-        tone,
-        Boolean(cleanQ),
-      );
-    }
-    const fallbackRes = await this.searchSlidesInspirationAsync(
-      {
-        style: resolvedStyle,
-        ...(tone !== "all" ? { tone } : {}),
-        limit: 60,
-      },
-      { diversify: true },
+    return this.selectSlidesAnchorItems(
+      fallbackRes.items,
+      fallbackRes.total,
+      resolvedStyle,
+      tone,
+      false,
     );
-    return this.selectSlidesAnchorItems(fallbackRes.items, fallbackRes.total, resolvedStyle, tone);
   }
 
   pickSlidesAnchorSet(input: {

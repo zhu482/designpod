@@ -324,4 +324,101 @@ describe("LoomStoryboardDetailWorkspace", () => {
       window.removeEventListener("loom:timeline-saved", onTimelineSaved);
     }
   });
+
+  it("hot-reloads open timeline player when the Agent writes updated manifest to disk", async () => {
+    vi.useFakeTimers();
+    let diskMtime = 1000;
+    let diskContent = JSON.stringify({
+      kind: "loom-timeline-manifest",
+      version: 1,
+      nodeId: "clip-hot-1",
+      title: "热刷新测试",
+      width: 1280,
+      height: 720,
+      clips: [
+        {
+          id: "c1",
+          kind: "image",
+          name: "第1镜",
+          path: "outputs/images/a.png",
+          mimeType: "image/png",
+          start: 0,
+          sourceIn: 0,
+          duration: 3,
+        },
+      ],
+    });
+    const videoPort = createStubVideoPort();
+    videoPort.statFile = vi.fn(async () => ({
+      exists: true,
+      size: diskContent.length,
+      mtimeMs: diskMtime,
+    }));
+    videoPort.readTextFile = vi.fn(async () => ({
+      content: diskContent,
+      size: diskContent.length,
+      mtimeMs: diskMtime,
+    }));
+
+    await act(async () => {
+      root.render(
+        <LoomStoryboardDetailWorkspace
+          agentId="agent-1"
+          projectId="proj-1"
+          filePath=".loom/video-edits/timeline-clip-hot-1.timeline.json"
+          fileName="timeline-clip-hot-1.timeline.json"
+          initialRawContent={diskContent}
+          locale="zh-CN"
+          theme="light"
+          fileSyncPort={videoPort}
+          videoPort={videoPort}
+          onOpenExternally={vi.fn()}
+          onStageText={vi.fn()}
+        />,
+      );
+      await Promise.resolve();
+    });
+
+    expect(container.querySelectorAll(".loom-sl-row")).toHaveLength(1);
+
+    // Simulate Agent calling loom_clip(render_code_video) to append a 2nd video clip on disk
+    diskMtime = 5000;
+    diskContent = JSON.stringify({
+      kind: "loom-timeline-manifest",
+      version: 1,
+      nodeId: "clip-hot-1",
+      title: "热刷新测试",
+      width: 1280,
+      height: 720,
+      clips: [
+        {
+          id: "c1",
+          kind: "image",
+          name: "第1镜",
+          path: "outputs/images/a.png",
+          mimeType: "image/png",
+          start: 0,
+          sourceIn: 0,
+          duration: 3,
+        },
+        {
+          id: "c2",
+          kind: "video",
+          name: "AI 代码动效",
+          path: "outputs/videos/ai-motion.mp4",
+          mimeType: "video/mp4",
+          start: 3,
+          sourceIn: 0,
+          duration: 4,
+        },
+      ],
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1600);
+    });
+
+    expect(container.querySelectorAll(".loom-sl-row")).toHaveLength(2);
+    expect(container.querySelectorAll(".loom-sl-clip.is-video")).toHaveLength(1);
+  });
 });

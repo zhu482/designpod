@@ -12,6 +12,7 @@ import type {
   ArtifactPresentationOptions,
   ArtifactTextOptions,
   CanvasResultSnapshot,
+  CanvasVisualBriefData,
 } from "@designpod/canvas-contracts";
 import {
   canvasArtifactProjection,
@@ -75,6 +76,7 @@ import {
   BROWSER_CARD_DEFAULT_WIDTH,
   BrowserCanvasNode,
 } from "./BrowserCanvasNode";
+import { VisualBriefCanvasNode } from "./brief/VisualBriefCanvasNode";
 import { CanvasCardComposer } from "./CanvasCardComposer";
 import { CanvasCardMoreMenu } from "./CanvasCardMoreMenu";
 import { useIsCanvasComposerOwner } from "./CanvasComposerChrome";
@@ -93,7 +95,7 @@ import { CanvasOutputFrame, CanvasOutputNode, CanvasOutputStatus } from "./Canva
 import { CanvasNodeRenderBoundary, useCanvasRenderDetail } from "./CanvasRenderPolicy";
 import { CanvasSaveAssetButton } from "./CanvasSaveAssetButton";
 import type { CanvasWorkflowStepBadgeInfo } from "./CanvasWorkflowStepBadge";
-import { CanvasWorkflowStepBadge } from "./CanvasWorkflowStepBadge";
+import { CanvasWorkflowStepBadge, resolveWorkflowStepFailure } from "./CanvasWorkflowStepBadge";
 import { ClipCanvasNode } from "./ClipCanvasNode";
 import { CompositionSafeInput } from "./CompositionSafeField";
 import { useCanvasCascade, useRegisterCascadeRunner } from "./canvas-cascade-refresh";
@@ -174,6 +176,7 @@ export type CanvasBasicNodeKind =
   | "clip"
   | "browser"
   | "design-system"
+  | "brief"
   | "table"
   | "chart"
   | "audio";
@@ -204,6 +207,7 @@ export type CanvasAudioResult = {
   mode: LoomMediaAudioMode;
   model: string;
   provider: string;
+  prompt?: string;
   voiceId?: string;
   length?: number;
   routeReason?: LoomMediaAudioRouteReason;
@@ -330,6 +334,7 @@ export type CanvasBasicNode = {
   activeVersionId?: string;
   sourceMime?: string;
   tableData?: CanvasTableData;
+  briefData?: CanvasVisualBriefData;
   chartData?: CanvasChartData;
   /** A durable reference to a project or live artifact; its editor remains in the host workspace. */
   artifact?: ArtifactDescriptor;
@@ -413,6 +418,7 @@ function NodeGlyph({ kind }: { kind: CanvasBasicNodeKind }) {
     clip: "storyboard",
     browser: "browser",
     "design-system": "layers",
+    brief: "layers",
     table: "layers",
     chart: "eye",
     audio: "play",
@@ -539,6 +545,7 @@ function PageBody({
   onNaturalSizeChange,
   onNaturalHeightChange,
   manualHeightLockedRef,
+  workflowStepBadge,
 }: {
   node: CanvasBasicNode;
   selected: boolean;
@@ -571,6 +578,7 @@ function PageBody({
   onNaturalSizeChange?: (size: { width: number; height: number }) => void;
   onNaturalHeightChange?: (height: number) => void;
   manualHeightLockedRef?: React.MutableRefObject<boolean>;
+  workflowStepBadge?: CanvasWorkflowStepBadgeInfo;
 }) {
   const uiHost = useCanvasUiHost();
   const isZh = useCanvasLocale() === "zh-CN";
@@ -772,15 +780,19 @@ function PageBody({
     !nodeGenTerminal && generationProgress?.binding.requestId === node.generation?.requestId
       ? generationProgress?.status
       : undefined;
+  const wfStep = resolveWorkflowStepFailure(workflowStepBadge);
   const running =
-    busy || progressStatus === "running" || (!progressStatus && nodeGenStatus === "running");
+    busy ||
+    wfStep.running ||
+    progressStatus === "running" ||
+    (!progressStatus && nodeGenStatus === "running");
   const awaitingConfirmation =
     !running &&
     (progressStatus === "awaiting_confirmation" || nodeGenStatus === "awaiting_confirmation");
   const failed =
     !running &&
     !awaitingConfirmation &&
-    (progressStatus ? progressStatus === "failed" : nodeGenStatus === "failed");
+    (wfStep.failed || (progressStatus ? progressStatus === "failed" : nodeGenStatus === "failed"));
   const liveStream = useProgressiveHtmlStream(node.id);
   const polishingStatus = useCardPolishingStatus(node.id);
   const [handoffStream, setHandoffStream] = React.useState<{
@@ -873,7 +885,15 @@ function PageBody({
   const generationError =
     (progressStatus ? generationProgress?.error : undefined) ||
     node.generation?.error ||
+    wfStep.error ||
     bn().status.retryAfterEdit;
+  const retryFailedPage = () => {
+    if (wfStep.onRetry) {
+      wfStep.onRetry();
+      return;
+    }
+    void submit({ useSavedPrompt: true });
+  };
   type PreviewFileStatus = "empty" | "loading" | "ready" | "missing";
 
   const totalSlides = node.generation?.totalSlides ?? 0;
@@ -2186,9 +2206,8 @@ function PageBody({
                       compact
                       kind={isPresentation ? "presentation" : "page"}
                       error={generationError}
-                      onRetry={() => {
-                        void submit({ useSavedPrompt: true });
-                      }}
+                      retryLabel={wfStep.onRetry ? (isZh ? "重试此步" : "Retry step") : undefined}
+                      onRetry={retryFailedPage}
                     />
                   ) : null}
                 </>
@@ -2246,9 +2265,8 @@ function PageBody({
             <CanvasFailedState
               kind={isPresentation ? "presentation" : "page"}
               error={generationError}
-              onRetry={() => {
-                void submit({ useSavedPrompt: true });
-              }}
+              retryLabel={wfStep.onRetry ? (isZh ? "重试此步" : "Retry step") : undefined}
+              onRetry={retryFailedPage}
             />
           ) : previewStatus === "loading" ? (
             <div
@@ -3086,6 +3104,7 @@ function PageCanvasNode({
         }
         onNaturalSizeChange={setContentSize}
         manualHeightLockedRef={manualHeightLockedRef}
+        workflowStepBadge={data.workflowStepBadge}
       />
     </CanvasOutputNode>
   );
@@ -3352,8 +3371,9 @@ function SketchCanvasNode({ data, selected }: { data: BasicCanvasNodeData; selec
   const [statsText, setStatsText] = React.useState("");
   const path = item.projectFilePath || `canvas-${item.id}.reasoning.json`;
   const pending = item.sketchPending === true;
-  const running = item.generation?.status === "running";
-  const failed = item.generation?.status === "failed";
+  const wfStep = resolveWorkflowStepFailure(data.workflowStepBadge);
+  const running = item.generation?.status === "running" || wfStep.running;
+  const failed = !running && (item.generation?.status === "failed" || wfStep.failed);
   const sketchStatusDetail =
     (item.generation as { detail?: string } | undefined)?.detail ||
     (isZh ? "正在绘制思考白板…" : "Drawing whiteboard…");
@@ -3473,14 +3493,9 @@ function SketchCanvasNode({ data, selected }: { data: BasicCanvasNodeData; selec
         ) : failed ? (
           <CanvasFailedState
             kind="sketch"
-            error={item.generation?.error}
-            onRetry={
-              data.workflowStepBadge?.status === "failed" &&
-              data.workflowStepBadge.stepId &&
-              data.workflowStepBadge.onRetryStep
-                ? () => data.workflowStepBadge?.onRetryStep?.(data.workflowStepBadge.stepId!)
-                : undefined
-            }
+            error={item.generation?.error || wfStep.error}
+            retryLabel={wfStep.onRetry ? (isZh ? "重试此步" : "Retry step") : undefined}
+            onRetry={wfStep.onRetry}
           />
         ) : (
           host?.renderSketch?.({
@@ -3517,6 +3532,17 @@ function BasicCanvasNodeComponent({ data, selected }: NodeProps<Node<BasicCanvas
     return <DesignSystemCanvasNode data={data} selected={selected} />;
   const item = data.node;
   if (item.kind === "text") return <TextArtifactNode data={data} selected={selected} />;
+  if (item.kind === "brief")
+    return (
+      <VisualBriefCanvasNode
+        node={item}
+        selected={selected}
+        onPatch={data.onPatch}
+        onDuplicate={data.onDuplicate}
+        onRemove={data.onRemove}
+        onAddConnectedNode={data.onAddConnectedNode}
+      />
+    );
   if (item.kind === "table")
     return (
       <TableCanvasNode

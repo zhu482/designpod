@@ -744,12 +744,32 @@ export interface LoomPersonalAssetVersion {
   readonly imageMetadata?: LoomPersonalAssetImageMetadata | undefined;
 }
 
+export type LoomPersonalAssetSourceOrigin =
+  | "upload"
+  | "canvas-output"
+  | "inspiration"
+  | "browser-capture";
+
 export interface LoomPersonalAssetSource {
   readonly url?: string | undefined;
   readonly projectId?: string | undefined;
   readonly filename?: string | undefined;
   readonly nodeId?: string | undefined;
   readonly attachmentId?: string | undefined;
+  /** Provenance hint so AI tagging & recall distinguish saved style benchmarks from raw uploads. */
+  readonly origin?: LoomPersonalAssetSourceOrigin | undefined;
+}
+
+export type LoomPersonalAssetGraphLinkKind = "manual" | "canvas" | "workflow" | "chat";
+
+export interface LoomPersonalAssetGraphLink {
+  readonly id: string;
+  readonly sourceAssetId: string;
+  readonly targetAssetId: string;
+  readonly kind: LoomPersonalAssetGraphLinkKind;
+  readonly label: string;
+  readonly strength: number;
+  readonly createdAt: number;
 }
 
 export interface LoomPersonalAsset {

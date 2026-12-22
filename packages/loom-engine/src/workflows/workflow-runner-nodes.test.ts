@@ -1,12 +1,17 @@
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import {
   findCanvasWorkflowMappedCardId,
   normalizeWorkflowApprovalQuestions,
+  normalizeWorkflowArtifactBatchConfig,
 } from "@designpod/canvas-contracts/workflow-graph";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { LoomCanvasStore } from "../canvas-store.js";
+import { LoomNotificationChannelStore } from "../notification-channels.js";
+import { LoomPersonalAssetStore } from "../personal-assets-store.js";
 import { LoomWorkflowRunner } from "./workflow-runner.js";
+import { createLoomWorkflowRunner } from "./workflow-runner-factory.js";
 import {
   isCronDueAtMinute,
   isWorkflowScheduleDue,
@@ -1206,6 +1211,429 @@ describe("Wave 1 hardening: store isolation, concurrency, cancel safety, branchi
       findCanvasWorkflowMappedCardId({}, { workflowId: wf.id, runId: started.id, nodeId: "art1" }),
     ).toBeNull();
     expect(normalizeWorkflowApprovalQuestions([{ title: "", options: [""] }])).toEqual([]);
+
+    store.close();
+  });
+
+  it("supports auto multi-image planning from upstream article and embeds all real image URLs into downstream webpage + multi-slide HTML deck", async () => {
+    const store = createTempStore();
+    const wf = store.create({
+      name: "WeChat Auto Multi-Image & Slides Flow",
+      nodes: [
+        {
+          id: "t1",
+          kind: "trigger",
+          title: "输入主题",
+          position: { x: 0, y: 0 },
+          config: { triggerType: "manual" },
+        },
+        {
+          id: "imgAuto",
+          kind: "artifact",
+          title: "正文自动配图",
+          position: { x: 260, y: -80 },
+          config: {
+            kind: "image",
+            countMode: "auto",
+            maxCount: 5,
+            prompt: "根据文章章节自动规划配图",
+          },
+        },
+        {
+          id: "imgCover",
+          kind: "artifact",
+          title: "独立封面图",
+          position: { x: 260, y: 120 },
+          config: {
+            kind: "image",
+            countMode: "single",
+            aspect: "16:9",
+            prompt: "独立 16:9 封面图",
+          },
+        },
+        {
+          id: "page1",
+          kind: "artifact",
+          title: "公众号排版页",
+          position: { x: 560, y: -40 },
+          config: { kind: "webpage", prompt: "把正文和所有配图排版成完整公众号页面" },
+        },
+        {
+          id: "deck1",
+          kind: "artifact",
+          title: "配套汇报 PPT",
+          position: { x: 560, y: 140 },
+          config: {
+            kind: "slides",
+            slideCount: 6,
+            countMode: "fixed",
+            count: 2,
+            prompt: "按主题生成两套不同受众版本 PPT",
+          },
+        },
+      ],
+      edges: [
+        { id: "e1", source: "t1", target: "imgAuto" },
+        { id: "e2", source: "t1", target: "imgCover" },
+        { id: "e3", source: "imgAuto", target: "page1" },
+        { id: "e4", source: "imgCover", target: "page1" },
+        { id: "e5", source: "imgAuto", target: "deck1" },
+      ],
+    });
+
+    const generatedMediaPrompts: string[] = [];
+    const savedCalls: Array<{ nodeId?: string; batchIndex?: number; kind: string; title: string }> =
+      [];
+    let webpageReceivedPrompt = "";
+    const slidesReceivedPrompts: string[] = [];
+
+    const runner = new LoomWorkflowRunner({
+      store,
+      runLlmPrompt: async (prompt) => {
+        if (prompt.includes("创意工作流编排规划师") && prompt.includes("「配图」")) {
+          return JSON.stringify({
+            items: [
+              {
+                title: "痛点场景图",
+                placement: "第1节·核心痛点",
+                caption: "桌面信息过载场景",
+                prompt: "Minimal editorial desk scene showing scattered notes",
+              },
+              {
+                title: "知识体系图",
+                placement: "第2节·搭建方法",
+                caption: "三层知识库结构视觉",
+                prompt: "Clean architectural diagram of a three-layer knowledge vault",
+              },
+              {
+                title: "复盘成长图",
+                placement: "第3节·长期复利",
+                caption: "安静书房晨光氛围",
+                prompt: "Warm sunlit minimalist study desk with notebook",
+              },
+            ],
+          });
+        }
+        if (prompt.includes("创意工作流编排规划师") && prompt.includes("「演示文稿」")) {
+          return JSON.stringify({
+            items: [
+              { title: "管理层精简版 PPT", placement: "决策汇报", prompt: "面向管理层 6 页汇报" },
+              { title: "实操落地版 PPT", placement: "团队培训", prompt: "面向执行团队 6 页实操" },
+            ],
+          });
+        }
+        if (prompt.includes("单文件 HTML 互动网页")) {
+          webpageReceivedPrompt = prompt;
+          return "<!DOCTYPE html><html><body><article><img src='/api/loom/files/agent/default/outputs/images/gen-1.png'/></article></body></html>";
+        }
+        if (prompt.includes("16:9 演示文稿单文件 HTML")) {
+          slidesReceivedPrompts.push(prompt);
+          return '<!DOCTYPE html><html><body><section class="loom-slide is-active" data-loom-slide="1"><div data-loom-slide-root="1" style="width:1280px;height:720px">Slide 1</div></section></body></html>';
+        }
+        return "ok";
+      },
+      generateMedia: async (input) => {
+        const idx = generatedMediaPrompts.length + 1;
+        generatedMediaPrompts.push(input.prompt);
+        const path = `outputs/images/gen-${idx}.png`;
+        return {
+          id: `task-${idx}`,
+          outputPath: path,
+          previewUrl: `/api/loom/files/agent/default/${path}`,
+        };
+      },
+      saveArtifactToCanvas: async (input) => {
+        savedCalls.push({
+          nodeId: input.nodeId,
+          batchIndex: input.batchIndex,
+          kind: input.kind,
+          title: input.title,
+        });
+        const suffix = input.batchIndex ?? 0;
+        return {
+          path:
+            input.imagePath ??
+            `workflows/${input.nodeId}-${suffix}.${input.kind === "webpage" || input.kind === "slides" ? "html" : "md"}`,
+          cardId: `card-${input.nodeId}-${suffix}`,
+          assetId: `asset-${input.nodeId}-${suffix}`,
+        };
+      },
+    });
+
+    const started = runner.startRun(wf.id, { triggerInput: "AI 时代如何搭建个人知识库" });
+    const done = await runner.waitForIdle(started.id);
+
+    expect(done?.status).toBe("succeeded");
+    // 3 auto-planned body images + 1 separate cover image = 4 total images generated
+    expect(generatedMediaPrompts).toHaveLength(4);
+    const imgAutoStep = done?.stepRuns.imgAuto;
+    expect(imgAutoStep?.outputItems).toHaveLength(3);
+    expect(imgAutoStep?.outputImagePaths).toHaveLength(3);
+    expect(imgAutoStep?.outputImageUrls).toHaveLength(3);
+    expect(imgAutoStep?.outputCanvasCardIds).toHaveLength(3);
+
+    // Downstream webpage received ALL 4 real image URLs (3 from auto card + 1 from separate cover card)
+    expect(webpageReceivedPrompt).toContain("上游已生成的真实媒体素材");
+    expect(webpageReceivedPrompt).toContain("第1节·核心痛点");
+    expect(webpageReceivedPrompt).toContain("outputs/images/gen-1.png");
+    expect(webpageReceivedPrompt).toContain("outputs/images/gen-4.png");
+
+    // Slides generated 2 distinct 6-slide HTML decks with real loom-slide markup
+    expect(slidesReceivedPrompts).toHaveLength(2);
+    expect(slidesReceivedPrompts[0]).toContain("恰好 6 页");
+    expect(done?.stepRuns.deck1?.outputItems).toHaveLength(2);
+    expect(done?.stepRuns.deck1?.outputCanvasCardIds).toEqual(["card-deck1-0", "card-deck1-1"]);
+
+    // Verify batchIndex increments cleanly so multi-output cards never clobber card 0
+    expect(savedCalls.filter((c) => c.nodeId === "imgAuto").map((c) => c.batchIndex)).toEqual([
+      0, 1, 2,
+    ]);
+
+    // Verify normalizeWorkflowArtifactBatchConfig handles single, fixed, auto, and clamping
+    expect(
+      normalizeWorkflowArtifactBatchConfig({ countMode: "auto", maxCount: 7 }, "image"),
+    ).toEqual({
+      countMode: "auto",
+      count: 4,
+      maxCount: 7,
+    });
+    expect(normalizeWorkflowArtifactBatchConfig({ count: 3 }, "document")).toEqual({
+      countMode: "fixed",
+      count: 3,
+      maxCount: 3,
+    });
+    expect(
+      normalizeWorkflowArtifactBatchConfig({ countMode: "auto", maxCount: 99 }, "image").maxCount,
+    ).toBe(12);
+
+    store.close();
+  });
+
+  it("createLoomWorkflowRunner resolves workspace-relative image paths to absolute paths for downstream LLM and falls back cleanly on vision_unsupported", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "wf-factory-paths-"));
+    tempDirs.push(dir);
+    const store = new LoomWorkflowStore(join(dir, "wf"));
+    const canvasStore = new LoomCanvasStore((agentId) =>
+      join(dir, "canvas", agentId.replace(/[^a-zA-Z0-9._-]+/g, "_")),
+    );
+    const assetStore = new LoomPersonalAssetStore(join(dir, "assets"));
+    const channelStore = new LoomNotificationChannelStore(join(dir, "channels"));
+
+    const compositeKey = "space-1::agent-1";
+    const relImg = "outputs/images/hero-test.png";
+    const absImg = await canvasStore.resolveSafeFilePath(compositeKey, relImg);
+    mkdirSync(join(absImg, ".."), { recursive: true });
+    writeFileSync(absImg, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+
+    const wf = store.create({
+      name: "Relative Image To Webpage Flow",
+      nodes: [
+        { id: "t1", kind: "trigger", title: "Input", position: { x: 0, y: 0 }, config: {} },
+        {
+          id: "img1",
+          kind: "artifact",
+          title: "Cover",
+          position: { x: 240, y: 0 },
+          config: { kind: "image" },
+        },
+        {
+          id: "page1",
+          kind: "artifact",
+          title: "Layout",
+          position: { x: 480, y: 0 },
+          config: { kind: "webpage", prompt: "Build page" },
+        },
+      ],
+      edges: [
+        { id: "e1", source: "t1", target: "img1" },
+        { id: "e2", source: "img1", target: "page1" },
+      ],
+    });
+
+    const receivedImageCalls: Array<readonly string[] | undefined> = [];
+    const runner = createLoomWorkflowRunner({
+      dataDir: dir,
+      engineDataRoot: dir,
+      spaceId: "space-1",
+      spaceKey: "space-1",
+      defaultAgentId: "agent-1",
+      store,
+      assetStore,
+      canvasStore,
+      notificationChannelStore: channelStore,
+      mediaService: {
+        generate: async () => ({
+          taskId: "media-1",
+          status: "done",
+          file: { path: relImg },
+        }),
+      },
+      runLlmPrompt: async (_prompt, imagePaths) => {
+        receivedImageCalls.push(imagePaths);
+        if (imagePaths && imagePaths.length > 0) {
+          const err = new Error("vision unsupported") as Error & { code?: string };
+          err.code = "vision_unsupported";
+          throw err;
+        }
+        return "<!DOCTYPE html><html><body>OK</body></html>";
+      },
+    });
+
+    const started = runner.startRun(wf.id, { agentId: "agent-1", triggerInput: "Test" });
+    const done = await runner.waitForIdle(started.id);
+
+    expect(done?.status).toBe("succeeded");
+    expect(receivedImageCalls).toHaveLength(2);
+    expect(receivedImageCalls[0]?.length).toBe(1);
+    expect(isAbsolute(receivedImageCalls[0]![0]!)).toBe(true);
+    expect(existsSync(receivedImageCalls[0]![0]!)).toBe(true);
+    expect(receivedImageCalls[1]).toBeUndefined();
+
+    store.close();
+  });
+
+  it("delegates workflow artifact nodes to generateCanonicalArtifact with upstream media manifest, referenceStrategy, and library registration", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "dp-wf-canonical-"));
+    tempDirs.push(dir);
+    const store = new LoomWorkflowStore(dir);
+    const assetStore = new LoomPersonalAssetStore(dir);
+    const channelStore = new LoomNotificationChannelStore(dir);
+    const wsRoot = join(dir, "ws", "space-1", "agent-1");
+    mkdirSync(wsRoot, { recursive: true });
+    const canvasStore = new LoomCanvasStore(() => wsRoot);
+
+    const wf = store.create({
+      name: "Canonical Pipeline Flow",
+      nodes: [
+        {
+          id: "t1",
+          kind: "trigger",
+          title: "入口",
+          position: { x: 0, y: 0 },
+          config: { mode: "manual" },
+        },
+        {
+          id: "img1",
+          kind: "artifact",
+          title: "生成插图",
+          position: { x: 240, y: 0 },
+          config: {
+            kind: "image",
+            title: "文章插图",
+            prompt: "生成封面主图：{{input}}",
+            referenceStrategy: "library_first",
+            designSystemId: "ds-brand-1",
+            deliverToCanvas: true,
+          },
+        },
+        {
+          id: "deck1",
+          kind: "artifact",
+          title: "生成演示文稿",
+          position: { x: 520, y: 0 },
+          config: {
+            kind: "slides",
+            title: "发布会 PPT",
+            prompt: "整理为演示文稿：{{input}}",
+            slideCount: 6,
+            referenceStrategy: "auto",
+            deliverToCanvas: true,
+          },
+        },
+      ],
+      edges: [
+        { id: "e1", source: "t1", target: "img1" },
+        { id: "e2", source: "img1", target: "deck1" },
+      ],
+    });
+
+    const canonicalCalls: Array<{
+      modality: string;
+      referenceStrategy?: string;
+      designSystemId?: string;
+      slideCount?: number;
+      prompt: string;
+      upstreamImagePaths?: readonly string[];
+    }> = [];
+    const savedAssets: unknown[] = [];
+
+    const runner = createLoomWorkflowRunner({
+      dataDir: dir,
+      engineDataRoot: dir,
+      spaceId: "space-1",
+      spaceKey: "space-1",
+      defaultAgentId: "agent-1",
+      store,
+      assetStore,
+      canvasStore,
+      notificationChannelStore: channelStore,
+      mediaService: {
+        generate: async () => {
+          throw new Error("should not bypass canonical artifact delegate");
+        },
+      },
+      runLlmPrompt: async () => {
+        throw new Error(
+          "should not run legacy single-shot HTML fallback when canonical delegate is wired",
+        );
+      },
+      onAssetSaved: (asset) => {
+        savedAssets.push(asset);
+      },
+      generateCanonicalArtifact: async (input) => {
+        canonicalCalls.push({
+          modality: input.modality,
+          referenceStrategy: input.referenceStrategy,
+          designSystemId: input.designSystemId,
+          slideCount: input.slideCount,
+          prompt: input.prompt,
+          upstreamImagePaths: input.upstreamImagePaths,
+        });
+        if (input.modality === "image") {
+          const imgRel = "outputs/images/canon-cover.png";
+          const imgAbs = join(wsRoot, imgRel);
+          mkdirSync(join(imgAbs, ".."), { recursive: true });
+          writeFileSync(imgAbs, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+          return {
+            text: `已生成产物：${imgRel}`,
+            outputPath: imgRel,
+            cardId: "card-img-1",
+          };
+        }
+        const deckRel = "outputs/presentations/launch-deck.html";
+        const deckAbs = join(wsRoot, deckRel);
+        mkdirSync(join(deckAbs, ".."), { recursive: true });
+        writeFileSync(
+          deckAbs,
+          '<!DOCTYPE html><html><body><section class="loom-slide" data-loom-slide="1">OK</section></body></html>',
+          "utf8",
+        );
+        return {
+          text: "<!DOCTYPE html><html><body>OK</body></html>",
+          outputPath: deckRel,
+          cardId: "card-deck-1",
+        };
+      },
+    });
+
+    const started = runner.startRun(wf.id, { agentId: "agent-1", triggerInput: "AI 知识库" });
+    const done = await runner.waitForIdle(started.id);
+
+    expect(done?.status).toBe("succeeded");
+    expect(canonicalCalls).toHaveLength(2);
+    expect(canonicalCalls[0]?.modality).toBe("image");
+    expect(canonicalCalls[0]?.referenceStrategy).toBe("library_first");
+    expect(canonicalCalls[0]?.designSystemId).toBe("ds-brand-1");
+    expect(canonicalCalls[1]?.modality).toBe("slides");
+    expect(canonicalCalls[1]?.slideCount).toBe(6);
+    expect(canonicalCalls[1]?.referenceStrategy).toBe("auto");
+    expect(canonicalCalls[1]?.upstreamImagePaths).toEqual(["outputs/images/canon-cover.png"]);
+    expect(canonicalCalls[1]?.prompt).toContain(
+      "/api/loom/files/agent/agent-1/outputs/images/canon-cover.png",
+    );
+    expect(done?.stepRuns.img1?.outputCanvasCardId).toBe("card-img-1");
+    expect(done?.stepRuns.deck1?.outputCanvasCardId).toBe("card-deck-1");
+    expect(savedAssets.length).toBeGreaterThanOrEqual(2);
 
     store.close();
   });

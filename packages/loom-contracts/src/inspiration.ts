@@ -93,6 +93,7 @@ export interface PromptGalleryListItem {
   readonly palette?: readonly PromptGalleryPaletteSwatch[] | undefined;
   readonly dnaZh?: string | undefined;
   readonly dnaEn?: string | undefined;
+  readonly vecScore?: number | undefined;
   readonly attributionUrl?: string | null | undefined;
   readonly attributionLabel?: string | null | undefined;
 }
@@ -132,6 +133,7 @@ export interface PromptGalleryFacetsResponse {
 
 export interface PromptGallerySearchInput {
   readonly q?: string | undefined;
+  readonly negQuery?: string | undefined;
   readonly mode?: "gallery" | "ai_reference" | undefined;
   readonly source?: string | undefined;
   readonly model?: string | undefined;

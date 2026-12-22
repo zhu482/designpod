@@ -165,15 +165,20 @@ import { canvasNodeDefaultTitle } from "./workbench/canvas-node-catalog";
 import type {
   OrganizationGroup,
   OrganizationGroupColor,
+  OrganizationGroupLayoutMode,
 } from "./workbench/canvas-organization-groups";
 import {
+  addOrganizationGroupRow,
   addOrganizationMembers,
+  computeOrganizationTableLayout,
   createOrganizationGroup,
   findEmptiedOrganizationGroupIds,
   moveRelativeGroupMembers,
   organizationMembers,
   organizationMove,
+  removeOrganizationGroupRow,
   removeOrganizationMembers,
+  reorderOrganizationGroupRow,
 } from "./workbench/canvas-organization-groups";
 import { duplicateCanvasPage } from "./workbench/canvas-page-duplication";
 import { computeAlignedNodePositions } from "./workbench/canvas-power-ops";
@@ -1972,9 +1977,7 @@ function FlowHome({
       ...(kind === "video"
         ? { text: "", videoAspect: "16:9", videoLength: 5, videoResolution: "720p" }
         : {}),
-      ...(kind === "audio"
-        ? { text: "", audioMode: "music", audioModel: "auto", audioLength: 30 }
-        : {}),
+      ...(kind === "audio" ? { text: "", audioModel: "auto" } : {}),
     };
     setBasicNodes((current) => [...(Array.isArray(current) ? current : []), item]);
     basicNodesRef.current = [...basicNodesRef.current, item];
@@ -3794,6 +3797,94 @@ function FlowHome({
     }
   }
 
+  function getOrganizationMemberMetrics(group: OrganizationGroup) {
+    const measured = flowApiRef.current?.getMeasuredSizes?.() ?? new Map();
+    const sizeMap = new Map<string, { width: number; height: number }>();
+    const boxMap = new Map<
+      string,
+      { id: string; x: number; y: number; width: number; height: number }
+    >();
+    const flowById = new Map(flowNodes.map((n) => [n.id, n]));
+    for (const id of group.memberIds) {
+      const flowNode = flowById.get(id);
+      const size = measured.get(id);
+      const width =
+        size?.width ??
+        flowNode?.measured?.width ??
+        flowNode?.width ??
+        Number(flowNode?.style?.width) ??
+        320;
+      const height =
+        size?.height ??
+        flowNode?.measured?.height ??
+        flowNode?.height ??
+        Number(flowNode?.style?.height) ??
+        200;
+      const safeW = Number.isFinite(width) && width > 0 ? width : 320;
+      const safeH = Number.isFinite(height) && height > 0 ? height : 200;
+      sizeMap.set(id, { width: safeW, height: safeH });
+      boxMap.set(id, {
+        id,
+        x: flowNode?.position.x ?? group.x,
+        y: flowNode?.position.y ?? group.y,
+        width: safeW,
+        height: safeH,
+      });
+    }
+    return { sizeMap, boxMap };
+  }
+
+  function applyOrganizationTableGroup(nextGroup: OrganizationGroup) {
+    const { sizeMap, boxMap } = getOrganizationMemberMetrics(nextGroup);
+    const laidOut = computeOrganizationTableLayout(nextGroup, sizeMap, boxMap);
+    history.run(() => {
+      if (laidOut.positions.length > 0) {
+        onNodePositionsCommit(laidOut.positions);
+      }
+      setOrganizationGroups((current) =>
+        current.map((item) => (item.id === nextGroup.id ? laidOut.group : item)),
+      );
+    });
+  }
+
+  function setOrganizationGroupLayoutMode(
+    group: OrganizationGroup,
+    mode: OrganizationGroupLayoutMode,
+  ) {
+    if (mode === "table") {
+      applyOrganizationTableGroup({ ...group, layoutMode: "table" });
+      return;
+    }
+    history.run(() => {
+      setOrganizationGroups((current) =>
+        current.map((item) =>
+          item.id === group.id ? { ...item, layoutMode: "free", rows: undefined } : item,
+        ),
+      );
+    });
+  }
+
+  function reorderOrganizationGroupRowAt(
+    group: OrganizationGroup,
+    fromIndex: number,
+    toIndex: number,
+  ) {
+    const reordered = reorderOrganizationGroupRow(group, fromIndex, toIndex);
+    if (reordered === group) return;
+    applyOrganizationTableGroup(reordered);
+  }
+
+  function addOrganizationGroupRowAction(group: OrganizationGroup) {
+    const withRow = addOrganizationGroupRow(group);
+    applyOrganizationTableGroup(withRow);
+  }
+
+  function removeOrganizationGroupEmptyRow(group: OrganizationGroup, rowId: string) {
+    const pruned = removeOrganizationGroupRow(group, rowId);
+    if (pruned === group) return;
+    applyOrganizationTableGroup(pruned);
+  }
+
   function arrangeOrganizationGroup(group: OrganizationGroup, mode: "grid" | "row" | "column") {
     const measured = flowApiRef.current?.getMeasuredSizes?.() ?? new Map();
     const boxes: Array<{ id: string; x: number; y: number; width: number; height: number }> = [];
@@ -5334,11 +5425,28 @@ function FlowHome({
       if (detail.agentId && hostCtx.projectId && detail.agentId !== hostCtx.projectId) return;
       const targetNodeId = typeof detail.nodeId === "string" ? detail.nodeId.trim() : "";
       const targetPath = typeof detail.filePath === "string" ? detail.filePath.trim() : "";
+      const scriptNodeId =
+        typeof detail.scriptNodeId === "string" ? detail.scriptNodeId.trim() : "";
+      const scriptMarkdown = typeof detail.scriptMarkdown === "string" ? detail.scriptMarkdown : "";
       if (!targetNodeId && !targetPath) return;
 
       let matched = false;
       setBasicNodes((current) => {
         const nextNodes = current.map((node) => {
+          if (
+            scriptNodeId &&
+            scriptMarkdown.trim() &&
+            node.kind === "text" &&
+            node.id === scriptNodeId
+          ) {
+            if ((node.text ?? "").trim() === scriptMarkdown.trim()) return node;
+            matched = true;
+            return {
+              ...node,
+              text: scriptMarkdown,
+              updatedAt: detail.savedAt ?? Date.now(),
+            };
+          }
           if (node.kind !== "clip") return node;
           const isMatch =
             (targetNodeId && node.id === targetNodeId) ||
@@ -5347,12 +5455,23 @@ function FlowHome({
           matched = true;
           const prevTimeline = node.clipTimeline ?? createEmptyClipTimeline();
           const nextClips = (detail.clips ?? []) as CanvasClipTimeline["clips"];
+          const nextScriptSignature =
+            scriptNodeId && scriptMarkdown.trim()
+              ? `${scriptNodeId}::${scriptMarkdown.trim()}`
+              : prevTimeline.scriptSignature;
           const nextTimeline: CanvasClipTimeline = {
             ...prevTimeline,
-            width: typeof detail.width === "number" && detail.width > 0 ? detail.width : prevTimeline.width,
+            width:
+              typeof detail.width === "number" && detail.width > 0
+                ? detail.width
+                : prevTimeline.width,
             height:
-              typeof detail.height === "number" && detail.height > 0 ? detail.height : prevTimeline.height,
+              typeof detail.height === "number" && detail.height > 0
+                ? detail.height
+                : prevTimeline.height,
             clips: nextClips,
+            ...(scriptNodeId ? { scriptNodeId } : {}),
+            ...(nextScriptSignature ? { scriptSignature: nextScriptSignature } : {}),
             ...(Array.isArray(detail.trackStates)
               ? { trackStates: detail.trackStates as CanvasClipTimeline["trackStates"] }
               : {}),
@@ -5360,7 +5479,9 @@ function FlowHome({
           const nextDuration = timelineDuration(nextTimeline);
           nextTimeline.playhead = Math.max(0, Math.min(prevTimeline.playhead || 0, nextDuration));
           const nextTitle =
-            typeof detail.title === "string" && detail.title.trim() ? detail.title.trim() : node.title;
+            typeof detail.title === "string" && detail.title.trim()
+              ? detail.title.trim()
+              : node.title;
           return {
             ...node,
             title: nextTitle,
@@ -8534,148 +8655,213 @@ function FlowHome({
     const collapsedOrgMemberIds = new Set(
       liveOrganizationGroups.filter((group) => group.collapsed).flatMap((group) => group.memberIds),
     );
-    const parentedMembers = organizationMembers(flowNodes, [
+    const flowNodeById = new Map(flowNodes.map((n) => [n.id, n]));
+    const liveMeasuredForGroups = flowApiRef.current?.getMeasuredSizes?.();
+
+    const tableLayoutByGroupId = new Map<
+      string,
+      ReturnType<typeof computeOrganizationTableLayout>
+    >();
+    const tableMemberWorldPosById = new Map<string, { x: number; y: number }>();
+    for (const group of liveOrganizationGroups) {
+      if (group.layoutMode !== "table" || group.collapsed) continue;
+      const sizeMap = new Map<string, { width: number; height: number }>();
+      for (const id of group.memberIds) {
+        const fn = flowNodeById.get(id);
+        const live = liveMeasuredForGroups?.get(id);
+        const w =
+          (live?.width && live.width > 0 ? live.width : undefined) ??
+          fn?.measured?.width ??
+          fn?.width ??
+          Number(fn?.style?.width) ??
+          320;
+        const h =
+          (live?.height && live.height > 0 ? live.height : undefined) ??
+          fn?.measured?.height ??
+          fn?.height ??
+          Number(fn?.style?.height) ??
+          200;
+        sizeMap.set(id, {
+          width: Number.isFinite(w) && w > 0 ? w : 320,
+          height: Number.isFinite(h) && h > 0 ? h : 200,
+        });
+      }
+      const tableLayout = computeOrganizationTableLayout(group, sizeMap);
+      tableLayoutByGroupId.set(group.id, tableLayout);
+      for (const pos of tableLayout.positions) {
+        tableMemberWorldPosById.set(pos.id, { x: pos.x, y: pos.y });
+      }
+    }
+
+    const flowNodesWithTableLayout =
+      tableMemberWorldPosById.size > 0
+        ? flowNodes.map((node) => {
+            const pos = tableMemberWorldPosById.get(node.id);
+            return pos ? { ...node, position: pos } : node;
+          })
+        : flowNodes;
+
+    const parentedMembers = organizationMembers(flowNodesWithTableLayout, [
       ...liveOrganizationGroups,
       ...flowGroupsForParenting,
     ]).map((node) => (collapsedOrgMemberIds.has(node.id) ? { ...node, hidden: true } : node));
 
     return [
-      ...liveOrganizationGroups.map((group) => ({
-        id: group.id,
-        type: "organizationGroup",
-        position: { x: group.x, y: group.y },
-        style: group.collapsed
-          ? { width: Math.max(248, Math.min(340, group.width)), height: 48 }
-          : { width: group.width, height: group.height },
-        dragHandle: ".node-drag-surface",
-        data: {
-          group,
-          count: group.memberIds.filter((id) => flowNodeIds.has(id)).length,
-          referenceReady:
-            group.memberIds.length > 0 &&
-            group.memberIds.every((id) => {
-              const refs = resolveCanvasSourceAttachments({ sourceNodeId: id, basicNodes, images });
-              return refs.length > 0 && refs.every((item) => item.mimeType.startsWith("image/"));
-            }),
-          onRename: (name: string) =>
-            history.run(() =>
-              setOrganizationGroups((current) =>
-                current.map((item) => (item.id === group.id ? { ...item, name } : item)),
-              ),
-            ),
-          onSetColor: (color: OrganizationGroupColor) =>
-            history.run(() =>
-              setOrganizationGroups((current) =>
-                current.map((item) => (item.id === group.id ? { ...item, color } : item)),
-              ),
-            ),
-          onToggleCollapse: () =>
-            history.run(() =>
-              setOrganizationGroups((current) =>
-                current.map((item) =>
-                  item.id === group.id ? { ...item, collapsed: !item.collapsed } : item,
-                ),
-              ),
-            ),
-          onArrangeMembers: (mode: "grid" | "row" | "column") =>
-            arrangeOrganizationGroup(group, mode),
-          onResizeEnd: (bounds: { x: number; y: number; width: number; height: number }) =>
-            history.run(() =>
-              setOrganizationGroups((current) =>
-                current.map((item) =>
-                  item.id === group.id
-                    ? {
-                        ...item,
-                        x: bounds.x,
-                        y: bounds.y,
-                        width: bounds.width,
-                        height: bounds.height,
-                      }
-                    : item,
-                ),
-              ),
-            ),
-          onSendToAi: () => {
-            const memberNodes = group.memberIds
-              .map((id) => {
-                const basic = basicNodes.find((b) => b.id === id);
-                if (basic) {
-                  return {
-                    id: basic.id,
-                    title: basic.title || group.name,
-                    kind: basic.kind,
-                    ...(basic.projectFilePath ? { path: basic.projectFilePath } : {}),
-                  };
-                }
-                const img = images.find((im) => im.id === id);
-                if (img) {
-                  return {
-                    id: img.id,
-                    title: img.prompt?.slice(0, 28) || (canvasLocale === "en" ? "Image" : "图片"),
-                    kind: "image",
-                    ...(img.path ? { path: img.path } : {}),
-                  };
-                }
-                return null;
-              })
-              .filter((item): item is NonNullable<typeof item> => Boolean(item));
-            if (memberNodes.length === 0) return;
-            emitLoomCanvasEvent("loom:canvas-send-selection-to-chat", { nodes: memberNodes });
-            notifyCanvasToast(
-              canvasLocale === "en"
-                ? `Sent ${memberNodes.length} card(s) from "${group.name}" to AI`
-                : `已将分组「${group.name}」的 ${memberNodes.length} 张卡片发给 AI`,
-              "success",
-            );
-          },
-          onSaveAllAssets: () => {
-            void batchSaveNodesToLibrary(group.memberIds);
-          },
-          onDownloadAll: () => {
-            void batchDownloadNodes(group.memberIds);
-          },
-          onAddNode: (kind: CanvasNodeCreationKind) => {
-            if (
-              !group.memberIds.length ||
-              !group.memberIds.every((id) => {
+      ...liveOrganizationGroups.map((group) => {
+        const tableLayout = tableLayoutByGroupId.get(group.id);
+        const rowBands = tableLayout?.rowBands;
+        const resolvedWidth = tableLayout ? tableLayout.group.width : group.width;
+        const resolvedHeight = tableLayout ? tableLayout.group.height : group.height;
+        return {
+          id: group.id,
+          type: "organizationGroup",
+          position: { x: group.x, y: group.y },
+          style: group.collapsed
+            ? { width: Math.max(248, Math.min(340, group.width)), height: 48 }
+            : { width: resolvedWidth, height: resolvedHeight },
+          dragHandle: ".node-drag-surface",
+          data: {
+            group,
+            count: group.memberIds.filter((id) => flowNodeIds.has(id)).length,
+            ...(rowBands ? { rowBands } : {}),
+            referenceReady:
+              group.memberIds.length > 0 &&
+              group.memberIds.some((id) => {
                 const refs = resolveCanvasSourceAttachments({
                   sourceNodeId: id,
                   basicNodes,
                   images,
                 });
-                return refs.length && refs.every((item) => item.mimeType.startsWith("image/"));
-              })
-            )
-              return shell.errors.groupRefNeedsImages;
-            addConnectedNode(group.id, kind, {
-              x: group.x,
-              y: group.y,
-              width: group.width,
-              height: group.height,
-            });
+                return refs.some((item) => !item.validationError);
+              }),
+            onRename: (name: string) =>
+              history.run(() =>
+                setOrganizationGroups((current) =>
+                  current.map((item) => (item.id === group.id ? { ...item, name } : item)),
+                ),
+              ),
+            onSetColor: (color: OrganizationGroupColor) =>
+              history.run(() =>
+                setOrganizationGroups((current) =>
+                  current.map((item) => (item.id === group.id ? { ...item, color } : item)),
+                ),
+              ),
+            onToggleCollapse: () =>
+              history.run(() =>
+                setOrganizationGroups((current) =>
+                  current.map((item) =>
+                    item.id === group.id ? { ...item, collapsed: !item.collapsed } : item,
+                  ),
+                ),
+              ),
+            onArrangeMembers: (mode: "grid" | "row" | "column") =>
+              arrangeOrganizationGroup(group, mode),
+            onSetLayoutMode: (mode: OrganizationGroupLayoutMode) =>
+              setOrganizationGroupLayoutMode(group, mode),
+            onReorderRow: (fromIndex: number, toIndex: number) =>
+              reorderOrganizationGroupRowAt(group, fromIndex, toIndex),
+            onAddRow: () => addOrganizationGroupRowAction(group),
+            onRemoveEmptyRow: (rowId: string) => removeOrganizationGroupEmptyRow(group, rowId),
+            onResizeEnd: (bounds: { x: number; y: number; width: number; height: number }) =>
+              history.run(() =>
+                setOrganizationGroups((current) =>
+                  current.map((item) =>
+                    item.id === group.id
+                      ? {
+                          ...item,
+                          x: bounds.x,
+                          y: bounds.y,
+                          width: bounds.width,
+                          height: bounds.height,
+                        }
+                      : item,
+                  ),
+                ),
+              ),
+            onSendToAi: () => {
+              const memberNodes = group.memberIds
+                .map((id) => {
+                  const basic = basicNodes.find((b) => b.id === id);
+                  if (basic) {
+                    return {
+                      id: basic.id,
+                      title: basic.title || group.name,
+                      kind: basic.kind,
+                      ...(basic.projectFilePath ? { path: basic.projectFilePath } : {}),
+                    };
+                  }
+                  const img = images.find((im) => im.id === id);
+                  if (img) {
+                    return {
+                      id: img.id,
+                      title: img.prompt?.slice(0, 28) || (canvasLocale === "en" ? "Image" : "图片"),
+                      kind: "image",
+                      ...(img.path ? { path: img.path } : {}),
+                    };
+                  }
+                  return null;
+                })
+                .filter((item): item is NonNullable<typeof item> => Boolean(item));
+              if (memberNodes.length === 0) return;
+              emitLoomCanvasEvent("loom:canvas-send-selection-to-chat", { nodes: memberNodes });
+              notifyCanvasToast(
+                canvasLocale === "en"
+                  ? `Sent ${memberNodes.length} card(s) from "${group.name}" to AI`
+                  : `已将分组「${group.name}」的 ${memberNodes.length} 张卡片发给 AI`,
+                "success",
+              );
+            },
+            onSaveAllAssets: () => {
+              void batchSaveNodesToLibrary(group.memberIds);
+            },
+            onDownloadAll: () => {
+              void batchDownloadNodes(group.memberIds);
+            },
+            onAddNode: (kind: CanvasNodeCreationKind) => {
+              if (
+                !group.memberIds.length ||
+                !group.memberIds.some((id) => {
+                  const refs = resolveCanvasSourceAttachments({
+                    sourceNodeId: id,
+                    basicNodes,
+                    images,
+                  });
+                  return refs.some((item) => !item.validationError);
+                })
+              )
+                return shell.errors.groupRefNeedsImages;
+              addConnectedNode(group.id, kind, {
+                x: group.x,
+                y: group.y,
+                width: resolvedWidth,
+                height: resolvedHeight,
+              });
+            },
+            onDissolve: () =>
+              history.run(() => {
+                try {
+                  const plan = planGroupDissolve(
+                    group,
+                    group.memberIds.map((id) => ({ id, x: 0, y: 0 })),
+                    edgesRef.current,
+                  );
+                  setEdges(plan.edges);
+                  setOrganizationGroups((current) =>
+                    current.filter((item) => item.id !== group.id),
+                  );
+                  const rawGroup = group as OrganizationGroup & {
+                    processRole?: unknown;
+                    processForCardId?: unknown;
+                  };
+                  recordDismissedProcessRole(rawGroup.processRole, rawGroup.processForCardId);
+                } catch (error) {
+                  return error instanceof Error ? error.message : shell.errors.cannotUngroup;
+                }
+              }),
+            onRemove: () => removeOrganizationGroup(group.id),
           },
-          onDissolve: () =>
-            history.run(() => {
-              try {
-                const plan = planGroupDissolve(
-                  group,
-                  group.memberIds.map((id) => ({ id, x: 0, y: 0 })),
-                  edgesRef.current,
-                );
-                setEdges(plan.edges);
-                setOrganizationGroups((current) => current.filter((item) => item.id !== group.id));
-                const rawGroup = group as OrganizationGroup & {
-                  processRole?: unknown;
-                  processForCardId?: unknown;
-                };
-                recordDismissedProcessRole(rawGroup.processRole, rawGroup.processForCardId);
-              } catch (error) {
-                return error instanceof Error ? error.message : shell.errors.cannotUngroup;
-              }
-            }),
-          onRemove: () => removeOrganizationGroup(group.id),
-        },
-      })),
+        };
+      }),
       ...workflowFlowNodes,
       ...parentedMembers,
     ];

@@ -1,6 +1,5 @@
 "use client";
 
-import type { LoomMediaAudioMode } from "@designpod/canvas-contracts/ipc";
 import React from "react";
 import { projectFetch, projectFileUrl } from "../../platform/api-base";
 import { useCanvasFlush } from "../../platform/canvas-compat";
@@ -21,15 +20,15 @@ import type { InlineCanvasAttachmentItem } from "../useInlineCanvasTokens";
 import { useInlineAttachmentEditor } from "../useInlineCanvasTokens";
 import { AudioComposerPanel } from "./AudioComposerPanel";
 import { AudioOutputPreview } from "./AudioOutputPreview";
+import type { AudioComposerMode } from "./audio-node-helpers";
 import {
   AUDIO_CARD_DEFAULT_HEIGHT,
   AUDIO_CARD_DEFAULT_WIDTH,
   AUDIO_CARD_MIN_HEIGHT,
   AUDIO_CARD_MIN_WIDTH,
-  DEFAULT_AUDIO_LENGTHS_SEC,
   downloadAudioResult,
   mergeAudioResults,
-  normalizeAudioMode,
+  normalizeAudioComposerMode,
   resolveAudioGenerationPrompt,
   selectVisibleMusicModels,
 } from "./audio-node-helpers";
@@ -48,9 +47,7 @@ export const AudioCanvasNode = React.memo(function AudioCanvasNode({
   const flushCanvas = useCanvasFlush();
   const submitMedia = useCanvasMediaSubmission();
 
-  const [openToolbarMenu, setOpenToolbarMenu] = React.useState<"" | "model" | "params" | "voice">(
-    "",
-  );
+  const [openToolbarMenu, setOpenToolbarMenu] = React.useState<"" | "model" | "voice">("");
   const [expanded, setExpanded] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const [cancelling, setCancelling] = React.useState(false);
@@ -83,25 +80,18 @@ export const AudioCanvasNode = React.memo(function AudioCanvasNode({
     }
   }, [acceptedTaskId, task?.id]);
 
-  const mode: LoomMediaAudioMode = normalizeAudioMode(item.audioMode);
+  const mode: AudioComposerMode = normalizeAudioComposerMode(item.audioMode);
   const selectedModel = item.audioModel?.trim() || "auto";
-  const lengthOptions = media.musicLengthsSec?.length
-    ? media.musicLengthsSec
-    : DEFAULT_AUDIO_LENGTHS_SEC;
-  const lengthSec =
-    typeof item.audioLength === "number" && item.audioLength > 0
-      ? item.audioLength
-      : (lengthOptions[1] ?? 30);
   const selectedVoiceId = item.audioVoiceId ?? media.speech?.defaultVoiceId ?? "";
 
   const visibleMusicModels = React.useMemo(
-    () => selectVisibleMusicModels(media.music ?? [], mode === "sfx" ? "sfx" : "music"),
-    [media.music, mode],
+    () => selectVisibleMusicModels(media.music ?? [], "music"),
+    [media.music],
   );
-  const modeReady =
-    mode === "speech"
-      ? Boolean(media.speech?.ready || (media.speech?.availableProviders?.length ?? 0) > 0)
-      : visibleMusicModels.length > 0;
+  const speechReady = Boolean(
+    media.speech?.ready || (media.speech?.availableProviders?.length ?? 0) > 0,
+  );
+  const modeReady = mode === "speech" ? speechReady : visibleMusicModels.length > 0;
 
   const textSources = React.useMemo(() => {
     const out: Array<{ name: string; path: string; linked: boolean }> = [];
@@ -190,17 +180,13 @@ export const AudioCanvasNode = React.memo(function AudioCanvasNode({
         : "Submitting audio task…"
       : mode === "speech"
         ? isZh
-          ? "正在合成人声配音…"
+          ? "正在合成配音…"
           : "Synthesizing voiceover…"
-        : mode === "sfx"
-          ? isZh
-            ? "正在生成音效…"
-            : "Generating sound effect…"
-          : isZh
-            ? "正在生成配乐…"
-            : "Generating music…");
+        : isZh
+          ? "正在生成音乐…"
+          : "Generating music…");
 
-  const handleModeChange = (nextMode: LoomMediaAudioMode) => {
+  const handleModeChange = (nextMode: AudioComposerMode) => {
     if (nextMode === mode) return;
     setNote("");
     setOpenToolbarMenu("");
@@ -221,11 +207,11 @@ export const AudioCanvasNode = React.memo(function AudioCanvasNode({
       setNote(
         mode === "speech"
           ? isZh
-            ? "请先配置语音渠道或连接 OpenAI / OpenRouter / xAI 密钥"
-            : "Configure a voice provider or add an OpenAI / OpenRouter / xAI key first"
+            ? "请先配置语音渠道或连接 Google / OpenAI / OpenRouter / xAI 密钥"
+            : "Configure a voice provider or add a Google / OpenAI / OpenRouter / xAI key first"
           : isZh
-            ? "请先在模型设置中配置音乐/音效 API Key"
-            : "Configure a music/SFX API key under Model Settings first",
+            ? "请先在模型设置中配置音乐 API Key"
+            : "Configure a music API key under Model Settings first",
       );
       return;
     }
@@ -260,7 +246,6 @@ export const AudioCanvasNode = React.memo(function AudioCanvasNode({
         audioMode: mode,
         prompt,
         ...(selectedModel !== "auto" ? { model: selectedModel } : {}),
-        ...(mode !== "speech" ? { length: lengthSec } : {}),
         ...(mode === "speech" && selectedVoiceId ? { voiceId: selectedVoiceId } : {}),
         output: outputPath,
         lineage: { sourceNodeIds: [item.id] },
@@ -293,7 +278,6 @@ export const AudioCanvasNode = React.memo(function AudioCanvasNode({
           status: "running",
           mode,
           model: selectedModel === "auto" ? "" : selectedModel,
-          length: mode === "speech" ? undefined : lengthSec,
           voiceId: mode === "speech" ? selectedVoiceId || undefined : undefined,
           createdAt: Date.now(),
           progress: [],
@@ -323,7 +307,6 @@ export const AudioCanvasNode = React.memo(function AudioCanvasNode({
     item.id,
     item.linkedAttachments,
     item.projectFilePath,
-    lengthSec,
     mode,
     modeReady,
     selectedModel,
@@ -423,7 +406,6 @@ export const AudioCanvasNode = React.memo(function AudioCanvasNode({
         busy={busy}
         submitting={submissionPending}
         isZh={isZh}
-        mode={mode}
         statusText={statusText}
         results={results}
         activeResultIndex={activeResultIndex}
@@ -454,9 +436,6 @@ export const AudioCanvasNode = React.memo(function AudioCanvasNode({
           speech={media.speech}
           selectedVoiceId={selectedVoiceId}
           onVoiceChange={(nextVoice) => onPatch(item.id, { audioVoiceId: nextVoice })}
-          lengthSec={lengthSec}
-          lengthOptions={lengthOptions}
-          onLengthChange={(nextLength) => onPatch(item.id, { audioLength: nextLength })}
           modeReady={modeReady}
           busy={busy}
           submitting={submissionPending}

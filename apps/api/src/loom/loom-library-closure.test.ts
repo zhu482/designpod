@@ -486,4 +486,94 @@ describe("Loom Personal Library Full Closure (/api/loom/personal-assets/*)", () 
       expect(data.analysisByAssetId?.[uploaded.id]?.metadataStatus).toBe("ready");
     });
   });
+
+  it("persists, reads, exposes in /lineage, and deletes manual graph links via /api/loom/personal-assets/links", async () => {
+    const createRes = await app.request("/api/loom/personal-assets/links", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        links: [
+          {
+            id: "ml-e2e-1",
+            sourceAssetId: "asset:pa-source-1",
+            targetAssetId: "asset:pa-target-1",
+            kind: "manual",
+            label: "参考自",
+          },
+        ],
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const created = (await createRes.json()) as {
+      ok: boolean;
+      links: Array<{ id: string; sourceAssetId: string; targetAssetId: string; label: string }>;
+    };
+    expect(created.ok).toBe(true);
+    expect(created.links[0]).toMatchObject({
+      id: "ml-e2e-1",
+      sourceAssetId: "pa-source-1",
+      targetAssetId: "pa-target-1",
+      label: "参考自",
+    });
+
+    const listRes = await app.request("/api/loom/personal-assets/links?kind=manual");
+    expect(listRes.status).toBe(200);
+    const listed = (await listRes.json()) as { ok: boolean; links: Array<{ id: string }> };
+    expect(listed.links.map((l) => l.id)).toContain("ml-e2e-1");
+
+    const lineageRes = await app.request("/api/loom/personal-assets/lineage");
+    expect(lineageRes.status).toBe(200);
+    const lineageJson = (await lineageRes.json()) as {
+      ok: boolean;
+      manualLinks?: Array<{ id: string }>;
+    };
+    expect(lineageJson.manualLinks?.map((l) => l.id)).toContain("ml-e2e-1");
+
+    const delRes = await app.request("/api/loom/personal-assets/links/ml-e2e-1", {
+      method: "DELETE",
+    });
+    expect(delRes.status).toBe(200);
+    expect(await delRes.json()).toEqual({ ok: true, deleted: true });
+
+    // 50 concurrent mixed link writes/reads + 3x repeated legacy batch migration idempotency
+    const burst = Array.from({ length: 50 }, (_, idx) => {
+      if (idx % 5 === 0) {
+        return app.request("/api/loom/personal-assets/links?kind=manual");
+      }
+      return app.request("/api/loom/personal-assets/links", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: `ml-burst-${idx % 20}`,
+          sourceAssetId: `asset:pa-src-${idx % 10}`,
+          targetAssetId: `asset:pa-dst-${(idx % 10) + 1}`,
+          kind: "manual",
+          label: "并发压测",
+        }),
+      });
+    });
+    const burstRes = await Promise.all(burst);
+    expect(burstRes.every((r) => r.status < 400)).toBe(true);
+
+    const legacyBatch = Array.from({ length: 20 }, (_, i) => ({
+      id: `ml-legacy-${i}`,
+      sourceAssetId: `asset:legacy-a-${i}`,
+      targetAssetId: `asset:legacy-b-${i}`,
+      kind: "manual",
+      label: "旧缓存迁移",
+      createdAt: 1700000000000 + i,
+    }));
+    for (let rep = 0; rep < 3; rep += 1) {
+      const mRes = await app.request("/api/loom/personal-assets/links", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ links: legacyBatch }),
+      });
+      expect(mRes.status).toBe(201);
+    }
+
+    const afterRes = await app.request("/api/loom/personal-assets/links?kind=manual");
+    const afterData = (await afterRes.json()) as { ok: boolean; links: Array<{ id: string }> };
+    expect(afterData.links.filter((l) => l.id.startsWith("ml-legacy-"))).toHaveLength(20);
+  });
 });

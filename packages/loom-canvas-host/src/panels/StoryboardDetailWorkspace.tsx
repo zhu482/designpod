@@ -12,6 +12,7 @@ import {
   resizeStorylineSegment,
   resolveSegmentAtTime,
   segmentStartSec,
+  serializeStorylineToScriptMarkdown,
   setProjectMusic,
   splitStorylineSegment,
   toClipEditorTimeline,
@@ -46,7 +47,10 @@ import {
 import { ExportVideoModal } from "../video/VideoModals";
 import { useRafPanelResize } from "../video/video-workspace-helpers";
 import type { LoomWorkspaceFileSyncPort } from "../workspace/live-focus-sync";
-import { publishLoomLiveFocusWith } from "../workspace/live-focus-sync";
+import {
+  publishLoomLiveFocusWith,
+  startExternalFileWatcherWith,
+} from "../workspace/live-focus-sync";
 import type { LoomPanelMountHandle, LoomPanelToastAdapter } from "./shared";
 import { createReactPanelMount } from "./shared";
 import type { LoomVideoWorkspacePort } from "./VideoDetailWorkspace";
@@ -233,7 +237,8 @@ export interface LoomStoryboardDetailWorkspaceProps {
   allowExternalOpen?: boolean | undefined;
   rawMode?: boolean | undefined;
   onRawModeChange?: ((rawMode: boolean) => void) | undefined;
-  fileSyncPort: Pick<LoomWorkspaceFileSyncPort, "writeFile">;
+  fileSyncPort: Pick<LoomWorkspaceFileSyncPort, "writeFile"> &
+    Partial<Pick<LoomWorkspaceFileSyncPort, "statFile" | "readTextFile">>;
   videoPort?: LoomVideoWorkspacePort | undefined;
   onOpenExternally: () => void;
   onReveal?: (() => void) | undefined;
@@ -297,8 +302,8 @@ export function LoomStoryboardDetailWorkspace(props: LoomStoryboardDetailWorkspa
   const [selectedSegmentId, setSelectedSegmentId] = React.useState<string | null>(
     () => storyline.segments[0]?.id ?? null,
   );
-  const [leftWidth, setLeftWidth] = React.useState(280);
-  const [timelineHeight, setTimelineHeight] = React.useState(168);
+  const [leftWidth, setLeftWidth] = React.useState(308);
+  const [timelineHeight, setTimelineHeight] = React.useState(184);
 
   const [showExportModal, setShowExportModal] = React.useState(false);
   const [exportState, setExportState] = React.useState<{
@@ -317,6 +322,7 @@ export function LoomStoryboardDetailWorkspace(props: LoomStoryboardDetailWorkspa
   const propsRef = React.useRef(props);
   propsRef.current = props;
   const lastSavedJsonRef = React.useRef<string>(props.initialRawContent);
+  const lastSelfWriteAtRef = React.useRef<number>(0);
   const saveTimerRef = React.useRef<number | null>(null);
   const pendingSaveRef = React.useRef<{
     agentId: string;
@@ -325,7 +331,8 @@ export function LoomStoryboardDetailWorkspace(props: LoomStoryboardDetailWorkspa
     json: string;
     project: VideoStorylineProject;
     sourceNodeId?: string | undefined;
-    fileSyncPort: Pick<LoomWorkspaceFileSyncPort, "writeFile">;
+    fileSyncPort: Pick<LoomWorkspaceFileSyncPort, "writeFile"> &
+      Partial<Pick<LoomWorkspaceFileSyncPort, "statFile" | "readTextFile">>;
   } | null>(null);
   const exportAbortRef = React.useRef<AbortController | null>(null);
   const onRawModeChangeRef = React.useRef(props.onRawModeChange);
@@ -440,6 +447,58 @@ export function LoomStoryboardDetailWorkspace(props: LoomStoryboardDetailWorkspa
     );
   }, [initialParsed, props.initialRawContent]);
 
+  // Hot-reload when the Agent or another view updates this .timeline.json / .storyboard.json on disk.
+  React.useEffect(() => {
+    const port = props.fileSyncPort;
+    if (!port.statFile || !port.readTextFile) return;
+    const watchPort: Pick<LoomWorkspaceFileSyncPort, "statFile" | "readTextFile"> = {
+      statFile: port.statFile,
+      readTextFile: port.readTextFile,
+    };
+    return startExternalFileWatcherWith(watchPort, {
+      agentId: () => propsRef.current.agentId,
+      serverId: () => propsRef.current.serverId,
+      filePath: () => propsRef.current.filePath,
+      isLocallyBusy: () => pendingSaveRef.current !== null,
+      getLastSelfWriteAt: () => lastSelfWriteAtRef.current,
+      getCurrentContent: () => lastSavedJsonRef.current,
+      onExternalContent: (nextRaw) => {
+        const parsed = parseStorylineDocument(nextRaw, { id: projectKey, title: displayTitle });
+        if (!parsed) return;
+        lastSavedJsonRef.current = nextRaw;
+        sourceMetaRef.current = {
+          sourceKind: parsed.sourceKind,
+          sourceNodeId: parsed.sourceNodeId ?? sourceMetaRef.current.sourceNodeId,
+        };
+        setHistory(createStorylineHistory(parsed.project));
+        setSelectedSegmentId((prev) =>
+          prev && parsed.project.segments.some((s) => s.id === prev)
+            ? prev
+            : (parsed.project.segments[0]?.id ?? null),
+        );
+        if (
+          parsed.sourceKind === "timeline_manifest" ||
+          isTimelineManifestPath(propsRef.current.filePath)
+        ) {
+          const projected = toClipEditorTimeline(parsed.project);
+          dispatchTimelineSavedToCanvas({
+            agentId: propsRef.current.agentId,
+            filePath: propsRef.current.filePath,
+            ...(sourceMetaRef.current.sourceNodeId
+              ? { nodeId: sourceMetaRef.current.sourceNodeId }
+              : {}),
+            title: parsed.project.title,
+            width: parsed.project.width,
+            height: parsed.project.height,
+            clips: projected.clips,
+            ...(projected.trackStates ? { trackStates: projected.trackStates } : {}),
+            savedAt: Date.now(),
+          });
+        }
+      },
+    });
+  }, [displayTitle, projectKey, props.fileSyncPort]);
+
   const flushPendingSave = React.useCallback((): Promise<void> => {
     if (saveTimerRef.current !== null) {
       window.clearTimeout(saveTimerRef.current);
@@ -449,6 +508,7 @@ export function LoomStoryboardDetailWorkspace(props: LoomStoryboardDetailWorkspa
     if (!pending) return Promise.resolve();
     pendingSaveRef.current = null;
     lastSavedJsonRef.current = pending.json;
+    lastSelfWriteAtRef.current = Date.now();
     return pending.fileSyncPort
       .writeFile({
         agentId: pending.agentId,
@@ -462,6 +522,9 @@ export function LoomStoryboardDetailWorkspace(props: LoomStoryboardDetailWorkspa
           isTimelineManifestPath(pending.filePath)
         ) {
           const projected = toClipEditorTimeline(pending.project);
+          const scriptMarkdown = pending.project.scriptNodeId
+            ? serializeStorylineToScriptMarkdown(pending.project)
+            : undefined;
           dispatchTimelineSavedToCanvas({
             agentId: pending.agentId,
             filePath: pending.filePath,
@@ -471,6 +534,8 @@ export function LoomStoryboardDetailWorkspace(props: LoomStoryboardDetailWorkspa
             height: pending.project.height,
             clips: projected.clips,
             ...(projected.trackStates ? { trackStates: projected.trackStates } : {}),
+            ...(pending.project.scriptNodeId ? { scriptNodeId: pending.project.scriptNodeId } : {}),
+            ...(scriptMarkdown ? { scriptMarkdown } : {}),
             savedAt: Date.now(),
           });
         }
@@ -913,24 +978,35 @@ export function LoomStoryboardDetailWorkspace(props: LoomStoryboardDetailWorkspa
 
   return (
     <>
-      <header className="loom-detail-header loom-video-header">
-        <div className="loom-video-header-left" />
-
-        <div className="loom-video-header-center">
-          <button
-            type="button"
-            className={`loom-video-header-btn${leftTab === "story" ? " is-active" : ""}`}
-            onClick={() => setLeftTab("story")}
+      <header className="loom-detail-header loom-video-header loom-sl-header">
+        <div className="loom-video-header-left loom-sl-header-left">
+          <div
+            className="loom-sl-seg-tabs"
+            role="tablist"
+            aria-label={isEn ? "Panel view" : "面板切换"}
           >
-            {isEn ? "Storyline" : "故事线"}
-          </button>
-          <button
-            type="button"
-            className={`loom-video-header-btn${leftTab === "assets" ? " is-active" : ""}`}
-            onClick={() => setLeftTab("assets")}
-          >
-            {isEn ? "Assets" : "素材"}
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={leftTab === "story"}
+              className={`loom-sl-seg-tab${leftTab === "story" ? " is-active" : ""}`}
+              onClick={() => setLeftTab("story")}
+            >
+              {isEn ? "Storyline" : "故事线"}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={leftTab === "assets"}
+              className={`loom-sl-seg-tab${leftTab === "assets" ? " is-active" : ""}`}
+              onClick={() => setLeftTab("assets")}
+            >
+              {isEn ? "Assets" : "素材"}
+            </button>
+          </div>
+          <span className="loom-sl-header-spec">
+            {`${storyline.aspectRatio} · ${totalSec.toFixed(1)}s`}
+          </span>
         </div>
 
         <div className="loom-video-header-right">
@@ -973,12 +1049,15 @@ export function LoomStoryboardDetailWorkspace(props: LoomStoryboardDetailWorkspa
               }}
             >
               <StorylineSidebar
+                agentId={props.agentId}
+                serverId={props.serverId}
                 isEn={isEn}
                 tab={leftTab}
                 project={storyline}
                 selectedSegmentId={selectedSegmentId}
                 onSelectSegment={handleSelectSegment}
                 onUpdateSegment={handleUpdateSegment}
+                onResizeSegment={handleResizeSegment}
                 onReorderSegment={handleReorderSegment}
                 onAddSegment={handleAddSegment}
                 onUpdateMusicBpm={handleUpdateMusicBpm}
@@ -994,6 +1073,8 @@ export function LoomStoryboardDetailWorkspace(props: LoomStoryboardDetailWorkspa
               project={projectedVideoProject}
               selectedClipId={selectedSegmentId}
               clock={clock}
+              studioSurface="light"
+              hideTransformHandles
               onSelectClip={handlePreviewSelectClip}
               onTransformClip={handlePreviewTransformClip}
               onUpdateText={handlePreviewUpdateText}

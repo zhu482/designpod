@@ -6,7 +6,7 @@ import { buildLoomFileUrl } from "../../loom-file-url";
 import type { PlaybackClock } from "../playback-clock";
 
 const PX_PER_SEC = 68;
-const CLIP_GAP = 2;
+const CLIP_GAP = 3;
 const MIN_CLIP_PX = 84;
 
 function clipPixelWidth(seg: VideoStorylineSegment): number {
@@ -14,20 +14,22 @@ function clipPixelWidth(seg: VideoStorylineSegment): number {
 }
 
 function timeToTrackPx(segments: readonly VideoStorylineSegment[], timeSec: number): number {
+  if (segments.length === 0) return Math.max(0, Math.round(timeSec * PX_PER_SEC));
   let accT = 0;
   let accX = 0;
   for (let i = 0; i < segments.length; i += 1) {
     const seg = segments[i]!;
     const w = clipPixelWidth(seg);
-    if (timeSec <= accT + seg.durationSec || i === segments.length - 1) {
+    if (timeSec <= accT + seg.durationSec) {
       const frac =
         seg.durationSec > 0 ? Math.max(0, Math.min(1, (timeSec - accT) / seg.durationSec)) : 0;
       return Math.round(accX + frac * w);
     }
     accT += seg.durationSec;
-    accX += w + CLIP_GAP;
+    accX += w + (i < segments.length - 1 ? CLIP_GAP : 0);
   }
-  return accX;
+  // Continue linearly past total duration so ruler ticks never collide at the tail.
+  return Math.round(accX + Math.max(0, timeSec - accT) * PX_PER_SEC);
 }
 
 function trackPxToTime(segments: readonly VideoStorylineSegment[], px: number): number {
@@ -156,9 +158,14 @@ export const StorylineTimelineDock = React.memo(function StorylineTimelineDock(
   );
 
   const rulerSecs = React.useMemo(() => {
-    const count = Math.max(4, Math.ceil(totalSec));
+    const count = Math.max(8, Math.ceil(totalSec) + 2);
     return Array.from({ length: count + 1 }, (_, i) => i);
   }, [totalSec]);
+
+  const innerWidth = React.useMemo(() => {
+    const lastTick = rulerSecs[rulerSecs.length - 1] ?? 8;
+    return Math.max(trackWidth + 96, timeToTrackPx(project.segments, lastTick) + 40, 620);
+  }, [project.segments, rulerSecs, trackWidth]);
 
   const waveBars = React.useMemo(() => {
     const count = Math.max(28, Math.floor(trackWidth / 10));
@@ -198,15 +205,6 @@ export const StorylineTimelineDock = React.memo(function StorylineTimelineDock(
             <Trash2 size={12.5} strokeWidth={1.75} aria-hidden="true" />
             <span>{isEn ? "Delete" : "删除"}</span>
           </button>
-          <button
-            type="button"
-            className="loom-vs-tl-tool-btn"
-            onClick={props.onAddSegment}
-            title={isEn ? "Add beat" : "加一幕"}
-            aria-label={isEn ? "Add beat" : "加一幕"}
-          >
-            <Plus size={13} strokeWidth={1.75} aria-hidden="true" />
-          </button>
         </div>
 
         <div className="loom-vs-tl-toolbar-group">
@@ -216,17 +214,22 @@ export const StorylineTimelineDock = React.memo(function StorylineTimelineDock(
             onClick={props.onToggleBeatSnap}
             title={isEn ? "Toggle beat snap" : "开关鼓点磁吸"}
           >
-            {project.music?.bpm ? `${project.music.bpm} BPM` : isEn ? "Snap" : "鼓点磁吸"}
+            <span className="loom-sl-bpm-dot" aria-hidden="true" />
+            <span>
+              {project.music?.bpm
+                ? isEn
+                  ? `${project.music.bpm} BPM · Snap`
+                  : `${project.music.bpm} BPM · 磁吸`
+                : isEn
+                  ? "Beat Snap"
+                  : "鼓点磁吸"}
+            </span>
           </button>
         </div>
       </div>
 
       <div className="loom-sl-tl-bed">
-        <div
-          ref={innerRef}
-          className="loom-sl-tl-inner"
-          style={{ width: Math.max(trackWidth + 24, 600) }}
-        >
+        <div ref={innerRef} className="loom-sl-tl-inner" style={{ width: innerWidth }}>
           <div className="loom-sl-ruler" onPointerDown={handleRulerPointerDown}>
             {rulerSecs.map((sec) => (
               <span
@@ -348,53 +351,56 @@ export const StorylineTimelineDock = React.memo(function StorylineTimelineDock(
                 </div>
               );
             })}
+            <button
+              type="button"
+              className="loom-sl-clip-add"
+              onClick={props.onAddSegment}
+              title={isEn ? "Add shot" : "添加一幕"}
+              aria-label={isEn ? "Add shot" : "添加一幕"}
+            >
+              <Plus size={15} strokeWidth={1.75} aria-hidden="true" />
+            </button>
           </div>
 
           <div
-            className="loom-sl-music-bar"
-            style={{ width: Math.max(trackWidth, 240) }}
+            className={`loom-sl-music-bar${project.music ? "" : " is-empty"}`}
+            style={{ width: Math.max(trackWidth, 260) }}
             onPointerDown={handleRulerPointerDown}
           >
-            {beatMarkers.map((m) => (
-              <span
-                key={m.beatIndex}
-                className="loom-sl-beat-dot"
-                style={{
-                  left: timeToTrackPx(project.segments, m.timeSec),
-                  width: m.strong ? 4 : 2,
-                  height: m.strong ? 4 : 2,
-                  opacity: m.strong ? 0.78 : 0.3,
-                }}
-              />
-            ))}
-            <Music
-              size={12}
-              strokeWidth={1.75}
-              style={{ color: "#1e8e54", flexShrink: 0 }}
-              aria-hidden="true"
-            />
-            <div
-              style={{
-                flex: 1,
-                display: "flex",
-                alignItems: "center",
-                gap: 3,
-                height: 14,
-                overflow: "hidden",
-              }}
-            >
-              {waveBars.map((bar) => (
-                <span
-                  key={bar.key}
-                  style={{
-                    flex: 1,
-                    height: `${bar.heightPct}%`,
-                    borderRadius: 9999,
-                    background: "rgba(46, 158, 91, 0.45)",
-                  }}
-                />
-              ))}
-            </div>
+            {project.music && project.beatSnapEnabled
+              ? beatMarkers.map((m) => (
+                  <span
+                    key={m.beatIndex}
+                    className="loom-sl-beat-dot"
+                    style={{
+                      left: timeToTrackPx(project.segments, m.timeSec),
+                      width: m.strong ? 3.5 : 2,
+                      height: m.strong ? 3.5 : 2,
+                      opacity: m.strong ? 0.55 : 0.22,
+                    }}
+                  />
+                ))
+              : null}
+            <Music size={12} strokeWidth={1.75} className="loom-sl-music-icon" aria-hidden="true" />
+            {project.music ? (
+              <>
+                <span className="loom-sl-music-name">{project.music.name}</span>
+                <div className="loom-sl-music-wave">
+                  {waveBars.map((bar) => (
+                    <span
+                      key={bar.key}
+                      className="loom-sl-music-wave-bar"
+                      style={{ height: `${bar.heightPct}%` }}
+                    />
+                  ))}
+                </div>
+                <span className="loom-sl-music-dur">{`${totalSec.toFixed(1)}s`}</span>
+              </>
+            ) : (
+              <span className="loom-sl-music-empty-hint">
+                {isEn ? "Wire an audio card to sync beats" : "连入音频卡自动贴合节拍"}
+              </span>
+            )}
           </div>
         </div>
       </div>

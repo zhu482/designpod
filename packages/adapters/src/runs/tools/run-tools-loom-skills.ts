@@ -3,10 +3,9 @@ import {
   readLoomBotDisabledSkillsSync,
   writeLoomBotDisabledSkillsSync,
 } from "@designpod/studio-engine/lifecycle-cleanup";
-import {
-  createOfficialSkillsMirror,
-  type OfficialSkillCatalogItem,
-} from "@designpod/studio-engine/official-skills-mirror";
+import type { OfficialSkillCatalogItem } from "@designpod/studio-engine/official-skills-mirror";
+import { createOfficialSkillsMirror } from "@designpod/studio-engine/official-skills-mirror";
+import { prepareMarketplaceInstall } from "../../tools/marketplace-skill.js";
 import { listAgentSkillRecords, skillCreateFromTool } from "../../tools/skill-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
@@ -30,14 +29,19 @@ function normalizeSkillNameList(args: Record<string, unknown>): string[] {
   return [...new Set(out)];
 }
 
-async function resolveTargetBotId(ctx: RunContext, rawBotId: unknown): Promise<{ botId: string } | { error: string }> {
+async function resolveTargetBotId(
+  ctx: RunContext,
+  rawBotId: unknown,
+): Promise<{ botId: string } | { error: string }> {
   const requested = cleanString(rawBotId);
   if (!requested || requested === ctx.bot.id) {
     return { botId: ctx.bot.id };
   }
-  const botModel = (ctx.deps.prisma as unknown as {
-    bot?: { findFirst?: (args: unknown) => Promise<{ id: string } | null> };
-  }).bot;
+  const botModel = (
+    ctx.deps.prisma as unknown as {
+      bot?: { findFirst?: (args: unknown) => Promise<{ id: string } | null> };
+    }
+  ).bot;
   if (botModel?.findFirst) {
     const found = await botModel.findFirst({
       where: { id: requested, spaceId: ctx.run.spaceId },
@@ -135,12 +139,9 @@ async function loomBotSkills(ctx: RunContext, call: ToolCall) {
       }
     }
 
-    const persisted = writeLoomBotDisabledSkillsSync(
-      ctx.deps.dataDir,
-      ctx.run.spaceId,
-      botId,
-      [...nextDisabled],
-    );
+    const persisted = writeLoomBotDisabledSkillsSync(ctx.deps.dataDir, ctx.run.spaceId, botId, [
+      ...nextDisabled,
+    ]);
 
     return call.finish({
       ok: true,
@@ -191,7 +192,9 @@ function sanitizeInstalledSkillName(raw: string, fallback: string): string {
 function sanitizeInstalledDescription(raw: string, fallback: string): string {
   const clean = raw.replace(/\r?\n/g, " ").trim().slice(0, 2000);
   if (clean) return clean;
-  return fallback.replace(/\r?\n/g, " ").trim().slice(0, 2000) || "Installed from Loom Skill Marketplace";
+  return (
+    fallback.replace(/\r?\n/g, " ").trim().slice(0, 2000) || "Installed from Loom Skill Marketplace"
+  );
 }
 
 async function loomSkillMarketplace(ctx: RunContext, call: ToolCall) {
@@ -269,7 +272,9 @@ async function loomSkillMarketplace(ctx: RunContext, call: ToolCall) {
 
   const snapshot = await mirror.loadCatalog();
   const catalogItem = snapshot?.items.find(
-    (entry) => entry.slug.toLowerCase() === slug.toLowerCase() || entry.id.toLowerCase() === slug.toLowerCase(),
+    (entry) =>
+      entry.slug.toLowerCase() === slug.toLowerCase() ||
+      entry.id.toLowerCase() === slug.toLowerCase(),
   );
   const resolvedSlug = catalogItem?.slug ?? slug;
   const loadedMd = await mirror.loadMarkdown(resolvedSlug);
@@ -308,15 +313,11 @@ async function loomSkillMarketplace(ctx: RunContext, call: ToolCall) {
     const parsed = markdownContent ? parseSkillMd(markdownContent) : { error: "empty" as const };
     const parsedOk = !("error" in parsed) ? parsed : null;
 
-    const targetName = sanitizeInstalledSkillName(
-      customName || parsedOk?.name || catalogItem?.title || resolvedSlug,
-      resolvedSlug,
-    );
+    const targetName = sanitizeInstalledSkillName(customName || resolvedSlug, resolvedSlug);
     const targetDescription = sanitizeInstalledDescription(
       parsedOk?.description || catalogItem?.description || "",
       catalogItem?.title || resolvedSlug,
     );
-    const targetBody = parsedOk?.body?.trim() || markdownContent || targetDescription;
 
     if (call.args.confirm !== true) {
       return call.finish({
@@ -351,8 +352,7 @@ async function loomSkillMarketplace(ctx: RunContext, call: ToolCall) {
       return true;
     };
 
-    const existing = installedByLower.get(targetName.toLowerCase());
-    if (existing) {
+    const reuse = (existing: { name: string; id: string }) => {
       const assigned = enableOnBotIfNeeded(existing.name);
       return call.finish({
         ok: true,
@@ -362,13 +362,31 @@ async function loomSkillMarketplace(ctx: RunContext, call: ToolCall) {
         slug: resolvedSlug,
         ...(assigned ? { assignedToBot: botId } : {}),
       });
-    }
+    };
 
-    const created = await skillCreateFromTool(ctx.deps.prisma, owner, {
-      name: targetName,
-      description: targetDescription,
-      body: targetBody,
-    });
+    const existing = installedByLower.get(targetName.toLowerCase());
+    if (existing) return reuse(existing);
+
+    const install = await prepareMarketplaceInstall(
+      ctx.deps.prisma,
+      owner,
+      resolvedSlug,
+      ctx.deps.dataDir,
+      {
+        markdown: loadedMd?.content ?? "",
+        customName: customName ? targetName : undefined,
+      },
+    );
+    if (install.legacy) return reuse(install.legacy);
+
+    const created = await skillCreateFromTool(
+      ctx.deps.prisma,
+      owner,
+      {
+        content: install.document,
+      },
+      install.files,
+    );
 
     if ("error" in created && created.error) {
       return call.finish(created);

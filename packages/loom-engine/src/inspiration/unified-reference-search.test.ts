@@ -371,4 +371,55 @@ describe("Unified Reference Search Engine", () => {
     }
     expect(seen.size).toBe(2);
   });
+
+  it("caches the pre-diversification candidate pool so repeated diversified searches hit cache yet rotate fresh picks", async () => {
+    const fetchCloud = vi.fn(async () => [
+      makeItem({
+        id: "web:dark-hero-a",
+        title: "暗黑 AI SaaS 首屏 A",
+        category: "Hero 首屏",
+        sourceId: "src-a",
+        tone: "dark",
+        taxonomy: makeTax({ tone: "dark", aestheticScore: 9 }),
+      }),
+      makeItem({
+        id: "web:dark-hero-b",
+        title: "暗黑 AI SaaS 首屏 B",
+        category: "Hero 首屏",
+        sourceId: "src-b",
+        tone: "dark",
+        taxonomy: makeTax({ tone: "dark", aestheticScore: 9 }),
+      }),
+      makeItem({
+        id: "web:dark-hero-c",
+        title: "暗黑 AI SaaS 首屏 C",
+        category: "Hero 首屏",
+        sourceId: "src-c",
+        tone: "dark",
+        taxonomy: makeTax({ tone: "dark", aestheticScore: 9 }),
+      }),
+    ]);
+
+    const seen = new Set<string>();
+    const cacheHits: boolean[] = [];
+    for (let round = 1; round <= 3; round += 1) {
+      const res = await searchUnifiedReferences({
+        profile: "website",
+        rawQuery: "暗黑 AI SaaS 首屏",
+        hardFilters: { excludeBEnd: true },
+        limit: 1,
+        minDesired: 1,
+        diversify: true,
+        seed: round * 17,
+        cacheNamespace: "test-pre-diversify-cache",
+        fetchCloud,
+      });
+      cacheHits.push(res.cacheHit);
+      if (res.items[0]?.id) seen.add(res.items[0].id);
+    }
+
+    expect(fetchCloud).toHaveBeenCalledTimes(1);
+    expect(cacheHits).toEqual([false, true, true]);
+    expect(seen.size).toBeGreaterThanOrEqual(2);
+  });
 });

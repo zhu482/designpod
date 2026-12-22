@@ -1,6 +1,6 @@
-import { useLingui } from "@lingui/react/macro";
 import { useNow } from "@designpod/chat-ui/hooks";
 import { Button, cn, toast } from "@designpod/ui-web";
+import { useLingui } from "@lingui/react/macro";
 import { ArrowUp, ChevronUp, Lock, Mic, Trash2 } from "lucide-react";
 import type { PointerEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -178,15 +178,18 @@ function useSeconds(since: number): number {
   return Math.max(0, Math.floor((now - since) / 1000));
 }
 
-/** Takes the text field's place while recording: a lavender mic badge, waveform, timer, and transcript. */
-export function HoldToTalkStrip({ talk }: { talk: ReturnType<typeof useHoldToTalk> }) {
+function HoldToTalkStripActive({
+  talk,
+  startedAt,
+}: {
+  talk: ReturnType<typeof useHoldToTalk>;
+  startedAt: number;
+}) {
   const { t } = useLingui();
-  const startedAt = talk.recording?.startedAt ?? Date.now();
   const seconds = useSeconds(startedAt);
-  if (!talk.recording) return null;
   const hint = talk.transcribing
     ? t`Transcribing…`
-    : talk.recording.locked
+    : talk.recording?.locked
       ? t`Listening…`
       : t`Slide up to lock`;
   const waveHeights = ["h-2.5", "h-4", "h-3", "h-5", "h-3.5", "h-2.5"];
@@ -225,6 +228,12 @@ export function HoldToTalkStrip({ talk }: { talk: ReturnType<typeof useHoldToTal
       </span>
     </div>
   );
+}
+
+/** Takes the text field's place while recording: a lavender mic badge, waveform, timer, and transcript. */
+export function HoldToTalkStrip({ talk }: { talk: ReturnType<typeof useHoldToTalk> }) {
+  if (!talk.recording) return null;
+  return <HoldToTalkStripActive talk={talk} startedAt={talk.recording.startedAt} />;
 }
 
 /** The microphone button, plus the lock target above it and Cancel/Send once locked. */

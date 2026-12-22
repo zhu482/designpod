@@ -373,10 +373,10 @@ export function injectWebFontsIntoHtml(
   const hasExplicitLatin = referencedFonts.some((f) => f.language === "latin");
   const hasExplicitCjk = referencedFonts.some((f) => f.language === "zh-CN");
   const hasExplicitMono = referencedFonts.some((f) => f.language === "mono");
-  if (!hasExplicitLatin || displayIsSystemOnly || bodyIsSystemOnly) {
+  if (!hasExplicitLatin || displayIsSystemOnly) {
     addActive(pairing.display);
   }
-  if (!hasExplicitCjk || displayIsSystemOnly || bodyIsSystemOnly) {
+  if (!hasExplicitCjk) {
     addActive(pairing.body);
   }
   if (!hasExplicitMono || monoIsSystemOnly) {
@@ -396,7 +396,10 @@ export function injectWebFontsIntoHtml(
   }
 
   const linkTags = [...urls]
-    .map((url) => `<link rel="stylesheet" href="${url}" crossorigin="anonymous" />`)
+    .map(
+      (url) =>
+        `<link rel="stylesheet" href="${url}" crossorigin="anonymous" media="print" onload="this.media='all'" />`,
+    )
     .join("\n  ");
 
   if (hasCraftStyle && urls.size === 0) {
@@ -420,7 +423,7 @@ export function injectWebFontsIntoHtml(
       `$1${displayValue}`,
     );
   }
-  if (authorBodyFont && bodyIsSystemOnly) {
+  if (authorBodyFont && bodyIsSystemOnly && !hasExplicitCjk) {
     normalizedHtml = normalizedHtml.replace(
       /(--loom-font-body\s*:\s*)([^;}\r\n]+)/gi,
       `$1${bodyValue}`,
@@ -450,9 +453,8 @@ export function injectWebFontsIntoHtml(
   const craftStyle = hasCraftStyle
     ? ""
     : `<style data-loom-webfont-bundle="true">
-${rootBlock}  html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
-  h1, h2, h3 { text-wrap: balance; }
-  p, li { text-wrap: pretty; }
+${rootBlock}  html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+  h1, h2, h3 { text-wrap: balance; text-rendering: optimizeLegibility; }
   table, td, th, code, pre, [data-tabular="true"], .tabular-nums { font-variant-numeric: tabular-nums; }
 </style>`;
 

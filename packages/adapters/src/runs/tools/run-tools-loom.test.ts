@@ -13,6 +13,7 @@ import { UPSTREAM_PROCESS_RESERVE_WIDTH } from "./loom-design/canvas-process-art
 import type { ToolCall } from "./run-tool-gate.js";
 import { loomToolHandlers, resolveLoomWorkspacePathForRun } from "./run-tools-loom.js";
 import {
+  claimPrecreatedCanvasCard,
   cleanupUnresolvedPrecreatedCanvasCards,
   getLoomServices,
   precreateLoomCanvasCardForStream,
@@ -337,9 +338,41 @@ describe("loomToolHandlers canvas schema alignment", () => {
       kind: "sketch",
       generation: { status: "running" },
     });
-    expect(state.workbenchBasicNodes.find((n) => n.title === "中断文档")).toMatchObject({
-      generation: { status: "failed", error: "连接断开" },
+    expect(state.workbenchBasicNodes.find((n) => n.title === "中断文档")).toBeUndefined();
+    const existingDoc = await upsertNodeOnCanvas(
+      getLoomServices(dataDir).canvasStore,
+      "space-1::bot-1",
+      {
+        projectId: "default",
+        title: "已有文档",
+        kind: "document",
+        content: "原始内容",
+        status: "done",
+      },
+    );
+    await precreateLoomCanvasCardForStream(ctx, {
+      executionId: JSON.stringify(["pi-tool", "main", "call-aborted-existing"]),
+      name: "loom_canvas",
+      args: {
+        action: "upsert_card",
+        cardId: existingDoc.nodeId,
+        kind: "document",
+        title: "已有文档",
+      },
     });
+    await cleanupUnresolvedPrecreatedCanvasCards(ctx);
+    const afterRestore = await runTool(
+      "loom_canvas_query",
+      ctx,
+      { action: "overview", include_raw_state: true },
+      "exec-read-restored",
+    );
+    const restoredNodes = (
+      afterRestore.state as { workbenchBasicNodes: Array<Record<string, unknown>> }
+    ).workbenchBasicNodes;
+    const restoredExisting = restoredNodes.find((n) => n.id === existingDoc.nodeId);
+    expect(restoredExisting).toBeDefined();
+    expect(restoredExisting?.generation).toBeUndefined();
   });
 
   it("reconciles stale zombie and settled generating image cards and discloses activeTurnPrecreatedCardIds", async () => {
@@ -401,7 +434,7 @@ describe("loomToolHandlers canvas schema alignment", () => {
     const mapBeforeReconcile = buildLoomCanvasMapForPrompt(wsPath, "default");
     expect(mapBeforeReconcile).toContain("[已中断]");
 
-    // Reading canvas reconciles the zombie to failed while keeping the active stream-precreated card intact.
+    // Reading canvas prunes the empty task-less/path-less zombie while keeping the active stream-precreated card intact.
     const readRes = await runTool(
       "loom_canvas_query",
       ctx,
@@ -415,7 +448,7 @@ describe("loomToolHandlers canvas schema alignment", () => {
       .workbenchImages;
     const healedZombie = images.find((img) => img.id === "image-zombie-cat");
     const activeCard = images.find((img) => img.name === "一只狗");
-    expect(healedZombie?.status).toBe("failed");
+    expect(healedZombie).toBeUndefined();
     expect(activeCard?.status).toBe("generating");
 
     // Startup recovery heals even recent orphaned cards without active running jobs.
@@ -702,9 +735,38 @@ describe("loomToolHandlers canvas schema alignment", () => {
     });
     const nodesAfter = (readAfter.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
       .workbenchBasicNodes;
-    expect(nodesAfter[0]).toMatchObject({
-      generation: { status: "failed", error: "Generation interrupted" },
+    expect(nodesAfter).toHaveLength(0);
+  });
+
+  it("ignores a late tool_preview after the tool handler already claimed executionId (prevents duplicate failed ghost cards)", async () => {
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+
+    // Simulate race where tool handler starts and claims executionId BEFORE queued tool_preview runs
+    const claimed = await claimPrecreatedCanvasCard(ctx, "exec-race-1");
+    expect(claimed).toBeUndefined();
+
+    // Late tool_preview arrives from the async stream queue
+    await precreateLoomCanvasCardForStream(ctx, {
+      executionId: "exec-race-1",
+      name: "loom_media",
+      args: { action: "generate", kind: "image", title: "迟到占位卡" },
     });
+
+    // Turn ends and runs cleanupUnresolvedPrecreatedCanvasCards
+    await cleanupUnresolvedPrecreatedCanvasCards(ctx);
+
+    const overview = await runTool("loom_canvas_query", ctx, {
+      action: "overview",
+      include_raw_state: true,
+      project_id: "default",
+    });
+    const state = overview.state as {
+      workbenchImages?: unknown[];
+      workbenchBasicNodes?: unknown[];
+    };
+    expect(state.workbenchImages ?? []).toHaveLength(0);
+    expect(state.workbenchBasicNodes ?? []).toHaveLength(0);
   });
 
   it("places stream-precreated presentations at the normal frontier gap unless upstream corridor reservation is explicitly opted in", async () => {

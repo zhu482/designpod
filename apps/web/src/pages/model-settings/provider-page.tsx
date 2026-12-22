@@ -1,15 +1,8 @@
-import { Trans, useLingui } from "@lingui/react/macro";
 import { useListSearch } from "@designpod/chat-ui/hooks";
 import type { ConnectionModel } from "@designpod/core";
-import {
-  Button,
-  cn,
-  ListSearchInput,
-  SectionHeading,
-  Spinner,
-  Switch,
-} from "@designpod/ui-web";
-import { CircleAlert as AlertCircle, Check, Plus, Zap } from "lucide-react";
+import { Button, cn, ListSearchInput, SectionHeading, Spinner, Switch } from "@designpod/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
+import { CircleAlert as AlertCircle, Check, Plus, RefreshCw, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import { SettingsPageHeader } from "../../components/settings/SettingsPageHeader";
 import { SettingsListRow } from "./providers-section";
@@ -39,6 +32,11 @@ export interface ProviderConnectionDiagnostic {
   readonly onTest: () => void;
 }
 
+export interface ProviderCatalogRefresh {
+  readonly busy: boolean;
+  readonly onRefresh: () => void;
+}
+
 /** One connection: its own diagnostics & settings, sibling accounts, model visibility toggles, and per-model overrides. */
 export function ProviderPage({
   title,
@@ -48,8 +46,11 @@ export function ProviderPage({
   accounts,
   catalogModels,
   enabledModelIds,
+  disabledModelIds,
   togglingModelId = null,
   onToggleModelVisibility,
+  onToggleDisabledModels,
+  modelCatalogRefresh,
   connectionDiagnostic,
   hideHeader = false,
   onSelectAccount,
@@ -66,8 +67,11 @@ export function ProviderPage({
   accounts?: readonly ProviderAccountEntry[];
   catalogModels?: readonly ProviderVisibleModelEntry[];
   enabledModelIds?: readonly string[];
+  disabledModelIds?: readonly string[];
   togglingModelId?: string | null;
   onToggleModelVisibility?: (nextEnabledModelIds: string[], toggledModelId: string) => void;
+  onToggleDisabledModels?: (nextDisabledModelIds: string[], toggledModelId: string) => void;
+  modelCatalogRefresh?: ProviderCatalogRefresh;
   connectionDiagnostic?: ProviderConnectionDiagnostic;
   hideHeader?: boolean;
   onSelectAccount?: (credentialId: string) => void;
@@ -96,11 +100,15 @@ export function ProviderPage({
     id: (model) => model.id,
     threshold: 6,
   });
+  const disabledSet = new Set(disabledModelIds ?? []);
   const activeVisibilitySet =
-    enabledModelIds && enabledModelIds.length > 0
+    enabledModelIds && enabledModelIds.length > 0 && disabledSet.size === 0
       ? new Set(enabledModelIds)
-      : new Set(visibilityList.map((item) => item.id));
+      : new Set(visibilityList.filter((item) => !disabledSet.has(item.id)).map((item) => item.id));
   const enabledCount = visibilityList.filter((item) => activeVisibilitySet.has(item.id)).length;
+  const hasVisibilityControls = Boolean(
+    visibilityList.length >= 2 && (onToggleDisabledModels || onToggleModelVisibility),
+  );
   const showAccountsSection = Boolean(accounts && (accounts.length > 1 || onAddAccount));
 
   return (
@@ -165,22 +173,41 @@ export function ProviderPage({
             <span className="text-body-sm font-semibold text-foreground">
               {t`Connection diagnostics`}
             </span>
-            <Button
-              type="button"
-              data-testid="provider-test-connection-button"
-              variant="secondary"
-              size="sm"
-              disabled={connectionDiagnostic.busy}
-              onClick={connectionDiagnostic.onTest}
-              className="rounded-full"
-            >
-              {connectionDiagnostic.busy ? (
-                <Spinner className="size-3.5" />
-              ) : (
-                <Zap className="size-3.5" />
-              )}
-              <span>{connectionDiagnostic.busy ? t`Testing…` : t`Test connection`}</span>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {modelCatalogRefresh && !hasVisibilityControls ? (
+                <Button
+                  type="button"
+                  data-testid="provider-refresh-models-button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={modelCatalogRefresh.busy}
+                  onClick={modelCatalogRefresh.onRefresh}
+                  className="rounded-full"
+                >
+                  <RefreshCw
+                    className={cn("size-3.5", modelCatalogRefresh.busy && "animate-spin")}
+                    aria-hidden
+                  />
+                  <span>{modelCatalogRefresh.busy ? t`Refreshing…` : t`Refresh models`}</span>
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                data-testid="provider-test-connection-button"
+                variant="secondary"
+                size="sm"
+                disabled={connectionDiagnostic.busy}
+                onClick={connectionDiagnostic.onTest}
+                className="rounded-full"
+              >
+                {connectionDiagnostic.busy ? (
+                  <Spinner className="size-3.5" />
+                ) : (
+                  <Zap className="size-3.5" />
+                )}
+                <span>{connectionDiagnostic.busy ? t`Testing…` : t`Test connection`}</span>
+              </Button>
+            </div>
           </div>
           {connectionDiagnostic.result ? (
             <div
@@ -209,7 +236,7 @@ export function ProviderPage({
         </section>
       ) : null}
       {connection}
-      {visibilityList.length >= 2 && onToggleModelVisibility ? (
+      {hasVisibilityControls ? (
         <section className="mt-8" data-testid="provider-model-visibility">
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-0.5">
             <div className="flex items-center gap-2">
@@ -218,18 +245,40 @@ export function ProviderPage({
                 {t`${enabledCount} / ${visibilityList.length} enabled`}
               </span>
             </div>
-            {enabledCount < visibilityList.length ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={togglingModelId !== null}
-                onClick={() => onToggleModelVisibility([], "__all__")}
-                className="rounded-full"
-              >
-                {t`Enable all`}
-              </Button>
-            ) : null}
+            <div className="flex flex-wrap items-center gap-2">
+              {modelCatalogRefresh ? (
+                <Button
+                  type="button"
+                  data-testid="provider-refresh-models-button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={modelCatalogRefresh.busy}
+                  onClick={modelCatalogRefresh.onRefresh}
+                  className="rounded-full"
+                >
+                  <RefreshCw
+                    className={cn("size-3.5", modelCatalogRefresh.busy && "animate-spin")}
+                    aria-hidden
+                  />
+                  <span>{modelCatalogRefresh.busy ? t`Refreshing…` : t`Refresh models`}</span>
+                </Button>
+              ) : null}
+              {enabledCount < visibilityList.length ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={togglingModelId !== null}
+                  onClick={() => {
+                    if (onToggleDisabledModels) onToggleDisabledModels([], "__all__");
+                    else onToggleModelVisibility?.([], "__all__");
+                  }}
+                  className="rounded-full"
+                >
+                  {t`Enable all`}
+                </Button>
+              ) : null}
+            </div>
           </div>
           {showVisibilitySearch ? (
             <div className="mb-2.5">
@@ -269,6 +318,17 @@ export function ProviderPage({
                     disabled={locked || togglingModelId !== null}
                     aria-label={item.label}
                     onCheckedChange={(checked) => {
+                      if (onToggleDisabledModels) {
+                        const nextDisabledIds = visibilityList
+                          .filter((candidate) =>
+                            candidate.id === item.id
+                              ? !checked
+                              : !activeVisibilitySet.has(candidate.id),
+                          )
+                          .map((candidate) => candidate.id);
+                        onToggleDisabledModels(nextDisabledIds, item.id);
+                        return;
+                      }
                       const nextIds = visibilityList
                         .filter((candidate) =>
                           candidate.id === item.id
@@ -277,7 +337,7 @@ export function ProviderPage({
                         )
                         .map((candidate) => candidate.id);
                       const normalized = nextIds.length >= visibilityList.length ? [] : nextIds;
-                      onToggleModelVisibility(normalized, item.id);
+                      onToggleModelVisibility?.(normalized, item.id);
                     }}
                   />
                 </li>

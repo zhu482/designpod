@@ -138,6 +138,32 @@ export interface LoomWorkflowDefinition {
   readonly updatedAt: number;
 }
 
+export type LoomWorkflowArtifactCountMode = "single" | "fixed" | "auto";
+
+export type LoomWorkflowReferenceStrategy =
+  | "auto"
+  | "library_first"
+  | "library_only"
+  | "inspiration_only"
+  | "off";
+
+export interface LoomWorkflowArtifactBatchConfig {
+  readonly countMode: LoomWorkflowArtifactCountMode;
+  readonly count: number;
+  readonly maxCount: number;
+}
+
+export interface LoomWorkflowArtifactOutputItem {
+  readonly title: string;
+  readonly kind: string;
+  readonly placement?: string | undefined;
+  readonly caption?: string | undefined;
+  readonly outputPath?: string | undefined;
+  readonly outputImageUrl?: string | undefined;
+  readonly outputCanvasCardId?: string | undefined;
+  readonly assetId?: string | undefined;
+}
+
 export interface LoomWorkflowStepRun {
   readonly nodeId: string;
   readonly status: LoomWorkflowStepStatus;
@@ -147,8 +173,11 @@ export interface LoomWorkflowStepRun {
   readonly outputAssetIds?: readonly string[] | undefined;
   readonly outputImagePaths?: readonly string[] | undefined;
   readonly outputImageUrl?: string | undefined;
+  readonly outputImageUrls?: readonly string[] | undefined;
   readonly outputPath?: string | undefined;
   readonly outputCanvasCardId?: string | undefined;
+  readonly outputCanvasCardIds?: readonly string[] | undefined;
+  readonly outputItems?: readonly LoomWorkflowArtifactOutputItem[] | undefined;
   readonly branchTaken?: LoomWorkflowBranch | undefined;
   readonly approvalQuestions?: readonly LoomWorkflowApprovalQuestion[] | undefined;
   readonly approvalAnswers?: Readonly<Record<string, string>> | undefined;
@@ -320,4 +349,91 @@ export function findCanvasWorkflowMappedCardId(
     }
   }
   return workflowMatch;
+}
+
+export const WORKFLOW_ARTIFACT_BATCH_MIN = 1;
+export const WORKFLOW_ARTIFACT_BATCH_MAX = 12;
+
+function clampBatchInt(raw: unknown, fallback: number): number {
+  const num = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw.trim()) : NaN;
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(
+    WORKFLOW_ARTIFACT_BATCH_MIN,
+    Math.min(WORKFLOW_ARTIFACT_BATCH_MAX, Math.trunc(num)),
+  );
+}
+
+/**
+ * Single source of truth for artifact multi-output configuration shared across engine, API, and UI.
+ * Supports `single` (1 item), `fixed` (custom count 1..12), and `auto` (AI plans 1..maxCount items).
+ */
+export function normalizeWorkflowArtifactBatchConfig(
+  config: Readonly<Record<string, unknown>> | null | undefined,
+  modality?: string,
+): LoomWorkflowArtifactBatchConfig {
+  const cfg = config ?? {};
+  const defaultMax = modality === "image" ? 4 : 3;
+  const rawMode = typeof cfg.countMode === "string" ? cfg.countMode.trim().toLowerCase() : "";
+  const rawCount = cfg.count;
+  const rawMax = cfg.maxCount ?? cfg.autoMaxCount;
+
+  if (
+    rawMode === "auto" ||
+    (typeof rawCount === "string" && rawCount.trim().toLowerCase() === "auto")
+  ) {
+    const maxCount = clampBatchInt(rawMax, defaultMax);
+    return {
+      countMode: "auto",
+      count: clampBatchInt(rawCount, defaultMax),
+      maxCount,
+    };
+  }
+
+  if (rawMode === "fixed") {
+    const count = clampBatchInt(rawCount, defaultMax);
+    return {
+      countMode: count <= 1 ? "single" : "fixed",
+      count,
+      maxCount: clampBatchInt(rawMax, Math.max(count, defaultMax)),
+    };
+  }
+
+  // Backward-compatible shorthand: if AI sets numeric `count > 1` without `countMode`, treat as `fixed`.
+  const parsedCount = clampBatchInt(rawCount, 1);
+  if (rawMode !== "single" && parsedCount > 1) {
+    return {
+      countMode: "fixed",
+      count: parsedCount,
+      maxCount: clampBatchInt(rawMax, Math.max(parsedCount, defaultMax)),
+    };
+  }
+
+  return {
+    countMode: "single",
+    count: 1,
+    maxCount: clampBatchInt(rawMax, defaultMax),
+  };
+}
+
+/**
+ * Normalizes reference recall strategy shared with Reference Hub (`auto`, `library_first`,
+ * `library_only`, `inspiration_only`, `off`). Defaults to `auto` so workflow artifacts inherit
+ * the same Personal Library + Public Inspiration + Canvas DESIGN.md recall as Main Chat.
+ */
+export function normalizeWorkflowReferenceStrategy(
+  raw: unknown,
+  fallback: LoomWorkflowReferenceStrategy = "auto",
+): LoomWorkflowReferenceStrategy {
+  if (typeof raw !== "string") return fallback;
+  const clean = raw.trim().toLowerCase();
+  if (
+    clean === "auto" ||
+    clean === "library_first" ||
+    clean === "library_only" ||
+    clean === "inspiration_only" ||
+    clean === "off"
+  ) {
+    return clean;
+  }
+  return fallback;
 }

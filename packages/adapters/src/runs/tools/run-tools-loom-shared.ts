@@ -659,6 +659,8 @@ function defaultTitleForKind(kind?: string, locale?: string | null): string {
       return pickLoomText(locale, "演示文稿", "Presentation");
     case "table":
       return pickLoomText(locale, "数据表格", "Data Table");
+    case "brief":
+      return pickLoomText(locale, "视觉简报", "Visual Brief");
     case "storyboard":
       return pickLoomText(locale, "分镜脚本", "Storyboard");
     case "reasoning":
@@ -801,6 +803,7 @@ function buildUpsertCanvasOp(
     title: string;
     kind: string;
     content?: string;
+    briefData?: LoomCanvasRecord;
     filePath?: string;
     status?: "generating" | "done" | "failed";
     statusText?: string;
@@ -841,7 +844,9 @@ function buildUpsertCanvasOp(
       type: "update-card",
       id: explicitId,
       title: options.title,
+      ...(options.kind === "brief" ? { kind: "brief" } : {}),
       ...(options.content !== undefined ? { text: options.content } : {}),
+      ...(options.briefData !== undefined ? { briefData: options.briefData } : {}),
       ...(parsedStoryboardPlan !== undefined ? { plan: parsedStoryboardPlan } : {}),
       ...(options.filePath ? { file: options.filePath } : {}),
       ...(typeof options.naturalWidth === "number" && options.naturalWidth > 0
@@ -904,6 +909,15 @@ function buildUpsertCanvasOp(
       ...coords,
     };
   }
+  if (options.kind === "brief") {
+    return {
+      type: "add-brief",
+      ...(options.filePath ? { file: options.filePath } : {}),
+      ...(options.briefData !== undefined ? { briefData: options.briefData } : {}),
+      ...(options.content !== undefined ? { text: options.content } : {}),
+      ...coords,
+    };
+  }
   if (options.kind === "table") {
     return {
       type: "add-table",
@@ -957,6 +971,7 @@ const CONTENT_HYDRATED_CARD_KINDS = new Set([
   "document",
   "note",
   "text",
+  "brief",
   "table",
   "storyboard",
   "clip",
@@ -974,6 +989,7 @@ export async function upsertNodeOnCanvas(
     title: string;
     kind: string;
     content?: string;
+    briefData?: LoomCanvasRecord;
     filePath?: string;
     status?: "generating" | "done" | "failed";
     statusText?: string;
@@ -1172,9 +1188,13 @@ export async function precreateLoomCanvasCardForStream(
   event: { executionId: string; name: string; args: Record<string, unknown> },
 ): Promise<void> {
   if (!ctx.state) return;
+  if (ctx.state.claimedPrecreateExecutionIds?.has(event.executionId)) return;
   const scoped = scopedKeyForRun(ctx);
   if (!scoped || !ctx.deps.dataDir) return;
   const locale = await resolveRunLocale(ctx);
+  // Re-check after awaiting locale: the actual tool handler may already have started and claimed
+  // this executionId while `tool_preview` was queued behind earlier stream events.
+  if (ctx.state.claimedPrecreateExecutionIds?.has(event.executionId)) return;
   const preview = asPreviewPayload(event.args, locale);
   if (!preview) return;
 
@@ -1319,6 +1339,12 @@ export async function claimPrecreatedCanvasCard(
   executionId: string,
 ): Promise<PrecreatedCanvasCard | undefined> {
   if (!ctx.state) return undefined;
+  if (!ctx.state.claimedPrecreateExecutionIds) {
+    ctx.state.claimedPrecreateExecutionIds = new Set();
+  }
+  // Record claim BEFORE awaiting so any late `tool_preview` arriving from the async stream queue
+  // cannot spawn a duplicate orphan placeholder card after the tool handler has already started.
+  ctx.state.claimedPrecreateExecutionIds.add(executionId);
   const pending = ctx.state.pendingPrecreatePromises?.get(executionId);
   if (pending) {
     await pending.catch(() => undefined);
@@ -1380,12 +1406,12 @@ export async function discardSupersededPrecreatedCard(
 }
 
 /**
- * Mark any remaining pre-created placeholder cards as failed if the turn ended before their
- * tool execution completed, preventing orphan infinite-spinning cards.
+ * Remove unclaimed newly pre-created placeholder cards (or restore pre-existing ones) when a
+ * streaming tool call never executed, instead of stamping them with a false "interrupted" error.
  */
 export async function cleanupUnresolvedPrecreatedCanvasCards(
   ctx: RunContext,
-  reason?: string,
+  _reason?: string,
 ): Promise<void> {
   if (!ctx.state) return;
   const pendingValues = ctx.state.pendingPrecreatePromises
@@ -1397,9 +1423,6 @@ export async function cleanupUnresolvedPrecreatedCanvasCards(
   const cards = ctx.state.precreatedCanvasCards;
   if (!cards || cards.size === 0) return;
 
-  const locale = reason === undefined ? await resolveRunLocale(ctx) : undefined;
-  const resolvedReason = reason ?? pickLoomText(locale, "生成已中断", "Generation interrupted");
-
   const entries = [...cards.values()];
   cards.clear();
   const scoped = scopedKeyForRun(ctx);
@@ -1408,27 +1431,38 @@ export async function cleanupUnresolvedPrecreatedCanvasCards(
 
   for (const entry of entries) {
     try {
-      const updated = await upsertNodeOnCanvas(canvasStore, scoped.key, {
-        projectId: entry.projectId,
-        cardId: entry.cardId,
-        title: entry.title,
-        kind: entry.kind,
-        status: "failed",
-        error: resolvedReason,
-        phase: "failed",
+      if (entry.existedBefore) {
+        const restored = await applyCanvasOpOnProject(canvasStore, scoped.key, entry.projectId, {
+          type: "update-card",
+          id: entry.cardId,
+          status: "done",
+          phase: "updated",
+        });
+        await notifyLoomCanvasUpdated(ctx, {
+          projectId: restored.projectId,
+          revision: restored.revision,
+          nodeIds: [entry.cardId],
+          phase: "updated",
+          kind: entry.kind,
+          title: entry.title,
+          allowCancelledRun: true,
+        });
+        continue;
+      }
+      const removed = await applyCanvasOpOnProject(canvasStore, scoped.key, entry.projectId, {
+        type: "delete",
+        id: entry.cardId,
       });
       await notifyLoomCanvasUpdated(ctx, {
-        projectId: updated.projectId,
-        revision: updated.revision,
-        nodeIds: [updated.nodeId],
-        phase: "failed",
-        kind: entry.kind,
-        title: entry.title,
+        projectId: removed.projectId,
+        revision: removed.revision,
+        nodeIds: [],
+        phase: "updated",
         allowCancelledRun: true,
-        ...(updated.delta ? { delta: updated.delta } : {}),
+        delta: { removedNodeIds: [entry.cardId] },
       });
     } catch {
-      // Best-effort cleanup on abort/disconnect.
+      // Best-effort cleanup on abort/disconnect/retry.
     }
   }
 }

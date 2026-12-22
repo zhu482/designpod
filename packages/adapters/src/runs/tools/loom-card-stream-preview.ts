@@ -7,6 +7,7 @@ export interface StreamableLoomCardPreview {
     | "presentation"
     | "document"
     | "note"
+    | "brief"
     | "image"
     | "video"
     | "storyboard"
@@ -26,6 +27,7 @@ export interface StreamableLoomCardPreview {
 const VALID_PREVIEW_KINDS = new Set([
   "note",
   "document",
+  "brief",
   "webpage",
   "presentation",
   "image",
@@ -85,6 +87,8 @@ export function defaultGeneratingStatusText(kind: string, locale?: string | null
       return pickLoomText(locale, "正在准备音频素材…", "Preparing audio…");
     case "clip":
       return pickLoomText(locale, "正在整理剪辑工程…", "Preparing video timeline…");
+    case "brief":
+      return pickLoomText(locale, "正在生成视觉简报…", "Building visual brief…");
     default:
       return pickLoomText(locale, "正在撰写文档…", "Writing document…");
   }
@@ -313,7 +317,7 @@ export function extractStreamingLoomCardDelta(
 ): StreamableLoomCardDelta | null {
   const unwrapped = unwrapStreamToolCall(toolName, partialArgs, rawArgsJson);
   if (!unwrapped) return null;
-  const { name, args } = unwrapped;
+  const { name, args, rawJson } = unwrapped;
 
   if (name === "loom_canvas" && trimmedString(args.action) === "write_file") {
     if (args.add_to_canvas === false) return null;
@@ -387,10 +391,21 @@ export function extractStreamingLoomCardDelta(
 
   if (name === "loom_canvas" && args.action === "upsert_card") {
     const content = typeof args.content === "string" ? args.content : "";
-    if (content.length < 24) return null;
     const filePath = trimmedString(args.file_path);
     const explicitKind = trimmedString(args.kind);
-    const kind = explicitKind || (filePath ? inferArtifactKind(filePath, content) : "note");
+    const hasBriefData =
+      isObjectRecord(args.brief_data) || hasJsonPropStarted(rawJson, "brief_data");
+    const kind =
+      explicitKind ||
+      (hasBriefData ? "brief" : filePath ? inferArtifactKind(filePath, content) : "note");
+    if (kind === "brief") {
+      if (rawJson.length < 48 && content.length < 24) return null;
+      return {
+        statusText: pickLoomText(locale, "正在整理视觉简报…", "Structuring visual brief…"),
+        charsGenerated: Math.max(content.length, rawJson.length),
+      };
+    }
+    if (content.length < 24) return null;
     if (kind === "table") {
       const parsed = parseStreamingCsvPreview(content, locale);
       return {
@@ -579,6 +594,7 @@ export function extractStreamableLoomCardPreview(
     const ready =
       isJsonStringPropClosed(rawJson, "kind") ||
       isJsonStringPropClosed(rawJson, "file_path") ||
+      hasJsonPropStarted(rawJson, "brief_data") ||
       hasJsonPropStarted(rawJson, "content");
     if (!ready) return null;
 
@@ -586,9 +602,11 @@ export function extractStreamableLoomCardPreview(
     const explicitKind = trimmedString(args.kind);
     const resolvedKind = explicitKind
       ? explicitKind
-      : filePath
-        ? inferArtifactKind(filePath)
-        : "note";
+      : hasJsonPropStarted(rawJson, "brief_data")
+        ? "brief"
+        : filePath
+          ? inferArtifactKind(filePath)
+          : "note";
     const kind = VALID_PREVIEW_KINDS.has(resolvedKind)
       ? (resolvedKind as StreamableLoomCardPreview["kind"])
       : "note";
@@ -599,75 +617,6 @@ export function extractStreamableLoomCardPreview(
       ...(projectId ? { projectId } : {}),
       ...(filePath ? { filePath } : {}),
       statusText: trimmedString(args.status_text) ?? defaultGeneratingStatusText(kind, locale),
-    };
-  }
-
-  if (name === "loom_webpage" || name === "loom_slides" || name === "loom_doc") {
-    if (args.action !== "generate" || !isJsonStringPropClosed(rawJson, "action")) {
-      return null;
-    }
-    const ready = isJsonStringPropClosed(rawJson, "title") || hasJsonPropStarted(rawJson, "prompt");
-    if (!ready) return null;
-    const kind: StreamableLoomCardPreview["kind"] =
-      name === "loom_slides" ? "presentation" : name === "loom_doc" ? "document" : "webpage";
-    const prompt = trimmedString(args.prompt);
-    const title =
-      trimmedString(args.title) ??
-      (prompt
-        ? prompt.slice(0, 24)
-        : kind === "presentation"
-          ? pickLoomText(locale, "演示文稿", "Presentation")
-          : kind === "document"
-            ? pickLoomText(locale, "文档", "Document")
-            : pickLoomText(locale, "网页成果", "Webpage Artifact"));
-    const outputPath = trimmedString(args.output_path) ?? trimmedString(args.source_path);
-    return {
-      kind,
-      title,
-      ...(cardId ? { cardId } : {}),
-      ...(projectId ? { projectId } : {}),
-      ...(outputPath ? { filePath: outputPath } : {}),
-      statusText: defaultGeneratingStatusText(kind, locale),
-    };
-  }
-
-  if (name === "loom_media") {
-    if (args.action !== "generate" || !isJsonStringPropClosed(rawJson, "action")) {
-      return null;
-    }
-    if (args.place_on_canvas === false) return null;
-    const mediaKind =
-      args.kind === "video"
-        ? "video"
-        : args.kind === "image"
-          ? "image"
-          : args.kind === "music" || args.kind === "audio"
-            ? "audio"
-            : null;
-    if (!mediaKind || !isJsonStringPropClosed(rawJson, "kind")) return null;
-    const ready =
-      isJsonStringPropClosed(rawJson, "title") ||
-      isJsonStringPropClosed(rawJson, "prompt") ||
-      hasJsonPropStarted(rawJson, "prompt");
-    if (!ready) return null;
-    const prompt = trimmedString(args.prompt);
-    const title =
-      trimmedString(args.title) ??
-      (prompt
-        ? prompt.slice(0, 24)
-        : mediaKind === "video"
-          ? pickLoomText(locale, "生成视频", "Generated Video")
-          : mediaKind === "audio"
-            ? pickLoomText(locale, "生成音乐", "Generated Audio")
-            : pickLoomText(locale, "生成图片", "Generated Image"));
-    const aspectRatio = trimmedString(args.aspect_ratio);
-    return {
-      kind: mediaKind,
-      title,
-      ...(projectId ? { projectId } : {}),
-      ...(aspectRatio ? { aspectRatio } : {}),
-      ...(prompt ? { prompt } : {}),
-      statusText: defaultGeneratingStatusText(mediaKind, locale),
     };
   }
 

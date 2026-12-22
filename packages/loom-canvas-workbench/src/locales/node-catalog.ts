@@ -12,6 +12,7 @@ export type CanvasNodeKind =
   | "presentation"
   | "browser"
   | "design-system"
+  | "brief"
   | "table"
   | "chart"
   | "audio";
@@ -66,6 +67,11 @@ const EN: Record<CanvasNodeKind, CanvasNodeCopy> = {
     description: "Sortable & filterable data table card",
     defaultTitle: "Table",
   },
+  brief: {
+    label: "Visual Brief",
+    description: "Structured visual brief card with preset diagrams and inline edits",
+    defaultTitle: "Visual Brief",
+  },
   chart: { label: "Chart", description: "Vector data visualization card", defaultTitle: "Chart" },
   audio: {
     label: "Audio",
@@ -105,6 +111,11 @@ const ZH: Record<CanvasNodeKind, CanvasNodeCopy> = {
     label: "数据表",
     description: "可排序筛选、支持复制与 CSV 导出的数据表格卡",
     defaultTitle: "数据表",
+  },
+  brief: {
+    label: "视觉简报",
+    description: "结构化积木简报卡，内置情绪曲线、流程图、架构分层与一键确认",
+    defaultTitle: "视觉简报",
   },
   chart: {
     label: "图表",

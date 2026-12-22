@@ -194,6 +194,8 @@ export async function consumeRunEvents(
         await precreateLoomCanvasCardForStream(ctx, event);
       } else if (event.type === "tool_preview_delta") {
         await streamLoomCanvasCardProgress(ctx, event);
+      } else if (event.type === "tool_preview_reset") {
+        await cleanupUnresolvedPrecreatedCanvasCards(ctx);
       } else if (event.type === "tool") {
         if (await onToolCalled(ctx, event)) return true;
       } else if (event.type === "yielded") {

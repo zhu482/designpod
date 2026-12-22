@@ -35,6 +35,8 @@ export function buildWorkflowFlowNodes(params: {
   bots: readonly LoomWorkflowBotOption[];
   mediaModels: LoomMediaModelsResult | null;
   connectedModels: readonly ConnectedModelChoice[];
+  defaultModelKey: string;
+  modelsLoaded: boolean;
   installedSkills: readonly {
     name: string;
     description?: string | null;
@@ -61,6 +63,8 @@ export function buildWorkflowFlowNodes(params: {
     bots,
     mediaModels,
     connectedModels,
+    defaultModelKey,
+    modelsLoaded,
     installedSkills,
     notificationChannels,
     personalAssets,
@@ -87,6 +91,8 @@ export function buildWorkflowFlowNodes(params: {
         bots,
         mediaModels,
         connectedModels,
+        defaultModelKey,
+        modelsLoaded,
         installedSkills,
         notificationChannels,
         stepRun: activeRun?.stepRuns[node.id],

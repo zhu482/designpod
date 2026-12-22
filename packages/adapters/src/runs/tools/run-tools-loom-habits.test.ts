@@ -130,5 +130,27 @@ describe("loom_media + confirmed Creative Habits closure", () => {
     expect(res2.error).toBeUndefined();
     expect(capturedInputs).toHaveLength(2);
     expect(capturedInputs[1]?.aspect).toBe("16:9");
+
+    // 3. Workspace visual anchor reference_images bypasses Poster Director external reference search
+    await services.canvasStore.writeFile({
+      agentId: "space-gen-1::chief",
+      path: "outputs/images/product-anchor.png",
+      base64: PNG_1X1.toString("base64"),
+    });
+    const shotPrompt =
+      "Shot 02 close-up of the anchored matte obsidian speaker on travertine stone";
+    const res3 = await callGenerateMedia(ctx, {
+      kind: "image",
+      title: "02 · 硬件特写分镜",
+      prompt: shotPrompt,
+      aspect_ratio: "16:9",
+      reference_images: ["outputs/images/product-anchor.png"],
+      place_on_canvas: false,
+      wait: false,
+    });
+    expect(res3.error).toBeUndefined();
+    expect(capturedInputs).toHaveLength(3);
+    expect(capturedInputs[2]?.images).toEqual(["outputs/images/product-anchor.png"]);
+    expect(capturedInputs[2]?.prompt).toBe(shotPrompt);
   });
 });

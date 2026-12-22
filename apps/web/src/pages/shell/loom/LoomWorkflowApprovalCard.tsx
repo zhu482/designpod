@@ -110,6 +110,7 @@ export function LoomWorkflowApprovalCard({
   const [lockedView, setLockedView] = useState(false);
   const [confirmMenuOpen, setConfirmMenuOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState<boolean>(() => isWaitingApproval);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
 
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [multiAnswers, setMultiAnswers] = useState<Record<string, string[]>>({});
@@ -166,10 +167,6 @@ export function LoomWorkflowApprovalCard({
     typeof node.config.maxQuestions === "number" && node.config.maxQuestions >= 1
       ? Math.min(5, node.config.maxQuestions)
       : 3;
-  const surface: "both" | "canvas" | "chat" =
-    node.config.surface === "canvas" || node.config.surface === "chat"
-      ? node.config.surface
-      : "both";
   const allowOtherGlobal = node.config.allowOther !== false;
 
   const allowedTypes: Array<"single" | "multiple" | "text"> = useMemo(() => {
@@ -358,7 +355,7 @@ export function LoomWorkflowApprovalCard({
   const subtitleLabel =
     node.subtitle && node.subtitle !== "人工拍板" && node.subtitle !== "用户确认"
       ? node.subtitle
-      : t`Canvas · Form Card (Approval)`;
+      : t`Approval`;
 
   const customList =
     configuredQuestions.length > 0
@@ -815,7 +812,7 @@ export function LoomWorkflowApprovalCard({
 
             <div className="flex items-center justify-between gap-2">
               <span className="text-label text-muted-foreground">{t`Max questions`}</span>
-              <div className="flex items-center gap-1">
+              <div className="inline-flex items-center gap-0.5 rounded-lg bg-muted p-0.5">
                 {MAX_Q_COUNTS.map((cnt) => {
                   const active = maxQuestions === cnt;
                   return (
@@ -828,10 +825,10 @@ export function LoomWorkflowApprovalCard({
                           config: { ...node.config, maxQuestions: cnt },
                         })
                       }
-                      className={`flex size-7 items-center justify-center rounded-[10px] font-mono text-label transition-colors ${
+                      className={`flex size-6 items-center justify-center rounded-md font-mono text-label transition-colors ${
                         active
-                          ? "bg-primary text-primary-foreground"
-                          : "border border-border bg-card text-foreground hover:bg-muted"
+                          ? "bg-card font-semibold text-foreground shadow-xs"
+                          : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
                       {cnt}
@@ -841,94 +838,86 @@ export function LoomWorkflowApprovalCard({
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-label text-muted-foreground">{t`Allowed types`}</span>
-              <div className="flex items-center gap-1">
-                {QUESTION_TYPES.map((qt) => {
-                  const active = allowedTypes.includes(qt.id);
-                  return (
-                    <button
-                      key={qt.id}
-                      type="button"
-                      disabled={lockedView}
-                      onClick={() => {
-                        const nextTypes = active
-                          ? allowedTypes.filter((item) => item !== qt.id)
-                          : [...allowedTypes, qt.id];
-                        onUpdateNode({
-                          config: {
-                            ...node.config,
-                            allowedTypes: nextTypes.length > 0 ? nextTypes : ["single"],
-                          },
-                        });
-                      }}
-                      className={`rounded-lg px-2.5 py-1 text-label font-medium transition-colors ${
-                        active
-                          ? "bg-primary text-primary-foreground"
-                          : "border border-border bg-card text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {i18n._(qt.label)}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-label text-muted-foreground">
-                {t`Allow "Other" custom input`}
-              </span>
+            <div className="border-t border-border/60 pt-2">
               <button
                 type="button"
-                disabled={lockedView}
-                onClick={() =>
-                  onUpdateNode({
-                    config: { ...node.config, allowOther: !allowOtherGlobal },
-                  })
-                }
-                className={`rounded-lg px-2.5 py-1 text-label font-medium transition-colors ${
-                  allowOtherGlobal
-                    ? "bg-primary text-primary-foreground"
-                    : "border border-border bg-card text-muted-foreground hover:text-foreground"
-                }`}
+                aria-expanded={advancedOpen}
+                onClick={() => setAdvancedOpen((v) => !v)}
+                className="flex w-full items-center justify-between text-caption text-muted-foreground transition-colors hover:text-foreground"
               >
-                {allowOtherGlobal ? t`On` : t`Off`}
+                <span className="truncate">
+                  {t`Question types & custom input`} (
+                  {allowedTypes
+                    .map((id) => i18n._(QUESTION_TYPES.find((q) => q.id === id)!.label))
+                    .join("/")}
+                  )
+                </span>
+                <ChevronDown
+                  className={`size-3.5 shrink-0 text-faint-foreground transition-transform duration-150 ${
+                    advancedOpen ? "rotate-180" : ""
+                  }`}
+                />
               </button>
-            </div>
 
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-label text-muted-foreground">{t`Display surface`}</span>
-              <div className="flex items-center gap-1">
-                {(
-                  [
-                    { id: "both", label: t`Chat + Canvas` },
-                    { id: "canvas", label: t`Canvas only` },
-                    { id: "chat", label: t`Chat only` },
-                  ] as const
-                ).map((item) => {
-                  const active = surface === item.id;
-                  return (
+              {advancedOpen && (
+                <div className="mt-2.5 flex flex-col gap-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-label text-muted-foreground">{t`Allowed types`}</span>
+                    <div className="flex items-center gap-1">
+                      {QUESTION_TYPES.map((qt) => {
+                        const active = allowedTypes.includes(qt.id);
+                        return (
+                          <button
+                            key={qt.id}
+                            type="button"
+                            disabled={lockedView}
+                            onClick={() => {
+                              const nextTypes = active
+                                ? allowedTypes.filter((item) => item !== qt.id)
+                                : [...allowedTypes, qt.id];
+                              onUpdateNode({
+                                config: {
+                                  ...node.config,
+                                  allowedTypes: nextTypes.length > 0 ? nextTypes : ["single"],
+                                },
+                              });
+                            }}
+                            className={`rounded-md border px-2 py-0.5 text-label transition-colors ${
+                              active
+                                ? "border-foreground/25 bg-card font-medium text-foreground shadow-xs"
+                                : "border-border bg-transparent text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            {i18n._(qt.label)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-label text-muted-foreground">
+                      {t`Allow "Other" custom input`}
+                    </span>
                     <button
-                      key={item.id}
                       type="button"
                       disabled={lockedView}
                       onClick={() =>
                         onUpdateNode({
-                          config: { ...node.config, surface: item.id },
+                          config: { ...node.config, allowOther: !allowOtherGlobal },
                         })
                       }
-                      className={`rounded-lg px-2 py-1 text-label font-medium transition-colors ${
-                        active
-                          ? "bg-primary text-primary-foreground"
-                          : "border border-border bg-card text-muted-foreground hover:text-foreground"
+                      className={`rounded-md border px-2 py-0.5 text-label transition-colors ${
+                        allowOtherGlobal
+                          ? "border-foreground/25 bg-card font-medium text-foreground shadow-xs"
+                          : "border-border bg-transparent text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      {item.label}
+                      {allowOtherGlobal ? t`On` : t`Off`}
                     </button>
-                  );
-                })}
-              </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}

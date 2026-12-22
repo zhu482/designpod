@@ -1,5 +1,13 @@
 import { execFile } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -284,5 +292,177 @@ describe("loom_clip end-to-end timeline and unified FFmpeg export", () => {
 
     const outAbs = path.join(ws, String(rendered.outputPath));
     expect(statSync(outAbs).size).toBe(Number(rendered.bytes));
+
+    // Verify detail-mode .loom/video-edits/timeline-<cardId>.timeline.json was synced automatically
+    const safeId = clipCardId
+      .trim()
+      .replace(/[^A-Za-z0-9_-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 64);
+    const manifestAbs = path.join(ws, `.loom/video-edits/timeline-${safeId}.timeline.json`);
+    expect(existsSync(manifestAbs)).toBe(true);
+    const manifestJson = JSON.parse(readFileSync(manifestAbs, "utf8")) as {
+      kind: string;
+      nodeId: string;
+      clips: Array<{ path: string }>;
+    };
+    expect(manifestJson.kind).toBe("loom-timeline-manifest");
+    expect(manifestJson.nodeId).toBe(clipCardId);
+    expect(manifestJson.clips[0]?.path).toBe(String(rendered.outputPath));
+
+    // Seed authored storyline prose/subtitles/BPM into manifest, then run loom_clip(update_clip)
+    // and verify storyline prose + BPM are preserved while duration updates in place
+    writeFileSync(
+      manifestAbs,
+      JSON.stringify({
+        ...manifestJson,
+        storyline: {
+          version: 2,
+          id: "sl-e2e",
+          title: "代码动效混剪",
+          aspectRatio: "16:9",
+          width: 640,
+          height: 360,
+          fps: 30,
+          visualStyle: "",
+          beatSnapEnabled: true,
+          assets: [],
+          music: {
+            id: "bgm-1",
+            name: "Pulse",
+            path: "outputs/audio/bgm.mp3",
+            mimeType: "audio/mpeg",
+            bpm: 128,
+            offsetSec: 0,
+            volume: 0.8,
+            muted: false,
+            fadeIn: 0,
+            fadeOut: 0,
+          },
+          segments: [
+            {
+              id: manifestJson.clips[0] ? (manifestJson.clips[0] as { id?: string }).id : "seg-1",
+              code: "01",
+              beatLabel: "开场标题动效",
+              state: "video",
+              durationSec: 0.5,
+              story: "保留的故事文案",
+              subtitle: "保留的字幕",
+              nextFlow: "切入下一幕",
+              engine: "code",
+              videoPath: String(rendered.outputPath),
+              assetRefs: [],
+              sourceIn: 0,
+              playbackRate: 1,
+              volume: 1,
+              muted: false,
+              activeVersion: 1,
+              versions: [],
+            },
+          ],
+        },
+      }),
+      "utf8",
+    );
+
+    const clipId = (manifestJson.clips[0] as { id: string }).id;
+    const updated = await runTool("loom_clip", ctx, {
+      action: "update_clip",
+      card_id: clipCardId,
+      clip_id: clipId,
+      duration: 1.5,
+    });
+    expect(updated.ok).toBe(true);
+    const updatedManifest = JSON.parse(readFileSync(manifestAbs, "utf8")) as {
+      storyline?: {
+        music?: { bpm?: number };
+        segments?: Array<{ story?: string; subtitle?: string; durationSec?: number }>;
+      };
+    };
+    expect(updatedManifest.storyline?.music?.bpm).toBe(128);
+    expect(updatedManifest.storyline?.segments?.[0]).toMatchObject({
+      story: "保留的故事文案",
+      subtitle: "保留的字幕",
+      durationSec: 1.5,
+    });
   }, 30_000);
+
+  it("syncs shot story/subtitle/next_flow/bpm via loom_clip and writes back to linked script text card", async () => {
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+    const ws = resolveLoomWorkspacePathForRun(dataDir, "space-clip-e2e", "bot-clip-e2e", null)!;
+
+    const scriptRes = await runTool("loom_canvas", ctx, {
+      action: "upsert_card",
+      kind: "document",
+      title: "发布片总脚本",
+      content: "# 发布片\n\n## 镜头 01 · 开场（3.0s）\n初始镜头描述。",
+    });
+    const scriptCardId = String(scriptRes.cardId ?? scriptRes.nodeId ?? "");
+    expect(scriptCardId).toBeTruthy();
+
+    const created = await runTool("loom_clip", ctx, {
+      action: "create",
+      title: "发布片主时间轴",
+      script_node_id: scriptCardId,
+      bpm: 120,
+      clips: [
+        {
+          kind: "image",
+          name: "01 开场静帧",
+          path: "outputs/images/s1.png",
+          source_node_id: "img-shot-01",
+          story: "暖雾光影扫过机身",
+          subtitle: "安静从此刻开始",
+          next_flow: "鼓点硬切",
+          duration: 3,
+        },
+        {
+          kind: "audio",
+          name: "Minimal Pulse",
+          path: "outputs/audio/bgm.mp3",
+          source_node_id: "aud-bgm-1",
+          duration: 12,
+        },
+      ],
+    });
+    expect(created.ok).toBe(true);
+    const clipCardId = String(created.cardId);
+    const createdClips = (created.timeline as { clips: Array<{ id: string }> }).clips;
+    const firstClipId = createdClips[0]!.id;
+
+    const manifestAbs = path.join(ws, `.loom/video-edits/timeline-${clipCardId}.timeline.json`);
+    const createdManifest = JSON.parse(readFileSync(manifestAbs, "utf8")) as {
+      scriptNodeId?: string;
+      storyline?: {
+        scriptNodeId?: string;
+        music?: { bpm?: number };
+        segments?: Array<{ story?: string; subtitle?: string; nextFlow?: string }>;
+      };
+    };
+    expect(createdManifest.scriptNodeId).toBe(scriptCardId);
+    expect(createdManifest.storyline?.music?.bpm).toBe(120);
+    expect(createdManifest.storyline?.segments?.[0]).toMatchObject({
+      story: "暖雾光影扫过机身",
+      subtitle: "安静从此刻开始",
+      nextFlow: "鼓点硬切",
+    });
+
+    const edited = await runTool("loom_clip", ctx, {
+      action: "update_clip",
+      card_id: clipCardId,
+      clip_id: firstClipId,
+      story: "改为暗调冷光慢推近机身",
+      subtitle: "喧嚣归零",
+    });
+    expect(edited.ok).toBe(true);
+
+    const scriptCard = (await runTool("loom_canvas_query", ctx, {
+      action: "get_card",
+      card_id: scriptCardId,
+    })) as { card?: { content?: string; text?: string } };
+    const syncedText = String(scriptCard.card?.content ?? scriptCard.card?.text ?? "");
+    expect(syncedText).toContain("改为暗调冷光慢推近机身");
+    expect(syncedText).toContain("旁白：喧嚣归零");
+  });
 });

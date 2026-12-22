@@ -1,19 +1,38 @@
-import type { ChildProcess } from "node:child_process";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { existsSync, realpathSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rename, rm, stat } from "node:fs/promises";
-import type { Server } from "node:http";
-import http from "node:http";
-import os from "node:os";
+import { mkdir, readFile, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
-import { CdpClient } from "../browser/cdp-client.js";
 import { FfmpegUnavailableError } from "../video-export-args.js";
 import { resolveFfmpegBinary } from "../web-design/video-hydrator.js";
+import type {
+  CodeVideoDriveMode,
+  CodeVideoLintIssue,
+  CodeVideoLintResult,
+} from "./hyperframes-adapter.js";
+import {
+  adaptLegacyHtmlToHyperframes,
+  collectHyperframesDependencyPaths,
+  detectCodeVideoDriveMode,
+  lintCodeVideoHtml,
+  lintCodeVideoProject,
+  prepareHyperframesProject,
+} from "./hyperframes-adapter.js";
 
-export type CodeVideoFormat = "mp4" | "webm";
+export type { CodeVideoDriveMode, CodeVideoLintIssue, CodeVideoLintResult };
+export {
+  adaptLegacyHtmlToHyperframes,
+  collectHyperframesDependencyPaths,
+  detectCodeVideoDriveMode,
+  lintCodeVideoHtml,
+  lintCodeVideoProject,
+};
+
+export type CodeVideoFormat = "mp4" | "webm" | "mov" | "gif";
 export type CodeVideoQuality = "low" | "medium" | "high" | "ultra";
-export type CodeVideoDriveMode = "hook" | "css-animations";
+
+export interface CodeVideoMotionBlur {
+  readonly samples?: number | undefined;
+  readonly shutterAngle?: number | undefined;
+}
 
 export interface CodeVideoRenderProgress {
   readonly phase: "launching" | "rendering" | "encoding" | "done";
@@ -23,11 +42,11 @@ export interface CodeVideoRenderProgress {
 }
 
 export interface RenderCodeVideoInput {
-  /** Single-file HTML content (HTML + CSS + SVG + Canvas / Three.js). */
+  /** HTML content (native HyperFrames composition or single-file HTML/CSS/SVG/Canvas/Three.js). */
   readonly html?: string | undefined;
   /** Path to an HTML file on disk (absolute or workspaceRoot-relative). */
   readonly htmlPath?: string | undefined;
-  /** Workspace root served over ephemeral 127.0.0.1 HTTP for relative assets (images, fonts, CSS). */
+  /** Workspace root used to safely resolve workspace-relative paths and sibling assets. */
   readonly workspaceRoot?: string | undefined;
   /** Final output video path on disk (written atomically). */
   readonly outputPath: string;
@@ -39,9 +58,9 @@ export interface RenderCodeVideoInput {
   readonly width?: number | undefined;
   /** Output height in pixels (even, 64 .. 2160, default 1080). */
   readonly height?: number | undefined;
-  /** Container format (default "mp4", forced to "webm" when transparent is true). */
+  /** Container format (default "mp4", forced to "webm" when transparent is true and format is not "mov"/"gif"). */
   readonly format?: CodeVideoFormat | undefined;
-  /** Transparent alpha channel overlay output (VP9 WebM with yuva420p). */
+  /** Transparent alpha channel overlay output (VP9 WebM yuva420p by default). */
   readonly transparent?: boolean | undefined;
   /** Encoding quality preset (default "high"). */
   readonly quality?: CodeVideoQuality | undefined;
@@ -51,6 +70,14 @@ export interface RenderCodeVideoInput {
   readonly audioVolume?: number | undefined;
   readonly audioFadeInSec?: number | undefined;
   readonly audioFadeOutSec?: number | undefined;
+  /** Optional render-time HyperFrames variable overrides (`window.__hfVariables`). */
+  readonly variables?: Record<string, unknown> | undefined;
+  /** Optional multi-sample subframe motion blur. */
+  readonly motionBlur?: CodeVideoMotionBlur | undefined;
+  /** Optional worker count override (defaults to HyperFrames auto sizing). */
+  readonly workers?: number | undefined;
+  /** When true on native HyperFrames HTML, run static lint before launching Chrome. */
+  readonly lint?: boolean | undefined;
   /** Optional binary path overrides. */
   readonly chromePath?: string | undefined;
   readonly ffmpegPath?: string | undefined;
@@ -71,12 +98,16 @@ export interface RenderCodeVideoResult {
   readonly driveMode: CodeVideoDriveMode;
   readonly transparent: boolean;
   readonly renderMs: number;
+  readonly warnings?: readonly string[] | undefined;
 }
 
 export class CodeVideoValidationError extends Error {
-  constructor(message: string) {
+  readonly lintErrors?: readonly CodeVideoLintIssue[] | undefined;
+
+  constructor(message: string, lintErrors?: readonly CodeVideoLintIssue[]) {
     super(message);
     this.name = "CodeVideoValidationError";
+    this.lintErrors = lintErrors;
   }
 }
 
@@ -102,31 +133,6 @@ const DEFAULT_CHROME_CANDIDATES = [
   "/usr/bin/chromium-browser",
 ].filter((p): p is string => Boolean(p));
 
-const MIME_BY_EXT: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".htm": "text/html; charset=utf-8",
-  ".js": "application/javascript; charset=utf-8",
-  ".mjs": "application/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".webp": "image/webp",
-  ".gif": "image/gif",
-  ".avif": "image/avif",
-  ".woff": "font/woff",
-  ".woff2": "font/woff2",
-  ".ttf": "font/ttf",
-  ".otf": "font/otf",
-  ".mp4": "video/mp4",
-  ".webm": "video/webm",
-  ".mp3": "audio/mpeg",
-  ".wav": "audio/wav",
-  ".m4a": "audio/mp4",
-};
-
 function clampEven(value: number, min: number, max: number): number {
   const clamped = Math.max(min, Math.min(max, Math.round(value)));
   return Math.max(min, clamped - (clamped % 2));
@@ -141,6 +147,19 @@ export function resolveChromeBinary(override?: string): string | null {
   if (override && existsSync(override)) return override;
   for (const candidate of DEFAULT_CHROME_CANDIDATES) {
     if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+function resolveFfprobeSibling(ffmpegBin: string): string | null {
+  const dir = path.dirname(ffmpegBin);
+  const candidate =
+    dir && dir !== "."
+      ? path.join(dir, path.basename(ffmpegBin).replace(/ffmpeg/i, "ffprobe"))
+      : "ffprobe";
+  const checks = [candidate, "/opt/homebrew/bin/ffprobe", "/usr/local/bin/ffprobe"];
+  for (const item of checks) {
+    if (existsSync(item)) return item;
   }
   return null;
 }
@@ -172,7 +191,11 @@ export function validateCodeVideoInput(input: RenderCodeVideoInput): NormalizedC
   const width = clampEven(input.width ?? 1920, 64, 3840);
   const height = clampEven(input.height ?? 1080, 64, 2160);
   const transparent = Boolean(input.transparent);
-  const format: CodeVideoFormat = transparent ? "webm" : input.format === "webm" ? "webm" : "mp4";
+  const requested: CodeVideoFormat =
+    input.format === "webm" || input.format === "mov" || input.format === "gif"
+      ? input.format
+      : "mp4";
+  const format: CodeVideoFormat = transparent && requested === "mp4" ? "webm" : requested;
   const quality: CodeVideoQuality =
     input.quality === "low" ||
     input.quality === "medium" ||
@@ -194,124 +217,6 @@ export function validateCodeVideoInput(input: RenderCodeVideoInput): NormalizedC
   };
 }
 
-export function buildCodeVideoFfmpegArgs(params: {
-  readonly spec: NormalizedCodeVideoSpec;
-  readonly outputPath: string;
-  readonly audioPath?: string | undefined;
-  readonly audioOffsetSec?: number | undefined;
-  readonly audioVolume?: number | undefined;
-  readonly audioFadeInSec?: number | undefined;
-  readonly audioFadeOutSec?: number | undefined;
-}): string[] {
-  const { spec, outputPath } = params;
-  const inputCodec = spec.transparent ? "png" : "mjpeg";
-  const args: string[] = [
-    "-y",
-    "-hide_banner",
-    "-loglevel",
-    "error",
-    "-f",
-    "image2pipe",
-    "-vcodec",
-    inputCodec,
-    "-framerate",
-    String(spec.fps),
-    "-i",
-    "pipe:0",
-  ];
-
-  const hasAudio = Boolean(params.audioPath);
-  if (hasAudio && params.audioPath) {
-    const offset = Math.max(0, params.audioOffsetSec ?? 0);
-    if (offset > 0) {
-      args.push("-ss", offset.toFixed(3));
-    }
-    args.push("-stream_loop", "-1", "-i", params.audioPath);
-  }
-
-  args.push("-map", "0:v:0");
-  if (hasAudio) {
-    args.push("-map", "1:a:0");
-  }
-
-  if (spec.format === "webm") {
-    const crf =
-      spec.quality === "ultra"
-        ? "18"
-        : spec.quality === "high"
-          ? "24"
-          : spec.quality === "medium"
-            ? "30"
-            : "36";
-    args.push(
-      "-c:v",
-      "libvpx-vp9",
-      "-crf",
-      crf,
-      "-b:v",
-      "0",
-      "-deadline",
-      "good",
-      "-cpu-used",
-      "2",
-      "-pix_fmt",
-      spec.transparent ? "yuva420p" : "yuv420p",
-    );
-    if (hasAudio) {
-      args.push("-c:a", "libopus", "-b:a", "192k");
-    }
-  } else {
-    const crf =
-      spec.quality === "ultra"
-        ? "14"
-        : spec.quality === "high"
-          ? "18"
-          : spec.quality === "medium"
-            ? "22"
-            : "27";
-    const preset = spec.quality === "ultra" ? "slow" : "medium";
-    args.push(
-      "-c:v",
-      "libx264",
-      "-preset",
-      preset,
-      "-crf",
-      crf,
-      "-pix_fmt",
-      "yuv420p",
-      "-movflags",
-      "+faststart",
-    );
-    if (hasAudio) {
-      args.push("-c:a", "aac", "-b:a", "192k");
-    }
-  }
-
-  if (hasAudio) {
-    const audioFilters: string[] = [];
-    const vol = clampNumber(params.audioVolume ?? 1, 0, 2);
-    if (Math.abs(vol - 1) > 0.001) {
-      audioFilters.push(`volume=${vol.toFixed(3)}`);
-    }
-    const fadeIn = Math.max(0, Math.min(spec.durationSec * 0.5, params.audioFadeInSec ?? 0));
-    if (fadeIn > 0.01) {
-      audioFilters.push(`afade=t=in:st=0:d=${fadeIn.toFixed(3)}`);
-    }
-    const fadeOut = Math.max(0, Math.min(spec.durationSec * 0.5, params.audioFadeOutSec ?? 0));
-    if (fadeOut > 0.01) {
-      const fadeOutStart = Math.max(0, spec.durationSec - fadeOut);
-      audioFilters.push(`afade=t=out:st=${fadeOutStart.toFixed(3)}:d=${fadeOut.toFixed(3)}`);
-    }
-    if (audioFilters.length > 0) {
-      args.push("-af", audioFilters.join(","));
-    }
-    args.push("-t", spec.durationSec.toFixed(3));
-  }
-
-  args.push(outputPath);
-  return args;
-}
-
 function canonicalizePath(targetPath: string): string {
   const abs = path.resolve(targetPath);
   try {
@@ -321,10 +226,6 @@ function canonicalizePath(targetPath: string): string {
   }
 }
 
-/**
- * Resolves a workspace-relative path safely, preventing directory traversal outside `rootDir`.
- * Canonicalizes macOS/Linux symlinks (e.g. `/var` -> `/private/var`) on both sides.
- */
 function resolveWithinRoot(rootDir: string, relOrAbs: string): string {
   const absRoot = canonicalizePath(rootDir);
   const candidate = path.isAbsolute(relOrAbs)
@@ -337,230 +238,53 @@ function resolveWithinRoot(rootDir: string, relOrAbs: string): string {
   return candidate;
 }
 
-async function startAssetHttpServer(params: {
-  readonly entryHtml: string;
-  readonly workspaceRoot?: string | undefined;
-}): Promise<{ server: Server; entryUrl: string }> {
-  const absRoot = params.workspaceRoot ? path.resolve(params.workspaceRoot) : null;
-  const server = http.createServer((req, res) => {
-    void (async () => {
-      try {
-        const rawUrl = req.url ?? "/";
-        const urlPath = decodeURIComponent(rawUrl.split("?")[0] ?? "/");
-        if (urlPath === "/" || urlPath === "/__dp_entry.html") {
-          res.writeHead(200, {
-            "Content-Type": "text/html; charset=utf-8",
-            "Cache-Control": "no-store",
-          });
-          res.end(params.entryHtml);
-          return;
-        }
-        if (!absRoot) {
-          res.writeHead(404);
-          res.end("Not Found");
-          return;
-        }
-        const stripped = urlPath.replace(/^\/+/, "");
-        const resolved = path.resolve(absRoot, stripped);
-        const rel = path.relative(absRoot, resolved);
-        if (rel.startsWith("..") || path.isAbsolute(rel)) {
-          res.writeHead(403);
-          res.end("Forbidden");
-          return;
-        }
-        const content = await readFile(resolved);
-        const ext = path.extname(resolved).toLowerCase();
-        res.writeHead(200, {
-          "Content-Type": MIME_BY_EXT[ext] ?? "application/octet-stream",
-          "Cache-Control": "no-store",
-        });
-        res.end(content);
-      } catch {
-        res.writeHead(404);
-        res.end("Not Found");
-      }
-    })();
-  });
-
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => resolve());
-  });
-  const addr = server.address();
-  if (!addr || typeof addr === "string") {
-    server.close();
-    throw new Error("Failed to bind local code-video asset server.");
+function mapQualityToProducer(quality: CodeVideoQuality): {
+  producerQuality: "draft" | "standard" | "high";
+  crf?: number;
+} {
+  switch (quality) {
+    case "low":
+      return { producerQuality: "draft" };
+    case "medium":
+      return { producerQuality: "standard" };
+    case "ultra":
+      return { producerQuality: "high", crf: 14 };
+    default:
+      return { producerQuality: "high" };
   }
-  return {
-    server,
-    entryUrl: `http://127.0.0.1:${addr.port}/__dp_entry.html`,
-  };
 }
 
-async function launchHeadlessChrome(params: {
-  readonly chromeBin: string;
-  readonly userDataDir: string;
-  readonly width: number;
-  readonly height: number;
-}): Promise<{ proc: ChildProcess; wsPort: number }> {
-  const proc = spawn(
-    params.chromeBin,
-    [
-      "--headless=new",
-      "--remote-debugging-port=0",
-      "--remote-debugging-address=127.0.0.1",
-      `--user-data-dir=${params.userDataDir}`,
-      `--window-size=${params.width},${params.height}`,
-      "--force-device-scale-factor=1",
-      "--hide-scrollbars",
-      "--mute-audio",
-      "--no-first-run",
-      "--no-default-browser-check",
-      "--disable-background-timer-throttling",
-      "--disable-backgrounding-occluded-windows",
-      "--disable-renderer-backgrounding",
-      "--disable-dev-shm-usage",
-      "--disable-extensions",
-      "--disable-sync",
-      "--autoplay-policy=no-user-gesture-required",
-      "about:blank",
-    ],
-    { stdio: ["ignore", "ignore", "pipe"] },
-  );
-
-  const wsPort = await new Promise<number>((resolve, reject) => {
-    let stderrBuf = "";
-    const timeout = setTimeout(() => {
-      cleanup();
-      reject(new Error(`Timed out waiting for headless Chrome DevTools port.\n${stderrBuf}`));
-    }, 15_000);
-
-    const onData = (chunk: Buffer) => {
-      stderrBuf += chunk.toString("utf8");
-      const match = /DevTools listening on ws:\/\/[^:]+:(\d+)\//.exec(stderrBuf);
-      if (match?.[1]) {
-        cleanup();
-        resolve(Number.parseInt(match[1], 10));
-      }
-    };
-    const onExit = (code: number | null) => {
-      cleanup();
-      reject(new Error(`Headless Chrome exited prematurely (code=${code}).\n${stderrBuf}`));
-    };
-    const onError = (err: Error) => {
-      cleanup();
-      reject(err);
-    };
-    const cleanup = () => {
-      clearTimeout(timeout);
-      proc.stderr?.off("data", onData);
-      proc.off("exit", onExit);
-      proc.off("error", onError);
-    };
-
-    proc.stderr?.on("data", onData);
-    proc.once("exit", onExit);
-    proc.once("error", onError);
-  });
-
-  return { proc, wsPort };
+function mapProducerStageToPhase(
+  stage: string,
+  progress: number,
+): CodeVideoRenderProgress["phase"] {
+  const lower = stage.toLowerCase();
+  if (progress >= 1 || lower === "complete" || lower === "done") return "done";
+  if (lower.includes("encode") || lower.includes("assemble") || lower.includes("mux")) {
+    return "encoding";
+  }
+  if (lower.includes("capture") || lower.includes("render") || lower.includes("frame")) {
+    return "rendering";
+  }
+  return "launching";
 }
 
-async function resolvePageTargetWsUrl(port: number): Promise<string> {
-  const res = await fetch(`http://127.0.0.1:${port}/json/list`);
-  if (!res.ok) {
-    throw new Error(`Failed to query Chrome DevTools targets (HTTP ${res.status}).`);
+function ensureHyperframesMediaEnv(ffmpegBin: string, explicitOverride: boolean): void {
+  if ((explicitOverride || !process.env.HYPERFRAMES_FFMPEG_PATH) && path.isAbsolute(ffmpegBin)) {
+    process.env.HYPERFRAMES_FFMPEG_PATH = ffmpegBin;
   }
-  const targets = (await res.json()) as Array<{
-    type?: string;
-    webSocketDebuggerUrl?: string;
-  }>;
-  const page = targets.find((t) => t.type === "page" && t.webSocketDebuggerUrl);
-  if (!page?.webSocketDebuggerUrl) {
-    throw new Error("No inspectable Chrome page target found.");
-  }
-  return page.webSocketDebuggerUrl;
-}
-
-const STEP_DRIVER_INSTALL_EXPR = `(() => {
-  const hook =
-    typeof window.__dpRenderAt === "function"
-      ? window.__dpRenderAt
-      : typeof window.__seek === "function"
-        ? window.__seek
-        : typeof window.renderAt === "function"
-          ? window.renderAt
-          : null;
-  if (hook) {
-    window.__dpDriveMode = "hook";
-    window.__dpStep = async (t, meta) => {
-      await hook(t, meta);
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    };
-    return "hook";
-  }
-  window.__dpDriveMode = "css-animations";
-  window.__dpStep = async (t) => {
-    const ms = t * 1000;
-    const anims = typeof document.getAnimations === "function" ? document.getAnimations() : [];
-    for (const anim of anims) {
-      try {
-        anim.pause();
-        anim.currentTime = ms;
-      } catch {}
+  if (explicitOverride || !process.env.HYPERFRAMES_FFPROBE_PATH) {
+    const ffprobeBin = resolveFfprobeSibling(ffmpegBin);
+    if (ffprobeBin) {
+      process.env.HYPERFRAMES_FFPROBE_PATH = ffprobeBin;
     }
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  };
-  return "css-animations";
-})()`;
-
-const WAIT_READY_EXPR = `(async () => {
-  if (document.fonts && document.fonts.ready) {
-    try { await document.fonts.ready; } catch {}
   }
-  const imgs = Array.from(document.images || []);
-  await Promise.all(
-    imgs.map((img) => {
-      if (img.complete) return Promise.resolve();
-      return new Promise((resolve) => {
-        const done = () => resolve();
-        img.addEventListener("load", done, { once: true });
-        img.addEventListener("error", done, { once: true });
-        setTimeout(done, 4000);
-      });
-    }),
-  );
-  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  return true;
-})()`;
-
-async function killProcessGracefully(proc: ChildProcess | null): Promise<void> {
-  if (!proc || proc.exitCode !== null || proc.killed) return;
-  try {
-    proc.kill("SIGTERM");
-  } catch {
-    return;
-  }
-  await new Promise<void>((resolve) => {
-    const timer = setTimeout(() => {
-      try {
-        proc.kill("SIGKILL");
-      } catch {
-        // Already gone.
-      }
-      resolve();
-    }, 2000);
-    proc.once("exit", () => {
-      clearTimeout(timer);
-      resolve();
-    });
-  });
 }
 
 /**
- * Renders a deterministic single-file HTML animation (HTML / CSS / SVG / Canvas / WebGL / Three.js)
- * into a frame-accurate MP4 or transparent WebM video using local headless Chrome (via native CDP)
- * streamed directly into local FFmpeg with zero temporary frame files on disk.
+ * Renders HTML / CSS / SVG / Canvas / WebGL / Three.js / HyperFrames compositions into
+ * deterministic MP4, transparent VP9 WebM, ProRes MOV, or GIF videos using `@hyperframes/producer`
+ * as the single unified rendering engine (reusing DesignPod's local Chrome and FFmpeg).
  */
 export async function renderCodeAnimationToVideo(
   input: RenderCodeVideoInput,
@@ -576,18 +300,21 @@ export async function renderCodeAnimationToVideo(
   if (!ffmpegBin) {
     throw new FfmpegUnavailableError();
   }
+  ensureHyperframesMediaEnv(ffmpegBin, Boolean(input.ffmpegPath));
 
-  let entryHtml: string;
+  let rawHtml: string;
+  let sourceHtmlAbsPath: string | undefined;
   let effectiveRoot = input.workspaceRoot;
+
   if (typeof input.html === "string" && input.html.trim().length > 0) {
-    entryHtml = input.html;
+    rawHtml = input.html;
   } else if (input.htmlPath) {
-    const resolvedHtml = input.workspaceRoot
+    sourceHtmlAbsPath = input.workspaceRoot
       ? resolveWithinRoot(input.workspaceRoot, input.htmlPath)
       : path.resolve(input.htmlPath);
-    entryHtml = await readFile(resolvedHtml, "utf8");
+    rawHtml = await readFile(sourceHtmlAbsPath, "utf8");
     if (!effectiveRoot) {
-      effectiveRoot = path.dirname(resolvedHtml);
+      effectiveRoot = path.dirname(sourceHtmlAbsPath);
     }
   } else {
     throw new CodeVideoValidationError("Either `html` or `htmlPath` is required.");
@@ -600,25 +327,50 @@ export async function renderCodeAnimationToVideo(
       : path.resolve(input.audioPath);
   }
 
+  const detectedMode = detectCodeVideoDriveMode(rawHtml);
+  const warnings: string[] = [];
+
+  if (input.lint && detectedMode === "hyperframes") {
+    const lintRes = sourceHtmlAbsPath
+      ? await lintCodeVideoProject(
+          path.dirname(sourceHtmlAbsPath),
+          path.basename(sourceHtmlAbsPath),
+        )
+      : await lintCodeVideoHtml(rawHtml, {
+          filePath: "index.html",
+          host: "cli",
+        });
+    for (const w of lintRes.warnings) {
+      warnings.push(`[${w.code}] ${w.message}`);
+    }
+    if (!lintRes.ok) {
+      const summary = lintRes.errors.map((e) => `[${e.code}] ${e.message}`).join("; ");
+      throw new CodeVideoValidationError(`Composition lint failed: ${summary}`, lintRes.errors);
+    }
+  }
+
+  const prepared = await prepareHyperframesProject({
+    html: rawHtml,
+    sourceHtmlAbsPath,
+    workspaceRoot: effectiveRoot,
+    durationSec: spec.durationSec,
+    fps: spec.fps,
+    width: spec.width,
+    height: spec.height,
+    transparent: spec.transparent,
+    audioAbsPath: resolvedAudioPath,
+    audioOffsetSec: input.audioOffsetSec,
+    audioVolume: input.audioVolume,
+    audioFadeInSec: input.audioFadeInSec,
+    audioFadeOutSec: input.audioFadeOutSec,
+  });
+
   const finalOutAbs = path.resolve(input.outputPath);
   await mkdir(path.dirname(finalOutAbs), { recursive: true });
-  const tempDir = await mkdtemp(path.join(os.tmpdir(), "loom-code-video-"));
-  const chromeProfileDir = path.join(tempDir, "chrome-profile");
   const tmpVideoPath = path.join(
     path.dirname(finalOutAbs),
     `.${path.basename(finalOutAbs)}.tmp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${spec.format}`,
   );
-
-  let httpServer: Server | null = null;
-  let chromeProc: ChildProcess | null = null;
-  let cdp: CdpClient | null = null;
-  let ffmpegProc: ChildProcess | null = null;
-
-  const checkAborted = () => {
-    if (input.signal?.aborted) {
-      throw new Error("Code video render aborted");
-    }
-  };
 
   try {
     input.onProgress?.({
@@ -627,170 +379,63 @@ export async function renderCodeAnimationToVideo(
       totalFrames: spec.totalFrames,
       progress: 0.02,
     });
-    checkAborted();
 
-    const served = await startAssetHttpServer({ entryHtml, workspaceRoot: effectiveRoot });
-    httpServer = served.server;
-
-    const launched = await launchHeadlessChrome({
-      chromeBin,
-      userDataDir: chromeProfileDir,
-      width: spec.width,
-      height: spec.height,
-    });
-    chromeProc = launched.proc;
-    checkAborted();
-
-    const wsUrl = await resolvePageTargetWsUrl(launched.wsPort);
-    cdp = await CdpClient.connect(wsUrl, { timeoutMs: 10_000 });
-
-    await cdp.send("Page.enable");
-    await cdp.send("Runtime.enable");
-    await cdp.send("Emulation.setDeviceMetricsOverride", {
-      width: spec.width,
-      height: spec.height,
-      deviceScaleFactor: 1,
-      mobile: false,
-    });
-    if (spec.transparent) {
-      await cdp.send("Emulation.setDefaultBackgroundColorOverride", {
-        color: { r: 0, g: 0, b: 0, a: 0 },
-      });
-    }
-
-    const loadDone = cdp.waitForEvent("Page.loadEventFired", { timeoutMs: 20_000 });
-    await cdp.send("Page.navigate", { url: served.entryUrl });
-    await loadDone;
-    checkAborted();
-
-    await cdp.send(
-      "Runtime.evaluate",
-      { expression: WAIT_READY_EXPR, awaitPromise: true, returnByValue: true },
-      { timeoutMs: 15_000 },
+    const { createRenderJob, executeRenderJob, resolveConfig } = await import(
+      "@hyperframes/producer"
     );
 
-    const modeRes = await cdp.send<{
-      result?: { value?: string };
-      exceptionDetails?: { text?: string };
-    }>("Runtime.evaluate", {
-      expression: STEP_DRIVER_INSTALL_EXPR,
-      returnByValue: true,
-    });
-    if (modeRes.exceptionDetails) {
-      throw new Error(
-        `Failed to initialize animation driver: ${modeRes.exceptionDetails.text ?? "script error"}`,
-      );
-    }
-    const driveMode: CodeVideoDriveMode =
-      modeRes.result?.value === "hook" ? "hook" : "css-animations";
-
-    const ffmpegArgs = buildCodeVideoFfmpegArgs({
-      spec,
-      outputPath: tmpVideoPath,
-      audioPath: resolvedAudioPath,
-      audioOffsetSec: input.audioOffsetSec,
-      audioVolume: input.audioVolume,
-      audioFadeInSec: input.audioFadeInSec,
-      audioFadeOutSec: input.audioFadeOutSec,
+    const producerConfig = resolveConfig({
+      chromePath: chromeBin,
+      browserGpuMode: "auto",
+      ...(input.workers && input.workers > 0 ? { concurrency: input.workers } : {}),
     });
 
-    ffmpegProc = spawn(ffmpegBin, ffmpegArgs, { stdio: ["pipe", "ignore", "pipe"] });
-    let ffmpegStderr = "";
-    ffmpegProc.stderr?.on("data", (chunk: Buffer) => {
-      ffmpegStderr += chunk.toString("utf8");
+    const { producerQuality, crf } = mapQualityToProducer(spec.quality);
+    const motionBlur =
+      input.motionBlur && (input.motionBlur.samples ?? 0) > 1
+        ? {
+            samples: Math.max(2, Math.min(16, Math.round(input.motionBlur.samples!))),
+            shutterAngle: input.motionBlur.shutterAngle ?? 180,
+          }
+        : undefined;
+
+    const job = createRenderJob({
+      fps: spec.fps,
+      quality: producerQuality,
+      format: spec.format,
+      entryFile: prepared.entryFile,
+      allowOutsideProjectAssets: prepared.allowOutsideProjectAssets,
+      producerConfig,
+      ...(spec.format === "mp4" && crf !== undefined ? { crf } : {}),
+      ...(input.workers && input.workers > 0 ? { workers: input.workers } : {}),
+      ...(input.variables ? { variables: input.variables } : {}),
+      ...(motionBlur ? { motionBlur } : {}),
     });
-    ffmpegProc.stdin?.on("error", () => {
-      // Handled via ffmpeg exit promise below.
-    });
 
-    const ffmpegExitPromise = new Promise<void>((resolve, reject) => {
-      ffmpegProc?.once("error", reject);
-      ffmpegProc?.once("close", (code) => {
-        if (code === 0) resolve();
-        else
-          reject(
-            new Error(
-              `FFmpeg exited with code ${code}${ffmpegStderr.trim() ? `: ${ffmpegStderr.trim()}` : ""}`,
-            ),
-          );
-      });
-    });
-
-    const captureParams: Record<string, unknown> = spec.transparent
-      ? { format: "png", fromSurface: true }
-      : { format: "jpeg", quality: 94, fromSurface: true };
-
-    for (let frame = 0; frame < spec.totalFrames; frame += 1) {
-      checkAborted();
-      const timeSec = Math.round((frame / spec.fps) * 1_000_000) / 1_000_000;
-      const metaJson = JSON.stringify({
-        frame,
-        totalFrames: spec.totalFrames,
-        fps: spec.fps,
-        durationSec: spec.durationSec,
-        width: spec.width,
-        height: spec.height,
-      });
-
-      const stepRes = await cdp.send<{
-        exceptionDetails?: { text?: string; exception?: { description?: string } };
-      }>(
-        "Runtime.evaluate",
-        {
-          expression: `window.__dpStep(${timeSec}, ${metaJson})`,
-          awaitPromise: true,
-        },
-        { timeoutMs: 15_000 },
-      );
-      if (stepRes.exceptionDetails) {
-        const detail =
-          stepRes.exceptionDetails.exception?.description ||
-          stepRes.exceptionDetails.text ||
-          "Animation frame evaluation threw an exception";
-        throw new Error(`Animation error at frame ${frame} (${timeSec.toFixed(3)}s): ${detail}`);
-      }
-
-      const shot = await cdp.send<{ data?: string }>("Page.captureScreenshot", captureParams, {
-        timeoutMs: 15_000,
-      });
-      if (!shot.data) {
-        throw new Error(`Empty screenshot returned at frame ${frame}`);
-      }
-      const frameBytes = Buffer.from(shot.data, "base64");
-
-      if (!ffmpegProc.stdin || ffmpegProc.stdin.destroyed) {
-        throw new Error(
-          `FFmpeg stdin closed unexpectedly at frame ${frame}${ffmpegStderr.trim() ? `: ${ffmpegStderr.trim()}` : ""}`,
-        );
-      }
-      const canContinue = ffmpegProc.stdin.write(frameBytes);
-      if (!canContinue) {
-        await once(ffmpegProc.stdin, "drain");
-      }
-
-      if (
-        frame === 0 ||
-        frame === spec.totalFrames - 1 ||
-        frame % Math.max(1, Math.floor(spec.fps / 2)) === 0
-      ) {
+    await executeRenderJob(
+      job,
+      prepared.projectDir,
+      tmpVideoPath,
+      (updatedJob, message) => {
+        const pct = Math.max(0, Math.min(1, updatedJob.progress / 100));
+        const frame =
+          updatedJob.framesRendered ??
+          Math.min(spec.totalFrames, Math.round(pct * spec.totalFrames));
         input.onProgress?.({
-          phase: "rendering",
-          frame: frame + 1,
+          phase: mapProducerStageToPhase(updatedJob.currentStage || message, pct),
+          frame,
           totalFrames: spec.totalFrames,
-          progress: 0.05 + ((frame + 1) / spec.totalFrames) * 0.85,
+          progress: pct,
         });
+      },
+      input.signal,
+    );
+
+    for (const w of job.warnings) {
+      if (typeof w.message === "string" && w.message.trim()) {
+        warnings.push(w.message.trim());
       }
     }
-
-    input.onProgress?.({
-      phase: "encoding",
-      frame: spec.totalFrames,
-      totalFrames: spec.totalFrames,
-      progress: 0.94,
-    });
-
-    ffmpegProc.stdin?.end();
-    await ffmpegExitPromise;
 
     const info = await stat(tmpVideoPath);
     if (info.size <= 0) {
@@ -798,10 +443,27 @@ export async function renderCodeAnimationToVideo(
     }
     await rename(tmpVideoPath, finalOutAbs);
 
+    const actualDurationSec =
+      typeof job.duration === "number" && Number.isFinite(job.duration) && job.duration > 0
+        ? Math.round(job.duration * 1000) / 1000
+        : spec.durationSec;
+    const actualTotalFrames =
+      typeof job.totalFrames === "number" && job.totalFrames > 0
+        ? job.totalFrames
+        : spec.totalFrames;
+    const actualWidth =
+      job.perfSummary?.resolution?.width && job.perfSummary.resolution.width > 0
+        ? job.perfSummary.resolution.width
+        : spec.width;
+    const actualHeight =
+      job.perfSummary?.resolution?.height && job.perfSummary.resolution.height > 0
+        ? job.perfSummary.resolution.height
+        : spec.height;
+
     input.onProgress?.({
       phase: "done",
-      frame: spec.totalFrames,
-      totalFrames: spec.totalFrames,
+      frame: actualTotalFrames,
+      totalFrames: actualTotalFrames,
       progress: 1,
     });
 
@@ -809,32 +471,31 @@ export async function renderCodeAnimationToVideo(
       ok: true,
       outputPath: finalOutAbs,
       format: spec.format,
-      width: spec.width,
-      height: spec.height,
+      width: actualWidth,
+      height: actualHeight,
       fps: spec.fps,
-      durationSec: spec.durationSec,
-      totalFrames: spec.totalFrames,
+      durationSec: actualDurationSec,
+      totalFrames: actualTotalFrames,
       bytes: info.size,
-      driveMode,
+      driveMode: prepared.driveMode,
       transparent: spec.transparent,
       renderMs: Date.now() - startedAt,
+      ...(warnings.length > 0 ? { warnings } : {}),
     };
   } catch (err) {
-    await rm(tmpVideoPath, { force: true }).catch(() => undefined);
+    try {
+      await rm(tmpVideoPath, { force: true });
+    } catch {
+      // Ignore cleanup failure for partial temporary output.
+    }
     throw err;
   } finally {
-    if (cdp) {
+    if (prepared.cleanupDir) {
       try {
-        cdp.close();
+        await rm(prepared.cleanupDir, { recursive: true, force: true });
       } catch {
-        // Ignore close error.
+        // Ignore cleanup failure for temporary staging directory.
       }
     }
-    await killProcessGracefully(ffmpegProc);
-    await killProcessGracefully(chromeProc);
-    if (httpServer) {
-      await new Promise<void>((resolve) => httpServer?.close(() => resolve()));
-    }
-    await rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
   }
 }

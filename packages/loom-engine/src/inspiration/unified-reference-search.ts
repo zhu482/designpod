@@ -257,9 +257,16 @@ export function buildSlideSemanticQuery(
 // 2. Short-TTL LRU Cache (60s, max 128 entries)
 // ---------------------------------------------------------------------------
 
+interface CachedCandidatePool {
+  readonly ranked: readonly ScoredReferenceItem[];
+  readonly source: "cloud" | "local";
+  readonly cleanedQuery: string;
+  readonly relaxedFilters: readonly ReferenceSoftFilterKey[];
+}
+
 interface CacheEntry {
   readonly expiresAt: number;
-  readonly result: UnifiedReferenceSearchResult;
+  readonly pool: CachedCandidatePool;
 }
 
 const CACHE_TTL_MS = 60_000;
@@ -270,7 +277,7 @@ export function clearUnifiedReferenceSearchCache(): void {
   searchCache.clear();
 }
 
-function getCachedResult(key: string): UnifiedReferenceSearchResult | undefined {
+function getCachedPool(key: string): CachedCandidatePool | undefined {
   const entry = searchCache.get(key);
   if (!entry) return undefined;
   if (Date.now() > entry.expiresAt) {
@@ -280,10 +287,10 @@ function getCachedResult(key: string): UnifiedReferenceSearchResult | undefined 
   // Refresh LRU recency
   searchCache.delete(key);
   searchCache.set(key, entry);
-  return entry.result;
+  return entry.pool;
 }
 
-function setCachedResult(key: string, result: UnifiedReferenceSearchResult): void {
+function setCachedPool(key: string, pool: CachedCandidatePool): void {
   if (searchCache.has(key)) {
     searchCache.delete(key);
   } else if (searchCache.size >= CACHE_MAX_ENTRIES) {
@@ -292,7 +299,7 @@ function setCachedResult(key: string, result: UnifiedReferenceSearchResult): voi
   }
   searchCache.set(key, {
     expiresAt: Date.now() + CACHE_TTL_MS,
-    result,
+    pool,
   });
 }
 
@@ -658,8 +665,9 @@ export async function searchUnifiedReferences(
   const returnLimit = Math.max(1, input.limit ?? profileSpec.defaultReturnLimit);
   const minDesired = Math.max(1, input.minDesired ?? Math.min(3, returnLimit));
 
-  const useCache =
-    Boolean(input.cacheNamespace) && !input.bypassCache && !input.diversify && input.seed === undefined;
+  // Cache the pre-diversification ranked candidate pool so repeated queries skip redundant
+  // network hops while Step 5 still rotates fresh picks across the high-relevance top band.
+  const useCache = Boolean(input.cacheNamespace) && !input.bypassCache;
   const excludeKey =
     input.hardFilters?.excludeIds instanceof Set
       ? [...input.hardFilters.excludeIds].sort().join(",")
@@ -676,19 +684,64 @@ export async function searchUnifiedReferences(
         input.hardFilters?.requireCuratedOrHighScore ?? true,
         excludeKey,
         input.softFilters ?? {},
-        returnLimit,
         minDesired,
       ])
     : "";
 
+  const finalizeSelection = (
+    ranked: readonly ScoredReferenceItem[],
+    source: "cloud" | "local",
+    relaxedFilters: readonly ReferenceSoftFilterKey[],
+    cacheHit: boolean,
+  ): UnifiedReferenceSearchResult => {
+    let selected: readonly ScoredReferenceItem[];
+    const shouldDiversify =
+      Boolean(input.diversify) &&
+      ranked.length > 1 &&
+      (!process.env.VITEST || input.seed !== undefined);
+    if (shouldDiversify) {
+      selected = diversifyRankedCandidates(ranked, {
+        limit: returnLimit,
+        poolKey: profileSpec.diversifyPoolKey,
+        getId: (entry) => entry.item.id,
+        getScore: (entry) => entry.score,
+        getGroupKey: (entry) => entry.item.sourceId || entry.item.category || "default",
+        getStyleKey: (entry) =>
+          asWebAssetTaxonomy(entry.item.taxonomy)?.appStyle ??
+          entry.item.styles?.[0] ??
+          entry.item.category ??
+          "default",
+        minScoreRatio: profileSpec.topBandMinRatio,
+        seed: input.seed,
+      });
+      recordRecentPoolPicks(
+        profileSpec.diversifyPoolKey,
+        selected.map((s) => s.item.id),
+      );
+    } else {
+      selected = ranked.slice(0, returnLimit);
+    }
+
+    return {
+      items: selected.map((s) => s.item),
+      scoredItems: selected,
+      source,
+      cleanedQuery,
+      relaxedFilters,
+      cacheHit,
+      elapsedMs: Math.round((performance.now() - startedAt) * 100) / 100,
+    };
+  };
+
   if (useCache) {
-    const cached = getCachedResult(cacheKey);
-    if (cached) {
-      return {
-        ...cached,
-        cacheHit: true,
-        elapsedMs: Math.round((performance.now() - startedAt) * 100) / 100,
-      };
+    const cachedPool = getCachedPool(cacheKey);
+    if (cachedPool) {
+      return finalizeSelection(
+        cachedPool.ranked,
+        cachedPool.source,
+        cachedPool.relaxedFilters,
+        true,
+      );
     }
   }
 
@@ -739,7 +792,9 @@ export async function searchUnifiedReferences(
 
       if (source === "cloud") {
         cloudRankById = new Map<string, number>();
-        rawItems.forEach((it, idx) => cloudRankById!.set(it.id, idx));
+        for (let idx = 0; idx < rawItems.length; idx += 1) {
+          cloudRankById.set(rawItems[idx]!.id, idx);
+        }
       }
     } catch {
       // Cloud failed or timed out: seamlessly fall through to local catalog below
@@ -787,46 +842,14 @@ export async function searchUnifiedReferences(
     cloudRankById,
   });
 
-  // Step 5: Optional top-band diversification (rotates within the high-relevance top band)
-  let selected: readonly ScoredReferenceItem[];
-  const shouldDiversify =
-    Boolean(input.diversify) && ranked.length > 1 && (!process.env.VITEST || input.seed !== undefined);
-  if (shouldDiversify) {
-    selected = diversifyRankedCandidates(ranked, {
-      limit: returnLimit,
-      poolKey: profileSpec.diversifyPoolKey,
-      getId: (entry) => entry.item.id,
-      getScore: (entry) => entry.score,
-      getGroupKey: (entry) => entry.item.sourceId || entry.item.category || "default",
-      getStyleKey: (entry) =>
-        asWebAssetTaxonomy(entry.item.taxonomy)?.appStyle ??
-        entry.item.styles?.[0] ??
-        entry.item.category ??
-        "default",
-      minScoreRatio: profileSpec.topBandMinRatio,
-      seed: input.seed,
+  if (useCache && ranked.length > 0) {
+    setCachedPool(cacheKey, {
+      ranked,
+      source,
+      cleanedQuery,
+      relaxedFilters: softRes.relaxedFilters,
     });
-    recordRecentPoolPicks(
-      profileSpec.diversifyPoolKey,
-      selected.map((s) => s.item.id),
-    );
-  } else {
-    selected = ranked.slice(0, returnLimit);
   }
 
-  const result: UnifiedReferenceSearchResult = {
-    items: selected.map((s) => s.item),
-    scoredItems: selected,
-    source,
-    cleanedQuery,
-    relaxedFilters: softRes.relaxedFilters,
-    cacheHit: false,
-    elapsedMs: Math.round((performance.now() - startedAt) * 100) / 100,
-  };
-
-  if (useCache && result.items.length > 0) {
-    setCachedResult(cacheKey, result);
-  }
-
-  return result;
+  return finalizeSelection(ranked, source, softRes.relaxedFilters, false);
 }

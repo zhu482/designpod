@@ -163,6 +163,8 @@ export interface VideoStorylineProject {
   assets: VideoProjectAsset[];
   segments: VideoStorylineSegment[];
   music?: VideoMusicTrack;
+  /** Linked canvas script text card ID synced bidirectionally with segment stories. */
+  scriptNodeId?: string;
   exportedVideoPath?: string;
 }
 

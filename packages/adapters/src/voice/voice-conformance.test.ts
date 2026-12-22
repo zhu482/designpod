@@ -8,6 +8,7 @@ import { FishAudioVoiceProvider } from "../providers/voice/fish-audio/fish-audio
 import { GoogleVoiceProvider } from "../providers/voice/google/google-voice.js";
 import type { SayRunner } from "../providers/voice/macos/macos-voice.js";
 import { MacOsVoiceProvider } from "../providers/voice/macos/macos-voice.js";
+import { MiniMaxVoiceProvider } from "../providers/voice/minimax/minimax-voice.js";
 import { OpenAIVoiceProvider } from "../providers/voice/openai/openai-voice.js";
 import {
   OpenAiCompatibleVoiceProvider,
@@ -244,6 +245,36 @@ const fixtures: Record<VoiceProviderId, VoiceConformanceFixture> = {
             }),
           json: ["contents", "generationConfig"],
         },
+    },
+  },
+  minimax: {
+    provider: () => new MiniMaxVoiceProvider(),
+    apiKey: TEST_KEY,
+    auth: bearer,
+    routes: {
+      "POST https://api.minimax.io/v1/get_voice": {
+        answer: () =>
+          Response.json({
+            system_voice: [
+              {
+                voice_id: "English_Wiselady",
+                voice_name: "Wise Woman",
+                description: ["Warm narrator"],
+              },
+            ],
+            base_resp: { status_code: 0, status_msg: "success" },
+          }),
+        json: ["voice_type"],
+      },
+      "POST https://api.minimax.io/v1/t2a_v2": {
+        answer: () =>
+          Response.json({
+            data: { audio: Buffer.from(MPEG).toString("hex") },
+            trace_id: "mm-1",
+            base_resp: { status_code: 0, status_msg: "success" },
+          }),
+        json: ["model", "text", "voice_setting"],
+      },
     },
   },
   "openai-compatible": {

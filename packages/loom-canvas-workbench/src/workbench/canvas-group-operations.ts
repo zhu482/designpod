@@ -201,7 +201,9 @@ export function groupCandidateReason(node: GroupCandidate): string | null {
   if (node.type === "imageAsset") return null;
   if (
     node.type === "basicCanvas" &&
-    ["text", "image", "video", "page", "artifact", "storyboard", "clip"].includes(node.kind ?? "")
+    ["text", "brief", "image", "video", "page", "artifact", "storyboard", "clip"].includes(
+      node.kind ?? "",
+    )
   )
     return null;
   if (node.type === "imageGroup") return cr().noNestedGroups;
@@ -222,7 +224,17 @@ export function didParentRebase(
 export function fitGroupDragBounds(nodes: Node[]): Node[] {
   const changes = new Map<string, Node>();
   for (const group of nodes) {
-    const isOrgGroup = group.type === "organizationGroup";
+    const orgGroupMeta =
+      group.type === "organizationGroup"
+        ? (group.data as { group?: { collapsed?: boolean; layoutMode?: string } } | undefined)
+            ?.group
+        : undefined;
+    // Ordered table groups own their 56px index rail, row dividers, and footer via
+    // reconcileOrganizationTableGroups; free-form 16px bounding would crush their rail & footer.
+    const isOrgGroup =
+      group.type === "organizationGroup" &&
+      !orgGroupMeta?.collapsed &&
+      orgGroupMeta?.layoutMode !== "table";
     const isWorkflowGroup =
       group.type === "workflowFlowFrame" &&
       !(group.data as { flow?: { collapsed?: boolean } } | undefined)?.flow?.collapsed;

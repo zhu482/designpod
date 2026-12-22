@@ -1,4 +1,7 @@
-import type { LoomPersonalAsset } from "@designpod/canvas-contracts/ipc";
+import type {
+  LoomPersonalAsset,
+  LoomPersonalAssetGraphLink,
+} from "@designpod/canvas-contracts/ipc";
 import type {
   KnowledgeGraphEdge,
   LibraryGraphLineageData,
@@ -13,6 +16,7 @@ import {
   collectNeighborhood,
 } from "@designpod/canvas-contracts/library";
 import type { Bot } from "@designpod/contracts";
+import { bestEffort } from "@designpod/logging/best-effort";
 import { BotAvatar, ListSearchInput } from "@designpod/ui-web";
 import type { MessageDescriptor } from "@lingui/core";
 import { t as coreT, msg } from "@lingui/core/macro";
@@ -38,6 +42,7 @@ import {
 } from "lucide-react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
 import type { LibraryItem } from "./LoomLibraryDetailModal";
 import { formatLibraryBytes } from "./LoomLibraryDetailModal";
 import type { GraphNodePosition, GraphPhysicsState } from "./library-graph-physics";
@@ -85,6 +90,30 @@ function saveManualLinks(links: readonly ManualGraphLink[]): void {
   } catch {
     // ignore storage quota
   }
+}
+
+function toGraphNodeId(rawId: string): string {
+  const clean = rawId.trim();
+  if (
+    clean.startsWith("asset:") ||
+    clean.startsWith("concept:") ||
+    clean.startsWith("agent:") ||
+    clean.startsWith("folder:") ||
+    clean.startsWith("workflow:")
+  ) {
+    return clean;
+  }
+  return `asset:${clean}`;
+}
+
+function toManualGraphLink(link: LoomPersonalAssetGraphLink): ManualGraphLink {
+  return {
+    id: link.id,
+    source: toGraphNodeId(link.sourceAssetId),
+    target: toGraphNodeId(link.targetAssetId),
+    label: link.label,
+    createdAt: link.createdAt,
+  };
 }
 
 function truncate(text: string, max: number): string {
@@ -158,6 +187,40 @@ export function LoomLibraryGraphView({
   const [hopDepth, setHopDepth] = useState<1 | 2>(2);
 
   const [manualLinks, setManualLinks] = useState<ManualGraphLink[]>(() => readManualLinks());
+
+  useEffect(() => {
+    let cancelled = false;
+    void bestEffort(
+      "load-personal-graph-links",
+      loomPersonalAssetsApi.listGraphLinks("manual").then((res) => {
+        if (cancelled || !res?.ok) return;
+        const remote = res.links.map(toManualGraphLink);
+        const remoteIds = new Set(remote.map((l) => l.id));
+        const legacyLocal = readManualLinks().filter((l) => !remoteIds.has(l.id));
+        if (legacyLocal.length > 0) {
+          void bestEffort(
+            "migrate-legacy-manual-graph-links",
+            loomPersonalAssetsApi.saveGraphLinks(
+              legacyLocal.map((l) => ({
+                id: l.id,
+                sourceAssetId: l.source,
+                targetAssetId: l.target,
+                kind: "manual" as const,
+                label: l.label,
+                createdAt: l.createdAt,
+              })),
+            ),
+          );
+        }
+        const merged = [...remote, ...legacyLocal];
+        setManualLinks(merged);
+        saveManualLinks(merged);
+      }),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [linkingMode, setLinkingMode] = useState(false);
   const [linkSourceId, setLinkSourceId] = useState<string | null>(null);
   const [linkDraftTargetId, setLinkDraftTargetId] = useState<string | null>(null);
@@ -569,18 +632,29 @@ export function LoomLibraryGraphView({
 
   const commitManualLink = (label: string) => {
     if (!linkSourceId || !linkDraftTargetId) return;
-    const next: ManualGraphLink[] = [
-      ...manualLinks,
-      {
-        id: `ml-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        source: linkSourceId,
-        target: linkDraftTargetId,
-        label,
-        createdAt: Date.now(),
-      },
-    ];
+    const created: ManualGraphLink = {
+      id: `ml-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      source: linkSourceId,
+      target: linkDraftTargetId,
+      label,
+      createdAt: Date.now(),
+    };
+    const next: ManualGraphLink[] = [...manualLinks, created];
     setManualLinks(next);
     saveManualLinks(next);
+    void bestEffort(
+      "save-manual-graph-link",
+      loomPersonalAssetsApi.saveGraphLinks([
+        {
+          id: created.id,
+          sourceAssetId: created.source,
+          targetAssetId: created.target,
+          kind: "manual",
+          label: created.label,
+          createdAt: created.createdAt,
+        },
+      ]),
+    );
     setLinkSourceId(null);
     setLinkDraftTargetId(null);
     setLinkingMode(false);
@@ -590,6 +664,7 @@ export function LoomLibraryGraphView({
     const next = manualLinks.filter((l) => l.id !== manualId);
     setManualLinks(next);
     saveManualLinks(next);
+    void bestEffort("delete-manual-graph-link", loomPersonalAssetsApi.deleteGraphLink(manualId));
   };
 
   if (items.length === 0) {

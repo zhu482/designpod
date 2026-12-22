@@ -10,7 +10,30 @@ import {
   parseSkillMd,
   renameRoutineSkillMentions,
 } from "./agent-skill.js";
-import { formatForcedSkillPrompt, formatSkillsCatalogInstruction } from "./agent-skill.prompt.js";
+import {
+  formatForcedSkillPrompt,
+  formatInlineSkillPrompt,
+  formatSkillsCatalogInstruction,
+  inlineSkillsInText,
+} from "./agent-skill.prompt.js";
+
+describe("temporary marketplace skills", () => {
+  const skill = {
+    name: "studio",
+    title: '商品 "摄影"',
+    content: buildSkillMd({ name: "vendor", description: "Photos", body: "Use soft light." }),
+  };
+
+  it("keeps only the attached document, excluding the example and surrounding chat", () => {
+    const prompt = formatInlineSkillPrompt({ ...skill, prompt: "Example" });
+    expect(inlineSkillsInText(`Before\n${prompt}\nAfter`)).toEqual([skill]);
+  });
+
+  it("ignores incomplete attachments instead of consuming later chat text", () => {
+    const prompt = formatInlineSkillPrompt(skill);
+    expect(inlineSkillsInText(prompt.slice(0, -1))).toEqual([]);
+  });
+});
 
 describe("built-in skill merging", () => {
   it("uses the same normalized names for catalog precedence and prompt expansion", () => {

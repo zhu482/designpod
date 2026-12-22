@@ -2,6 +2,7 @@ import type { LoomMediaModelsResult, LoomPersonalAsset } from "@designpod/canvas
 import type { LoomNotificationChannel } from "@designpod/canvas-contracts/workflow-graph";
 import { onLoomCanvasEvent } from "@designpod/canvas-workbench";
 import type { ConnectedModelChoice } from "@designpod/core";
+import { modelOptionKey, resolveSelectableModelId } from "@designpod/core";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -12,22 +13,63 @@ import {
 } from "../../../../lib/loom/loom-api-client";
 import { connectedModelOptions } from "../../../../lib/models/model-catalog";
 import { useSpaceQueries } from "../../../../lib/query/query";
-import { useSpaceRpc } from "../../../../lib/query/space-rpc";
 import { collectReadyModelsForSurface } from "../../../model-settings/LoomMediaConfigSection";
 
-export function useWorkflowResources() {
+export function useWorkflowResources(options?: {
+  activeModelProvider?: string | null | undefined;
+  activeModelId?: string | null | undefined;
+}) {
   const [personalAssets, setPersonalAssets] = useState<readonly LoomPersonalAsset[]>([]);
   const [mediaModels, setMediaModels] = useState<LoomMediaModelsResult | null>(null);
-  const [connectedModels, setConnectedModels] = useState<readonly ConnectedModelChoice[]>([]);
   const queries = useSpaceQueries();
-  const rpc = useSpaceRpc();
 
   const agentSkillsQuery = useQuery(queries.agentSkills.list.queryOptions());
+  const meQuery = useQuery(queries.me.queryOptions());
+  const credentialsQuery = useQuery(queries.models.credentials.queryOptions());
+  const catalogQuery = useQuery(queries.models.list.queryOptions());
   const notificationChannelsQuery = useQuery({
     queryKey: DESIGNPOD_NOTIFICATION_CHANNELS_QUERY_KEY,
     queryFn: () => loomNotificationChannelsApi.list(),
     refetchOnWindowFocus: true,
   });
+
+  const connectedModels: readonly ConnectedModelChoice[] = useMemo(() => {
+    if (!credentialsQuery.data || !catalogQuery.data) return [];
+    return connectedModelOptions(credentialsQuery.data, catalogQuery.data);
+  }, [credentialsQuery.data, catalogQuery.data]);
+
+  const modelsLoaded = Boolean(credentialsQuery.data && catalogQuery.data);
+
+  const defaultModelKey = useMemo(() => {
+    const resolveKey = (provider?: string | null, modelId?: string | null): string => {
+      if (!provider || !modelId) return "";
+      const resolvedId = catalogQuery.data
+        ? resolveSelectableModelId(catalogQuery.data, provider, modelId)
+        : modelId;
+      return modelOptionKey(provider, resolvedId);
+    };
+
+    const activeKey = resolveKey(options?.activeModelProvider, options?.activeModelId);
+    if (activeKey) {
+      if (!modelsLoaded) return activeKey;
+      const isConnected = connectedModels.some(
+        (m) =>
+          modelOptionKey(m.provider, m.modelId) === activeKey ||
+          m.modelId === options?.activeModelId,
+      );
+      if (isConnected) return activeKey;
+    }
+
+    const me = meQuery.data;
+    return resolveKey(me?.defaultProvider, me?.defaultModel);
+  }, [
+    catalogQuery.data,
+    connectedModels,
+    meQuery.data,
+    modelsLoaded,
+    options?.activeModelId,
+    options?.activeModelProvider,
+  ]);
 
   const notificationChannels: readonly LoomNotificationChannel[] =
     notificationChannelsQuery.data ?? [];
@@ -85,22 +127,12 @@ export function useWorkflowResources() {
     });
   }, [loadReadyMediaModels]);
 
-  useEffect(() => {
-    let cancelled = false;
-    void Promise.all([rpc.models.credentials(), rpc.models.list()])
-      .then(([creds, catalog]) => {
-        if (!cancelled) setConnectedModels(connectedModelOptions(creds, catalog));
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [rpc]);
-
   return {
     personalAssets,
     mediaModels,
     connectedModels,
+    defaultModelKey,
+    modelsLoaded,
     installedSkills,
     notificationChannels,
     refreshAssets,

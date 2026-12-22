@@ -54,6 +54,36 @@ describe("parseCreativeSpark", () => {
     expect(parseCreativeSpark("not json")).toBeNull();
     expect(parseCreativeSpark(JSON.stringify({ creativeIdea: "", aestheticQuery: "" }))).toBeNull();
   });
+
+  it("parses full visual energy coordinates (density/medium/hue/skeleton/negQuery) and normalizes legacy category slugs", () => {
+    const spark = parseCreativeSpark(
+      JSON.stringify({
+        subjects: ["3D立体礼盒"],
+        creativeIdea: "红金立体狂欢视觉冲刺",
+        aestheticQuery: "高饱和红金撞色，满幅商业大促张力与强立体光影",
+        domain: "illus_graphic",
+        category: "art_illustration",
+        density: "rich",
+        medium: "3D渲染",
+        tone: "dark",
+        hue: "red",
+        skeleton: "fullbleed",
+        negQuery: "大面积留白 冷淡黑白 细线网格",
+        excludeWords: ["礼盒"],
+        wantsText: true,
+      }),
+    );
+    expect(spark).toMatchObject({
+      domain: "illus_graphic",
+      category: "illustration_art",
+      density: "rich",
+      medium: "3D渲染",
+      tone: "dark",
+      hue: "red",
+      skeleton: "fullbleed",
+      negQuery: "大面积留白 冷淡黑白 细线网格",
+    });
+  });
 });
 
 describe("parseSelectionResult", () => {

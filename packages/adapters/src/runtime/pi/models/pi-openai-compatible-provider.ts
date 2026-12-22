@@ -1,18 +1,5 @@
 import { lookup } from "node:dns/promises";
 import type { LookupFunction } from "node:net";
-import type {
-  Api,
-  AssistantMessageEventStream,
-  Model,
-  MutableModels,
-  Provider,
-  ProviderStreams,
-} from "@earendil-works/pi-ai";
-import { createProvider } from "@earendil-works/pi-ai";
-import { anthropicMessagesApi } from "@earendil-works/pi-ai/api/anthropic-messages.lazy";
-import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
-import { openAIResponsesApi } from "@earendil-works/pi-ai/api/openai-responses.lazy";
-import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import type { ModelApiProtocol } from "@designpod/contracts";
 import {
   ConnectionSetupError,
@@ -26,6 +13,19 @@ import {
   parseModelHeaders,
 } from "@designpod/contracts";
 import { bestEffort } from "@designpod/logging";
+import type {
+  Api,
+  AssistantMessageEventStream,
+  Model,
+  MutableModels,
+  Provider,
+  ProviderStreams,
+} from "@earendil-works/pi-ai";
+import { createProvider } from "@earendil-works/pi-ai";
+import { anthropicMessagesApi } from "@earendil-works/pi-ai/api/anthropic-messages.lazy";
+import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
+import { openAIResponsesApi } from "@earendil-works/pi-ai/api/openai-responses.lazy";
+import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import type { Dispatcher } from "undici";
 import { Agent } from "undici";
 import type { ListedModelDetails } from "../../../models/endpoints/listed-model-details.js";
@@ -523,10 +523,21 @@ export function prepareOpenAiCompatibleConnect(
 
 export type OpenAiCompatibleModelsResponse = {
   object?: string;
-  data?: Array<{ id?: string; metadata?: { tags?: unknown } }>;
-  models?: Array<{ id?: string }>;
+  data?: Array<{
+    id?: string;
+    display_name?: string;
+    name?: string;
+    metadata?: { tags?: unknown };
+  }>;
+  models?: Array<{ id?: string; display_name?: string; name?: string }>;
   has_more?: boolean;
   last_id?: string | null;
+};
+
+export type ProbedModelEntry = {
+  id: string;
+  label?: string;
+  details?: ListedModelDetails;
 };
 
 /** Shared suffix: /models probe is optional when the user already knows a model id. */
@@ -543,6 +554,7 @@ function probeModelIds(
   body: OpenAiCompatibleModelsResponse,
   opts?: { catalogProbe?: boolean; chatOnly?: boolean },
   details?: Record<string, ListedModelDetails>,
+  labels?: Record<string, string>,
 ): string[] {
   const { maxModelIds } = modelsProbeLimits(opts?.catalogProbe);
   const entries = Array.isArray(body?.data)
@@ -566,6 +578,17 @@ function probeModelIds(
     if (details) {
       const listed = listedModelDetails(entry);
       if (Object.keys(listed).length > 0) details[id] = listed;
+    }
+    if (labels) {
+      const rawLabel =
+        typeof entry?.display_name === "string"
+          ? entry.display_name.trim()
+          : typeof entry?.name === "string"
+            ? entry.name.trim()
+            : "";
+      if (rawLabel && rawLabel !== id && rawLabel.length <= MAX_MODEL_ID_LENGTH) {
+        labels[id] = rawLabel;
+      }
     }
   }
   return ids;
@@ -685,6 +708,8 @@ type OpenAiCompatibleListInput = {
   baseUrl: string;
   apiKey?: string;
   headers?: Record<string, string>;
+  /** Provider-issued auth headers (e.g. OAuth Bearer / beta headers), distinct from user custom headers. */
+  authHeaders?: Record<string, string>;
   apiProtocol?: ModelApiProtocol;
 };
 type OpenAiCompatibleListOptions = OpenAiCompatibleUrlPolicy & { catalogProbe?: boolean };
@@ -713,12 +738,32 @@ export async function probeOpenAiCompatibleModelDetails(
   return details;
 }
 
+/**
+ * Ordered model entries with optional display labels and capability metadata reported by the endpoint.
+ */
+export async function probeOpenAiCompatibleModelEntries(
+  input: OpenAiCompatibleListInput,
+  fetchImpl?: typeof fetch,
+  signal?: AbortSignal,
+  opts?: OpenAiCompatibleListOptions,
+): Promise<ProbedModelEntry[]> {
+  const details: Record<string, ListedModelDetails> = Object.create(null);
+  const labels: Record<string, string> = Object.create(null);
+  const ids = await listOpenAiCompatibleModels(input, fetchImpl, signal, opts, details, labels);
+  return ids.map((id) => ({
+    id,
+    ...(labels[id] ? { label: labels[id] } : {}),
+    ...(details[id] ? { details: details[id] } : {}),
+  }));
+}
+
 async function listOpenAiCompatibleModels(
   input: OpenAiCompatibleListInput,
   fetchImpl?: typeof fetch,
   signal?: AbortSignal,
   opts?: OpenAiCompatibleListOptions,
   details?: Record<string, ListedModelDetails>,
+  labels?: Record<string, string>,
 ): Promise<string[]> {
   const baseUrl = assertAllowedOpenAiCompatibleUrl(input.baseUrl, opts);
   assertHttpsForKeyedOpenAiCompatibleUrl(
@@ -732,12 +777,21 @@ async function listOpenAiCompatibleModels(
   const merged = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
   try {
     const headers: Record<string, string> = { Accept: "application/json" };
+    if (input.authHeaders) {
+      for (const [name, value] of Object.entries(input.authHeaders)) {
+        if (value.trim()) headers[name] = value.trim();
+      }
+    }
+    const hasAuth = Object.keys(headers).some((name) => {
+      const lower = name.toLowerCase();
+      return lower === "authorization" || lower === "x-api-key";
+    });
     // Anthropic Messages authenticates with its own headers, not a Bearer token;
     // the version header is required even when the endpoint needs no key.
     if (input.apiProtocol === "anthropic-messages") {
       headers["anthropic-version"] = ANTHROPIC_MESSAGES_VERSION;
-      if (input.apiKey?.trim()) headers["x-api-key"] = input.apiKey.trim();
-    } else if (input.apiKey?.trim()) {
+      if (input.apiKey?.trim() && !hasAuth) headers["x-api-key"] = input.apiKey.trim();
+    } else if (input.apiKey?.trim() && !hasAuth) {
       headers.Authorization = `Bearer ${input.apiKey.trim()}`;
     }
     const safeFetch = createOpenAiCompatibleFetch(fetchImpl, undefined, {
@@ -770,6 +824,7 @@ async function listOpenAiCompatibleModels(
         body,
         { ...opts, chatOnly: baseUrl.hostname === "api.deepinfra.com" },
         details,
+        labels,
       );
       if (ids.length + pageIds.length > maxModelIds) {
         throw new ConnectionSetupError("Model server returned too many or overly long model ids");

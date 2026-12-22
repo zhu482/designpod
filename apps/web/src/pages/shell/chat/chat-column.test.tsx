@@ -237,13 +237,18 @@ describe("ChatColumn floating canvas composer", () => {
       return <textarea aria-label="Message" />;
     }
 
-    const renderMode = (floatingComposer: boolean, floatingPlacement?: "bottom" | "right") =>
+    const renderMode = (
+      floatingComposer: boolean,
+      floatingPlacement?: "bottom" | "right",
+      dockedRightComposer = false,
+    ) =>
       root.render(
         <ChatColumn
           drawerOpen={false}
           covered={false}
           floatingComposer={floatingComposer}
           floatingPlacement={floatingPlacement}
+          dockedRightComposer={dockedRightComposer}
           floatingDrawerOpen={false}
           findOpen={false}
           findInputRef={createRef<HTMLInputElement>()}
@@ -259,10 +264,12 @@ describe("ChatColumn floating canvas composer", () => {
     expect(mountCount).toBe(1);
     expect(unmountCount).toBe(0);
 
-    // Default floating placement ("right"), then switch to "bottom", then back to chat
+    // Default floating placement ("right"), switch to "bottom", docked right split, and back to chat
     act(() => renderMode(true));
     act(() => renderMode(true, "bottom"));
-    act(() => renderMode(true, "right"));
+    act(() => renderMode(true, "right", true));
+    expect(container.querySelector('[data-testid="docked-right-chat-panel"]')).not.toBeNull();
+    act(() => renderMode(true, "right", false));
     act(() => renderMode(false));
     expect(mountCount).toBe(1);
     expect(unmountCount).toBe(0);

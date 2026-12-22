@@ -1,9 +1,4 @@
-import type {
-  Bot,
-  ModelApiProtocol,
-  ModelCatalogEntry,
-  ModelSettings,
-} from "@designpod/contracts";
+import type { Bot, ModelApiProtocol, ModelCatalogEntry, ModelSettings } from "@designpod/contracts";
 import {
   canonicalPiProviderId,
   modelConnectionNames,
@@ -191,6 +186,7 @@ type CredentialModelRef = {
   label: string;
   modelId?: string | null;
   enabledModelIds?: readonly string[] | null;
+  disabledModelIds?: readonly string[] | null;
   modelSettings?: Readonly<Record<string, ModelSettings>>;
   /** The enabled compatible models that read images, as the server runs them. */
   visionModelIds?: readonly string[];
@@ -379,6 +375,7 @@ export function connectedModelChoices(
       (entry) => resolveSelectableModelId(providerModels, entry.provider, entry.id) === resolved,
     );
     const enabled = (credential.enabledModelIds ?? []).map((id) => id.trim()).filter(Boolean);
+    const disabled = (credential.disabledModelIds ?? []).map((id) => id.trim()).filter(Boolean);
     const next: ConnectedModelChoice[] =
       enabled.length > 0
         ? credential.provider !== OPENAI_COMPATIBLE_PROVIDER_ID && providerModels.length > 0
@@ -409,9 +406,18 @@ export function connectedModelChoices(
                     : (known ?? own),
               };
             })
-        : raw && !resolvedInCatalog
-          ? [freeFormChoice(credential, resolved || raw)]
-          : catalogChoices(providerModels, credential.preserveModelOrder);
+        : disabled.length > 0 &&
+            credential.provider !== OPENAI_COMPATIBLE_PROVIDER_ID &&
+            providerModels.length > 0
+          ? (() => {
+              const disabledSet = new Set(disabled);
+              return catalogChoices(providerModels, credential.preserveModelOrder).filter(
+                (choice) => !disabledSet.has(choice.modelId) || choice.modelId === resolved,
+              );
+            })()
+          : raw && !resolvedInCatalog
+            ? [freeFormChoice(credential, resolved || raw)]
+            : catalogChoices(providerModels, credential.preserveModelOrder);
     choices.push(...next);
   }
   const unique = (choice: ConnectedModelChoice) => {

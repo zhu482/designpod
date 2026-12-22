@@ -27,12 +27,22 @@ import { OpenRouterMediaGenerationProvider } from "../providers/media/openrouter
 import { openRouterMediaModels } from "../providers/media/openrouter/openrouter-media-models.js";
 import { OpenRouterUsageLookup } from "./endpoints/openrouter-usage.js";
 
+/** Protocol shape used to list live models from a provider's pinned HTTPS catalog endpoint. */
+export type CatalogProbeKind = "openai" | "anthropic" | "google";
+
+export interface CatalogProbeSpec {
+  readonly kind: CatalogProbeKind;
+  readonly baseUrl: string;
+}
+
 /**
  * What DesignPod knows about a model provider beyond the model registry it runs on. A provider
  * without an entry is used exactly as the registry describes it.
  */
 export interface ModelProviderDefinition {
   preserveModelOrder?: true;
+  /** Explicit pinned models-list endpoint for providers whose wire API is not OpenAI-shaped. */
+  catalogProbe?: CatalogProbeSpec;
   /** Kept where the registry renamed a provider, so existing names stay. */
   displayName?: string;
   /** What a signed-in connection is called, by the plan people pay for. */
@@ -174,6 +184,7 @@ export const modelProviders = {
     },
   },
   anthropic: {
+    catalogProbe: { kind: "anthropic", baseUrl: "https://api.anthropic.com/v1" },
     recommendedModel: "claude-haiku-5-5",
     subscriptionModel: { id: "claude-opus-5-5", thinkingLevel: "low" },
     subscriptionName: subscriptionNames.anthropic.message,
@@ -188,6 +199,10 @@ export const modelProviders = {
     },
   },
   google: {
+    catalogProbe: {
+      kind: "google",
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta",
+    },
     recommendedModel: "gemini-4-hydrogen",
     // "No longer available to new users" (the 2.5 family).
     unservedModels: ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"],
@@ -282,6 +297,12 @@ export const modelProviders = {
   deepseek: {
     keyCheck: { url: "https://api.deepseek.com/models", headers: bearer, rejected: unauthorized },
     deployment: { keyEnv: "DEEPSEEK_API_KEY", defaultModel: "deepseek-flash" },
+  },
+  mistral: {
+    catalogProbe: { kind: "openai", baseUrl: "https://api.mistral.ai/v1" },
+  },
+  "vercel-ai-gateway": {
+    catalogProbe: { kind: "openai", baseUrl: "https://ai-gateway.vercel.sh/v1" },
   },
   "cloudflare-workers-ai": { recommendedModel: "@cf/openai/gpt-oss-20b" },
   azure: { displayName: "Azure OpenAI", routingFields: ["resourceName"] },

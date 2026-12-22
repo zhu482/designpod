@@ -18,11 +18,9 @@ import {
   GitBranch,
   Globe,
   Image as ImageIcon,
-  LayoutGrid,
   Send,
   StickyNote,
   Workflow,
-  Wrench,
   Zap,
 } from "lucide-react";
 import { memo } from "react";
@@ -155,32 +153,6 @@ export const NODE_PALETTE: readonly NodePaletteEntry[] = [
       url: "",
       action: "extract",
       instruction: "",
-    }),
-  },
-  {
-    kind: "tool",
-    category: "advanced",
-    label: msg`Tool Call`,
-    subtitle: msg`Invoke MCP tool`,
-    icon: Wrench,
-    iconColor: "text-warning",
-    buildDefaultConfig: () => ({
-      toolName: "",
-      args: {},
-    }),
-  },
-  {
-    kind: "canvas_op",
-    category: "advanced",
-    label: msg`Canvas Action`,
-    subtitle: msg`Create or update canvas card`,
-    icon: LayoutGrid,
-    iconColor: "text-success",
-    buildDefaultConfig: () => ({
-      operation: "upsert_card",
-      kind: "document",
-      title: "",
-      content: "{{input}}",
     }),
   },
   {

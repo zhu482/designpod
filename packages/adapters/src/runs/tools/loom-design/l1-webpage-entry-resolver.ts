@@ -15,6 +15,7 @@ import type {
 } from "@designpod/canvas-contracts/design-system";
 import type { LoomDesignSystemStore } from "@designpod/studio-engine/design-system";
 import {
+  L2_QUERY_MIN_RELEVANCE_SCORE,
   resolveDesignSystemDepth,
   resolveSummaryDepth,
   searchDesignSystemCatalog,
@@ -152,6 +153,7 @@ export function previewFastL1WebsiteDesignSystemMatch(input: {
     query: fullQuery,
     scope,
     granularity: route.granularity,
+    minRelevanceScore: L2_QUERY_MIN_RELEVANCE_SCORE,
     limit: 6,
   });
   const winner = res.items[0];
@@ -228,20 +230,15 @@ export async function resolveL1WebpageEntry(
               ? "official"
               : "all";
         const fullQuery = `${input.title ?? ""}\n${input.prompt}`.trim();
-        let searchRes = searchDesignSystemCatalog(listed.assets, {
+        const searchRes = searchDesignSystemCatalog(listed.assets, {
           query: fullQuery,
           scope,
           granularity: initialRoute.granularity,
+          minRelevanceScore: L2_QUERY_MIN_RELEVANCE_SCORE,
           limit: 6,
         });
-        // Graceful fallback if query matched 0 items: browse top priority specs (full-depth first).
-        if (searchRes.items.length === 0 && listed.assets.length > 0) {
-          searchRes = searchDesignSystemCatalog(listed.assets, {
-            scope,
-            granularity: initialRoute.granularity,
-            limit: 6,
-          });
-        }
+        // Do NOT force-pick an unrelated #1 full-depth spec on 0 hits:
+        // leaving `designSystem` unset lets downstream fetch real cloud `web` visual references instead.
         pickedId = searchRes.items[0]?.id;
       }
       if (pickedId) {

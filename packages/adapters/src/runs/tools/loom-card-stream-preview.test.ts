@@ -105,7 +105,7 @@ describe("extractStreamableLoomCardPreview", () => {
     ).toMatchObject({ kind: "reasoning", title: "架构白板", statusText: "正在绘制思考白板…" });
   });
 
-  it("extracts image and video previews from loom_media(generate) and respects place_on_canvas", () => {
+  it("skips streaming pre-creation for loom_media(generate) so it spawns one authoritative card on execution", () => {
     expect(
       extractStreamableLoomCardPreview(
         "loom_media",
@@ -118,13 +118,7 @@ describe("extractStreamableLoomCardPreview", () => {
         },
         '{"action":"generate","kind":"image","title":"极简咖啡海报","aspect_ratio":"3:4","prompt":"minimalist...',
       ),
-    ).toEqual({
-      kind: "image",
-      title: "极简咖啡海报",
-      aspectRatio: "3:4",
-      prompt: "minimalist...",
-      statusText: "正在生成图片…",
-    });
+    ).toBeNull();
 
     expect(
       extractStreamableLoomCardPreview(
@@ -132,7 +126,7 @@ describe("extractStreamableLoomCardPreview", () => {
         { action: "generate", kind: "video", title: "产品开场短片", prompt: "smooth camera" },
         '{"action":"generate","kind":"video","title":"产品开场短片","prompt":"smooth camera',
       ),
-    ).toMatchObject({ kind: "video", title: "产品开场短片", statusText: "正在生成视频…" });
+    ).toBeNull();
 
     expect(
       extractStreamableLoomCardPreview(
@@ -164,7 +158,7 @@ describe("extractStreamableLoomCardPreview", () => {
     });
   });
 
-  it("unwraps deferred Loom calls invoked via use_tool", () => {
+  it("unwraps deferred Loom calls invoked via use_tool and keeps pre-creation scoped to loom_canvas", () => {
     expect(
       extractStreamableLoomCardPreview(
         "use_tool",
@@ -174,9 +168,42 @@ describe("extractStreamableLoomCardPreview", () => {
         },
         '{"name":"loom_doc","arguments":{"action":"generate","title":"产品策划案","prompt":"写一份策划',
       ),
+    ).toBeNull();
+
+    expect(
+      extractStreamableLoomCardPreview(
+        "use_tool",
+        {
+          name: "loom_webpage",
+          arguments: { action: "generate", title: "官网", prompt: "做一个官网" },
+        },
+        '{"name":"loom_webpage","arguments":{"action":"generate","title":"官网","prompt":"做一个官网',
+      ),
+    ).toBeNull();
+
+    expect(
+      extractStreamableLoomCardPreview(
+        "use_tool",
+        {
+          name: "loom_slides",
+          arguments: { action: "generate", title: "汇报 PPT", prompt: "做一份 PPT" },
+        },
+        '{"name":"loom_slides","arguments":{"action":"generate","title":"汇报 PPT","prompt":"做一份 PPT',
+      ),
+    ).toBeNull();
+
+    expect(
+      extractStreamableLoomCardPreview(
+        "use_tool",
+        {
+          name: "loom_canvas",
+          arguments: { action: "upsert_card", kind: "note", title: "核心卖点", content: "第一..." },
+        },
+        '{"name":"loom_canvas","arguments":{"action":"upsert_card","kind":"note","title":"核心卖点","content":"第一...',
+      ),
     ).toEqual({
-      kind: "document",
-      title: "产品策划案",
+      kind: "note",
+      title: "核心卖点",
       statusText: "正在撰写文档…",
     });
   });
@@ -304,11 +331,7 @@ describe("extractStreamableLoomCardPreview", () => {
         '{"action":"generate","prompt":"',
         "en",
       ),
-    ).toMatchObject({
-      kind: "webpage",
-      title: "Webpage Artifact",
-      statusText: "Designing webpage…",
-    });
+    ).toBeNull();
 
     expect(
       extractStreamableLoomCardPreview(
@@ -317,11 +340,7 @@ describe("extractStreamableLoomCardPreview", () => {
         '{"action":"generate","kind":"image","prompt":"',
         "en",
       ),
-    ).toMatchObject({
-      kind: "image",
-      title: "Generated Image",
-      statusText: "Generating image…",
-    });
+    ).toBeNull();
 
     const htmlDeltaEn = extractStreamingLoomCardDelta(
       "loom_canvas",
@@ -389,5 +408,54 @@ describe("extractStreamableLoomCardPreview", () => {
     expect(delta?.chatDiagramMarkdown).toContain("选品定制口味");
     expect(delta?.chatDiagramMarkdown).not.toContain("是否满两");
     expect(delta?.charsGenerated).toBeGreaterThan(2000);
+  });
+
+  it("recognizes kind='brief' and brief_data on loom_canvas upsert_card streaming preview and delta", () => {
+    expect(defaultGeneratingStatusText("brief", "en")).toBe("Building visual brief…");
+    expect(defaultGeneratingStatusText("brief")).toBe("正在生成视觉简报…");
+
+    const previewExplicit = extractStreamableLoomCardPreview(
+      "loom_canvas",
+      {
+        action: "upsert_card",
+        kind: "brief",
+        title: "视频定调",
+      },
+      '{"action":"upsert_card","kind":"brief","title":"视频定调",',
+    );
+    expect(previewExplicit).toEqual({
+      kind: "brief",
+      title: "视频定调",
+      statusText: "正在生成视觉简报…",
+    });
+
+    const previewInferred = extractStreamableLoomCardPreview(
+      "loom_canvas",
+      {
+        action: "upsert_card",
+        title: "视频定调",
+        brief_data: { template: "video-direction" },
+      },
+      '{"action":"upsert_card","title":"视频定调","brief_data":{"template":"video-direction"',
+      "en",
+    );
+    expect(previewInferred).toEqual({
+      kind: "brief",
+      title: "视频定调",
+      statusText: "Building visual brief…",
+    });
+
+    const delta = extractStreamingLoomCardDelta(
+      "loom_canvas",
+      {
+        action: "upsert_card",
+        title: "视频定调",
+        brief_data: { template: "video-direction", blocks: [] },
+      },
+      '{"action":"upsert_card","title":"视频定调","brief_data":{"template":"video-direction","blocks":[]}}',
+    );
+    expect(delta).not.toBeNull();
+    expect(delta?.statusText).toBe("正在整理视觉简报…");
+    expect(delta?.partialText).toBeUndefined();
   });
 });

@@ -1,19 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { basename, extname, join } from "node:path";
+import { basename, extname, isAbsolute, join, relative } from "node:path";
 import { computeMoodboardPlacement } from "@designpod/canvas-contracts/canvas-layout";
 import { findCanvasWorkflowMappedCardId } from "@designpod/canvas-contracts/workflow-graph";
-import { getSharedLoomBrowserService } from "../browser/agent-browser-service.js";
 import type { LoomCanvasStore } from "../canvas-store.js";
 import { imageSizeOfBytes } from "../image-size.js";
 import { assertOutboundHttpUrl } from "../inspiration/public-fetch.js";
 import { readLoomBotDisabledSkillsSync } from "../lifecycle-cleanup.js";
-import { pickLoomText } from "../locale-utils.js";
+import { pickLoomText, resolveLoomLocale } from "../locale-utils.js";
 import { createLoomMcpServer } from "../mcp-server.js";
 import type { LoomNotificationChannelStore } from "../notification-channels.js";
 import { deliverToNotificationChannel } from "../notification-channels.js";
 import type { LoomPersonalAssetStore } from "../personal-assets-store.js";
+import { runWorkflowBrowserAction } from "./runner/browser-action.js";
 import { readWorkflowCanvasCards, readWorkflowCanvasContext } from "./runner/canvas-readers.js";
 import { LoomWorkflowRunner } from "./runner/engine.js";
 import type { LoomWorkflowRunnerDeps } from "./runner/types.js";
@@ -74,6 +74,9 @@ export interface LoomWorkflowRuntimeHost {
   readonly getLocale?: (() => string | null | undefined) | undefined;
   readonly readCanvasContext?: LoomWorkflowRunnerDeps["readCanvasContext"] | undefined;
   readonly generateMediaOverride?: LoomWorkflowRunnerDeps["generateMedia"] | undefined;
+  readonly generateCanonicalArtifact?:
+    | LoomWorkflowRunnerDeps["generateCanonicalArtifact"]
+    | undefined;
   readonly saveArtifactToCanvasOverride?:
     | LoomWorkflowRunnerDeps["saveArtifactToCanvas"]
     | undefined;
@@ -134,6 +137,48 @@ export function createLoomWorkflowRunner(host: LoomWorkflowRuntimeHost): LoomWor
       cardIds: ctxInput.cardIds,
     });
 
+  const resolveMediaReferencePaths = async (
+    compositeKey: string,
+    rawPaths: readonly string[] | undefined,
+  ): Promise<string[]> => {
+    if (!rawPaths || rawPaths.length === 0) return [];
+    const wsRoot = host.canvasStore.getAgentWorkspaceRoot(compositeKey);
+    const out: string[] = [];
+    for (const raw of rawPaths) {
+      const trimmed = typeof raw === "string" ? raw.trim() : "";
+      if (!trimmed) continue;
+      if (!isAbsolute(trimmed)) {
+        try {
+          const abs = await host.canvasStore.resolveSafeFilePath(compositeKey, trimmed);
+          if (existsSync(abs) && !out.includes(trimmed)) out.push(trimmed);
+        } catch {
+          // Skip invalid or missing relative path.
+        }
+        continue;
+      }
+      if (!existsSync(trimmed)) continue;
+      const rel = relative(wsRoot, trimmed).replace(/\\/g, "/");
+      if (rel && !rel.startsWith("..") && !isAbsolute(rel)) {
+        if (!out.includes(rel)) out.push(rel);
+        continue;
+      }
+      // Absolute reference image from asset cache or external temp dir: mirror into workspace refs.
+      try {
+        const safeName = basename(trimmed).replace(/[^a-zA-Z0-9._-]+/g, "_") || "ref.png";
+        const refRel = `workflows/refs/${safeName}`;
+        const refAbs = await host.canvasStore.resolveSafeFilePath(compositeKey, refRel);
+        if (!existsSync(refAbs)) {
+          mkdirSync(join(refAbs, ".."), { recursive: true });
+          writeFileSync(refAbs, await readFile(trimmed));
+        }
+        if (!out.includes(refRel)) out.push(refRel);
+      } catch {
+        // Non-fatal if cache file cannot be mirrored.
+      }
+    }
+    return out;
+  };
+
   const defaultGenerateMedia: NonNullable<LoomWorkflowRunnerDeps["generateMedia"]> = async (
     input,
   ) => {
@@ -141,17 +186,30 @@ export function createLoomWorkflowRunner(host: LoomWorkflowRuntimeHost): LoomWor
     const locale = getLocale();
     const cleanAgent = sanitizeWorkflowSegment(input.agentId) ?? defaultAgent;
     const compositeKey = `${host.spaceKey}::${cleanAgent}`;
-    const task = await host.mediaService.generate({
+    const safeRefImages = await resolveMediaReferencePaths(compositeKey, input.images);
+    const baseMediaReq = {
       agentId: compositeKey,
       surface: input.surface,
       prompt: input.prompt,
       ...(input.aspect ? { aspect: input.aspect } : {}),
-      ...(input.model ? { model: input.model } : {}),
       ...(input.resolution ? { resolution: input.resolution } : {}),
       ...(input.length ? { length: input.length } : {}),
-      ...(input.images && input.images.length > 0 ? { images: input.images } : {}),
+      ...(safeRefImages.length > 0 ? { images: safeRefImages } : {}),
       ...(input.projectId ? { projectId: input.projectId } : {}),
-    });
+    };
+    let task: Awaited<ReturnType<typeof host.mediaService.generate>>;
+    if (input.model) {
+      try {
+        task = await host.mediaService.generate({ ...baseMediaReq, model: input.model });
+      } catch (err) {
+        if (input.signal?.aborted) throw err;
+        // If a card's remembered media model or provider key was removed/disabled, fall back
+        // transparently to the user's current default ready image/video model.
+        task = await host.mediaService.generate(baseMediaReq);
+      }
+    } else {
+      task = await host.mediaService.generate(baseMediaReq);
+    }
 
     let finalTask = task;
     if (typeof host.mediaService.waitForTask === "function") {
@@ -247,7 +305,7 @@ export function createLoomWorkflowRunner(host: LoomWorkflowRuntimeHost): LoomWor
   > = async (input) => {
     const cleanAgent = sanitizeWorkflowSegment(input.agentId) ?? defaultAgent;
     const compositeKey = `${host.spaceKey}::${cleanAgent}`;
-    const isHtml = input.kind === "webpage";
+    const isHtml = input.kind === "webpage" || input.kind === "slides";
     const isWhiteboard = input.kind === "whiteboard";
     const safeSlug =
       input.title
@@ -258,7 +316,9 @@ export function createLoomWorkflowRunner(host: LoomWorkflowRuntimeHost): LoomWor
       input.imagePath?.trim() ||
       (isWhiteboard && host.compileWhiteboardJson
         ? `outputs/whiteboards/${Date.now().toString(36)}-${safeSlug}.reasoning.json`
-        : `workflows/${safeSlug}-${Date.now().toString(36)}.${isHtml ? "html" : "md"}`);
+        : input.kind === "slides"
+          ? `outputs/presentations/${Date.now().toString(36)}-${safeSlug}.html`
+          : `workflows/${safeSlug}-${Date.now().toString(36)}.${isHtml ? "html" : "md"}`);
 
     if (!input.imagePath && input.content !== undefined) {
       const textToWrite =
@@ -309,11 +369,13 @@ export function createLoomWorkflowRunner(host: LoomWorkflowRuntimeHost): LoomWor
       const patchRealCanvasCard = async (retry: boolean): Promise<void> => {
         const snap = await host.canvasStore.getCanvasState(compositeKey, input.projectId);
         const state = snap.state ?? {};
-        const existingFlowCardId = findCanvasWorkflowMappedCardId(state, {
-          workflowId: input.workflowId,
-          runId: input.runId,
-          nodeId: input.nodeId,
-        });
+        const existingFlowCardId = !input.batchIndex
+          ? findCanvasWorkflowMappedCardId(state, {
+              workflowId: input.workflowId,
+              runId: input.runId,
+              nodeId: input.nodeId,
+            })
+          : null;
         if (existingFlowCardId) {
           cardId = existingFlowCardId;
           return;
@@ -433,7 +495,7 @@ export function createLoomWorkflowRunner(host: LoomWorkflowRuntimeHost): LoomWor
                   width,
                   height,
                   projectFilePath: relPath,
-                  text: input.content ?? "",
+                  text: relPath ? "" : (input.content ?? ""),
                 }
               : isWhiteboard
                 ? {
@@ -584,9 +646,70 @@ export function createLoomWorkflowRunner(host: LoomWorkflowRuntimeHost): LoomWor
     };
   };
 
+  const resolveReadableImagePaths = async (
+    agentId: string | undefined,
+    rawPaths: readonly string[] | undefined,
+  ): Promise<string[] | undefined> => {
+    if (!rawPaths || rawPaths.length === 0) return undefined;
+    const cleanAgent = sanitizeWorkflowSegment(agentId) ?? defaultAgent;
+    const candidateKeys = Array.from(
+      new Set([`${host.spaceKey}::${cleanAgent}`, `${host.spaceKey}::${defaultAgent}`]),
+    );
+    const resolved: string[] = [];
+    for (const raw of rawPaths) {
+      const trimmed = typeof raw === "string" ? raw.trim() : "";
+      if (!trimmed) continue;
+      if (isAbsolute(trimmed)) {
+        if (existsSync(trimmed) && !resolved.includes(trimmed)) {
+          resolved.push(trimmed);
+        }
+        continue;
+      }
+      for (const compositeKey of candidateKeys) {
+        try {
+          const abs = await host.canvasStore.resolveSafeFilePath(compositeKey, trimmed);
+          if (existsSync(abs)) {
+            if (!resolved.includes(abs)) resolved.push(abs);
+            break;
+          }
+        } catch {
+          // Try next candidate scope or skip unreadable path gracefully.
+        }
+      }
+    }
+    return resolved.length > 0 ? resolved : undefined;
+  };
+
+  const wrappedRunLlmPrompt: LoomWorkflowRunnerDeps["runLlmPrompt"] = async (
+    prompt,
+    imagePaths,
+    options,
+  ) => {
+    const resolvedImages = await resolveReadableImagePaths(options?.agentId, imagePaths);
+    try {
+      return await host.runLlmPrompt(prompt, resolvedImages, options);
+    } catch (err) {
+      const code =
+        err && typeof err === "object" && "code" in err
+          ? String((err as { code?: unknown }).code)
+          : "";
+      const message = err instanceof Error ? err.message : String(err);
+      if (
+        resolvedImages &&
+        resolvedImages.length > 0 &&
+        (code === "vision_unsupported" || /vision_unsupported|不支持识图/i.test(message))
+      ) {
+        // Text-only models (e.g. DeepSeek) can still complete downstream layout/copy nodes
+        // using the structured text & real media URL manifest without binary image attachments.
+        return host.runLlmPrompt(prompt, undefined, options);
+      }
+      throw err;
+    }
+  };
+
   return new LoomWorkflowRunner({
     store: host.store,
-    runLlmPrompt: host.runLlmPrompt,
+    runLlmPrompt: wrappedRunLlmPrompt,
     readCanvasContext: host.readCanvasContext ?? defaultReadCanvasContext,
     readAsset: (assetId) => {
       try {
@@ -650,6 +773,64 @@ export function createLoomWorkflowRunner(host: LoomWorkflowRuntimeHost): LoomWor
       }
     },
     generateMedia: host.generateMediaOverride ?? defaultGenerateMedia,
+    ...(host.generateCanonicalArtifact
+      ? {
+          generateCanonicalArtifact: async (input) => {
+            const cleanAgent = sanitizeWorkflowSegment(input.agentId) ?? defaultAgent;
+            const compositeKey = `${host.spaceKey}::${cleanAgent}`;
+            const safeUpstreamImages = await resolveMediaReferencePaths(
+              compositeKey,
+              input.upstreamImagePaths,
+            );
+            let mappedCanvasCardId = input.mappedCanvasCardId;
+            if (input.deliverToCanvas && !mappedCanvasCardId && !input.batchIndex) {
+              const targetProjectId = input.projectId || "default";
+              const existingSnap = await host.canvasStore
+                .getCanvasState(compositeKey, targetProjectId)
+                .catch(() => null);
+              mappedCanvasCardId =
+                findCanvasWorkflowMappedCardId(existingSnap?.state, {
+                  workflowId: input.workflowId,
+                  runId: input.runId,
+                  nodeId: input.nodeId,
+                }) ?? undefined;
+            }
+            const res = await host.generateCanonicalArtifact!({
+              ...input,
+              agentId: cleanAgent,
+              ...(safeUpstreamImages.length > 0 ? { upstreamImagePaths: safeUpstreamImages } : {}),
+              ...(mappedCanvasCardId ? { mappedCanvasCardId } : {}),
+            });
+            let assetId = res.assetId;
+            if (res.outputPath && !assetId) {
+              const savedLib = await host.assetStore
+                .saveFromWorkspaceFile(host.canvasStore, {
+                  agentId: compositeKey,
+                  path: res.outputPath,
+                  name: input.title || basename(res.outputPath),
+                })
+                .catch(() => null);
+              if (savedLib) {
+                host.onAssetSaved?.(savedLib);
+                assetId = savedLib.id;
+              }
+            }
+            const previewUrl =
+              res.previewUrl ||
+              (res.outputPath && (input.modality === "image" || input.modality === "video")
+                ? `/api/loom/files/agent/${encodeURIComponent(cleanAgent)}/${res.outputPath
+                    .split("/")
+                    .map((seg) => encodeURIComponent(seg))
+                    .join("/")}`
+                : undefined);
+            return {
+              ...res,
+              ...(assetId ? { assetId } : {}),
+              ...(previewUrl ? { previewUrl } : {}),
+            };
+          },
+        }
+      : {}),
     saveArtifactToCanvas: host.saveArtifactToCanvasOverride ?? defaultSaveArtifactToCanvas,
     writeWorkspaceFile: async (input) => {
       const cleanAgent = sanitizeWorkflowSegment(input.agentId) ?? defaultAgent;
@@ -760,71 +941,20 @@ export function createLoomWorkflowRunner(host: LoomWorkflowRuntimeHost): LoomWor
     },
     getDisabledSkillsForAgent: (agentId) =>
       readLoomBotDisabledSkillsSync(host.dataDir, host.spaceId, agentId),
-    runBrowserAction: async (input) => {
-      const browserService = getSharedLoomBrowserService(host.engineDataRoot);
-      const sessionId = `wf-browser-${randomUUID().slice(0, 8)}`;
-      try {
-        const locale = getLocale();
-        if (input.url) {
-          await browserService.navigate(
-            sessionId,
-            { action: "load", url: input.url },
-            "desktop",
-            host.spaceId,
-            { actor: "ai", locale },
-          );
-        }
-        const action = input.action ?? "extract";
-        if (action === "snapshot") {
-          const snap = await browserService.snapshot(sessionId, { actor: "ai", locale });
-          return {
-            text:
-              snap.snapshot ||
-              pickLoomText(
-                locale,
-                `已打开 ${snap.url} (${Object.keys(snap.refs).length} 个交互元素)`,
-                `Opened ${snap.url} (${Object.keys(snap.refs).length} interactive elements)`,
-              ),
-            url: snap.url,
-          };
-        }
-        if (action === "screenshot") {
-          const shot = await browserService.captureScreenshot(sessionId, { actor: "ai", locale });
-          const cleanAgent = sanitizeWorkflowSegment(input.agentId) ?? defaultAgent;
-          const compositeKey = `${host.spaceKey}::${cleanAgent}`;
-          const relPath = `workflows/screenshots/wf-shot-${Date.now().toString(36)}.png`;
-          await host.canvasStore.writeFile({
-            agentId: compositeKey,
-            path: relPath,
-            base64: shot.bytes.toString("base64"),
-          });
-          return {
-            text: pickLoomText(
-              locale,
-              `已截取网页画面：${shot.title} (${shot.url})`,
-              `Captured webpage screenshot: ${shot.title} (${shot.url})`,
-            ),
-            url: shot.url,
-            screenshotPath: relPath,
-          };
-        }
-        if (action === "open") {
-          return {
-            text: input.url
-              ? pickLoomText(locale, `已打开网页：${input.url}`, `Opened webpage: ${input.url}`)
-              : pickLoomText(locale, "浏览器会话已就绪", "Browser session ready"),
-            ...(input.url ? { url: input.url } : {}),
-          };
-        }
-        const page = await browserService.extractPageContent(sessionId, { actor: "ai", locale });
-        return {
-          text: `# ${page.title}\nURL: ${page.url}\n\n${page.text.slice(0, 4000)}`,
-          url: page.url,
-        };
-      } finally {
-        await browserService.closeSession(sessionId).catch(() => undefined);
-      }
-    },
+    runBrowserAction: (input) =>
+      runWorkflowBrowserAction(
+        {
+          engineDataRoot: host.engineDataRoot,
+          spaceId: host.spaceId,
+          spaceKey: host.spaceKey,
+          defaultAgent,
+          canvasStore: host.canvasStore,
+          getLocale: () => resolveLoomLocale(getLocale()),
+          sanitizeSegment: sanitizeWorkflowSegment,
+          runLlmPrompt: host.runLlmPrompt,
+        },
+        input,
+      ),
     invokeTool: async (input) => {
       const locale = getLocale();
       if (input.toolName === "loom_workflow") {

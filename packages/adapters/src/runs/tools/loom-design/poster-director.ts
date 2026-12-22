@@ -1,17 +1,17 @@
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import type { LoomInspirationService } from "@designpod/studio-engine/inspiration/inspiration-service";
 import type { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
-import { parseReferenceStrategy, type ReferenceStrategy } from "@designpod/studio-engine/reference-hub";
+import type { ReferenceStrategy } from "@designpod/studio-engine/reference-hub";
+import { parseReferenceStrategy } from "@designpod/studio-engine/reference-hub";
 import { extractDesignSystemMediaDna } from "./brand-media-director.js";
-import {
-  type CreativeSparkResult,
-  type PosterConceptCard,
-  type PosterReferenceEssence,
-  type PosterTrack,
-  type PosterTrackHint,
-  runCreativeSpark,
-  runReferenceSelectionAndPrompt,
+import type {
+  CreativeSparkResult,
+  PosterConceptCard,
+  PosterReferenceEssence,
+  PosterTrack,
+  PosterTrackHint,
 } from "./poster-ideation.js";
+import { runCreativeSpark, runReferenceSelectionAndPrompt } from "./poster-ideation.js";
 import {
   buildMergedBanList,
   collectPosterCopy,
@@ -19,11 +19,12 @@ import {
   composePosterImagePrompt,
   composeReferenceAdaptationPrompt,
 } from "./poster-prompt.js";
-import { extractQuotedCopy, type PosterQaMode } from "./poster-qa.js";
+import type { PosterQaMode } from "./poster-qa.js";
+import { extractQuotedCopy } from "./poster-qa.js";
+import type { PosterReference } from "./poster-references.js";
 import {
   buildReferenceContactSheet,
   hydrateChosenReference,
-  type PosterReference,
   searchPosterReferences,
 } from "./poster-references.js";
 
@@ -141,6 +142,9 @@ function computeWeightedPromptLength(text: string): number {
 const ANAPHORIC_BRIEF_RE =
   /(?:刚才|上面|前面|上一步|方案\s*[1-9一二三四]|第[1-9一二三四]个|按这个|照这个|用这个|继续|再来一[张个幅]|换一[张个幅]|重来|重新生成)/i;
 
+const CHOICE_OR_WORKFLOW_ACK_RE =
+  /^(?:Selected choice\s+[^:\n]+:|(?:好的|可以|行|同意|确认|通过|开始|继续|按推荐|直接做|就这样|启动\s*Stage\s*\d|新建(?:独立)?项目))/i;
+
 export function stripLoomTurnPrefixes(raw?: string): string {
   if (!raw) return "";
   return raw
@@ -159,10 +163,12 @@ function isDetailedVisualPrompt(text: string): boolean {
   for (const re of CRAFT_DIMENSION_PATTERNS) {
     if (re.test(clean)) matchedDimensions += 1;
   }
-  return (weightedLen >= 60 && matchedDimensions >= 2) || (weightedLen >= 140 && matchedDimensions >= 1);
+  return (
+    (weightedLen >= 60 && matchedDimensions >= 2) || (weightedLen >= 140 && matchedDimensions >= 1)
+  );
 }
 
-function resolvePosterDirectorBrief(
+export function resolvePosterDirectorBrief(
   toolPrompt: string,
   userTurnPrompt?: string,
   title?: string,
@@ -170,9 +176,18 @@ function resolvePosterDirectorBrief(
   const cleanTool = toolPrompt.trim();
   const cleanUser = stripLoomTurnPrefixes(userTurnPrompt);
   if (!cleanUser) return cleanTool;
+  // Interactive choice-button clicks and workflow confirmations are never visual briefs;
+  // keep the agent's full detailed visual prompt intact without prepending or truncating it.
+  if (CHOICE_OR_WORKFLOW_ACK_RE.test(cleanUser)) {
+    return cleanTool;
+  }
 
   if (isDetailedVisualPrompt(cleanTool) && !isDetailedVisualPrompt(cleanUser)) {
-    if (!ANAPHORIC_BRIEF_RE.test(cleanUser) && cleanUser.length >= 5 && VISUAL_CREATIVE_INTENT_RE.test(cleanUser)) {
+    if (
+      !ANAPHORIC_BRIEF_RE.test(cleanUser) &&
+      cleanUser.length >= 5 &&
+      VISUAL_CREATIVE_INTENT_RE.test(cleanUser)
+    ) {
       return cleanUser;
     }
     return title?.trim()
@@ -274,14 +289,11 @@ export function inferPosterArchetypeAndPlan(
 }
 
 const ARCHETYPE_FALLBACK_LOOK: Readonly<Record<PosterArchetype, string>> = {
-  "object-hero":
-    "100mm 中长焦商业棚拍，单一主体清晰呈现材质细节与真实接触影，一束侧逆光勾出轮廓",
+  "object-hero": "100mm 中长焦商业棚拍，单一主体清晰呈现材质细节与真实接触影，一束侧逆光勾出轮廓",
   "typography-editorial":
     "以文字本身作为视觉主体，非对称网格构图，主标题字号远大于其它文字，哑光印刷质感",
-  "cinematic-scene":
-    "35mm 胶片纪实质感，真实自然光与薄雾形成纵深，借墙面或天空自然留出呼吸感",
-  "concept-art":
-    "锁定单一手工艺术媒介，围绕一个清晰的视觉隐喻展开，纸张肌理可见，色块干净",
+  "cinematic-scene": "35mm 胶片纪实质感，真实自然光与薄雾形成纵深，借墙面或天空自然留出呼吸感",
+  "concept-art": "锁定单一手工艺术媒介，围绕一个清晰的视觉隐喻展开，纸张肌理可见，色块干净",
 };
 
 function buildFallbackPrompt(
@@ -446,7 +458,13 @@ export async function directPosterPrompt(
             aestheticQuery: spark?.aestheticQuery,
             domain: spark?.domain,
             category: spark?.category,
+            density: spark?.density,
+            medium: spark?.medium,
             tone: spark?.tone,
+            hue: spark?.hue,
+            skeleton: spark?.skeleton,
+            hasText: wantsText ? "yes" : "no",
+            negQuery: spark?.negQuery,
             excludeWords: spark?.excludeWords,
             archetype: plan.archetype,
             maxRefs: 6,
@@ -477,6 +495,7 @@ export async function directPosterPrompt(
       origin: c.origin,
       tone: c.tone,
       style: c.style,
+      density: c.density,
       paletteSummary: c.paletteSummary,
     })),
     referenceStrategy,

@@ -24602,3 +24602,248 @@ msgstr "时间轴"
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "New Timeline"
 msgstr "新建时间轴"
+
+#: apps/web/src/components/messages/WorkflowSummaryMessageCard.tsx
+msgid "Started \"{0}\""
+msgstr "已开始运行「{0}」"
+
+#: apps/web/src/components/messages/WorkflowSummaryMessageCard.tsx
+msgid "Updated"
+msgstr "已更新"
+
+#: apps/web/src/components/messages/WorkflowSummaryMessageCard.tsx
+msgid "Updated on workflow canvas"
+msgstr "已在工作流画布中更新"
+
+#: apps/web/src/components/messages/WorkflowSummaryMessageCard.tsx
+msgid "Ready on workflow canvas"
+msgstr "已落地到工作流画布"
+
+#: apps/web/src/components/messages/WorkflowSummaryMessageCard.tsx
+msgid "Hide steps"
+msgstr "收起步骤"
+
+#: apps/web/src/components/messages/WorkflowSummaryMessageCard.tsx
+msgid "View all {0} steps"
+msgstr "查看全部 {0} 步"
+
+#: apps/web/src/components/messages/WorkflowSummaryMessageCard.tsx
+msgid "Edited"
+msgstr "已改"
+
+#: apps/web/src/components/messages/WorkflowSummaryMessageCard.tsx
+#: apps/web/src/components/messages/WorkflowResultMessageCard.tsx
+msgid "Open in Workflows"
+msgstr "在工作流中查看"
+
+#: apps/web/src/components/messages/WorkflowSummaryMessageCard.tsx
+msgid "Run now"
+msgstr "直接运行"
+
+#: apps/web/src/components/messages/WorkflowResultMessageCard.tsx
+msgid "Retrying \"{0}\""
+msgstr "正在重试「{0}」"
+
+#: apps/web/src/components/messages/WorkflowResultMessageCard.tsx
+msgid "Failed to retry workflow"
+msgstr "重试工作流失败"
+
+#: apps/web/src/components/messages/WorkflowResultMessageCard.tsx
+msgid "Stopped at: {0}"
+msgstr "卡在步骤：{0}"
+
+#: apps/web/src/components/messages/WorkflowResultMessageCard.tsx
+msgid "Retry run"
+msgstr "重试运行"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
+msgid "Build your first workflow"
+msgstr "搭建你的第一个工作流"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
+msgid "Start from a blank canvas, or tell the assistant on the right what steps you want to automate."
+msgstr "从空白画布手动搭起，或在右侧对话里直接说想自动化的流程。"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
+msgid "New blank workflow"
+msgstr "新建空白工作流"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
+msgid "Output Count"
+msgstr "生成数量"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
+msgid "Single (1)"
+msgstr "单份 (1)"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
+msgid "Fixed count"
+msgstr "固定数量"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
+msgid "AI auto-plan"
+msgstr "AI 自动规划"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
+msgid "Auto (up to {0})"
+msgstr "AI 自动（最多 {0}）"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
+msgid "Fixed ({0})"
+msgstr "固定 {0} 份"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
+msgid "Auto max outputs"
+msgstr "自动上限"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
+msgid "Exact outputs"
+msgstr "指定数量"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
+msgid "Decrease count"
+msgstr "减少数量"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
+msgid "Increase count"
+msgstr "增加数量"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
+msgid "Slide Pages"
+msgstr "幻灯片页数"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
+msgid "AI Auto"
+msgstr "AI 自动规划"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
+msgid "{0} slides"
+msgstr "{0} 页"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
+msgid "Custom page count"
+msgstr "自定义页数"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
+msgid "Target slides"
+msgstr "目标页数"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
+msgid "Decrease slide count"
+msgstr "减少页数"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
+msgid "Increase slide count"
+msgstr "增加页数"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
+msgid "Slide count"
+msgstr "幻灯片页数"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
+msgid "Generated {0} outputs"
+msgstr "已生成 {0} 份产物"
+
+
+msgid "Image Output"
+msgstr "图片产物"
+
+msgid "Video Output"
+msgstr "视频产物"
+
+msgid "Document Output"
+msgstr "文档产物"
+
+msgid "Whiteboard Output"
+msgstr "白板产物"
+
+msgid "Webpage Output"
+msgstr "网页产物"
+
+msgid "Slides Output"
+msgstr "演示产物"
+
+msgid "Reference Source"
+msgstr "参考来源"
+
+msgid "Auto (Library + Inspiration)"
+msgstr "自动（资产 + 灵感）"
+
+msgid "Personal Library first"
+msgstr "个人资产库优先"
+
+msgid "Personal Library only"
+msgstr "仅用个人资产库"
+
+msgid "Public Inspiration only"
+msgstr "仅用公共灵感库"
+
+msgid "Off (no auto references)"
+msgstr "关闭自动参考"
+
+msgid "More options"
+msgstr "更多选项"
+
+msgid "Downstream only"
+msgstr "仅传下游"
+
+msgid "Test this step"
+msgstr "从这一步试跑"
+
+msgid "Rerun this step"
+msgstr "重跑这一步"
+
+msgid "Question types & custom input"
+msgstr "题型与补充输入"
+
+msgid "Branch"
+msgstr "条件分流"
+
+msgid "Entry"
+msgstr "触发入口"
+
+
+msgid "New Workflow"
+msgstr "新建工作流"
+
+msgid "Webpage generated, view on canvas"
+msgstr "网页已生成，可在画布查看"
+
+msgid "Slides generated, view on canvas"
+msgstr "演示文稿已生成，可在画布查看"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowTriggerCard.tsx
+msgid "Chat Trigger"
+msgstr "对话关键词触发"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowTriggerCard.tsx
+msgid "External Trigger (Webhook)"
+msgstr "外部联动 (Webhook)"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowTriggerCard.tsx
+msgid "Trigger keywords or scenario"
+msgstr "触发关键词或场景"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowTriggerCard.tsx
+msgid "e.g. weekly report, Xiaohongshu post, competitor teardown..."
+msgstr "如：周报、小红书图文、竞品拆解…"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowTriggerCard.tsx
+msgid "Save workflow to generate callback URL"
+msgstr "保存工作流后自动生成回调地址"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowTriggerCard.tsx
+msgid "Copy cURL"
+msgstr "复制调用示例"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowTriggerCard.tsx
+msgid "cURL command copied"
+msgstr "已复制调用示例"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowTriggerCard.tsx
+msgid "Run time"
+msgstr "运行时间"
+
+#: apps/web/src/pages/shell/loom/LoomWorkflowTriggerCard.tsx
+msgid "Click \"Run Now\", or @mention this workflow directly in chat."
+msgstr "点击下方「立即运行」，或在对话中直接 @ 提及此工作流即可开始。"

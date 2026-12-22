@@ -189,6 +189,58 @@ describe("ProviderPage visibility toggles and connection diagnostic", () => {
     }
   });
 
+  it("supports hide-list mode so newly discovered models default to enabled and triggers manual refresh", async () => {
+    const onToggleDisabled = vi.fn();
+    const onRefresh = vi.fn();
+    const modelsWithNew = [
+      ...catalogModels,
+      { id: "claude-sonnet-6-live", label: "Claude Sonnet 6", isDefault: false },
+    ];
+    const view = mountPage(
+      <ProviderPage
+        title="Anthropic"
+        connection={<div>auth form</div>}
+        footer={null}
+        models={[]}
+        catalogModels={modelsWithNew}
+        disabledModelIds={["claude-haiku-5-5"]}
+        onToggleDisabledModels={onToggleDisabled}
+        modelCatalogRefresh={{ busy: false, onRefresh }}
+        onBack={vi.fn()}
+        onOpenModel={vi.fn()}
+      />,
+    );
+    await view.render();
+
+    try {
+      const section = view.container.querySelector('[data-testid="provider-model-visibility"]');
+      expect(section?.textContent).toContain("3 / 4 enabled");
+      const newLiveSwitch = section?.querySelector(
+        'button[role="switch"][aria-label="Claude Sonnet 6"]',
+      ) as HTMLButtonElement | null;
+      expect(newLiveSwitch?.getAttribute("aria-checked")).toBe("true");
+
+      await act(async () => {
+        newLiveSwitch?.click();
+      });
+      expect(onToggleDisabled).toHaveBeenCalledWith(
+        ["claude-haiku-5-5", "claude-sonnet-6-live"],
+        "claude-sonnet-6-live",
+      );
+
+      const refreshBtn = section?.querySelector(
+        '[data-testid="provider-refresh-models-button"]',
+      ) as HTMLButtonElement | null;
+      expect(refreshBtn).not.toBeNull();
+      await act(async () => {
+        refreshBtn?.click();
+      });
+      expect(onRefresh).toHaveBeenCalledTimes(1);
+    } finally {
+      await view.unmount();
+    }
+  });
+
   it("hides its internal SettingsPageHeader when hideHeader is true", async () => {
     const view = mountPage(
       <ProviderPage

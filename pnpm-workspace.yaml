@@ -97,6 +97,7 @@ allowBuilds:
   react-native-enriched-markdown: false
   ssh2: false
   agent-browser: false
+  puppeteer: false
 minimumReleaseAgeExclude:
   - "@tiptap/core@3.35.2"
   - "@tiptap/extension-blockquote@3.35.2"
@@ -127,3 +128,10 @@ minimumReleaseAgeExclude:
   - "@tiptap/pm@3.35.2"
   - "@tiptap/react@3.35.2"
   - "@tiptap/starter-kit@3.35.2"
+  - "@hyperframes/core@0.10.58"
+  - "@hyperframes/engine@0.10.58"
+  - "@hyperframes/lint@0.10.58"
+  - "@hyperframes/parsers@0.10.58"
+  - "@hyperframes/producer@0.10.58"
+  - "@hyperframes/share@0.10.58"
+  - "@hyperframes/studio-server@0.10.58"

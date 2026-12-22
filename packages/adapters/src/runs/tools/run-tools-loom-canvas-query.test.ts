@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { buildLoomCanvasMapForPrompt } from "@designpod/studio-engine/canvas-context";
 import { afterEach, describe, expect, it } from "vitest";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall } from "./run-tool-gate.js";
@@ -256,5 +257,73 @@ describe("loom_canvas_query unified active-project canvas reader", () => {
     expect(clipCard.card?.filePath).toBeUndefined();
     expect(clipCard.card?.clipTimeline?.clips?.[0]?.name).toBe("镜头1");
     expect(clipCard.card?.clipTimeline?.clips?.[0]?.sourceIn).toBe(1);
+  });
+
+  it("isolates overview.files to active project cards and emits explicit design-system/blank boundaries in canvas map", async () => {
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+    const ws = resolveLoomWorkspacePathForRun(
+      dataDir,
+      "space-canvas-query",
+      "bot-canvas-query",
+      null,
+    )!;
+
+    // Project A has a coffee brief + a legacy staged file under inputs/assets/
+    await runTool("loom_canvas", ctx, {
+      action: "write_file",
+      path: "outputs/docs/mist-roast-brief.md",
+      card_title: "MIST ROAST 咖啡简报",
+      text: "# MIST ROAST\n精品咖啡品牌简报",
+    });
+    mkdirSync(join(ws, "inputs", "assets"), { recursive: true });
+    writeFileSync(
+      join(ws, "inputs", "assets", "legacy-coffee-brief.md"),
+      "# MIST ROAST 旧素材",
+      "utf8",
+    );
+
+    // Create and switch to brand-new Project B
+    const createdB = (await runTool("loom_canvas", ctx, {
+      action: "create_project",
+      title: "DesignPod 产品宣传片",
+    })) as { project?: { id: string } };
+    const projectBId = createdB.project!.id;
+    await runTool("loom_canvas", ctx, { action: "select_project", project_id: projectBId });
+
+    // Blank Project B overview MUST NOT leak Project A's files or legacy inputs/assets/*
+    const blankOverview = (await runTool("loom_canvas_query", ctx, {
+      action: "overview",
+    })) as {
+      projectId: string;
+      cards: unknown[];
+      designSystems: unknown[];
+      files: Array<{ path: string }>;
+    };
+    expect(blankOverview.projectId).toBe(projectBId);
+    expect(blankOverview.cards).toHaveLength(0);
+    expect(blankOverview.designSystems).toHaveLength(0);
+    expect(blankOverview.files).toHaveLength(0);
+
+    // Canvas map for blank Project B must state 0 design systems and blank-project isolation boundary
+    const canvasMap = buildLoomCanvasMapForPrompt(ws, projectBId) ?? "";
+    expect(canvasMap).toContain('designSystems="0"');
+    expect(canvasMap).toContain('empty="true"');
+    expect(canvasMap).toContain("0套 · 未绑定");
+    expect(canvasMap).toContain("空白新项目");
+
+    // Writing a file card in Project B exposes ONLY Project B's file (still hides Project A & legacy assets)
+    await runTool("loom_canvas", ctx, {
+      action: "write_file",
+      path: "outputs/docs/designpod-script.md",
+      card_title: "DesignPod 首发片脚本",
+      text: "# DesignPod 首发片脚本",
+    });
+    const populatedOverview = (await runTool("loom_canvas_query", ctx, {
+      action: "overview",
+    })) as { files: Array<{ path: string }> };
+    expect(populatedOverview.files.map((f) => f.path)).toEqual([
+      "outputs/docs/designpod-script.md",
+    ]);
   });
 });

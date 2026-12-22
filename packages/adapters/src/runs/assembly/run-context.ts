@@ -20,7 +20,7 @@ import type {
   ToolStepCall,
   ToolStepCategory,
 } from "@designpod/contracts";
-import type { ToolStepOutcome } from "@designpod/core";
+import type { InlineSkill, ToolStepOutcome } from "@designpod/core";
 import { createStreamingRedactor, toolResultTaintsRun } from "@designpod/core";
 import {
   isToolEffectIdempotencyKey,
@@ -287,6 +287,7 @@ export interface RunState {
   vaultUses: Set<string>;
   precreatedCanvasCards?: Map<string, PrecreatedCanvasCard>;
   pendingPrecreatePromises?: Map<string, Promise<PrecreatedCanvasCard | undefined>>;
+  claimedPrecreateExecutionIds?: Set<string>;
   /** Visual images active in this turn (user uploads + focused canvas images) for downstream design generators. */
   turnReferenceImages?: readonly AgentInputImage[];
   handedOff: boolean;
@@ -319,6 +320,7 @@ export interface RunComputerContext {
 }
 
 export interface RunSource {
+  inlineSkills?: InlineSkill[];
   ownerStartedRun: boolean;
   meetingChat: boolean;
   messagingChannelRun: boolean;

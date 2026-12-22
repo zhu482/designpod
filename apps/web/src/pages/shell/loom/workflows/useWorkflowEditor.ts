@@ -42,6 +42,8 @@ export interface UseWorkflowEditorOptions {
   agentId: string;
   projectId?: string | null;
   bots: readonly LoomWorkflowBotOption[];
+  activeModelProvider?: string | null;
+  activeModelId?: string | null;
   initialWorkflowId?: string | null;
   onConsumeInitialWorkflow?: () => void;
   onOpenCanvasCard?: (target: { projectId: string; cardId: string }) => void;
@@ -53,6 +55,8 @@ export function useWorkflowEditor({
   agentId,
   projectId,
   bots,
+  activeModelProvider,
+  activeModelId,
   initialWorkflowId,
   onConsumeInitialWorkflow,
   onOpenCanvasCard,
@@ -96,7 +100,10 @@ export function useWorkflowEditor({
   const [canvasTone, setCanvasTone] = useState<"default" | "warm-gray" | "cool-gray">("default");
   const [previewImage, setPreviewImage] = useState<{ url: string; title: string } | null>(null);
 
-  const resources = useWorkflowResources();
+  const resources = useWorkflowResources({
+    activeModelProvider,
+    activeModelId,
+  });
 
   useEffect(() => {
     const onPointerDown = (event: MouseEvent) => {
@@ -137,6 +144,7 @@ export function useWorkflowEditor({
   }, []);
 
   const detailRequestSeqRef = useRef(0);
+  const summariesHydratedRef = useRef(false);
   const summariesRef = useRef<LoomWorkflowSummary[]>(summaries);
   summariesRef.current = summaries;
   const selectedIdRef = useRef<string | null>(selectedId);
@@ -226,17 +234,30 @@ export function useWorkflowEditor({
   }, [onWorkflowScopeChange]);
 
   const refreshSummaries = useCallback(
-    async (selectFallbackId?: string) => {
+    async (
+      selectFallbackId?: string,
+      options?: { autoSelectNew?: boolean },
+    ): Promise<{ newlyCreatedId: string | null }> => {
       try {
+        const prevIds = new Set(summariesRef.current.map((s) => s.workflow.id));
+        const wasHydrated = summariesHydratedRef.current;
         const res = await loomWorkflowsApi.list();
+        summariesHydratedRef.current = true;
         setSummaries(res.workflows);
+        const newlyCreatedId =
+          wasHydrated && options?.autoSelectNew && !selectFallbackId
+            ? (res.workflows.find((s) => !prevIds.has(s.workflow.id))?.workflow.id ?? null)
+            : null;
         setSelectedId((prev) => {
           if (selectFallbackId) return selectFallbackId;
+          if (newlyCreatedId) return newlyCreatedId;
           if (prev && res.workflows.some((s) => s.workflow.id === prev)) return prev;
           return res.workflows[0]?.workflow.id ?? null;
         });
+        return { newlyCreatedId };
       } catch (err) {
         toast.error(err instanceof Error ? err.message : t`Failed to load workflows`);
+        return { newlyCreatedId: null };
       } finally {
         setLoadingList(false);
       }
@@ -414,7 +435,10 @@ export function useWorkflowEditor({
         try {
           const currentRun = activeRunRef.current;
           const currentWfId = selectedIdRef.current;
-          if (currentRun && currentWfId && currentRun.workflowId === currentWfId) {
+          const isLiveRun =
+            Boolean(currentRun && currentWfId && currentRun.workflowId === currentWfId) &&
+            (currentRun?.status === "running" || currentRun?.status === "waiting");
+          if (isLiveRun && currentRun && currentWfId) {
             const wasRunning = currentRun.status === "running";
             const { run } = await loomWorkflowsApi.getRun(currentRun.id);
             if (mountedRef.current && selectedIdRef.current === currentWfId) {
@@ -438,8 +462,8 @@ export function useWorkflowEditor({
               }
             }
           } else {
-            await refreshSummaries();
-            if (currentWfId && !hasDirtyLocalEdits(currentWfId)) {
+            const { newlyCreatedId } = await refreshSummaries(undefined, { autoSelectNew: true });
+            if (!newlyCreatedId && currentWfId && !hasDirtyLocalEdits(currentWfId)) {
               await loadWorkflowDetail(currentWfId, { preserveSelection: true });
             }
           }
@@ -892,6 +916,8 @@ export function useWorkflowEditor({
         bots,
         mediaModels: resources.mediaModels,
         connectedModels: resources.connectedModels,
+        defaultModelKey: resources.defaultModelKey,
+        modelsLoaded: resources.modelsLoaded,
         installedSkills: resources.installedSkills,
         notificationChannels: resources.notificationChannels,
         personalAssets: resources.personalAssets,
@@ -909,6 +935,8 @@ export function useWorkflowEditor({
       bots,
       resources.mediaModels,
       resources.connectedModels,
+      resources.defaultModelKey,
+      resources.modelsLoaded,
       resources.installedSkills,
       resources.notificationChannels,
       resources.personalAssets,
@@ -941,6 +969,7 @@ export function useWorkflowEditor({
     filter,
     setFilter,
     filteredSummaries,
+    totalWorkflowCount: summaries.length,
     waitingCount,
     titleDraft,
     setTitleDraft,

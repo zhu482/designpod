@@ -53,6 +53,7 @@ import {
   InMemoryJobQueue,
   InMemoryRealtimeFanout,
   isLocalCliProvider,
+  LOOM_CANVAS_REVISION_TOPIC,
   machineCleanupRecords,
   messagingAddresses,
   ObjectAgentHomeStore,
@@ -63,6 +64,7 @@ import {
   RUN_DRAIN_MS,
   RunJobPublisher,
   RunStarter,
+  registerLoomCanvasChangePublisher,
   registerLoomMediaCredentialResolver,
   registerLoomSpeechBridge,
   resolveDeploymentModel,
@@ -365,6 +367,12 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
   registerLoomMediaCredentialResolver(env.dataDir, () =>
     resolveInheritedMediaCredentials(prisma, secrets, env.dataDir),
   );
+  registerLoomCanvasChangePublisher(env.dataDir, (event) => {
+    void bestEffort(
+      "publish api loom canvas revision",
+      realtime.publish(LOOM_CANVAS_REVISION_TOPIC, JSON.stringify(event)),
+    );
+  });
   registerLoomSpeechBridge(
     env.dataDir,
     createLoomSpeechBridge({
@@ -870,6 +878,84 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
   mountScriptAssets(app);
   mountSharedPages(app, { prisma, artifacts }, requestClientIp);
   mountPageAppRoutes(app, { ...routerDeps, sessionActor }, requestClientIp);
+  const isLocalCliModelAvailable = async (provider: string, modelId: string): Promise<boolean> => {
+    const cliManager = routerDeps.cliManager;
+    if (!cliManager) return false;
+    try {
+      const activeClis = await cliManager.listActiveChatProviders();
+      const matched = activeClis.find((p) => p.adapterProviderId === provider);
+      if (!matched) return false;
+      return matched.models.some((m) => m.id === modelId);
+    } catch {
+      return false;
+    }
+  };
+  const isWorkflowModelAvailable = async (
+    scope: { userId: string; spaceId: string },
+    provider: string,
+    modelId: string,
+  ): Promise<boolean> => {
+    const cleanProvider = provider.trim();
+    const cleanModel = modelId.trim();
+    if (!cleanProvider || !cleanModel) return false;
+    if (isLocalCliProvider(cleanProvider)) {
+      return isLocalCliModelAvailable(cleanProvider, cleanModel);
+    }
+    try {
+      await runAsTenant(scope, () =>
+        executor.resolveConnectedModel(scope, cleanProvider, cleanModel),
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const resolveWorkflowRunModel = async (input: {
+    userId: string;
+    spaceId: string;
+    botId?: string | undefined;
+    requestedModel?: string | undefined;
+    reasoning?: "off" | "low" | "medium" | "high" | undefined;
+  }) => {
+    const scope = { userId: input.userId, spaceId: input.spaceId };
+    const resolvedModel = await runAsTenant(scope, async () => {
+      const rawModel = input.requestedModel?.trim();
+      if (rawModel) {
+        let provider = "";
+        let modelId = "";
+        if (rawModel.includes("::")) {
+          const [p, ...rest] = rawModel.split("::");
+          provider = (p ?? "").trim();
+          modelId = rest.join("::").trim();
+        } else if (rawModel.includes("/")) {
+          const slashIdx = rawModel.indexOf("/");
+          provider = rawModel.slice(0, slashIdx).trim();
+          modelId = rawModel.slice(slashIdx + 1).trim();
+        }
+        if (provider && modelId) {
+          if (isLocalCliProvider(provider)) {
+            if (await isLocalCliModelAvailable(provider, modelId)) {
+              return {
+                provider,
+                id: modelId,
+                apiKey: "",
+                ...(input.reasoning ? { thinkingLevel: input.reasoning } : {}),
+              };
+            }
+            // Local CLI provider/model was removed or logged out: fall back to current default model.
+          } else {
+            try {
+              return await executor.resolveConnectedModel(scope, provider, modelId);
+            } catch {
+              // Fall back cleanly if the previously saved connected model credential changed.
+            }
+          }
+        }
+      }
+      return executor.resolveModel(input.botId ? { ...scope, botId: input.botId } : scope);
+    });
+    return input.reasoning ? { ...resolvedModel, thinkingLevel: input.reasoning } : resolvedModel;
+  };
   const runPersonalAssetPrompt = async (
     scope: { userId: string; spaceId: string },
     prompt: string,
@@ -888,32 +974,13 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       options?.agentId && options.agentId !== "default" && !options.agentId.startsWith("group-")
         ? options.agentId
         : undefined;
-    const resolvedModel = await runAsTenant(scope, async () => {
-      const rawModel = options?.model?.trim();
-      if (rawModel && rawModel.includes("::")) {
-        const [provider, ...rest] = rawModel.split("::");
-        const modelId = rest.join("::");
-        if (provider && modelId) {
-          if (isLocalCliProvider(provider)) {
-            return {
-              provider,
-              id: modelId,
-              apiKey: "",
-              ...(options?.reasoning ? { thinkingLevel: options.reasoning } : {}),
-            };
-          }
-          try {
-            return await executor.resolveConnectedModel(scope, provider, modelId);
-          } catch {
-            // Fall back cleanly if the previously saved connected model credential changed.
-          }
-        }
-      }
-      return executor.resolveModel(botId ? { ...scope, botId } : scope);
+    const model = await resolveWorkflowRunModel({
+      userId: scope.userId,
+      spaceId: scope.spaceId,
+      ...(botId ? { botId } : {}),
+      ...(options?.model ? { requestedModel: options.model } : {}),
+      ...(options?.reasoning ? { reasoning: options.reasoning } : {}),
     });
-    const model = options?.reasoning
-      ? { ...resolvedModel, thinkingLevel: options.reasoning }
-      : resolvedModel;
     return runOneShotModelPrompt(model, {
       prompt,
       imagePaths,
@@ -1051,6 +1118,9 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       return result.cancelledCount > 0;
     },
     runPersonalAssetPrompt,
+    isWorkflowModelAvailable,
+    runtime,
+    resolveWorkflowModel: resolveWorkflowRunModel,
   });
   mountLoomCanvasTextJobRoutes(app, {
     dataDir: env.dataDir,

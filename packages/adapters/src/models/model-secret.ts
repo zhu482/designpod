@@ -1,4 +1,3 @@
-import type { OAuthCredential } from "@earendil-works/pi-ai";
 import type { ModelBilling } from "@designpod/adapter-kit";
 import type {
   ModelApiProtocol,
@@ -15,6 +14,7 @@ import {
   parseModelHeaders,
   ThinkingLevelSchema,
 } from "@designpod/contracts";
+import type { OAuthCredential } from "@earendil-works/pi-ai";
 import type { ListedModelDetails } from "./endpoints/listed-model-details.js";
 import { listedDetails } from "./endpoints/listed-model-details.js";
 
@@ -54,6 +54,7 @@ function serializedModelSettings(secret: StoredModelSettings): StoredModelSettin
 export type KeptModelSettings = StoredModelSettings & {
   maxTokens?: number;
   enabledModelIds?: string[];
+  disabledModelIds?: string[];
 };
 
 export function keptModelSettings(secret: StoredModelSecret | undefined): KeptModelSettings {
@@ -61,6 +62,9 @@ export function keptModelSettings(secret: StoredModelSecret | undefined): KeptMo
   return {
     ...(secret.maxTokens !== undefined ? { maxTokens: secret.maxTokens } : {}),
     ...(secret.enabledModelIds !== undefined ? { enabledModelIds: secret.enabledModelIds } : {}),
+    ...(secret.kind !== "openai_compatible" && secret.disabledModelIds !== undefined
+      ? { disabledModelIds: secret.disabledModelIds }
+      : {}),
     ...serializedModelSettings(secret),
   };
 }
@@ -80,6 +84,7 @@ export type StoredModelSecret =
       key: string;
       maxTokens?: number;
       enabledModelIds?: string[];
+      disabledModelIds?: string[];
       accountId?: string;
       gatewayId?: string;
       projectId?: string;
@@ -93,6 +98,7 @@ export type StoredModelSecret =
       reconnectRequired: true;
       maxTokens?: number;
       enabledModelIds?: string[];
+      disabledModelIds?: string[];
     } & StoredModelSettings)
   | ({
       kind: "oauth";
@@ -100,6 +106,7 @@ export type StoredModelSecret =
       credential: OAuthCredential;
       maxTokens?: number;
       enabledModelIds?: string[];
+      disabledModelIds?: string[];
     } & StoredModelSettings)
   | ({
       kind: "openai_compatible";
@@ -221,6 +228,9 @@ export function parseModelSecret(plaintext: string): StoredModelSecret {
     const maxTokens = parsedMaxTokens(parsed.maxTokens);
     const parsedEnabled = parsedModelIds(parsed.enabledModelIds);
     const enabledModelIds = parsedEnabled && parsedEnabled.length > 0 ? parsedEnabled : undefined;
+    const parsedDisabled = parsedModelIds(parsed.disabledModelIds);
+    const disabledModelIds =
+      parsedDisabled && parsedDisabled.length > 0 ? parsedDisabled : undefined;
     const accountId = parsedRoutingId(parsed.accountId);
     const gatewayId = parsedRoutingId(parsed.gatewayId);
     const projectId = parsedRoutingId(parsed.projectId);
@@ -232,6 +242,7 @@ export function parseModelSecret(plaintext: string): StoredModelSecret {
       ...(parsed.zeroDataRetention === true ? { zeroDataRetention: true as const } : {}),
       ...(maxTokens !== undefined ? { maxTokens } : {}),
       ...(enabledModelIds ? { enabledModelIds } : {}),
+      ...(disabledModelIds ? { disabledModelIds } : {}),
       ...(accountId ? { accountId } : {}),
       ...(gatewayId ? { gatewayId } : {}),
       ...(projectId ? { projectId } : {}),
@@ -245,6 +256,9 @@ export function parseModelSecret(plaintext: string): StoredModelSecret {
     const maxTokens = parsedMaxTokens(parsed.maxTokens);
     const parsedEnabled = parsedModelIds(parsed.enabledModelIds);
     const enabledModelIds = parsedEnabled && parsedEnabled.length > 0 ? parsedEnabled : undefined;
+    const parsedDisabled = parsedModelIds(parsed.disabledModelIds);
+    const disabledModelIds =
+      parsedDisabled && parsedDisabled.length > 0 ? parsedDisabled : undefined;
     const models = parsedModelSettings(parsed.models);
     if (parsed.reconnectRequired === true) {
       return {
@@ -252,6 +266,7 @@ export function parseModelSecret(plaintext: string): StoredModelSecret {
         reconnectRequired: true,
         ...(maxTokens !== undefined ? { maxTokens } : {}),
         ...(enabledModelIds ? { enabledModelIds } : {}),
+        ...(disabledModelIds ? { disabledModelIds } : {}),
         ...models,
       };
     }
@@ -262,6 +277,7 @@ export function parseModelSecret(plaintext: string): StoredModelSecret {
       credential,
       ...(maxTokens !== undefined ? { maxTokens } : {}),
       ...(enabledModelIds ? { enabledModelIds } : {}),
+      ...(disabledModelIds ? { disabledModelIds } : {}),
       ...models,
     };
   }
@@ -281,21 +297,32 @@ export function serializeModelSecret(secret: StoredModelSecret): string {
       secret.enabledModelIds !== undefined && secret.enabledModelIds.length > 0
         ? { enabledModelIds: secret.enabledModelIds }
         : {};
+    const disabled =
+      secret.disabledModelIds !== undefined && secret.disabledModelIds.length > 0
+        ? { disabledModelIds: secret.disabledModelIds }
+        : {};
     if (secret.reconnectRequired)
       return JSON.stringify({
         kind: "oauth",
         reconnectRequired: true,
         ...(secret.maxTokens !== undefined ? { maxTokens: secret.maxTokens } : {}),
         ...enabled,
+        ...disabled,
         ...models,
       });
-    if (secret.maxTokens === undefined && !enabled.enabledModelIds && !models.models)
+    if (
+      secret.maxTokens === undefined &&
+      !enabled.enabledModelIds &&
+      !disabled.disabledModelIds &&
+      !models.models
+    )
       return JSON.stringify(secret.credential);
     return JSON.stringify({
       kind: "oauth",
       credential: secret.credential,
       ...(secret.maxTokens !== undefined ? { maxTokens: secret.maxTokens } : {}),
       ...enabled,
+      ...disabled,
       ...models,
     });
   }
@@ -327,6 +354,10 @@ export function serializeModelSecret(secret: StoredModelSecret): string {
     secret.enabledModelIds !== undefined && secret.enabledModelIds.length > 0
       ? { enabledModelIds: secret.enabledModelIds }
       : {};
+  const disabled =
+    secret.disabledModelIds !== undefined && secret.disabledModelIds.length > 0
+      ? { disabledModelIds: secret.disabledModelIds }
+      : {};
   if (
     secret.maxTokens === undefined &&
     secret.accountId === undefined &&
@@ -338,6 +369,7 @@ export function serializeModelSecret(secret: StoredModelSecret): string {
     secret.contextWindow === undefined &&
     secret.cacheCapabilities === undefined &&
     !enabled.enabledModelIds &&
+    !disabled.disabledModelIds &&
     !models.models
   ) {
     return secret.key;
@@ -353,6 +385,7 @@ export function serializeModelSecret(secret: StoredModelSecret): string {
     ...(secret.resourceName ? { resourceName: secret.resourceName } : {}),
     ...(secret.zeroDataRetention === true ? { zeroDataRetention: true } : {}),
     ...enabled,
+    ...disabled,
     ...modelLimits(secret as unknown as Record<string, unknown>),
     ...models,
   });

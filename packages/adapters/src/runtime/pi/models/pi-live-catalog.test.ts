@@ -13,7 +13,11 @@ import {
   savedCatalogSelections,
 } from "./pi-live-catalog.js";
 import { isChatModelId } from "./pi-live-model.js";
-import { listPiCatalog } from "./pi-models.js";
+import {
+  catalogProviderProbeSpec,
+  listPiCatalog,
+  probeCatalogProviderModelEntries,
+} from "./pi-models.js";
 
 const provider = "openai";
 const base = listPiCatalog();
@@ -207,11 +211,19 @@ describe("live catalog merge and execution", () => {
     expect(merge([])).toEqual(base);
     expect(merge([ids[0]!, added])).toEqual(base);
   });
-  it("does not overlay OAuth, disconnected, or another credential's slots", () => {
+  it("overlays OAuth for non-Codex providers while leaving disconnected or other credentials untouched", () => {
+    const oauthMerged = applyProviderLiveCatalog(
+      base,
+      { ...auth, byProvider: { openai: "oauth" } },
+      new Map([[credential.secretId, [...ids, added]]]),
+    );
+    expect(oauthMerged.some((entry) => entry.provider === provider && entry.id === added)).toBe(
+      true,
+    );
     expect(
       applyProviderLiveCatalog(
         base,
-        { ...auth, byProvider: { openai: "oauth" } },
+        { ...auth, byProvider: { openai: "disconnected" as unknown as "api_key" } },
         new Map([[credential.secretId, [...ids, added]]]),
       ),
     ).toEqual(base);
@@ -233,6 +245,7 @@ describe("live catalog merge and execution", () => {
     "rerank-3",
     "vendor/flux-dev",
     "imagen-4",
+    "gemini-nano-banana-2.1",
     "text-to-speech",
     "sora-2",
     "veo-3",
@@ -348,5 +361,240 @@ describe("provider catalog cache", () => {
     expect(
       (cache as unknown as { cache: { entries: Map<string, unknown> } }).cache.entries.size,
     ).toBe(2);
+  });
+
+  it("seeds freshly probed models directly into the cache without another fetch", async () => {
+    const probe = vi.fn(async () => ids);
+    const cache = new ProviderCatalogCache({ enabled: true, probe });
+    cache.seed(credential, [...ids, added]);
+    await expect(cache.read(credential)).resolves.toEqual([...ids, added]);
+    expect(probe).not.toHaveBeenCalled();
+  });
+
+  it("probes Anthropic paginated /v1/models for API keys and OAuth and runs newly listed models", async () => {
+    expect(catalogProviderProbeSpec("anthropic")).toEqual({
+      kind: "anthropic",
+      baseUrl: "https://api.anthropic.com/v1",
+    });
+    const apiKeyFetch = vi.fn<typeof fetch>(async (url) => {
+      const href = String(url);
+      if (!href.includes("after_id=")) {
+        return Response.json({
+          data: [
+            {
+              id: "claude-sonnet-6",
+              display_name: "Claude Sonnet 6",
+              max_input_tokens: 400_000,
+              max_tokens: 64_000,
+              capabilities: { image_input: { supported: true }, thinking: { supported: true } },
+            },
+          ],
+          has_more: true,
+          last_id: "claude-sonnet-6",
+        });
+      }
+      return Response.json({
+        data: [{ id: "claude-haiku-6", display_name: "Claude Haiku 6" }],
+        has_more: false,
+      });
+    });
+
+    const entries = await probeCatalogProviderModelEntries(
+      { provider: "anthropic", apiKey: "sk-ant-api-fixture" },
+      apiKeyFetch,
+    );
+    expect(entries).toEqual([
+      {
+        id: "claude-sonnet-6",
+        label: "Claude Sonnet 6",
+        details: { contextWindow: 400_000, maxTokens: 64_000, images: true, reasoning: true },
+      },
+      { id: "claude-haiku-6", label: "Claude Haiku 6" },
+    ]);
+    expect(apiKeyFetch).toHaveBeenCalledTimes(2);
+    expect(new Headers(apiKeyFetch.mock.calls[0]?.[1]?.headers).get("x-api-key")).toBe(
+      "sk-ant-api-fixture",
+    );
+
+    const oauthFetch = vi.fn<typeof fetch>(async () =>
+      Response.json({ data: [{ id: "claude-opus-6" }], has_more: false }),
+    );
+    const oauthEntries = await probeCatalogProviderModelEntries(
+      { provider: "anthropic", apiKey: "sk-ant-oat-fixture", authKind: "oauth" },
+      oauthFetch,
+    );
+    expect(oauthEntries.map((entry) => entry.id)).toEqual(["claude-opus-6"]);
+    const oauthHeaders = new Headers(oauthFetch.mock.calls[0]?.[1]?.headers);
+    expect(oauthHeaders.get("authorization")).toBe("Bearer sk-ant-oat-fixture");
+    expect(oauthHeaders.get("anthropic-beta")).toBe("oauth-2025-04-20");
+    expect(oauthHeaders.get("x-api-key")).toBeNull();
+
+    const runtime = resolveRuntimeModel({
+      provider: "anthropic",
+      id: "claude-sonnet-6",
+      apiKey: "sk-ant-api-fixture",
+    });
+    expect(runtime.model).toMatchObject({
+      provider: "anthropic",
+      id: "claude-sonnet-6",
+      api: "anthropic-messages",
+      baseUrl: "https://api.anthropic.com",
+    });
+  });
+
+  it("probes Google Gemini /v1beta/models with pagination, filters non-chat models, and resolves runtime", async () => {
+    const googleFetch = vi.fn<typeof fetch>(async (url) => {
+      const parsed = new URL(String(url));
+      if (!parsed.searchParams.get("pageToken")) {
+        return Response.json({
+          models: [
+            {
+              name: "models/gemini-5-pro",
+              displayName: "Gemini 5 Pro",
+              inputTokenLimit: 2_000_000,
+              outputTokenLimit: 65_536,
+              thinking: true,
+              supportedGenerationMethods: ["generateContent"],
+            },
+            {
+              name: "models/text-embedding-004",
+              supportedGenerationMethods: ["embedContent"],
+            },
+          ],
+          nextPageToken: "page-2",
+        });
+      }
+      return Response.json({
+        models: [
+          {
+            name: "models/gemini-5-flash",
+            displayName: "Gemini 5 Flash",
+            supportedGenerationMethods: ["generateContent"],
+          },
+        ],
+      });
+    });
+
+    const entries = await probeCatalogProviderModelEntries(
+      { provider: "google", apiKey: "google-fixture-key" },
+      googleFetch,
+    );
+    expect(entries).toEqual([
+      {
+        id: "gemini-5-pro",
+        label: "Gemini 5 Pro",
+        details: { contextWindow: 2_000_000, maxTokens: 65_536, reasoning: true },
+      },
+      { id: "gemini-5-flash", label: "Gemini 5 Flash" },
+    ]);
+    expect(new Headers(googleFetch.mock.calls[0]?.[1]?.headers).get("x-goog-api-key")).toBe(
+      "google-fixture-key",
+    );
+
+    const runtime = resolveRuntimeModel({
+      provider: "google",
+      id: "gemini-5-pro",
+      apiKey: "google-fixture-key",
+    });
+    expect(runtime.model).toMatchObject({
+      provider: "google",
+      id: "gemini-5-pro",
+      api: "google-generative-ai",
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta",
+    });
+  });
+
+  it("probes OAuth credentials for non-Codex providers and kicks detached refresh on expired bearer", async () => {
+    const kimiIds = base
+      .filter((entry) => entry.provider === "kimi-coding")
+      .map((entry) => entry.id);
+    const probe = vi.fn(async () => [...kimiIds, "kimi-k9-live"]);
+    const cache = new ProviderCatalogCache({ enabled: true, probe });
+    const onExpiredToken = vi.fn();
+    const validOAuth = JSON.stringify({
+      kind: "oauth",
+      credential: {
+        type: "oauth",
+        access: "kimi-live-token",
+        refresh: "kimi-refresh",
+        expires: Date.now() + 3_600_000,
+      },
+    });
+    const expiredOAuth = JSON.stringify({
+      kind: "oauth",
+      credential: {
+        type: "oauth",
+        access: "kimi-expired-token",
+        refresh: "kimi-refresh",
+        expires: Date.now() - 10_000,
+      },
+    });
+    const prisma = {
+      secret: {
+        findMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) =>
+          where.id.in.map((id) => ({
+            id,
+            ciphertext: id === "sec-valid" ? "ct-valid" : "ct-expired",
+          })),
+        ),
+      },
+    } as unknown as Parameters<typeof providerLiveCatalogsForSpace>[0];
+    const secrets = {
+      load: vi.fn(async (ct: string) => (ct === "ct-valid" ? validOAuth : expiredOAuth)),
+    };
+
+    const validResult = await providerLiveCatalogsForSpace(
+      prisma,
+      secrets,
+      { userId: "user-1", spaceId: "space-1" },
+      {
+        byProvider: { "kimi-coding": "oauth" },
+        byModel: {},
+        secretIdByProvider: { "kimi-coding": "sec-valid" },
+      },
+      cache,
+      { onExpiredToken },
+    );
+    expect(validResult.get("sec-valid")?.map((entry) => entry.id)).toContain("kimi-k9-live");
+    expect(probe).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: "kimi-coding",
+        authKind: "oauth",
+        headers: { Authorization: "Bearer kimi-live-token" },
+      }),
+      undefined,
+      expect.any(AbortSignal),
+    );
+
+    const kimiFetch = vi.fn<typeof fetch>(async () =>
+      Response.json({ data: [{ id: "kimi-k9-live" }] }),
+    );
+    const kimiProbed = await probeCatalogProviderModelEntries(
+      {
+        provider: "kimi-coding",
+        authKind: "oauth",
+        headers: { Authorization: "Bearer kimi-live-token" },
+      },
+      kimiFetch,
+    );
+    expect(kimiProbed.map((entry) => entry.id)).toEqual(["kimi-k9-live"]);
+    expect(new Headers(kimiFetch.mock.calls[0]?.[1]?.headers).get("authorization")).toBe(
+      "Bearer kimi-live-token",
+    );
+
+    const expiredResult = await providerLiveCatalogsForSpace(
+      prisma,
+      secrets,
+      { userId: "user-1", spaceId: "space-1" },
+      {
+        byProvider: { "kimi-coding": "oauth" },
+        byModel: {},
+        secretIdByProvider: { "kimi-coding": "sec-expired" },
+      },
+      cache,
+      { onExpiredToken },
+    );
+    expect(expiredResult.size).toBe(0);
+    expect(onExpiredToken).toHaveBeenCalledWith("sec-expired", "kimi-coding");
   });
 });

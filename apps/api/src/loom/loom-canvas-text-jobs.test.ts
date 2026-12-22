@@ -434,6 +434,7 @@ describe("mountLoomCanvasTextJobRoutes", () => {
       sessionActor: async () => ACTOR_A,
       runtime,
       resolveModel: async () => fakeModel,
+      enableLightQa: true,
     });
 
     const startRes = await app.request("/api/loom/agents/chief/canvas/generate-text/jobs", {
@@ -521,6 +522,7 @@ describe("mountLoomCanvasTextJobRoutes", () => {
       canvasStore,
       runtime,
       resolveModel: async () => fakeModel,
+      enableLightQa: true,
     });
 
     const startRes = await app.request("/api/loom/agents/chief/canvas/generate-text/jobs", {
@@ -565,5 +567,77 @@ describe("mountLoomCanvasTextJobRoutes", () => {
     expect(manifest.versions).toHaveLength(2);
     expect(manifest.versions[0]?.source).toBe("initial");
     expect(manifest.versions[1]?.source).toBe("auto-polish");
+  });
+
+  it("skips post-generation light QA by default when disabled", async () => {
+    const dataDir = makeDataDir();
+    const workspaceRoot = join(dataDir, "loom-workspaces", "space-a", "chief");
+    mkdirSync(workspaceRoot, { recursive: true });
+    const canvasStore = new LoomCanvasStore(() => workspaceRoot);
+
+    const fakeModel: AgentRunModel = {
+      provider: "test-provider",
+      model: "test-model",
+      apiKey: "fake",
+    } as unknown as AgentRunModel;
+
+    let callCount = 0;
+    const runtime = {
+      run: async function* () {
+        callCount += 1;
+        await new Promise((r) => setTimeout(r, 10));
+        yield {
+          type: "text" as const,
+          text: "# 发布清单\n\n核心交付说明如下。\n\n[TODO] 补充最终上线时间表与负责人说明。",
+        };
+        yield { type: "done" as const, text: "" };
+      },
+    } as unknown as AgentRuntime;
+
+    const app = new Hono();
+    mountLoomCanvasTextJobRoutes(app, {
+      dataDir,
+      sessionActor: async () => ACTOR_A,
+      canvasStore,
+      runtime,
+      resolveModel: async () => fakeModel,
+    });
+
+    const startRes = await app.request("/api/loom/agents/chief/canvas/generate-text/jobs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        instruction: "写一份发布清单",
+        cardId: "card-qa-off",
+        outputPath: "sources/text/card-qa-off.md",
+      }),
+    });
+    const { job } = (await startRes.json()) as { job: { id: string } };
+
+    const streamRes = await app.request(
+      `/api/loom/agents/chief/canvas/generate-text/jobs/${job.id}/stream`,
+    );
+    const sseText = await streamRes.text();
+    const frames = sseText
+      .split("\n\n")
+      .map((chunk) => chunk.replace(/^data:\s*/u, "").trim())
+      .filter(Boolean)
+      .map(
+        (raw) =>
+          JSON.parse(raw) as {
+            type: string;
+            job?: { qaStatus?: string; content?: string };
+          },
+      );
+
+    expect(callCount).toBe(1);
+    const doneFrame = frames.find((f) => f.type === "done");
+    expect(doneFrame?.job?.qaStatus).toBeUndefined();
+    expect(doneFrame?.job?.content).toContain("[TODO]");
+    expect(frames.some((f) => f.type === "qa-done")).toBe(false);
+
+    const manifest = await listArtifactVersions(canvasStore, "space-a::chief", "card-qa-off");
+    expect(manifest.versions).toHaveLength(1);
+    expect(manifest.versions[0]?.source).toBe("initial");
   });
 });

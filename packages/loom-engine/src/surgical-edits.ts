@@ -583,6 +583,12 @@ export interface ClipTimelineItem {
   name: string;
   path: string;
   mimeType: string;
+  sourceNodeId?: string;
+  sourceMemberId?: string;
+  sourceHtmlPath?: string;
+  story?: string;
+  subtitle?: string;
+  nextFlow?: string;
   start: number;
   sourceIn: number;
   duration: number;
@@ -612,6 +618,8 @@ export interface ClipTimelineDoc {
   height?: number;
   exportFormat?: "mp4" | "webm" | "mov";
   markers?: ClipTimelineMarker[];
+  scriptNodeId?: string;
+  bpm?: number;
   [key: string]: unknown;
 }
 
@@ -631,6 +639,10 @@ export interface EditClipTimelineInput {
   name?: string | undefined;
   path?: string | undefined;
   mimeType?: string | undefined;
+  sourceNodeId?: string | undefined;
+  story?: string | undefined;
+  subtitle?: string | undefined;
+  nextFlow?: string | undefined;
   start?: number | undefined;
   sourceIn?: number | undefined;
   duration?: number | undefined;
@@ -650,6 +662,8 @@ export interface EditClipTimelineInput {
   height?: number | undefined;
   exportFormat?: "mp4" | "webm" | "mov" | undefined;
   playhead?: number | undefined;
+  scriptNodeId?: string | undefined;
+  bpm?: number | undefined;
 }
 
 export interface EditClipTimelineResult {
@@ -801,6 +815,10 @@ export function editClipTimeline(
         name: input.name?.trim() || path.split("/").pop() || "媒体片段",
         path,
         mimeType: input.mimeType?.trim() || inferMimeForClip(kind, path),
+        ...(input.sourceNodeId?.trim() ? { sourceNodeId: input.sourceNodeId.trim() } : {}),
+        ...(input.story !== undefined ? { story: input.story } : {}),
+        ...(input.subtitle !== undefined ? { subtitle: input.subtitle } : {}),
+        ...(input.nextFlow !== undefined ? { nextFlow: input.nextFlow } : {}),
         start,
         sourceIn:
           typeof input.sourceIn === "number" && Number.isFinite(input.sourceIn)
@@ -830,11 +848,18 @@ export function editClipTimeline(
         found = true;
         return {
           ...c,
+          ...(input.kind ? { kind: input.kind } : {}),
           ...(input.name?.trim() ? { name: input.name.trim() } : {}),
+          ...(input.sourceNodeId?.trim() ? { sourceNodeId: input.sourceNodeId.trim() } : {}),
+          ...(input.story !== undefined ? { story: input.story } : {}),
+          ...(input.subtitle !== undefined ? { subtitle: input.subtitle } : {}),
+          ...(input.nextFlow !== undefined ? { nextFlow: input.nextFlow } : {}),
           ...(input.path?.trim()
             ? {
                 path: input.path.trim(),
-                mimeType: input.mimeType?.trim() || inferMimeForClip(c.kind, input.path.trim()),
+                mimeType:
+                  input.mimeType?.trim() ||
+                  inferMimeForClip(input.kind ?? c.kind, input.path.trim()),
               }
             : input.mimeType?.trim()
               ? { mimeType: input.mimeType.trim() }
@@ -940,6 +965,12 @@ export function editClipTimeline(
       }
       if (typeof input.playhead === "number" && Number.isFinite(input.playhead)) {
         doc.playhead = Math.max(0, input.playhead);
+      }
+      if (input.scriptNodeId?.trim()) {
+        doc.scriptNodeId = input.scriptNodeId.trim();
+      }
+      if (typeof input.bpm === "number" && Number.isFinite(input.bpm) && input.bpm > 0) {
+        doc.bpm = Math.round(input.bpm);
       }
       break;
     }

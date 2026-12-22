@@ -1,7 +1,15 @@
 import type { LoomMediaModelsResult } from "@designpod/canvas-contracts/ipc";
 import type {
+  LoomWorkflowArtifactCountMode,
   LoomWorkflowNode,
+  LoomWorkflowReferenceStrategy,
   LoomWorkflowStepRun,
+} from "@designpod/canvas-contracts/workflow-graph";
+import {
+  normalizeWorkflowArtifactBatchConfig,
+  normalizeWorkflowReferenceStrategy,
+  WORKFLOW_ARTIFACT_BATCH_MAX,
+  WORKFLOW_ARTIFACT_BATCH_MIN,
 } from "@designpod/canvas-contracts/workflow-graph";
 import { scopeLoomHttpUrl } from "@designpod/canvas-host/loom-file-url";
 import { Handle, Position } from "@designpod/canvas-workbench";
@@ -14,6 +22,7 @@ import {
   Check,
   ChevronDown,
   Clock,
+  Compass,
   FileText,
   Film,
   Globe,
@@ -24,6 +33,7 @@ import {
   LoaderCircle,
   Lock,
   Maximize2,
+  Minus,
   Play,
   Plus,
   Presentation,
@@ -50,7 +60,7 @@ const MODALITY_SPECS: ReadonlyArray<{
   {
     id: "image",
     label: msg`Image`,
-    badge: msg`Canvas · Native Image Card`,
+    badge: msg`Image Output`,
     cta: msg`Generate Image`,
     placeholder: msg`Describe composition, style, and subject details (upstream input will be merged automatically)`,
     icon: ImageIcon,
@@ -58,7 +68,7 @@ const MODALITY_SPECS: ReadonlyArray<{
   {
     id: "video",
     label: msg`Video`,
-    badge: msg`Canvas · Native Video Card`,
+    badge: msg`Video Output`,
     cta: msg`Generate Video`,
     placeholder: msg`Describe camera motion, pacing, and mood (upstream input will be merged automatically)`,
     icon: Film,
@@ -66,7 +76,7 @@ const MODALITY_SPECS: ReadonlyArray<{
   {
     id: "document",
     label: msg`Document`,
-    badge: msg`Canvas · Native Text Card`,
+    badge: msg`Document Output`,
     cta: msg`Generate Document`,
     placeholder: msg`Describe document structure, tone, and key points (upstream input will be merged automatically)`,
     icon: FileText,
@@ -74,7 +84,7 @@ const MODALITY_SPECS: ReadonlyArray<{
   {
     id: "whiteboard",
     label: msg`Whiteboard`,
-    badge: msg`Canvas · Native Whiteboard Card`,
+    badge: msg`Whiteboard Output`,
     cta: msg`Generate Whiteboard`,
     placeholder: msg`Describe mind map / whiteboard topic branches and hierarchy`,
     icon: LayoutGrid,
@@ -82,7 +92,7 @@ const MODALITY_SPECS: ReadonlyArray<{
   {
     id: "webpage",
     label: msg`Webpage`,
-    badge: msg`Canvas · Native Webpage Card`,
+    badge: msg`Webpage Output`,
     cta: msg`Generate Webpage`,
     placeholder: msg`Describe interactive webpage layout style, core modules, and interactions`,
     icon: Globe,
@@ -90,7 +100,7 @@ const MODALITY_SPECS: ReadonlyArray<{
   {
     id: "slides",
     label: msg`Slides`,
-    badge: msg`Canvas · Native Slides Card`,
+    badge: msg`Slides Output`,
     cta: msg`Generate Slides`,
     placeholder: msg`Describe presentation topic, audience, and visual tone`,
     icon: Presentation,
@@ -146,6 +156,17 @@ const DESTINATION_OPTIONS = [
   { id: "downstream", label: msg`Pass to downstream nodes only`, deliver: false },
 ] as const;
 
+const REFERENCE_STRATEGY_OPTIONS: ReadonlyArray<{
+  id: LoomWorkflowReferenceStrategy;
+  label: MessageDescriptor;
+}> = [
+  { id: "auto", label: msg`Auto (Library + Inspiration)` },
+  { id: "library_first", label: msg`Personal Library first` },
+  { id: "library_only", label: msg`Personal Library only` },
+  { id: "inspiration_only", label: msg`Public Inspiration only` },
+  { id: "off", label: msg`Off (no auto references)` },
+];
+
 export interface LoomWorkflowArtifactCardProps {
   node: LoomWorkflowNode;
   mediaModels?: LoomMediaModelsResult | null | undefined;
@@ -189,6 +210,7 @@ export function LoomWorkflowArtifactCard({
   const [titleDraft, setTitleDraft] = useState(node.title);
   const [lockedView, setLockedView] = useState(false);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => {
     setTitleDraft(node.title);
@@ -250,12 +272,66 @@ export function LoomWorkflowArtifactCard({
       : "720p";
   const background = node.config.background === "transparent" ? "transparent" : "opaque";
   const videoLength = typeof node.config.length === "number" ? node.config.length : 5;
+  const referenceStrategy = normalizeWorkflowReferenceStrategy(
+    node.config.referenceStrategy ?? node.config.reference_strategy,
+    "auto",
+  );
+  const referenceStrategyLabel = (() => {
+    const found = REFERENCE_STRATEGY_OPTIONS.find((opt) => opt.id === referenceStrategy);
+    return found ? i18n._(found.label) : t`Auto (Library + Inspiration)`;
+  })();
   const detailLevel =
     node.config.detailLevel === "compact" || node.config.detailLevel === "detailed"
       ? node.config.detailLevel
       : "standard";
   const artifactTitle = typeof node.config.title === "string" ? node.config.title : "";
   const deliverToCanvas = node.config.deliverToCanvas !== false;
+  const batchConfig = normalizeWorkflowArtifactBatchConfig(node.config, modality);
+  const rawSlideCount = node.config.slideCount;
+  const slideCountMode: "auto" | "fixed" =
+    typeof rawSlideCount === "number" && Number.isFinite(rawSlideCount) && rawSlideCount >= 2
+      ? "fixed"
+      : "auto";
+  const slideCountValue =
+    slideCountMode === "fixed" ? Math.min(24, Math.max(2, Math.trunc(Number(rawSlideCount)))) : 8;
+
+  const updateBatchConfig = (patch: {
+    countMode?: LoomWorkflowArtifactCountMode;
+    count?: number;
+    maxCount?: number;
+  }) => {
+    const nextMode = patch.countMode ?? batchConfig.countMode;
+    const nextCount = Math.min(
+      WORKFLOW_ARTIFACT_BATCH_MAX,
+      Math.max(WORKFLOW_ARTIFACT_BATCH_MIN, Math.trunc(patch.count ?? batchConfig.count)),
+    );
+    const nextMax = Math.min(
+      WORKFLOW_ARTIFACT_BATCH_MAX,
+      Math.max(WORKFLOW_ARTIFACT_BATCH_MIN, Math.trunc(patch.maxCount ?? batchConfig.maxCount)),
+    );
+    const nextCfg: Record<string, unknown> = {
+      ...node.config,
+      countMode: nextMode,
+    };
+    if (nextMode === "single") {
+      delete nextCfg.count;
+      delete nextCfg.maxCount;
+    } else if (nextMode === "fixed") {
+      nextCfg.count = Math.max(2, nextCount);
+      delete nextCfg.maxCount;
+    } else {
+      nextCfg.maxCount = nextMax;
+      delete nextCfg.count;
+    }
+    onUpdateNode({ config: nextCfg });
+  };
+
+  const countModeLabel =
+    batchConfig.countMode === "auto"
+      ? t`Auto (up to ${batchConfig.maxCount})`
+      : batchConfig.countMode === "fixed"
+        ? t`Fixed (${batchConfig.count})`
+        : t`Single (1)`;
 
   const promptText =
     typeof node.config.prompt === "string" && node.config.prompt.trim().length > 0
@@ -265,9 +341,14 @@ export function LoomWorkflowArtifactCard({
         : typeof node.config.prompt === "string"
           ? node.config.prompt
           : "";
+  const spaceId = selectedSpaceId();
   const scopedOutputImageUrl = stepRun?.outputImageUrl
-    ? scopeLoomHttpUrl(stepRun.outputImageUrl, selectedSpaceId())
+    ? scopeLoomHttpUrl(stepRun.outputImageUrl, spaceId)
     : undefined;
+  const scopedOutputImageUrls = (stepRun?.outputImageUrls ?? [])
+    .map((url) => scopeLoomHttpUrl(url, spaceId))
+    .filter((url): url is string => Boolean(url));
+  const outputItems = stepRun?.outputItems ?? [];
 
   const imageModelSpecs = mediaModels?.image ?? [];
   const videoModelSpecs = mediaModels?.video ?? [];
@@ -322,8 +403,20 @@ export function LoomWorkflowArtifactCard({
 
   const activeModelList = modality === "video" ? videoModelSpecs : imageModelSpecs;
   const defaultModelLabel = modality === "video" ? t`Default video model` : t`Default image model`;
-  const activeModelLabel =
-    activeModelList.find((m) => m.id === modelId)?.label || modelId || defaultModelLabel;
+  const configuredDefaultId =
+    modality === "video" ? mediaModels?.defaults?.video : mediaModels?.defaults?.image;
+  const configuredDefaultLabel = configuredDefaultId
+    ? activeModelList.find((m) => m.id === configuredDefaultId)?.label || defaultModelLabel
+    : defaultModelLabel;
+  const matchedMediaModel = modelId ? activeModelList.find((m) => m.id === modelId) : undefined;
+  const effectiveMediaModelId = matchedMediaModel ? modelId : "";
+  // If mediaModels loaded and the card's previously saved model was removed/disabled,
+  // fall back cleanly to the user's current default media model instead of showing a dead ID.
+  const activeModelLabel = matchedMediaModel
+    ? matchedMediaModel.label || matchedMediaModel.id
+    : !mediaModels && modelId
+      ? modelId
+      : configuredDefaultLabel;
 
   const toggleMenu = (key: string) => {
     if (lockedView) return;
@@ -656,9 +749,9 @@ export function LoomWorkflowArtifactCard({
                 label: t`Model`,
                 icon: Sparkles,
                 valueLabel: activeModelLabel,
-                selectedId: modelId,
+                selectedId: effectiveMediaModelId,
                 choices: [
-                  { id: "", label: t`Default image model` },
+                  { id: "", label: configuredDefaultLabel },
                   ...imageModelSpecs.map((m) => ({
                     id: m.id,
                     label: m.label || m.id,
@@ -689,22 +782,6 @@ export function LoomWorkflowArtifactCard({
                 choices: imageResolutionChoices,
                 onSelect: (id) => onUpdateNode({ config: { ...node.config, resolution: id } }),
               })}
-
-              {renderSelectRow({
-                menuKey: "image-bg",
-                label: t`Background`,
-                icon: Layers,
-                valueLabel: (() => {
-                  const found = IMAGE_BACKGROUND_OPTIONS.find((b) => b.id === background);
-                  return found ? i18n._(found.label) : t`Opaque`;
-                })(),
-                selectedId: background,
-                choices: IMAGE_BACKGROUND_OPTIONS.map((b) => ({
-                  id: b.id,
-                  label: i18n._(b.label),
-                })),
-                onSelect: (id) => onUpdateNode({ config: { ...node.config, background: id } }),
-              })}
             </>
           )}
 
@@ -715,9 +792,9 @@ export function LoomWorkflowArtifactCard({
                 label: t`Model`,
                 icon: Sparkles,
                 valueLabel: activeModelLabel,
-                selectedId: modelId,
+                selectedId: effectiveMediaModelId,
                 choices: [
-                  { id: "", label: t`Default video model` },
+                  { id: "", label: configuredDefaultLabel },
                   ...videoModelSpecs.map((m) => ({
                     id: m.id,
                     label: m.label || m.id,
@@ -759,64 +836,318 @@ export function LoomWorkflowArtifactCard({
             </>
           )}
 
-          {(modality === "document" ||
-            modality === "whiteboard" ||
-            modality === "webpage" ||
-            modality === "slides") && (
+          {modality === "slides" && (
             <>
-              <div className="flex items-center justify-between gap-2 border-t border-border/60 px-3 py-2.5">
-                <span className="flex shrink-0 items-center gap-2 text-muted-foreground">
-                  <Type className="size-3.5" />
-                  <span className="text-body-sm font-medium">{t`Output Title`}</span>
-                </span>
-                <input
-                  type="text"
-                  disabled={lockedView}
-                  value={artifactTitle}
-                  onChange={(e) =>
-                    onUpdateNode({ config: { ...node.config, title: e.target.value } })
-                  }
-                  placeholder={t`Auto-named, or enter title`}
-                  aria-label={t`Output title`}
-                  className="w-44 border-0 bg-transparent p-0 text-right text-body-sm text-foreground placeholder:text-faint-foreground focus:outline-none disabled:opacity-75"
-                />
-              </div>
-
-              {(modality === "document" || modality === "slides") &&
-                renderSelectRow({
-                  menuKey: "detail-level",
-                  label: t`Detail Level`,
-                  icon: AlignLeft,
-                  valueLabel: (() => {
-                    const found = DETAIL_LEVEL_OPTIONS.find((d) => d.id === detailLevel);
-                    return found ? i18n._(found.label) : t`Standard (full structure)`;
-                  })(),
-                  selectedId: detailLevel,
-                  choices: DETAIL_LEVEL_OPTIONS.map((d) => ({
-                    id: d.id,
-                    label: i18n._(d.label),
-                  })),
-                  onSelect: (id) => onUpdateNode({ config: { ...node.config, detailLevel: id } }),
-                })}
+              {renderSelectRow({
+                menuKey: "slide-pages",
+                label: t`Slide Pages`,
+                icon: Presentation,
+                valueLabel: slideCountMode === "auto" ? t`AI Auto` : t`${slideCountValue} slides`,
+                selectedId: slideCountMode,
+                choices: [
+                  { id: "auto", label: t`AI Auto` },
+                  { id: "fixed", label: t`Custom page count` },
+                ],
+                onSelect: (id) =>
+                  onUpdateNode({
+                    config: {
+                      ...node.config,
+                      slideCount: id === "auto" ? "auto" : slideCountValue,
+                    },
+                  }),
+              })}
+              {slideCountMode === "fixed" && (
+                <div className="flex items-center justify-between gap-2 border-t border-border/60 bg-muted/25 px-3 py-2">
+                  <span className="text-caption text-muted-foreground">{t`Target slides`}</span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={lockedView || slideCountValue <= 2}
+                      aria-label={t`Decrease slide count`}
+                      onClick={() =>
+                        onUpdateNode({
+                          config: {
+                            ...node.config,
+                            slideCount: Math.max(2, slideCountValue - 1),
+                          },
+                        })
+                      }
+                      className="flex size-6 items-center justify-center rounded-md border border-border bg-card text-foreground transition-colors hover:bg-muted disabled:opacity-40"
+                    >
+                      <Minus className="size-3" />
+                    </button>
+                    <input
+                      type="number"
+                      min={2}
+                      max={24}
+                      disabled={lockedView}
+                      aria-label={t`Slide count`}
+                      value={slideCountValue}
+                      onChange={(e) => {
+                        const next = Number(e.target.value);
+                        if (Number.isFinite(next) && next >= 2 && next <= 24) {
+                          onUpdateNode({
+                            config: { ...node.config, slideCount: Math.trunc(next) },
+                          });
+                        }
+                      }}
+                      className="h-6 w-12 rounded-md border border-border bg-card text-center text-caption font-medium text-foreground tabular-nums focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={lockedView || slideCountValue >= 24}
+                      aria-label={t`Increase slide count`}
+                      onClick={() =>
+                        onUpdateNode({
+                          config: {
+                            ...node.config,
+                            slideCount: Math.min(24, slideCountValue + 1),
+                          },
+                        })
+                      }
+                      className="flex size-6 items-center justify-center rounded-md border border-border bg-card text-foreground transition-colors hover:bg-muted disabled:opacity-40"
+                    >
+                      <Plus className="size-3" />
+                    </button>
+                  </div>
+                </div>
+              )}
             </>
           )}
 
-          {/* Destination Row (Always Last) */}
+          {/* Unified Output Count / Auto Batch Planning Row (All 6 Modalities) */}
           {renderSelectRow({
-            menuKey: "destination",
-            label: t`Canvas Delivery`,
-            icon: LayoutDashboard,
-            isLast: true,
-            valueLabel: deliverToCanvas
-              ? t`Auto-place on current canvas`
-              : t`Pass to downstream nodes only`,
-            selectedId: deliverToCanvas ? "canvas" : "downstream",
-            choices: DESTINATION_OPTIONS.map((d) => ({ id: d.id, label: i18n._(d.label) })),
+            menuKey: "output-count",
+            label: t`Output Count`,
+            icon: Layers,
+            valueLabel: countModeLabel,
+            selectedId: batchConfig.countMode,
+            choices: [
+              { id: "single", label: t`Single (1)` },
+              { id: "fixed", label: t`Fixed count` },
+              { id: "auto", label: t`AI auto-plan` },
+            ],
+            onSelect: (id) => {
+              const mode =
+                id === "auto" || id === "fixed" ? (id as LoomWorkflowArtifactCountMode) : "single";
+              updateBatchConfig({
+                countMode: mode,
+                ...(mode === "fixed" ? { count: Math.max(2, batchConfig.count) } : {}),
+                ...(mode === "auto" ? { maxCount: Math.max(2, batchConfig.maxCount) } : {}),
+              });
+            },
+          })}
+
+          {batchConfig.countMode !== "single" && (
+            <div className="flex items-center justify-between gap-2 border-t border-border/60 bg-muted/25 px-3 py-2">
+              <span className="text-caption text-muted-foreground">
+                {batchConfig.countMode === "auto" ? t`Auto max outputs` : t`Exact outputs`}
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={
+                    lockedView ||
+                    (batchConfig.countMode === "auto"
+                      ? batchConfig.maxCount <= WORKFLOW_ARTIFACT_BATCH_MIN
+                      : batchConfig.count <= 2)
+                  }
+                  aria-label={t`Decrease count`}
+                  onClick={() =>
+                    batchConfig.countMode === "auto"
+                      ? updateBatchConfig({ maxCount: batchConfig.maxCount - 1 })
+                      : updateBatchConfig({ count: Math.max(2, batchConfig.count - 1) })
+                  }
+                  className="flex size-6 items-center justify-center rounded-md border border-border bg-card text-foreground transition-colors hover:bg-muted disabled:opacity-40"
+                >
+                  <Minus className="size-3" />
+                </button>
+                <input
+                  type="number"
+                  min={batchConfig.countMode === "auto" ? WORKFLOW_ARTIFACT_BATCH_MIN : 2}
+                  max={WORKFLOW_ARTIFACT_BATCH_MAX}
+                  disabled={lockedView}
+                  aria-label={
+                    batchConfig.countMode === "auto" ? t`Auto max outputs` : t`Exact outputs`
+                  }
+                  value={
+                    batchConfig.countMode === "auto" ? batchConfig.maxCount : batchConfig.count
+                  }
+                  onChange={(e) => {
+                    const next = Number(e.target.value);
+                    if (
+                      Number.isFinite(next) &&
+                      next >= WORKFLOW_ARTIFACT_BATCH_MIN &&
+                      next <= WORKFLOW_ARTIFACT_BATCH_MAX
+                    ) {
+                      if (batchConfig.countMode === "auto") {
+                        updateBatchConfig({ maxCount: next });
+                      } else {
+                        updateBatchConfig({ count: Math.max(2, next) });
+                      }
+                    }
+                  }}
+                  className="h-6 w-12 rounded-md border border-border bg-card text-center text-caption font-medium text-foreground tabular-nums focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={
+                    lockedView ||
+                    (batchConfig.countMode === "auto"
+                      ? batchConfig.maxCount >= WORKFLOW_ARTIFACT_BATCH_MAX
+                      : batchConfig.count >= WORKFLOW_ARTIFACT_BATCH_MAX)
+                  }
+                  aria-label={t`Increase count`}
+                  onClick={() =>
+                    batchConfig.countMode === "auto"
+                      ? updateBatchConfig({ maxCount: batchConfig.maxCount + 1 })
+                      : updateBatchConfig({ count: batchConfig.count + 1 })
+                  }
+                  className="flex size-6 items-center justify-center rounded-md border border-border bg-card text-foreground transition-colors hover:bg-muted disabled:opacity-40"
+                >
+                  <Plus className="size-3" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Unified Reference Source Row (Personal Library + Public Inspiration + Canvas DESIGN.md) */}
+          {renderSelectRow({
+            menuKey: "reference-strategy",
+            label: t`Reference Source`,
+            icon: Compass,
+            valueLabel: referenceStrategyLabel,
+            selectedId: referenceStrategy,
+            choices: REFERENCE_STRATEGY_OPTIONS.map((opt) => ({
+              id: opt.id,
+              label: i18n._(opt.label),
+            })),
             onSelect: (id) =>
               onUpdateNode({
-                config: { ...node.config, deliverToCanvas: id === "canvas" },
+                config: {
+                  ...node.config,
+                  referenceStrategy: normalizeWorkflowReferenceStrategy(id, "auto"),
+                },
               }),
           })}
+
+          {/* Collapsible Low-Frequency Options */}
+          <div className="border-t border-border/60">
+            <button
+              type="button"
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen((v) => !v)}
+              className={`flex w-full items-center justify-between px-3 py-2 text-left text-caption text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground ${
+                moreOpen ? "" : "rounded-b-[16px]"
+              }`}
+            >
+              <span className="truncate">
+                {(() => {
+                  const hints: string[] = [];
+                  if (modality === "image" && background === "transparent") {
+                    hints.push(t`Transparent`);
+                  }
+                  if (!deliverToCanvas) hints.push(t`Downstream only`);
+                  if (artifactTitle.trim()) hints.push(artifactTitle.trim());
+                  if (
+                    (modality === "document" || modality === "slides") &&
+                    detailLevel !== "standard"
+                  ) {
+                    const found = DETAIL_LEVEL_OPTIONS.find((d) => d.id === detailLevel);
+                    if (found) hints.push(i18n._(found.label));
+                  }
+                  return hints.length > 0
+                    ? `${t`More options`} (${hints.join(" · ")})`
+                    : t`More options`;
+                })()}
+              </span>
+              <ChevronDown
+                className={`size-3.5 shrink-0 text-faint-foreground transition-transform duration-150 ${
+                  moreOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
+            {moreOpen && (
+              <div className="bg-muted/20">
+                {modality === "image" &&
+                  renderSelectRow({
+                    menuKey: "image-bg",
+                    label: t`Background`,
+                    icon: Layers,
+                    valueLabel: (() => {
+                      const found = IMAGE_BACKGROUND_OPTIONS.find((b) => b.id === background);
+                      return found ? i18n._(found.label) : t`Opaque`;
+                    })(),
+                    selectedId: background,
+                    choices: IMAGE_BACKGROUND_OPTIONS.map((b) => ({
+                      id: b.id,
+                      label: i18n._(b.label),
+                    })),
+                    onSelect: (id) => onUpdateNode({ config: { ...node.config, background: id } }),
+                  })}
+
+                {(modality === "document" ||
+                  modality === "whiteboard" ||
+                  modality === "webpage" ||
+                  modality === "slides") && (
+                  <>
+                    <div className="flex items-center justify-between gap-2 border-t border-border/60 px-3 py-2.5">
+                      <span className="flex shrink-0 items-center gap-2 text-muted-foreground">
+                        <Type className="size-3.5" />
+                        <span className="text-body-sm font-medium">{t`Output Title`}</span>
+                      </span>
+                      <input
+                        type="text"
+                        disabled={lockedView}
+                        value={artifactTitle}
+                        onChange={(e) =>
+                          onUpdateNode({ config: { ...node.config, title: e.target.value } })
+                        }
+                        placeholder={t`Auto-named, or enter title`}
+                        aria-label={t`Output title`}
+                        className="w-44 border-0 bg-transparent p-0 text-right text-body-sm text-foreground placeholder:text-faint-foreground focus:outline-none disabled:opacity-75"
+                      />
+                    </div>
+
+                    {(modality === "document" || modality === "slides") &&
+                      renderSelectRow({
+                        menuKey: "detail-level",
+                        label: t`Detail Level`,
+                        icon: AlignLeft,
+                        valueLabel: (() => {
+                          const found = DETAIL_LEVEL_OPTIONS.find((d) => d.id === detailLevel);
+                          return found ? i18n._(found.label) : t`Standard (full structure)`;
+                        })(),
+                        selectedId: detailLevel,
+                        choices: DETAIL_LEVEL_OPTIONS.map((d) => ({
+                          id: d.id,
+                          label: i18n._(d.label),
+                        })),
+                        onSelect: (id) =>
+                          onUpdateNode({ config: { ...node.config, detailLevel: id } }),
+                      })}
+                  </>
+                )}
+
+                {renderSelectRow({
+                  menuKey: "destination",
+                  label: t`Canvas Delivery`,
+                  icon: LayoutDashboard,
+                  isLast: true,
+                  valueLabel: deliverToCanvas
+                    ? t`Auto-place on current canvas`
+                    : t`Pass to downstream nodes only`,
+                  selectedId: deliverToCanvas ? "canvas" : "downstream",
+                  choices: DESTINATION_OPTIONS.map((d) => ({ id: d.id, label: i18n._(d.label) })),
+                  onSelect: (id) =>
+                    onUpdateNode({
+                      config: { ...node.config, deliverToCanvas: id === "canvas" },
+                    }),
+                })}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* SECTION 2: Prompt Input Box */}
@@ -867,7 +1198,43 @@ export function LoomWorkflowArtifactCard({
         </div>
 
         {/* Result Preview / Error */}
-        {scopedOutputImageUrl ? (
+        {modality === "image" && scopedOutputImageUrls.length > 1 ? (
+          <div
+            onMouseDown={stopCanvasInteraction}
+            className="nodrag grid grid-cols-2 gap-1.5 rounded-[14px] border border-border bg-background p-1.5"
+          >
+            {scopedOutputImageUrls.slice(0, 4).map((url, idx) => {
+              const itemMeta = outputItems[idx];
+              const isOverflow = idx === 3 && scopedOutputImageUrls.length > 4;
+              return (
+                <button
+                  key={`${url}-${idx}`}
+                  type="button"
+                  onClick={() =>
+                    onPreviewImage?.(url, itemMeta?.title || `${node.title} #${idx + 1}`)
+                  }
+                  title={itemMeta?.placement || itemMeta?.title || t`Click to preview`}
+                  className="group relative h-24 w-full overflow-hidden rounded-[10px] border border-border/60 bg-muted"
+                >
+                  <img
+                    src={url}
+                    alt={itemMeta?.title || `${node.title} ${idx + 1}`}
+                    className="size-full object-cover transition-transform duration-150 group-hover:scale-[1.03]"
+                  />
+                  {isOverflow ? (
+                    <span className="absolute inset-0 flex items-center justify-center bg-foreground/55 text-body-sm font-semibold text-background">
+                      +{scopedOutputImageUrls.length - 3}
+                    </span>
+                  ) : itemMeta?.placement ? (
+                    <span className="absolute inset-x-1 bottom-1 truncate rounded-md bg-foreground/65 px-1.5 py-0.5 text-caption text-background">
+                      {itemMeta.placement}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        ) : scopedOutputImageUrl ? (
           modality === "video" || /\.(mp4|webm|mov)(\?|$)/i.test(scopedOutputImageUrl) ? (
             <div
               onMouseDown={stopCanvasInteraction}
@@ -894,9 +1261,41 @@ export function LoomWorkflowArtifactCard({
               />
             </div>
           )
+        ) : outputItems.length > 1 ? (
+          <div
+            onMouseDown={stopCanvasInteraction}
+            className="nodrag flex flex-col gap-1 rounded-[12px] border border-border/70 bg-background/80 p-2"
+          >
+            <div className="text-caption font-medium text-muted-foreground">
+              {t`Generated ${outputItems.length} outputs`}
+            </div>
+            {outputItems.slice(0, 4).map((item, idx) => (
+              <div
+                key={`${item.title}-${idx}`}
+                className="flex items-center justify-between gap-2 text-caption text-foreground"
+              >
+                <span className="truncate">
+                  {idx + 1}. {item.title}
+                </span>
+                {item.outputCanvasCardId && onOpenCanvasCard ? (
+                  <button
+                    type="button"
+                    onClick={() => onOpenCanvasCard(item.outputCanvasCardId!)}
+                    className="shrink-0 font-medium text-muted-foreground hover:text-foreground"
+                  >
+                    ↗
+                  </button>
+                ) : null}
+              </div>
+            ))}
+          </div>
         ) : stepRun?.outputText ? (
           <div className="rounded-[12px] bg-success/10 px-3 py-2 text-label text-success line-clamp-2">
-            {stepRun.outputText}
+            {/^<!doctype\s+html|^<html[\s>]/i.test(stepRun.outputText.trim())
+              ? modality === "slides"
+                ? t`Slides generated, view on canvas`
+                : t`Webpage generated, view on canvas`
+              : stepRun.outputText}
           </div>
         ) : null}
 
@@ -917,7 +1316,7 @@ export function LoomWorkflowArtifactCard({
           </div>
         )}
 
-        {/* Primary Action Button */}
+        {/* Secondary Step Test Action */}
         <button
           type="button"
           disabled={isRunningWorkflow}
@@ -926,14 +1325,14 @@ export function LoomWorkflowArtifactCard({
             if (stepRun) onRerunStep();
             else onRunWorkflow();
           }}
-          className="nodrag flex w-full items-center justify-center gap-1.5 rounded-full bg-primary py-2.5 text-body font-medium text-primary-foreground shadow-[0_2px_8px_rgba(20,21,24,0.12)] transition-all duration-120 hover:bg-primary-hover active:scale-[0.99] disabled:opacity-50"
+          className="nodrag flex w-full items-center justify-center gap-1.5 rounded-xl border border-border/80 bg-background py-2 text-body-sm font-medium text-foreground/85 transition-colors duration-120 hover:bg-muted active:scale-[0.99] disabled:opacity-50"
         >
           {isRunningWorkflow ? (
-            <LoaderCircle className="size-4 animate-spin" />
+            <LoaderCircle className="size-3.5 animate-spin" />
           ) : (
             <>
-              <span>{i18n._(currentSpec.cta)}</span>
-              <Play className="size-3.5 fill-current" />
+              <span>{stepRun ? t`Rerun this step` : t`Test this step`}</span>
+              <Play className="size-3 fill-current opacity-75" />
             </>
           )}
         </button>

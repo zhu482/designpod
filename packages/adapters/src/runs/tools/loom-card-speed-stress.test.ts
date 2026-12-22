@@ -3,18 +3,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { afterEach, describe, expect, it } from "vitest";
+import type {
+  LoomCanvasRefreshDelta,
+  LoomCanvasRefreshStreamPatch,
+} from "../../../../loom-canvas-workbench/src/platform/canvas-compat.js";
 import {
   applyIncrementalCanvasDelta,
   applyStreamingCanvasPatch,
-  type LoomCanvasRefreshDelta,
-  type LoomCanvasRefreshStreamPatch,
 } from "../../../../loom-canvas-workbench/src/platform/canvas-compat.js";
 import type { RunContext } from "../assembly/run-context.js";
-import type { ToolCall } from "./run-tool-gate.js";
 import {
   extractStreamableLoomCardPreview,
   extractStreamingLoomCardDelta,
 } from "./loom-card-stream-preview.js";
+import type { ToolCall } from "./run-tool-gate.js";
 import { loomToolHandlers } from "./run-tools-loom.js";
 import {
   cleanupUnresolvedPrecreatedCanvasCards,
@@ -243,7 +245,11 @@ describe("Loom AI Card Speed & Harness Stress Benchmarks", () => {
     );
     const csvLines = [
       "渠道,曝光量,点击量,转化率",
-      ...Array.from({ length: 60 }, (_, i) => `渠道${i + 1},${(i + 1) * 1200},${(i + 1) * 80},${(3 + (i % 5) * 0.4).toFixed(1)}%`),
+      ...Array.from(
+        { length: 60 },
+        (_, i) =>
+          `渠道${i + 1},${(i + 1) * 1200},${(i + 1) * 80},${(3 + (i % 5) * 0.4).toFixed(1)}%`,
+      ),
     ];
 
     const frameLatenciesMs: number[] = [];
@@ -315,7 +321,11 @@ describe("Loom AI Card Speed & Harness Stress Benchmarks", () => {
         const t0 = performance.now();
         const delta = extractStreamingLoomCardDelta(
           "loom_canvas",
-          { action: "write_file", path: `outputs/presentations/deck-${round}.html`, text: accumPpt },
+          {
+            action: "write_file",
+            path: `outputs/presentations/deck-${round}.html`,
+            text: accumPpt,
+          },
           "",
         );
         frameLatenciesMs.push(performance.now() - t0);
@@ -499,7 +509,7 @@ describe("Loom AI Card Speed & Harness Stress Benchmarks", () => {
     const events: Array<{ type: string; payload: Record<string, unknown> }> = [];
     const ctx = makeFakeContext(dataDir, events);
 
-    // 1) Simulate interrupted stream -> cleanupUnresolvedPrecreatedCanvasCards marks failed + pushes delta
+    // 1) Simulate interrupted stream -> cleanupUnresolvedPrecreatedCanvasCards removes unclaimed speculative card + pushes removedNodeIds delta
     await precreateLoomCanvasCardForStream(ctx, {
       executionId: "exec-abort-1",
       name: "loom_canvas",
@@ -514,8 +524,11 @@ describe("Loom AI Card Speed & Harness Stress Benchmarks", () => {
     await cleanupUnresolvedPrecreatedCanvasCards(ctx, "网络中断");
     const { canvasStore } = getLoomServices(dataDir);
     const afterAbort = await canvasStore.getCanvasState("stress-space::stress-bot", "default");
-    const abortedNode = (afterAbort.state.workbenchBasicNodes as Array<Record<string, unknown>>)[0];
-    expect((abortedNode?.generation as { status?: string })?.status).toBe("failed");
+    expect(afterAbort.state.workbenchBasicNodes as Array<Record<string, unknown>>).toHaveLength(0);
+    const abortMeta = events.at(-1)?.payload.loomCanvas as {
+      delta?: { removedNodeIds?: string[] };
+    };
+    expect(abortMeta?.delta?.removedNodeIds).toHaveLength(1);
 
     // 2) Oversized 80KB inline doc card -> SSE omits delta (>48KB guard) so SSE stays lightweight
     events.length = 0;

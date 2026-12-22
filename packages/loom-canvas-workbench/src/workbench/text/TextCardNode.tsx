@@ -26,6 +26,7 @@ import { CanvasCardMoreMenu } from "../CanvasCardMoreMenu";
 import { CanvasEditableTitle, handleCanvasCardKeyDown } from "../CanvasCardPrimitives";
 import { useIsCanvasComposerOwner } from "../CanvasComposerChrome";
 import { CanvasFailedState } from "../CanvasFailedState";
+import { resolveWorkflowStepFailure } from "../CanvasWorkflowStepBadge";
 import { CanvasGeneratingWave } from "../CanvasGeneratingWave";
 import { CanvasNodeSourceHandle } from "../CanvasNodeSourceHandle";
 import { CanvasNodeStarter, CanvasTicketFooter } from "../CanvasNodeStarter";
@@ -166,7 +167,8 @@ export function TextArtifactNode({
   const [submitting, setSubmitting] = React.useState(false);
   const submissionRef = React.useRef(false);
   const lastInstructionRef = React.useRef("");
-  const running = submitting || item.generation?.status === "running";
+  const wfStep = resolveWorkflowStepFailure(data.workflowStepBadge);
+  const running = submitting || item.generation?.status === "running" || wfStep.running;
   const liveStream = useTextCardStream(item.id, running);
   const streamedText = running && liveStream?.text?.trim() ? liveStream.text : "";
 
@@ -486,7 +488,16 @@ export function TextArtifactNode({
 
   const isPreview = Boolean(getCanvasHostContext().preview);
   const isEmpty = isPdf ? false : !displayMarkdown.trim();
-  const textFailed = item.generation?.status === "failed";
+  const textFailed = !running && (item.generation?.status === "failed" || wfStep.failed);
+  const textError = item.generation?.error || wfStep.error;
+  const textRetry =
+    wfStep.onRetry ??
+    (canRetryText
+      ? () => {
+          void generateText(true);
+        }
+      : undefined);
+  const textRetryLabel = wfStep.onRetry ? (isZh ? "重试此步" : "Retry step") : undefined;
   const displayTitle = resolveTextDocumentTitle({
     title: item.title,
     text: displayMarkdown,
@@ -728,14 +739,9 @@ export function TextArtifactNode({
         <CanvasOutputFrame state="failed">
           <CanvasFailedState
             kind="text"
-            error={item.generation?.error}
-            onRetry={
-              canRetryText
-                ? () => {
-                    void generateText(true);
-                  }
-                : undefined
-            }
+            error={textError}
+            retryLabel={textRetryLabel}
+            onRetry={textRetry}
           />
         </CanvasOutputFrame>
       ) : uiState.viewMode === "empty" ? (
@@ -833,14 +839,9 @@ export function TextArtifactNode({
             <CanvasFailedState
               compact
               kind="text"
-              error={item.generation?.error}
-              onRetry={
-                canRetryText
-                  ? () => {
-                      void generateText(true);
-                    }
-                  : undefined
-              }
+              error={textError}
+              retryLabel={textRetryLabel}
+              onRetry={textRetry}
             />
           ) : null}
         </div>
@@ -878,14 +879,9 @@ export function TextArtifactNode({
             <CanvasFailedState
               compact
               kind="text"
-              error={item.generation?.error}
-              onRetry={
-                canRetryText
-                  ? () => {
-                      void generateText(true);
-                    }
-                  : undefined
-              }
+              error={textError}
+              retryLabel={textRetryLabel}
+              onRetry={textRetry}
             />
           ) : null}
         </div>

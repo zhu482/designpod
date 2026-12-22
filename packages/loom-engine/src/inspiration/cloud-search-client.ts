@@ -78,6 +78,7 @@ interface CloudRawCard {
   readonly skeletonRaw?: string | undefined;
   readonly rawObject?: string | undefined;
   readonly aestheticScore?: number | undefined;
+  readonly match?: { readonly vecScore?: number | undefined } | undefined;
   readonly attributionUrl?: string | null | undefined;
   readonly attributionLabel?: string | null | undefined;
 }
@@ -120,6 +121,7 @@ function mapCloudCardToListItem(raw: CloudRawCard): PromptGalleryListItem {
     palette: raw.palette,
     dnaZh: raw.dnaZh,
     dnaEn: raw.dnaEn,
+    ...(typeof raw.match?.vecScore === "number" ? { vecScore: raw.match.vecScore } : {}),
     attributionUrl: raw.attributionUrl ?? null,
     attributionLabel: raw.attributionLabel ?? null,
   };
@@ -186,6 +188,7 @@ export class CloudAestheticSearchClient {
       channel: "visual",
       mode: input.mode ?? "gallery",
       ...(input.q ? { q: input.q } : {}),
+      ...(input.negQuery ? { neg_query: input.negQuery } : {}),
       ...(input.domain ? { domain: input.domain } : {}),
       ...(input.purpose ? { purpose: input.purpose } : {}),
       ...(input.style ? { style: input.style } : {}),

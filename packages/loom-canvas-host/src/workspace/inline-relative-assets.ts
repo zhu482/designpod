@@ -185,12 +185,38 @@ export interface InlineRelativeAssetsOptions {
   dataUrlCache?: Map<string, string>;
   reverseMap?: Map<string, string>;
   fetcher?: typeof fetch;
+  /**
+   * Asset rewrite strategy:
+   * - `"auto"` (default): rewrite to direct same-origin HTTP URLs when running in an http/https
+   *   browser context without a custom `fetcher`; otherwise fall back to `data:` URL inlining.
+   * - `"url"`: always rewrite HTTP/root-relative targets directly to URLs without fetching.
+   * - `"data-url"`: always fetch and inline assets as `data:` URLs.
+   */
+  mode?: "auto" | "url" | "data-url";
+}
+
+function shouldUseDirectHttpUrls(options: InlineRelativeAssetsOptions): boolean {
+  if (options.mode === "url") return true;
+  if (options.mode === "data-url") return false;
+  if (options.fetcher) return false;
+  return (
+    typeof window !== "undefined" &&
+    (window.location.protocol === "http:" || window.location.protocol === "https:")
+  );
+}
+
+function isDirectHttpUrlTarget(url: string): boolean {
+  return url.startsWith("/") || /^https?:\/\//i.test(url);
 }
 
 /**
- * Fetches workspace-relative images and CSS URL assets referenced by `html` and replaces
- * them with self-contained `data:` URLs so sandboxed `srcdoc` iframes can render them
- * without cross-origin cookie/file failures. Records original refs for lossless saving.
+ * Rewrites workspace-relative images and CSS URL assets referenced by `html` so embedded
+ * preview iframes can render them reliably:
+ * - In HTTP browser runtimes (`"auto"` / `"url"`), resolves directly to lightweight same-origin
+ *   HTTP URLs (zero `fetch()`, zero Base64 bloat).
+ * - In non-HTTP / offline runtimes (or `"data-url"` / custom `fetcher`), fetches and inlines
+ *   assets as self-contained `data:` URLs.
+ * Records original refs for lossless saving via `restoreRelativeAssetsInHtml`.
  */
 export async function inlineRelativeAssetsInHtml(
   html: string,
@@ -239,13 +265,7 @@ export async function inlineRelativeAssetsInHtml(
     return html;
   }
 
-  const fetchImpl = options.fetcher ?? globalThis.fetch;
-  if (typeof fetchImpl !== "function") {
-    return html;
-  }
-
-  const cache = options.dataUrlCache ?? new Map<string, string>();
-  const useSharedCache = !options.fetcher;
+  const useDirectHttpUrls = shouldUseDirectHttpUrls(options);
   const resolvedByKey = new Map<string, string>();
   const uniqueTargets = new Map<string, InlinableAssetTarget>();
   for (const target of pendingTargets.values()) {
@@ -254,111 +274,131 @@ export async function inlineRelativeAssetsInHtml(
     }
   }
 
-  const fetchOneDataUrl = async (cacheKey: string, fetchUrl: string): Promise<string | null> => {
-    try {
-      const res = await fetchImpl(fetchUrl, { credentials: "include" });
-      if (!res.ok) return null;
-      const pathWithoutQuery = fetchUrl.split(/[?#]/, 1)[0] ?? cacheKey;
-      const headerMime = res.headers.get("content-type")?.split(";")[0]?.trim() || "";
-      const mime = headerMime || inferMimeFromPath(pathWithoutQuery);
-      if (typeof FileReader !== "undefined" && typeof res.blob === "function") {
-        const rawBlob = await res.blob();
-        if (rawBlob.size === 0) return null;
-        const typedBlob = rawBlob.type ? rawBlob : new Blob([rawBlob], { type: mime });
-        const dataUrl = await blobToDataUrl(typedBlob);
-        if (dataUrl.startsWith("data:")) {
-          return dataUrl;
-        }
-      }
-      const bytes = new Uint8Array(await res.arrayBuffer());
-      if (bytes.byteLength === 0) return null;
-      return `data:${mime};base64,${bytesToBase64(bytes)}`;
-    } catch {
-      return null;
+  const fetchTargets: InlinableAssetTarget[] = [];
+  for (const target of uniqueTargets.values()) {
+    if (useDirectHttpUrls && isDirectHttpUrlTarget(target.fetchUrl)) {
+      resolvedByKey.set(target.cacheKey, target.fetchUrl);
+    } else {
+      fetchTargets.push(target);
     }
-  };
+  }
 
-  await Promise.all(
-    Array.from(uniqueTargets.values()).map(async ({ cacheKey, fetchUrl }) => {
-      const scopedKey = `${options.agentId}::${options.serverId ?? ""}::${cacheKey}`;
-      const localCached = cache.get(cacheKey);
-      if (localCached) {
-        if (useSharedCache) setSharedCachedDataUrl(scopedKey, localCached);
-        resolvedByKey.set(cacheKey, localCached);
-        return;
-      }
-      if (useSharedCache) {
-        const sharedCached = getSharedCachedDataUrl(scopedKey);
-        if (sharedCached) {
-          cache.set(cacheKey, sharedCached);
-          resolvedByKey.set(cacheKey, sharedCached);
-          return;
-        }
-      }
-      let task = useSharedCache ? inFlightAssetFetches.get(scopedKey) : undefined;
-      if (!task) {
-        task = fetchOneDataUrl(cacheKey, fetchUrl);
-        if (useSharedCache) {
-          inFlightAssetFetches.set(scopedKey, task);
-          void task.finally(() => {
-            if (inFlightAssetFetches.get(scopedKey) === task) {
-              inFlightAssetFetches.delete(scopedKey);
+  if (fetchTargets.length > 0) {
+    const fetchImpl = options.fetcher ?? globalThis.fetch;
+    if (typeof fetchImpl === "function") {
+      const cache = options.dataUrlCache ?? new Map<string, string>();
+      const useSharedCache = !options.fetcher;
+
+      const fetchOneDataUrl = async (
+        cacheKey: string,
+        fetchUrl: string,
+      ): Promise<string | null> => {
+        try {
+          const res = await fetchImpl(fetchUrl, { credentials: "include" });
+          if (!res.ok) return null;
+          const pathWithoutQuery = fetchUrl.split(/[?#]/, 1)[0] ?? cacheKey;
+          const headerMime = res.headers.get("content-type")?.split(";")[0]?.trim() || "";
+          const mime = headerMime || inferMimeFromPath(pathWithoutQuery);
+          if (typeof FileReader !== "undefined" && typeof res.blob === "function") {
+            const rawBlob = await res.blob();
+            if (rawBlob.size === 0) return null;
+            const typedBlob = rawBlob.type ? rawBlob : new Blob([rawBlob], { type: mime });
+            const dataUrl = await blobToDataUrl(typedBlob);
+            if (dataUrl.startsWith("data:")) {
+              return dataUrl;
             }
-          });
+          }
+          const bytes = new Uint8Array(await res.arrayBuffer());
+          if (bytes.byteLength === 0) return null;
+          return `data:${mime};base64,${bytesToBase64(bytes)}`;
+        } catch {
+          return null;
         }
-      }
-      const dataUrl = await task;
-      if (!dataUrl) return;
-      cache.set(cacheKey, dataUrl);
-      if (useSharedCache) setSharedCachedDataUrl(scopedKey, dataUrl);
-      resolvedByKey.set(cacheKey, dataUrl);
-    }),
-  );
+      };
+
+      await Promise.all(
+        fetchTargets.map(async ({ cacheKey, fetchUrl }) => {
+          const scopedKey = `${options.agentId}::${options.serverId ?? ""}::${cacheKey}`;
+          const localCached = cache.get(cacheKey);
+          if (localCached) {
+            if (useSharedCache) setSharedCachedDataUrl(scopedKey, localCached);
+            resolvedByKey.set(cacheKey, localCached);
+            return;
+          }
+          if (useSharedCache) {
+            const sharedCached = getSharedCachedDataUrl(scopedKey);
+            if (sharedCached) {
+              cache.set(cacheKey, sharedCached);
+              resolvedByKey.set(cacheKey, sharedCached);
+              return;
+            }
+          }
+          let task = useSharedCache ? inFlightAssetFetches.get(scopedKey) : undefined;
+          if (!task) {
+            task = fetchOneDataUrl(cacheKey, fetchUrl);
+            if (useSharedCache) {
+              inFlightAssetFetches.set(scopedKey, task);
+              void task.finally(() => {
+                if (inFlightAssetFetches.get(scopedKey) === task) {
+                  inFlightAssetFetches.delete(scopedKey);
+                }
+              });
+            }
+          }
+          const dataUrl = await task;
+          if (!dataUrl) return;
+          cache.set(cacheKey, dataUrl);
+          if (useSharedCache) setSharedCachedDataUrl(scopedKey, dataUrl);
+          resolvedByKey.set(cacheKey, dataUrl);
+        }),
+      );
+    }
+  }
 
   if (resolvedByKey.size === 0) {
     return html;
   }
 
   let mutated = false;
-  const resolveRefToDataUrl = (rawRef: string): string | null => {
+  const resolveRefToReplacement = (rawRef: string): string | null => {
     const target = pendingTargets.get(rawRef);
     if (!target) return null;
-    const dataUrl = resolvedByKey.get(target.cacheKey);
-    if (!dataUrl) return null;
-    options.reverseMap?.set(dataUrl, rawRef);
-    return dataUrl;
+    const replacement = resolvedByKey.get(target.cacheKey);
+    if (!replacement || replacement === rawRef) return null;
+    options.reverseMap?.set(replacement, rawRef);
+    return replacement;
   };
 
   for (const el of Array.from(doc.querySelectorAll("img[src], source[src]"))) {
     const rawRef = el.getAttribute("src") ?? "";
-    const dataUrl = resolveRefToDataUrl(rawRef);
-    if (!dataUrl) continue;
+    const replacement = resolveRefToReplacement(rawRef);
+    if (!replacement) continue;
     if (!el.hasAttribute("data-loom-orig-src")) {
       el.setAttribute("data-loom-orig-src", rawRef);
     }
-    el.setAttribute("src", dataUrl);
+    el.setAttribute("src", replacement);
     mutated = true;
   }
 
   for (const el of Array.from(doc.querySelectorAll("video[poster]"))) {
     const rawRef = el.getAttribute("poster") ?? "";
-    const dataUrl = resolveRefToDataUrl(rawRef);
-    if (!dataUrl) continue;
+    const replacement = resolveRefToReplacement(rawRef);
+    if (!replacement) continue;
     if (!el.hasAttribute("data-loom-orig-poster")) {
       el.setAttribute("data-loom-orig-poster", rawRef);
     }
-    el.setAttribute("poster", dataUrl);
+    el.setAttribute("poster", replacement);
     mutated = true;
   }
 
   const rewriteCssText = (css: string): { next: string; changed: boolean } => {
     let changed = false;
     const next = css.replace(CSS_URL_PATTERN, (full, quote: string, inner: string) => {
-      const dataUrl = resolveRefToDataUrl(inner);
-      if (!dataUrl) return full;
+      const replacement = resolveRefToReplacement(inner);
+      if (!replacement) return full;
       changed = true;
       const q = quote || '"';
-      return `url(${q}${dataUrl}${q})`;
+      return `url(${q}${replacement}${q})`;
     });
     return { next, changed };
   };
@@ -383,8 +423,9 @@ export async function inlineRelativeAssetsInHtml(
 }
 
 /**
- * Restores any inlined `data:` assets back to their original workspace-relative paths
- * before saving edited HTML back to disk, while preserving newly uploaded user images.
+ * Restores any rewritten same-origin HTTP URLs or inlined `data:` assets back to their original
+ * workspace-relative or scheme paths before saving edited HTML back to disk, while preserving
+ * newly uploaded or replaced user images.
  */
 export function restoreRelativeAssetsInHtml(
   html: string,
@@ -401,10 +442,18 @@ export function restoreRelativeAssetsInHtml(
   const doc = new DOMParser().parseFromString(html, "text/html");
   let mutated = false;
 
+  const shouldRestoreAttr = (orig: string, current: string): boolean =>
+    Boolean(orig) &&
+    (current.startsWith("data:")
+      ? !reverseMap || reverseMap.has(current)
+      : reverseMap
+        ? reverseMap.get(current) === orig
+        : isLoomFileUrl(current));
+
   for (const el of Array.from(doc.querySelectorAll("[data-loom-orig-src]"))) {
     const orig = el.getAttribute("data-loom-orig-src") ?? "";
     const current = el.getAttribute("src") ?? "";
-    if (orig && current.startsWith("data:") && (!reverseMap || reverseMap.has(current))) {
+    if (shouldRestoreAttr(orig, current)) {
       el.setAttribute("src", orig);
     }
     el.removeAttribute("data-loom-orig-src");
@@ -414,7 +463,7 @@ export function restoreRelativeAssetsInHtml(
   for (const el of Array.from(doc.querySelectorAll("[data-loom-orig-poster]"))) {
     const orig = el.getAttribute("data-loom-orig-poster") ?? "";
     const current = el.getAttribute("poster") ?? "";
-    if (orig && current.startsWith("data:") && (!reverseMap || reverseMap.has(current))) {
+    if (shouldRestoreAttr(orig, current)) {
       el.setAttribute("poster", orig);
     }
     el.removeAttribute("data-loom-orig-poster");

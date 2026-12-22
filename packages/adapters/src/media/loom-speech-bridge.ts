@@ -42,51 +42,43 @@ const LLM_FALLBACK_PROVIDERS: ReadonlyArray<{
   readonly providerId: string;
   readonly defaultModel: string;
   readonly defaultVoiceId: string;
-  readonly fallbackVoices: readonly LoomMediaSpeechVoiceOption[];
+  readonly source: "dedicated_voice" | "llm_fallback";
 }> = [
+  {
+    providerId: "elevenlabs",
+    defaultModel: "eleven_multilingual_v2",
+    defaultVoiceId: "21m00Tcm4TlvDq8ikWAM",
+    source: "dedicated_voice",
+  },
+  {
+    providerId: "minimax",
+    defaultModel: "speech-2.8-hd",
+    defaultVoiceId: "English_Wiselady",
+    source: "llm_fallback",
+  },
   {
     providerId: "openai",
     defaultModel: "gpt-4o-mini-tts",
     defaultVoiceId: "coral",
-    fallbackVoices: [
-      { id: "coral", label: "Coral", description: "Bright" },
-      { id: "alloy", label: "Alloy", description: "Neutral" },
-      { id: "ash", label: "Ash", description: "Clear" },
-      { id: "ballad", label: "Ballad", description: "Warm" },
-      { id: "fable", label: "Fable", description: "Narrative" },
-      { id: "nova", label: "Nova", description: "Energetic" },
-      { id: "onyx", label: "Onyx", description: "Deep" },
-      { id: "sage", label: "Sage", description: "Calm" },
-      { id: "shimmer", label: "Shimmer", description: "Soft" },
-      { id: "verse", label: "Verse", description: "Expressive" },
-    ],
+    source: "llm_fallback",
   },
   {
     providerId: "openrouter",
     defaultModel: "mistralai/voxtral-mini-tts-2603",
     defaultVoiceId: "default",
-    fallbackVoices: [{ id: "default", label: "Default" }],
+    source: "llm_fallback",
   },
   {
     providerId: "xai",
     defaultModel: "grok-voice",
     defaultVoiceId: "ara",
-    fallbackVoices: [{ id: "ara", label: "Ara" }],
+    source: "llm_fallback",
   },
   {
     providerId: "google",
     defaultModel: "gemini-2.5-flash-preview-tts",
     defaultVoiceId: "Kore",
-    fallbackVoices: [
-      { id: "Kore", label: "Kore", description: "Firm" },
-      { id: "Puck", label: "Puck", description: "Upbeat" },
-      { id: "Zephyr", label: "Zephyr", description: "Bright" },
-      { id: "Aoede", label: "Aoede", description: "Breezy" },
-      { id: "Charon", label: "Charon", description: "Informative" },
-      { id: "Fenrir", label: "Fenrir", description: "Excitable" },
-      { id: "Leda", label: "Leda", description: "Youthful" },
-      { id: "Orus", label: "Orus", description: "Firm" },
-    ],
+    source: "llm_fallback",
   },
 ];
 
@@ -103,6 +95,9 @@ const CHAT_PROVIDER_ALIAS_TO_VOICE: Readonly<Record<string, string>> = {
   "google-ai": "google",
   "google-gemini": "google",
   gemini: "google",
+  minimax: "minimax",
+  "minimax-cn": "minimax",
+  elevenlabs: "elevenlabs",
 };
 
 const EXT_BY_MIME: Readonly<Record<string, string>> = {
@@ -291,6 +286,59 @@ export function createLoomSpeechBridge(deps: CreateLoomSpeechBridgeDeps): LoomMe
       return null;
     };
 
+    const resolveLiveVoices = async (
+      providerId: string,
+      apiKey: string,
+      model: string | undefined,
+      preferredDefaultVoiceId: string | undefined,
+    ): Promise<{ voices: LoomMediaSpeechVoiceOption[]; defaultVoiceId?: string }> => {
+      const fallback: LoomMediaSpeechVoiceOption[] = preferredDefaultVoiceId
+        ? [{ id: preferredDefaultVoiceId, label: preferredDefaultVoiceId }]
+        : [];
+      if (!includeVoiceListing) {
+        return {
+          voices: fallback,
+          ...(preferredDefaultVoiceId ? { defaultVoiceId: preferredDefaultVoiceId } : {}),
+        };
+      }
+      try {
+        const provider = providerFactory(providerId, {
+          allowPrivateEndpoint: deps.allowPrivateEndpoint,
+        });
+        if (provider.listVoices) {
+          const listed = await bestEffort(
+            `loom.speech.listVoices.${providerId}`,
+            provider.listVoices(
+              apiKey,
+              makeAdapterContext(effectiveUserId, deadlineSignal(3_000)),
+              model ? { model } : {},
+            ),
+          );
+          if (Array.isArray(listed) && listed.length > 0) {
+            const mapped: LoomMediaSpeechVoiceOption[] = listed.map((v) => ({
+              id: v.id,
+              label: v.label,
+              ...(v.description ? { description: v.description } : {}),
+            }));
+            const chosenDefault =
+              preferredDefaultVoiceId && mapped.some((v) => v.id === preferredDefaultVoiceId)
+                ? preferredDefaultVoiceId
+                : mapped[0]!.id;
+            return {
+              voices: mergeVoiceOptions(mapped, chosenDefault),
+              defaultVoiceId: chosenDefault,
+            };
+          }
+        }
+      } catch {
+        // Default voice remains usable when listing times out or fails.
+      }
+      return {
+        voices: fallback,
+        ...(preferredDefaultVoiceId ? { defaultVoiceId: preferredDefaultVoiceId } : {}),
+      };
+    };
+
     for (const row of voiceRows) {
       const providerId = row.provider.trim();
       if (!isVoiceProviderId(providerId) || dedicatedProviderIds.has(providerId)) continue;
@@ -320,39 +368,13 @@ export function createLoomSpeechBridge(deps: CreateLoomSpeechBridgeDeps): LoomMe
 
       const llmPreset = LLM_FALLBACK_PROVIDER_BY_ID.get(providerId);
       const model = row.speechModel?.trim() || llmPreset?.defaultModel || undefined;
-      const defaultVoiceId = row.voiceId?.trim() || llmPreset?.defaultVoiceId || undefined;
-      let voices: LoomMediaSpeechVoiceOption[] = llmPreset
-        ? [...llmPreset.fallbackVoices]
-        : defaultVoiceId
-          ? [{ id: defaultVoiceId, label: defaultVoiceId }]
-          : [];
-
-      if (includeVoiceListing) {
-        try {
-          const provider = providerFactory(providerId, {
-            allowPrivateEndpoint: deps.allowPrivateEndpoint,
-          });
-          if (provider.listVoices) {
-            const listed = await bestEffort(
-              `loom.speech.listVoices.${providerId}`,
-              provider.listVoices(
-                apiKey,
-                makeAdapterContext(effectiveUserId, deadlineSignal(3_000)),
-                model ? { model } : {},
-              ),
-            );
-            if (Array.isArray(listed) && listed.length > 0) {
-              voices = listed.map((v) => ({
-                id: v.id,
-                label: v.label,
-                ...(v.description ? { description: v.description } : {}),
-              }));
-            }
-          }
-        } catch {
-          // Static/default voices remain usable when listing times out or fails.
-        }
-      }
+      const preferredDefault = row.voiceId?.trim() || llmPreset?.defaultVoiceId || undefined;
+      const { voices, defaultVoiceId } = await resolveLiveVoices(
+        providerId,
+        apiKey,
+        model,
+        preferredDefault,
+      );
 
       dedicatedProviderIds.add(providerId);
       entries.push({
@@ -363,7 +385,7 @@ export function createLoomSpeechBridge(deps: CreateLoomSpeechBridgeDeps): LoomMe
           source: "dedicated_voice",
           ...(model ? { model } : {}),
           ...(defaultVoiceId ? { defaultVoiceId } : {}),
-          voices: mergeVoiceOptions(voices, defaultVoiceId),
+          voices,
         },
       });
     }
@@ -377,18 +399,30 @@ export function createLoomSpeechBridge(deps: CreateLoomSpeechBridgeDeps): LoomMe
         null;
       if (!apiKey) continue;
       const catalog = voiceCatalogEntry(preset.providerId);
+      const { voices, defaultVoiceId } = await resolveLiveVoices(
+        preset.providerId,
+        apiKey,
+        preset.defaultModel,
+        preset.defaultVoiceId,
+      );
       entries.push({
         apiKey,
         option: {
           id: preset.providerId,
           label: catalog?.name ?? preset.providerId,
-          source: "llm_fallback",
+          source: preset.source,
           model: preset.defaultModel,
-          defaultVoiceId: preset.defaultVoiceId,
-          voices: [...preset.fallbackVoices],
+          ...(defaultVoiceId ? { defaultVoiceId } : {}),
+          voices,
         },
       });
     }
+
+    // Keep dedicated voice providers ahead of LLM fallbacks even if borrowed from media vault.
+    entries.sort((left, right) => {
+      if (left.option.source === right.option.source) return 0;
+      return left.option.source === "dedicated_voice" ? -1 : 1;
+    });
 
     return entries;
   };

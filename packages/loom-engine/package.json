@@ -31,6 +31,7 @@
     "./bot-habits": "./src/bot-habits.ts",
     "./workspace-settings-reader": "./src/workspace-settings-reader.ts",
     "./notification-channels": "./src/notification-channels.ts",
+    "./post-gen-qa-gates": "./src/quality/post-gen-qa-gates.ts",
     "./lifecycle-cleanup": "./src/lifecycle-cleanup.ts",
     "./browser/agent-browser-service": "./src/browser/agent-browser-service.ts",
     "./browser/cdp-client": "./src/browser/cdp-client.ts",
@@ -68,6 +69,8 @@
   },
   "dependencies": {
     "@designpod/canvas-contracts": "workspace:*",
+    "@hyperframes/lint": "0.10.58",
+    "@hyperframes/producer": "0.10.58",
     "agent-browser": "0.45.0",
     "effect": "3.22.4",
     "fflate": "0.8.3"

@@ -1,5 +1,6 @@
+import { formatInlineSkillPrompt } from "@designpod/core";
 import { describe, expect, it } from "vitest";
-import { previousMessageAt } from "./run-assembly-context.js";
+import { inlineSkillsForTurn, previousMessageAt } from "./run-assembly-context.js";
 
 describe("previousMessageAt", () => {
   it("takes the newest message other than the current turn, in any order", () => {
@@ -14,4 +15,34 @@ describe("previousMessageAt", () => {
   it("is undefined for a first message", () => {
     expect(previousMessageAt([{ id: "now", createdAt: new Date() }], "now")).toBe(undefined);
   });
+});
+
+it("only carries the owner's attached skills from the current turn and retained history", () => {
+  const message = (id: string, authorUserId: string) => ({
+    id,
+    authorUserId,
+    role: "user" as const,
+    runId: null,
+    createdAt: new Date(),
+    blocks: [
+      {
+        kind: "text" as const,
+        text: formatInlineSkillPrompt({ name: id, title: id, content: "Example" }),
+      },
+    ],
+  });
+  const current = message("current", "owner");
+  const previous = message("previous", "owner");
+  const peer = message("peer", "other");
+  const attached = inlineSkillsForTurn("owner", {
+    currentTurnMessage: current,
+    historyMessages: [current, peer, previous, message("expired", "owner")],
+    history: [previous, peer].map(({ id, role, createdAt }) => ({
+      id,
+      role,
+      createdAt: createdAt.toISOString(),
+      content: "Earlier message",
+    })),
+  });
+  expect(attached.map((skill) => skill.name)).toEqual(["current", "previous"]);
 });

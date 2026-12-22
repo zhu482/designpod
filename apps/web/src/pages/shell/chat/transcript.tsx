@@ -127,6 +127,7 @@ export const Transcript = memo(function Transcript({
   onOpenAgentImport,
   showTimelineScrubber = false,
   isVisible = true,
+  compactWorkflowReceipt = false,
   rpc,
 }: {
   scrollRef: RefObject<HTMLDivElement | null>;
@@ -193,6 +194,8 @@ export const Transcript = memo(function Transcript({
   showTimelineScrubber?: boolean;
   /** True when this transcript pane is actively visible (not hidden behind canvas or overlays). */
   isVisible?: boolean;
+  /** Renders workflow_summary blocks as sleek receipts when the full workflow canvas is already open. */
+  compactWorkflowReceipt?: boolean;
   rpc: ReturnType<typeof createSpaceRpc>;
 }) {
   const { t } = useLingui();
@@ -936,7 +939,9 @@ export const Transcript = memo(function Transcript({
                                     block.kind === "ask" ||
                                     block.kind === "mcp_approval" ||
                                     block.kind === "tool_question" ||
-                                    block.kind === "workflow_approval",
+                                    block.kind === "workflow_approval" ||
+                                    block.kind === "workflow_summary" ||
+                                    block.kind === "workflow_result",
                                 )
                               ? "relative w-full min-w-0 max-w-[min(calc(100%_-_8rem),36rem)] [@media(hover:none)]:max-w-xl"
                               : `relative ${
@@ -1001,6 +1006,7 @@ export const Transcript = memo(function Transcript({
                           onReply={onReply}
                           onMarkUnread={onMarkUnread}
                           onReact={onReact}
+                          compactWorkflowReceipt={compactWorkflowReceipt}
                         />
                       </div>
                     </div>

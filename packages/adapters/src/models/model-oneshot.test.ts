@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createIdleWatchdog, OneShotModelError, runOneShotModelPrompt } from "./model-oneshot.js";
+import { REASONING_MODEL_MAX_TOKENS } from "../runtime/pi/pi-runtime-limits.js";
+import {
+  createIdleWatchdog,
+  OneShotModelError,
+  resolveEmptyLengthRetryMaxTokens,
+  resolveOneShotMaxTokens,
+  runOneShotModelPrompt,
+} from "./model-oneshot.js";
 
 describe("createIdleWatchdog", () => {
   afterEach(() => {
@@ -32,6 +39,49 @@ describe("createIdleWatchdog", () => {
     expect(watchdog.signal.aborted).toBe(true);
     watchdog.stop();
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("resolveOneShotMaxTokens", () => {
+  it("never starves reasoning models below REASONING_MODEL_MAX_TOKENS", () => {
+    expect(resolveOneShotMaxTokens({ reasoning: true }, undefined)).toBe(
+      REASONING_MODEL_MAX_TOKENS,
+    );
+    expect(resolveOneShotMaxTokens({ reasoning: true }, 4096)).toBe(REASONING_MODEL_MAX_TOKENS);
+    expect(resolveOneShotMaxTokens({ reasoning: true }, 40_000)).toBe(40_000);
+  });
+
+  it("preserves caller or default cap for non-reasoning models", () => {
+    expect(resolveOneShotMaxTokens({ reasoning: false }, undefined)).toBe(1200);
+    expect(resolveOneShotMaxTokens({ reasoning: false }, 4096)).toBe(4096);
+  });
+});
+
+describe("resolveEmptyLengthRetryMaxTokens", () => {
+  it("escalates an unconfigured live reasoning model from 4096 to REASONING_MODEL_MAX_TOKENS", () => {
+    expect(
+      resolveEmptyLengthRetryMaxTokens(
+        { maxTokens: 65_536, contextWindow: 1_048_576 },
+        undefined,
+        4096,
+      ),
+    ).toBe(REASONING_MODEL_MAX_TOKENS);
+  });
+
+  it("respects an explicit user-configured maxTokens cap", () => {
+    expect(
+      resolveEmptyLengthRetryMaxTokens({ maxTokens: 65_536, contextWindow: 1_048_576 }, 4096, 4096),
+    ).toBeUndefined();
+  });
+
+  it("bounds escalation by the model card and context reserve", () => {
+    expect(
+      resolveEmptyLengthRetryMaxTokens(
+        { maxTokens: 16_384, contextWindow: 32_768 },
+        undefined,
+        4096,
+      ),
+    ).toBe(8192);
   });
 });
 

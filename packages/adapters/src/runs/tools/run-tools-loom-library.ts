@@ -225,6 +225,8 @@ async function loomLibrary(ctx: RunContext, call: ToolCall) {
         },
         {
           listAssets: () => store.list(),
+          graphLinks: () => store.listGraphLinks(),
+          useCounts: () => store.listUseCountsForAgent(scoped.agentId),
           workflows: () => ({
             list: () => workflowStore.list(),
             get: (workflowId: string) => workflowStore.get(workflowId),

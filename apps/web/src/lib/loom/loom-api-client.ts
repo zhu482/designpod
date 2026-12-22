@@ -61,6 +61,8 @@ import type {
   LoomPersonalAssetAnalysisKind,
   LoomPersonalAssetAnalysisState,
   LoomPersonalAssetCreateInput,
+  LoomPersonalAssetGraphLink,
+  LoomPersonalAssetGraphLinkKind,
   LoomPersonalAssetListResult,
   LoomPersonalAssetPatchInput,
   LoomPersonalAssetSettings,
@@ -714,8 +716,38 @@ export const loomPersonalAssetsApi = {
       body: JSON.stringify(options?.mode ? { mode: options.mode } : {}),
     });
   },
-  lineage(): Promise<{ ok: boolean; lineage: LibraryGraphLineageData }> {
+  lineage(): Promise<{
+    ok: boolean;
+    lineage: LibraryGraphLineageData;
+    manualLinks?: readonly LoomPersonalAssetGraphLink[] | undefined;
+  }> {
     return loomJsonFetch("/api/loom/personal-assets/lineage");
+  },
+  listGraphLinks(
+    kind?: LoomPersonalAssetGraphLinkKind,
+  ): Promise<{ ok: boolean; links: readonly LoomPersonalAssetGraphLink[] }> {
+    const qs = kind ? `?kind=${encodeURIComponent(kind)}` : "";
+    return loomJsonFetch(`/api/loom/personal-assets/links${qs}`);
+  },
+  saveGraphLinks(
+    links: ReadonlyArray<{
+      id?: string | undefined;
+      sourceAssetId: string;
+      targetAssetId: string;
+      kind?: LoomPersonalAssetGraphLinkKind | undefined;
+      label?: string | undefined;
+      createdAt?: number | undefined;
+    }>,
+  ): Promise<{ ok: boolean; links: readonly LoomPersonalAssetGraphLink[] }> {
+    return loomJsonFetch("/api/loom/personal-assets/links", {
+      method: "POST",
+      body: JSON.stringify({ links }),
+    });
+  },
+  deleteGraphLink(id: string): Promise<{ ok: boolean; deleted: boolean }> {
+    return loomJsonFetch(`/api/loom/personal-assets/links/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
   },
   async saveFromWorkspace(input: {
     agentId: string;
@@ -2613,7 +2645,10 @@ export function createOdbLoomPorts(backend: LoomCanvasBackend): {
 }
 
 export const loomWorkflowsApi = {
-  ensureCopilot(input?: { sourceBotId?: string }): Promise<{ ok: boolean; bot: Bot }> {
+  ensureCopilot(input?: {
+    sourceBotId?: string;
+    preservePinned?: boolean;
+  }): Promise<{ ok: boolean; bot: Bot; fallbackApplied?: boolean }> {
     return loomJsonFetch("/api/loom/workflows/copilot", {
       method: "POST",
       body: JSON.stringify(input ?? {}),

@@ -4,6 +4,7 @@ import type {
 } from "@designpod/canvas-contracts/ipc";
 import { describe, expect, it } from "vitest";
 import {
+  inferLoomAudioModeFromPrompt,
   normalizeLoomAudioMode,
   rankMusicOrSfxModels,
   resolveSpeechRoute,
@@ -61,6 +62,57 @@ const BOTH_CAPABILITY: LoomMediaSpeechCapability = {
 };
 
 describe("audio-router", () => {
+  it("infers speech, sfx, or music from prompt when routing automatically", () => {
+    expect(
+      inferLoomAudioModeFromPrompt({
+        prompt: "帮我配音：欢迎来到 DesignPod",
+        hasMusicModels: true,
+        hasSfxModels: false,
+        hasSpeechProviders: true,
+      }),
+    ).toBe("speech");
+    expect(
+      inferLoomAudioModeFromPrompt({
+        prompt: "Voiceover: Welcome to DesignPod",
+        hasMusicModels: true,
+        hasSfxModels: true,
+        hasSpeechProviders: true,
+      }),
+    ).toBe("speech");
+    expect(
+      inferLoomAudioModeFromPrompt({
+        prompt: "生成一段转场音效",
+        hasMusicModels: true,
+        hasSfxModels: true,
+        hasSpeechProviders: true,
+      }),
+    ).toBe("sfx");
+    expect(
+      inferLoomAudioModeFromPrompt({
+        prompt: "生成一段转场音效",
+        hasMusicModels: true,
+        hasSfxModels: false,
+        hasSpeechProviders: true,
+      }),
+    ).toBe("music");
+    expect(
+      inferLoomAudioModeFromPrompt({
+        prompt: "Warm acoustic piano loop",
+        hasMusicModels: true,
+        hasSfxModels: true,
+        hasSpeechProviders: true,
+      }),
+    ).toBe("music");
+    expect(
+      inferLoomAudioModeFromPrompt({
+        prompt: "Any prompt",
+        hasMusicModels: false,
+        hasSfxModels: false,
+        hasSpeechProviders: true,
+      }),
+    ).toBe("speech");
+  });
+
   it("normalizes explicit and inferred audio modes", () => {
     expect(normalizeLoomAudioMode({ audioMode: "sfx" })).toBe("sfx");
     expect(normalizeLoomAudioMode({ audioMode: "speech" })).toBe("speech");

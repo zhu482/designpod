@@ -42,6 +42,27 @@ import type { SettingsSection } from "../shell-overlay-url";
 const EMPTY_BOTS: Bot[] = [];
 const copilotCacheBySpace = new Map<string, Bot>();
 
+function copilotPinnedStorageKey(cacheKey: string): string {
+  return `loom:workflow-copilot-pinned-model:${cacheKey}`;
+}
+
+function readCopilotModelPinned(cacheKey: string): boolean {
+  try {
+    return window.localStorage.getItem(copilotPinnedStorageKey(cacheKey)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeCopilotModelPinned(cacheKey: string, pinned: boolean): void {
+  try {
+    if (pinned) window.localStorage.setItem(copilotPinnedStorageKey(cacheKey), "1");
+    else window.localStorage.removeItem(copilotPinnedStorageKey(cacheKey));
+  } catch {
+    // Ignore storage quota/privacy failures
+  }
+}
+
 export interface WorkflowFloatingChatDockProps {
   readonly rpc: RpcClient;
   readonly queries: SpaceQueries;
@@ -63,6 +84,10 @@ export interface WorkflowFloatingChatDockProps {
   readonly setModelFocusRequest: (request: number) => void;
   readonly onOpenBot: (botId: string) => void;
   readonly onAddRoutine: (name: string, prompt: string) => void;
+  readonly onBotModelChange?: (choice: {
+    modelProvider: string | null;
+    modelId: string | null;
+  }) => void;
 }
 
 export function WorkflowFloatingChatDock({
@@ -86,6 +111,7 @@ export function WorkflowFloatingChatDock({
   setModelFocusRequest,
   onOpenBot,
   onAddRoutine,
+  onBotModelChange,
 }: WorkflowFloatingChatDockProps) {
   const { t } = useLingui();
   const cacheKey = `${userId ?? "anon"}::${spaceId ?? "default"}`;
@@ -117,36 +143,52 @@ export function WorkflowFloatingChatDock({
   const sourceBotIdRef = useRef(sourceBotId);
   sourceBotIdRef.current = sourceBotId;
 
-  // Resolve or create the hidden space-scoped Workflow Copilot bot once per space.
+  useEffect(() => {
+    if (!workflowBot) return;
+    onBotModelChange?.({
+      modelProvider: workflowBot.modelProvider ?? null,
+      modelId: workflowBot.modelId ?? null,
+    });
+  }, [onBotModelChange, workflowBot]);
+
+  // Resolve or create the hidden space-scoped Workflow Copilot bot and align its model
+  // with the active canvas bot unless the user explicitly pinned a dedicated copilot model
+  // (falling back automatically if a previously pinned model was deleted/disconnected).
   useEffect(() => {
     const cached = copilotCacheBySpace.get(cacheKey);
     if (cached) {
       setWorkflowBot(cached);
       setCopilotLoading(false);
       setCopilotError(null);
-      return;
+    } else {
+      setWorkflowBot(undefined);
+      setCopilotLoading(true);
+      setCopilotError(null);
     }
     let cancelled = false;
-    setWorkflowBot(undefined);
-    setCopilotLoading(true);
-    setCopilotError(null);
+    const preservePinned = readCopilotModelPinned(cacheKey);
     void loomWorkflowsApi
-      .ensureCopilot({ sourceBotId: sourceBotIdRef.current })
+      .ensureCopilot({ sourceBotId: sourceBotIdRef.current, preservePinned })
       .then((res) => {
         if (cancelled) return;
+        if (res.fallbackApplied) {
+          writeCopilotModelPinned(cacheKey, false);
+        }
         copilotCacheBySpace.set(cacheKey, res.bot);
         setWorkflowBot(res.bot);
         setCopilotLoading(false);
       })
       .catch((error: unknown) => {
         if (cancelled) return;
-        setCopilotError(errorText(error, t`Failed to initialize workflow copilot`));
-        setCopilotLoading(false);
+        if (!cached) {
+          setCopilotError(errorText(error, t`Failed to initialize workflow copilot`));
+          setCopilotLoading(false);
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [cacheKey, copilotRetryNonce, t]);
+  }, [cacheKey, copilotRetryNonce, sourceBotId, t]);
 
   const refreshThread = useCallback(
     async (botId: string, signal?: AbortSignal): Promise<ThreadSnapshot> => {
@@ -360,6 +402,9 @@ export function WorkflowFloatingChatDock({
 
   const handleBotSaved = useCallback(
     (updated: Bot) => {
+      // Remember explicit model pin when the user picks a concrete model in the workflow copilot;
+      // clear pin when reset to follow default (modelProvider/modelId null).
+      writeCopilotModelPinned(cacheKey, Boolean(updated.modelProvider && updated.modelId));
       copilotCacheBySpace.set(cacheKey, updated);
       setWorkflowBot(updated);
     },
@@ -549,6 +594,7 @@ export function WorkflowFloatingChatDock({
             onSpeak={() => undefined}
             onOpenComputer={() => undefined}
             onReleaseComputer={async () => undefined}
+            compactWorkflowReceipt
             rpc={rpc}
           />
         )}

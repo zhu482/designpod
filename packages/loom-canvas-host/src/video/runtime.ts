@@ -63,6 +63,10 @@ export interface LoomTimelineManifestClip {
   sourceNodeId?: string;
   sourceMemberId?: string;
   sourceHtmlPath?: string;
+  derivedFromNodeIds?: string[];
+  story?: string;
+  subtitle?: string;
+  nextFlow?: string;
   start: number;
   sourceIn: number;
   duration: number;
@@ -93,6 +97,8 @@ export interface LoomTimelineManifest {
     solo?: boolean;
   }>;
   autoAction?: "export" | "saveToCanvas";
+  /** Linked canvas script text card ID synced bidirectionally with storyline prose. */
+  scriptNodeId?: string;
   /** Unified v2 storyline embedded alongside manifest clips for lossless round-trip editing. */
   storyline?: VideoStorylineProject;
 }
@@ -138,6 +144,8 @@ export interface LoomTimelineSavedDetail {
   height: number;
   clips: LoomTimelineManifestClip[];
   trackStates?: LoomTimelineManifest["trackStates"];
+  scriptNodeId?: string;
+  scriptMarkdown?: string;
   savedAt: number;
 }
 

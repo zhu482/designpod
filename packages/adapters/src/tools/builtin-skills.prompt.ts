@@ -30,7 +30,8 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
     body: `Answer questions about DesignPod itself accurately from this verified product map. Never point users to external legacy/upstream URLs or invent unverified UI menus/buttons. When the user asks why generation failed or which models/engines/integrations are currently configured, inspect live status first with \`loom_media(action: "list_models", include_diagnostics: true)\`.
 
 1. **Workspace & Infinite Canvas (工作区与无限画布)**:
-   - Supports 8+ native card types & detail editors: **Webpages** (HTML/CSS/JS interactive sites), **16:9 Presentations** (\`.pptx\`/\`.pdf\` exportable decks), **Documents** (PRDs/reports/\`.pdf\`/\`.html\`), **Whiteboards** (reasoning node graphs), **Tables** (CSV/TSV/JSON), **Storyboards**, **Video Clip Timelines**, **Images**, **Videos**, **Music/Audio**, plus **Built-in Live Browser Cards** & **Design System Cards**.
+   - Supports 9+ native card types & detail editors: **Visual Brief Cards (\`brief\`)** (structured 7-block briefs with built-in \`curve|flow|layers|timeline|matrix\` diagrams), **Webpages** (HTML/CSS/JS interactive sites), **16:9 Presentations** (\`.pptx\`/\`.pdf\` exportable decks), **Documents** (PRDs/reports/\`.pdf\`/\`.html\`), **Whiteboards** (reasoning node graphs), **Tables** (CSV/TSV/JSON), **Video Timelines** (故事线分镜与多轨时间轴), **Images**, **Videos**, **Music/Audio**, plus **Built-in Live Browser Cards** & **Design System Cards**.
+   - **Visual Brief Routing (优先使用视觉简报卡)**: Whenever placing creative direction, video storyboards, architecture overviews, PRD summaries, decision comparisons, or review briefs onto canvas, use \`loom_canvas(action: "upsert_card", kind: "brief", brief_data: ...)\` with built-in diagram presets (\`curve|flow|layers|timeline|matrix\`) instead of dumping raw Markdown into a plain \`text\` card. Reserve \`document\`/\`note\` for long-form prose and \`table\` for raw tabular datasets.
    - **Screenshot annotation**: users can manually capture & annotate any desktop region directly from DesignPod's desktop/toolbar entry.
 2. **Model & Creation Engine Settings (模型与创作引擎设置)**:
    - **设置 → 默认模型配置**：configure default & fallback **对话模型** (Chat) as well as default **生图 / 生视频 / 生音乐** models and ordered fallback chains.
@@ -67,7 +68,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
      * Image models ready → auto-ship \`image-only\` with real library photos or 1–4 layout-authored streaming image slots (let \`loom_webpage(action: "generate")\` declare slots inside HTML with exact \`aspect\` / \`safe-zone\` / \`bg-hex\` aligned to the reference site's real visual medium rather than blind pre-planned \`images[]\`). **NEVER draw large SVGs to fill major webpage modules when image generation is available** (reserve SVGs for refined small UI icons/elements, or finely crafted data visualizations and charts).
      * No image/video models ready → auto-ship \`code-only\` using bold typography, real interactive UI stages, or structured spec ledgers (avoid crude hand-drawn SVG illustrations; never link \`unsplash.com\` / \`placehold.co\`).
      * Video ready AND high-impact brand keynote AND tier unspecified → pause ONCE via \`ask_user\` offering: (1) 真视频版 \`full-media\`, (2) 棚拍实图版 \`image-only\`, or (3) 纯代码版 \`code-only\`.
-   - **Execution Path**: Prefer \`loom_webpage(action: "generate")\` for Canvas webpage cards (pass \`design_brief\`, \`design_system_id\`, \`existing_assets\`, \`reference_images\`, \`inspiration_ids\`; it automatically injects \`html-craft-core.md\`, streams layout-matched image slots with the reference cover & real \`DESIGN.md\` medium, hydrates fonts/icons, and runs visual audit/repair; never claim done while \`pending: true\`). When generating webpage images via \`loom_media(action: "generate")\` directly to embed/replace inside an HTML page, ALWAYS pass \`for_webpage: true, place_on_canvas: false, wait: true, aspect_ratio\` so visuals inherit bound \`DESIGN.md\` lighting & real visual medium, complete before embedding, and do not clutter the canvas with intermediate cards. Never fall into defensive minimalism: ALWAYS load the Design System's webfont pairing and author purposeful \`cubic-bezier(0.22, 1, 0.36, 1)\` micro-interactions & state transitions (zero dead static pages).
+   - **Execution Path**: Prefer \`loom_webpage(action: "generate")\` for Canvas webpage cards (pass \`design_brief\`, \`design_system_id\`, \`existing_assets\`, \`reference_images\`, \`inspiration_ids\`; it automatically injects \`html-craft-core.md\`, streams layout-matched image slots with the reference cover & real \`DESIGN.md\` medium, hydrates fonts/icons, and optionally runs visual audit/repair when enabled; never claim done while \`pending: true\`). When generating webpage images via \`loom_media(action: "generate")\` directly to embed/replace inside an HTML page, ALWAYS pass \`for_webpage: true, place_on_canvas: false, wait: true, aspect_ratio\` so visuals inherit bound \`DESIGN.md\` lighting & real visual medium, complete before embedding, and do not clutter the canvas with intermediate cards. Never fall into defensive minimalism: ALWAYS load the Design System's webfont pairing and author purposeful \`cubic-bezier(0.22, 1, 0.36, 1)\` micro-interactions & state transitions (zero dead static pages).
    - **On-Demand Specialist Sub-Skills** (load via \`skill_read\` only when the task genuinely calls for them):
      * **\`DesignPod UI Craft\`** — visual language, surfaces over borders, CJK typography/orphan-wrap control, realistic data & icon-family selection;
      * **\`DesignPod Motion Craft\`** — custom exponential \`cubic-bezier\`, scroll narrative & 6 motion engineering pitfall guards;
@@ -75,7 +76,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
      * **\`DesignPod Design Review\`** — read-only visual critique & DOM QA; **\`DesignPod Web QA\`** — live browser interactive UX walk.
 
 3. Stage 3 · Mandatory Rendered QA, Blind Critique & Anti-AI-Slop Gate (Single-Owner — No Double Loops):
-   - **If you generated/revised via \`loom_webpage(action: "generate")\`**: it ALREADY executes rendered DOM audit, visual screenshot review, and 1-pass auto-polish internally. When it returns \`visualQaCompleted: true\` with \`remainingBlockingErrors: 0\` (or \`pending: true\`), **STOP and deliver the canvas link directly** — NEVER re-run \`loom_webpage(action: "audit")\` and NEVER invoke \`loom_webpage(action: "generate")\` a second time on the same card in the same turn.
+   - **If you generated/revised via \`loom_webpage(action: "generate")\`**: when it returns \`ok: true\` (or \`pending: true\`), **STOP and deliver the canvas link directly** — NEVER re-run \`loom_webpage(action: "audit")\` and NEVER invoke \`loom_webpage(action: "generate")\` a second time on the same card in the same turn unless the user explicitly asks for an audit/review (if built-in QA is enabled and returns \`SURGICAL_FIX_ONLY\` with remaining blocking errors, follow that single patch hint).
    - **If you authored HTML directly via \`loom_canvas(action: "write_file")\`**: run \`loom_webpage(action: "audit", file_path, capture_screenshots: true, check_tablet: true, check_mobile: true)\` and inspect desktop (\`1440×900\`) & mobile (\`390×844\`) PNGs strictly against \`DesignPod Design Review\` (4 hard veto redlines + preserve \`keep\` strengths).
 
 4. Stage 4 · Single-Pass Surgical Repair & Ship:
@@ -269,84 +270,43 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
     description: "Design, convert from canvas, run & steer workflows（工作流编排/画布转工作流）",
     body: `Help the user turn a creative or operational need into a real, clean, runnable DesignPod workflow using native \`loom_workflow\` (Tier-1 tool — no \`find_tool\` needed) for querying capabilities/presets/flows, authoring/patching/converting from canvas, and starting/controlling runs. NEVER use terminal or shell commands to inspect or edit workflows.
 
-1. Match existing flows, presets, or convert from canvas before designing from scratch:
-   - Call \`loom_workflow(action: "capabilities")\` when the user asks what workflows can do or before configuring models/channels/assets; call \`action: "match_intent"\` for recurring chat intents, \`action: "list_presets"\` for official presets, or \`action: "list"\` / \`action: "get"\` (\`workflow_id\`) to inspect existing flows.
+1. Ground in real workspace capabilities, 5 composition patterns & 7 universal SOPs before drafting:
+   - Call \`loom_workflow(action: "capabilities")\` to inspect the canonical 10-node catalog plus real workspace **textModels**, **mediaModels**, **installedSkills**, **availableAgents**, **designSystems**, **notificationChannels**, and **reusableSubworkflows**.
+   - For any brand-new creative or operational flow, call \`loom_workflow(action: "list_blueprints", intent)\` — it returns **5 orthogonal composition patterns + a deterministic decision matrix** (Staged Chaining, Parallel Fan-Out, Conditional Routing/Noise-Gate, Evaluator-Optimizer QA Loop, HITL & Subworkflow Modularization) alongside **7 universal master SOPs**. When a master SOP matches, call \`get_blueprint(blueprint_id)\` and adapt it strictly per its \`adaptationGuide\` & \`nodeContracts\`; for novel cross-domain needs, compose freely from the 5 patterns using the decision matrix. Also check \`match_intent\` / \`list_presets\` / \`list\` / \`get\` for existing user flows.
    - **Canvas → Workflow (\`from_canvas_project\`)**: When the user asks to turn cards/connections on the active (or a named) canvas into a reusable workflow, call \`loom_workflow(action: "save", from_canvas_project: "active" | projectId, node_ids?, name?)\` directly.
-   - If critical intent is genuinely missing for a brand-new flow (trigger mode, target deliverable formats, or whether a human approval gate is needed), ask 2–3 crisp questions first.
-   - Pre-flight checks before saving:
-     * If the workflow includes \`image\` or \`video\` artifacts, call \`loom_media(action: "list_models")\` first and pick an **already-configured** model ID.
-     * If the user mentions saved brand guides, templates, or reference images, call \`loom_library(action: "search")\` and bind real \`assetIds\`.
-   - Map every workflow cleanly into up to 5 stages (keep it lean — typically 3–8 nodes, never add filler nodes):
-     **Input** (\`trigger\` + optional \`asset\`) → **AI Reasoning** (\`llm\`) → **Human Gate / Routing** (\`approval\` / \`condition\`) → **Multi-modal Deliverables** (\`artifact\`) → **Closure** (\`notify\`).
+   - If critical intent is genuinely missing for a brand-new flow (trigger mode, target deliverable formats, or whether a human approval gate is needed), ask ONE brief round (at most 3 crisp choices) via \`ask_user\`. Once clear, save directly to the canvas without stalling.
+   - Keep each canvas crisp (typically 4–9 processing nodes; modularize independent reusable stages into a \`subworkflow\` if >9 processing nodes):
+     **Input** (\`trigger\` + optional \`asset\`) → **AI Reasoning** (\`llm\`) → **Human Gate / Routing / QA Loop** (\`approval\` / \`condition\`) → **Multi-modal Deliverables** (\`artifact\`) → **Closure** (\`notify\`).
 
-2. Complete Node & Config Reference (use exact field names):
-   - **\`trigger\` (触发器 · 入口)**:
-     * \`config.triggerType\`: \`"manual"\` | \`"schedule"\` | \`"chat"\` | \`"webhook"\`
-     * \`config.defaultInput\`: string — realistic default prompt/topic so the user can test-run in one click.
-     * \`config.includeCanvasContext\`: boolean — set \`true\` when the flow should read cards already on the active canvas project.
-     * For \`schedule\`: \`config.scheduleFreq\` (\`"每天"\` | \`"每周"\` | \`"每月"\` | \`"每小时"\`), \`config.scheduleTime\` (e.g. \`"09:00"\`), \`config.scheduleSubfreq\` (e.g. \`"周一"\` or \`"1 日"\`).
-     * For \`chat\`: \`config.scenario\` (natural-language trigger scenario matched in chat).
-     * For \`webhook\`: optional \`config.webhookSecret\`.
-   - **\`asset\` (素材 · 资料库引用与固定规范)**:
-     * \`config.assetIds\`: \`string[]\` — real Personal Library asset IDs only (resolved automatically as \`@图1\`, \`@文件1\` aliases).
-     * \`config.text\`: string — fixed brand tone, audience, style rules, or structured constraints.
-   - **\`llm\` (AI 执行 · 推理与文案加工)**:
-     * \`config.executionMode\`: \`"model"\` (fast single-pass LLM, default) | \`"agent"\` (assistant with tools/skills).
-     * \`config.prompt\`: string — concrete instructions with clear output format; reference upstream via \`{{input}}\`, specific node output via \`{{<nodeId>.output}}\`, or \`@<节点标题>\`.
-     * Optional: \`config.system\` (system role), \`config.model\` (\`provider::modelId\`), \`config.agentId\`, \`config.skills\` (\`string[]\`), \`config.assetIds\` (\`string[]\`).
-   - **\`approval\` (用户确认 · 人工拍板节点)**:
-     * \`config.mode\`: \`"ai"\` (dynamically extracts concise choice questions from upstream output, recommended) | \`"custom"\` (fixed \`questions\`).
-     * \`config.questionPrompt\`: string — guidance for what the user should decide (e.g. visual direction, headline pick).
-     * Optional: \`config.maxQuestions\` (1–5, default 2), \`config.allowedTypes\` (\`["single"]\`, \`["single","multiple","text"]\`), \`config.allowOther\` (boolean), \`config.surface\` (\`"both"\` | \`"canvas"\` | \`"chat"\`).
-     * For \`custom\`: \`config.questions\`: \`[{ id, title, type: "single"|"multiple"|"text", options: string[] }]\`.
-   - **\`condition\` (条件分流 · 分支路由与质量打回循环)**:
-     * \`config.rule\`: string — explicit, unambiguous evaluation criterion.
-     * \`config.routes\`: \`[{ id, label, condition? }]\` (at least 2 routes; default \`yes\` / \`no\`).
-     * \`config.maxLoops\`: number (1–5, default 2) — bounds loop-back rewrite edges safely.
-     * Optional: \`config.model\`, \`config.reasoning\` (\`"low"\` | \`"medium"\` | \`"high"\`).
-     * **Edge rule**: every edge leaving a \`condition\` node MUST set \`branch\` matching a route \`id\` (e.g. \`"yes"\` / \`"no"\`) and a short \`label\`.
-   - **\`artifact\` (画布产物 · 六大模态统一产出，始终优先使用 \`artifact\` 而非旧 \`media\`)**:
-     * \`config.kind\`: \`"document"\` | \`"webpage"\` | \`"slides"\` | \`"whiteboard"\` | \`"image"\` | \`"video"\`
-     * \`config.title\`: string — clean deliverable title shown on the canvas card.
-     * \`config.prompt\`: string — generation instructions referencing \`{{input}}\`.
-     * \`config.deliverToCanvas\`: boolean (default \`true\`; automatically creates native canvas card when run from Workflows page, and updates in-place with zero duplicates when run inside a Canvas flow frame).
-     * Textual modalities (\`document\` / \`webpage\` / \`slides\` / \`whiteboard\`): optional \`config.detailLevel\` (\`"compact"\` | \`"standard"\` | \`"detailed"\`).
-     * \`image\`: \`config.model\` (must be configured!), \`config.aspect\` (\`"1:1"\`|\`"16:9"\`|\`"9:16"\`|\`"4:3"\`|\`"3:4"\`|\`"2:3"\`|\`"3:2"\`|\`"4:5"\`|\`"5:4"\`|\`"21:9"\`), \`config.resolution\` (\`"1K"\`|\`"2K"\`|\`"4K"\`), \`config.background\` (\`"opaque"\`|\`"transparent"\`).
-     * \`video\`: \`config.model\` (must be configured!), \`config.aspect\` (\`"16:9"\`|\`"9:16"\`|\`"1:1"\`), \`config.length\` (\`5\`|\`6\`|\`8\`|\`10\`).
-   - **\`notify\` (通知与同步 · 闭环交付)**:
-     * \`config.target\`: \`"notify"\` (in-app completion log) | \`"file"\` (save workspace file & sync library) | \`"channel"\` (post to chat) | \`"messaging"\` (external IM channels) | \`"webhook"\` (HTTP POST).
-     * \`config.title\` / \`config.message\`: concise summary text.
-     * For \`file\`: \`config.filePath\` (e.g. \`"outputs/campaign-summary.md"\`).
-     * For \`channel\`: optional \`config.targetBotId\`.
-     * For \`messaging\`: first call \`loom_notification(action: "list_channels")\` to inspect real configured \`channelIds\` (never invent channel IDs); for \`webhook\`: real \`config.webhookUrl\` only.
-   - **\`browser\` (自动浏览节点)**: \`config.url\` (supports \`{{input}}\` / \`{{prev}}\`), \`config.action\` (\`"open"\` | \`"snapshot"\` | \`"extract"\` | \`"screenshot"\`), optional \`config.instruction\`.
-   - **\`tool\` (通用工具节点)**: \`config.toolName\` (DesignPod tool name excluding \`loom_workflow\`), \`config.args\` (object with template interpolation).
-   - **\`canvas_op\` (画布编排节点)**: \`config.operation\` (\`"upsert_card"\` | \`"touch_card"\` etc.), \`config.args\`.
-   - **\`subworkflow\` (子工作流复用节点)**: \`config.workflowId\`, optional \`config.triggerInput\` (guards cycles & depth <= 3).
-   - **\`note\` (批注便签)**: non-executing annotation card (\`config.text\`); never wire edges into or out of a \`note\`.
+2. Canonical 10-Node Reference (matches \`capabilities.nodeCatalog\` & pre-save linter):
+   - **\`trigger\` (触发器 · 入口)**: \`triggerType\` (\`"manual"\`|\`"schedule"\`|\`"webhook"\`), \`defaultInput\`, \`includeCanvasContext\`; for \`schedule\`: \`scheduleFreq\` (\`"daily"\`|\`"weekly"\`|\`"monthly"\`|\`"hourly"\`|\`"once"\`|\`"cron"\`), \`scheduleTime\` (\`"09:00"\`), \`scheduleSubfreq\`; for \`webhook\`: \`webhookSecret\`. All saved workflows are natively callable from chat via \`@\` mention or natural-language intent without a separate chat trigger mode.
+   - **\`asset\` (素材 · 资料库引用与固定规范)**: \`assetIds\` (real Personal Library IDs only), \`text\` (inline brand/style constraints).
+   - **\`llm\` (AI 执行 · 推理与文案加工)**: \`executionMode\` (\`"model"\`|\`"agent"\`), \`prompt\` (with explicit output format contract + \`{{input}}\` / \`{{<nodeId>.output}}\`), optional \`system\`, \`model\` (\`provider::modelId\` from \`textModels\`), \`reasoning\` (\`"low"\`|\`"medium"\`|\`"high"\`), \`agentId\`, \`skills\`, \`assetIds\`.
+   - **\`approval\` (用户确认 · 人工拍板节点)**: \`mode\` (\`"ai"\`|\`"custom"\`), \`questionPrompt\`, \`maxQuestions\` (1–5), \`allowedTypes\` (\`["single","multiple","text"]\`), \`allowOther\`, or \`questions\` (for \`custom\`).
+   - **\`condition\` (条件分流 · 分支路由与质量打回循环)**: \`rule\`, \`routes\` (at least 2 \`{ id, label, condition? }\` — every route \`id\` MUST have a matching outgoing edge \`branch\`), \`maxLoops\` (1–5), optional \`model\`, \`reasoning\`.
+   - **\`artifact\` (画布产物 · 六大模态统一产出)**: \`kind\` (\`"document"\`|\`"webpage"\`|\`"slides"\`|\`"whiteboard"\`|\`"image"\`|\`"video"\`), \`title\`, \`prompt\`, \`deliverToCanvas\` (default \`true\`), \`referenceStrategy\` (\`"auto"\`|\`"library_first"\`|\`"library_only"\`|\`"inspiration_only"\`|\`"off"\`), \`designSystemId\`, \`countMode\` (\`"single"\`|\`"fixed"\`|\`"auto"\`), \`count\` (1–12), \`maxCount\` (1–12), \`detailLevel\` (\`"compact"\`|\`"standard"\`|\`"detailed"\`), \`slideCount\` (\`"auto"\` or 2–24), \`model\` (configured image/video model ID or omit for default), \`aspect\`, \`resolution\` (\`"1K"\`|\`"2K"\`|\`"4K"\`), \`background\` (\`"opaque"\`|\`"transparent"\`), \`length\` (5|6|8|10s for video). Upstream generated images automatically embed into downstream \`webpage\`/\`slides\`/\`document\` cards.
+   - **\`notify\` (通知与同步 · 闭环交付)**: \`target\` (\`"notify"\`|\`"file"\`|\`"channel"\`|\`"messaging"\`|\`"webhook"\`), \`title\`, \`message\`, \`filePath\`, \`targetBotId\`, \`channelIds\` (real IDs from \`capabilities.notificationChannels\` / \`loom_notification\`), \`webhookUrl\`.
+   - **\`browser\` (自动浏览节点)**: \`action\` (\`"extract"\`|\`"snapshot"\`|\`"screenshot"\`|\`"open"\`), \`url\` (http(s) or \`{{...}}\`), \`instruction\` (AI extraction guidance when \`action="extract"\`).
+   - **\`subworkflow\` (子工作流复用节点)**: \`workflowId\` (real ID from \`capabilities.reusableSubworkflows\`), \`inputTemplate\` (default \`"{{input}}"\`).
+   - **\`note\` (批注便签)**: non-executing annotation (\`text\`); never wire edges into or out of a \`note\`.
 
-3. Design Guardrails & Anti-Patterns:
+3. Design Guardrails, Static Linter & Self-Healing:
+   - **Pre-save validation loop**: \`save\` and \`patch\` run the static workflow compiler automatically (or call \`action: "validate"\` beforehand). If \`validationErrors\` are returned, fix every reported \`nodeId\`/\`field\` immediately and re-save before replying to the user.
    - **Unattended vs. Interactive**: NEVER put an \`approval\` node inside a \`schedule\` or \`webhook\` workflow unless the user explicitly wants runs to pause for manual review.
-   - **Always wire fallback branches**: every \`condition\` node should wire at least 2 outgoing branches (e.g., \`yes\` to production artifacts, \`no\` to either a bounded loop-back to the upstream \`llm\` node OR a \`notify\` fallback).
-   - **Deterministic routing**: when an \`llm\` feeds a \`condition\`, instruct the \`llm\` to produce structured sections or an explicit pass/fail verdict so routing never misfires.
-   - **Never fabricate IDs or secrets**: never invent fake \`assetIds\`, \`channelIds\`, or webhook URLs.
-   - **Let \`loom_workflow\` auto-layout**: keep \`auto_layout: true\` (default) so cards render left-to-right with zero overlap in both the Workflows editor and Canvas.
+   - **Explicit upstream→downstream contracts**: every \`{{<nodeId>.output}}\` MUST reference a real upstream ancestor node; when an \`llm\` feeds a \`condition\` or \`countMode: "auto"\` artifact, instruct it to output clear numbered sections or an explicit pass/revise verdict.
+   - **Never fabricate IDs or secrets**: never invent fake \`assetIds\`, \`designSystemId\`, \`channelIds\`, \`model\`, \`workflowId\`, or webhook URLs.
+   - **No redundant archive nodes**: \`artifact\` nodes already save to workspace and canvas automatically. Do NOT append \`notify(file)\` after \`artifact\`.
+   - **Failure diagnostics & surgical repair**: when a step fails, call \`loom_workflow(action: "get_status", run_id, include_diagnostics: true)\` to inspect its rendered prompt and upstream input summary, \`patch\` the specific node, and resume with \`rerun_step\`.
 
-4. Proven Archetype Blueprints (adapt, don't copy blindly):
-   - **品牌视觉 / 落地页提案流**: \`trigger(manual, includeCanvasContext: true)\` + \`asset(品牌规范)\` → \`llm(双方向企划)\` → \`approval(ai, 2题)\` → \`condition(yes/no)\` → parallel \`artifact(document)\` + \`artifact(webpage)\` + \`artifact(image)\` → \`notify(file)\` (and \`no\` → \`notify\`).
-   - **高质量脚本 / 文案打磨流（带自检重写）**: \`trigger(manual)\` → \`llm(初稿撰写)\` → \`condition(完整度校验, maxLoops: 2)\` → \`retry\` loops back to \`llm\`, \`pass\` → \`artifact(document)\` + \`artifact(image)\` → \`notify(file)\`.
-   - **定时巡检 / 资讯日报流**: \`trigger(schedule)\` → \`llm(executionMode: "agent", 汇总与提炼)\` → \`artifact(document)\` → \`notify(channel or file)\`.
-   - **对话快捷接管流**: \`trigger(chat, scenario)\` → \`llm\` → \`artifact(slides or webpage)\`.
-
-5. Save, Canvas-Embed & Control Runs Cleanly:
-   - Persist directly via \`loom_workflow\`: use \`action: "save"\` omitting \`workflow_id\` to create a new flow, pass \`workflow_id\` with \`action: "patch"\` (\`patch_nodes\` / \`add_nodes\` / \`remove_node_ids\` / \`add_edges\` / \`remove_edge_ids\`) for surgical refinements without disturbing untouched nodes, \`action: "duplicate"\` / \`"delete"\` for lifecycle ops, or \`from_canvas_project\` / \`node_ids\` to convert a canvas subgraph.
-   - **Workflow → Canvas embedding & execution**: call \`loom_workflow(action: "start", workflow_id, trigger_input?, project_id?)\`. Passing \`project_id\` (or running inside a Canvas flow frame) delivers \`artifact\` nodes directly onto the canvas without duplicate cards.
+4. Save, Canvas-Embed & Control Runs Cleanly:
+   - Persist directly via \`loom_workflow\`: \`save\` (omit \`workflow_id\` to create), \`patch\` (\`patch_nodes\` / \`add_nodes\` / \`remove_node_ids\` / \`add_edges\` / \`remove_edge_ids\`) for surgical refinements, \`duplicate\` / \`delete\`, or \`from_canvas_project\` / \`node_ids\`.
+   - **Workflow → Canvas embedding & execution**: call \`loom_workflow(action: "start", workflow_id, trigger_input?, project_id?)\`.
    - **Runtime inspection & step control (\`loom_workflow\`)**:
-     * \`action: "get_status"\` (\`run_id\`) — read live step states and any pending \`approvalQuestions\`.
-     * \`action: "approve_step"\` (\`run_id\`, \`node_id?\`, \`answers?\` / \`multi_answers?\` / \`skipped?\` / \`regenerate?\` / \`custom_note?\`) — submit the user's approval decision or bounce back to regenerate.
+     * \`action: "get_status"\` (\`run_id\`, \`include_diagnostics?\`) — read live step states, pending \`approvalQuestions\`, and failure diagnostics.
+     * \`action: "approve_step"\` (\`run_id\`, \`node_id?\`, \`answers?\` / \`multi_answers?\` / \`skipped?\` / \`regenerate?\` / \`custom_note?\`).
      * \`action: "rerun_step"\` (\`run_id\`, \`node_id\`, \`cascade?\`) — re-execute from a specific node onward.
      * \`action: "cancel"\` (\`run_id\`) — abort an active run cleanly.
-   - After saving, report the workflow **name**, a plain-language **step-by-step summary**, any required setup notes, and remind the user they can open **工作流编排**, click **画布左侧「置入工作流」** to spread/run it right inside any canvas project, or run and steer it right here in chat.`,
+   - **Plain-language reply rule (CRITICAL)**: NEVER mention internal tool names, parameter names, or technical IDs in your reply to the user (never write \`loom_workflow\`, \`workflow_id\`, \`blueprint_id\`, \`wf-*\`, \`n-trigger\`, \`n-llm\`, \`n-approval\`, \`n-condition\`, \`n-notify\`, or \`yes/no\`). When saving, patching, or finishing a run, a native interactive workflow card (\`summaryCardPosted\` / \`approvalCardPosted\` / \`resultCardPosted\`) is already shown automatically in chat — reply in 1–2 concise plain sentences stating what is ready or what the user can click next, without repeating a bullet list of nodes.`,
   },
   {
     name: "DesignPod Whiteboard",
@@ -384,6 +344,71 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
    - **Short SFX / Sting**: pass short \`length\` (\`5–15s\`) with tactile acoustic texture and clean decay tail.
 3. Canvas & video integration:
    - Call \`loom_media(action: "generate", kind: "music", prompt, length?)\`, which places a native playable \`audio\` card onto canvas by default (or pass \`place_on_canvas: false\` for workspace-only audio), ready to drop straight into a \`loom_clip\` timeline.`,
+  },
+  {
+    name: "DesignPod Video Production",
+    description:
+      "End-to-end video flow: visual anchors, shot transitions, AI/code video & timeline（视觉锚点/分镜首尾帧/成片/时间轴）",
+    body: `Orchestrate consistent, director-grade video production on DesignPod Canvas using native primitive cards wired left-to-right into ONE unified Video Timeline card (\`kind: "clip"\`) — works identically for AI video models, LLM code-rendered video, and hybrid films.
+
+1. Canonical 4-Stage Video Pipeline (Visual Direction First → Real Storyboard Wall → Render → Timeline):
+   - **Stage 1 · Video Plan Brief (\`template: "video-plan"\`) + 真分镜风格样张**:
+     * Quietly read canvas facts first (existing assets, bound \`DESIGN.md\`, audio/BGM). Then in the **same turn**, place real storyboard-style reference card(s) beside the brief card AND place **ONE** Video Plan Brief card (\`loom_canvas(action: "upsert_card", kind: "brief", title: "视频策划确认", brief_data: { template: "video-plan", blocks: [...] })\`). Adapt shot count, reference count, and reference medium strictly to the user's real request — **never hardcode fixed counts**:
+       - **Inside the \`video-plan\` card, include ONLY these 4 actionable sections** (NO emotion curve, NO color swatches, NO typography essays, NO metrics/compare filler, NO fake wireframe placeholders):
+         1. \`header\`: concise project/hook \`headline\` + \`subtitle\` giving the **1–2 sentence plain-language story outline** (who → what happens → payoff). **OMIT \`chips\`** (avoid duplicating specs shown in \`fields\`).
+         2. \`fields\`: keep \`value\` **strictly equal to one of \`choices\`** (no parenthetical suffix):
+            * \`{ id: "ratio", label: "尺寸比例", value: "<exact choice>", choices: ["9:16 竖屏", "16:9 横屏", "1:1 方形"] }\`
+            * \`{ id: "duration", label: "预计时长", value: "<exact choice>", choices: ["15s", "20s", "30s", "60s"] }\`
+            * \`{ id: "music", label: "音乐风格", value: "<genre + tempo/mood + VO/SFX cue>", editable: true }\`
+            * \`{ id: "style", label: "分镜风格", value: "<1-sentence shooting/visual medium & camera style>", editable: true }\`
+            * Optional \`{ id: "anchor", label: "主角特征", value: "<1 concise invariant phrase locking product/character look>", editable: true }\`
+         3. \`beats\` (**Professional AV Storyboard format**, sized naturally to the story — never force a fixed shot count): populate independent AV fields per shot:
+            * \`code\` (\`"01"\`), \`time\` (\`"0:00–0:03"\`), \`duration\` (\`"3s"\`)
+            * \`camera\`: shot size + camera/motion move (e.g. \`"微距推镜"\`, \`"高速横甩"\`, \`"俯拍缓拉"\`)
+            * \`tag\`: **production lane ONLY** (\`"实景"\` | \`"动效"\` | \`"三维"\` — NEVER \`"卖点 1"\`, \`"钩子"\`, or \`"落版"\`)
+            * \`visual\`: concrete **Start → Action/Change → End** frame description so a reader sees the shot in 1 second (NEVER internal notes like \`"首尾循环基准帧"\` or abstract labels like \`"卖点展示"\`)
+            * \`caption\`: exact on-screen text/super (OMIT when no text appears — NEVER write \`"无字开场"\`)
+            * \`audio\`: specific VO line, SFX, or music beat cue (e.g. \`"清脆按键咔哒声，116 BPM 鼓点起拍"\`)
+            * \`transition\`: short 2–4 char cut (\`"硬切"\`, \`"匹配拉伸"\`, \`"急停定格"\`)
+         4. \`actions\` (single-row pinned footer, **ALWAYS omit \`secondary\`**):
+            * When offering 2 visual styles to pick between: include concise \`options\` matching the sibling storyboard reference cards (with \`selectedOption\` defaulting to the recommended route) + \`primary: { label: "确认方案，生成分镜" }\`.
+            * When style is already locked/specified: omit \`options\` and include only \`primary: { label: "确认方案，生成分镜" }\`.
+       - **Real Storyboard Style Reference Card(s) beside the brief card** (NOT single static product posters!):
+         * *Real-world / product / character / animation*: generate **1 true \`2×2\` 4-panel storyboard style contact sheet** per style option via \`loom_media(action: "generate", kind: "image")\` — 4 distinct shots of the SAME subject (wide/context, action/feature close-up, human-use mid-shot, clean end frame) in one grid image so the user sees actual storyboard framing, lens, lighting, and subject consistency at 1-image cost!
+         * *Software / UI / SaaS / data-motion*: build **1–2 live HTML multi-frame storyboard style preview cards** (e.g. 2×2 keyframe grid inside the HTML preview showing Hook → Action → Payoff → Outro UI frames) so the user sees real storyboard frames, not a landing page.
+         * *Audio*: optionally generate a playable \`audio\` BGM preview card beside it when the user asks to audition music or when music is central.
+         * **Grouping & Layout guardrail**: NEVER group top-shelf \`design-system\` cards together with reference image/page cards (causes giant empty group boxes). Only group sibling reference cards cleanly together as \`分镜风格参考\`, and describe their canvas position accurately (e.g. "在策划卡旁边", never falsely claim "左侧").
+     * Unless the user explicitly asks to skip approval and go straight to final video, pause here for quick confirmation **on the canvas brief card itself**. **NEVER call \`ask_user\` in the same turn as a Stage 1 \`brief\` card** — reply in 1–2 plain sentences pointing to the canvas card and its storyboard reference card(s).
+   - **Stage 2 · Faithful Handoff → Storyboard Overview (\`brief\`) + Real Shot Wall Inside ONE Ordered Table Group**:
+     * Honor the **exact confirmed beats** (including any inline edits made by the user on the Stage 1 brief card) and pass the selected real reference card into downstream \`reference_images\` (for live-action/product lanes) or match its visual style in code lanes — never discard user edits or invent a disconnected shot list.
+     * Place **ONE** Storyboard Overview \`brief\` card (\`template: "storyboard"\`, \`beats\` block listing every shot's \`code\`, \`duration\`, lane \`tag\` \`[网页动效 | 图像生图 | 三维高光]\`, spoken/subtitle \`line\`, and transition \`flow\`; keep 3D hero shots selective and vary shot durations naturally).
+     * In parallel, generate real visual cards per lane inside **ONE** generic Ordered Table Group via \`loom_canvas(action: "group", group_layout: "table", name: "分镜序列", rows: [[...], ...])\` wired into the Timeline via **ONE single clean edge**:
+     * Pick the right shot structure & reference chain per row:
+       - *Single-frame micro-motion (\`i2v\`)*: row \`[StoryText, KeyframeStill]\` — generate the still passing the left Visual Anchor path(s) in \`reference_images\` (\`poster_mode: "bypass"\`, \`reference_strategy: "off"\`) so product/character identity stays 100% locked.
+       - *Morph / big camera move / seamless transition (\`firstlast\`)*: row \`[StoryText, StartFrameStill, EndFrameStill]\` — generate Start Frame with Visual Anchor(s), then generate End Frame passing **both Visual Anchor(s) AND Start Frame** in \`reference_images\` so lighting and subject evolve smoothly. The Timeline previews the row as 1 shot (Start Frame) until upgraded.
+       - *Cross-shot continuity relay*: when Shot N+1 continues directly from Shot N, pass Shot N's end frame (or keyframe) in \`reference_images\` when generating Shot N+1's start frame.
+       - *UI / kinetic typography / data charts (\`render_code_video\`)*: row \`[StoryText, LiveHtmlPageCard]\` — lock shared \`DESIGN.md\` tokens and real product PNG cutouts so typography is pixel-sharp; across hybrid cuts with AI video shots, align background/start-end state or pass a rendered end frame as the next AI shot's first frame.
+   - **Stage 3 · Progressive Still → Video Upgrade (先审静帧一致性，再按模式出片)**:
+     * Only upgrade shots to video after stills pass visual consistency review (unless the user explicitly asks to go straight to video):
+       - Single-frame shot -> \`loom_media(action: "generate", kind: "video", video_mode: "i2v", reference_images: [stillPath])\` and wire \`Still -> Video\`.
+       - Start+End shot -> \`loom_media(action: "generate", kind: "video", video_mode: "firstlast", reference_images: [startPath, endPath])\` and wire **both** \`StartStill -> Video\` and \`EndStill -> Video\` inside that row so the Timeline merges both frames into 1 video clip in place with zero duplicates.
+       - Code-motion shot -> \`loom_clip(action: "render_code_video", html | html_path, duration, fps: 30, variables?, motion_blur?, export_format?)\`. Prefer native HyperFrames compositions (\`data-composition-id\`, GSAP \`window.__timelines\`, Three.js/canvas \`hf-seek\` with \`ev.detail.waitUntil\`, and \`data-var-text\` variables) for multi-scene/multi-track/3D work; single-file \`window.__dpRenderAt(timeSec)\` or CSS \`@keyframes\` also route through the same HyperFrames engine automatically.
+   - **Stage 4 · Same-Turn Assembly into ONE Unified Timeline & Export (当轮收口总装与导出)**:
+     * Create or update **ONE** Timeline card with \`loom_clip(action: "create" | "add_clip" | "update_clip")\`, passing \`script_node_id\`, \`bpm\`, and per-clip \`source_node_id\`, \`story\`, \`subtitle\`, and \`next_flow\`.
+     * **Assemble in the same turn even for async media**: as soon as \`loom_media(action: "generate")\` returns \`cardId\` (even when \`pending: true\`), immediately organize those \`cardId\`s into the Ordered Table Group (\`loom_canvas(action: "group", group_layout: "table", rows: [...])\`) and wire \`Anchors -> Table Group -> Timeline\` + \`Audio -> Timeline\` via \`loom_canvas(action: "connect")\` in the same turn so cards load in place instead of scattering loosely.
+     * Export the finished film with \`loom_clip(action: "export_video")\` when ready.
+
+2. Shot Prompt Craft (4 Universal Rules — Think Before Every Frame):
+   - **Identity Invariants (主体身份锁死)**: Whether the subject is a person, animal, product, place, or UI, explicitly bind each reference image to its subject and lock 2–3 non-negotiable traits (silhouette/proportion, material/outfit texture, signature details). On close-ups, rear angles, or detached/partial shots, preserve recognizable identity cues (keep signature markers or let the rest of the subject stay softly in frame) — never crop away what makes it recognizably the same subject.
+   - **One Moment per Frame (一帧一事，变化拆首尾)**: Each still freezes one clear instant. Whenever a beat involves a visible state change (lifting, detaching, turning, transforming, large camera move), never cram both states into one still — split into a Start Frame + End Frame pair in the same row for \`firstlast\` video synthesis.
+   - **Scale & Physical Plausibility (物理尺度与自然交互)**: Whenever hands, people, animals, props, or furniture interact, specify realistic relative scale, physical contact/support points, gravity, and natural human posture so subjects never distort in size or float awkwardly.
+   - **Motion-First Framing (构图服从下一秒运动)**: Frame every still for its planned camera move, subject trajectory, and transition — leave lead room in the direction of motion, clear foreground/midground/background depth, and consistent light direction & color temperature with adjacent shots.
+
+3. Editing Inside Timeline Detail Mode & Guardrails:
+   - When the user asks to edit a specific shot's story, subtitle, transition, duration, or media from Timeline Detail Mode, read the active \`.timeline.json\` first if needed and make surgical updates via \`loom_clip(action: "update_clip", ...)\` — always preserve untouched segments, music BPM, and \`script_node_id\`.
+   - **Stay strictly on-subject for the active project**: keep every shot grounded in the product or story the user actually asked for — never borrow unrelated legacy files or fictional side-brands from older workspace projects as primary still photos.
+   - Never bypass visual-anchor & still storyboard review to bulk-generate expensive AI videos for every shot unless the user explicitly asks to go straight to video.
+   - Never invent legacy separate storyboard/character/scene cards; reuse native \`text\`, \`image\`, \`page\`, \`video\`, \`audio\`, and \`clip\` cards cleanly.`,
   },
   {
     name: "DesignPod Figma",

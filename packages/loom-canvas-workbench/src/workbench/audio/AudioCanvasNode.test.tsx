@@ -12,7 +12,6 @@ import { useInlineAttachmentEditor } from "../useInlineCanvasTokens";
 import { AudioComposerPanel } from "./AudioComposerPanel";
 import { AudioOutputPreview } from "./AudioOutputPreview";
 import {
-  audioRouteBadgeLabel,
   buildAudioPromptFromNode,
   computeWaveformBars,
   formatClockTime,
@@ -91,16 +90,18 @@ function createTestUiHost(): CanvasUiHost {
 }
 
 function ComposerHarness({
-  mode,
+  mode = "music",
+  selectedModel = "auto",
   openToolbarMenu = "",
   modeReady = true,
   onModeChange = vi.fn(),
   onModelChange = vi.fn(),
 }: {
-  mode: "music" | "sfx" | "speech";
-  openToolbarMenu?: "" | "model" | "params" | "voice";
+  mode?: "music" | "speech";
+  selectedModel?: string;
+  openToolbarMenu?: "" | "model" | "voice";
   modeReady?: boolean;
-  onModeChange?: (next: "music" | "sfx" | "speech") => void;
+  onModeChange?: (next: "music" | "speech") => void;
   onModelChange?: (next: string) => void;
 }) {
   const item: CanvasBasicNode = {
@@ -126,28 +127,23 @@ function ComposerHarness({
         uiHost={uiHost}
         mode={mode}
         onModeChange={onModeChange}
-        selectedModel="auto"
+        selectedModel={selectedModel}
         onModelChange={onModelChange}
-        visibleMusicModels={[
-          {
-            id: "minimax-music-2.0",
-            label: "MiniMax Music 2.0",
-            provider: "minimax",
-            caps: ["t2m", "instrumental"],
-          },
-          {
-            id: "elevenlabs/sound-effects-v2",
-            label: "Sound Effects v2 (ElevenLabs)",
-            provider: "elevenlabs",
-            caps: ["t2m", "sfx"],
-          },
-        ]}
+        visibleMusicModels={
+          modeReady
+            ? [
+                {
+                  id: "lyria-3-clip-preview",
+                  label: "Lyria 3 Clip (Google Gemini)",
+                  provider: "nanobanana",
+                  caps: ["t2m", "vocal", "instrumental"],
+                },
+              ]
+            : []
+        }
         speech={modeReady ? SAMPLE_SPEECH : undefined}
         selectedVoiceId="rachel"
         onVoiceChange={vi.fn()}
-        lengthSec={30}
-        lengthOptions={[15, 30, 60]}
-        onLengthChange={vi.fn()}
         modeReady={modeReady}
         busy={false}
         submitting={false}
@@ -196,38 +192,45 @@ describe("unified canvas audio generation card", () => {
     expect(audioOption?.icon).toBe("music");
   });
 
-  it("renders unified RichInlineSurface, mode tabs, and progressive duration vs voice controls", () => {
+  it("renders minimal Music/Voice tabs with zero SFX tab or duration controls", () => {
     act(() => {
-      root.render(<ComposerHarness mode="music" openToolbarMenu="params" />);
+      root.render(<ComposerHarness mode="music" selectedModel="auto" openToolbarMenu="model" />);
     });
     expect(container.querySelector(".loom-card-composer")).not.toBeNull();
-    expect(container.querySelector(".loom-card-composer-mode-tabs")).not.toBeNull();
-    expect(container.querySelector('[data-testid="audio-length-trigger"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="audio-mode-music"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="audio-mode-speech"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="audio-mode-sfx"]')).toBeNull();
+    expect(container.querySelector('[data-testid="audio-length-trigger"]')).toBeNull();
     expect(container.querySelector('[data-testid="audio-voice-trigger"]')).toBeNull();
     expect(container.querySelector("select")).toBeNull();
     expect(container.querySelector("textarea")).toBeNull();
-    expect(container.textContent).toContain("30秒");
 
+    const musicMenu = container.querySelector('[role="menu"]')!;
+    expect(musicMenu.textContent).toContain("自动选路");
+    expect(musicMenu.textContent).toContain("Lyria 3 Clip");
+    expect(musicMenu.textContent).not.toContain("ElevenLabs");
+
+    // Speech mode scopes models to speech providers and reveals voice picker even on Auto.
     act(() => {
-      root.render(<ComposerHarness mode="speech" openToolbarMenu="model" />);
+      root.render(<ComposerHarness mode="speech" selectedModel="auto" openToolbarMenu="model" />);
     });
-    expect(container.querySelector('[data-testid="audio-length-trigger"]')).toBeNull();
     expect(container.querySelector('[data-testid="audio-voice-trigger"]')).not.toBeNull();
-    const menu = container.querySelector('[role="menu"]')!;
-    expect(menu.textContent).toContain("自动选路");
-    expect(menu.textContent).toContain("ElevenLabs");
-    expect(menu.textContent).toContain("OpenAI");
-    expect(menu.textContent).toContain("大模型兜底");
+    expect(container.textContent).toContain("Rachel");
+    const speechMenu = container.querySelector('[role="menu"]')!;
+    expect(speechMenu.textContent).toContain("自动选路");
+    expect(speechMenu.textContent).toContain("ElevenLabs");
+    expect(speechMenu.textContent).toContain("OpenAI");
+    expect(speechMenu.textContent).not.toContain("Lyria 3 Clip");
   });
 
-  it("renders unified empty card surface and custom studio waveform player with version controls", () => {
+  it("renders unified empty card surface and custom studio waveform player without mode pill", () => {
     const baseNode: CanvasBasicNode = {
       id: "audio-1",
       kind: "audio",
       title: "Track",
       x: 0,
       y: 0,
-      text: "午后咖啡馆轻音乐",
+      text: "第二版当前输入框文案",
     };
 
     act(() => {
@@ -238,7 +241,6 @@ describe("unified canvas audio generation card", () => {
           busy={false}
           submitting={false}
           isZh={true}
-          mode="music"
           statusText=""
           results={[]}
           activeResultIndex={-1}
@@ -266,45 +268,41 @@ describe("unified canvas audio generation card", () => {
           busy={false}
           submitting={false}
           isZh={true}
-          mode="speech"
           statusText=""
           results={[
             {
               id: "t1",
               path: "outputs/audio/v1.mp3",
               createdAt: 1,
-              mode: "speech",
-              model: "eleven_multilingual_v2",
-              provider: "elevenlabs",
-              routeReason: "dedicated_voice",
-              routeSource: "voice",
+              mode: "music",
+              model: "lyria-3-clip-preview",
+              provider: "nanobanana",
+              prompt: "第一版配乐提示词",
             },
             {
               id: "t2",
-              path: "outputs/audio/v2.mp3",
+              path: "outputs/audio/v2.wav",
               createdAt: 2,
               mode: "speech",
-              model: "gpt-4o-mini-tts",
-              provider: "openai",
-              routeReason: "llm_fallback",
-              routeSource: "llm",
+              model: "gemini-2.5-flash-preview-tts",
+              provider: "google",
+              prompt: "第二版配音文案",
             },
           ]}
-          activeResultIndex={1}
+          activeResultIndex={0}
           activeResult={{
-            id: "t2",
-            path: "outputs/audio/v2.mp3",
-            createdAt: 2,
-            mode: "speech",
-            model: "gpt-4o-mini-tts",
-            provider: "openai",
-            routeReason: "llm_fallback",
-            routeSource: "llm",
+            id: "t1",
+            path: "outputs/audio/v1.mp3",
+            createdAt: 1,
+            mode: "music",
+            model: "lyria-3-clip-preview",
+            provider: "nanobanana",
+            prompt: "第一版配乐提示词",
           }}
           audioFailed={false}
           errorText=""
           canRun={true}
-          mediaSrc="https://example.com/v2.mp3"
+          mediaSrc="https://example.com/v1.mp3"
           onStepVersion={onStepVersion}
           onDownload={vi.fn()}
           onDuplicate={vi.fn()}
@@ -315,12 +313,14 @@ describe("unified canvas audio generation card", () => {
     });
     expect(container.querySelector('[data-testid="audio-play-btn"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="audio-waveform-scrubber"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="audio-route-badge"]')?.textContent).toBe(
-      "大模型兜底",
-    );
+    expect(container.querySelector('[data-testid="audio-route-badge"]')).toBeNull();
+    expect(container.querySelector('[data-testid="audio-format-pill"]')?.textContent).toBe("MP3");
+    expect(container.querySelector("h3")?.textContent).toBe("Track");
     expect(container.querySelector('[data-testid="audio-version-indicator"]')?.textContent).toBe(
-      "2/2",
+      "1/2",
     );
+    expect(container.textContent).toContain("第一版配乐提示词");
+    expect(container.textContent).not.toContain("第二版当前输入框文案");
     act(() => {
       container.querySelector<HTMLButtonElement>('[aria-label="上一版本"]')?.click();
     });
@@ -349,9 +349,6 @@ describe("unified canvas audio generation card", () => {
       ],
     } as CanvasBasicNode;
     expect(mergeAudioResults(node)).toHaveLength(2);
-    expect(audioRouteBadgeLabel("dedicated_voice", "voice", true)).toBe("专用语音");
-    expect(audioRouteBadgeLabel("llm_fallback", "llm", true)).toBe("大模型兜底");
-    expect(audioRouteBadgeLabel("user_specified", "music", true)).toBe("指定模型");
     expect(formatClockTime(125)).toBe("2:05");
     expect(computeWaveformBars("track-a", 28)).toEqual(computeWaveformBars("track-a", 28));
     expect(

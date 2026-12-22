@@ -40,9 +40,66 @@ export type VisualAestheticCategory =
   | "scene_space"
   | "portrait_fashion"
   | "character_ip"
-  | "art_illustration"
-  | "logo_vi"
-  | "element_texture";
+  | "illustration_art"
+  | "brand_vi_logo"
+  | "elements_bg";
+
+export type VisualDensity = "minimal" | "moderate" | "rich";
+export type VisualMedium = "摄影" | "3D渲染" | "平面排版" | "插画绘画" | "综合媒介" | "超现实数字";
+export type VisualHue = "neutral" | "red" | "orange" | "yellow" | "green" | "blue" | "purple";
+export type VisualSkeleton =
+  | "symmetrical"
+  | "centered"
+  | "asymmetrical"
+  | "grid"
+  | "framed"
+  | "fullbleed"
+  | "collage";
+
+const CANONICAL_VISUAL_CATEGORIES: ReadonlySet<VisualAestheticCategory> = new Set([
+  "cultural_poster",
+  "commercial_poster",
+  "media_cover",
+  "typography_art",
+  "product_still",
+  "packaging",
+  "scene_space",
+  "portrait_fashion",
+  "character_ip",
+  "illustration_art",
+  "brand_vi_logo",
+  "elements_bg",
+]);
+
+const LEGACY_CATEGORY_ALIASES: Readonly<Record<string, VisualAestheticCategory>> = {
+  art_illustration: "illustration_art",
+  logo_vi: "brand_vi_logo",
+  element_texture: "elements_bg",
+  商业海报: "commercial_poster",
+  文化海报: "cultural_poster",
+  媒体封面: "media_cover",
+  字效字体: "typography_art",
+  产品静物: "product_still",
+  包装设计: "packaging",
+  场景·空间: "scene_space",
+  场景空间: "scene_space",
+  人像·时尚: "portrait_fashion",
+  人像时尚: "portrait_fashion",
+  角色·IP: "character_ip",
+  艺术插画: "illustration_art",
+  Logo·VI: "brand_vi_logo",
+  元素纹理: "elements_bg",
+};
+
+/** Normalizes any canonical or legacy category slug/label into the cloud DB's exact category slug. */
+export function normalizeVisualCategory(raw?: string | null): VisualAestheticCategory | undefined {
+  const clean = raw?.trim();
+  if (!clean || clean === "any" || clean === "all") return undefined;
+  if (CANONICAL_VISUAL_CATEGORIES.has(clean as VisualAestheticCategory)) {
+    return clean as VisualAestheticCategory;
+  }
+  return LEGACY_CATEGORY_ALIASES[clean];
+}
 
 export type PosterRefArchetype =
   | "object-hero"
@@ -65,6 +122,8 @@ export interface PosterReference {
   readonly domain?: string | undefined;
   readonly tone?: string | undefined;
   readonly style?: string | undefined;
+  readonly density?: string | undefined;
+  readonly vecScore?: number | undefined;
   readonly summary?: string | undefined;
   readonly paletteSummary?: string | undefined;
   /** Populated ONLY after the single winner is selected (via Step-2 `/v1/items/{id}/payload`). */
@@ -85,8 +144,20 @@ export interface SearchPosterReferencesInput {
   readonly domain?: VisualAestheticDomain | undefined;
   /** Optional fine-grained category slug (e.g. `character_ip`, `product_still`) tried before relaxing to domain. */
   readonly category?: VisualAestheticCategory | undefined;
+  /** Optional target visual density ("minimal" | "moderate" | "rich"). */
+  readonly density?: VisualDensity | undefined;
+  /** Optional explicit visual medium ("摄影" | "3D渲染" | ...). */
+  readonly medium?: VisualMedium | undefined;
   /** Optional tone lock ("light" | "dark") from Beat-1 Creative Spark. */
   readonly tone?: "light" | "dark" | undefined;
+  /** Optional dominant color hue ("red" | "orange" | ...). */
+  readonly hue?: VisualHue | undefined;
+  /** Optional composition skeleton. */
+  readonly skeleton?: VisualSkeleton | undefined;
+  /** Optional text presence preference ("yes" | "no"). */
+  readonly hasText?: "all" | "yes" | "no" | undefined;
+  /** Optional anti-aesthetic exclusion query subtracted in vector space. */
+  readonly negQuery?: string | undefined;
   /** Concrete subject nouns to exclude from reference candidates (anti-copy). */
   readonly excludeWords?: readonly string[] | undefined;
   readonly archetype?: PosterRefArchetype | undefined;
@@ -243,7 +314,8 @@ function resolveDefaultCategory(
   input: SearchPosterReferencesInput,
   domain: VisualAestheticDomain,
 ): VisualAestheticCategory | undefined {
-  if (input.category) return input.category;
+  const normalized = normalizeVisualCategory(input.category);
+  if (normalized) return normalized;
   const text = (input.userPrompt ?? "").trim();
   if (domain === "portrait_char") {
     if (
@@ -265,10 +337,23 @@ function resolveDefaultCategory(
   if (domain === "editorial_poster") {
     if (/(?:字效|艺术字|创意字体|字体海报)/i.test(text)) return "typography_art";
     if (/(?:封面|杂志|专辑|书封)/i.test(text)) return "media_cover";
+    if (
+      /(?:大促|促销|双11|双十一|618|年货节|狂欢|满减|立减|特惠|秒杀|折扣|上新|新品发布|商业海报|运营海报|活动海报|电商海报|营销海报|首图|主图)/i.test(
+        text,
+      )
+    ) {
+      return "commercial_poster";
+    }
+    if (/(?:展览|艺术展|双年展|音乐节|演出|电影节|话剧|美术馆|招贴)/i.test(text)) {
+      return "cultural_poster";
+    }
   }
   if (domain === "illus_graphic") {
-    if (/(?:logo|品牌\s*vi|标志)/i.test(text)) return "logo_vi";
-    if (/(?:背景纹理|纹理图|抽象背景|肌理底图)/i.test(text)) return "element_texture";
+    if (/(?:logo|品牌\s*vi|标志)/i.test(text)) return "brand_vi_logo";
+    if (/(?:3d\s*图标|立体图标|背景纹理|纹理图|抽象背景|肌理底图)/i.test(text)) {
+      return "elements_bg";
+    }
+    if (/(?:插画|绘本|版画|水墨|原画)/i.test(text)) return "illustration_art";
   }
   return undefined;
 }
@@ -299,13 +384,21 @@ export async function searchPosterReferences(
   if (!input.personalAssetStore && !service) return [];
 
   const aspect = aspectBucketForRatio(input.aspectRatio);
+  const isScarceAspect = aspect === "横图" || aspect === "方图";
   const userPrompt = input.userPrompt ?? "";
-  const queryText = (input.aestheticQuery?.trim() || userPrompt.trim() || "极简当代视觉设计").slice(
-    0,
-    280,
-  );
+  const queryText = (
+    input.aestheticQuery?.trim() ||
+    userPrompt.trim() ||
+    "当代商业与视觉设计"
+  ).slice(0, 280);
   const domain = resolveDefaultDomain(input);
   const category = resolveDefaultCategory(input, domain);
+  const density = input.density;
+  const medium = input.medium;
+  const hue = input.hue;
+  const skeleton = input.skeleton;
+  const hasText = input.hasText;
+  const negQuery = input.negQuery?.trim() || undefined;
   const excludeWords =
     input.excludeWords && input.excludeWords.length > 0
       ? [...new Set(input.excludeWords.map((w) => w.trim()).filter(Boolean))].slice(0, 6)
@@ -369,13 +462,15 @@ export async function searchPosterReferences(
       readonly domain?: string;
       readonly tone?: string;
       readonly style?: string;
+      readonly density?: string;
+      readonly vecScore?: number;
       readonly summary?: string;
       readonly paletteSummary?: string;
     }
 
     const pool = new Map<string, CandidateMeta>();
-    const addItems = (
-      items: readonly {
+    const toMeta = (
+      item: {
         id: string;
         source: string;
         url: string;
@@ -384,64 +479,150 @@ export async function searchPosterReferences(
         domain?: string | undefined;
         tone?: string | undefined;
         style?: string | undefined;
+        density?: string | undefined;
+        vecScore?: number | undefined;
         prompt?: string | null | undefined;
         dnaZh?: string | undefined;
         palette?:
           | ReadonlyArray<{ readonly hex: string; readonly pct?: number | undefined }>
           | undefined;
-      }[],
+      },
+      idx: number,
       searchId?: string,
+    ): CandidateMeta | null => {
+      const url = item.thumbnailUrl || item.url;
+      if (!url) return null;
+      return {
+        id: item.id,
+        title: item.title || "视觉参考",
+        source: item.source || "odb-curated",
+        url,
+        ...(item.url && item.url !== url ? { fallbackUrl: item.url } : {}),
+        ...(searchId ? { searchId } : {}),
+        rankPos: idx + 1,
+        ...(item.domain ? { domain: item.domain } : {}),
+        ...(item.tone ? { tone: item.tone } : {}),
+        ...(item.style ? { style: item.style } : {}),
+        ...(item.density ? { density: item.density } : {}),
+        ...(typeof item.vecScore === "number" ? { vecScore: item.vecScore } : {}),
+        ...(item.dnaZh || item.prompt
+          ? { summary: (item.dnaZh || item.prompt || "").slice(0, 90) }
+          : {}),
+        ...(formatPaletteSummary(item.palette)
+          ? { paletteSummary: formatPaletteSummary(item.palette) }
+          : {}),
+      };
+    };
+    const addItems = (
+      items: readonly Parameters<typeof toMeta>[0][],
+      searchId?: string,
+      prepend = false,
     ) => {
-      items.forEach((item, idx) => {
-        const url = item.thumbnailUrl || item.url;
-        if (!url || pool.has(item.id)) return;
-        pool.set(item.id, {
-          id: item.id,
-          title: item.title || "视觉参考",
-          source: item.source || "odb-curated",
-          url,
-          ...(item.url && item.url !== url ? { fallbackUrl: item.url } : {}),
-          ...(searchId ? { searchId } : {}),
-          rankPos: idx + 1,
-          ...(item.domain ? { domain: item.domain } : {}),
-          ...(item.tone ? { tone: item.tone } : {}),
-          ...(item.style ? { style: item.style } : {}),
-          ...(item.dnaZh || item.prompt
-            ? { summary: (item.dnaZh || item.prompt || "").slice(0, 90) }
-            : {}),
-          ...(formatPaletteSummary(item.palette)
-            ? { paletteSummary: formatPaletteSummary(item.palette) }
-            : {}),
+      if (prepend) {
+        const fresh: CandidateMeta[] = [];
+        items.forEach((item, idx) => {
+          const meta = toMeta(item, idx, searchId);
+          if (meta && !pool.has(meta.id)) fresh.push(meta);
         });
+        if (fresh.length > 0) {
+          const prev = [...pool.entries()];
+          pool.clear();
+          for (const m of fresh) pool.set(m.id, m);
+          for (const [k, v] of prev) if (!pool.has(k)) pool.set(k, v);
+        }
+        return;
+      }
+      items.forEach((item, idx) => {
+        if (pool.has(item.id)) return;
+        const meta = toMeta(item, idx, searchId);
+        if (meta) pool.set(meta.id, meta);
       });
     };
 
-    // Pass 1: Strict domain (+ fine-grained category when known) + aspect (+ optional tone) + anti-copy
+    // Pass 1: Full visual coordinates (domain + category + density + medium + tone + hue + skeleton + aspect + negQuery + anti-copy)
+    let pass1Items: readonly Parameters<typeof toMeta>[0][] = [];
     try {
       const primary = await service.searchGallery({
         mode: "ai_reference",
         q: queryText,
+        ...(negQuery ? { negQuery } : {}),
         domain,
         ...(category ? { purpose: category } : {}),
+        ...(density ? { density } : {}),
+        ...(medium ? { style: medium } : {}),
         aspect,
         ...(input.tone ? { tone: input.tone } : {}),
+        ...(hue ? { hue } : {}),
+        ...(skeleton ? { skeleton } : {}),
+        ...(hasText ? { hasText } : {}),
         ...(excludeWords.length > 0 ? { excludeWords } : {}),
         limit: Math.max(publicNeeded * 2, 12),
       });
+      pass1Items = primary.items;
       addItems(primary.items, primary.searchId);
     } catch {
       // Fall through to relaxed search below.
     }
 
-    // Pass 2 (when category was set and pool still short): keep category + domain, relax tone/aspect
-    // so niche categories like `character_ip` are not drowned out by larger sibling categories.
+    // 10ms Pre-Vision Data Gate: if top candidates clearly mismatch requested density (e.g. rich wanted
+    // but >=5/6 came back minimal) or top-1 relevance is weak (<0.34), run ONE fast cloud retry with
+    // strengthened opposing negQuery and relaxed secondary tags BEFORE downloading thumbnails or calling vision LLM.
+    const topCheck = pass1Items.slice(0, 6);
+    const minimalFlood =
+      density === "rich" &&
+      topCheck.length >= 4 &&
+      topCheck.filter((it) => it.density === "minimal").length >= Math.min(5, topCheck.length - 1);
+    const richFlood =
+      density === "minimal" &&
+      topCheck.length >= 4 &&
+      topCheck.filter((it) => it.density === "rich").length >= Math.min(5, topCheck.length - 1);
+    const top1Score = topCheck[0]?.vecScore;
+    const weakRelevance = typeof top1Score === "number" && top1Score < 0.34;
+    if (pass1Items.length > 0 && (minimalFlood || richFlood || weakRelevance)) {
+      const retryNeg = minimalFlood
+        ? [negQuery, "大面积留白 冷淡黑白 细线网格"].filter(Boolean).join(" ")
+        : richFlood
+          ? [negQuery, "高饱和杂乱 喧闹满版"].filter(Boolean).join(" ")
+          : negQuery;
+      try {
+        const retried = await service.searchGallery({
+          mode: "ai_reference",
+          q: queryText,
+          ...(retryNeg ? { negQuery: retryNeg } : {}),
+          domain,
+          ...(category ? { purpose: category } : {}),
+          ...(density ? { density } : {}),
+          ...(medium ? { style: medium } : {}),
+          ...(isScarceAspect ? { aspect } : {}),
+          ...(hasText ? { hasText } : {}),
+          ...(excludeWords.length > 0 ? { excludeWords } : {}),
+          limit: Math.max(publicNeeded * 2, 12),
+        });
+        const retryBetter =
+          retried.items.length > 0 &&
+          ((minimalFlood && retried.items.some((it) => it.density !== "minimal")) ||
+            (richFlood && retried.items.some((it) => it.density !== "rich")) ||
+            (weakRelevance &&
+              typeof retried.items[0]?.vecScore === "number" &&
+              retried.items[0].vecScore > (top1Score ?? 0) + 0.03));
+        addItems(retried.items, retried.searchId, retryBetter);
+      } catch {
+        // Non-blocking: keep Pass 1 items cleanly.
+      }
+    }
+
+    // Pass 2 (when category was set and pool still short): keep category + domain + density + negQuery (+ scarce aspect),
+    // relax tone/hue/skeleton/medium so niche categories like `character_ip` are not drowned out.
     if (category && pool.size < publicNeeded) {
       try {
         const sameCategory = await service.searchGallery({
           mode: "ai_reference",
           q: queryText,
+          ...(negQuery ? { negQuery } : {}),
           domain,
           purpose: category,
+          ...(density ? { density } : {}),
+          ...(isScarceAspect ? { aspect } : {}),
           ...(excludeWords.length > 0 ? { excludeWords } : {}),
           limit: Math.max(publicNeeded * 2, 12),
         });
@@ -451,13 +632,15 @@ export async function searchPosterReferences(
       }
     }
 
-    // Pass 3 (only if still fewer than publicNeeded): relax category/tone/aspect while keeping domain & anti-copy
+    // Pass 3 (only if still fewer than publicNeeded): relax category/tone/hue/skeleton while keeping domain, density, negQuery & anti-copy
     if (pool.size < publicNeeded) {
       try {
         const relaxed = await service.searchGallery({
           mode: "ai_reference",
           q: queryText,
+          ...(negQuery ? { negQuery } : {}),
           domain,
+          ...(density ? { density } : {}),
           ...(excludeWords.length > 0 ? { excludeWords } : {}),
           limit: Math.max(publicNeeded * 2, 12),
         });
@@ -489,6 +672,8 @@ export async function searchPosterReferences(
         ...(c.domain ? { domain: c.domain } : {}),
         ...(c.tone ? { tone: c.tone } : {}),
         ...(c.style ? { style: c.style } : {}),
+        ...(c.density ? { density: c.density } : {}),
+        ...(typeof c.vecScore === "number" ? { vecScore: c.vecScore } : {}),
         ...(c.summary ? { summary: c.summary } : {}),
         ...(c.paletteSummary ? { paletteSummary: c.paletteSummary } : {}),
       };

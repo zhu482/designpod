@@ -210,6 +210,39 @@ describe("connected model choices", () => {
     ]);
   });
 
+  it("keeps newly discovered catalog models visible when older models are hidden via disabledModelIds", () => {
+    const catalog = [
+      {
+        provider: "anthropic",
+        providerName: "Anthropic",
+        id: "claude-sonnet-5",
+        label: "Sonnet 5",
+      },
+      { provider: "anthropic", providerName: "Anthropic", id: "claude-haiku-4", label: "Haiku 4" },
+      {
+        provider: "anthropic",
+        providerName: "Anthropic",
+        id: "claude-sonnet-6-live",
+        label: "Sonnet 6",
+      },
+    ];
+    const choices = connectedModelChoices(
+      [
+        {
+          provider: "anthropic",
+          label: "Anthropic",
+          modelId: "claude-sonnet-5",
+          disabledModelIds: ["claude-haiku-4", "claude-sonnet-5"],
+        },
+      ],
+      catalog,
+    );
+    expect(choices.map((choice) => choice.modelId)).toEqual([
+      "claude-sonnet-5",
+      "claude-sonnet-6-live",
+    ]);
+  });
+
   it("follows an OpenAI-compatible model's own image setting over the catalog", () => {
     const choices = connectedModelChoices(
       [

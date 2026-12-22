@@ -25,6 +25,7 @@ import {
   Image as ImageIcon,
   ImageOff as ImageOffIcon,
   LayoutGrid as LayoutGridIcon,
+  LayoutPanelTop as LayoutPanelTopIcon,
   Music2 as Music2Icon,
   Play as PlayIcon,
   Presentation as PresentationIcon,
@@ -397,6 +398,8 @@ function kindMeta(
       return { label, Icon: FilePenLineIcon };
     case "text":
       return { label, Icon: FileTextIcon };
+    case "brief":
+      return { label, Icon: LayoutPanelTopIcon };
     case "table":
       return { label, Icon: Table2Icon };
     case "chart":
@@ -943,6 +946,14 @@ export function LoomCanvasCardInlinePreview({
     staleTime: 10_000,
     refetchInterval: (query) => {
       if (!effectiveAgentId) return false;
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return false;
+      if (
+        effectiveProjectId &&
+        canvasCtx.activeProjectId &&
+        effectiveProjectId !== canvasCtx.activeProjectId
+      ) {
+        return false;
+      }
       const preview = resolveCanvasCardPreview(
         query.state.data?.state,
         cardRef.cardId,
@@ -963,9 +974,9 @@ export function LoomCanvasCardInlinePreview({
         !detail?.projectId || !effectiveProjectId || detail.projectId === effectiveProjectId;
       const matchesNode =
         !Array.isArray(detail?.nodeIds) || detail.nodeIds.includes(cardRef.cardId);
-      if (matchesProject || matchesNode) {
+      if (matchesProject && matchesNode) {
         void queryClient.invalidateQueries({
-          queryKey: ["loom-canvas-state", effectiveAgentId],
+          queryKey: ["loom-canvas-state", effectiveAgentId, effectiveProjectId ?? "active"],
         });
         void queryClient.invalidateQueries({
           queryKey: ["loom-sketch-inline-thumb", effectiveAgentId],

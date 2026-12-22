@@ -11,13 +11,14 @@ export type AskResolvedAssetForAnswer = {
   workspacePath?: string | undefined;
 };
 
-export function isVisualAskAction(action: AskAction): boolean {
+export function hasAskActionMedia(action: AskAction): boolean {
   return Boolean(
-    action.imageUrl ||
-      action.canvasCardId ||
-      (action.colors && action.colors.length > 0) ||
-      action.description,
+    action.imageUrl || action.canvasCardId || (action.colors && action.colors.length > 0),
   );
+}
+
+export function isVisualAskAction(action: AskAction): boolean {
+  return Boolean(hasAskActionMedia(action) || action.description);
 }
 
 export type AskEditableOutlineRow = {

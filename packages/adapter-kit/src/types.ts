@@ -1004,6 +1004,9 @@ export type AgentRuntimeEvent =
       executionId: string;
     }
   | {
+      type: "tool_preview_reset";
+    }
+  | {
       type: "ask";
       executionId?: string;
       text: string;

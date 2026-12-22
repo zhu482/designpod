@@ -344,6 +344,13 @@ function blockHistoryText(block: MessageBlock): string {
   if (block.kind === "workflow_approval") {
     return `[Workflow "${block.workflowName}" paused for user approval at "${block.nodeTitle}" (run_id: ${block.runId}, node_id: ${block.nodeId})]`;
   }
+  if (block.kind === "workflow_summary") {
+    return `[Workflow "${block.workflowName}" (${block.mode}, ${block.stepCount} steps, workflow_id: ${block.workflowId})]`;
+  }
+  if (block.kind === "workflow_result") {
+    const outcome = block.status === "succeeded" ? "completed" : "failed";
+    return `[Workflow "${block.workflowName}" ${outcome} (${block.completedSteps}/${block.totalSteps} steps, run_id: ${block.runId})${block.summary ? `: ${block.summary.slice(0, 200)}` : ""}]`;
+  }
   if ("text" in block && typeof block.text === "string") return block.text;
   return "";
 }

@@ -92,7 +92,7 @@ function mountGhost(key, force) {
     const p = d.loaded ? { ...d.parsed, markup: d.markup } : parseComponentSource(d.source);
     if (!en.ghost) {
         en.ghost = document.createElement("iframe");
-        en.ghost.setAttribute("sandbox", "allow-scripts");
+        en.ghost.setAttribute("sandbox", "allow-scripts allow-same-origin");
         en.ghost.setAttribute("tabindex", "-1");
         en.ghost.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;border:0;pointer-events:none;background:#fff;";
         en.box.prepend(en.ghost);

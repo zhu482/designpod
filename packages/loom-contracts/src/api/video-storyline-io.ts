@@ -592,6 +592,10 @@ export function parseVideoStorylineProject(
   }
 
   const music = parseMusicTrack(raw.music);
+  const scriptNodeId =
+    typeof raw.scriptNodeId === "string" && raw.scriptNodeId.trim()
+      ? raw.scriptNodeId.trim()
+      : undefined;
   const exportedVideoPath =
     typeof raw.exportedVideoPath === "string" && raw.exportedVideoPath.trim()
       ? raw.exportedVideoPath.trim()
@@ -613,6 +617,7 @@ export function parseVideoStorylineProject(
     assets,
     segments,
     ...(music ? { music } : {}),
+    ...(scriptNodeId ? { scriptNodeId } : {}),
     ...(exportedVideoPath ? { exportedVideoPath } : {}),
   };
 }
@@ -645,6 +650,9 @@ export function toClipEditorTimeline(
         ...(seg.sourceNodeId ? { sourceNodeId: seg.sourceNodeId } : {}),
         ...(seg.sourceMemberId ? { sourceMemberId: seg.sourceMemberId } : {}),
         ...(seg.sourceHtmlPath ? { sourceHtmlPath: seg.sourceHtmlPath } : {}),
+        ...(seg.story?.trim() ? { story: seg.story } : {}),
+        ...(seg.subtitle?.trim() ? { subtitle: seg.subtitle } : {}),
+        ...(seg.nextFlow?.trim() ? { nextFlow: seg.nextFlow } : {}),
         start,
         sourceIn: seg.sourceIn,
         duration,
@@ -665,6 +673,9 @@ export function toClipEditorTimeline(
         ...(seg.sourceNodeId ? { sourceNodeId: seg.sourceNodeId } : {}),
         ...(seg.sourceMemberId ? { sourceMemberId: seg.sourceMemberId } : {}),
         ...(seg.sourceHtmlPath ? { sourceHtmlPath: seg.sourceHtmlPath } : {}),
+        ...(seg.story?.trim() ? { story: seg.story } : {}),
+        ...(seg.subtitle?.trim() ? { subtitle: seg.subtitle } : {}),
+        ...(seg.nextFlow?.trim() ? { nextFlow: seg.nextFlow } : {}),
         start,
         sourceIn: 0,
         duration,
@@ -711,5 +722,6 @@ export function toClipEditorTimeline(
     width: project.width,
     height: project.height,
     trackStates,
+    ...(project.scriptNodeId ? { scriptNodeId: project.scriptNodeId } : {}),
   };
 }

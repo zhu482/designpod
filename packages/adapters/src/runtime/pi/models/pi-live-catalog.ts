@@ -1,22 +1,24 @@
 import { createHash } from "node:crypto";
-import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
-import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import type { SecretStore } from "@designpod/adapter-kit";
 import type { ModelSettings, ThinkingLevel } from "@designpod/contracts";
 import { canonicalPiProviderId, MediaModelRoleSchema } from "@designpod/contracts";
 import type { PrismaClient } from "@designpod/db";
+import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
+import { builtinModels } from "@earendil-works/pi-ai/providers/all";
+import type { ListedModelDetails } from "../../../models/endpoints/listed-model-details.js";
 import { parseModelSecret } from "../../../models/model-secret.js";
 import type { ModelCredentialAuthKind } from "./pi-catalog-availability.js";
 import { LiveCatalogCache, liveModelCatalogEnabled } from "./pi-live-cache.js";
 import { isChatModelId, liveModelSibling, withModelCapabilities } from "./pi-live-model.js";
-import type { PiCatalogEntry } from "./pi-models.js";
+import type { CatalogProviderProbeInput, LiveCatalogModel, PiCatalogEntry } from "./pi-models.js";
 import {
   catalogModelLabel,
   catalogProviderProbeBaseUrl,
   isRecommendedCatalogModel,
   listPiCatalog,
-  probeCatalogProviderModels,
+  probeCatalogProviderModelEntries,
 } from "./pi-models.js";
+import { CHATGPT_OAUTH_PROVIDER, loadProviderOAuth } from "./pi-oauth.js";
 
 /** Credential governing each provider/model slot, shared with the run selection path. */
 export type CatalogSpaceAuth = {
@@ -68,6 +70,7 @@ export function liveCatalogEntry(
   provider: string,
   id: string,
   settings: ModelSettings = {},
+  liveLabel?: string,
 ): PiCatalogEntry | undefined {
   provider = canonicalPiProviderId(provider);
   const entry = listPiCatalog().find((entry) => entry.provider === provider);
@@ -77,31 +80,55 @@ export function liveCatalogEntry(
     acceptsImages: settings.images,
     reasoning: settings.reasoning,
   });
+  const contextWindow = settings.contextWindow ?? model.contextWindow;
+  const maxTokens = settings.maxTokens ?? model.maxTokens;
+  const effectiveReasoning = model.reasoning;
   return {
     ...entry,
     id,
     recommended: isRecommendedCatalogModel(provider, id),
-    label: catalogModelLabel(id),
+    label: catalogModelLabel(id, liveLabel),
     live: true,
-    reasoning: model.reasoning,
+    reasoning: effectiveReasoning,
     // Only a model set to think gets levels, borrowed from its closest listed sibling.
-    thinkingLevels: settings.reasoning
+    thinkingLevels: effectiveReasoning
       ? (getSupportedThinkingLevels(model) as ThinkingLevel[])
       : ["off"],
     images: model.input.includes("image"),
-    contextWindow: model.contextWindow,
-    maxTokens: model.maxTokens,
+    contextWindow,
+    maxTokens,
   };
+}
+
+function normalizeLiveCatalogItems(
+  items: readonly (string | LiveCatalogModel)[],
+): LiveCatalogModel[] {
+  const seen = new Set<string>();
+  const out: LiveCatalogModel[] = [];
+  for (const item of items) {
+    const entry: LiveCatalogModel = typeof item === "string" ? { id: item } : item;
+    if (!entry.id || seen.has(entry.id)) continue;
+    seen.add(entry.id);
+    out.push(entry);
+  }
+  return out;
+}
+
+function isLiveProbedAuthKind(
+  provider: string,
+  kind: ModelCredentialAuthKind | "disconnected" | undefined,
+): boolean {
+  return kind === "api_key" || (kind === "oauth" && provider !== CHATGPT_OAUTH_PROVIDER);
 }
 
 /** Credential slots, including per-model overrides, use the same selection as execution. */
 export function applyProviderLiveCatalog(
   base: readonly PiCatalogEntry[],
   auth: CatalogSpaceAuth,
-  live: ReadonlyMap<string, readonly string[]>,
+  live: ReadonlyMap<string, readonly (string | LiveCatalogModel)[]>,
   selected: ReadonlySet<string> = new Set(),
 ): PiCatalogEntry[] {
-  const trusted = new Map<string, Set<string> | undefined>();
+  const trusted = new Map<string, Map<string, LiveCatalogModel> | undefined>();
   const effective = (provider: string, id: string) => {
     const override = auth.byModel[provider]?.[id];
     const kind = override ?? auth.byProvider[provider];
@@ -109,34 +136,53 @@ export function applyProviderLiveCatalog(
       override === undefined
         ? auth.secretIdByProvider?.[provider]
         : auth.secretIdByModel?.[provider]?.[id];
-    const ids = kind === "api_key" && secret ? live.get(secret) : undefined;
-    if (!ids || !secret) return undefined;
+    const rawItems = isLiveProbedAuthKind(provider, kind) && secret ? live.get(secret) : undefined;
+    if (!rawItems || !secret) return undefined;
     const key = `${provider}:${secret}`;
-    if (!trusted.has(key))
-      trusted.set(key, trustedProviderModels(provider, ids) ? new Set(ids) : undefined);
+    if (!trusted.has(key)) {
+      const normalized = normalizeLiveCatalogItems(rawItems);
+      const ids = normalized.map((item) => item.id);
+      trusted.set(
+        key,
+        trustedProviderModels(provider, ids)
+          ? new Map(normalized.map((item) => [item.id, item]))
+          : undefined,
+      );
+    }
     return trusted.get(key);
   };
   const additions: PiCatalogEntry[] = [];
   for (const provider of new Set(base.map((entry) => entry.provider))) {
     if (!catalogProviderProbeBaseUrl(provider)) continue;
-    const ids = new Set([
-      ...(live.get(auth.secretIdByProvider?.[provider] ?? "") ?? []),
-      ...Object.values(auth.secretIdByModel?.[provider] ?? {}).flatMap(
-        (secret) => live.get(secret ?? "") ?? [],
-      ),
-    ]);
-    for (const choice of selected) {
-      if (choice.startsWith(`${provider}:`)) ids.add(choice.slice(provider.length + 1));
+    const candidates = new Map<string, LiveCatalogModel>();
+    for (const raw of live.get(auth.secretIdByProvider?.[provider] ?? "") ?? []) {
+      const item = typeof raw === "string" ? { id: raw } : raw;
+      if (!candidates.has(item.id)) candidates.set(item.id, item);
     }
-    for (const id of ids) {
+    for (const secret of Object.values(auth.secretIdByModel?.[provider] ?? {})) {
+      for (const raw of live.get(secret ?? "") ?? []) {
+        const item = typeof raw === "string" ? { id: raw } : raw;
+        if (!candidates.has(item.id)) candidates.set(item.id, item);
+      }
+    }
+    for (const choice of selected) {
+      if (choice.startsWith(`${provider}:`)) {
+        const id = choice.slice(provider.length + 1);
+        if (!candidates.has(id)) candidates.set(id, { id });
+      }
+    }
+    for (const [id, item] of candidates) {
+      const liveMap = effective(provider, id);
       if (
-        (!effective(provider, id)?.has(id) && !selected.has(`${provider}:${id}`)) ||
+        (!liveMap?.has(id) && !selected.has(`${provider}:${id}`)) ||
         base.some((entry) => entry.provider === provider && entry.id === id) ||
         !isChatModelId(id)
       )
         continue;
-      if (!effective(provider, id)) continue;
-      const entry = liveCatalogEntry(provider, id);
+      if (!liveMap) continue;
+      const liveItem = liveMap.get(id) ?? item;
+      const settings: ModelSettings = liveItem.details ? { ...liveItem.details } : {};
+      const entry = liveCatalogEntry(provider, id, settings, liveItem.label);
       if (entry) additions.push(entry);
     }
   }
@@ -149,17 +195,44 @@ export function applyProviderLiveCatalog(
   return overlayLiveCatalog(retained, retained, (entry) => entry, additions);
 }
 
+export type ProviderCatalogAuth = {
+  authKind: "api_key" | "oauth";
+  apiKey?: string;
+  headers?: Record<string, string>;
+  baseUrl?: string;
+};
+
 export type ProviderCatalogCredential = {
   provider: string;
   secretId: string;
   version: string;
-  apiKey: () => Promise<string | undefined>;
+  /** Legacy API-key-only loader; prefer `resolveAuth` when supporting OAuth + API key. */
+  apiKey?: () => Promise<string | undefined>;
+  /** Returns `"expired"` when an OAuth bearer expired so the cache skips without negative-caching. */
+  resolveAuth?: () => Promise<ProviderCatalogAuth | "expired" | undefined>;
 };
 
-/** API-key policy over the same cache lifecycle as Codex. No raw key enters cache identity. */
+export type ProviderCatalogProbeFn = (
+  input: CatalogProviderProbeInput,
+  fetchImpl?: typeof fetch,
+  signal?: AbortSignal,
+) => Promise<readonly (string | LiveCatalogModel)[]>;
+
+function definedHeaders(
+  raw: Record<string, string | null | undefined> | undefined,
+): Record<string, string> | undefined {
+  if (!raw) return undefined;
+  const entries = Object.entries(raw).filter(
+    (entry): entry is [string, string] =>
+      typeof entry[1] === "string" && entry[1].trim().length > 0,
+  );
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+}
+
+/** Passive SWR catalog cache (4h TTL) shared by API-key and OAuth credentials. No raw secret enters cache identity. */
 export class ProviderCatalogCache {
-  private readonly cache: LiveCatalogCache<string>;
-  private readonly probe: typeof probeCatalogProviderModels;
+  private readonly cache: LiveCatalogCache<LiveCatalogModel>;
+  private readonly probe: ProviderCatalogProbeFn;
   private readonly enabledOverride: boolean | undefined;
   get enabled(): boolean {
     return this.enabledOverride ?? liveModelCatalogEnabled();
@@ -167,7 +240,7 @@ export class ProviderCatalogCache {
   constructor(
     options: {
       enabled?: boolean;
-      probe?: typeof probeCatalogProviderModels;
+      probe?: ProviderCatalogProbeFn;
       now?: () => number;
       ttlMs?: number;
       failureTtlMs?: number;
@@ -177,10 +250,10 @@ export class ProviderCatalogCache {
     } = {},
   ) {
     this.enabledOverride = options.enabled;
-    this.probe = options.probe ?? probeCatalogProviderModels;
+    this.probe = options.probe ?? probeCatalogProviderModelEntries;
     this.cache = new LiveCatalogCache({
       now: options.now,
-      ttlMs: options.ttlMs ?? 6 * 60 * 60_000,
+      ttlMs: options.ttlMs ?? 4 * 60 * 60_000,
       failureTtlMs: options.failureTtlMs ?? 10 * 60_000,
       waitMs: options.waitMs ?? 1_500,
       deadlineMs: options.deadlineMs ?? 5_000,
@@ -188,25 +261,88 @@ export class ProviderCatalogCache {
       maxEntries: options.maxEntries ?? 256,
     });
   }
-  invalidate(provider: string): void {
-    this.cache.invalidate(`${provider}:`);
+  invalidate(provider?: string): void {
+    this.cache.invalidate(provider ? `${canonicalPiProviderId(provider)}:` : "");
   }
-  read(credential: ProviderCatalogCredential, waitMs?: number): Promise<string[] | undefined> {
-    if (!this.enabled || !catalogProviderProbeBaseUrl(credential.provider))
-      return Promise.resolve(undefined);
-    return this.cache.read(
-      `${credential.provider}:${credential.secretId}:${credential.version}`,
+  private cacheKey(
+    credential: Pick<ProviderCatalogCredential, "provider" | "secretId" | "version">,
+  ): string {
+    return `${canonicalPiProviderId(credential.provider)}:${credential.secretId}:${credential.version}`;
+  }
+  /** Peek metadata stored alongside the last `read()` without triggering a fetch. */
+  peekEntries(
+    credential: Pick<ProviderCatalogCredential, "provider" | "secretId" | "version">,
+  ): LiveCatalogModel[] | undefined {
+    return this.cache.peek(this.cacheKey(credential));
+  }
+  /** Seed freshly probed models directly (e.g. after `testConnection`) so the next list read is immediate. */
+  seed(
+    credential: Pick<ProviderCatalogCredential, "provider" | "secretId" | "version">,
+    entries: readonly (string | LiveCatalogModel)[],
+  ): void {
+    const provider = canonicalPiProviderId(credential.provider);
+    if (!this.enabled || !catalogProviderProbeBaseUrl(provider)) return;
+    const normalized = normalizeLiveCatalogItems(entries);
+    if (
+      !trustedProviderModels(
+        provider,
+        normalized.map((item) => item.id),
+      )
+    )
+      return;
+    this.cache.set(this.cacheKey(credential), normalized);
+  }
+  async read(
+    credential: ProviderCatalogCredential,
+    waitMs?: number,
+  ): Promise<string[] | undefined> {
+    const provider = canonicalPiProviderId(credential.provider);
+    if (!this.enabled || !catalogProviderProbeBaseUrl(provider)) return undefined;
+    const entries = await this.cache.read(
+      this.cacheKey(credential),
       async (signal) => {
-        const apiKey = await credential.apiKey();
-        if (!apiKey || signal.aborted) return { attempted: true, models: undefined };
-        const ids = await this.probe({ provider: credential.provider, apiKey }, undefined, signal);
+        const resolved: ProviderCatalogAuth | "expired" | undefined = credential.resolveAuth
+          ? await credential.resolveAuth()
+          : await credential
+              .apiKey?.()
+              .then((key): ProviderCatalogAuth | undefined =>
+                key ? { authKind: "api_key", apiKey: key } : undefined,
+              );
+        if (resolved === "expired") return { attempted: false };
+        if (!resolved || (!resolved.apiKey && !resolved.headers) || signal.aborted) {
+          return { attempted: true, models: undefined };
+        }
+        const probeInput: CatalogProviderProbeInput = {
+          provider,
+          ...(resolved.apiKey !== undefined ? { apiKey: resolved.apiKey } : {}),
+          ...(resolved.headers !== undefined ? { headers: resolved.headers } : {}),
+          ...(resolved.baseUrl !== undefined ? { baseUrl: resolved.baseUrl } : {}),
+          ...(resolved.authKind === "oauth" ? { authKind: "oauth" } : {}),
+        };
+        const raw = await this.probe(probeInput, undefined, signal);
+        const normalized = normalizeLiveCatalogItems(raw);
         return {
           attempted: true,
-          models: trustedProviderModels(credential.provider, ids) ? ids : undefined,
+          models: trustedProviderModels(
+            provider,
+            normalized.map((item) => item.id),
+          )
+            ? normalized
+            : undefined,
         };
       },
       waitMs,
     );
+    return entries?.map((entry) => entry.id);
+  }
+  async readEntries(
+    credential: ProviderCatalogCredential,
+    waitMs?: number,
+  ): Promise<LiveCatalogModel[] | undefined> {
+    const ids = await this.read(credential, waitMs);
+    if (!ids) return undefined;
+    const byId = new Map((this.peekEntries(credential) ?? []).map((entry) => [entry.id, entry]));
+    return ids.map((id) => byId.get(id) ?? { id });
   }
 }
 
@@ -216,11 +352,15 @@ export async function providerLiveCatalogsForSpace(
   scope: { userId: string; spaceId: string },
   auth: CatalogSpaceAuth,
   cache: ProviderCatalogCache,
-): Promise<Map<string, string[]>> {
+  opts?: { onExpiredToken?: (secretId: string, provider: string) => void; waitMs?: number },
+): Promise<Map<string, LiveCatalogModel[]>> {
   if (!cache.enabled) return new Map();
   const slots = new Map<string, string>();
   for (const provider of Object.keys(auth.byProvider)) {
-    if (auth.byProvider[provider] === "api_key" && catalogProviderProbeBaseUrl(provider)) {
+    if (
+      isLiveProbedAuthKind(provider, auth.byProvider[provider]) &&
+      catalogProviderProbeBaseUrl(provider)
+    ) {
       const id = auth.secretIdByProvider?.[provider];
       if (id) slots.set(id, provider);
     }
@@ -229,10 +369,10 @@ export async function providerLiveCatalogsForSpace(
     if (!catalogProviderProbeBaseUrl(provider)) continue;
     for (const [model, kind] of Object.entries(models ?? {})) {
       const id = auth.secretIdByModel?.[provider]?.[model];
-      if (kind === "api_key" && id) slots.set(id, provider);
+      if (isLiveProbedAuthKind(provider, kind) && id) slots.set(id, provider);
     }
   }
-  const out = new Map<string, string[]>();
+  const out = new Map<string, LiveCatalogModel[]>();
   if (!slots.size) return out;
   const rows = await prisma.secret.findMany({
     where: { id: { in: [...slots.keys()] }, userId: scope.userId, spaceId: null },
@@ -242,8 +382,8 @@ export async function providerLiveCatalogsForSpace(
     rows.map(async (row) => {
       const provider = slots.get(row.id);
       if (!provider) return;
-      const ids = await readSecretCatalog(cache, secrets, provider, row);
-      if (ids) out.set(row.id, ids);
+      const entries = await readSecretCatalogEntries(cache, secrets, provider, row, opts);
+      if (entries) out.set(row.id, entries);
     }),
   );
   return out;
@@ -251,22 +391,79 @@ export async function providerLiveCatalogsForSpace(
 
 export const providerCatalogCache = new ProviderCatalogCache();
 
-/** Cache identity is the secret id plus a ciphertext hash; the key is decrypted only to probe. */
+export function secretCatalogVersion(ciphertext: string): string {
+  return createHash("sha256").update(ciphertext).digest("hex");
+}
+
+function secretCatalogCredential(
+  secrets: Pick<SecretStore, "load">,
+  provider: string,
+  row: { id: string; ciphertext: string },
+  opts?: { onExpiredToken?: (secretId: string, provider: string) => void },
+): ProviderCatalogCredential {
+  return {
+    provider,
+    secretId: row.id,
+    version: secretCatalogVersion(row.ciphertext),
+    resolveAuth: async () => {
+      const secret = parseModelSecret(await secrets.load(row.ciphertext, row.id));
+      if (secret.kind === "api_key") {
+        return secret.key.trim() ? { authKind: "api_key", apiKey: secret.key } : undefined;
+      }
+      if (secret.kind === "oauth") {
+        if (secret.reconnectRequired || provider === CHATGPT_OAUTH_PROVIDER) return undefined;
+        if (secret.credential.expires > 0 && secret.credential.expires <= Date.now()) {
+          opts?.onExpiredToken?.(row.id, provider);
+          return "expired";
+        }
+        const oauth = loadProviderOAuth(provider);
+        if (!oauth) return undefined;
+        const resolved = await oauth.toAuth(secret.credential);
+        const headers = definedHeaders(resolved.headers);
+        return {
+          authKind: "oauth",
+          ...(typeof resolved.apiKey === "string" && resolved.apiKey.trim()
+            ? { apiKey: resolved.apiKey }
+            : {}),
+          ...(headers ? { headers } : {}),
+          ...(typeof resolved.baseUrl === "string" && resolved.baseUrl.trim()
+            ? { baseUrl: resolved.baseUrl }
+            : {}),
+        };
+      }
+      return undefined;
+    },
+  };
+}
+
+/** Cache identity is the secret id plus a ciphertext hash; the secret is decrypted only to probe. */
+function readSecretCatalogEntries(
+  cache: ProviderCatalogCache,
+  secrets: Pick<SecretStore, "load">,
+  provider: string,
+  row: { id: string; ciphertext: string },
+  opts?: { onExpiredToken?: (secretId: string, provider: string) => void; waitMs?: number },
+): Promise<LiveCatalogModel[] | undefined> {
+  return cache.readEntries(secretCatalogCredential(secrets, provider, row, opts), opts?.waitMs);
+}
+
 function readSecretCatalog(
   cache: ProviderCatalogCache,
   secrets: Pick<SecretStore, "load">,
   provider: string,
   row: { id: string; ciphertext: string },
 ): Promise<string[] | undefined> {
-  return cache.read({
-    provider,
-    secretId: row.id,
-    version: createHash("sha256").update(row.ciphertext).digest("hex"),
-    apiKey: async () => {
-      const secret = parseModelSecret(await secrets.load(row.ciphertext, row.id));
-      return secret.kind === "api_key" ? secret.key : undefined;
-    },
-  });
+  return cache.read(secretCatalogCredential(secrets, provider, row));
+}
+
+/** Extract merged details map from a live catalog map for runtime/UI inspection. */
+export function liveCatalogDetailsForModel(
+  live: ReadonlyMap<string, readonly LiveCatalogModel[]>,
+  secretId: string | undefined,
+  modelId: string,
+): ListedModelDetails | undefined {
+  if (!secretId) return undefined;
+  return live.get(secretId)?.find((item) => item.id === modelId)?.details;
 }
 
 /**

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
-import { i18n } from "@lingui/core";
 import { deferred, flush } from "@designpod/core/test-async";
 import type * as UiWeb from "@designpod/ui-web";
+import { i18n } from "@lingui/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -15,6 +15,7 @@ type UiWebModule = typeof UiWeb;
 const optionName = (entry: Element) => entry.textContent?.replace(/Connect$/, "");
 const models = vi.hoisted(() => ({
   list: vi.fn(),
+  refreshCatalog: vi.fn(),
   role: vi.fn(),
   forRole: vi.fn(),
   setRole: vi.fn(),
@@ -2719,6 +2720,58 @@ it("localizes compatible endpoint preset name, badge, and description in English
       document.querySelector('[data-testid="compatible-preset-info"]')?.textContent ?? "";
     expect(infoText).toContain("Volcengine Doubao & multi-model inference platform");
     expect(infoText).not.toContain("火山引擎豆包");
+  } finally {
+    await view.unmount();
+  }
+});
+
+it("triggers models.refreshCatalog from the hub and provider page and saves hide-list disabledModelIds", async () => {
+  models.refreshCatalog.mockResolvedValue({ ok: true, modelCount: 2 });
+  models.connect.mockResolvedValue({
+    ...deepseekCredential,
+    disabledModelIds: ["deepseek-reasoner"],
+  });
+  models.credentials.mockResolvedValue([{ ...deepseekCredential, authKind: "api_key" }]);
+  models.list.mockResolvedValue([
+    deepseekEntry,
+    { ...deepseekEntry, id: "deepseek-reasoner", label: "DeepSeek Reasoner" },
+  ]);
+
+  const view = await renderAccountHub();
+  try {
+    const hubRefreshBtn = view.container.querySelector<HTMLButtonElement>(
+      '[data-testid="refresh-model-catalog-button"]',
+    );
+    expect(hubRefreshBtn).not.toBeNull();
+    await click(hubRefreshBtn);
+    expect(models.refreshCatalog).toHaveBeenCalledWith({});
+
+    const deepseekRow = [...view.container.querySelectorAll("button")].find((btn) =>
+      btn.textContent?.includes("DeepSeek"),
+    );
+    expect(deepseekRow).toBeDefined();
+    await click(deepseekRow);
+
+    const providerRefreshBtn = view.container.querySelector<HTMLButtonElement>(
+      '[data-testid="provider-refresh-models-button"]',
+    );
+    expect(providerRefreshBtn).not.toBeNull();
+    await click(providerRefreshBtn);
+    expect(models.refreshCatalog).toHaveBeenCalledWith({ provider: "deepseek" });
+
+    const reasonerSwitch = view.container.querySelector<HTMLElement>(
+      '[role="switch"][aria-label="DeepSeek Reasoner"]',
+    );
+    expect(reasonerSwitch).not.toBeNull();
+    await click(reasonerSwitch);
+    expect(models.connect).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: "deepseek",
+        credentialId: deepseekCredential.id,
+        makeDefault: false,
+        disabledModelIds: ["deepseek-reasoner"],
+      }),
+    );
   } finally {
     await view.unmount();
   }

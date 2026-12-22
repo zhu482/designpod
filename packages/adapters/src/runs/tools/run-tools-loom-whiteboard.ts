@@ -280,6 +280,7 @@ async function persistWhiteboardMutation(
   },
   json: string,
   title: string | undefined,
+  placeOnCanvas = true,
 ): Promise<{ projectId: string; cardId?: string; revision?: number }> {
   const { canvasStore } = getLoomServices(ctx.deps.dataDir!);
   await canvasStore.writeFile({
@@ -287,6 +288,10 @@ async function persistWhiteboardMutation(
     path: target.filePath,
     text: json,
   });
+
+  if (!placeOnCanvas) {
+    return { projectId: target.projectId };
+  }
 
   if (target.newlyCreatedCard) {
     const upserted = await upsertNodeOnCanvas(canvasStore, target.scopedKey, {
@@ -332,8 +337,9 @@ async function persistWhiteboardMutation(
   return { projectId: target.projectId };
 }
 
-async function loomWhiteboard(ctx: RunContext, call: ToolCall) {
+export async function loomWhiteboard(ctx: RunContext, call: ToolCall) {
   const action = optString(call.args.action);
+  const placeOnCanvas = call.args.place_on_canvas !== false;
   if (!action) {
     return call.finish({
       error: "action is required (draw | edit | inspect | clear).",
@@ -428,7 +434,13 @@ async function loomWhiteboard(ctx: RunContext, call: ToolCall) {
           replaceBoard: call.args.replace_board === true,
           markdown: rawString(call.args.markdown),
         });
-        const persisted = await persistWhiteboardMutation(ctx, target, updated.json, title);
+        const persisted = await persistWhiteboardMutation(
+          ctx,
+          target,
+          updated.json,
+          title,
+          placeOnCanvas,
+        );
         return call.finish({
           ok: true,
           action,
@@ -457,7 +469,13 @@ async function loomWhiteboard(ctx: RunContext, call: ToolCall) {
         markdown: rawString(call.args.markdown),
       });
       const resolvedTitle = title ?? spec.title;
-      const persisted = await persistWhiteboardMutation(ctx, target, merged.json, resolvedTitle);
+      const persisted = await persistWhiteboardMutation(
+        ctx,
+        target,
+        merged.json,
+        resolvedTitle,
+        placeOnCanvas,
+      );
       return call.finish({
         ok: true,
         action,

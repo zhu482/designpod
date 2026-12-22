@@ -12,6 +12,27 @@ export function isExplicitAudioModelId(raw: string | undefined): raw is string {
   return trimmed.length > 0 && trimmed.toLowerCase() !== "auto";
 }
 
+const SPEECH_PROMPT_HINT =
+  /配音|旁白|口播|朗读|播报|解说词|念一下|人声朗读|\b(?:voiceover|narrat(?:e|ion|or)|read aloud|tts|text[- ]to[- ]speech)\b|^(?:say|speak)\s*:/i;
+
+const SFX_PROMPT_HINT = /音效|拟音|环境音|转场音|提示音|\b(?:sound effect|sfx|foley|whoosh)\b/i;
+
+/** Infers music vs sfx vs speech from the prompt when the user leaves routing on Auto. */
+export function inferLoomAudioModeFromPrompt(input: {
+  prompt?: string | undefined;
+  hasMusicModels: boolean;
+  hasSfxModels: boolean;
+  hasSpeechProviders: boolean;
+}): LoomMediaAudioMode {
+  if (!input.hasMusicModels && input.hasSpeechProviders) return "speech";
+  const trimmed = input.prompt?.trim() ?? "";
+  if (trimmed) {
+    if (input.hasSpeechProviders && SPEECH_PROMPT_HINT.test(trimmed)) return "speech";
+    if (input.hasSfxModels && SFX_PROMPT_HINT.test(trimmed)) return "sfx";
+  }
+  return "music";
+}
+
 export function normalizeLoomAudioMode(input: {
   audioMode?: LoomMediaAudioMode | undefined;
   model?: string | undefined;

@@ -1208,6 +1208,34 @@ it("renders visual option cards with images and color swatches and submits selec
   expect(onAnswer).toHaveBeenCalledWith("choice-1");
 });
 
+it("renders text-only description options in a full-width single column without truncating CJK titles", async () => {
+  await render({
+    kind: "ask",
+    text: "希望这条公众号生产流程采用哪种节奏和交付形式？",
+    status: "pending",
+    actions: [
+      {
+        id: "auto",
+        label: "全自动直出 · 公众号排版 HTML + 配图",
+        description: "输入主题 → 构思选题与正文 → 自动生成配图并排版成网页卡片",
+      },
+      {
+        id: "outline",
+        label: "先审大纲再出稿 · 人工拍板后配图排版",
+        description: "输入主题 → 输出 3 组标题与大纲 → 由你确认后再写全文和配图",
+      },
+    ],
+  });
+
+  const grid = container.querySelector('[data-testid="ask-visual-options"]');
+  expect(grid).not.toBeNull();
+  expect(grid?.className).toContain("grid-cols-1");
+  expect(grid?.className).not.toContain("@[320px]:grid-cols-2");
+  expect(grid?.querySelector(".truncate")).toBeNull();
+  expect(grid?.querySelector(".line-clamp-2")).toBeNull();
+  expect(container.textContent).toContain("全自动直出 · 公众号排版 HTML + 配图");
+});
+
 it("supports multi-select options, asset picker from canvas, and custom note submission", async () => {
   const canvasSpy = vi.spyOn(loomProjectsApi, "getCanvasState").mockResolvedValue({
     revision: 1,

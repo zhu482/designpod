@@ -1,6 +1,3 @@
-import type { Api, Model } from "@earendil-works/pi-ai";
-import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
-import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import type {
   CompatibleEndpointPreset,
   ModelCatalogEntry,
@@ -13,13 +10,21 @@ import {
   ConnectionSetupError,
   canonicalPiProviderId,
   MODEL_KEY_REJECTED_ERROR,
+  ModelSettingsSchema,
+  modelOutputLeavesInputRoom,
   trimEndChars,
 } from "@designpod/contracts";
+import { deadlineSignal, readResponseWithin } from "@designpod/core";
+import { bestEffort } from "@designpod/logging";
+import type { Api, Model } from "@earendil-works/pi-ai";
+import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
+import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import {
   approvedModelCreditOffering,
   modelCreditOfferings,
 } from "../../../model-credits/offerings.js";
 import { cloudflareRoutingFields } from "../../../models/endpoints/cloudflare-ai-gateway.js";
+import type { ListedModelDetails } from "../../../models/endpoints/listed-model-details.js";
 import {
   COMPATIBLE_ENDPOINT_PRESETS,
   compatibleEndpointPresetsFor,
@@ -28,17 +33,25 @@ import {
   modelProviderAllowed,
   modelProviderAllowlist,
 } from "../../../models/model-provider-allowlist.js";
+import type {
+  CatalogProbeKind,
+  CatalogProbeSpec,
+} from "../../../models/model-provider-registry.js";
 import { modelProviderDefinition } from "../../../models/model-provider-registry.js";
 import { MODEL_CONNECT_TIMEOUT_MS } from "../pi-runtime-limits.js";
 import { maximumModelCallCost } from "../usage/pi-usage.js";
 import { LOCAL_PROVIDER_ID, registerLocalProvider } from "./pi-local-provider.js";
 import { applyPiModelCompatibility } from "./pi-model-compat.js";
 import { loadProviderOAuth } from "./pi-oauth.js";
+import type { ProbedModelEntry } from "./pi-openai-compatible-provider.js";
 import {
   OPENAI_COMPATIBLE_PROVIDER_ID,
-  probeOpenAiCompatibleModels,
+  probeOpenAiCompatibleModelEntries,
   registerOpenAiCompatibleCatalog,
 } from "./pi-openai-compatible-provider.js";
+
+export type { CatalogProbeKind, CatalogProbeSpec };
+export type LiveCatalogModel = ProbedModelEntry;
 
 export type PiCatalogAuth = "api-key" | "oauth" | "both";
 
@@ -122,7 +135,7 @@ export function creditsCanPriceModel(entry: { provider: string; id: string }): b
   return pricedCatalogKeys.has(`${canonicalPiProviderId(entry.provider)}:${entry.id}`);
 }
 
-const catalogProbeBaseUrls = new Map<string, string>();
+const catalogProbeSpecs = new Map<string, CatalogProbeSpec>();
 const catalogBaseUrls = new Map<string, Set<string>>();
 
 const trimBaseUrl = (url: string) => trimEndChars(url.trim(), "/");
@@ -133,10 +146,15 @@ export function isCatalogProviderBaseUrl(provider: string, url: string): boolean
   return catalogBaseUrls.get(canonicalPiProviderId(provider))?.has(trimBaseUrl(url)) ?? false;
 }
 
+/** Pinned models-list protocol and URL for a catalog provider. */
+export function catalogProviderProbeSpec(provider: string): CatalogProbeSpec | null {
+  listPiCatalog();
+  return catalogProbeSpecs.get(canonicalPiProviderId(provider)) ?? null;
+}
+
 /** Pinned models-list URL for a catalog provider, taken from the model registry. */
 export function catalogProviderProbeBaseUrl(provider: string): string | null {
-  listPiCatalog();
-  return catalogProbeBaseUrls.get(canonicalPiProviderId(provider)) ?? null;
+  return catalogProviderProbeSpec(provider)?.baseUrl ?? null;
 }
 
 const KEY_CHECK_CANCELLED = "Could not verify the API key. Try again.";
@@ -175,23 +193,257 @@ export async function verifyCatalogProviderApiKey(
   if (signal?.aborted) throw new ConnectionSetupError(KEY_CHECK_CANCELLED);
 }
 
+const ANTHROPIC_OAUTH_BETA = "oauth-2025-04-20";
+const GOOGLE_MODELS_MAX_BYTES = 2 * 1024 * 1024;
+const GOOGLE_MODELS_MAX_PAGES = 10;
+const GOOGLE_MODELS_MAX_IDS = 4_000;
+
+export type CatalogProviderProbeInput = {
+  provider: string;
+  apiKey?: string;
+  headers?: Record<string, string>;
+  baseUrl?: string;
+  authKind?: "api_key" | "oauth";
+};
+
+function hasHeaderName(headers: Record<string, string> | undefined, target: string): boolean {
+  if (!headers) return false;
+  const lower = target.toLowerCase();
+  return Object.keys(headers).some((key) => key.toLowerCase() === lower);
+}
+
+function safeHttpsBaseUrl(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = trimBaseUrl(raw);
+  if (!trimmed || trimmed.includes("{") || trimmed.includes("}")) return undefined;
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol !== "https:" || url.username || url.password) return undefined;
+    return trimmed;
+  } catch {
+    return undefined;
+  }
+}
+
+async function probeGoogleCatalogModels(
+  baseUrl: string,
+  input: CatalogProviderProbeInput,
+  fetchImpl: typeof fetch = globalThis.fetch,
+  signal?: AbortSignal,
+): Promise<LiveCatalogModel[]> {
+  const apiKey = input.apiKey?.trim();
+  if (apiKey) assertHeaderSafeApiKey(apiKey);
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    ...(input.headers ?? {}),
+  };
+  if (
+    apiKey &&
+    !hasHeaderName(headers, "authorization") &&
+    !hasHeaderName(headers, "x-goog-api-key")
+  ) {
+    if (input.authKind === "oauth") headers.Authorization = `Bearer ${apiKey}`;
+    else headers["x-goog-api-key"] = apiKey;
+  }
+  const seenTokens = new Set<string>();
+  const entries: LiveCatalogModel[] = [];
+  const seenIds = new Set<string>();
+  let pageToken: string | undefined;
+  for (let page = 0; page < GOOGLE_MODELS_MAX_PAGES; page += 1) {
+    const url = new URL(`${trimBaseUrl(baseUrl)}/models`);
+    url.searchParams.set("pageSize", "1000");
+    if (pageToken) url.searchParams.set("pageToken", pageToken);
+    let response: Response;
+    try {
+      response = await fetchImpl(url.href, {
+        headers,
+        redirect: "error",
+        signal: deadlineSignal(MODEL_CONNECT_TIMEOUT_MS, signal),
+      });
+    } catch {
+      if (signal?.aborted) throw new ConnectionSetupError(KEY_CHECK_CANCELLED);
+      throw new ConnectionSetupError("Could not reach the model provider.");
+    }
+    if (response.status === 401 || response.status === 403) {
+      await bestEffort(
+        "cancel rejected google models response",
+        response.body?.cancel() ?? Promise.resolve(),
+      );
+      throw new ConnectionSetupError(MODEL_KEY_REJECTED_ERROR);
+    }
+    if (response.status === 400) {
+      const text = await readBoundedGoogleError(response);
+      if (text?.includes("API_KEY_INVALID")) {
+        throw new ConnectionSetupError(MODEL_KEY_REJECTED_ERROR);
+      }
+      throw new ConnectionSetupError("Model provider returned 400.");
+    }
+    if (!response.ok) {
+      await bestEffort(
+        "cancel failed google models response",
+        response.body?.cancel() ?? Promise.resolve(),
+      );
+      throw new ConnectionSetupError(`Model provider returned ${response.status}.`);
+    }
+    let body: unknown;
+    try {
+      const bytes = await readResponseWithin(response, {
+        maxBytes: GOOGLE_MODELS_MAX_BYTES,
+        tooLargeMessage: "Model provider response is too large.",
+      });
+      body = JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+    } catch {
+      throw new ConnectionSetupError("Model provider returned invalid JSON.");
+    }
+    const models =
+      body && typeof body === "object" && Array.isArray((body as { models?: unknown }).models)
+        ? ((body as { models: unknown[] }).models as Record<string, unknown>[])
+        : null;
+    if (!models) throw new ConnectionSetupError("Model provider response did not include models.");
+    for (const item of models) {
+      if (!item || typeof item !== "object") continue;
+      const methods = Array.isArray(item.supportedGenerationMethods)
+        ? item.supportedGenerationMethods
+        : [];
+      if (!methods.includes("generateContent")) continue;
+      const rawName = typeof item.name === "string" ? item.name.trim() : "";
+      const id = rawName.replace(/^models\//, "");
+      if (!id || id.length > 256 || seenIds.has(id)) continue;
+      if (entries.length >= GOOGLE_MODELS_MAX_IDS) {
+        throw new ConnectionSetupError("Model provider returned too many model ids.");
+      }
+      seenIds.add(id);
+      const displayName =
+        typeof item.displayName === "string" && item.displayName.trim()
+          ? item.displayName.trim()
+          : undefined;
+      const details = googleModelDetails(item);
+      entries.push({
+        id,
+        ...(displayName && displayName !== id ? { label: displayName } : {}),
+        ...(details ? { details } : {}),
+      });
+    }
+    const nextToken =
+      typeof (body as { nextPageToken?: unknown }).nextPageToken === "string"
+        ? (body as { nextPageToken: string }).nextPageToken.trim()
+        : "";
+    if (!nextToken || seenTokens.has(nextToken)) break;
+    seenTokens.add(nextToken);
+    pageToken = nextToken;
+  }
+  return entries;
+}
+
+async function readBoundedGoogleError(response: Response): Promise<string | undefined> {
+  try {
+    const bytes = await readResponseWithin(response, {
+      maxBytes: 4096,
+      tooLargeMessage: "Error response too large",
+    });
+    return new TextDecoder().decode(bytes);
+  } catch {
+    return undefined;
+  }
+}
+
+function googleModelDetails(item: Record<string, unknown>): ListedModelDetails | undefined {
+  const contextWindow =
+    typeof item.inputTokenLimit === "number" &&
+    Number.isInteger(item.inputTokenLimit) &&
+    item.inputTokenLimit > 0
+      ? item.inputTokenLimit
+      : undefined;
+  const maxTokensRaw =
+    typeof item.outputTokenLimit === "number" &&
+    Number.isInteger(item.outputTokenLimit) &&
+    item.outputTokenLimit > 0
+      ? item.outputTokenLimit
+      : undefined;
+  const maxTokens = modelOutputLeavesInputRoom(maxTokensRaw, contextWindow)
+    ? maxTokensRaw
+    : undefined;
+  const reasoning = typeof item.thinking === "boolean" ? item.thinking : undefined;
+  const parsed = ModelSettingsSchema.safeParse({ contextWindow, maxTokens, reasoning });
+  if (!parsed.success) return undefined;
+  const out: ListedModelDetails = {};
+  if (parsed.data.contextWindow !== undefined) out.contextWindow = parsed.data.contextWindow;
+  if (parsed.data.maxTokens !== undefined) out.maxTokens = parsed.data.maxTokens;
+  if (parsed.data.reasoning !== undefined) out.reasoning = parsed.data.reasoning;
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/**
+ * List live models and any reported capability metadata for a pinned catalog provider.
+ * Supports OpenAI-shaped, Anthropic paginated, and Google Generative Language catalogs
+ * across both API keys and OAuth bearer credentials.
+ */
+export async function probeCatalogProviderModelEntries(
+  input: CatalogProviderProbeInput,
+  fetchImpl?: typeof fetch,
+  signal?: AbortSignal,
+): Promise<LiveCatalogModel[]> {
+  const spec = catalogProviderProbeSpec(input.provider);
+  if (!spec) throw new ConnectionSetupError("This provider cannot be tested without saving.");
+  const apiKey = input.apiKey?.trim() || undefined;
+  if (spec.kind === "google") {
+    return probeGoogleCatalogModels(spec.baseUrl, { ...input, apiKey }, fetchImpl, signal);
+  }
+  if (input.authKind !== "oauth" && apiKey) {
+    await verifyCatalogProviderApiKey({ provider: input.provider, apiKey }, fetchImpl, signal);
+  }
+  if (spec.kind === "anthropic") {
+    const isOAuth = input.authKind === "oauth" || Boolean(apiKey?.includes("sk-ant-oat"));
+    if (isOAuth) {
+      const authHeaders: Record<string, string> = {
+        ...(input.headers ?? {}),
+        ...(apiKey && !hasHeaderName(input.headers, "authorization")
+          ? { Authorization: `Bearer ${apiKey}` }
+          : {}),
+        ...(!hasHeaderName(input.headers, "anthropic-beta")
+          ? { "anthropic-beta": ANTHROPIC_OAUTH_BETA }
+          : {}),
+      };
+      return probeOpenAiCompatibleModelEntries(
+        { baseUrl: spec.baseUrl, authHeaders, apiProtocol: "anthropic-messages" },
+        fetchImpl,
+        signal,
+        { allowPublic: true, catalogProbe: true },
+      );
+    }
+    return probeOpenAiCompatibleModelEntries(
+      {
+        baseUrl: spec.baseUrl,
+        apiKey,
+        authHeaders: input.headers,
+        apiProtocol: "anthropic-messages",
+      },
+      fetchImpl,
+      signal,
+      { allowPublic: true, catalogProbe: true },
+    );
+  }
+  const baseUrl = safeHttpsBaseUrl(input.baseUrl) ?? spec.baseUrl;
+  return probeOpenAiCompatibleModelEntries(
+    { baseUrl, apiKey, authHeaders: input.headers },
+    fetchImpl,
+    signal,
+    { allowPublic: true, catalogProbe: true },
+  );
+}
+
 /**
  * List models for a catalog provider whose registry base URL is pinned.
  * Caller-supplied URLs stay on `probeOpenAiCompatibleModels`, which still
  * rejects public hosts unless the deployment opens that gate.
  */
 export async function probeCatalogProviderModels(
-  input: { provider: string; apiKey: string },
+  input: CatalogProviderProbeInput,
   fetchImpl?: typeof fetch,
   signal?: AbortSignal,
 ): Promise<string[]> {
-  const baseUrl = catalogProviderProbeBaseUrl(input.provider);
-  if (!baseUrl) throw new ConnectionSetupError("This provider cannot be tested without saving.");
-  await verifyCatalogProviderApiKey(input, fetchImpl, signal);
-  return probeOpenAiCompatibleModels({ baseUrl, apiKey: input.apiKey }, fetchImpl, signal, {
-    allowPublic: true,
-    catalogProbe: true,
-  });
+  const entries = await probeCatalogProviderModelEntries(input, fetchImpl, signal);
+  return entries.map((entry) => entry.id);
 }
 
 /** Wire protocols whose registry base URL also serves GET {base}/models. */
@@ -247,7 +499,7 @@ let filteredCatalogEntries: PiCatalogEntry[] | undefined;
 let cachedCatalog: PiCatalogEntry[] | undefined;
 
 function buildPiCatalog(): PiCatalogEntry[] {
-  catalogProbeBaseUrls.clear();
+  catalogProbeSpecs.clear();
   catalogBaseUrls.clear();
   hiddenCatalogKeys.clear();
   pricedCatalogKeys.clear();
@@ -270,8 +522,11 @@ function buildPiCatalog(): PiCatalogEntry[] {
       oauth,
     });
     const providerModels = provider.getModels();
-    const probeBaseUrl = pinnedCatalogProbeBaseUrl(provider.id, providerModels);
-    if (probeBaseUrl) catalogProbeBaseUrls.set(provider.id, probeBaseUrl);
+    const inferredBaseUrl = pinnedCatalogProbeBaseUrl(provider.id, providerModels);
+    const probeSpec: CatalogProbeSpec | null =
+      definition?.catalogProbe ??
+      (inferredBaseUrl ? { kind: "openai", baseUrl: inferredBaseUrl } : null);
+    if (probeSpec) catalogProbeSpecs.set(provider.id, probeSpec);
     catalogBaseUrls.set(
       provider.id,
       new Set(
@@ -313,7 +568,7 @@ function buildPiCatalog(): PiCatalogEntry[] {
               contextWindow: model.contextWindow,
               maxTokens: model.maxTokens,
             }),
-        ...(probeBaseUrl ? { catalogProbe: true } : {}),
+        ...(probeSpec ? { catalogProbe: true } : {}),
         ...(routingFields ? { routingFields } : {}),
         ...(definition?.dataRetentionControl ? { dataRetentionControl: true as const } : {}),
       });
@@ -337,7 +592,7 @@ function buildPiCatalog(): PiCatalogEntry[] {
       subscription: false,
       reasoning: true,
       thinkingLevels: ["off", "minimal", "low", "medium", "high"],
-      ...(catalogProbeBaseUrls.has("openrouter") ? { catalogProbe: true } : {}),
+      ...(catalogProbeSpecs.has("openrouter") ? { catalogProbe: true } : {}),
       ...(modelProviderDefinition("openrouter")?.dataRetentionControl
         ? { dataRetentionControl: true as const }
         : {}),

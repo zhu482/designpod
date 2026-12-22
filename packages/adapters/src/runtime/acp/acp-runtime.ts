@@ -18,7 +18,6 @@ import { cliEnv, privateFolder } from "../../cli-models/cli-process.js";
 import type { PersonalCliAccessCheck } from "../../cli-models/personal-access.js";
 import { deliverFinishedShells } from "../../computers/sandbox/shell-command-stream.js";
 import { agentCliModelSeesImages } from "../../models/model-vision.js";
-import { extractStreamableLoomCardPreview } from "../../runs/tools/loom-card-stream-preview.js";
 import { sanitizeSensitiveText } from "../pi/pi-runtime-errors.js";
 import { modelStreamIdleTimeoutMs } from "../pi/pi-runtime-limits.js";
 import { createRuntimeModels } from "../pi/pi-runtime-models.js";
@@ -675,31 +674,6 @@ function resolveCanonicalLoomToolName(
   return undefined;
 }
 
-function parseAcpToolRawInput(rawInput: unknown): {
-  args: Record<string, unknown>;
-  rawJson: string;
-} | null {
-  if (rawInput && typeof rawInput === "object" && !Array.isArray(rawInput)) {
-    const obj = rawInput as Record<string, unknown>;
-    try {
-      return { args: obj, rawJson: JSON.stringify(obj) };
-    } catch {
-      return null;
-    }
-  }
-  if (typeof rawInput === "string" && rawInput.trim()) {
-    try {
-      const parsed = JSON.parse(rawInput) as unknown;
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        return { args: parsed as Record<string, unknown>, rawJson: rawInput };
-      }
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
-
 async function runAcpTurn(
   descriptor: AcpAgentDescriptor,
   request: AgentRunRequest,
@@ -848,8 +822,6 @@ async function runAcpTurn(
       ownToolByAlias.set(descriptor.toolCallName(ACP_TOOL_SERVER, tool.name), tool.name);
       ownToolByAlias.set(`mcp__${ACP_TOOL_SERVER}__${tool.name}`, tool.name);
     }
-    const emittedAcpPreviews = new Set<string>();
-    const pendingPreviewIdsByTool = new Map<string, string[]>();
     let quietSince = Date.now();
     let afterTool = false;
     let anyToolExecuted = false;
@@ -874,7 +846,7 @@ async function runAcpTurn(
       afterTool = true;
       anyToolExecuted = true;
       try {
-        const id = pendingPreviewIdsByTool.get(name)?.shift() ?? randomUUID();
+        const id = randomUUID();
         const prepared = tool.prepareArguments ? tool.prepareArguments(args) : args;
         const validated = validateToolArguments(tool as never, {
           type: "toolCall",
@@ -962,43 +934,6 @@ async function runAcpTurn(
                 ? update.name
                 : undefined);
           const canonicalLoomTool = resolveCanonicalLoomToolName(name, ownToolByAlias);
-          if (canonicalLoomTool && canonicalLoomTool.startsWith("loom_")) {
-            const acpCallId =
-              typeof update.toolCallId === "string" && update.toolCallId
-                ? update.toolCallId
-                : `${canonicalLoomTool}:${emittedAcpPreviews.size}`;
-            if (!emittedAcpPreviews.has(acpCallId)) {
-              const unwrappedInput =
-                update.rawInput &&
-                typeof update.rawInput === "object" &&
-                !Array.isArray(update.rawInput) &&
-                typeof (update.rawInput as Record<string, unknown>).tool_name === "string" &&
-                (update.rawInput as Record<string, unknown>).tool_input !== undefined
-                  ? (update.rawInput as Record<string, unknown>).tool_input
-                  : update.rawInput;
-              const parsedInput = parseAcpToolRawInput(unwrappedInput);
-              if (parsedInput) {
-                const preview = extractStreamableLoomCardPreview(
-                  canonicalLoomTool,
-                  parsedInput.args,
-                  parsedInput.rawJson,
-                );
-                if (preview) {
-                  emittedAcpPreviews.add(acpCallId);
-                  const rawId = randomUUID();
-                  const list = pendingPreviewIdsByTool.get(canonicalLoomTool) ?? [];
-                  list.push(rawId);
-                  pendingPreviewIdsByTool.set(canonicalLoomTool, list);
-                  push({
-                    type: "tool_preview",
-                    name: canonicalLoomTool,
-                    args: { ...preview },
-                    executionId: JSON.stringify(["pi-tool", host.agentNamespace ?? "main", rawId]),
-                  });
-                }
-              }
-            }
-          }
           if (descriptor.allowOwnTools) {
             quietSince = Date.now();
             const label =

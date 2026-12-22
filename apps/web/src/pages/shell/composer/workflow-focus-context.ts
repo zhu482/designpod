@@ -1,12 +1,12 @@
-import type { MessageDescriptor } from "@lingui/core";
-import { i18n as coreI18n } from "@lingui/core";
-import { msg } from "@lingui/core/macro";
 import type {
   LoomWorkflowDefinition,
   LoomWorkflowNode,
   LoomWorkflowNodeKind,
   LoomWorkflowRun,
 } from "@designpod/canvas-contracts/workflow-graph";
+import type { MessageDescriptor } from "@lingui/core";
+import { i18n as coreI18n } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 import type { ComposerLoomCommand } from "./loom-composer-ecosystem";
 
 export interface WorkflowComposerScope {
@@ -81,12 +81,15 @@ export function buildWorkflowScopeContext(scope: WorkflowComposerScope): string 
     "The user is currently working inside the dedicated Workflow Editor page.",
     "Scope rules:",
     "- Focus exclusively on this workflow canvas: designing new workflows, explaining full workflow capabilities, optimizing/refining nodes & prompts, patching steps, and running/debugging workflows.",
-    "- Prefer native workflow tool `loom_workflow`: query (`action: \"list\" | \"get\" | \"capabilities\" | \"list_presets\"`), author (prefer `action: \"patch\"` with `patch_nodes`/`add_nodes`/`remove_node_ids`/`add_edges`/`remove_edge_ids` when editing an existing workflow so untouched nodes stay intact; use `action: \"save\"` omitting `workflow_id` to create a new workflow; use `action: \"duplicate\"` or `\"delete\"` for lifecycle actions), and execute (`action: \"start\" | \"status\" | \"approve_step\" | \"rerun_step\" | \"cancel\"`).",
+    '- Prefer native workflow tool `loom_workflow`: query (`action: "list" | "get" | "capabilities" | "list_presets"`), author (prefer `action: "patch"` with `patch_nodes`/`add_nodes`/`remove_node_ids`/`add_edges`/`remove_edge_ids` when editing an existing workflow so untouched nodes stay intact; use `action: "save"` omitting `workflow_id` to create a new workflow; use `action: "duplicate"` or `"delete"` for lifecycle actions), and execute (`action: "start" | "status" | "approve_step" | "rerun_step" | "cancel"`).',
     "- Do NOT create unrelated loose cards on the regular creative canvas unless the user explicitly asks to switch to the regular canvas.",
+    "- NEVER mention internal tool names, workflow_id, node IDs (n-trigger, n-llm, etc.), or raw branch keys (yes/no) to the user. Native workflow summary/approval/result cards appear automatically in chat, so keep your text reply to 1-2 short plain sentences.",
   ];
 
   if (!scope.workflow) {
-    lines.push("Active workflow: none selected yet (user can ask to create a new workflow or explore capabilities).");
+    lines.push(
+      "Active workflow: none selected yet (user can ask to create a new workflow or explore capabilities).",
+    );
     return lines.join("\n");
   }
 

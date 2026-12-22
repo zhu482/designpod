@@ -1,6 +1,6 @@
 import { LoomFlowCanvasShell } from "@designpod/canvas-workbench";
 import { useLingui } from "@lingui/react/macro";
-import { History, Play, Square } from "lucide-react";
+import { History, Play, Plus, Square, Workflow } from "lucide-react";
 import type { ReactNode } from "react";
 import { MediaLightbox } from "../../../components/MediaLightbox";
 import type { WorkflowComposerScope } from "../composer/workflow-focus-context";
@@ -17,6 +17,8 @@ export interface LoomWorkflowsViewProps {
   agentId?: string;
   projectId?: string | null;
   bots?: readonly LoomWorkflowBotOption[];
+  activeModelProvider?: string | null;
+  activeModelId?: string | null;
   initialWorkflowId?: string | null;
   onConsumeInitialWorkflow?: () => void;
   onOpenCanvasCard?: (target: { projectId: string; cardId: string }) => void;
@@ -38,6 +40,8 @@ export function LoomWorkflowsView({
   agentId = "default",
   projectId,
   bots = [],
+  activeModelProvider,
+  activeModelId,
   initialWorkflowId,
   onConsumeInitialWorkflow,
   onOpenCanvasCard,
@@ -50,6 +54,8 @@ export function LoomWorkflowsView({
     agentId,
     projectId,
     bots,
+    activeModelProvider,
+    activeModelId,
     initialWorkflowId,
     onConsumeInitialWorkflow,
     onOpenCanvasCard,
@@ -223,6 +229,36 @@ export function LoomWorkflowsView({
             <div className="absolute -top-24 left-1/3 size-96 rounded-full bg-primary/8 blur-3xl" />
             <div className="absolute bottom-0 right-1/4 size-96 rounded-full bg-warning/10 blur-3xl" />
           </div>
+
+          {!editor.loadingList && !workflow ? (
+            <div
+              data-testid="workflows-empty-state"
+              className="relative z-10 flex h-full w-full items-center justify-center px-6 lg:pr-[220px]"
+            >
+              <div className="flex max-w-sm flex-col items-center text-center">
+                <span className="mb-3 flex size-11 items-center justify-center rounded-2xl border border-border/70 bg-card text-foreground shadow-2xs">
+                  <Workflow className="size-5" aria-hidden="true" />
+                </span>
+                <h2 className="text-body font-semibold text-foreground">
+                  {editor.totalWorkflowCount === 0
+                    ? t`Build your first workflow`
+                    : t`Select or create a workflow`}
+                </h2>
+                <p className="mt-1.5 text-body-sm text-muted-foreground">
+                  {t`Start from a blank canvas, or tell the assistant on the right what steps you want to automate.`}
+                </p>
+                <button
+                  type="button"
+                  disabled={editor.creatingWorkflow}
+                  onClick={() => void editor.handleCreateWorkflow()}
+                  className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-label font-medium text-primary-foreground shadow-xs transition-opacity hover:opacity-90 disabled:opacity-60"
+                >
+                  <Plus className="size-4" aria-hidden="true" />
+                  <span>{t`New blank workflow`}</span>
+                </button>
+              </div>
+            </div>
+          ) : null}
 
           {workflow && (
             <div className="relative z-10 h-full w-full">

@@ -27,6 +27,7 @@ import { isZhLocale, pickLocaleText } from "./locale-utils";
 import { extractLoomAgentRelPath, scopeLoomHttpUrl } from "./loom-file-url";
 import { OPENBOT_COLOR_SCHEME_ATTRIBUTE, readOpenbotColorScheme } from "./openbot-color-scheme";
 import { PdfCardSurface } from "./pdf";
+import type { LoomPresentationDeck } from "./presentation";
 import {
   buildSingleSlideDocument,
   DESIGNPOD_PRESENTATION_SAVED_EVENT,
@@ -34,7 +35,6 @@ import {
   getDefaultNewPresentationHtml,
   getPresentationAspectRatio,
   inlineDeckImagesForPrint,
-  type LoomPresentationDeck,
   parsePresentationDeck,
 } from "./presentation";
 import type { LoomArtifactResource, LoomCanvasBackend, LoomPersonalAssetKind } from "./types";
@@ -140,13 +140,20 @@ function splitCssDeclarations(rawStyle: string): Array<{ prop: string; value: st
   return out;
 }
 
+const stylesheetVhCache = new WeakMap<
+  CSSStyleSheet,
+  { foldHeight: number; ruleCount: number; overrides: string[] }
+>();
+
 function collectStylesheetVhOverrides(
   rules: CSSRuleList | undefined,
   foldHeight: number,
   out: string[],
 ): void {
   if (!rules) return;
-  for (const rule of Array.from(rules)) {
+  for (let r = 0; r < rules.length; r += 1) {
+    const rule = rules[r];
+    if (!rule || rule.type === 5) continue; // Skip CSSFontFaceRule (@font-face)
     // CSSStyleRule (type === 1)
     if ("selectorText" in rule && "style" in rule) {
       const styleRule = rule as CSSStyleRule;
@@ -274,18 +281,34 @@ function isCanvasOverexposedPremultipliedWebgl(doc: Document, canvas: HTMLCanvas
 export function stabilizeLiveCanvasIframeDocument(doc: Document, foldHeight: number): void {
   const safeFold = Math.max(320, Math.round(foldHeight));
   const chunks: string[] = [
-    "::-webkit-scrollbar{display:none!important}html,body{scrollbar-width:none!important}",
+    "::-webkit-scrollbar{display:none!important}html,body{scrollbar-width:none!important;text-rendering:optimizeSpeed!important}p,li{text-wrap:auto!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}",
     CANVAS_SCROLL_REVEAL_CSS,
     buildScreenHeightOverrideCss(safeFold),
   ];
 
-  for (const sheet of Array.from(doc.styleSheets ?? [])) {
-    const owner = sheet.ownerNode;
-    if (owner instanceof Element && owner.hasAttribute(CANVAS_STABILIZER_STYLE_ATTR)) continue;
-    try {
-      collectStylesheetVhOverrides(sheet.cssRules, safeFold, chunks);
-    } catch {
-      /* Ignore cross-origin stylesheet restrictions. */
+  const styleSheets = doc.styleSheets;
+  if (styleSheets) {
+    for (let s = 0; s < styleSheets.length; s += 1) {
+      const sheet = styleSheets[s];
+      if (!sheet) continue;
+      const owner = sheet.ownerNode;
+      if (owner instanceof Element && owner.hasAttribute(CANVAS_STABILIZER_STYLE_ATTR)) continue;
+      try {
+        const rules = sheet.cssRules;
+        const ruleCount = rules?.length ?? 0;
+        if (ruleCount === 0) continue;
+        const cached = stylesheetVhCache.get(sheet);
+        if (cached && cached.foldHeight === safeFold && cached.ruleCount === ruleCount) {
+          if (cached.overrides.length > 0) chunks.push(...cached.overrides);
+          continue;
+        }
+        const overrides: string[] = [];
+        collectStylesheetVhOverrides(rules, safeFold, overrides);
+        stylesheetVhCache.set(sheet, { foldHeight: safeFold, ruleCount, overrides });
+        if (overrides.length > 0) chunks.push(...overrides);
+      } catch {
+        /* Ignore cross-origin stylesheet restrictions. */
+      }
     }
   }
 
@@ -1017,6 +1040,7 @@ function LoomArtifactPreview({
   const frameRef = React.useRef<HTMLIFrameElement>(null);
   const bodyObserverRef = React.useRef<ResizeObserver | null>(null);
   const lastSyncedWebSizeRef = React.useRef<{ width: number; height: number } | null>(null);
+  const lastStabilizedSheetCountRef = React.useRef(-1);
   const heightDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const retryTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastReportedThumbRef = React.useRef<string>("");
@@ -1212,6 +1236,7 @@ function LoomArtifactPreview({
         if (!doc) return;
         if (options?.restabilize) {
           stabilizeLiveCanvasIframeDocument(doc, defaultWebHeight);
+          lastStabilizedSheetCountRef.current = doc.styleSheets?.length ?? 0;
         }
         let measured = measureLiveWebDocumentSize(
           doc,
@@ -1265,9 +1290,18 @@ function LoomArtifactPreview({
   const scheduleSyncWebSize = React.useCallback(
     (target: HTMLIFrameElement | null) => {
       if (heightDebounceRef.current) clearTimeout(heightDebounceRef.current);
-      // Re-run `restabilize` on ResizeObserver ticks so late-injected stylesheets (e.g.
-      // Tailwind CDN) have their `vh` rules pinned before measuring, preventing 2x height blowups.
-      heightDebounceRef.current = setTimeout(() => syncWebSize(target, { restabilize: true }), 120);
+      // Only re-run `restabilize` when stylesheet count changes (e.g. Tailwind CDN or late webfont
+      // CSS arriving); ordinary layout ticks re-measure height without walking every DOM node.
+      heightDebounceRef.current = setTimeout(() => {
+        let restabilize = false;
+        try {
+          const sheetCount = target?.contentDocument?.styleSheets?.length ?? 0;
+          restabilize = sheetCount !== lastStabilizedSheetCountRef.current;
+        } catch {
+          restabilize = false;
+        }
+        syncWebSize(target, { restabilize });
+      }, 250);
     },
     [syncWebSize],
   );
@@ -1556,7 +1590,9 @@ function LoomArtifactPreview({
           const parsed = parsePresentationDeck(rawHtml, title, locale);
           if (parsed.slides.length > 0) {
             setPresentationDeck(parsed);
-            setPresentationSlideIndex((prev) => Math.max(0, Math.min(parsed.slides.length - 1, prev)));
+            setPresentationSlideIndex((prev) =>
+              Math.max(0, Math.min(parsed.slides.length - 1, prev)),
+            );
             setPresentationDeckReady(true);
             return;
           }
@@ -1578,7 +1614,10 @@ function LoomArtifactPreview({
 
   const activePresentationSlideDoc = React.useMemo(() => {
     if (!presentation || !presentationDeck?.slides.length) return null;
-    const clampedIdx = Math.max(0, Math.min(presentationDeck.slides.length - 1, presentationSlideIndex));
+    const clampedIdx = Math.max(
+      0,
+      Math.min(presentationDeck.slides.length - 1, presentationSlideIndex),
+    );
     const slide = presentationDeck.slides[clampedIdx];
     if (!slide) return null;
     return buildSingleSlideDocument(presentationDeck, slide, {
@@ -1598,6 +1637,7 @@ function LoomArtifactPreview({
 
   React.useEffect(() => {
     lastSyncedWebSizeRef.current = null;
+    lastStabilizedSheetCountRef.current = -1;
     iframeLoadSeqRef.current += 1;
     if (live) {
       setFrameLoaded(false);
@@ -1618,6 +1658,7 @@ function LoomArtifactPreview({
   }, [live, resolvedSrc]);
 
   const iframeOpaque = Boolean(fit && (frameLoaded || !hideFrameBehindThumb));
+  const hideStaticUnderLiveFrame = live && frameLoaded;
 
   return (
     <div
@@ -1679,7 +1720,8 @@ function LoomArtifactPreview({
                   objectPosition: "center",
                   display: "block",
                   pointerEvents: "none",
-                  opacity: hasLoadedStaticThumb ? 1 : 0,
+                  opacity: hasLoadedStaticThumb && !hideStaticUnderLiveFrame ? 1 : 0,
+                  visibility: hideStaticUnderLiveFrame ? "hidden" : "visible",
                 }
               : {
                   position: "absolute",
@@ -1689,7 +1731,8 @@ function LoomArtifactPreview({
                   height: "auto",
                   display: "block",
                   pointerEvents: "none",
-                  opacity: hasLoadedStaticThumb ? 1 : 0,
+                  opacity: hasLoadedStaticThumb && !hideStaticUnderLiveFrame ? 1 : 0,
+                  visibility: hideStaticUnderLiveFrame ? "hidden" : "visible",
                 }
           }
           onLoad={(event) => {

@@ -102,6 +102,9 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     runtimeSupported: true,
     adapterProviderId: "claude-code",
     models: [
+      { id: "sonnet", label: "Claude Sonnet (Latest)", images: true },
+      { id: "opus", label: "Claude Opus (Latest)", images: true },
+      { id: "haiku", label: "Claude Haiku (Latest)", images: true },
       { id: "claude-sonnet-4-6", label: "Claude Sonnet 4.6", images: true },
       { id: "claude-opus-4-6", label: "Claude Opus 4.6", images: true },
       { id: "claude-haiku-4-5", label: "Claude Haiku 4.5", images: true },
@@ -602,7 +605,7 @@ const MIN_COMPACT_TOKENS = 16_000;
 const MAX_COMPACT_TOKENS = 1_000_000;
 const SNAPSHOT_CACHE_TTL_MS = 60_000;
 const SNAPSHOT_STALE_TTL_MS = 5 * 60_000;
-const DISCOVERED_MODELS_TTL_MS = 5 * 60_000;
+const DISCOVERED_MODELS_TTL_MS = 2 * 60 * 60_000;
 
 interface StoredCliEnvRecord {
   key: string;
@@ -2188,18 +2191,27 @@ export class LoomCliRuntimeManager {
       return providers;
     });
     if (!checkUpdates) {
-      this.#inFlightProbe = probePromise.finally(() => {
-        if (this.#inFlightProbe === probePromise) {
+      const tracked = probePromise.finally(() => {
+        if (this.#inFlightProbe === tracked) {
           this.#inFlightProbe = null;
         }
       });
-      return this.#inFlightProbe;
+      this.#inFlightProbe = tracked;
+      return tracked;
     }
     return probePromise;
   }
 
   warmUp(): void {
     void this.listSnapshot({ checkUpdates: false }).catch(() => undefined);
+  }
+
+  /** Clear cached CLI model discovery snapshots so the next read re-probes immediately. */
+  invalidateModelCaches(): void {
+    this.#discoveredModelsCache.clear();
+    this.#inFlightModelRefresh.clear();
+    this.#snapshotCache = null;
+    this.#inFlightProbe = null;
   }
 
   async listSnapshot(options?: {
@@ -2210,6 +2222,7 @@ export class LoomCliRuntimeManager {
     const checkUpdates = options?.checkUpdates === true;
     let providers: readonly LoomCliProviderStatus[];
     if (checkUpdates) {
+      this.#discoveredModelsCache.clear();
       providers = await this.#startSnapshotProbe(true);
     } else if (this.#snapshotCache) {
       const age = Date.now() - this.#snapshotCache.fetchedAt;

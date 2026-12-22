@@ -782,12 +782,17 @@ export const WEBPAGE_EDITOR_INJECTED_CSS = `
   }
 `;
 
+const injectedEditorStyleDocs = new WeakSet<Document>();
+
 export function ensureEditorStyleTag(doc: Document): void {
-  if (doc.querySelector(`style[${EDITOR_STYLE_ATTR}]`)) return;
-  const style = doc.createElement("style");
-  style.setAttribute(EDITOR_STYLE_ATTR, "true");
-  style.textContent = WEBPAGE_EDITOR_INJECTED_CSS;
-  (doc.head || doc.documentElement).appendChild(style);
+  if (injectedEditorStyleDocs.has(doc)) return;
+  if (!doc.querySelector(`style[${EDITOR_STYLE_ATTR}]`)) {
+    const style = doc.createElement("style");
+    style.setAttribute(EDITOR_STYLE_ATTR, "true");
+    style.textContent = WEBPAGE_EDITOR_INJECTED_CSS;
+    (doc.head || doc.documentElement).appendChild(style);
+  }
+  injectedEditorStyleDocs.add(doc);
 }
 
 /**

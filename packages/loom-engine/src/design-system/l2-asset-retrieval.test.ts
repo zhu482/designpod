@@ -10,6 +10,7 @@ import {
 } from "./compiler.js";
 import {
   findSimilarDesignSystems,
+  L2_QUERY_MIN_RELEVANCE_SCORE,
   resolveSummaryDepth,
   searchDesignSystemCatalog,
 } from "./l2-asset-retrieval.js";
@@ -594,5 +595,63 @@ describe("L2 unified search & priority weighting", () => {
       limit: 5,
     });
     expect(similar.map((i) => i.id)).toEqual(["match-dark-tech", "distant-light-cafe"]);
+  });
+
+  it("prevents a weak off-topic full spec from outranking a multi-signal on-topic visual spec", () => {
+    const offTopicFull = makeSummary({
+      id: "full-arch",
+      name: "Swiss Concrete Architecture · v6",
+      description: "Minimalist architecture studio portfolio",
+      tags: ["极简", "建筑"],
+      tagsEn: ["minimal", "architecture"],
+      schemaVersion: "6.0",
+      depth: "full",
+      granularity: "site",
+      facets: { domain: ["建筑"], style: ["极简"], layout: [], mood: [], pageType: [] },
+    });
+    const onTopicVisual = makeSummary({
+      id: "visual-coffee",
+      name: "Artisan Coffee Roasters",
+      description: "Warm specialty coffee roastery and cafe storefront",
+      tags: ["咖啡", "烘焙", "温暖", "餐饮"],
+      tagsEn: ["coffee", "cafe", "roastery", "warm"],
+      schemaVersion: "6.0",
+      depth: "visual",
+      granularity: "site",
+      facets: { domain: ["餐饮"], style: ["温暖"], layout: [], mood: [], pageType: [] },
+    });
+
+    const res = searchDesignSystemCatalog([offTopicFull, onTopicVisual], {
+      query: "极简 温暖 精品咖啡 手冲烘焙独立站",
+      scope: "all",
+      limit: 5,
+      seed: 1,
+      recordRecent: false,
+    });
+    expect(res.items[0]?.id).toBe("visual-coffee");
+  });
+
+  it("strips generic website carrier words under minRelevanceScore so niche OOD queries return empty", () => {
+    const genericFull = makeSummary({
+      id: "full-swiss-brand",
+      name: "Swiss Sphere · v6",
+      description: "Monochrome studio brand website",
+      tags: ["品牌官网", "极简"],
+      schemaVersion: "6.0",
+      depth: "full",
+      granularity: "site",
+      facets: { domain: ["品牌官网"], style: ["极简"], layout: [], mood: [], pageType: [] },
+    });
+
+    const res = searchDesignSystemCatalog([genericFull], {
+      query: "做一个母婴月子中心与婴幼儿纸尿裤产后护理品牌官网",
+      scope: "all",
+      granularity: "site",
+      minRelevanceScore: L2_QUERY_MIN_RELEVANCE_SCORE,
+      limit: 5,
+      seed: 1,
+      recordRecent: false,
+    });
+    expect(res.items).toEqual([]);
   });
 });

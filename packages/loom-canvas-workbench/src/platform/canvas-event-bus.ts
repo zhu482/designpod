@@ -256,6 +256,8 @@ export interface LoomCanvasEventMap {
     height?: number;
     clips?: Array<Record<string, unknown>>;
     trackStates?: Array<Record<string, unknown>>;
+    scriptNodeId?: string;
+    scriptMarkdown?: string;
     savedAt?: number;
   };
   "loom:video-exported-to-canvas": Record<string, unknown>;

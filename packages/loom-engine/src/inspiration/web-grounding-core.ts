@@ -490,9 +490,13 @@ export function buildWebReferenceCraftBrief(
     const scoreNote =
       typeof tax.aestheticScore === "number" ? `审美评级 ${tax.aestheticScore}/9` : undefined;
     const toneHue = [toneLabel, hueLabel].filter(Boolean).join("/");
-    const anatomyParts = [scopeLabel, pageLabel, toneHue || undefined, densityLabel, scoreNote].filter(
-      Boolean,
-    );
+    const anatomyParts = [
+      scopeLabel,
+      pageLabel,
+      toneHue || undefined,
+      densityLabel,
+      scoreNote,
+    ].filter(Boolean);
     if (anatomyParts.length > 0) {
       lines.push(`   - 13 维工艺解剖：${anatomyParts.join(" · ")}`);
     }
@@ -537,12 +541,31 @@ export function buildWebReferenceCraftBrief(
  * prevents style-only reference screenshots saved in the user's personal library from being
  * silently embedded as `<img src="...">` product photos (explicit AI/user requests still win).
  */
+const EXPLICIT_EMBEDDABLE_ROLES = new Set([
+  "brand-logo",
+  "real-product",
+  "ui-screenshot",
+  "people-team",
+  "brand-document",
+]);
+
 export function isPersonalAssetAutoEmbeddable(asset: {
   readonly taxonomy?: PersonalAssetTaxonomy | undefined;
+  readonly source?:
+    | { readonly origin?: string | undefined; readonly url?: string | undefined }
+    | undefined;
 }): boolean {
   const tax = asset.taxonomy;
-  if (!tax) return true;
-  if (tax.assetRole === "style-reference-only") return false;
-  if (tax.slotFit === "not-for-embed") return false;
+  if (tax?.assetRole === "style-reference-only") return false;
+  if (tax?.slotFit === "not-for-embed") return false;
+  const origin = asset.source?.origin;
+  const isSavedReferenceOrigin =
+    origin === "inspiration" ||
+    origin === "browser-capture" ||
+    origin === "canvas-output" ||
+    Boolean(asset.source?.url?.trim());
+  if (isSavedReferenceOrigin && (!tax || !EXPLICIT_EMBEDDABLE_ROLES.has(tax.assetRole))) {
+    return false;
+  }
   return true;
 }

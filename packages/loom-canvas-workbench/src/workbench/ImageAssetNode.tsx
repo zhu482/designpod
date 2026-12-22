@@ -1,54 +1,72 @@
-'use client';
-import { CanvasFailedState } from './CanvasFailedState';
+"use client";
+import { CanvasFailedState } from "./CanvasFailedState";
+import { isVisualModelEnabled, resolveImageEditVisualModel } from "./visual-model-routing";
+import { useCanvasImageModels } from "../platform/media-catalog";
 import {
-  isVisualModelEnabled,
-  resolveImageEditVisualModel,
-} from './visual-model-routing';
-import { useCanvasImageModels } from '../platform/media-catalog';
-import { Crop, FileText, Link2, MessageSquarePlus, Pencil, RefreshCw, RotateCw, SlidersHorizontal, Sparkles, Wand2 } from 'lucide-react';
-import { CanvasCardMoreMenu } from './CanvasCardMoreMenu';
-import { CanvasExportButton } from './CanvasExportButton';
-import { CanvasSaveAssetButton } from './CanvasSaveAssetButton';
-import { ian } from '../locales/image-asset-node';
-import { cr } from '../locales/canvas-remainder';
+  Crop,
+  FileText,
+  Link2,
+  MessageSquarePlus,
+  Pencil,
+  RefreshCw,
+  RotateCw,
+  SlidersHorizontal,
+  Sparkles,
+  Wand2,
+} from "lucide-react";
+import { CanvasCardMoreMenu } from "./CanvasCardMoreMenu";
+import { CanvasExportButton } from "./CanvasExportButton";
+import { CanvasSaveAssetButton } from "./CanvasSaveAssetButton";
+import { ian } from "../locales/image-asset-node";
+import { cr } from "../locales/canvas-remainder";
 
-import React from 'react';
-import { ImageReferenceResourcePicker, type CanvasReferenceResource } from './ImageReferenceResourcePicker';
-import type { CanvasResultSnapshot } from '@designpod/canvas-contracts';
-import { isCanvasCardAspectMismatched, resolveImageAspectSize } from '@designpod/canvas-contracts/canvas-layout';
-import { pasteImageReferences } from './canvas-file-import';
-import { CanvasPreviewImage } from './CanvasPreviewImage';
-import { CanvasGeneratingWave } from './CanvasGeneratingWave';
+import React from "react";
+import {
+  ImageReferenceResourcePicker,
+  type CanvasReferenceResource,
+} from "./ImageReferenceResourcePicker";
+import type { CanvasResultSnapshot } from "@designpod/canvas-contracts";
+import {
+  isCanvasCardAspectMismatched,
+  resolveImageAspectSize,
+} from "@designpod/canvas-contracts/canvas-layout";
+import { pasteImageReferences } from "./canvas-file-import";
+import { CanvasPreviewImage } from "./CanvasPreviewImage";
+import { CanvasGeneratingWave } from "./CanvasGeneratingWave";
 import {
   Button,
   RichInlineImageChip,
   RichInlinePillChip,
   RichInlineSurface,
-} from '@designpod/canvas-components';
-import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
-import { projectScopedUrl, projectFileUrl } from '../platform/api-base';
-import { useCanvasLocale } from '../platform/canvas-locale';
-import { setImageGroupHot, scheduleClearImageGroupHot } from './imageGroupHot';
-import CropEditor from './crop/CropEditor';
-import RotateEditor from './rotate/RotateEditor';
-import { RotateCornerTriggers } from './rotate/RotateCornerTriggers';
-import type { InitialRotateDrag } from './rotate/rotate-geometry';
-import ImageAdjustOverlay from './ImageAdjustOverlay';
-import ImageEditorView from './ImageEditorView';
-import type { CanvasNodeCreationKind } from './canvas-node-catalog';
-import { excludedCanvasDownstreamKinds } from './canvas-node-catalog';
-import { CanvasNodeSourceHandle } from './CanvasNodeSourceHandle';
-import { CanvasNodeActions } from './CanvasNodeActions';
-import { CanvasWorkflowStepBadge, type CanvasWorkflowStepBadgeInfo } from './CanvasWorkflowStepBadge';
+} from "@designpod/canvas-components";
+import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
+import { projectScopedUrl, projectFileUrl } from "../platform/api-base";
+import { useCanvasLocale } from "../platform/canvas-locale";
+import { setImageGroupHot, scheduleClearImageGroupHot } from "./imageGroupHot";
+import CropEditor from "./crop/CropEditor";
+import RotateEditor from "./rotate/RotateEditor";
+import { RotateCornerTriggers } from "./rotate/RotateCornerTriggers";
+import type { InitialRotateDrag } from "./rotate/rotate-geometry";
+import ImageAdjustOverlay from "./ImageAdjustOverlay";
+import ImageEditorView from "./ImageEditorView";
+import type { CanvasNodeCreationKind } from "./canvas-node-catalog";
+import { excludedCanvasDownstreamKinds } from "./canvas-node-catalog";
+import { CanvasNodeSourceHandle } from "./CanvasNodeSourceHandle";
+import { CanvasNodeActions } from "./CanvasNodeActions";
+import {
+  CanvasWorkflowStepBadge,
+  type CanvasWorkflowStepBadgeInfo,
+  resolveWorkflowStepFailure,
+} from "./CanvasWorkflowStepBadge";
 import {
   linkedAttachmentsFingerprint,
   type CanvasLinkedAttachment,
-} from './canvas-linked-attachments';
-import { useRegisterCascadeRunner } from './canvas-cascade-refresh';
-import { openCanvasProjectAssets } from './CanvasComposerChrome';
-import { CanvasCardComposer } from './CanvasCardComposer';
-import { ImageGenerationOptionControls } from './ImageGenerationOptionControls';
-import { useInlineAttachmentEditor } from './useInlineCanvasTokens';
+} from "./canvas-linked-attachments";
+import { useRegisterCascadeRunner } from "./canvas-cascade-refresh";
+import { openCanvasProjectAssets } from "./CanvasComposerChrome";
+import { CanvasCardComposer } from "./CanvasCardComposer";
+import { ImageGenerationOptionControls } from "./ImageGenerationOptionControls";
+import { useInlineAttachmentEditor } from "./useInlineCanvasTokens";
 
 const MAX_W = 420;
 const MAX_H = 360;
@@ -72,17 +90,17 @@ export type WorkbenchImage = {
   naturalHeight?: number;
   width?: number;
   height?: number;
-  status?: 'ready' | 'generating' | 'failed';
+  status?: "ready" | "generating" | "failed";
   generatingStartedAt?: number;
   taskId?: string;
   slotId?: string;
-  ratio?: '1:1' | '2:3' | '3:2' | '3:4' | '4:3' | '4:5' | '5:4' | '9:16' | '16:9' | '21:9';
+  ratio?: "1:1" | "2:3" | "3:2" | "3:4" | "4:3" | "4:5" | "5:4" | "9:16" | "16:9" | "21:9";
   model?: string;
   variant?: string;
   outputIndex?: number;
   prompt?: string;
   negativePrompt?: string;
-  resolution?: '2K' | '4K';
+  resolution?: "2K" | "4K";
   error?: string;
   /** 生图结果所属的视觉母卡；手动导入图片无此字段。 */
   sourceInstanceId?: string;
@@ -96,7 +114,7 @@ export type WorkbenchImage = {
   excludeFromAutoGroup?: boolean;
   /** 所属参考图组；有值时 x/y 为相对组内坐标 */
   groupId?: string;
-  assetKind?: 'generated' | 'cutout';
+  assetKind?: "generated" | "cutout";
   /** Media-task id while this source is being cut out or while its derivative is pending. */
   cutoutTaskId?: string;
   /** Deterministic fingerprint of upstream data-edge attachments when this image last generated. */
@@ -106,21 +124,24 @@ export type WorkbenchImage = {
   /** True while placed by a workflow flow before its image step has generated output. */
   workflowPending?: boolean;
   /** Canvas layout zone tag persisted for Moodboard vs. Creation separation. */
-  chatSyncZone?: 'creation' | 'moodboard';
+  chatSyncZone?: "creation" | "moodboard";
   source?: string;
 };
 
-const RATIO_SIZE: Record<NonNullable<WorkbenchImage['ratio']>, { width: number; height: number }> = {
-  '1:1': { width: 320, height: 320 },
-  '2:3': { width: 240, height: 360 },
-  '3:2': { width: 420, height: 280 },
-  '3:4': { width: 270, height: 360 },
-  '4:3': { width: 420, height: 315 },
-  '4:5': { width: 288, height: 360 },
-  '5:4': { width: 400, height: 320 },
-  '9:16': { width: 203, height: 360 },
-  '16:9': { width: 420, height: 236 },
-  '21:9': { width: 462, height: 198 },
+const RATIO_SIZE: Record<
+  NonNullable<WorkbenchImage["ratio"]>,
+  { width: number; height: number }
+> = {
+  "1:1": { width: 320, height: 320 },
+  "2:3": { width: 240, height: 360 },
+  "3:2": { width: 420, height: 280 },
+  "3:4": { width: 270, height: 360 },
+  "4:3": { width: 420, height: 315 },
+  "4:5": { width: 288, height: 360 },
+  "5:4": { width: 400, height: 320 },
+  "9:16": { width: 203, height: 360 },
+  "16:9": { width: 420, height: 236 },
+  "21:9": { width: 462, height: 198 },
 };
 
 export function getImageDisplaySize(naturalWidth?: number, naturalHeight?: number) {
@@ -157,15 +178,35 @@ export type ImageAssetData = {
   onCutout: (id: string) => void;
   onAddToChat: (id: string) => void;
   onSendAnnotatedToAI: (id: string, file: File, instruction: string) => void | Promise<void>;
-  onAddConnectedNode: (sourceId: string, kind: ImageConnectedNodeKind, origin: ImageConnectedNodeOrigin) => void;
+  onAddConnectedNode: (
+    sourceId: string,
+    kind: ImageConnectedNodeKind,
+    origin: ImageConnectedNodeOrigin,
+  ) => void;
   /** 画布内裁剪完成：直接用裁剪结果替换本节点图片 */
-  onCropCommit: (id: string, file: File, meta: { width: number; height: number }) => boolean | void | Promise<boolean | void>;
+  onCropCommit: (
+    id: string,
+    file: File,
+    meta: { width: number; height: number },
+  ) => boolean | void | Promise<boolean | void>;
   /** 标注属于派生版本：保留原图，在右侧创建新图片并连线。 */
-  onAnnotationCommit: (id: string, file: File, meta: { width: number; height: number }) => boolean | void | Promise<boolean | void>;
+  onAnnotationCommit: (
+    id: string,
+    file: File,
+    meta: { width: number; height: number },
+  ) => boolean | void | Promise<boolean | void>;
 };
 
 export type ContinueGenerateParams = {
-  references?: Array<{ name: string; path: string; mimeType: string; size: number; content?: string; sourceNodeId?: string; validationError?: string }>;
+  references?: Array<{
+    name: string;
+    path: string;
+    mimeType: string;
+    size: number;
+    content?: string;
+    sourceNodeId?: string;
+    validationError?: string;
+  }>;
   models: string[];
   count: number;
   ratios: string[];
@@ -181,7 +222,7 @@ export type ImageConnectedNodeOrigin = {
   /** Initial instruction for a connected text generator; source content stays upstream. */
   textInstruction?: string;
   /** Skip the storyboard entry choice when the source action already defines the route. */
-  storyboardEntryMode?: 'generate';
+  storyboardEntryMode?: "generate";
   title?: string;
   x: number;
   y: number;
@@ -190,11 +231,22 @@ export type ImageConnectedNodeOrigin = {
   /** Optional storyboard seed when a shot materializes into an image generator. */
   prompt?: string;
   attachments?: Array<{ name: string; path: string; size: number; mimeType: string }>;
-  imageRatio?: '1:1' | '2:3' | '3:2' | '3:4' | '4:3' | '4:5' | '5:4' | '9:16' | '16:9' | '21:9';
+  imageRatio?: "1:1" | "2:3" | "3:2" | "3:4" | "4:3" | "4:5" | "5:4" | "9:16" | "16:9" | "21:9";
 };
 
-const IMAGE_PROMPT_RATIOS = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'] as const;
-const IMAGE_PROMPT_RESOLUTIONS = ['2K', '4K'] as const;
+const IMAGE_PROMPT_RATIOS = [
+  "1:1",
+  "2:3",
+  "3:2",
+  "3:4",
+  "4:3",
+  "4:5",
+  "5:4",
+  "9:16",
+  "16:9",
+  "21:9",
+] as const;
+const IMAGE_PROMPT_RESOLUTIONS = ["2K", "4K"] as const;
 
 export function CropIcon() {
   return <Crop size={18} strokeWidth={1.75} aria-hidden="true" />;
@@ -222,7 +274,9 @@ export function ChatAddIcon() {
 
 export function imageFileUrl(path: string, version?: string | number) {
   const base = projectFileUrl(path);
-  return version === undefined || base.startsWith('blob:') ? base : `${base}${base.includes('?') ? '&' : '?'}v=${encodeURIComponent(String(version))}`;
+  return version === undefined || base.startsWith("blob:")
+    ? base
+    : `${base}${base.includes("?") ? "&" : "?"}v=${encodeURIComponent(String(version))}`;
 }
 
 /**
@@ -233,13 +287,13 @@ export function imageFileUrl(path: string, version?: string | number) {
  * `projectScopedUrl` 幂等：已是项目作用域或绝对 URL 都原样返回。
  */
 export function resolveImageSrc(src: string | undefined): string {
-  if (!src) return '';
+  if (!src) return "";
   if (/^(https?:|data:|blob:)/i.test(src)) return src;
   return projectScopedUrl(src);
 }
 
 function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetData>>) {
-  const isZh = useCanvasLocale() === 'zh-CN';
+  const isZh = useCanvasLocale() === "zh-CN";
   const {
     image,
     cropSaving,
@@ -257,34 +311,45 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
     cutoutBusy,
   } = data;
   const grouped = Boolean(image.groupId);
-  const status = image.status === 'generating' || image.status === 'failed' ? image.status : 'ready';
+  const wfStep = resolveWorkflowStepFailure(data.workflowStepBadge);
+  const status =
+    image.status === "generating" || wfStep.running
+      ? "generating"
+      : image.status === "failed" || wfStep.failed
+        ? "failed"
+        : "ready";
   // Imported inspiration may carry a seed prompt. Preserve generation controls
   // for results and for existing work with attached inputs.
-  const material = image.chatSyncZone === 'moodboard' &&
-    !image.assetKind && !image.taskId && !image.sourceInstanceId && !image.parentImageId &&
-    !image.parentGroupId && !image.generationDraft?.references?.length && !data.linkedAttachments?.length;
+  const material =
+    image.chatSyncZone === "moodboard" &&
+    !image.assetKind &&
+    !image.taskId &&
+    !image.sourceInstanceId &&
+    !image.parentImageId &&
+    !image.parentGroupId &&
+    !image.generationDraft?.references?.length &&
+    !data.linkedAttachments?.length;
   const canRetryImageTask = Boolean(
-    (image.assetKind === 'cutout' && image.cutoutSourceImageId) ||
-    (image.taskId && image.slotId),
+    (image.assetKind === "cutout" && image.cutoutSourceImageId) || (image.taskId && image.slotId),
   );
-  const workflowRetry =
-    data.workflowStepBadge?.status === 'failed' &&
-    data.workflowStepBadge.stepId &&
-    data.workflowStepBadge.onRetryStep
-      ? () => data.workflowStepBadge?.onRetryStep?.(data.workflowStepBadge.stepId!)
-      : undefined;
-  const retryHandler = canRetryImageTask ? () => onRetry(image.id) : workflowRetry;
+  const retryHandler = wfStep.onRetry ?? (canRetryImageTask ? () => onRetry(image.id) : undefined);
   const [cropping, setCropping] = React.useState(false);
   const [adjusting, setAdjusting] = React.useState(false);
   const [annotating, setAnnotating] = React.useState(false);
   const [rotating, setRotating] = React.useState(false);
   const [initialRotateDrag, setInitialRotateDrag] = React.useState<InitialRotateDrag | null>(null);
-  const [promptDraft, setPromptDraft] = React.useState(image.generationDraft?.prompt ?? image.prompt ?? '');
+  const [promptDraft, setPromptDraft] = React.useState(
+    image.generationDraft?.prompt ?? image.prompt ?? "",
+  );
   const [referencePickerOpen, setReferencePickerOpen] = React.useState(false);
-  const [extraReferences, setExtraReferences] = React.useState<NonNullable<ContinueGenerateParams['references']>>(image.generationDraft?.references || []);
+  const [extraReferences, setExtraReferences] = React.useState<
+    NonNullable<ContinueGenerateParams["references"]>
+  >(image.generationDraft?.references || []);
   const [promptSubmitting, setPromptSubmitting] = React.useState(false);
-  const [promptError, setPromptError] = React.useState('');
-  React.useEffect(() => { setPromptError(''); }, [image.id]);
+  const [promptError, setPromptError] = React.useState("");
+  React.useEffect(() => {
+    setPromptError("");
+  }, [image.id]);
   React.useEffect(() => {
     if (!selected) {
       setCropping(false);
@@ -294,14 +359,30 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
       setInitialRotateDrag(null);
     }
   }, [selected]);
-  const addReferences = (references: NonNullable<ContinueGenerateParams['references']>) => setExtraReferences(current => [...new Map([...current, ...references].map(ref => [ref.path, ref])).values()]);
+  const addReferences = (references: NonNullable<ContinueGenerateParams["references"]>) =>
+    setExtraReferences((current) => [
+      ...new Map([...current, ...references].map((ref) => [ref.path, ref])).values(),
+    ]);
   const uploadReferences = async (files: readonly File[]) => {
     try {
       if (!data.onUploadReference) throw new Error(ian().uploadUnsupported);
-      if (files.some(file => !file.type.startsWith('image/'))) throw new Error(ian().pickImageRef);
-      const refs = await Promise.all(files.map(async file => ({ ...await data.onUploadReference!(file), name: file.name, mimeType: file.type, size: file.size })));
-      addReferences(refs); return true;
-    } catch (error) { const reason = error instanceof Error ? error : new Error(ian().uploadFailed); setPromptError(reason.message); throw reason; }
+      if (files.some((file) => !file.type.startsWith("image/")))
+        throw new Error(ian().pickImageRef);
+      const refs = await Promise.all(
+        files.map(async (file) => ({
+          ...(await data.onUploadReference!(file)),
+          name: file.name,
+          mimeType: file.type,
+          size: file.size,
+        })),
+      );
+      addReferences(refs);
+      return true;
+    } catch (error) {
+      const reason = error instanceof Error ? error : new Error(ian().uploadFailed);
+      setPromptError(reason.message);
+      throw reason;
+    }
   };
   const IMAGE_PROMPT_MODELS = useCanvasImageModels();
   const [promptModel, setPromptModel] = React.useState(() =>
@@ -313,8 +394,14 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
       setPromptModel(resolveImageEditVisualModel(promptModel));
     }
   }, [IMAGE_PROMPT_MODELS, promptModel]);
-  const [promptRatio, setPromptRatio] = React.useState<NonNullable<WorkbenchImage['ratio']>>(image.generationDraft?.ratios[0] as WorkbenchImage['ratio'] || image.ratio || '1:1');
-  const [promptResolution, setPromptResolution] = React.useState<NonNullable<WorkbenchImage['resolution']>>(image.generationDraft?.resolution as WorkbenchImage['resolution'] || image.resolution || '2K');
+  const [promptRatio, setPromptRatio] = React.useState<NonNullable<WorkbenchImage["ratio"]>>(
+    (image.generationDraft?.ratios[0] as WorkbenchImage["ratio"]) || image.ratio || "1:1",
+  );
+  const [promptResolution, setPromptResolution] = React.useState<
+    NonNullable<WorkbenchImage["resolution"]>
+  >(
+    (image.generationDraft?.resolution as WorkbenchImage["resolution"]) || image.resolution || "2K",
+  );
   const [promptCount, setPromptCount] = React.useState(image.generationDraft?.count || 1);
   const [promptExpanded, setPromptExpanded] = React.useState(false);
   const [natural, setNatural] = React.useState({
@@ -331,20 +418,29 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
   const display = React.useMemo(() => {
     if (data.displaySize) return data.displaySize;
     const hasStoredSize =
-      typeof image.width === 'number' &&
+      typeof image.width === "number" &&
       Number.isFinite(image.width) &&
       image.width > 0 &&
-      typeof image.height === 'number' &&
+      typeof image.height === "number" &&
       Number.isFinite(image.height) &&
       image.height > 0;
-    if (status === 'ready' && natural.w > 0 && natural.h > 0) {
-      if (hasStoredSize && !isCanvasCardAspectMismatched(image.width, image.height, natural.w, natural.h)) {
+    if (status === "ready" && natural.w > 0 && natural.h > 0) {
+      if (
+        hasStoredSize &&
+        !isCanvasCardAspectMismatched(image.width, image.height, natural.w, natural.h)
+      ) {
         return { width: Math.round(image.width!), height: Math.round(image.height!) };
       }
       return getImageDisplaySize(natural.w, natural.h);
     }
-    const ratioSize = image.ratio ? (RATIO_SIZE[image.ratio] ?? resolveImageAspectSize(image.ratio)) : undefined;
-    if (ratioSize && (!hasStoredSize || isCanvasCardAspectMismatched(image.width, image.height, ratioSize.width, ratioSize.height))) {
+    const ratioSize = image.ratio
+      ? (RATIO_SIZE[image.ratio] ?? resolveImageAspectSize(image.ratio))
+      : undefined;
+    if (
+      ratioSize &&
+      (!hasStoredSize ||
+        isCanvasCardAspectMismatched(image.width, image.height, ratioSize.width, ratioSize.height))
+    ) {
       return ratioSize;
     }
     if (hasStoredSize) {
@@ -353,20 +449,44 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
     return getImageDisplaySize(natural.w, natural.h);
   }, [data.displaySize, image.height, image.ratio, image.width, natural, status]);
 
-  const lastDraft = React.useRef(JSON.stringify({ prompt: promptDraft, models: [promptModel], ratios: [promptRatio],
-    resolution: promptResolution, count: promptCount, references: extraReferences }));
+  const lastDraft = React.useRef(
+    JSON.stringify({
+      prompt: promptDraft,
+      models: [promptModel],
+      ratios: [promptRatio],
+      resolution: promptResolution,
+      count: promptCount,
+      references: extraReferences,
+    }),
+  );
   // Persist user edits only. Mounting a new image must not mutate its history snapshot.
   React.useEffect(() => {
-    const draft = { prompt: promptDraft, models: [promptModel], ratios: [promptRatio],
-      resolution: promptResolution, count: promptCount, references: extraReferences };
+    const draft = {
+      prompt: promptDraft,
+      models: [promptModel],
+      ratios: [promptRatio],
+      resolution: promptResolution,
+      count: promptCount,
+      references: extraReferences,
+    };
     const serialized = JSON.stringify(draft);
     if (serialized === lastDraft.current) return;
     lastDraft.current = serialized;
     if (serialized !== JSON.stringify(image.generationDraft)) data.onDraftChange?.(image.id, draft);
-  }, [promptDraft, promptModel, promptRatio, promptResolution, promptCount, extraReferences, image.id, image.generationDraft, data.onDraftChange]);
+  }, [
+    promptDraft,
+    promptModel,
+    promptRatio,
+    promptResolution,
+    promptCount,
+    extraReferences,
+    image.id,
+    image.generationDraft,
+    data.onDraftChange,
+  ]);
 
   const linkedAttachments = React.useMemo(
-    () => (data.linkedAttachments || []).filter(item => !item.validationError),
+    () => (data.linkedAttachments || []).filter((item) => !item.validationError),
     [data.linkedAttachments],
   );
   const inlineRefEntries = React.useMemo(() => {
@@ -377,15 +497,18 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
       mimeType: string;
       isImage: boolean;
       locked: boolean;
-      source: 'self' | 'linked' | 'extra';
+      source: "self" | "linked" | "extra";
     }> = [];
     const seen = new Set<string>();
     const seenPaths = new Set<string>();
     const hasOtherImageRef = Boolean(
-      image.path && (
-        linkedAttachments.some(ref => ref.mimeType.startsWith('image/') && ref.path !== image.path)
-        || extraReferences.some(ref => ref.mimeType.startsWith('image/') && ref.path !== image.path)
-      ),
+      image.path &&
+        (linkedAttachments.some(
+          (ref) => ref.mimeType.startsWith("image/") && ref.path !== image.path,
+        ) ||
+          extraReferences.some(
+            (ref) => ref.mimeType.startsWith("image/") && ref.path !== image.path,
+          )),
     );
     // Match generateVisualFromImage ordering: when additional image refs exist, show the
     // current image first as locked Image1 so extra refs align 1:1 with 圖2, 圖3, etc.
@@ -397,10 +520,10 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
         id: selfId,
         name: image.name || ian().currentImage,
         path: image.path,
-        mimeType: 'image/*',
+        mimeType: "image/*",
         isImage: true,
         locked: true,
-        source: 'self',
+        source: "self",
       });
     }
     for (const ref of linkedAttachments) {
@@ -414,9 +537,9 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
         name: ref.name,
         path: ref.path,
         mimeType: ref.mimeType,
-        isImage: ref.mimeType.startsWith('image/'),
+        isImage: ref.mimeType.startsWith("image/"),
         locked: true,
-        source: 'linked',
+        source: "linked",
       });
     }
     for (const ref of extraReferences) {
@@ -430,33 +553,33 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
         name: ref.name,
         path: ref.path,
         mimeType: ref.mimeType,
-        isImage: ref.mimeType.startsWith('image/'),
+        isImage: ref.mimeType.startsWith("image/"),
         locked: false,
-        source: 'extra',
+        source: "extra",
       });
     }
     return entries;
   }, [image.name, image.path, linkedAttachments, extraReferences]);
 
   const inlineRefById = React.useMemo(
-    () => new Map(inlineRefEntries.map(entry => [entry.id, entry])),
+    () => new Map(inlineRefEntries.map((entry) => [entry.id, entry])),
     [inlineRefEntries],
   );
   const inlineItems = React.useMemo(
     () =>
-      inlineRefEntries.map(entry => ({
+      inlineRefEntries.map((entry) => ({
         id: entry.id,
-        kind: (entry.isImage ? 'image' : 'pill') as 'image' | 'pill',
+        kind: (entry.isImage ? "image" : "pill") as "image" | "pill",
         locked: entry.locked,
-        pinToStart: entry.source === 'self',
+        pinToStart: entry.source === "self",
       })),
     [inlineRefEntries],
   );
 
   const handleRemoveInlineRef = React.useCallback((id: string) => {
-    if (!id.startsWith('extra:')) return;
-    const targetPath = id.slice('extra:'.length);
-    setExtraReferences(current => current.filter(item => item.path !== targetPath));
+    if (!id.startsWith("extra:")) return;
+    const targetPath = id.slice("extra:".length);
+    setExtraReferences((current) => current.filter((item) => item.path !== targetPath));
   }, []);
 
   const inlineEditor = useInlineAttachmentEditor({
@@ -465,7 +588,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
     items: inlineItems,
     onTextChange: setPromptDraft,
     onRemoveItem: handleRemoveInlineRef,
-    indexPrefix: isZh ? '图' : 'Image',
+    indexPrefix: isZh ? "图" : "Image",
     commitDebounceMs: 160,
   });
 
@@ -473,7 +596,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
     const order = new Map<string, number>();
     let n = 0;
     for (const tok of inlineEditor.tokens) {
-      if (tok.kind === 'image') {
+      if (tok.kind === "image") {
         n += 1;
         order.set(tok.id, n);
       }
@@ -482,25 +605,29 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
   }, [inlineEditor.tokens]);
 
   const imageModelOptions = React.useMemo(() => {
-    const enabled = IMAGE_PROMPT_MODELS.filter(option => isVisualModelEnabled(option.value));
-    if (enabled.some(option => option.value === promptModel)) return enabled;
+    const enabled = IMAGE_PROMPT_MODELS.filter((option) => isVisualModelEnabled(option.value));
+    if (enabled.some((option) => option.value === promptModel)) return enabled;
     return [{ value: promptModel, label: ian().modelUnconfigured(promptModel) }, ...enabled];
   }, [IMAGE_PROMPT_MODELS, promptModel]);
 
   const currentInputsHash = linkedAttachmentsFingerprint(data.linkedAttachments);
   const upstreamUpdated = Boolean(
-    status === 'ready'
-    && image.lastGeneratedInputsHash
-    && currentInputsHash
-    && image.lastGeneratedInputsHash !== currentInputsHash,
+    status === "ready" &&
+      image.lastGeneratedInputsHash &&
+      currentInputsHash &&
+      image.lastGeneratedInputsHash !== currentInputsHash,
   );
-  const canSubmitPrompt = Boolean(!promptSubmitting && (promptDraft.trim() || linkedAttachments.length > 0));
+  const canSubmitPrompt = Boolean(
+    !promptSubmitting && (promptDraft.trim() || linkedAttachments.length > 0),
+  );
 
   async function runGeneratePrompt(promptOverride?: string) {
-    const flushedDraft = promptOverride === undefined ? inlineEditor.flushPendingTextChange() : promptDraft;
+    const flushedDraft =
+      promptOverride === undefined ? inlineEditor.flushPendingTextChange() : promptDraft;
     const resolvedPrompt = (promptOverride ?? flushedDraft).trim();
     if (promptSubmitting || (!resolvedPrompt && linkedAttachments.length === 0)) return;
-    setPromptSubmitting(true); setPromptError('');
+    setPromptSubmitting(true);
+    setPromptError("");
     try {
       await onGenerate(image.id, {
         references: [...linkedAttachments, ...extraReferences],
@@ -510,9 +637,12 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
         resolution: promptResolution,
         prompt: resolvedPrompt,
       });
-      if (promptOverride === undefined) setPromptDraft('');
-    } catch (error) { setPromptError(error instanceof Error ? error.message : ian().generateFailed); }
-    finally { setPromptSubmitting(false); }
+      if (promptOverride === undefined) setPromptDraft("");
+    } catch (error) {
+      setPromptError(error instanceof Error ? error.message : ian().generateFailed);
+    } finally {
+      setPromptSubmitting(false);
+    }
   }
 
   async function submitPrompt(event: React.FormEvent<HTMLFormElement>) {
@@ -524,13 +654,17 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
 
   useRegisterCascadeRunner(image.id, {
     title: () => image.name || ian().generateImage,
-    trigger: () => runGeneratePrompt(promptDraft.trim() || image.prompt?.trim() || ''),
-    isRunning: () => status === 'generating' || promptSubmitting,
+    trigger: () => runGeneratePrompt(promptDraft.trim() || image.prompt?.trim() || ""),
+    isRunning: () => status === "generating" || promptSubmitting,
     isStale: () => upstreamUpdated,
-    canRun: () => !material && status === 'ready' && !promptSubmitting && (Boolean(promptDraft.trim() || image.prompt?.trim()) || linkedAttachments.length > 0),
+    canRun: () =>
+      !material &&
+      status === "ready" &&
+      !promptSubmitting &&
+      (Boolean(promptDraft.trim() || image.prompt?.trim()) || linkedAttachments.length > 0),
   });
 
-  const canEdit = status === 'ready' && !cropping && !adjusting && !annotating && !rotating;
+  const canEdit = status === "ready" && !cropping && !adjusting && !annotating && !rotating;
 
   function markGroupHot() {
     if (!image.groupId) return;
@@ -544,7 +678,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
 
   return (
     <article
-      className={`image-asset-node is-${status} ${material ? 'is-material' : ''} ${selected ? 'is-selected' : ''} ${grouped ? 'is-grouped' : ''}`}
+      className={`image-asset-node is-${status} ${material ? "is-material" : ""} ${selected ? "is-selected" : ""} ${grouped ? "is-grouped" : ""}`}
       style={{ width: display.width }}
       onPointerEnter={markGroupHot}
       onPointerLeave={scheduleGroupCold}
@@ -554,12 +688,12 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
         <button
           type="button"
           className="canvas-upstream-stale-badge nodrag nopan"
-          style={{ position: 'absolute', top: -28, right: 0, zIndex: 5 }}
+          style={{ position: "absolute", top: -28, right: 0, zIndex: 5 }}
           title={cr().upstreamUpdatedHint}
-          onPointerDown={event => event.stopPropagation()}
-          onClick={event => {
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
             event.stopPropagation();
-            void runGeneratePrompt(promptDraft.trim() || image.prompt?.trim() || '');
+            void runGeneratePrompt(promptDraft.trim() || image.prompt?.trim() || "");
           }}
         >
           <RefreshCw size={11} strokeWidth={2} aria-hidden="true" />
@@ -568,7 +702,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
       )}
       <Handle type="target" position={Position.Left} className="node-handle" />
       {/* 所有卡片操作统一在点击选中后显示：就绪图片用顶部胶囊栏，空/生成态选中后用 CanvasNodeActions，失败态保持干净无右上角浮层。 */}
-      {(!grouped && selected && status !== 'ready' && status !== 'failed') && (
+      {!grouped && selected && status !== "ready" && status !== "failed" && (
         <CanvasNodeActions
           floating
           placement="outside"
@@ -580,14 +714,18 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
       )}
       {!cropping && !adjusting && !annotating && !rotating && (
         <CanvasNodeSourceHandle
-          excludedKinds={excludedCanvasDownstreamKinds('image')}
-          onAddNode={kind => onAddConnectedNode(image.id, kind, {
-            x: image.x,
-            y: image.y,
-            width: display.width,
-            height: display.height,
-            ...(material && kind === 'image' ? { prompt: promptDraft, imageRatio: image.ratio } : {}),
-          })}
+          excludedKinds={excludedCanvasDownstreamKinds("image")}
+          onAddNode={(kind) =>
+            onAddConnectedNode(image.id, kind, {
+              x: image.x,
+              y: image.y,
+              width: display.width,
+              height: display.height,
+              ...(material && kind === "image"
+                ? { prompt: promptDraft, imageRatio: image.ratio }
+                : {}),
+            })
+          }
         />
       )}
 
@@ -596,7 +734,8 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
         data-image-drop-target={!material && canEdit ? image.id : undefined}
         style={{ width: display.width, height: display.height }}
       >
-        {(status === 'ready' || (status === 'generating' && Boolean(resolvedImageSrc))) && resolvedImageSrc ? (
+        {(status === "ready" || (status === "generating" && Boolean(resolvedImageSrc))) &&
+        resolvedImageSrc ? (
           <CanvasPreviewImage
             className="image-asset-media"
             previewSize={Math.max(display.width, display.height)}
@@ -606,7 +745,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
             src={resolvedImageSrc}
             alt={image.name}
             draggable={false}
-            onLoad={event => {
+            onLoad={(event) => {
               const w = event.currentTarget.naturalWidth;
               const h = event.currentTarget.naturalHeight;
               if (w && h && (w !== natural.w || h !== natural.h)) setNatural({ w, h });
@@ -621,31 +760,39 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
               }
             }}
           />
-        ) : status === 'generating' ? (
+        ) : status === "generating" ? (
           <CanvasGeneratingWave
             variant="create"
-            label={[ian().generating, image.variant, image.model, image.outputIndex ? ian().outputIndex(image.outputIndex) : ''].filter(Boolean).join(' · ')}
+            label={[
+              ian().generating,
+              image.variant,
+              image.model,
+              image.outputIndex ? ian().outputIndex(image.outputIndex) : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           />
-        ) : image.workflowPending && status !== 'failed' ? (
+        ) : image.workflowPending && status !== "failed" ? (
           <div className="image-generation-state">
-            <strong>{image.name || (isZh ? '画布产物 · 图片' : 'Canvas output · Image')}</strong>
+            <strong>{image.name || (isZh ? "画布产物 · 图片" : "Canvas output · Image")}</strong>
             <span>
               {image.prompt
                 ? image.prompt.slice(0, 72)
                 : isZh
-                  ? '等待上游步骤完成后自动生成图片'
-                  : 'Waiting for upstream step to generate image'}
+                  ? "等待上游步骤完成后自动生成图片"
+                  : "Waiting for upstream step to generate image"}
             </span>
           </div>
         ) : (
           <CanvasFailedState
             kind="image"
-            error={image.error || ian().generateFailedBody}
+            error={image.error || wfStep.error || ian().generateFailedBody}
+            retryLabel={wfStep.onRetry ? (isZh ? "重试此步" : "Retry step") : undefined}
             onRetry={retryHandler}
           />
         )}
 
-        {Boolean(resolvedImageSrc) && (status === 'generating' || cutoutBusy) ? (
+        {Boolean(resolvedImageSrc) && (status === "generating" || cutoutBusy) ? (
           <CanvasGeneratingWave
             variant="revise"
             label={cutoutBusy ? ian().cuttingOut : ian().generating}
@@ -656,26 +803,66 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
           <>
             <RotateCornerTriggers
               disabled={Boolean(cropSaving)}
-              onStartDrag={drag => {
+              onStartDrag={(drag) => {
                 setInitialRotateDrag(drag);
                 setRotating(true);
               }}
             />
-            <div className="image-action-capsule nodrag nopan" onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
-              <Button variant="ghost" className="has-label loom-tooltip" data-tooltip={ian().cutoutTitle} aria-label={ian().cutout} disabled={cutoutBusy} onClick={() => onCutout(image.id)}>
-                <CutoutIcon /><span>{cutoutBusy ? ian().cuttingOut : ian().cutout}</span>
+            <div
+              className="image-action-capsule nodrag nopan"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <Button
+                variant="ghost"
+                className="has-label loom-tooltip"
+                data-tooltip={ian().cutoutTitle}
+                aria-label={ian().cutout}
+                disabled={cutoutBusy}
+                onClick={() => onCutout(image.id)}
+              >
+                <CutoutIcon />
+                <span>{cutoutBusy ? ian().cuttingOut : ian().cutout}</span>
               </Button>
-              <Button variant="ghost" className="has-label loom-tooltip" data-tooltip={ian().crop} aria-label={ian().crop} onClick={() => setCropping(true)}>
-                <CropIcon /><span>{ian().crop}</span>
+              <Button
+                variant="ghost"
+                className="has-label loom-tooltip"
+                data-tooltip={ian().crop}
+                aria-label={ian().crop}
+                onClick={() => setCropping(true)}
+              >
+                <CropIcon />
+                <span>{ian().crop}</span>
               </Button>
-              <Button variant="ghost" className="has-label loom-tooltip" data-tooltip={ian().adjust} aria-label={ian().adjust} onClick={() => setAdjusting(true)}>
-                <AdjustIcon /><span>{ian().adjust}</span>
+              <Button
+                variant="ghost"
+                className="has-label loom-tooltip"
+                data-tooltip={ian().adjust}
+                aria-label={ian().adjust}
+                onClick={() => setAdjusting(true)}
+              >
+                <AdjustIcon />
+                <span>{ian().adjust}</span>
               </Button>
-              <Button variant="ghost" className="has-label loom-tooltip" data-tooltip={ian().annotate} aria-label={ian().annotate} onClick={() => setAnnotating(true)}>
-                <AnnotateIcon /><span>{ian().annotate}</span>
+              <Button
+                variant="ghost"
+                className="has-label loom-tooltip"
+                data-tooltip={ian().annotate}
+                aria-label={ian().annotate}
+                onClick={() => setAnnotating(true)}
+              >
+                <AnnotateIcon />
+                <span>{ian().annotate}</span>
               </Button>
               <span className="image-capsule-divider" aria-hidden="true" />
-              <Button variant="ghost" size="icon" className="loom-card-ai-btn loom-tooltip" data-tooltip={ian().addToChat} aria-label={ian().addToChat} onClick={() => onAddToChat(image.id)}>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="loom-card-ai-btn loom-tooltip"
+                data-tooltip={ian().addToChat}
+                aria-label={ian().addToChat}
+                onClick={() => onAddToChat(image.id)}
+              >
                 <Sparkles size={15} strokeWidth={1.75} aria-hidden="true" />
               </Button>
               <CanvasSaveAssetButton nodeId={image.id} />
@@ -689,11 +876,14 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
               <CanvasCardMoreMenu
                 extraItems={[
                   {
-                    id: 'rotate-image',
-                    label: isZh ? '旋转 90°' : 'Rotate 90°',
+                    id: "rotate-image",
+                    label: isZh ? "旋转 90°" : "Rotate 90°",
                     icon: <RotateCw size={14} strokeWidth={1.75} aria-hidden="true" />,
                     disabled: Boolean(cropSaving),
-                    onSelect: () => { setInitialRotateDrag(null); setRotating(true); },
+                    onSelect: () => {
+                      setInitialRotateDrag(null);
+                      setRotating(true);
+                    },
                   },
                 ]}
                 onDuplicate={!grouped ? () => onDuplicate(image.id) : undefined}
@@ -703,8 +893,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
           </>
         )}
 
-
-        {adjusting && status === 'ready' && resolvedImageSrc && (
+        {adjusting && status === "ready" && resolvedImageSrc && (
           <ImageAdjustOverlay
             src={resolvedImageSrc}
             name={image.name}
@@ -717,7 +906,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
           />
         )}
 
-        {annotating && status === 'ready' && resolvedImageSrc && (
+        {annotating && status === "ready" && resolvedImageSrc && (
           <ImageEditorView
             presentation="inline"
             src={resolvedImageSrc}
@@ -735,7 +924,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
           />
         )}
 
-        {cropping && status === 'ready' && resolvedImageSrc && (
+        {cropping && status === "ready" && resolvedImageSrc && (
           <CropEditor
             src={resolvedImageSrc}
             name={image.name}
@@ -746,13 +935,13 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
             busy={cropSaving}
             onCancel={() => setCropping(false)}
             onCommit={async (file, meta) => {
-              if (await onCropCommit(image.id, file, meta) === false) return false;
+              if ((await onCropCommit(image.id, file, meta)) === false) return false;
               setCropping(false);
             }}
           />
         )}
 
-        {rotating && status === 'ready' && resolvedImageSrc && (
+        {rotating && status === "ready" && resolvedImageSrc && (
           <RotateEditor
             src={resolvedImageSrc}
             name={image.name}
@@ -767,18 +956,21 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
               setInitialRotateDrag(null);
             }}
             onCommit={async (file, meta) => {
-              if (await onCropCommit(image.id, file, meta) === false) return false;
+              if ((await onCropCommit(image.id, file, meta)) === false) return false;
               setRotating(false);
               setInitialRotateDrag(null);
             }}
           />
         )}
 
-        {status === 'ready' && (promptError || image.error) ? (
+        {status === "ready" && (promptError || image.error || wfStep.error) ? (
           <CanvasFailedState
             compact
             kind="image"
-            error={promptError || image.error}
+            error={promptError || image.error || wfStep.error}
+            retryLabel={
+              !promptError && wfStep.onRetry ? (isZh ? "重试此步" : "Retry step") : undefined
+            }
             onRetry={promptError ? undefined : retryHandler}
           />
         ) : null}
@@ -789,7 +981,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
           ownerId={data.composerOwnerId || image.id}
           variant="image"
           expanded={promptExpanded}
-          onToggleExpand={() => setPromptExpanded(value => !value)}
+          onToggleExpand={() => setPromptExpanded((value) => !value)}
           className="image-asset-prompt-composer"
           dataActionUiId="image-asset-prompt-composer"
           onSubmit={submitPrompt}
@@ -805,14 +997,14 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
                 ariaLabel={ian().promptAria}
                 className="loom-card-composer-editor"
                 onChange={inlineEditor.handleEditorChange}
-                onPaste={event => {
+                onPaste={(event) => {
                   if (!promptSubmitting) pasteImageReferences(event, uploadReferences);
                 }}
-                onKeyDown={event => {
+                onKeyDown={(event) => {
                   if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-                  if (event.key === 'Enter' && !event.shiftKey) {
+                  if (event.key === "Enter" && !event.shiftKey) {
                     event.preventDefault();
-                    event.currentTarget.closest('form')?.requestSubmit();
+                    event.currentTarget.closest("form")?.requestSubmit();
                   }
                 }}
                 renderToken={(token, { focusCaret }) => {
@@ -821,9 +1013,11 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
                   if (ref.isImage) {
                     const idx = inlineImageOrder.get(token.id);
                     const chipTitle =
-                      ref.source === 'self'
-                        ? (ref.name === ian().currentImage ? ian().currentImage : `${ian().currentImage} · ${ref.name}`)
-                        : ref.source === 'linked'
+                      ref.source === "self"
+                        ? ref.name === ian().currentImage
+                          ? ian().currentImage
+                          : `${ian().currentImage} · ${ref.name}`
+                        : ref.source === "linked"
                           ? `${ref.name} · ${cr().linkedChipLockedHint}`
                           : ref.name;
                     return (
@@ -832,8 +1026,12 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
                         alt={ref.name}
                         badge={idx ? (isZh ? `图${idx}` : `Image${idx}`) : undefined}
                         title={chipTitle}
-                        onFocusEdge={side => focusCaret(side === 'before' ? token.start : token.end)}
-                        onRemove={!ref.locked ? () => inlineEditor.removeItemById(token.id) : undefined}
+                        onFocusEdge={(side) =>
+                          focusCaret(side === "before" ? token.start : token.end)
+                        }
+                        onRemove={
+                          !ref.locked ? () => inlineEditor.removeItemById(token.id) : undefined
+                        }
                         removeLabel={ian().removeRefNamed(ref.name)}
                       />
                     );
@@ -841,10 +1039,20 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
                   return (
                     <RichInlinePillChip
                       label={ref.name}
-                      icon={ref.locked ? <Link2 size={13} strokeWidth={1.75} /> : <FileText size={13} strokeWidth={1.75} />}
+                      icon={
+                        ref.locked ? (
+                          <Link2 size={13} strokeWidth={1.75} />
+                        ) : (
+                          <FileText size={13} strokeWidth={1.75} />
+                        )
+                      }
                       title={ref.locked ? `${ref.name} · ${cr().linkedChipLockedHint}` : ref.name}
-                      onFocusEdge={side => focusCaret(side === 'before' ? token.start : token.end)}
-                      onRemove={!ref.locked ? () => inlineEditor.removeItemById(token.id) : undefined}
+                      onFocusEdge={(side) =>
+                        focusCaret(side === "before" ? token.start : token.end)
+                      }
+                      onRemove={
+                        !ref.locked ? () => inlineEditor.removeItemById(token.id) : undefined
+                      }
                       removeLabel={ian().removeRefNamed(ref.name)}
                     />
                   );
@@ -855,21 +1063,21 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
                   open
                   resources={data.referenceResources || []}
                   onClose={() => setReferencePickerOpen(false)}
-                  onUseCanvas={ids => {
+                  onUseCanvas={(ids) => {
                     addReferences(
                       (data.referenceResources || [])
-                        .filter(r => ids.includes(r.id) && r.path)
-                        .map(r => ({
+                        .filter((r) => ids.includes(r.id) && r.path)
+                        .map((r) => ({
                           name: r.name,
                           path: r.path!,
-                          mimeType: r.mimeType || 'image/png',
+                          mimeType: r.mimeType || "image/png",
                           size: 0,
                         })),
                     );
                     setReferencePickerOpen(false);
                   }}
-                  onUseLibrary={files => uploadReferences(files)}
-                  onUpload={files => uploadReferences(Array.from(files || []))}
+                  onUseLibrary={(files) => uploadReferences(files)}
+                  onUpload={(files) => uploadReferences(Array.from(files || []))}
                 />
               )}
             </>
@@ -878,7 +1086,9 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
           addLabel={ian().addReference}
           addDisabled={promptSubmitting}
           onAddPointerDown={inlineEditor.captureSelection}
-          onAdd={data.referenceResources ? () => setReferencePickerOpen(true) : openCanvasProjectAssets}
+          onAdd={
+            data.referenceResources ? () => setReferencePickerOpen(true) : openCanvasProjectAssets
+          }
           toolbarLeft={
             <ImageGenerationOptionControls
               model={promptModel}
@@ -889,8 +1099,12 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
               resolution={promptResolution}
               resolutionOptions={IMAGE_PROMPT_RESOLUTIONS}
               onModelChange={setPromptModel}
-              onRatioChange={ratio => setPromptRatio(ratio as NonNullable<WorkbenchImage['ratio']>)}
-              onResolutionChange={resolution => setPromptResolution(resolution as NonNullable<WorkbenchImage['resolution']>)}
+              onRatioChange={(ratio) =>
+                setPromptRatio(ratio as NonNullable<WorkbenchImage["ratio"]>)
+              }
+              onResolutionChange={(resolution) =>
+                setPromptResolution(resolution as NonNullable<WorkbenchImage["resolution"]>)
+              }
               count={promptCount}
               onCountChange={setPromptCount}
             />
@@ -908,8 +1122,10 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
   );
 }
 
-export const ImageAssetNode = React.memo(ImageAssetNodeComponent,
-  (previous, next) => previous.data === next.data && previous.selected === next.selected);
+export const ImageAssetNode = React.memo(
+  ImageAssetNodeComponent,
+  (previous, next) => previous.data === next.data && previous.selected === next.selected,
+);
 
 export function buildImageNode(args: {
   image: WorkbenchImage;
@@ -918,16 +1134,19 @@ export function buildImageNode(args: {
   cutoutBusy?: boolean;
   workflowStepBadge?: CanvasWorkflowStepBadgeInfo;
   linkedAttachments?: CanvasLinkedAttachment[];
-  callbacks: Omit<ImageAssetData, 'image' | 'promptOpen' | 'cropSaving' | 'cutoutBusy' | 'workflowStepBadge' | 'linkedAttachments'>;
+  callbacks: Omit<
+    ImageAssetData,
+    "image" | "promptOpen" | "cropSaving" | "cutoutBusy" | "workflowStepBadge" | "linkedAttachments"
+  >;
 }): Node<ImageAssetData> {
   return {
     id: args.image.id,
-    type: 'imageAsset',
+    type: "imageAsset",
     position: { x: args.image.x, y: args.image.y },
     parentId: args.image.groupId,
     draggable: true,
     selectable: true,
-    dragHandle: '.image-asset-frame',
+    dragHandle: ".image-asset-frame",
     data: {
       image: args.image,
       promptOpen: args.promptOpen,

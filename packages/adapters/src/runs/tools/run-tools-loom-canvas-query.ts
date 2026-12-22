@@ -1,6 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { DesignSystemAsset } from "@designpod/canvas-contracts/design-system";
 import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
+import {
+  collectCanvasReferencedFilePaths,
+  normalizeCanvasRelPath,
+} from "@designpod/studio-engine/canvas-context";
 import type { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
 import { auditDesignSystemMarkdown } from "@designpod/studio-engine/design-system";
 import { multiImageToolResult } from "../../media/tool-result-image.js";
@@ -386,11 +390,46 @@ async function loomCanvasQuery(ctx: RunContext, call: ToolCall) {
         }));
 
       const groups = orgGroups
-        .map((g) => ({
-          id: optStr(g.id) ?? "",
-          name: optStr(g.name) ?? "",
-        }))
+        .map((g) => {
+          const id = optStr(g.id) ?? "";
+          const name = optStr(g.name) ?? "";
+          const layoutMode = optStr(g.layoutMode) === "table" ? "table" : "free";
+          const memberIds = Array.isArray(g.memberIds)
+            ? g.memberIds.filter(
+                (item): item is string => typeof item === "string" && Boolean(item),
+              )
+            : [];
+          const rows = Array.isArray(g.rows)
+            ? g.rows
+                .map((row, idx) => {
+                  const rec = asRecord(row);
+                  if (!rec) return null;
+                  const ids = Array.isArray(rec.memberIds)
+                    ? rec.memberIds.filter(
+                        (item): item is string => typeof item === "string" && Boolean(item),
+                      )
+                    : [];
+                  return {
+                    id: optStr(rec.id) ?? `row-${idx + 1}`,
+                    memberIds: ids,
+                  };
+                })
+                .filter((row): row is { id: string; memberIds: string[] } => Boolean(row))
+            : undefined;
+          return {
+            id,
+            name,
+            layoutMode,
+            memberIds,
+            ...(rows && rows.length > 0 ? { rows } : {}),
+          };
+        })
         .filter((g) => Boolean(g.id));
+
+      const referencedPaths = collectCanvasReferencedFilePaths(state);
+      const projectFiles = files.filter((entry) =>
+        referencedPaths.has(normalizeCanvasRelPath(entry.path)),
+      );
 
       return call.finish({
         projectId: resolvedProjectId,
@@ -399,7 +438,7 @@ async function loomCanvasQuery(ctx: RunContext, call: ToolCall) {
         designSystems,
         cards,
         groups,
-        files: files.slice(0, 100),
+        files: projectFiles.slice(0, 100),
         ...(includeRawState ? { state: snapshot.state } : {}),
         ...(activeCardIds.size > 0 ? { activeTurnPrecreatedCardIds: [...activeCardIds] } : {}),
       });

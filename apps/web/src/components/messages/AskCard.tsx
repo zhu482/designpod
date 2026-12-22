@@ -42,6 +42,7 @@ import { AskOutlineEditor, stripLeadingOutlineIndex } from "./AskOutlineEditor";
 import type { AskEditableOutlineRow } from "./ask-multimodal";
 import {
   formatMultimodalAskAnswer,
+  hasAskActionMedia,
   isInteractiveMultiModeAsk,
   isVisualAskAction,
   parseAnsweredMultimodalSummary,
@@ -245,6 +246,7 @@ function PromptAskCard({
   const optionQuestion =
     !approvalActions && !block.instructionUpdate && Boolean(askActions?.length);
   const visualOptionQuestion = optionQuestion && Boolean(askActions?.some(isVisualAskAction));
+  const mediaVisualOptionQuestion = optionQuestion && Boolean(askActions?.some(hasAskActionMedia));
   const multimodalQuestion =
     !approvalActions &&
     !block.instructionUpdate &&
@@ -542,11 +544,13 @@ function PromptAskCard({
                 data-testid="ask-visual-options"
                 className={cn(
                   "grid gap-2",
-                  askActions.length >= 3
-                    ? "grid-cols-1 @[320px]:grid-cols-2 @[460px]:grid-cols-3"
-                    : askActions.length === 2
-                      ? "grid-cols-1 @[320px]:grid-cols-2"
-                      : "grid-cols-1",
+                  mediaVisualOptionQuestion
+                    ? askActions.length >= 3
+                      ? "grid-cols-1 @[320px]:grid-cols-2 @[460px]:grid-cols-3"
+                      : askActions.length === 2
+                        ? "grid-cols-1 @[320px]:grid-cols-2"
+                        : "grid-cols-1"
+                    : "grid-cols-1",
                 )}
               >
                 {askActions.map((action, index) => {
@@ -610,7 +614,12 @@ function PromptAskCard({
                           ))}
                         </div>
                       ) : null}
-                      <div className="flex items-start gap-2 px-2.5 py-2">
+                      <div
+                        className={cn(
+                          "flex items-start gap-2.5",
+                          mediaVisualOptionQuestion ? "px-2.5 py-2" : "px-3 py-2.5",
+                        )}
+                      >
                         <span
                           aria-hidden
                           className={cn(
@@ -625,12 +634,24 @@ function PromptAskCard({
                         <div className="min-w-0 flex-1">
                           <div
                             title={action.label}
-                            className="truncate text-body-sm font-medium text-foreground"
+                            className={cn(
+                              "text-body-sm font-medium text-foreground",
+                              mediaVisualOptionQuestion
+                                ? "truncate"
+                                : "whitespace-normal break-words leading-snug",
+                            )}
                           >
                             {pendingAction === action.id ? <Trans>Sending…</Trans> : action.label}
                           </div>
                           {action.description ? (
-                            <div className="mt-0.5 line-clamp-2 text-caption leading-snug text-muted-foreground">
+                            <div
+                              className={cn(
+                                "mt-0.5 text-caption text-muted-foreground",
+                                mediaVisualOptionQuestion
+                                  ? "line-clamp-2 leading-snug"
+                                  : "whitespace-normal break-words leading-relaxed",
+                              )}
+                            >
                               {action.description}
                             </div>
                           ) : null}

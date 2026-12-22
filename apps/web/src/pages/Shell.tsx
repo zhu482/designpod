@@ -6,7 +6,7 @@ import {
 import type { CanvasCardRef } from "@designpod/chat-ui/web";
 import type { Bot, MessageAuthor } from "@designpod/contracts";
 import { DEFAULT_NEW_BOT_AVATAR_SET } from "@designpod/contracts";
-import { chatWoke, liveActivityLine } from "@designpod/core";
+import { chatWoke, formatInlineSkillPrompt, liveActivityLine } from "@designpod/core";
 import { bestEffort } from "@designpod/logging/best-effort";
 import { BotAvatar, Button, toast } from "@designpod/ui-web";
 import { useIsMobile } from "@designpod/ui-web/hooks/use-mobile";
@@ -329,6 +329,10 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   const [marketplaceTab, setMarketplaceTab] = useState<"apps" | "assistants" | "skills">("apps");
   const [workflowsOpen, setWorkflowsOpen] = useState(false);
   const [workflowsInitialId, setWorkflowsInitialId] = useState<string | null>(null);
+  const [workflowCopilotModel, setWorkflowCopilotModel] = useState<{
+    modelProvider: string | null;
+    modelId: string | null;
+  } | null>(null);
   const [workflowComposerScope, setWorkflowComposerScope] = useState<WorkflowComposerScope | null>(
     null,
   );
@@ -1134,17 +1138,21 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     (canvasDetailScope?.kind === "webpage" ||
       canvasDetailScope?.kind === "presentation" ||
       canvasDetailScope?.kind === "reasoning");
-  const effectiveCanvasFloatingPlacement: FloatingChatPlacement = isBottomOnlyDetail
-    ? "bottom"
-    : floatingChatPlacement;
+  const isRightDockedDetail =
+    workspaceMode === "canvas" && !canvasDetailTabOpen && canvasDetailScope?.kind === "timeline";
+  const effectiveCanvasFloatingPlacement: FloatingChatPlacement = isRightDockedDetail
+    ? "right"
+    : isBottomOnlyDetail
+      ? "bottom"
+      : floatingChatPlacement;
 
   const canvasFloatingDrawer =
     workspaceMode === "canvas" && !canvasDetailTabOpen ? (
       <>
         <div
-          data-floating-drag-handle="true"
+          data-floating-drag-handle={isRightDockedDetail ? undefined : "true"}
           title={
-            effectiveCanvasFloatingPlacement === "right"
+            effectiveCanvasFloatingPlacement === "right" && !isRightDockedDetail
               ? t`Drag header to move, double-click to reset position`
               : undefined
           }
@@ -1194,7 +1202,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            {!isBottomOnlyDetail ? (
+            {!isBottomOnlyDetail && !isRightDockedDetail ? (
               <button
                 type="button"
                 data-testid="canvas-chat-placement-toggle"
@@ -1277,6 +1285,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
           setModelFocusRequest={setModelFocusRequest}
           onOpenBot={openBot}
           onAddRoutine={addSkillRoutine}
+          onBotModelChange={setWorkflowCopilotModel}
         />
       ) : null,
     [
@@ -1807,15 +1816,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                               id: `skill-use:${payload.name}`,
                               kind: "canvas",
                               label: t`Skill · ${payload.title.slice(0, 20)}`,
-                              hiddenContext: [
-                                t`Follow the specification of skill "${payload.title}"${payload.categoryLabel ? ` (${payload.categoryLabel}${payload.spec ? ` · ${payload.spec}` : ""})` : ""} for this task:`,
-                                payload.prompt ? t`Reference direction: ${payload.prompt}` : "",
-                                payload.content
-                                  ? `\n${t`Skill specification reference:`}\n${payload.content}`
-                                  : "",
-                              ]
-                                .filter(Boolean)
-                                .join("\n"),
+                              hiddenContext: formatInlineSkillPrompt(payload),
                               ...(payload.prompt ? { suggestedInput: payload.prompt } : {}),
                             });
                           }
@@ -2311,13 +2312,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                           id: `skill-use:${payload.name}`,
                           kind: "canvas",
                           label: t`Skill · ${payload.title.slice(0, 20)}`,
-                          hiddenContext: [
-                            `请按技能「${payload.title}」${payload.categoryLabel ? `（${payload.categoryLabel}${payload.spec ? ` · ${payload.spec}` : ""}）` : ""}的规范执行本次任务：`,
-                            payload.prompt ? `参考方向：${payload.prompt}` : "",
-                            payload.content ? `\n技能规范参考：\n${payload.content}` : "",
-                          ]
-                            .filter(Boolean)
-                            .join("\n"),
+                          hiddenContext: formatInlineSkillPrompt(payload),
                           ...(payload.prompt ? { suggestedInput: payload.prompt } : {}),
                         });
                       }
@@ -2333,6 +2328,10 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                   agentId={loomAgentId}
                   projectId={loom.activeProjectId}
                   bots={workflowBots}
+                  activeModelProvider={
+                    workflowCopilotModel?.modelProvider ?? active?.modelProvider ?? null
+                  }
+                  activeModelId={workflowCopilotModel?.modelId ?? active?.modelId ?? null}
                   initialWorkflowId={workflowsInitialId}
                   onConsumeInitialWorkflow={handleConsumeInitialWorkflow}
                   onOpenCanvasCard={handleOpenWorkflowCanvasCard}
@@ -2480,6 +2479,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                 floatingComposer={workspaceMode === "canvas"}
                 floatingDrawerEnabled={workspaceMode === "canvas" && !canvasDetailTabOpen}
                 floatingPlacement={effectiveCanvasFloatingPlacement}
+                dockedRightComposer={isRightDockedDetail}
                 floatingDrawerControllerRef={floatingDrawerControllerRef}
                 floatingDrawer={canvasFloatingDrawer}
                 floatingStatus={
@@ -2962,6 +2962,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
             agentId={loomAgentId}
             activeProjectId={loom.activeProjectId}
             onOpenCanvasCard={handleOpenCanvasCard}
+            onOpenWorkflow={handleOpenWorkflowsFromCanvas}
             onLocateChatArtifact={locateChatArtifact}
             onLocatePendingAttachment={locatePendingAttachment}
             onSendToCanvas={sendRichOutputToCanvas}

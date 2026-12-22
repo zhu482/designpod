@@ -1051,4 +1051,55 @@ describe("LoomCanvasCardInlinePreview", () => {
       expect(container.querySelector("img")).toBeNull();
     });
   });
+
+  it("ignores loom:canvas-refresh-now events for other projects or unrelated nodeIds", async () => {
+    const getCanvasStateSpy = vi.spyOn(loomProjectsApi, "getCanvasState").mockResolvedValue({
+      revision: 1,
+      state: {
+        workbenchImages: [
+          { id: "img-1", title: "一只狗", path: "outputs/dog.png", status: "ready" },
+        ],
+      },
+    });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    act(() =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <LoomCanvasNavigationProvider
+            agentId="bot-chief"
+            activeProjectId="proj-1"
+            onOpenCanvasCard={vi.fn()}
+          >
+            <LoomCanvasCardInlinePreview
+              cardRef={{ projectId: "proj-1", cardId: "img-1" }}
+              label="一只狗"
+            />
+          </LoomCanvasNavigationProvider>
+        </QueryClientProvider>,
+      ),
+    );
+
+    await vi.waitFor(() => {
+      expect(getCanvasStateSpy).toHaveBeenCalledTimes(1);
+    });
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("loom:canvas-refresh-now", {
+          detail: { projectId: "proj-other", nodeIds: ["img-1"] },
+        }),
+      );
+      window.dispatchEvent(
+        new CustomEvent("loom:canvas-refresh-now", {
+          detail: { projectId: "proj-1", nodeIds: ["img-other"] },
+        }),
+      );
+    });
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(getCanvasStateSpy).toHaveBeenCalledTimes(1);
+  });
 });

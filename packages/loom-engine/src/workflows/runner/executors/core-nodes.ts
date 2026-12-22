@@ -263,6 +263,12 @@ export async function executeLlmNode(
 
   const allImages = Array.from(new Set([...upstream.imagePaths, ...mountedImagePaths]));
   const allAssetIds = Array.from(new Set([...upstream.assetIds, ...mountedResolvedIds]));
+  const reasoning: "low" | "medium" | "high" | undefined =
+    node.config.reasoning === "low" ||
+    node.config.reasoning === "medium" ||
+    node.config.reasoning === "high"
+      ? node.config.reasoning
+      : undefined;
   const outputText = await deps.runLlmPrompt(
     fullPrompt,
     allImages.length > 0 ? allImages : undefined,
@@ -270,7 +276,8 @@ export async function executeLlmNode(
       executionMode,
       ...(targetAgentId ? { agentId: targetAgentId } : {}),
       ...(targetModel ? { model: targetModel } : {}),
-      maxTokens: 4096,
+      ...(reasoning ? { reasoning } : {}),
+      maxTokens: 8192,
       signal,
     },
   );

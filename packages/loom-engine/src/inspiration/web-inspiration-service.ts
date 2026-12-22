@@ -1826,21 +1826,96 @@ export class WebInspirationService {
       })
       .sort((a, b) => b.count - a.count);
 
-    // Apply filters
-    let filtered = scopedBase;
+    // Apply structural hard filters first, then alias-normalized & empty-column-aware soft filters
+    // (mirrors Track 2 cloud channel_engine.py so offline fallback never zero-kills valid queries).
+    let structuralBase = scopedBase;
     if (query.carrier === "live-page" || query.carrier === "screenshot") {
-      filtered = filtered.filter((i) => i.carrier === query.carrier);
+      structuralBase = structuralBase.filter((i) => i.carrier === query.carrier);
     }
+    if (query.sourceId?.trim()) {
+      const sid = query.sourceId.trim();
+      structuralBase = structuralBase.filter((i) => i.sourceId === sid);
+    }
+
+    const normalizeOfflineTone = (raw?: string): "light" | "dark" | undefined => {
+      const v = raw?.trim().toLowerCase();
+      if (!v || v === "all") return undefined;
+      if (v === "dark" || v === "深底" || v === "深色" || v === "暗黑" || v === "暗色")
+        return "dark";
+      if (
+        v === "light" ||
+        v === "浅底" ||
+        v === "浅色" ||
+        v === "明亮" ||
+        v === "暖色明亮" ||
+        v === "清新浅色"
+      ) {
+        return "light";
+      }
+      return undefined;
+    };
+    const normalizeOfflineHue = (raw?: string): string | undefined => {
+      const v = raw?.trim().toLowerCase();
+      if (!v || v === "all") return undefined;
+      const map: Record<string, string> = {
+        黑白灰: "neutral",
+        中性: "neutral",
+        红: "red",
+        红色: "red",
+        红色系: "red",
+        橙: "orange",
+        橙色: "orange",
+        暖橙棕: "orange",
+        黄: "yellow",
+        黄色: "yellow",
+        绿: "green",
+        绿色: "green",
+        蓝: "blue",
+        蓝色: "blue",
+        蓝色系: "blue",
+        紫: "purple",
+        紫色: "purple",
+      };
+      return map[v] ?? v;
+    };
+    const normalizeOfflineIndustry = (raw?: string): string | undefined => {
+      const v = raw?.trim();
+      if (!v || v.toLowerCase() === "all") return undefined;
+      const map: Record<string, string> = {
+        ai: "AI",
+        人工智能: "AI",
+        saas: "SaaS",
+        ecommerce: "电商",
+        "e-commerce": "电商",
+        购物: "电商",
+        零售: "电商",
+        金融: "金融",
+        fintech: "金融",
+        创意设计: "创意设计",
+        设计: "创意设计",
+        效率工具: "效率工具",
+      };
+      return map[v.toLowerCase()] ?? v;
+    };
+
+    const baseLen = Math.max(1, structuralBase.length);
+    const hueCoverage =
+      structuralBase.filter((i) => Boolean(i.taxonomy?.colorHue)).length / baseLen;
+    const industryCoverage =
+      structuralBase.filter((i) => Boolean(i.industry?.trim())).length / baseLen;
+
+    let filtered = structuralBase;
     if (query.category?.trim()) {
       const cat = query.category.trim();
       filtered = filtered.filter((i) => i.category === cat);
     }
-    if (query.tone === "light" || query.tone === "dark") {
-      filtered = filtered.filter((i) => resolveTone(i) === query.tone);
+    const normTone = normalizeOfflineTone(query.tone);
+    if (normTone) {
+      filtered = filtered.filter((i) => resolveTone(i) === normTone);
     }
-    if (query.colorHue?.trim()) {
-      const hue = query.colorHue.trim().toLowerCase();
-      filtered = filtered.filter((i) => (i.taxonomy?.colorHue ?? "").toLowerCase() === hue);
+    const normHue = normalizeOfflineHue(query.colorHue);
+    if (normHue && hueCoverage >= 0.02) {
+      filtered = filtered.filter((i) => (i.taxonomy?.colorHue ?? "").toLowerCase() === normHue);
     }
     if (query.style?.trim()) {
       const st = query.style.trim();
@@ -1850,19 +1925,23 @@ export class WebInspirationService {
         const appSt = resolveItemAppStyle(i);
         return (
           i.styles.includes(st) ||
+          i.styles.some(
+            (s) => s.toLowerCase().includes(stLower) || stLower.includes(s.toLowerCase()),
+          ) ||
           (i.taxonomy?.style?.some((s) => s.toLowerCase() === stLower) ?? false) ||
           appSt?.toLowerCase() === stLower ||
           (matchedAppStyleId !== null && appSt === matchedAppStyleId)
         );
       });
     }
-    if (query.industry?.trim()) {
-      const ind = query.industry.trim();
-      filtered = filtered.filter((i) => i.industry === ind);
+    const normIndustry = normalizeOfflineIndustry(query.industry);
+    if (normIndustry && industryCoverage >= 0.02) {
+      filtered = filtered.filter((i) => i.industry === normIndustry);
     }
-    if (query.sourceId?.trim()) {
-      const sid = query.sourceId.trim();
-      filtered = filtered.filter((i) => i.sourceId === sid);
+    // Soft fallback: if over-constrained soft filters emptied a non-empty semantic query,
+    // fall back to structuralBase so offline search degrades smoothly instead of returning 0.
+    if (filtered.length === 0 && structuralBase.length > 0 && query.q?.trim()) {
+      filtered = structuralBase;
     }
     let scoredEntries: Array<{ readonly item: WebInspirationItem; readonly score: number }> | null =
       null;
@@ -1979,9 +2058,7 @@ export class WebInspirationService {
     if (query.sort === "random") {
       ordered = seededShuffle(filtered, query.seed ?? Date.now());
     } else if (query.sort === "latest") {
-      ordered = [...filtered].sort((a, b) =>
-        (b.capturedAt ?? "").localeCompare(a.capturedAt ?? ""),
-      );
+      ordered = [...filtered].sort((a, b) => (b.fetchedAt ?? 0) - (a.fetchedAt ?? 0));
     } else if (options.diversify && offset === 0 && filtered.length > 1) {
       const poolEntries =
         scoredEntries ??

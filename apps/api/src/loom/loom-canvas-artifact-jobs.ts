@@ -51,6 +51,7 @@ import { LoomDesignSystemStore } from "@designpod/studio-engine/design-system";
 import type { LoomInspirationService } from "@designpod/studio-engine/inspiration/inspiration-service";
 import type { LoomMediaService } from "@designpod/studio-engine/media/media-service";
 import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
+import { isPostGenQaEnabled } from "@designpod/studio-engine/post-gen-qa-gates";
 import { parseReferenceStrategy } from "@designpod/studio-engine/reference-hub";
 import type {
   DeckReadingMode,
@@ -2091,7 +2092,10 @@ export function mountLoomCanvasArtifactJobRoutes(
         const shouldRunAsyncPolish = Boolean(
           !usedSurgicalPatch &&
             (deps.runAsyncPolishOverride ||
-              (deps.runtime && runModelForPolish && !process.env.VITEST)),
+              (isPostGenQaEnabled("artifactVisual") &&
+                deps.runtime &&
+                runModelForPolish &&
+                !process.env.VITEST)),
         );
         // Clear heavy streaming HTML buffer once v1 is on disk; keep polish state if async polish runs.
         liveState.streamHtml = undefined;

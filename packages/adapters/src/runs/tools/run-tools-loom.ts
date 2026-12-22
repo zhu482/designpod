@@ -12,6 +12,7 @@ import { readConfirmedLoomBotHabitDefaults } from "@designpod/studio-engine/bot-
 import type { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
 import { getLoomMediaModelsCatalog } from "@designpod/studio-engine/media/models";
 import { LoomNotificationChannelStore } from "@designpod/studio-engine/notification-channels";
+import { isPostGenQaEnabled } from "@designpod/studio-engine/post-gen-qa-gates";
 import { parseReferenceStrategy } from "@designpod/studio-engine/reference-hub";
 import {
   readWorkspaceBotDefaults,
@@ -328,7 +329,7 @@ function appendPosterReferenceNote(
   );
 }
 
-async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
+export async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
   const scoped = scopedKeyForRun(ctx);
   if (!scoped || !ctx.deps.dataDir) {
     return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
@@ -422,7 +423,15 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
       ? videoModeRaw
       : undefined;
 
-  let placeholderCardId: string | undefined = pre?.cardId;
+  const explicitCardId =
+    typeof call.args.card_id === "string" && call.args.card_id.trim()
+      ? call.args.card_id.trim()
+      : undefined;
+  const waitTimeoutMs =
+    typeof call.args.wait_timeout_ms === "number" && Number.isFinite(call.args.wait_timeout_ms)
+      ? Math.min(240_000, Math.max(5_000, Math.round(call.args.wait_timeout_ms)))
+      : CHAT_MEDIA_GRACE_WAIT_MS;
+  let placeholderCardId: string | undefined = pre?.cardId ?? explicitCardId;
   let resolvedProjectId = requestedProjectId;
   let effectiveAspectRatio = aspectRatio;
   let effectivePrompt = prompt;
@@ -458,6 +467,34 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
       ? await resolveTargetProjectId(canvasStore, scoped.key, requestedProjectId)
       : requestedProjectId;
 
+    // Spawn the single authoritative generating card before prompt direction/reference staging
+    // so users get instant visual feedback without speculative streaming preview races.
+    if (placeOnCanvas && resolvedProjectId) {
+      const earlyPhase = pre ? "updated" : "creating";
+      const earlyPlaceholder = await upsertNodeOnCanvas(canvasStore, scoped.key, {
+        projectId: resolvedProjectId,
+        cardId: placeholderCardId,
+        title: cardTitle,
+        kind,
+        status: "generating",
+        statusText: defaultGeneratingStatusText(kind, locale),
+        aspectRatio: effectiveAspectRatio,
+        prompt: effectivePrompt,
+        phase: earlyPhase,
+      });
+      placeholderCardId = earlyPlaceholder.nodeId;
+      resolvedProjectId = earlyPlaceholder.projectId;
+      await notifyLoomCanvasUpdated(ctx, {
+        projectId: earlyPlaceholder.projectId,
+        revision: earlyPlaceholder.revision,
+        nodeIds: [earlyPlaceholder.nodeId],
+        phase: earlyPhase,
+        kind,
+        title: cardTitle,
+        ...(earlyPlaceholder.delta ? { delta: earlyPlaceholder.delta } : {}),
+      });
+    }
+
     const rawReferenceInputs = Array.isArray(call.args.reference_images)
       ? call.args.reference_images.filter(
           (item): item is string => typeof item === "string" && item.trim().length > 0,
@@ -466,13 +503,24 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
     const hasExplicitInspirationRef = rawReferenceInputs.some((item) =>
       item.trim().startsWith("inspiration:"),
     );
+    // Workspace/canvas image references (e.g. locked product/character anchor cards or start/end
+    // storyboard frames) should stay faithful to the anchor rather than pulling random external
+    // gallery posters or poster-headline rewrites unless the caller explicitly opts in.
+    const hasWorkspaceAnchorRef = rawReferenceInputs.some((item) => {
+      const trimmed = item.trim();
+      return (
+        Boolean(trimmed) &&
+        !trimmed.startsWith("inspiration:") &&
+        !trimmed.startsWith("personal-asset:")
+      );
+    });
     const explicitReferenceStrategyArg =
       typeof call.args.reference_strategy === "string" && call.args.reference_strategy.trim()
         ? call.args.reference_strategy.trim()
         : undefined;
     const effectiveReferenceStrategy = explicitReferenceStrategyArg
       ? parseReferenceStrategy(explicitReferenceStrategyArg, "auto")
-      : hasExplicitInspirationRef
+      : hasExplicitInspirationRef || hasWorkspaceAnchorRef
         ? "off"
         : "auto";
 
@@ -538,6 +586,8 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
       const editModeRaw = typeof call.args.edit_mode === "string" ? call.args.edit_mode.trim() : "";
       const editMode: PosterEditMode | undefined =
         editModeRaw === "refine" || editModeRaw === "extend" ? editModeRaw : undefined;
+      const effectivePosterMode =
+        posterMode ?? (hasWorkspaceAnchorRef && !editMode ? "bypass" : undefined);
 
       // Load anchor poster image when refining or extending an existing approved poster
       let anchorImage: AgentInputImage | undefined;
@@ -562,7 +612,7 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
           userTurnPrompt: ctx.task?.prompt,
           title: cardTitle,
           explicitAspectRatio: effectiveAspectRatio,
-          posterMode,
+          posterMode: effectivePosterMode,
           posterTrack,
           editMode,
           wantsCutout: call.args.operation === "cutout",
@@ -645,7 +695,11 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
 
     // Independent poster QA (+ one anchored repair that never replaces the original).
     const posterQuality =
-      posterQaPlan && ctx.deps.runtime && ctx.runModel && !process.env.VITEST
+      isPostGenQaEnabled("posterQuality") &&
+      posterQaPlan &&
+      ctx.deps.runtime &&
+      ctx.runModel &&
+      !process.env.VITEST
         ? createPosterQualityRunner({
             plan: posterQaPlan,
             userPrompt: posterDirectorResult?.brief || prompt,
@@ -722,7 +776,7 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
     const task = await mediaService.generate(input);
 
     if (placeOnCanvas && resolvedProjectId) {
-      const placeholderPhase = pre ? "updated" : "creating";
+      const placeholderPhase = "updated";
       const placeholder = await upsertNodeOnCanvas(canvasStore, scoped.key, {
         projectId: resolvedProjectId,
         cardId: placeholderCardId,
@@ -832,7 +886,7 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
       try {
         finalTask = await mediaService.waitForTask(
           task.taskId,
-          mediaKind === "music" ? 0 : CHAT_MEDIA_GRACE_WAIT_MS,
+          mediaKind === "music" ? 0 : waitTimeoutMs,
         );
       } catch (waitErr) {
         const liveTask = mediaService.getTaskSnapshot(task.taskId);

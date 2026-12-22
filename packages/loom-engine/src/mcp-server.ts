@@ -16,6 +16,7 @@ import { isLoomMediaProviderReady } from "@designpod/canvas-contracts/ipc";
 import type { SearchableLibraryAssetKind } from "./agent-tools/library-assets.js";
 import { openLibraryAsset, searchLibraryAssets } from "./agent-tools/library-assets.js";
 import { sanitizeLoomSegment } from "./atomic-fs.js";
+import { collectCanvasReferencedFilePaths, normalizeCanvasRelPath } from "./canvas-context.js";
 import { applyQueuedOp, LoomCanvasStore } from "./canvas-store.js";
 import { isLoomVisualGalleryEnabled } from "./cloud-mirror.js";
 import { LoomDesignSystemStore } from "./design-system/store.js";
@@ -180,13 +181,13 @@ const DESIGNPOD_MCP_TOOLS: LoomMcpToolDefinition[] = [
   {
     name: "loom_canvas",
     description:
-      "Unified Loom Canvas write tool (画布写文件与卡片编排). Action→key args: write_file(path,text,agent_id?); upsert_card(title,kind?,content?,file_path?,project_id?,agent_id?).",
+      "Unified Loom Canvas write tool (画布写文件、卡片与排序表编组). Action→key args: write_file(path,text,agent_id?); upsert_card(title,kind?,content?,file_path?,project_id?,agent_id?); group(card_ids?|rows?,group_layout?='free'|'table',group_id?,name?,project_id?,agent_id?); ungroup(group_id,project_id?,agent_id?).",
     inputSchema: {
       type: "object",
       properties: {
         action: {
           type: "string",
-          enum: ["write_file", "upsert_card"],
+          enum: ["write_file", "upsert_card", "group", "ungroup"],
           description: "Canvas write action.",
         },
         path: { type: "string", description: "Workspace-relative file path (write_file)." },
@@ -200,6 +201,25 @@ const DESIGNPOD_MCP_TOOLS: LoomMcpToolDefinition[] = [
         file_path: {
           type: "string",
           description: "Optional workspace-relative file path linked to the card.",
+        },
+        group_id: { type: "string", description: "Target group ID (group upsert or ungroup)." },
+        name: { type: "string", description: "Group display title (group)." },
+        card_ids: {
+          type: "array",
+          items: { type: "string" },
+          description: "Member card IDs for free or table grouping.",
+        },
+        group_layout: {
+          type: "string",
+          enum: ["free", "table"],
+          description:
+            "Group layout mode: use 'table' for any ordered row matrix (paired deliverables, multi-option comparisons, sequential steps, before/after revisions, or shot lists).",
+        },
+        rows: {
+          type: "array",
+          items: { type: "array", items: { type: "string" } },
+          description:
+            "Ordered rows of card IDs for group_layout='table' (e.g. [[briefA, pageA], [briefB, pageB]]); passing an existing group_id updates rows in place.",
         },
         project_id: {
           type: "string",
@@ -567,13 +587,55 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
               }
               return true;
             });
+            const orgGroups: Record<string, unknown>[] = Array.isArray(
+              state.workbenchOrganizationGroups,
+            )
+              ? (state.workbenchOrganizationGroups as unknown[]).filter(isRecord)
+              : [];
+            const groups = orgGroups
+              .map((g) => {
+                const id = cleanStr(g.id);
+                const name = cleanStr(g.name);
+                const layoutMode = cleanStr(g.layoutMode) === "table" ? "table" : "free";
+                const memberIds = Array.isArray(g.memberIds)
+                  ? g.memberIds.filter(
+                      (item): item is string => typeof item === "string" && Boolean(item),
+                    )
+                  : [];
+                const rows = Array.isArray(g.rows)
+                  ? g.rows
+                      .map((row, idx) => {
+                        if (!isRecord(row)) return null;
+                        const ids = Array.isArray(row.memberIds)
+                          ? row.memberIds.filter(
+                              (item): item is string => typeof item === "string" && Boolean(item),
+                            )
+                          : [];
+                        return { id: cleanStr(row.id) || `row-${idx + 1}`, memberIds: ids };
+                      })
+                      .filter((row): row is { id: string; memberIds: string[] } => Boolean(row))
+                  : undefined;
+                return {
+                  id,
+                  name,
+                  layoutMode,
+                  memberIds,
+                  ...(rows && rows.length > 0 ? { rows } : {}),
+                };
+              })
+              .filter((g) => Boolean(g.id));
+            const referencedPaths = collectCanvasReferencedFilePaths(state);
+            const projectFiles = files.filter((entry) =>
+              referencedPaths.has(normalizeCanvasRelPath(entry.path)),
+            );
             return okResult({
               ok: true,
               action,
               projectId,
               revision: snapshot.revision,
               cards,
-              files: files.slice(0, 100),
+              groups,
+              files: projectFiles.slice(0, 100),
               ...(args.include_raw_state === true ? { state: snapshot.state } : {}),
             });
           }
@@ -716,6 +778,99 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
               projectId,
               revision: patched.revision,
               nodeId: touched?.nodeIds?.[0] ?? null,
+            });
+          }
+          if (action === "group") {
+            const rawRows = Array.isArray(args.rows)
+              ? args.rows
+                  .filter((row): row is unknown[] => Array.isArray(row))
+                  .map((row) =>
+                    row.filter(
+                      (id): id is string => typeof id === "string" && id.trim().length > 0,
+                    ),
+                  )
+                  .filter((row) => row.length > 0)
+              : undefined;
+            const rawCardIds = Array.isArray(args.card_ids)
+              ? args.card_ids.filter(
+                  (id): id is string => typeof id === "string" && id.trim().length > 0,
+                )
+              : undefined;
+            const memberIds =
+              rawCardIds && rawCardIds.length > 0
+                ? rawCardIds
+                : rawRows
+                  ? [...new Set(rawRows.flat())]
+                  : [];
+            if (memberIds.length === 0) {
+              return errResult("card_ids or rows is required for loom_canvas(action='group').");
+            }
+            const key = compositeKeyFor(args.agent_id);
+            const list = await canvasStore.listProjects(key, locale);
+            const projectId = cleanStr(args.project_id, list.activeProjectId);
+            const snap = await canvasStore.getCanvasState(key, projectId, locale);
+            const base = (snap.state ?? {}) as LoomCanvasRecord;
+            const groupLayout =
+              cleanStr(args.group_layout) === "table" || (rawRows && rawRows.length > 0)
+                ? "table"
+                : undefined;
+            const op: LoomCanvasRecord = {
+              type: "group",
+              ...(cleanStr(args.group_id) ? { id: cleanStr(args.group_id) } : {}),
+              ...(cleanStr(args.name) ? { name: cleanStr(args.name) } : {}),
+              ...(groupLayout ? { layoutMode: groupLayout } : {}),
+              ...(rawRows ? { rows: rawRows } : {}),
+              memberIds,
+            };
+            const nextState = applyQueuedOp(base, op, locale);
+            if (!nextState) return errResult("Failed to create or update group on canvas.");
+            const patched = await canvasStore.patchCanvasState({
+              agentId: key,
+              projectId,
+              changes: nextState,
+              base,
+              expectedRevision: snap.revision,
+              locale,
+            });
+            const orgGroups = Array.isArray(nextState.workbenchOrganizationGroups)
+              ? (nextState.workbenchOrganizationGroups as Record<string, unknown>[])
+              : [];
+            const savedGroup = orgGroups.at(-1);
+            return okResult({
+              ok: true,
+              action: "group",
+              projectId,
+              revision: patched.revision,
+              groupId: savedGroup ? cleanStr(savedGroup.id) : null,
+              layoutMode: groupLayout ?? "free",
+            });
+          }
+          if (action === "ungroup") {
+            const groupId = cleanStr(args.group_id);
+            if (!groupId) {
+              return errResult("group_id is required for loom_canvas(action='ungroup').");
+            }
+            const key = compositeKeyFor(args.agent_id);
+            const list = await canvasStore.listProjects(key, locale);
+            const projectId = cleanStr(args.project_id, list.activeProjectId);
+            const snap = await canvasStore.getCanvasState(key, projectId, locale);
+            const base = (snap.state ?? {}) as LoomCanvasRecord;
+            const nextState = applyQueuedOp(base, { type: "ungroup", id: groupId }, locale);
+            if (!nextState) return errResult(`Group not found (${groupId}).`);
+            const patched = await canvasStore.patchCanvasState({
+              agentId: key,
+              projectId,
+              changes: nextState,
+              base,
+              expectedRevision: snap.revision,
+              locale,
+            });
+            return okResult({
+              ok: true,
+              action: "ungroup",
+              projectId,
+              revision: patched.revision,
+              groupId,
             });
           }
           return errResult(`Unsupported loom_canvas action: ${action}`);

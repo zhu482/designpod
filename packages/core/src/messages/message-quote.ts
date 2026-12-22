@@ -208,6 +208,9 @@ function replyBlockText(block: MessageBlock): string {
       return block.question.source;
     case "workflow_approval":
       return block.nodeTitle || block.workflowName;
+    case "workflow_summary":
+    case "workflow_result":
+      return block.workflowName;
     case "feedback_receipt":
       return block.description;
     case "import_setup":

@@ -18,6 +18,9 @@ function makeMockDeps(options: {
     secretId: string;
   }>;
   secretsById?: Record<string, string>;
+  listVoicesImpl?: (
+    providerId: string,
+  ) => Promise<Array<{ id: string; label: string; description?: string }>>;
   synthesizeImpl?: (
     providerId: string,
     req: { text: string; voiceId: string; model?: string },
@@ -30,6 +33,7 @@ function makeMockDeps(options: {
   const modelRows = options.modelRows ?? [];
   const secretsById = options.secretsById ?? {};
   const calls: Array<{ providerId: string; voiceId: string; model?: string }> = [];
+  const listCalls: string[] = [];
 
   const prisma = {
     userVoiceCredential: {
@@ -58,7 +62,11 @@ function makeMockDeps(options: {
       capabilities: { catalog: false, synthesize: true, transcribe: false },
     }),
     verify: async () => ({ ok: true }),
-    listVoices: async () => [{ id: "rachel", label: "Rachel" }],
+    listVoices: async () => {
+      listCalls.push(providerId);
+      if (options.listVoicesImpl) return options.listVoicesImpl(providerId);
+      return [{ id: "rachel", label: "Rachel" }];
+    },
     synthesize: async (req) => {
       calls.push({ providerId, voiceId: req.voiceId, model: req.model });
       if (options.synthesizeImpl) {
@@ -79,7 +87,7 @@ function makeMockDeps(options: {
     createProvider,
   });
 
-  return { bridge, calls };
+  return { bridge, calls, listCalls };
 }
 
 describe("createLoomSpeechBridge", () => {
@@ -223,7 +231,7 @@ describe("createLoomSpeechBridge", () => {
     expect(cap.provider).toBe("google");
     expect(cap.source).toBe("llm_fallback");
     expect(cap.model).toBe("gemini-2.5-flash-preview-tts");
-    expect(cap.defaultVoiceId).toBe("Kore");
+    expect(cap.defaultVoiceId).toBe("rachel");
 
     const res = await bridge.synthesize({
       text: "Hello from Gemini TTS",
@@ -237,5 +245,44 @@ describe("createLoomSpeechBridge", () => {
       voiceId: "Kore",
       model: "gemini-2.5-flash-preview-tts",
     });
+  });
+
+  it("calls provider.listVoices() dynamically for LLM and media-vault fallback providers", async () => {
+    const { bridge, listCalls } = makeMockDeps({
+      listVoicesImpl: async (id) => {
+        if (id === "minimax") {
+          return [
+            { id: "cloned_boss", label: "My Cloned Voice", description: "Custom clone" },
+            { id: "Chinese (Mandarin)_Reliable_Executive", label: "Steady Executive" },
+          ];
+        }
+        if (id === "xai") {
+          return [
+            { id: "eve", label: "Eve" },
+            { id: "leo", label: "Leo" },
+          ];
+        }
+        return [];
+      },
+      modelRows: [{ id: "mc-xai", userId: "user-1", provider: "xai", secretId: "sec-xai" }],
+      secretsById: {
+        "sec-xai": JSON.stringify({ kind: "api_key", key: "xai-key-12345" }),
+      },
+    });
+
+    const cap = await bridge.inspectCapabilities({
+      resolveMediaApiKey: async (id) => (id === "minimax" ? "mm-vault-key" : null),
+    });
+    expect(listCalls).toContain("minimax");
+    expect(listCalls).toContain("xai");
+    const mm = cap.availableProviders?.find((p) => p.id === "minimax");
+    expect(mm?.voices.map((v) => v.id)).toEqual([
+      "cloned_boss",
+      "Chinese (Mandarin)_Reliable_Executive",
+    ]);
+    expect(mm?.defaultVoiceId).toBe("cloned_boss");
+    const xai = cap.availableProviders?.find((p) => p.id === "xai");
+    expect(xai?.voices.map((v) => v.id)).toEqual(["eve", "leo"]);
+    expect(xai?.defaultVoiceId).toBe("eve");
   });
 });

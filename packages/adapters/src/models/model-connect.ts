@@ -1,4 +1,3 @@
-import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 import type {
   ModelConnectInput,
   ModelCredential,
@@ -12,6 +11,7 @@ import {
   MAX_ENABLED_MODEL_IDS,
   modelOutputLeavesInputRoom,
 } from "@designpod/contracts";
+import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 import { modelCredentialAuthKind } from "../runtime/pi/models/pi-catalog-availability.js";
 import { CHATGPT_OAUTH_PROVIDER } from "../runtime/pi/models/pi-oauth.js";
 import {
@@ -204,12 +204,25 @@ export function buildModelConnectPlaintext(
     vertexRoutingForConnect(input, inherited) ??
     cloudflareRoutingForConnect(input, previous);
   const models = previous?.models ? { models: previous.models } : {};
-  const enabledModelIds = normalizeCatalogEnabledModelIds(
-    input.enabledModelIds,
-    previous && previous.kind !== "openai_compatible" ? previous.enabledModelIds : undefined,
+  // Writing `disabledModelIds` migrates off the legacy allow-list so newly discovered
+  // official models stay visible automatically.
+  const disabledModelIds = normalizeCatalogDisabledModelIds(
+    input.disabledModelIds,
+    previous && previous.kind !== "openai_compatible" ? previous.disabledModelIds : undefined,
     input.modelId,
   );
-  const enabled = enabledModelIds ? { enabledModelIds } : {};
+  const enabledModelIds =
+    input.disabledModelIds !== undefined
+      ? undefined
+      : normalizeCatalogEnabledModelIds(
+          input.enabledModelIds,
+          previous && previous.kind !== "openai_compatible" ? previous.enabledModelIds : undefined,
+          input.modelId,
+        );
+  const visibility = {
+    ...(enabledModelIds ? { enabledModelIds } : {}),
+    ...(disabledModelIds ? { disabledModelIds } : {}),
+  };
   if (apiKey) {
     if (apiKey.length < 8) throw new Error("API key must contain at least 8 characters");
     assertHeaderSafeApiKey(apiKey);
@@ -220,7 +233,7 @@ export function buildModelConnectPlaintext(
       ...limits,
       ...routing,
       ...zdr,
-      ...enabled,
+      ...visibility,
       ...models,
     });
   }
@@ -235,14 +248,14 @@ export function buildModelConnectPlaintext(
       ...limits,
       ...routing,
       ...zdr,
-      ...enabled,
+      ...visibility,
       ...models,
     });
   }
   if (previous?.kind === "oauth") {
     const limit = {
       ...(maxTokens !== undefined ? { maxTokens } : {}),
-      ...enabled,
+      ...visibility,
       ...models,
     };
     return serializeModelSecret(
@@ -255,6 +268,25 @@ export function buildModelConnectPlaintext(
     throw new Error(CHATGPT_SUBSCRIPTION_REQUIRED_MESSAGE);
   }
   throw new Error("API key must contain at least 8 characters");
+}
+
+function normalizeCatalogDisabledModelIds(
+  inputIds: readonly string[] | undefined,
+  previousIds: readonly string[] | undefined,
+  defaultModelId?: string,
+): string[] | undefined {
+  const source = inputIds !== undefined ? inputIds : previousIds;
+  if (!source) return undefined;
+  const activeDefault = defaultModelId?.trim();
+  const cleaned = [
+    ...new Set(
+      source
+        .map((id) => id.trim())
+        .filter((id) => Boolean(id) && (!activeDefault || id !== activeDefault)),
+    ),
+  ];
+  if (cleaned.length === 0) return undefined;
+  return cleaned.slice(0, MAX_ENABLED_MODEL_IDS);
 }
 
 function normalizeCatalogEnabledModelIds(
@@ -439,6 +471,9 @@ export function modelCredentialDto(
         : {}),
       ...(parsed.kind === "api_key" && parsed.zeroDataRetention ? { zeroDataRetention: true } : {}),
       ...(parsed.enabledModelIds !== undefined ? { enabledModelIds: parsed.enabledModelIds } : {}),
+      ...(parsed.kind !== "openai_compatible" && parsed.disabledModelIds !== undefined
+        ? { disabledModelIds: parsed.disabledModelIds }
+        : {}),
       ...(parsed.models ? { modelSettings: parsed.models } : {}),
     };
   }

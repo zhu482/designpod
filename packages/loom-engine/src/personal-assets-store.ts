@@ -17,6 +17,8 @@ import type {
   LoomPersonalAssetAnalysisKind,
   LoomPersonalAssetAnalysisState,
   LoomPersonalAssetCreateInput,
+  LoomPersonalAssetGraphLink,
+  LoomPersonalAssetGraphLinkKind,
   LoomPersonalAssetKind,
   LoomPersonalAssetPatchInput,
   LoomPersonalAssetSettings,
@@ -248,6 +250,19 @@ export class LoomPersonalAssetStore {
         ON personal_asset_analysis_jobs(status, created_at);
       CREATE INDEX IF NOT EXISTS idx_pa_analysis_jobs_created
         ON personal_asset_analysis_jobs(created_at DESC);
+      CREATE TABLE IF NOT EXISTS personal_asset_links (
+        id TEXT PRIMARY KEY,
+        source_asset_id TEXT NOT NULL,
+        target_asset_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        label TEXT NOT NULL DEFAULT '',
+        strength REAL NOT NULL DEFAULT 0.95,
+        created_at INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_pa_links_source
+        ON personal_asset_links(source_asset_id);
+      CREATE INDEX IF NOT EXISTS idx_pa_links_target
+        ON personal_asset_links(target_asset_id);
     `);
     this.#ensureAssetIndexColumns();
     this.#ensureAnalysisJobColumns();
@@ -336,9 +351,9 @@ export class LoomPersonalAssetStore {
 
   #ensureAssetIndexColumns(): void {
     const cols = new Set(
-      (
-        this.#db.prepare("PRAGMA table_info(personal_assets)").all() as Array<{ name: string }>
-      ).map((c) => c.name),
+      (this.#db.prepare("PRAGMA table_info(personal_assets)").all() as Array<{ name: string }>).map(
+        (c) => c.name,
+      ),
     );
     const additions: Array<[string, string]> = [
       ["deleted_at", "INTEGER"],
@@ -536,7 +551,9 @@ export class LoomPersonalAssetStore {
     const clean = attachmentId.trim();
     if (!clean) return null;
     const row = this.#db
-      .prepare("SELECT body FROM personal_assets WHERE attachment_id = ? AND deleted_at IS NULL LIMIT 1")
+      .prepare(
+        "SELECT body FROM personal_assets WHERE attachment_id = ? AND deleted_at IS NULL LIMIT 1",
+      )
       .get(clean) as { body: string } | undefined;
     if (!row) return null;
     try {
@@ -576,7 +593,9 @@ export class LoomPersonalAssetStore {
     }
     if (cleanFilename) {
       const rows = this.#db
-        .prepare("SELECT body FROM personal_assets WHERE source_filename = ? AND deleted_at IS NULL")
+        .prepare(
+          "SELECT body FROM personal_assets WHERE source_filename = ? AND deleted_at IS NULL",
+        )
         .all(cleanFilename) as Array<{ body: string }>;
       for (const row of rows) {
         try {
@@ -1486,6 +1505,7 @@ export class LoomPersonalAssetStore {
         source: {
           projectId: input.agentId,
           filename: input.path,
+          origin: "canvas-output",
           ...(cleanNodeId ? { nodeId: cleanNodeId } : {}),
         },
       },
@@ -1563,5 +1583,117 @@ export class LoomPersonalAssetStore {
       // Non-fatal if uses table has no rows yet
     }
     return out;
+  }
+
+  /** Lists all persisted factual/manual graph links between personal assets. */
+  listGraphLinks(kind?: LoomPersonalAssetGraphLinkKind): LoomPersonalAssetGraphLink[] {
+    try {
+      const rows = (
+        kind
+          ? this.#db
+              .prepare(
+                "SELECT id, source_asset_id, target_asset_id, kind, label, strength, created_at FROM personal_asset_links WHERE kind = ? ORDER BY created_at DESC",
+              )
+              .all(kind)
+          : this.#db
+              .prepare(
+                "SELECT id, source_asset_id, target_asset_id, kind, label, strength, created_at FROM personal_asset_links ORDER BY created_at DESC",
+              )
+              .all()
+      ) as Array<{
+        id: string;
+        source_asset_id: string;
+        target_asset_id: string;
+        kind: LoomPersonalAssetGraphLinkKind;
+        label: string;
+        strength: number;
+        created_at: number;
+      }>;
+      return rows.map((row) => ({
+        id: row.id,
+        sourceAssetId: row.source_asset_id,
+        targetAssetId: row.target_asset_id,
+        kind: row.kind,
+        label: row.label,
+        strength: Number(row.strength) || 0.95,
+        createdAt: Number(row.created_at) || 0,
+      }));
+    } catch {
+      return [];
+    }
+  }
+
+  /** Persists a directed or manual factual relationship edge in the unified local graph store. */
+  upsertGraphLink(input: {
+    id?: string | undefined;
+    sourceAssetId: string;
+    targetAssetId: string;
+    kind: LoomPersonalAssetGraphLinkKind;
+    label?: string | undefined;
+    strength?: number | undefined;
+    createdAt?: number | undefined;
+  }): LoomPersonalAssetGraphLink {
+    const normalizeAssetRef = (raw: string): string => raw.trim().replace(/^asset:/, "");
+    const sourceAssetId = normalizeAssetRef(input.sourceAssetId);
+    const targetAssetId = normalizeAssetRef(input.targetAssetId);
+    if (!sourceAssetId || !targetAssetId || sourceAssetId === targetAssetId) {
+      throw new Error("sourceAssetId and targetAssetId must be distinct non-empty asset ids");
+    }
+    const label = (input.label ?? "").trim().slice(0, 80);
+    const defaultStrength =
+      input.kind === "manual"
+        ? 1.0
+        : input.kind === "canvas"
+          ? 0.95
+          : input.kind === "workflow"
+            ? 0.9
+            : 0.65;
+    const strength =
+      typeof input.strength === "number" && Number.isFinite(input.strength)
+        ? Math.max(0.1, Math.min(2.0, input.strength))
+        : defaultStrength;
+    const createdAt =
+      typeof input.createdAt === "number" && Number.isFinite(input.createdAt)
+        ? Math.trunc(input.createdAt)
+        : Date.now();
+    const id =
+      input.id?.trim() ||
+      `pal_${createHash("sha1")
+        .update(`${input.kind}:${sourceAssetId}->${targetAssetId}:${label}`)
+        .digest("hex")
+        .slice(0, 14)}`;
+
+    this.#db
+      .prepare(
+        `INSERT INTO personal_asset_links (
+           id, source_asset_id, target_asset_id, kind, label, strength, created_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           label = excluded.label,
+           strength = excluded.strength`,
+      )
+      .run(id, sourceAssetId, targetAssetId, input.kind, label, strength, createdAt);
+    this.#emitChanged();
+    return {
+      id,
+      sourceAssetId,
+      targetAssetId,
+      kind: input.kind,
+      label,
+      strength,
+      createdAt,
+    };
+  }
+
+  /** Removes a persisted graph link by id. */
+  removeGraphLink(linkId: string): boolean {
+    const clean = linkId.trim();
+    if (!clean) return false;
+    const res = this.#db.prepare("DELETE FROM personal_asset_links WHERE id = ?").run(clean);
+    if (res.changes > 0) {
+      this.#emitChanged();
+      return true;
+    }
+    return false;
   }
 }

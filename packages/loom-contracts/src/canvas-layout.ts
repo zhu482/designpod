@@ -159,7 +159,7 @@ export const CANVAS_CARD_DEFAULT_SIZES = {
   clip: { width: 760, height: 156 },
   table: { width: 460, height: 300 },
   chart: { width: 460, height: 300 },
-  audio: { width: 380, height: 188 },
+  audio: { width: 420, height: 224 },
   image: { width: 460, height: 300 },
   instance: { width: 340, height: 340 },
 } as const;
@@ -302,7 +302,7 @@ export const CANVAS_GAP_X = 48;
 export const CANVAS_GAP_Y = 48;
 export const CREATION_ORIGIN_X = 80;
 export const CREATION_ORIGIN_Y = 80;
-export const CREATION_MAX_ROW_WIDTH = 1680;
+export const CREATION_MAX_ROW_WIDTH = 2040;
 export const MODALITY_LANE_GAP_X = 220;
 export const UPSTREAM_CHILD_GAP_X = 96;
 

@@ -11,6 +11,7 @@ export type CanvasNodeCreationKind =
   | "presentation"
   | "browser"
   | "design-system"
+  | "brief"
   | "table"
   | "chart"
   | "audio";
@@ -65,6 +66,7 @@ const NODE_ICONS = {
   presentation: "artifact-presentation",
   browser: "browser",
   "design-system": "palette",
+  brief: "table",
   table: "table",
   chart: "bar-chart",
   audio: "music",

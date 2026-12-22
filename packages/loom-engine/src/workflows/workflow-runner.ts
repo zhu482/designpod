@@ -3,6 +3,8 @@ export { collectWorkflowLineageFromStore, findBackEdgeIds } from "./runner/graph
 export type {
   LoomWorkflowArtifactModality,
   LoomWorkflowAssetInfo,
+  LoomWorkflowCanonicalArtifactInput,
+  LoomWorkflowCanonicalArtifactResult,
   LoomWorkflowCanvasCardInfo,
   LoomWorkflowRunEvent,
   LoomWorkflowRunnerDeps,

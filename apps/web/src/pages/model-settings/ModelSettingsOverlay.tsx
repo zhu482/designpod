@@ -34,7 +34,7 @@ import {
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Search, Unplug, X } from "lucide-react";
+import { Plus, RefreshCw, Search, Unplug, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -778,6 +778,28 @@ export function ModelSettingsOverlay({
     </>
   );
 
+  const rpc = useSpaceRpc();
+  const [refreshingModels, setRefreshingModels] = useState(false);
+
+  async function handleRefreshModelCatalog(provider?: string) {
+    setRefreshingModels(true);
+    model.setError(null);
+    try {
+      if (typeof rpc.models.refreshCatalog === "function") {
+        await rpc.models.refreshCatalog(provider ? { provider } : {});
+      }
+      await refresh({ keepForm: true });
+      invalidateModelQueries();
+      if (!provider) {
+        void refreshHubCli(true);
+      }
+    } catch (err) {
+      model.setError(model.connectionErrorText(err, t`Could not refresh models`));
+    } finally {
+      setRefreshingModels(false);
+    }
+  }
+
   const chatRoleSettings =
     me && !loading ? (
       <>
@@ -949,16 +971,35 @@ export function ModelSettingsOverlay({
               </div>
 
               {hubTab === "chat" ? (
-                <Button
-                  type="button"
-                  data-testid="add-provider-button"
-                  disabled={busy}
-                  onClick={() => openAddModal("subscription")}
-                  className="h-9 rounded-full bg-primary px-4 text-label font-semibold text-primary-foreground shadow-xs hover:bg-primary/90"
-                >
-                  <Plus className="size-3.5" aria-hidden />
-                  <span>{t`Add provider`}</span>
-                </Button>
+                <div className="flex items-center gap-2">
+                  {credentials.length > 0 ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      data-testid="refresh-model-catalog-button"
+                      disabled={busy || refreshingModels}
+                      onClick={() => void handleRefreshModelCatalog()}
+                      className="rounded-full px-3.5 text-label font-medium"
+                    >
+                      <RefreshCw
+                        className={`size-3.5 ${refreshingModels ? "animate-spin" : ""}`}
+                        aria-hidden
+                      />
+                      <span>{refreshingModels ? t`Refreshing…` : t`Refresh models`}</span>
+                    </Button>
+                  ) : null}
+                  <Button
+                    type="button"
+                    data-testid="add-provider-button"
+                    disabled={busy}
+                    onClick={() => openAddModal("subscription")}
+                    className="h-9 rounded-full bg-primary px-4 text-label font-semibold text-primary-foreground shadow-xs hover:bg-primary/90"
+                  >
+                    <Plus className="size-3.5" aria-hidden />
+                    <span>{t`Add provider`}</span>
+                  </Button>
+                </div>
               ) : null}
             </div>
 
@@ -1133,7 +1174,6 @@ export function ModelSettingsOverlay({
     busy: boolean;
     result: { ok: boolean; latencyMs?: number; message: string } | null;
   } | null>(null);
-  const rpc = useSpaceRpc();
   const pageCredential =
     page && page.kind !== "media-provider" && page.kind !== "cli-provider"
       ? credentials.find((entry) => entry.id === page.credentialId)
@@ -1156,7 +1196,7 @@ export function ModelSettingsOverlay({
           }))
       : [];
 
-  async function handleToggleModelVisibility(nextEnabledModelIds: string[], toggledId: string) {
+  async function handleToggleDisabledModels(nextDisabledModelIds: string[], toggledId: string) {
     if (!pageCredential) return;
     setTogglingModelId(toggledId);
     model.setError(null);
@@ -1166,7 +1206,7 @@ export function ModelSettingsOverlay({
         credentialId: pageCredential.id,
         ...(pageCredential.modelId ? { modelId: pageCredential.modelId } : {}),
         makeDefault: false,
-        enabledModelIds: nextEnabledModelIds,
+        disabledModelIds: nextDisabledModelIds,
       });
       await refresh({ keepForm: true });
     } catch (err) {
@@ -1191,6 +1231,10 @@ export function ModelSettingsOverlay({
         ...(targetModelId ? { modelId: targetModelId } : {}),
       });
       setDiagnosticState({ credentialId: targetId, busy: false, result });
+      if (result.ok) {
+        await refresh({ keepForm: true });
+        invalidateModelQueries();
+      }
     } catch (err) {
       setDiagnosticState({
         credentialId: targetId,
@@ -1465,9 +1509,18 @@ export function ModelSettingsOverlay({
                 ? {
                     catalogModels: catalogProviderModels,
                     enabledModelIds: pageCredential.enabledModelIds,
+                    disabledModelIds: pageCredential.disabledModelIds,
                     togglingModelId,
-                    onToggleModelVisibility: (nextIds, toggledId) =>
-                      void handleToggleModelVisibility(nextIds, toggledId),
+                    onToggleDisabledModels: (nextIds, toggledId) =>
+                      void handleToggleDisabledModels(nextIds, toggledId),
+                  }
+                : {})}
+              {...(pageCredential.provider !== OPENAI_COMPATIBLE_PROVIDER_ID
+                ? {
+                    modelCatalogRefresh: {
+                      busy: refreshingModels,
+                      onRefresh: () => void handleRefreshModelCatalog(pageCredential.provider),
+                    },
                   }
                 : {})}
               {...(canTestConnection

@@ -23,8 +23,9 @@ function tokenizeMatchTerms(raw: string): Set<string> {
 }
 
 /**
- * Matches a natural-language user intent against saved `triggerType === "chat"` workflows
- * using the same CJK bigram + keyword scoring heuristic as `POST /api/loom/workflows/match`.
+ * Matches a natural-language user intent against saved workflows (all trigger modes)
+ * using name, description, and optional legacy `scenario` keywords so any workflow can be
+ * discovered and invoked naturally from chat.
  */
 export function matchWorkflowsByIntent(
   workflows: readonly LoomWorkflowDefinition[],
@@ -38,31 +39,48 @@ export function matchWorkflowsByIntent(
 
   for (const wf of workflows) {
     const trigger = wf.nodes.find((n) => n.kind === "trigger");
-    if (!trigger || trigger.config.triggerType !== "chat") continue;
     const scenario =
-      typeof trigger.config.scenario === "string" ? trigger.config.scenario.trim() : "";
-    if (!scenario) continue;
+      typeof trigger?.config.scenario === "string" ? trigger.config.scenario.trim() : "";
+    const nameLower = wf.name.trim().toLowerCase();
+    const descLower = wf.description.trim().toLowerCase();
+    const scenarioLower = scenario.toLowerCase();
+    if (!scenarioLower && !nameLower && !descLower) continue;
 
-    const haystack = `${scenario} ${wf.name} ${wf.description}`.toLowerCase();
+    const haystack = `${scenarioLower} ${nameLower} ${descLower}`.trim();
     let score = 0;
-    if (haystack.includes(message)) score += 10;
-    if (message.includes(wf.name.toLowerCase())) score += 8;
+    if (message.length >= 2 && haystack.includes(message)) score += 10;
+    if (nameLower.length >= 2 && message.includes(nameLower)) score += 10;
+    if (scenarioLower.length >= 2 && message.includes(scenarioLower)) score += 10;
 
-    const scenarioTerms = tokenizeMatchTerms(`${scenario} ${wf.name}`);
+    // Split comma/space/slash-separated trigger keywords so short 2-char phrases like "周报" or "poster-gen" match reliably.
+    if (scenarioLower) {
+      const explicitKeywords = scenarioLower
+        .split(/[\s,，、；;:/|]+/)
+        .map((part) => part.trim())
+        .filter((part) => part.length >= 2);
+      for (const kw of explicitKeywords) {
+        if (message.includes(kw)) {
+          score += 8;
+        }
+      }
+    }
+
+    const candidateTerms = tokenizeMatchTerms(`${scenario} ${wf.name} ${wf.description}`);
     let overlapCount = 0;
     for (const term of msgTerms) {
-      if (scenarioTerms.has(term) || haystack.includes(term)) {
+      if (candidateTerms.has(term) || haystack.includes(term)) {
         overlapCount += 1;
       }
     }
-    if (overlapCount >= 2) {
+    const minOverlap = scenarioLower ? 2 : 3;
+    if (overlapCount >= minOverlap) {
       score += overlapCount;
     }
     if (score > 0) {
       matches.push({
         workflowId: wf.id,
         name: wf.name,
-        scenario,
+        scenario: scenario || wf.description || wf.name,
         description: wf.description,
         score,
       });

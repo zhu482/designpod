@@ -194,38 +194,156 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
       data.onPatch(item.id, { height: contentHeight });
   }, [contentHeight, data, item.height, item.id]);
 
-  // 1) Live source-card sync: hot-swap media clips in place when upstream cards update versions.
+  // 1) Live source-card sync: hot-swap media clips in place when upstream cards update versions,
+  //    and map Ordered Table Group rows (per-row text story + still->video upgrade + row order).
   React.useEffect(() => {
     const linked = item.linkedAttachments || [];
+
+    // Extract per-row narrative metadata & row-level still->video overrides for Ordered Table Groups.
+    const rowStoryByKey = new Map<string, { story: string; subtitle: string; nextFlow: string }>();
+    const rowStillIdsByKey = new Map<string, string[]>();
+    const rowHasVideoByKey = new Set<string>();
+    const parseRowText = (raw: string) => {
+      const storyLines: string[] = [];
+      let subtitle = "";
+      let nextFlow = "";
+      for (const rawLine of raw.replace(/\r\n/g, "\n").split("\n")) {
+        const line = rawLine.trim();
+        if (!line) continue;
+        const subMatch = /^(?:[-*]\s*)?(?:旁白|字幕|口播|台词|Subtitle|Voiceover)\s*[:：]\s*(.+)$/i.exec(
+          line,
+        );
+        if (subMatch) {
+          subtitle = (subMatch[1] ?? "").replace(/^[「“"]|[」”"]$/g, "").trim();
+          continue;
+        }
+        const transMatch = /^(?:[-*]\s*)?(?:过渡|转场|衔接|下一镜|Transition)\s*[:：]\s*(.+)$/i.exec(
+          line,
+        );
+        if (transMatch) {
+          nextFlow = (transMatch[1] ?? "").replace(/^[「“"]|[」”"]$/g, "").trim();
+          continue;
+        }
+        storyLines.push(line);
+      }
+      return { story: storyLines.join("\n").trim(), subtitle, nextFlow };
+    };
+
+    for (const attachment of linked) {
+      if (attachment.validationError || attachment.sourceRowIndex === undefined) continue;
+      const rowKey = `${attachment.sourceNodeId}::${attachment.sourceRowId ?? attachment.sourceRowIndex}`;
+      const isHtml =
+        attachment.mimeType === "text/html" || /\.html?$/i.test(attachment.path || "");
+      const kind = mediaKind(attachment.mimeType);
+      if (!kind && !isHtml && attachment.content?.trim()) {
+        const parsed = parseRowText(attachment.content);
+        const prev = rowStoryByKey.get(rowKey);
+        rowStoryByKey.set(rowKey, {
+          story: [prev?.story, parsed.story].filter(Boolean).join("\n"),
+          subtitle: parsed.subtitle || prev?.subtitle || "",
+          nextFlow: parsed.nextFlow || prev?.nextFlow || "",
+        });
+      } else if (kind === "image" && (attachment.sourceMemberId || attachment.sourceNodeId)) {
+        const list = rowStillIdsByKey.get(rowKey) ?? [];
+        list.push(attachment.sourceMemberId || attachment.sourceNodeId);
+        rowStillIdsByKey.set(rowKey, list);
+      } else if (kind === "video") {
+        rowHasVideoByKey.add(rowKey);
+      }
+    }
+
     const mediaInputs = linked
       .filter((attachment) => !attachment.validationError && Boolean(attachment.path))
       .map((attachment) => ({ attachment, kind: mediaKind(attachment.mimeType) }))
       .filter((entry): entry is { attachment: CanvasLinkedAttachment; kind: CanvasClipMediaKind } =>
         Boolean(entry.kind),
       )
-      .map(({ attachment, kind }) => ({
-        kind,
-        name: attachment.name,
-        path: attachment.path,
-        mimeType: attachment.mimeType,
-        sourceNodeId: attachment.sourceNodeId,
-        ...(attachment.sourceMemberId ? { sourceMemberId: attachment.sourceMemberId } : {}),
-      }));
-    const connectedHtmlSourceIds = new Set(
-      linked
-        .filter(
-          (attachment) =>
-            !attachment.validationError &&
-            Boolean(attachment.path) &&
-            (attachment.mimeType === "text/html" || /\.html?$/i.test(attachment.path)),
-        )
-        .map((attachment) => attachment.sourceMemberId || attachment.sourceNodeId),
+      .map(({ attachment, kind }) => {
+        const rowKey =
+          attachment.sourceRowIndex !== undefined
+            ? `${attachment.sourceNodeId}::${attachment.sourceRowId ?? attachment.sourceRowIndex}`
+            : null;
+        const rowStory = rowKey ? rowStoryByKey.get(rowKey) : undefined;
+        const rowStillParents =
+          kind === "video" && rowKey && rowHasVideoByKey.has(rowKey)
+            ? (rowStillIdsByKey.get(rowKey) ?? [])
+            : [];
+        const derivedFromNodeIds = [
+          ...(attachment.derivedFromNodeIds ?? []),
+          ...rowStillParents,
+        ].filter((id, idx, arr) => Boolean(id) && arr.indexOf(id) === idx);
+        return {
+          kind,
+          name: attachment.name,
+          path: attachment.path,
+          mimeType: attachment.mimeType,
+          sourceNodeId: attachment.sourceNodeId,
+          ...(attachment.sourceMemberId ? { sourceMemberId: attachment.sourceMemberId } : {}),
+          ...(attachment.sourceRowIndex !== undefined
+            ? { sourceRowIndex: attachment.sourceRowIndex }
+            : {}),
+          ...(attachment.sourceRowId ? { sourceRowId: attachment.sourceRowId } : {}),
+          ...(derivedFromNodeIds.length > 0 ? { derivedFromNodeIds } : {}),
+          ...(rowStory?.story ? { story: rowStory.story } : {}),
+          ...(rowStory?.subtitle ? { subtitle: rowStory.subtitle } : {}),
+          ...(rowStory?.nextFlow ? { nextFlow: rowStory.nextFlow } : {}),
+        };
+      });
+    const scriptAttachment = linked.find(
+      (attachment) =>
+        !attachment.validationError &&
+        attachment.sourceRowIndex === undefined &&
+        Boolean(attachment.content?.trim()) &&
+        attachment.mimeType !== "text/html" &&
+        !/\.html?$/i.test(attachment.path),
     );
+    const scriptInput = scriptAttachment?.content
+      ? {
+          sourceNodeId: scriptAttachment.sourceNodeId,
+          content: scriptAttachment.content,
+          signature: `${scriptAttachment.sourceNodeId}::${scriptAttachment.content.trim()}`,
+        }
+      : null;
+    const connectedHtmlSourceIds = new Set<string>();
+    const connectedHtmlMetaByKey = new Map<
+      string,
+      {
+        sourceRowIndex?: number;
+        sourceRowId?: string;
+        story?: string;
+        subtitle?: string;
+        nextFlow?: string;
+      }
+    >();
+    for (const attachment of linked) {
+      if (
+        attachment.validationError ||
+        !attachment.path ||
+        !(attachment.mimeType === "text/html" || /\.html?$/i.test(attachment.path))
+      ) {
+        continue;
+      }
+      const key = attachment.sourceMemberId || attachment.sourceNodeId;
+      connectedHtmlSourceIds.add(key);
+      if (attachment.sourceRowIndex !== undefined) {
+        const rowKey = `${attachment.sourceNodeId}::${attachment.sourceRowId ?? attachment.sourceRowIndex}`;
+        const rowStory = rowStoryByKey.get(rowKey);
+        connectedHtmlMetaByKey.set(key, {
+          sourceRowIndex: attachment.sourceRowIndex,
+          ...(attachment.sourceRowId ? { sourceRowId: attachment.sourceRowId } : {}),
+          ...(rowStory?.story ? { story: rowStory.story } : {}),
+          ...(rowStory?.subtitle ? { subtitle: rowStory.subtitle } : {}),
+          ...(rowStory?.nextFlow ? { nextFlow: rowStory.nextFlow } : {}),
+        });
+      }
+    }
     const { timeline: synced, changed } = syncTimelineWithLinkedAttachments(
       timelineRef.current,
       mediaInputs,
       {
         connectedHtmlSourceIds,
+        connectedHtmlMetaByKey,
+        scriptInput,
         createId: uid,
       },
     );
@@ -311,6 +429,10 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
                         ...(attachment.sourceMemberId
                           ? { sourceMemberId: attachment.sourceMemberId }
                           : {}),
+                        ...(attachment.sourceRowIndex !== undefined
+                          ? { sourceRowIndex: attachment.sourceRowIndex }
+                          : {}),
+                        ...(attachment.sourceRowId ? { sourceRowId: attachment.sourceRowId } : {}),
                         sourceHtmlPath: attachment.path,
                         bakedSourceSignature: signature,
                         sourceDuration: nextDuration,
@@ -326,6 +448,10 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
                 mimeType: payload.mimeType || "video/mp4",
                 sourceNodeId: attachment.sourceNodeId,
                 ...(attachment.sourceMemberId ? { sourceMemberId: attachment.sourceMemberId } : {}),
+                ...(attachment.sourceRowIndex !== undefined
+                  ? { sourceRowIndex: attachment.sourceRowIndex }
+                  : {}),
+                ...(attachment.sourceRowId ? { sourceRowId: attachment.sourceRowId } : {}),
                 sourceHtmlPath: attachment.path,
                 bakedSourceSignature: signature,
                 duration: nextDuration,

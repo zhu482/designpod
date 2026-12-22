@@ -48,6 +48,12 @@ export interface ClipEditorTimelineClip {
   sourceMemberId?: string;
   /** Originating workspace HTML path when baked from a webpage / motion card. */
   sourceHtmlPath?: string;
+  /** Per-shot narrative prose synced with the linked script card & storyline detail editor. */
+  story?: string;
+  /** Optional voiceover / subtitle line synced with storyline detail editor. */
+  subtitle?: string;
+  /** Optional transition note describing flow to the next shot. */
+  nextFlow?: string;
   start: number;
   sourceIn: number;
   duration: number;
@@ -74,6 +80,10 @@ export interface ClipEditorTimeline {
   height?: number;
   markers?: ClipEditorMarker[];
   trackStates?: ClipEditorTrackState[];
+  /** Linked canvas script text card ID acting as bidirectional narrative source of truth. */
+  scriptNodeId?: string;
+  /** Signature of the last synced script text so canvas & detail edits never loop. */
+  scriptSignature?: string;
 }
 
 export type ClipEditorExportFormat = "mp4" | "png" | "webp";

@@ -993,6 +993,9 @@ export class PiAgentRuntime implements AgentRuntime {
             host.modelResponses = (host.modelResponses ?? 0) + 1;
             currentMessageStreamed = "";
             streamingToolRawJson.clear();
+            if (emittedToolPreviews.size > 0) {
+              queue.push({ type: "tool_preview_reset" });
+            }
             emittedToolPreviews.clear();
             lastToolPreviewDeltaAt.clear();
             lastToolPreviewDeltaSig.clear();

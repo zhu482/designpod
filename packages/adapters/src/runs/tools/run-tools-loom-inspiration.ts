@@ -210,8 +210,21 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
           hasTextRaw === "all" || hasTextRaw === "yes" || hasTextRaw === "no"
             ? hasTextRaw
             : undefined;
+        const requestedMode = optString(call.args.mode);
+        const skeletonArg = optString(call.args.skeleton);
+        // Use gallery mode (BM25 + RRF + Vector) for normal topic/scenario browsing;
+        // switch to ai_reference only when explicitly requested or anti-copy/skeleton params are set.
+        const effectiveGalleryMode: "gallery" | "ai_reference" =
+          requestedMode === "ai_reference" || requestedMode === "gallery"
+            ? requestedMode
+            : excludeWords?.length || (skeletonArg && skeletonArg !== "all")
+              ? "ai_reference"
+              : "gallery";
+        const hueArg = optString(call.args.color_hue) ?? optString(call.args.hue);
+        const negQueryArg = optString(call.args.neg_query);
         const baseFilters = {
-          mode: "ai_reference" as const,
+          mode: effectiveGalleryMode,
+          ...(negQueryArg ? { negQuery: negQueryArg } : {}),
           ...(optString(call.args.source) ? { source: optString(call.args.source) } : {}),
           ...(optString(call.args.model) ? { model: optString(call.args.model) } : {}),
           ...(optString(call.args.tag) ? { tag: optString(call.args.tag) } : {}),
@@ -220,8 +233,9 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
           ...(optString(call.args.style) ? { style: optString(call.args.style) } : {}),
           ...(optString(call.args.aspect) ? { aspect: optString(call.args.aspect) } : {}),
           ...(optString(call.args.tone) ? { tone: optString(call.args.tone) } : {}),
+          ...(hueArg ? { hue: hueArg } : {}),
           ...(optString(call.args.density) ? { density: optString(call.args.density) } : {}),
-          ...(optString(call.args.skeleton) ? { skeleton: optString(call.args.skeleton) } : {}),
+          ...(skeletonArg ? { skeleton: skeletonArg } : {}),
           ...(hasText ? { hasText } : {}),
           ...(optString(call.args.angle) ? { angle: optString(call.args.angle) } : {}),
           ...(excludeWords?.length ? { excludeWords } : {}),
@@ -243,12 +257,16 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
               : undefined;
 
         const firstQuery = rawQuery ?? aiQueries[0];
+        const cloudPoolLimit =
+          sortRaw === "latest" || optString(call.args.cursor)
+            ? requestedLimit
+            : Math.min(24, Math.max(requestedLimit * 3, 18));
         const res = await inspirationService.searchGallery({
           ...baseFilters,
           ...(firstQuery ? { q: firstQuery } : {}),
           ...(effectiveSort ? { sort: effectiveSort } : {}),
           ...(effectiveSeed !== undefined ? { seed: effectiveSeed } : {}),
-          limit: inspirationService.cloudSearch.isConfigured() ? requestedLimit : fetchLimit,
+          limit: inspirationService.cloudSearch.isConfigured() ? cloudPoolLimit : fetchLimit,
         });
 
         let candidateItems = [...res.items];
@@ -348,32 +366,50 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
           return delta;
         };
 
-        if (!isCloudRanked && candidateItems.length > 1 && sortRaw !== "latest") {
-          const expanded = rawQuery ? tokenizeAndExpandDesignQuery(rawQuery) : null;
-          const scored = candidateItems.map((item, idx) => {
-            const baseScore = expanded
-              ? scoreDesignCandidate(expanded, [
-                  { text: item.title ?? "", weight: 10 },
-                  {
-                    text: [item.style, item.purpose, ...item.tags].filter(Boolean).join(" "),
-                    weight: 7,
-                  },
-                  { text: item.prompt ?? "", weight: 5 },
-                ]).score
-              : Math.max(1, 20 - idx * 0.2);
-            return {
-              item,
-              score: baseScore + (item.thumbnailUrl ? 1 : 0) + softTasteAdjustment(item),
-            };
-          });
+        if (candidateItems.length > 1 && sortRaw !== "latest" && !optString(call.args.cursor)) {
+          const scored = isCloudRanked
+            ? candidateItems.map((item, idx) => {
+                // Trust cloud semantic rank & vecScore, then rotate safely inside the top high-relevance band.
+                const vecComponent =
+                  typeof item.vecScore === "number" && Number.isFinite(item.vecScore)
+                    ? Math.max(0, item.vecScore) * 32
+                    : 0;
+                const rankComponent = Math.max(18, 40 - idx * 0.65);
+                return {
+                  item,
+                  score: rankComponent + vecComponent + softTasteAdjustment(item),
+                };
+              })
+            : (() => {
+                const expanded = rawQuery ? tokenizeAndExpandDesignQuery(rawQuery) : null;
+                return candidateItems.map((item, idx) => {
+                  const baseScore = expanded
+                    ? scoreDesignCandidate(expanded, [
+                        { text: item.title ?? "", weight: 10 },
+                        {
+                          text: [item.style, item.purpose, ...item.tags].filter(Boolean).join(" "),
+                          weight: 7,
+                        },
+                        { text: item.prompt ?? "", weight: 5 },
+                      ]).score
+                    : Math.max(1, 20 - idx * 0.2);
+                  return {
+                    item,
+                    score: baseScore + (item.thumbnailUrl ? 1 : 0) + softTasteAdjustment(item),
+                  };
+                });
+              })();
           scored.sort((a, b) => b.score - a.score);
           candidateItems = diversifyRankedCandidates(scored, {
             limit: requestedLimit,
             getId: (entry) => entry.item.id,
             getScore: (entry) => entry.score,
-            getGroupKey: (entry) => entry.item.author || entry.item.source,
-            getStyleKey: (entry) => `${entry.item.style ?? ""}:${entry.item.purpose ?? ""}`,
+            getGroupKey: (entry) => entry.item.author || entry.item.source || entry.item.id,
+            getStyleKey: (entry) =>
+              `${entry.item.style ?? ""}:${entry.item.purpose ?? ""}:${entry.item.tone ?? ""}`,
             poolKey: "gallery-search",
+            minScoreRatio: isCloudRanked ? 0.72 : 0.5,
+            candidatePoolCap: isCloudRanked ? 24 : 48,
             recordRecent: !process.env.VITEST,
             ...(process.env.VITEST ? { seed: 1 } : {}),
           }).map((entry) => entry.item);

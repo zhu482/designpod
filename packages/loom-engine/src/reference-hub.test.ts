@@ -275,4 +275,79 @@ describe("reference-hub unified reference orchestration", () => {
       store.close();
     }
   });
+
+  it("recalls freshly uploaded untagged images under library_first / library_only without leaking into auto", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "loom-ref-hub-untagged-"));
+    tempDirs.push(dir);
+    const store = new LoomPersonalAssetStore(dir);
+    try {
+      const landscapeShot = store.create(
+        {
+          name: "IMG_2026_1221.png",
+          kind: "image",
+          tags: [],
+          taxonomy: {
+            taxonomyVersion: 1,
+            kind: "personal",
+            assetRole: "scene-atmosphere",
+            slotFit: "not-for-embed",
+            cleanliness: "clean-no-text",
+            orientation: "landscape",
+          },
+        },
+        { bytes: TINY_PNG, filename: "IMG_2026_1221.png", mime: "image/png" },
+      );
+      const portraitShot = store.create(
+        {
+          name: "IMG_2026_1222.png",
+          kind: "image",
+          tags: [],
+          taxonomy: {
+            taxonomyVersion: 1,
+            kind: "personal",
+            assetRole: "scene-atmosphere",
+            slotFit: "not-for-embed",
+            cleanliness: "clean-no-text",
+            orientation: "portrait",
+          },
+        },
+        { bytes: TINY_PNG, filename: "IMG_2026_1222.png", mime: "image/png" },
+      );
+
+      // `auto` never pulls untagged random uploads.
+      const autoHits = await recallPersonalStyleReferences({
+        store,
+        modality: "poster",
+        query: "双11大促横幅海报",
+        aspectRatio: "16:9",
+        maxRefs: 2,
+        strategy: "auto",
+      });
+      expect(autoHits).toEqual([]);
+
+      // `library_first` / `library_only` safely surfaces untagged uploads, preferring matching orientation.
+      const libFirstHits = await recallPersonalStyleReferences({
+        store,
+        modality: "poster",
+        query: "双11大促横幅海报",
+        aspectRatio: "16:9",
+        maxRefs: 2,
+        strategy: "library_first",
+      });
+      expect(libFirstHits.map((h) => h.assetId)).toEqual([landscapeShot.id, portraitShot.id]);
+      expect(libFirstHits[0]?.matchedBy).toEqual(["untagged-recent-fallback"]);
+
+      const libOnlyHits = await recallPersonalStyleReferences({
+        store,
+        modality: "poster",
+        query: "竖版海报",
+        aspectRatio: "3:4",
+        maxRefs: 1,
+        strategy: "library_only",
+      });
+      expect(libOnlyHits.map((h) => h.assetId)).toEqual([portraitShot.id]);
+    } finally {
+      store.close();
+    }
+  });
 });

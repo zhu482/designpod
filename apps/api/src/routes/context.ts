@@ -1,5 +1,3 @@
-import type { LoomLocale } from "@designpod/studio-engine";
-import { pickLoomText } from "@designpod/studio-engine";
 import { SecretStoreUnavailableError } from "@designpod/adapter-kit";
 import type { CatalogReads } from "@designpod/adapters";
 import {
@@ -61,6 +59,8 @@ import {
 } from "@designpod/contracts";
 import { createGroupRepos, createRepos, recordSecurityEvent, runAsTenant } from "@designpod/db";
 import { bestEffort } from "@designpod/logging";
+import type { LoomLocale } from "@designpod/studio-engine";
+import { pickLoomText } from "@designpod/studio-engine";
 import { implement, ORPCError } from "@orpc/server";
 import { procedureSecurityEvent } from "../auth/security-audit.js";
 import { createAgentImportServices } from "../bots/agent-import-services.js";
@@ -269,6 +269,10 @@ export function createRouterContext(deps: RouterDeps) {
         actor,
         auth,
         deps.providerCatalog ?? providerCatalogCache,
+        {
+          onExpiredToken: (secretId, provider) =>
+            refreshExpiredCredential(actor, secretId, provider),
+        },
       ),
     ]);
     const codexMerged = live.size > 0 ? applyCodexLiveCatalog(available, auth, live) : available;
@@ -356,9 +360,7 @@ export function createRouterContext(deps: RouterDeps) {
           ? {
               ...entry,
               managed: true,
-              billing: runsOnHostedCredits(auth, entry)
-                ? "Uses DesignPod credits"
-                : entry.billing,
+              billing: runsOnHostedCredits(auth, entry) ? "Uses DesignPod credits" : entry.billing,
             }
           : entry,
       );

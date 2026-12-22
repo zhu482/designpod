@@ -1,5 +1,6 @@
 import { pickLocaleText } from "../locale-utils";
-import { forwardHostEditorKeyDown, type HostKeyForwardMessage } from "../webpage/host-key-forwarder";
+import type { HostKeyForwardMessage } from "../webpage/host-key-forwarder";
+import { forwardHostEditorKeyDown } from "../webpage/host-key-forwarder";
 import type { LoomWebSelectionContext } from "../webpage/web-editor";
 
 export interface MountLoomPresentationEditorOptions {
@@ -149,6 +150,7 @@ export function mountLoomPresentationEditor(
   container.innerHTML = "";
   const iframe = document.createElement("iframe");
   iframe.src = resolveWindcraftEmbedUrl();
+  iframe.allow = "clipboard-write";
   iframe.title =
     options.title ||
     pickLocaleText(options.locale, "幻灯片可视化编辑器", "Presentation Visual Editor");

@@ -28,15 +28,34 @@ export const GOOGLE_VOICES: VoiceInfo[] = [
   { id: "Orus", label: "Orus", description: "Firm" },
   { id: "Callirrhoe", label: "Callirrhoe", description: "Easy-going" },
   { id: "Autonoe", label: "Autonoe", description: "Bright" },
+  { id: "Achernar", label: "Achernar" },
+  { id: "Achird", label: "Achird" },
+  { id: "Algenib", label: "Algenib" },
+  { id: "Algieba", label: "Algieba" },
+  { id: "Alnilam", label: "Alnilam" },
+  { id: "Despina", label: "Despina" },
+  { id: "Enceladus", label: "Enceladus" },
+  { id: "Erinome", label: "Erinome" },
+  { id: "Gacrux", label: "Gacrux" },
+  { id: "Iapetus", label: "Iapetus" },
+  { id: "Laomedeia", label: "Laomedeia" },
+  { id: "Pulcherrima", label: "Pulcherrima" },
+  { id: "Rasalgethi", label: "Rasalgethi" },
+  { id: "Sadachbia", label: "Sadachbia" },
+  { id: "Sadaltager", label: "Sadaltager" },
+  { id: "Schedar", label: "Schedar" },
+  { id: "Sulafat", label: "Sulafat" },
+  { id: "Umbriel", label: "Umbriel" },
+  { id: "Vindemiatrix", label: "Vindemiatrix" },
+  { id: "Zubenelgenubi", label: "Zubenelgenubi" },
 ];
 
-const SUPPORTED_AUDIO_MIME: Readonly<Record<string, string>> = {
+const SUPPORTED_AUDIO_MIME: Readonly<Record<string, SpeechClip["mimeType"]>> = {
   "audio/wav": "audio/wav",
   "audio/x-wav": "audio/wav",
   "audio/mpeg": "audio/mpeg",
   "audio/mp3": "audio/mpeg",
   "audio/ogg": "audio/ogg",
-  "audio/flac": "audio/flac",
 };
 
 function readInlineAudio(body: unknown): { data: string; mimeType: string } | undefined {

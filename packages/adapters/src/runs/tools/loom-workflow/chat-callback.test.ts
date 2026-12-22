@@ -27,7 +27,12 @@ vi.mock("@designpod/db", async (importOriginal) => {
   };
 });
 
-import { deliverWorkflowOriginChatEvent, markChatRunAwaitingWorkflow } from "./chat-callback.js";
+import {
+  buildWorkflowResultBlock,
+  buildWorkflowSummaryBlock,
+  deliverWorkflowOriginChatEvent,
+  markChatRunAwaitingWorkflow,
+} from "./chat-callback.js";
 
 const tempDirs: string[] = [];
 
@@ -167,10 +172,188 @@ describe("deliverWorkflowOriginChatEvent", () => {
     expect(createThreadMessageInTransaction).toHaveBeenCalledTimes(1);
     const blocks = createThreadMessageInTransaction.mock.calls[0]?.[1].blocks as Array<{
       kind: string;
-      text?: string;
+      status?: string;
+      deliverables?: Array<{ title: string; canvasCardId?: string }>;
     }>;
-    expect(blocks[0]?.kind).toBe("text");
-    expect(blocks[0]?.text).toContain("[Hero Poster](canvas:proj-abc/card-99)");
+    expect(blocks[0]?.kind).toBe("workflow_result");
+    expect(blocks[0]?.status).toBe("succeeded");
+    expect(blocks[0]?.deliverables?.[0]).toMatchObject({
+      title: "Hero Poster",
+      canvasCardId: "card-99",
+    });
     store.close();
+  });
+
+  it("builds human-readable workflow_summary with trunk steps, indented branches, and zero raw IDs", () => {
+    const wf: LoomWorkflowDefinition = {
+      id: "wf-xhs-1",
+      name: "小红书内容流",
+      description: "",
+      nodes: [
+        {
+          id: "n-trigger",
+          kind: "trigger",
+          title: "输入主题",
+          position: { x: 0, y: 0 },
+          config: {},
+        },
+        {
+          id: "n-llm",
+          kind: "llm",
+          title: "生成文案与选题",
+          position: { x: 240, y: 0 },
+          config: {},
+        },
+        {
+          id: "n-approval",
+          kind: "approval",
+          title: "选定方向",
+          position: { x: 480, y: 0 },
+          config: {},
+        },
+        {
+          id: "n-cond",
+          kind: "condition",
+          title: "内容校验",
+          position: { x: 720, y: 0 },
+          config: {
+            routes: [
+              { id: "yes", label: "通过" },
+              { id: "no", label: "待补全" },
+            ],
+          },
+        },
+        {
+          id: "n-img",
+          kind: "artifact",
+          title: "生成封面图",
+          position: { x: 960, y: -80 },
+          config: { kind: "image" },
+        },
+        {
+          id: "n-doc",
+          kind: "artifact",
+          title: "输出内容包",
+          position: { x: 1200, y: -80 },
+          config: { kind: "document" },
+        },
+        {
+          id: "n-notify",
+          kind: "notify",
+          title: "待补全提醒",
+          position: { x: 960, y: 120 },
+          config: { target: "notify" },
+        },
+        { id: "n-note", kind: "note", title: "批注", position: { x: 0, y: 200 }, config: {} },
+      ],
+      edges: [
+        { id: "e1", source: "n-trigger", target: "n-llm" },
+        { id: "e2", source: "n-llm", target: "n-approval" },
+        { id: "e3", source: "n-approval", target: "n-cond" },
+        { id: "e4", source: "n-cond", target: "n-img", branch: "yes", label: "yes" },
+        { id: "e5", source: "n-img", target: "n-doc" },
+        { id: "e6", source: "n-cond", target: "n-notify", branch: "no", label: "no" },
+      ],
+      createdAt: 1,
+      updatedAt: 1,
+    };
+
+    const summary = buildWorkflowSummaryBlock(wf, {
+      mode: "updated",
+      addedNodeIds: ["n-img"],
+      patchedNodeIds: ["n-llm"],
+      locale: "zh-CN",
+    });
+
+    expect(summary.stepCount).toBe(7); // excludes note
+    expect(summary.steps.map((s) => s.title)).toEqual([
+      "输入主题",
+      "生成文案与选题",
+      "选定方向",
+      "内容校验",
+    ]);
+    expect(summary.steps[1]?.change).toBe("updated");
+    expect(summary.branches).toEqual([
+      { label: "通过", steps: ["生成封面图", "输出内容包"] },
+      { label: "待补全", steps: ["待补全提醒"] },
+    ]);
+    expect(summary.changedSummary).toContain("生成封面图");
+    expect(summary.changedSummary).toContain("生成文案与选题");
+    expect(JSON.stringify(summary.steps)).not.toContain("n-trigger");
+    expect(JSON.stringify(summary.branches)).not.toContain("yes");
+
+    // Parallel edges sharing the same branch route must merge into a single branch row.
+    const parallelWf: LoomWorkflowDefinition = {
+      ...wf,
+      edges: [
+        { id: "e1", source: "n-trigger", target: "n-llm" },
+        { id: "e2", source: "n-llm", target: "n-approval" },
+        { id: "e3", source: "n-approval", target: "n-cond" },
+        { id: "e4", source: "n-cond", target: "n-img", branch: "yes", label: "通过" },
+        { id: "e5", source: "n-cond", target: "n-doc", branch: "yes", label: "通过" },
+        { id: "e6", source: "n-cond", target: "n-notify", branch: "no", label: "待补全" },
+      ],
+    };
+    const parallelSummary = buildWorkflowSummaryBlock(parallelWf, {
+      mode: "created",
+      locale: "zh-CN",
+    });
+    expect(parallelSummary.branches).toEqual([
+      { label: "通过", steps: ["生成封面图", "输出内容包"] },
+      { label: "待补全", steps: ["待补全提醒"] },
+    ]);
+  });
+
+  it("builds workflow_result with cleaned summary and failed step diagnostics", () => {
+    const failedRun: LoomWorkflowRun = {
+      id: "wfr-fail",
+      workflowId: "wf-1",
+      status: "failed",
+      error: "Model rate limited",
+      stepRuns: {
+        ap1: { nodeId: "ap1", status: "succeeded", outputText: "### **已确认** 方向 A" },
+        art1: { nodeId: "art1", status: "failed", error: "Image provider 429" },
+      },
+      startedAt: 1000,
+      finishedAt: 2000,
+    };
+    const result = buildWorkflowResultBlock(
+      { type: "failed", run: failedRun, workflow: sampleWorkflow, error: "Image provider 429" },
+      "zh-CN",
+    );
+    expect(result.status).toBe("failed");
+    expect(result.completedSteps).toBe(1);
+    expect(result.totalSteps).toBe(2);
+    expect(result.failedStepTitle).toBe("Hero Poster");
+    expect(result.error).toBe("Image provider 429");
+  });
+
+  it("never leaks raw HTML source into workflow_result summary", () => {
+    const htmlRun: LoomWorkflowRun = {
+      id: "wfr-html",
+      workflowId: "wf-1",
+      status: "succeeded",
+      stepRuns: {
+        ap1: { nodeId: "ap1", status: "succeeded", outputText: "已完成选题策划" },
+        art1: {
+          nodeId: "art1",
+          status: "succeeded",
+          outputText:
+            '<!DOCTYPE html>\n<html lang="zh-CN"><head><title>Preview</title></head></html>',
+          outputPath: "outputs/pages/preview.html",
+          outputCanvasCardId: "card-web-1",
+        },
+      },
+      startedAt: 1000,
+      finishedAt: 2000,
+    };
+    const result = buildWorkflowResultBlock(
+      { type: "completed", run: htmlRun, workflow: sampleWorkflow },
+      "zh-CN",
+    );
+    expect(result.status).toBe("succeeded");
+    expect(result.summary ?? "").not.toContain("<!DOCTYPE");
+    expect(result.summary ?? "").not.toContain("<html");
+    expect(result.deliverables?.[0]?.canvasCardId).toBe("card-web-1");
   });
 });
