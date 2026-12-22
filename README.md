@@ -386,12 +386,12 @@ Thanks to everyone who has helped improve DesignPod with code, bug reports, and 
 
 ## Enterprise &amp; Private Deployment
 
-For teams requiring strict data isolation and organization-wide rollout, single-tenant VPC deployment, enterprise OIDC / SSO integration, custom brand `DESIGN.md` governance, and tailored production workflows are supported. Learn more: [Multi-BOT Teams](https://designpod.cc/en/features/team-collaboration/) · [Team Asset Library](https://designpod.cc/en/features/design-assets/) · [Self-Hosting &amp; MCP](https://designpod.cc/en/features/open-ecosystem/), book a demo at [designpod.cc/en/#deploy](https://designpod.cc/en/#deploy), reach out via [X (@bezier_zhu)](https://x.com/bezier_zhu), or open a [GitHub Issue](https://github.com/zhu482/designpod/issues).
+For teams requiring strict data isolation and organization-wide rollout, single-tenant VPC deployment, enterprise OIDC / SSO integration, custom brand `DESIGN.md` governance, and tailored production workflows are supported. Learn more: [Multi-BOT Teams](https://designpod.cc/en/features/team-collaboration/) · [Team Asset Library](https://designpod.cc/en/features/design-assets/) · [Self-Hosting &amp; MCP](https://designpod.cc/en/features/open-ecosystem/), book a demo at [designpod.cc/en/#deploy](https://designpod.cc/en/#deploy), email [hello@designpod.cc](mailto:hello@designpod.cc), reach out via [X (@bezier_zhu)](https://x.com/bezier_zhu), or open a [GitHub Issue](https://github.com/zhu482/designpod/issues).
 
 ## License
 
 Released under the [Apache 2.0](./LICENSE) license—free for both personal and commercial self-hosted use. Built upon the open-source Rakazo foundation (Apache-2.0); see [NOTICE](./NOTICE) for third-party attributions.
 
 <p align="center">
-  <sub>Built and maintained solo by <a href="https://github.com/zhu482">Bezier</a> · <a href="https://designpod.cc">Website</a> · <a href="https://x.com/bezier_zhu">X (@bezier_zhu)</a> · Stars, issues, and PRs are always welcome</sub>
+  <sub>Built and maintained solo by <a href="https://github.com/zhu482">Bezier</a> · <a href="https://designpod.cc">Website</a> · <a href="mailto:hello@designpod.cc">hello@designpod.cc</a> · <a href="https://x.com/bezier_zhu">X (@bezier_zhu)</a> · Stars, issues, and PRs are always welcome</sub>
 </p>

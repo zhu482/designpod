@@ -362,12 +362,12 @@ Gracias a todas las personas que han ayudado a mejorar DesignPod con código, re
 
 ## Empresas y despliegue privado
 
-Para organizaciones que requieren aislamiento estricto de datos y despliegue a escala de equipo, soportamos implementación privada en VPC de inquilino único, integración empresarial OIDC / SSO, gobernanza de bibliotecas `DESIGN.md` y flujos de trabajo personalizados; visita [designpod.cc](https://designpod.cc), escríbenos en [X (@bezier_zhu)](https://x.com/bezier_zhu) o abre un reporte en [GitHub Issues](https://github.com/zhu482/designpod/issues).
+Para organizaciones que requieren aislamiento estricto de datos y despliegue a escala de equipo, soportamos implementación privada en VPC de inquilino único, integración empresarial OIDC / SSO, gobernanza de bibliotecas `DESIGN.md` y flujos de trabajo personalizados; visita [designpod.cc](https://designpod.cc), escribe a [hello@designpod.cc](mailto:hello@designpod.cc), contáctanos en [X (@bezier_zhu)](https://x.com/bezier_zhu) o abre un reporte en [GitHub Issues](https://github.com/zhu482/designpod/issues).
 
 ## Licencia
 
 Publicado bajo la licencia [Apache 2.0](../../LICENSE): gratuito tanto para uso personal como comercial en despliegues autoalojados.
 
 <p align="center">
-  <sub>Desarrollado y mantenido de forma independiente por <a href="https://github.com/zhu482">Bezier</a> · <a href="https://designpod.cc">Sitio web</a> · <a href="https://x.com/bezier_zhu">X (@bezier_zhu)</a> · Estrellas, issues y PRs son siempre bienvenidos</sub>
+  <sub>Desarrollado y mantenido de forma independiente por <a href="https://github.com/zhu482">Bezier</a> · <a href="https://designpod.cc">Sitio web</a> · <a href="mailto:hello@designpod.cc">hello@designpod.cc</a> · <a href="https://x.com/bezier_zhu">X (@bezier_zhu)</a> · Estrellas, issues y PRs son siempre bienvenidos</sub>
 </p>

@@ -362,12 +362,12 @@ docker compose up -d --build
 
 ## 엔터프라이즈 및 프라이빗 구축
 
-엄격한 데이터 격리와 조직 단위 도입이 필요한 기업을 위해 싱글 테넌트 VPC 프라이빗 구축, 엔터프라이즈 OIDC / SSO 연동, 브랜드 전용 `DESIGN.md` 및 디자인 자산 거버넌스, 맞춤형 프로덕션 워크플로우 구축을 지원합니다. 문의는 [designpod.cc](https://designpod.cc), [X (@bezier_zhu)](https://x.com/bezier_zhu) 또는 [GitHub Issues](https://github.com/zhu482/designpod/issues)로 남겨 주세요.
+엄격한 데이터 격리와 조직 단위 도입이 필요한 기업을 위해 싱글 테넌트 VPC 프라이빗 구축, 엔터프라이즈 OIDC / SSO 연동, 브랜드 전용 `DESIGN.md` 및 디자인 자산 거버넌스, 맞춤형 프로덕션 워크플로우 구축을 지원합니다. 문의는 [designpod.cc](https://designpod.cc), [hello@designpod.cc](mailto:hello@designpod.cc), [X (@bezier_zhu)](https://x.com/bezier_zhu) 또는 [GitHub Issues](https://github.com/zhu482/designpod/issues)로 남겨 주세요.
 
 ## 라이선스
 
 본 프로젝트는 [Apache 2.0](../../LICENSE) 라이선스로 공개되며, 개인 및 기업 모두 무료로 셀프호스팅하여 상업적 프로젝트에 사용할 수 있습니다.
 
 <p align="center">
-  <sub><a href="https://github.com/zhu482">Bezier</a>가 단독 개발 및 유지보수합니다 · <a href="https://designpod.cc">웹사이트</a> · <a href="https://x.com/bezier_zhu">X (@bezier_zhu)</a> · Star, Issue, PR을 언제나 환영합니다</sub>
+  <sub><a href="https://github.com/zhu482">Bezier</a>가 단독 개발 및 유지보수합니다 · <a href="https://designpod.cc">웹사이트</a> · <a href="mailto:hello@designpod.cc">hello@designpod.cc</a> · <a href="https://x.com/bezier_zhu">X (@bezier_zhu)</a> · Star, Issue, PR을 언제나 환영합니다</sub>
 </p>

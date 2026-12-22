@@ -362,12 +362,12 @@ docker compose up -d --build
 
 ## エンタープライズとプライベート導入
 
-厳格なデータ隔離と組織全体への展開が求められる企業向けに、シングルテナント VPC プライベート導入、エンタープライズ OIDC / SSO 連携、ブランド専用 `DESIGN.md` とデザイン資産ガバナンス、業務特化ワークフロー構築に対応しています。ご相談は [designpod.cc](https://designpod.cc)、[X (@bezier_zhu)](https://x.com/bezier_zhu)、または [GitHub Issues](https://github.com/zhu482/designpod/issues) までお寄せください。
+厳格なデータ隔離と組織全体への展開が求められる企業向けに、シングルテナント VPC プライベート導入、エンタープライズ OIDC / SSO 連携、ブランド専用 `DESIGN.md` とデザイン資産ガバナンス、業務特化ワークフロー構築に対応しています。ご相談は [designpod.cc](https://designpod.cc)、[hello@designpod.cc](mailto:hello@designpod.cc)、[X (@bezier_zhu)](https://x.com/bezier_zhu)、または [GitHub Issues](https://github.com/zhu482/designpod/issues) までお寄せください。
 
 ## ライセンス
 
 本プロジェクトは [Apache 2.0](../../LICENSE) ライセンスのもとで公開されており、個人・法人を問わず無料でセルフホストおよび商用利用が可能です。
 
 <p align="center">
-  <sub><a href="https://github.com/zhu482">Bezier</a> により単独で開発・保守されています · <a href="https://designpod.cc">公式サイト</a> · <a href="https://x.com/bezier_zhu">X (@bezier_zhu)</a> · Star・Issue・PR を歓迎します</sub>
+  <sub><a href="https://github.com/zhu482">Bezier</a> により単独で開発・保守されています · <a href="https://designpod.cc">公式サイト</a> · <a href="mailto:hello@designpod.cc">hello@designpod.cc</a> · <a href="https://x.com/bezier_zhu">X (@bezier_zhu)</a> · Star・Issue・PR を歓迎します</sub>
 </p>

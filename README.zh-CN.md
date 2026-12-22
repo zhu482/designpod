@@ -395,7 +395,7 @@ docker compose up -d --build
       <strong>微信公众号 · 贝塞尔砍刀</strong><br />
       <sub>微信扫一扫关注，同步获取 DesignPod 发版动态、设计逻辑拆解与模板分享。</sub><br /><br />
       <strong>更多官方入口</strong><br />
-      <sub><a href="https://designpod.cc">官方网站 (designpod.cc)</a> &nbsp;·&nbsp; <a href="https://x.com/bezier_zhu">X / Twitter (@bezier_zhu)</a> &nbsp;·&nbsp; <a href="https://github.com/zhu482/designpod/issues">GitHub Issues</a></sub>
+      <sub><a href="https://designpod.cc">官方网站 (designpod.cc)</a> &nbsp;·&nbsp; <a href="mailto:hello@designpod.cc">hello@designpod.cc</a> &nbsp;·&nbsp; <a href="https://x.com/bezier_zhu">X / Twitter (@bezier_zhu)</a> &nbsp;·&nbsp; <a href="https://github.com/zhu482/designpod/issues">GitHub Issues</a></sub>
     </td>
   </tr>
 </table>
@@ -404,12 +404,12 @@ docker compose up -d --build
 
 ## 企业服务与私有化
 
-面向需要数据隔离与团队级落地的组织，支持单租户 VPC 私有化部署、企业 OIDC / SSO 集成、品牌专属 `DESIGN.md` 与设计资产治理及垂直业务工作流定制。了解更多：[多 BOT 团队协作](https://designpod.cc/features/team-collaboration/) · [团队设计资产管理](https://designpod.cc/features/design-assets/) · [开源私有化与 MCP](https://designpod.cc/features/open-ecosystem/)，或前往 [官网预约企业演示](https://designpod.cc/#deploy)、通过上方公众号 / [X (@bezier_zhu)](https://x.com/bezier_zhu) 私信，或提交 [GitHub Issues](https://github.com/zhu482/designpod/issues) 联系交流。
+面向需要数据隔离与团队级落地的组织，支持单租户 VPC 私有化部署、企业 OIDC / SSO 集成、品牌专属 `DESIGN.md` 与设计资产治理及垂直业务工作流定制。了解更多：[多 BOT 团队协作](https://designpod.cc/features/team-collaboration/) · [团队设计资产管理](https://designpod.cc/features/design-assets/) · [开源私有化与 MCP](https://designpod.cc/features/open-ecosystem/)，或前往 [官网预约企业演示](https://designpod.cc/#deploy)、发邮件至 [hello@designpod.cc](mailto:hello@designpod.cc)、通过上方公众号 / [X (@bezier_zhu)](https://x.com/bezier_zhu) 私信，或提交 [GitHub Issues](https://github.com/zhu482/designpod/issues) 联系交流。
 
 ## 开源协议
 
 本项目基于 [Apache 2.0](./LICENSE) 协议开源，个人与企业均可免费自托管并用于商业项目。底层基于开源项目 Rakazo（Apache-2.0）构建，完整第三方归属声明见 [NOTICE](./NOTICE)。
 
 <p align="center">
-  <sub>由 <a href="https://github.com/zhu482">贝塞尔砍刀 (Bezier)</a> 独立开发与维护 · <a href="https://designpod.cc">官网</a> · <a href="https://x.com/bezier_zhu">X (@bezier_zhu)</a> · 欢迎 Star、Issue 与 PR</sub>
+  <sub>由 <a href="https://github.com/zhu482">贝塞尔砍刀 (Bezier)</a> 独立开发与维护 · <a href="https://designpod.cc">官网</a> · <a href="mailto:hello@designpod.cc">hello@designpod.cc</a> · <a href="https://x.com/bezier_zhu">X (@bezier_zhu)</a> · 欢迎 Star、Issue 与 PR</sub>
 </p>
