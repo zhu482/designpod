@@ -5,6 +5,7 @@ import type {
   DailyReportListEntry,
   PromptGalleryFacetsResponse,
   PromptGalleryListItem,
+  PromptGallerySearchResponse,
   WebInspirationItem,
 } from "@designpod/canvas-contracts/inspiration";
 import { emitLoomCanvasEvent } from "@designpod/canvas-workbench/events";
@@ -36,12 +37,12 @@ import {
   Wand2,
   X,
 } from "lucide-react";
+import type { ReactNode } from "react";
 import {
   memo,
-  type ReactNode,
-  startTransition,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -60,6 +61,16 @@ import {
   EMPTY_DESIGN_SYSTEM_FILTERS,
   hasActiveDesignSystemFilters,
 } from "../../../components/design-system/design-system-filters";
+import {
+  InspirationColumnTailSkeletons,
+  InspirationMasonrySkeleton,
+  InspirationTopProgressBar,
+  ProgressiveGalleryImage,
+} from "../../../components/inspiration/InspirationLoadingPrimitives";
+import {
+  PrefetchPageBuffer,
+  warmImageUrls,
+} from "../../../components/inspiration/inspiration-prefetch";
 import {
   loomDesignSystemsApi,
   loomInspirationApi,
@@ -374,6 +385,25 @@ const SOURCE_LABELS: Record<string, MessageDescriptor> = {
 
 const GALLERY_PAGE_SIZE = 60;
 
+function computeVisualColumnCount(width: number): number {
+  if (width >= 1520) return 5;
+  if (width >= 1020) return 4;
+  if (width >= 660) return 3;
+  return 2;
+}
+
+let lastMeasuredVisualContainerWidth = 0;
+
+function estimateInitialVisualColumnCount(): number {
+  if (lastMeasuredVisualContainerWidth > 0) {
+    return computeVisualColumnCount(lastMeasuredVisualContainerWidth);
+  }
+  if (typeof window !== "undefined") {
+    return computeVisualColumnCount(Math.max(360, window.innerWidth - 312));
+  }
+  return 4;
+}
+
 function parseAspectMeta(aspect: string | null | undefined): {
   cssRatio: string | undefined;
   heightWeight: number;
@@ -423,6 +453,8 @@ const GalleryCard = memo(function GalleryCard({
     (sourceDescriptor ? i18n._(sourceDescriptor) : t`Inspiration`);
   const intrinsicHeight = Math.round(260 * heightWeight);
 
+  const dominantColor = item.palette?.[0]?.hex;
+
   return (
     <article
       onClick={() => onSelect(item)}
@@ -437,20 +469,17 @@ const GalleryCard = memo(function GalleryCard({
       className="group relative cursor-pointer overflow-hidden rounded-xl bg-card shadow-[0_6px_20px_rgba(20,21,24,0.05)] transition-shadow hover:shadow-[0_12px_32px_rgba(20,21,24,0.10)]"
     >
       {thumbSrc && !broken ? (
-        <div
-          style={cssRatio ? { aspectRatio: cssRatio } : undefined}
-          className="relative w-full overflow-hidden bg-muted/45"
-        >
-          <img
-            src={thumbSrc}
-            alt={title}
-            loading={eager ? "eager" : "lazy"}
-            decoding={eager ? "sync" : "async"}
-            fetchPriority={eager ? "high" : undefined}
-            onError={() => setBroken(true)}
-            className={`block w-full object-cover ${cssRatio ? "h-full" : "h-auto"}`}
-          />
-        </div>
+        <ProgressiveGalleryImage
+          primarySrc={thumbSrc}
+          alt={title}
+          colorHint={dominantColor}
+          hueHint={item.hue}
+          eager={eager}
+          containerStyle={{ aspectRatio: cssRatio ?? "4 / 5" }}
+          containerClassName="relative w-full overflow-hidden bg-muted/45"
+          className="block size-full object-cover"
+          onBroken={() => setBroken(true)}
+        />
       ) : (
         <div className="flex h-48 w-full flex-col justify-between bg-gradient-to-br from-muted via-card to-[#F0B699]/20 p-4 dark:from-[#26282E] dark:via-card dark:to-[#2E2623]">
           <span className="w-fit rounded-full bg-card/85 px-2.5 py-0.5 text-caption font-medium text-muted-foreground">
@@ -469,10 +498,14 @@ const GalleryCard = memo(function GalleryCard({
 
 const MasonryColumn = memo(function MasonryColumn({
   items,
+  columnIndex,
+  showTailSkeleton = false,
   onSelect,
   onAddToCanvas,
 }: {
   items: readonly PromptGalleryListItem[];
+  columnIndex: number;
+  showTailSkeleton?: boolean;
   onSelect: (item: PromptGalleryListItem) => void;
   onAddToCanvas: (item: PromptGalleryListItem) => void;
 }) {
@@ -487,6 +520,9 @@ const MasonryColumn = memo(function MasonryColumn({
           onAddToCanvas={onAddToCanvas}
         />
       ))}
+      {showTailSkeleton ? (
+        <InspirationColumnTailSkeletons variant="visual" columnIndex={columnIndex} count={2} />
+      ) : null}
     </div>
   );
 });
@@ -819,7 +855,7 @@ export function LoomInspirationView({
   const [loadingGallery, setLoadingGallery] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState(false);
-  const [columnCount, setColumnCount] = useState<number>(4);
+  const [columnCount, setColumnCount] = useState<number>(() => estimateInitialVisualColumnCount());
 
   const galleryScrollRef = useRef<HTMLElement | null>(null);
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
@@ -830,6 +866,10 @@ export function LoomInspirationView({
   const queryCacheRef = useRef(
     new Map<string, { items: PromptGalleryListItem[]; nextCursor: string | null }>(),
   );
+  const prefetchBufferRef = useRef<PrefetchPageBuffer<PromptGallerySearchResponse> | null>(null);
+  if (!prefetchBufferRef.current) {
+    prefetchBufferRef.current = new PrefetchPageBuffer<PromptGallerySearchResponse>();
+  }
   itemsRef.current = items;
   nextCursorRef.current = nextCursor;
 
@@ -861,18 +901,53 @@ export function LoomInspirationView({
         sd: sort === "random" ? seed : 0,
       });
 
+      const buildSearchParams = (cursorVal?: string) => ({
+        q: committedQuery || undefined,
+        purpose,
+        style,
+        aspect,
+        tone: tone !== "all" ? tone : undefined,
+        hue: hue || undefined,
+        sort,
+        seed: sort === "random" ? seed : undefined,
+        cursor: cursorVal,
+        limit: GALLERY_PAGE_SIZE,
+      });
+
+      const scheduleNextPagePrefetch = (nextCur: string | null | undefined) => {
+        if (!nextCur) return;
+        prefetchBufferRef.current?.prefetch(
+          cacheKey,
+          nextCur,
+          () => loomInspirationApi.searchGallery(buildSearchParams(nextCur)),
+          {
+            onResolved: (nextPage) => {
+              warmImageUrls(
+                nextPage.items.map((it) => resolveInspirationImageUrl(it.thumbnailUrl)),
+                { maxCount: 24 },
+              );
+            },
+          },
+        );
+      };
+
+      let activeCursor: string | null = null;
       if (append) {
         if (loadingMoreRef.current) return;
-        const activeCursor = cursorOverride ?? nextCursorRef.current;
+        activeCursor = cursorOverride ?? nextCursorRef.current;
         if (!activeCursor) return;
         loadingMoreRef.current = true;
-        setLoadingMore(true);
+        const alreadyWarm = prefetchBufferRef.current?.hasReady(cacheKey, activeCursor) ?? false;
+        if (!alreadyWarm) {
+          setLoadingMore(true);
+        }
         setLoadMoreError(false);
       } else {
         requestSeqRef.current += 1;
         loadingMoreRef.current = false;
         setLoadingMore(false);
         setLoadMoreError(false);
+        prefetchBufferRef.current?.clear();
 
         if (!bypassCache) {
           const hit = queryCacheRef.current.get(cacheKey);
@@ -881,6 +956,7 @@ export function LoomInspirationView({
             setNextCursor(hit.nextCursor);
             setLoadingGallery(false);
             galleryScrollRef.current?.scrollTo({ top: 0 });
+            scheduleNextPagePrefetch(hit.nextCursor);
             return;
           }
         }
@@ -888,18 +964,12 @@ export function LoomInspirationView({
       }
       const seq = requestSeqRef.current;
       try {
-        const res = await loomInspirationApi.searchGallery({
-          q: committedQuery || undefined,
-          purpose,
-          style,
-          aspect,
-          tone: tone !== "all" ? tone : undefined,
-          hue: hue || undefined,
-          sort,
-          seed: sort === "random" ? seed : undefined,
-          cursor: append ? (cursorOverride ?? nextCursorRef.current ?? undefined) : undefined,
-          limit: GALLERY_PAGE_SIZE,
-        });
+        const res =
+          append && activeCursor
+            ? await prefetchBufferRef.current!.consumeOrFetch(cacheKey, activeCursor, () =>
+                loomInspirationApi.searchGallery(buildSearchParams(activeCursor ?? undefined)),
+              )
+            : await loomInspirationApi.searchGallery(buildSearchParams(undefined));
         if (seq !== requestSeqRef.current) return;
         if (!append) {
           const nextList = [...res.items];
@@ -913,15 +983,14 @@ export function LoomInspirationView({
           setLastSearchId(res.searchId);
           galleryScrollRef.current?.scrollTo({ top: 0 });
         } else {
-          startTransition(() => {
-            setItems((prev) => {
-              const seen = new Set(prev.map((x) => x.id));
-              const fresh = res.items.filter((x) => !seen.has(x.id));
-              return fresh.length > 0 ? [...prev, ...fresh] : prev;
-            });
-            setNextCursor(res.nextCursor);
+          setItems((prev) => {
+            const seen = new Set(prev.map((x) => x.id));
+            const fresh = res.items.filter((x) => !seen.has(x.id));
+            return fresh.length > 0 ? [...prev, ...fresh] : prev;
           });
+          setNextCursor(res.nextCursor);
         }
+        scheduleNextPagePrefetch(res.nextCursor);
       } catch (err) {
         if (seq !== requestSeqRef.current) return;
         if (append) setLoadMoreError(true);
@@ -930,12 +999,24 @@ export function LoomInspirationView({
         if (seq === requestSeqRef.current) {
           setLoadingGallery(false);
           setLoadingMore(false);
-          loadingMoreRef.current = false;
+          if (append && typeof window !== "undefined") {
+            window.requestAnimationFrame(() => {
+              loadingMoreRef.current = false;
+            });
+          } else {
+            loadingMoreRef.current = false;
+          }
         }
       }
     },
     [aspect, committedQuery, hue, purpose, seed, showToast, sort, style, tone],
   );
+
+  useEffect(() => {
+    return () => {
+      prefetchBufferRef.current?.clear();
+    };
+  }, []);
 
   useEffect(() => {
     if (!visualGalleryEnabled) return;
@@ -956,25 +1037,21 @@ export function LoomInspirationView({
     };
   }, [visualGalleryEnabled]);
 
-  // Responsive masonry column count synced to container width
-  useEffect(() => {
+  // Responsive masonry column count synced to container width before first paint
+  useLayoutEffect(() => {
     if (!active || activeTab !== "gallery" || galleryChannel !== "visual") return;
     const container = galleryScrollRef.current;
     if (!container) return;
-    const computeCols = (width: number) => {
-      if (width >= 1520) return 5;
-      if (width >= 1020) return 4;
-      if (width >= 660) return 3;
-      return 2;
-    };
     if (container.clientWidth > 0) {
-      setColumnCount(computeCols(container.clientWidth));
+      lastMeasuredVisualContainerWidth = container.clientWidth;
+      setColumnCount(computeVisualColumnCount(container.clientWidth));
     }
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver((entries) => {
       const w = entries[0]?.contentRect.width ?? container.clientWidth;
       if (w <= 0) return;
-      const next = computeCols(w);
+      lastMeasuredVisualContainerWidth = w;
+      const next = computeVisualColumnCount(w);
       setColumnCount((prev) => (prev === next ? prev : next));
     });
     observer.observe(container);
@@ -1004,7 +1081,7 @@ export function LoomInspirationView({
       },
       {
         root,
-        rootMargin: "0px 0px 2000px 0px",
+        rootMargin: "0px 0px 900px 0px",
         threshold: 0,
       },
     );
@@ -2056,7 +2133,9 @@ export function LoomInspirationView({
                     { id: "all" as const, label: msg`All` },
                     ...(visualFacets?.tones ?? [])
                       .filter(
-                        (entry): entry is { readonly value: "light" | "dark"; readonly count: number } =>
+                        (
+                          entry,
+                        ): entry is { readonly value: "light" | "dark"; readonly count: number } =>
                           entry.value === "light" || entry.value === "dark",
                       )
                       .map((entry) => {
@@ -2134,13 +2213,15 @@ export function LoomInspirationView({
           {/* Main Gallery Grid — 100% pure full-bleed waterfall with zero top filter clutter */}
           <main
             ref={galleryScrollRef}
-            className="rk-scroll flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4"
+            className="rk-scroll relative flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4"
           >
             {loadingGallery && items.length === 0 ? (
-              <div className="flex flex-1 items-center justify-center py-20 text-body-sm text-muted-foreground">
-                <LoaderCircle className="mr-2 size-4 animate-spin" />
-                <span>{t`Loading inspiration gallery…`}</span>
-              </div>
+              <InspirationMasonrySkeleton
+                variant="visual"
+                columns={columnCount}
+                itemsPerColumn={4}
+                srLabel={t`Loading inspiration gallery…`}
+              />
             ) : items.length === 0 ? (
               <div className="flex flex-1 items-center justify-center p-6">
                 <section className="flex w-full max-w-[440px] flex-col items-start gap-5">
@@ -2190,6 +2271,7 @@ export function LoomInspirationView({
               </div>
             ) : (
               <>
+                <InspirationTopProgressBar active={loadingGallery && items.length > 0} />
                 <div
                   className={`flex items-start gap-3 transition-opacity duration-150 ${
                     loadingGallery ? "opacity-75" : "opacity-100"
@@ -2198,7 +2280,9 @@ export function LoomInspirationView({
                   {columns.map((colItems, colIdx) => (
                     <MasonryColumn
                       key={colIdx}
+                      columnIndex={colIdx}
                       items={colItems}
+                      showTailSkeleton={loadingMore}
                       onSelect={handleSelectItem}
                       onAddToCanvas={handleAddCardToCanvas}
                     />
@@ -2208,13 +2292,10 @@ export function LoomInspirationView({
                 {/* Infinite scroll sentinel & status footer */}
                 <div
                   ref={loadMoreSentinelRef}
-                  className="flex min-h-12 items-center justify-center py-4 text-label text-muted-foreground"
+                  className="flex min-h-8 items-center justify-center py-3 text-label text-muted-foreground"
                 >
                   {loadingMore ? (
-                    <span className="inline-flex items-center gap-2">
-                      <LoaderCircle className="size-3.5 animate-spin" />
-                      <span>{t`Loading more inspiration…`}</span>
-                    </span>
+                    <span className="sr-only">{t`Loading more inspiration…`}</span>
                   ) : loadMoreError && nextCursor ? (
                     <button
                       type="button"

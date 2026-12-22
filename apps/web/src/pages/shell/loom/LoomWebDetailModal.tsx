@@ -1,5 +1,5 @@
-import { useLingui } from "@lingui/react/macro";
 import type { WebInspirationItem } from "@designpod/canvas-contracts/inspiration";
+import { useLingui } from "@lingui/react/macro";
 import {
   Check,
   Copy,
@@ -12,6 +12,11 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { InspirationMasonrySkeleton } from "../../../components/inspiration/InspirationLoadingPrimitives";
+import {
+  resolveAmbientPlaceholderStyle,
+  warmImageUrls,
+} from "../../../components/inspiration/inspiration-prefetch";
 import { resolveGalleryImageSources } from "../../../lib/loom/gallery-image-url";
 import { loomInspirationApi } from "../../../lib/loom/loom-api-client";
 import {
@@ -68,6 +73,7 @@ function SimilarWebMasonryTile({
   const [loaded, setLoaded] = useState(false);
   const thumb = resolveGalleryImageSources(sim.thumbnailUrl).primary;
   const { cssRatio } = parseWebTileAspect(sim);
+  const ambientStyle = resolveAmbientPlaceholderStyle(sim.color);
 
   return (
     <article
@@ -80,9 +86,15 @@ function SimilarWebMasonryTile({
           onSelect();
         }
       }}
-      style={{ aspectRatio: cssRatio }}
+      style={{ aspectRatio: cssRatio, ...ambientStyle }}
       className="group relative w-full cursor-pointer overflow-hidden rounded-lg bg-muted/55 outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
+      {!loaded ? (
+        <div
+          aria-hidden="true"
+          className="loom-insp-shimmer pointer-events-none absolute inset-0 opacity-75"
+        />
+      ) : null}
       <img
         src={thumb}
         alt={sim.title || sim.category || ""}
@@ -191,7 +203,13 @@ export function LoomWebDetailModal({
     loomInspirationApi
       .similarChannel({ channel, seedId: item.id, searchId, limit: 12 })
       .then((res) => {
-        if (!cancelled) setSimilarItems(res.items ?? []);
+        if (cancelled) return;
+        const next = res.items ?? [];
+        setSimilarItems(next);
+        warmImageUrls(
+          next.map((sim) => resolveGalleryImageSources(sim.thumbnailUrl).primary),
+          { maxCount: 12 },
+        );
       })
       .catch(() => {
         if (!cancelled) setSimilarItems([]);
@@ -317,8 +335,7 @@ export function LoomWebDetailModal({
 
   const descriptionText = (item.description || "").trim();
   const showDescription =
-    descriptionText.length > 0 &&
-    descriptionText.toLowerCase() !== item.title.trim().toLowerCase();
+    descriptionText.length > 0 && descriptionText.toLowerCase() !== item.title.trim().toLowerCase();
 
   const handleCopyUrl = async () => {
     try {
@@ -352,11 +369,7 @@ export function LoomWebDetailModal({
           : t`Add to canvas as an image reference card`
       }
     >
-      {adding ? (
-        <LoaderCircle className="size-4 animate-spin" />
-      ) : (
-        <Layers className="size-4" />
-      )}
+      {adding ? <LoaderCircle className="size-4 animate-spin" /> : <Layers className="size-4" />}
       <span>{adding ? t`Adding…` : t`Add to canvas`}</span>
     </AssetPrimaryButton>
   ) : null;
@@ -374,13 +387,7 @@ export function LoomWebDetailModal({
         <Pipette className="size-4" />
       )}
       <span>
-        {extracting
-          ? isZh
-            ? "提取中…"
-            : t`Extracting…`
-          : isZh
-            ? "提取设计规范"
-            : t`Extract Spec`}
+        {extracting ? (isZh ? "提取中…" : t`Extracting…`) : isZh ? "提取设计规范" : t`Extract Spec`}
       </span>
     </AssetSecondaryButton>
   ) : null;
@@ -430,9 +437,11 @@ export function LoomWebDetailModal({
         ) : (
           <div className="relative flex max-h-full max-w-full items-center justify-center">
             {imgStatus === "loading" ? (
-              <div className="flex h-[320px] w-[480px] max-w-[70vw] flex-col items-center justify-center gap-3 rounded-[14px] border border-border/50 bg-card/85 shadow-[0_14px_40px_rgba(20,21,24,0.06)] backdrop-blur-sm">
-                <LoaderCircle className="size-5 animate-spin text-muted-foreground" />
-                <span className="text-body-sm text-muted-foreground">{t`Loading…`}</span>
+              <div
+                style={resolveAmbientPlaceholderStyle(item.color)}
+                className="loom-insp-shimmer flex h-[320px] w-[480px] max-w-[70vw] items-center justify-center rounded-[14px] border border-border/50 bg-muted/55 shadow-[0_14px_40px_rgba(20,21,24,0.06)]"
+              >
+                <span className="sr-only">{t`Loading…`}</span>
               </div>
             ) : null}
 
@@ -534,11 +543,7 @@ export function LoomWebDetailModal({
             label={copied ? t`URL copied` : t`Copy URL`}
             onClick={() => void handleCopyUrl()}
           >
-            {copied ? (
-              <Check className="size-4 text-emerald-600" />
-            ) : (
-              <Copy className="size-4" />
-            )}
+            {copied ? <Check className="size-4 text-emerald-600" /> : <Copy className="size-4" />}
           </AssetIconButton>
           {sourceOpenUrl ? (
             <AssetIconButton
@@ -552,7 +557,9 @@ export function LoomWebDetailModal({
           ) : null}
         </>
       }
-      primaryAction={showExtractBtn && addToCanvasButton ? undefined : addToCanvasButton ?? extractButton}
+      primaryAction={
+        showExtractBtn && addToCanvasButton ? undefined : (addToCanvasButton ?? extractButton)
+      }
       secondaryActions={
         showExtractBtn && addToCanvasButton ? (
           <>
@@ -572,10 +579,12 @@ export function LoomWebDetailModal({
 
           <div className="rk-scroll flex-1 overflow-y-auto pe-1 pb-5">
             {loadingSimilar && similarItems.length === 0 ? (
-              <div className="flex items-center gap-2 py-4 text-caption text-muted-foreground">
-                <LoaderCircle className="size-3.5 animate-spin" />
-                <span>{t`Finding similar visual references…`}</span>
-              </div>
+              <InspirationMasonrySkeleton
+                variant="similar"
+                columns={2}
+                itemsPerColumn={3}
+                srLabel={t`Finding similar visual references…`}
+              />
             ) : (
               <div className="grid grid-cols-2 items-start gap-2.5">
                 {similarColumns.map((col, colIdx) => (

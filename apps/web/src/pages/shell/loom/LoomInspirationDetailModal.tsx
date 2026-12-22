@@ -20,6 +20,11 @@ import {
   Star,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { InspirationMasonrySkeleton } from "../../../components/inspiration/InspirationLoadingPrimitives";
+import {
+  resolveAmbientPlaceholderStyle,
+  warmImageUrls,
+} from "../../../components/inspiration/inspiration-prefetch";
 import {
   loomInspirationApi,
   loomPersonalAssetsApi,
@@ -104,6 +109,7 @@ function SimilarMasonryTile({
   const [loaded, setLoaded] = useState(false);
   const thumb = resolveInspirationImageUrl(sim.thumbnailUrl || sim.url);
   const { cssRatio } = parseTileAspect(sim.aspect);
+  const ambientStyle = resolveAmbientPlaceholderStyle(sim.palette?.[0]?.hex, sim.hue);
 
   return (
     <article
@@ -116,9 +122,15 @@ function SimilarMasonryTile({
           onSelect();
         }
       }}
-      style={{ aspectRatio: cssRatio }}
+      style={{ aspectRatio: cssRatio, ...ambientStyle }}
       className="group relative w-full cursor-pointer overflow-hidden rounded-lg bg-muted/55 outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
+      {!loaded ? (
+        <div
+          aria-hidden="true"
+          className="loom-insp-shimmer pointer-events-none absolute inset-0 opacity-75"
+        />
+      ) : null}
       <img
         src={thumb}
         alt={sim.title || sim.purpose || ""}
@@ -267,7 +279,12 @@ export function LoomInspirationDetailModal({
       loomInspirationApi
         .similarGallery({ seedId: item.id, searchId, limit: 12 })
         .then((res) => {
-          if (!cancelled) setSimilarItems(res.items);
+          if (cancelled) return;
+          setSimilarItems(res.items);
+          warmImageUrls(
+            res.items.map((sim) => resolveInspirationImageUrl(sim.thumbnailUrl || sim.url)),
+            { maxCount: 12 },
+          );
         })
         .catch(() => {
           if (!cancelled) setSimilarItems([]);
@@ -935,10 +952,12 @@ export function LoomInspirationDetailModal({
 
           <div className="rk-scroll flex-1 overflow-y-auto pe-1 pb-5">
             {loadingSimilar && similarItems.length === 0 ? (
-              <div className="flex items-center gap-2 py-4 text-caption text-muted-foreground">
-                <LoaderCircle className="size-3.5 animate-spin" />
-                <span>{t`Finding similar visual references…`}</span>
-              </div>
+              <InspirationMasonrySkeleton
+                variant="similar"
+                columns={2}
+                itemsPerColumn={3}
+                srLabel={t`Finding similar visual references…`}
+              />
             ) : (
               <div className="grid grid-cols-2 items-start gap-2.5">
                 {similarColumns.map((col, colIdx) => (

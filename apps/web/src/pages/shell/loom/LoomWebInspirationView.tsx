@@ -18,12 +18,30 @@ import {
   Play,
   Presentation,
 } from "lucide-react";
-import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { DesignSystemColorHue } from "../../../components/design-system/design-system-filters";
 import {
   DESIGN_SYSTEM_HUE_OPTIONS,
   DESIGN_SYSTEM_STYLE_OPTIONS,
 } from "../../../components/design-system/design-system-filters";
+import {
+  InspirationColumnTailSkeletons,
+  InspirationMasonrySkeleton,
+  InspirationTopProgressBar,
+} from "../../../components/inspiration/InspirationLoadingPrimitives";
+import {
+  PrefetchPageBuffer,
+  resolveAmbientPlaceholderStyle,
+  warmImageUrls,
+} from "../../../components/inspiration/inspiration-prefetch";
 import { resolveGalleryImageSources } from "../../../lib/loom/gallery-image-url";
 import { loomInspirationApi } from "../../../lib/loom/loom-api-client";
 import type { ExploreChannelOption, ExploreSegmentedOption } from "./LoomExploreFilterSidebar";
@@ -54,6 +72,33 @@ export const GALLERY_CHANNEL_OPTIONS: readonly ExploreChannelOption<GalleryChann
     testId: "gallery-channel-slides",
   },
 ];
+
+function computeWebColumnCount(width: number, isMobileView: boolean): number {
+  if (isMobileView) {
+    if (width >= 1380) return 5;
+    if (width >= 960) return 4;
+    if (width >= 600) return 3;
+    return 2;
+  }
+  if (width >= 1380) return 4;
+  if (width >= 960) return 3;
+  if (width >= 600) return 2;
+  return 1;
+}
+
+let lastMeasuredWebContainerWidth = 0;
+
+function estimateInitialWebColumnCount(isMobileView: boolean): number {
+  if (lastMeasuredWebContainerWidth > 0) {
+    return computeWebColumnCount(lastMeasuredWebContainerWidth, isMobileView);
+  }
+  if (typeof window !== "undefined") {
+    // Main waterfall sits beside the 56px app rail and 256px filter sidebar.
+    const estimatedWidth = Math.max(360, window.innerWidth - 312);
+    return computeWebColumnCount(estimatedWidth, isMobileView);
+  }
+  return isMobileView ? 4 : 3;
+}
 
 const webInspirationCache = new Map<string, WebInspirationResponse>();
 
@@ -274,12 +319,21 @@ const WebInspirationCard = memo(function WebInspirationCard({
   const [videoPlaying, setVideoPlaying] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const imgRef = useRef<HTMLImageElement | null>(null);
 
   const imgSources = useMemo(
     () => resolveGalleryImageSources(item.thumbnailUrl),
     [item.thumbnailUrl],
   );
   const imgSrc = useFallbackSrc ? imgSources.fallback : imgSources.primary;
+  const ambientStyle = useMemo(() => resolveAmbientPlaceholderStyle(item.color), [item.color]);
+
+  useEffect(() => {
+    const el = imgRef.current;
+    if (el?.complete && el.naturalWidth > 0) {
+      setLoaded(true);
+    }
+  }, [imgSrc]);
 
   const previewVideo = loomInspirationApi.resolveInspirationVideoUrl(
     item.previewVideoUrl || item.videoUrl,
@@ -340,7 +394,7 @@ const WebInspirationCard = memo(function WebInspirationCard({
     >
       <div
         className="relative w-full overflow-hidden rounded-2xl border border-border/55 bg-muted/40 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(12,18,24,0.09)]"
-        style={{ aspectRatio: String(lockedRatio) }}
+        style={{ aspectRatio: String(lockedRatio), ...ambientStyle }}
       >
         <button
           type="button"
@@ -348,6 +402,12 @@ const WebInspirationCard = memo(function WebInspirationCard({
           aria-label={item.title}
           className="block size-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
+          {!loaded && !broken ? (
+            <div
+              aria-hidden="true"
+              className="loom-insp-shimmer pointer-events-none absolute inset-0 opacity-75"
+            />
+          ) : null}
           {broken ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-4 text-center text-muted-foreground/70">
               <Globe className="size-5 opacity-55" aria-hidden="true" />
@@ -355,6 +415,7 @@ const WebInspirationCard = memo(function WebInspirationCard({
             </div>
           ) : (
             <img
+              ref={imgRef}
               src={imgSrc}
               alt={item.title}
               loading={eager ? "eager" : "lazy"}
@@ -521,14 +582,52 @@ export function LoomWebInspirationView({
   const isAppCarrier = isWebMode && (platform === "mobile" || webScope === "b-end");
   const isWebsiteSectionCarrier = isWebMode && !isAppCarrier;
 
-  const [data, setData] = useState<WebInspirationResponse | null>(null);
-  const [items, setItems] = useState<WebInspirationItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const initialCacheQuery = useMemo(
+    () => ({
+      ...(isWebMode
+        ? {
+            platform,
+            ...(platform === "web" && webScope !== "all" ? { webScope } : {}),
+            ...(tone !== "all" ? { tone } : {}),
+            ...(colorHue ? { colorHue } : {}),
+          }
+        : isDatavizMode || isSlidesMode
+          ? {
+              ...(tone !== "all" ? { tone } : {}),
+            }
+          : {}),
+      category,
+      style,
+      ...(sourceId ? { sourceId } : {}),
+      q: searchQuery.trim() || undefined,
+      sort,
+      seed: sort === "random" ? seed : undefined,
+      offset: 0,
+      limit: 36,
+    }),
+    // Only evaluated on mount to hydrate initial state without a 1-frame skeleton flash.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  const initialCacheHit = useMemo(() => {
+    const key = `${activeFeedKey}:${i18n.locale}:${JSON.stringify(initialCacheQuery)}`;
+    const hit = webInspirationCache.get(key);
+    return hit && !hit.refreshing && hit.items.length > 0 ? hit : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const [data, setData] = useState<WebInspirationResponse | null>(() => initialCacheHit);
+  const [items, setItems] = useState<WebInspirationItem[]>(() =>
+    initialCacheHit ? [...initialCacheHit.items] : [],
+  );
+  const [loading, setLoading] = useState(() => initialCacheHit === null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [extractingId, setExtractingId] = useState<string | null>(null);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [detailOverrideItem, setDetailOverrideItem] = useState<WebInspirationItem | null>(null);
-  const [columnCount, setColumnCount] = useState(3);
+  const [columnCount, setColumnCount] = useState(() =>
+    estimateInitialWebColumnCount(isWebMode && platform === "mobile"),
+  );
 
   const extractingIdRef = useRef<string | null>(null);
   extractingIdRef.current = extractingId;
@@ -560,23 +659,20 @@ export function LoomWebInspirationView({
   const loadingMoreRef = useRef(false);
   const scrollContainerRef = useRef<HTMLElement | null>(null);
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
+  const prefetchBufferRef = useRef<PrefetchPageBuffer<WebInspirationResponse> | null>(null);
+  if (!prefetchBufferRef.current) {
+    prefetchBufferRef.current = new PrefetchPageBuffer<WebInspirationResponse>();
+  }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
     const isMobileView = isWebMode && platform === "mobile";
     const updateCols = (width: number) => {
-      if (isMobileView) {
-        if (width >= 1380) setColumnCount(5);
-        else if (width >= 960) setColumnCount(4);
-        else if (width >= 600) setColumnCount(3);
-        else setColumnCount(2);
-      } else {
-        if (width >= 1380) setColumnCount(4);
-        else if (width >= 960) setColumnCount(3);
-        else if (width >= 600) setColumnCount(2);
-        else setColumnCount(1);
-      }
+      if (width <= 0) return;
+      lastMeasuredWebContainerWidth = width;
+      const next = computeWebColumnCount(width, isMobileView);
+      setColumnCount((prev) => (prev === next ? prev : next));
     };
     updateCols(el.clientWidth);
     const observer = new ResizeObserver((entries) => {
@@ -610,7 +706,7 @@ export function LoomWebInspirationView({
     }) => {
       const append = opts?.append === true;
       const offset = append ? (opts?.offset ?? 0) : 0;
-      const query = {
+      const buildQuery = (pageOffset: number) => ({
         ...(isWebMode
           ? {
               platform,
@@ -629,36 +725,77 @@ export function LoomWebInspirationView({
         q: searchQuery.trim() || undefined,
         sort,
         seed: sort === "random" ? seed : undefined,
-        offset,
+        offset: pageOffset,
         limit: PAGE_SIZE,
+      });
+      const fetchChannelPage = (pageOffset: number) => {
+        const pageQuery = buildQuery(pageOffset);
+        return isDatavizMode
+          ? loomInspirationApi.searchDatavizInspiration(pageQuery)
+          : isSlidesMode
+            ? loomInspirationApi.searchSlidesInspiration(pageQuery)
+            : loomInspirationApi.searchWebInspiration(pageQuery);
       };
+      const query = buildQuery(offset);
+      const baseQueryKey = `${activeFeedKey}:${i18n.locale}:${JSON.stringify(buildQuery(0))}`;
       const cacheKey = `${activeFeedKey}:${i18n.locale}:${JSON.stringify(query)}`;
+
+      const scheduleNextPrefetch = (
+        loadedCount: number,
+        totalCount: number,
+        refreshing: boolean,
+      ) => {
+        if (refreshing || loadedCount <= 0 || loadedCount >= totalCount) return;
+        const nextToken = String(loadedCount);
+        prefetchBufferRef.current?.prefetch(
+          baseQueryKey,
+          nextToken,
+          () => fetchChannelPage(loadedCount),
+          {
+            onResolved: (nextPage) => {
+              warmImageUrls(
+                nextPage.items.map((it) => resolveGalleryImageSources(it.thumbnailUrl).primary),
+                { maxCount: 20 },
+              );
+            },
+          },
+        );
+      };
+
       if (opts?.forceRefresh) {
         webInspirationCache.clear();
+        prefetchBufferRef.current?.clear();
       } else if (!opts?.silent && !append) {
+        prefetchBufferRef.current?.clear();
         const hit = webInspirationCache.get(cacheKey);
         if (hit && !hit.refreshing && hit.items.length > 0) {
           setData(hit);
           setItems([...hit.items]);
           setLoading(false);
           onRefreshingChangeRef.current?.(false);
+          scheduleNextPrefetch(hit.items.length, hit.total, hit.refreshing);
           return;
         }
       }
       if (append) {
         if (loadingMoreRef.current) return;
         loadingMoreRef.current = true;
-        setLoadingMore(true);
+        const alreadyWarm =
+          prefetchBufferRef.current?.hasReady(baseQueryKey, String(offset)) ?? false;
+        if (!alreadyWarm) {
+          setLoadingMore(true);
+        }
       } else if (!opts?.silent) {
         setLoading(true);
       }
       if (opts?.forceRefresh) onRefreshingChange?.(true);
       try {
-        const res = isDatavizMode
-          ? await loomInspirationApi.searchDatavizInspiration(query)
-          : isSlidesMode
-            ? await loomInspirationApi.searchSlidesInspiration(query)
-            : await loomInspirationApi.searchWebInspiration(query);
+        const res = append
+          ? await prefetchBufferRef.current!.consumeOrFetch(baseQueryKey, String(offset), () =>
+              fetchChannelPage(offset),
+            )
+          : await fetchChannelPage(offset);
+        let nextLoadedCount = res.items.length;
         if (!append) {
           if (!res.refreshing && res.items.length > 0) {
             webInspirationCache.set(cacheKey, res);
@@ -672,21 +809,21 @@ export function LoomWebInspirationView({
           setData(res);
           setItems([...res.items]);
         } else {
-          startTransition(() => {
-            setData(res);
-            setItems((prev) => {
-              const seen = new Set(prev.map((x) => x.id));
-              const next = [...prev];
-              for (const it of res.items) {
-                if (!seen.has(it.id)) {
-                  seen.add(it.id);
-                  next.push(it);
-                }
+          nextLoadedCount = offset + res.items.length;
+          setData(res);
+          setItems((prev) => {
+            const seen = new Set(prev.map((x) => x.id));
+            const next = [...prev];
+            for (const it of res.items) {
+              if (!seen.has(it.id)) {
+                seen.add(it.id);
+                next.push(it);
               }
-              return next;
-            });
+            }
+            return next;
           });
         }
+        scheduleNextPrefetch(nextLoadedCount, res.total, res.refreshing);
         onRefreshingChange?.(res.refreshing);
         if (res.refreshing && !append) {
           if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
@@ -698,8 +835,14 @@ export function LoomWebInspirationView({
         onRefreshingChange?.(false);
       } finally {
         if (append) {
-          loadingMoreRef.current = false;
           setLoadingMore(false);
+          if (typeof window !== "undefined") {
+            window.requestAnimationFrame(() => {
+              loadingMoreRef.current = false;
+            });
+          } else {
+            loadingMoreRef.current = false;
+          }
         } else if (!opts?.silent) {
           setLoading(false);
         }
@@ -746,6 +889,7 @@ export function LoomWebInspirationView({
   useEffect(() => {
     return () => {
       if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
+      prefetchBufferRef.current?.clear();
       onRefreshingChangeRef.current?.(false);
     };
   }, []);
@@ -782,7 +926,7 @@ export function LoomWebInspirationView({
           void loadWebItems({ append: true, offset: itemsLengthRef.current });
         }
       },
-      { root, rootMargin: "1000px 0px" },
+      { root, rootMargin: "900px 0px" },
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
@@ -1182,10 +1326,7 @@ export function LoomWebInspirationView({
         {styles.length > 0 ? (
           <ExploreFilterSection title={t`Visual Style`}>
             <ExploreFilterGrid>
-              <ExploreFilterPill
-                active={style === undefined}
-                onClick={() => setStyle(undefined)}
-              >
+              <ExploreFilterPill active={style === undefined} onClick={() => setStyle(undefined)}>
                 <span className="truncate">{t`All`}</span>
               </ExploreFilterPill>
               {styles.map((st) => {
@@ -1220,14 +1361,16 @@ export function LoomWebInspirationView({
       {/* Main Waterfall Area — 100% pure full-bleed waterfall with zero top filter clutter */}
       <main
         ref={scrollContainerRef}
-        className="rk-scroll flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4"
+        className="rk-scroll relative flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4"
       >
         {/* Content Masonry Waterfall */}
         {(loading && !data) || (items.length === 0 && Boolean(data?.refreshing)) ? (
-          <div className="flex flex-1 items-center justify-center py-24 text-body-sm text-muted-foreground">
-            <LoaderCircle className="mr-2 size-4 animate-spin" />
-            <span>
-              {isDatavizMode
+          <InspirationMasonrySkeleton
+            variant={isWebMode && platform === "mobile" ? "mobile" : "web"}
+            columns={columnCount}
+            itemsPerColumn={3}
+            srLabel={
+              isDatavizMode
                 ? t`Loading charts & diagrams…`
                 : isSlidesMode
                   ? resolveExploreLabel(
@@ -1235,9 +1378,9 @@ export function LoomWebInspirationView({
                       "\u6b63\u5728\u52a0\u8f7d\u6f14\u793a\u7075\u611f\u2026",
                       i18n,
                     )
-                  : t`Loading web inspiration…`}
-            </span>
-          </div>
+                  : t`Loading web inspiration…`
+            }
+          />
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border/60 bg-card/75 py-20 text-center">
             {isDatavizMode ? (
@@ -1278,6 +1421,7 @@ export function LoomWebInspirationView({
           </div>
         ) : (
           <>
+            <InspirationTopProgressBar active={loading && items.length > 0} />
             <div
               className={`flex items-start gap-4 transition-opacity duration-150 ${
                 loading ? "opacity-75" : "opacity-100"
@@ -1297,38 +1441,34 @@ export function LoomWebInspirationView({
                       onAddToCanvas={onAddToCanvas}
                     />
                   ))}
+                  {loadingMore ? (
+                    <InspirationColumnTailSkeletons
+                      variant={isWebMode && platform === "mobile" ? "mobile" : "web"}
+                      columnIndex={colIdx}
+                      count={1}
+                    />
+                  ) : null}
                 </div>
               ))}
             </div>
 
             <div
               ref={loadMoreSentinelRef}
-              className="flex min-h-12 items-center justify-center py-4 text-label text-muted-foreground"
+              className="flex min-h-8 items-center justify-center py-3 text-label text-muted-foreground"
             >
               {loadingMore ? (
-                <span className="inline-flex items-center gap-2">
-                  <LoaderCircle className="size-3.5 animate-spin" />
-                  <span>
-                    {isDatavizMode
-                      ? t`Loading more charts & diagrams…`
-                      : isSlidesMode
-                        ? resolveExploreLabel(
-                            msg`Loading more presentations…`,
-                            "\u6b63\u5728\u52a0\u8f7d\u66f4\u591a\u6f14\u793a\u9875\u2026",
-                            i18n,
-                          )
-                        : t`Loading more web inspiration…`}
-                  </span>
+                <span className="sr-only">
+                  {isDatavizMode
+                    ? t`Loading more charts & diagrams…`
+                    : isSlidesMode
+                      ? resolveExploreLabel(
+                          msg`Loading more presentations…`,
+                          "\u6b63\u5728\u52a0\u8f7d\u66f4\u591a\u6f14\u793a\u9875\u2026",
+                          i18n,
+                        )
+                      : t`Loading more web inspiration…`}
                 </span>
-              ) : hasMore ? (
-                <button
-                  type="button"
-                  onClick={() => void loadWebItems({ append: true, offset: items.length })}
-                  className="rounded-full border border-border/60 bg-card/90 px-4 py-1.5 text-label font-medium text-foreground shadow-2xs transition-colors hover:bg-card"
-                >
-                  {t`Load more (showing ${items.length} / ${totalMatched})`}
-                </button>
-              ) : (
+              ) : !hasMore ? (
                 <span>
                   {isDatavizMode
                     ? t`Showing all ${items.length} charts & diagrams`
@@ -1338,7 +1478,7 @@ export function LoomWebInspirationView({
                         : t`Showing all ${items.length} presentation slides`
                       : t`Showing all ${items.length} web inspiration items`}
                 </span>
-              )}
+              ) : null}
             </div>
           </>
         )}

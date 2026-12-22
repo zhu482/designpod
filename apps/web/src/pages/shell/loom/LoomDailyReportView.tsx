@@ -1,5 +1,3 @@
-import { msg, t as coreT } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
 import type {
   DailyReport,
   DailyReportKind,
@@ -9,6 +7,8 @@ import type {
   NewsFeedResponse,
 } from "@designpod/canvas-contracts/inspiration";
 import { ListSearchInput } from "@designpod/ui-web";
+import { t as coreT, msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import {
   Bookmark,
   Check,
@@ -26,6 +26,11 @@ import {
   X,
 } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  InspirationMasonrySkeleton,
+  InspirationTopProgressBar,
+} from "../../../components/inspiration/InspirationLoadingPrimitives";
+import { warmImageUrls } from "../../../components/inspiration/inspiration-prefetch";
 import { loomInspirationApi } from "../../../lib/loom/loom-api-client";
 import type { ExploreChannelOption } from "./LoomExploreFilterSidebar";
 import {
@@ -130,7 +135,7 @@ function MasonryCoverImage({
       {!loaded && !failed ? (
         <div
           aria-hidden="true"
-          className="absolute inset-0 animate-pulse bg-gradient-to-br from-secondary/80 via-muted/40 to-secondary/70"
+          className="loom-insp-shimmer pointer-events-none absolute inset-0 bg-muted/55"
         />
       ) : null}
       {failed ? (
@@ -179,7 +184,9 @@ const NewsStreamCard = memo(function NewsStreamCard({
   const { i18n, t } = useLingui();
   const isZh = i18n.locale.toLowerCase().startsWith("zh");
   const title = isZh ? item.titleZh || item.title : item.titleEn || item.title;
-  const summary = isZh ? item.summaryZh || item.summary || "" : item.summaryEn || item.summary || "";
+  const summary = isZh
+    ? item.summaryZh || item.summary || ""
+    : item.summaryEn || item.summary || "";
   const timeLabel = formatRelativeNewsTime(item.publishedAt || item.fetchedAt);
   const actionItem: NewsActionItem = {
     id: item.id,
@@ -371,32 +378,35 @@ export function LoomDailyReportView({
   }, [searchInput, streamSourceId]);
 
   // Load Native AI Digest when on AI tab
-  const loadAiDigest = useCallback(async (opts?: { silent?: boolean }) => {
-    const localeKey = i18n.locale || "en";
-    const cached = cachedNativeAiDigestByLocale.get(localeKey);
-    if (!opts?.silent && cached) {
-      setAiDigest(cached);
-      setLoadingAiDigest(false);
-      // Keep polling when cached snapshot was still refreshing so the spinner resolves once done.
-      if (!cached.refreshing) return;
-    }
-    if (!opts?.silent && !cached) setLoadingAiDigest(true);
-    try {
-      const res = await loomInspirationApi.getNativeAiDigest();
-      cachedNativeAiDigestByLocale.set(localeKey, res);
-      setAiDigest(res);
-      if (res.refreshing) {
-        if (pollAiDigestTimerRef.current) window.clearTimeout(pollAiDigestTimerRef.current);
-        pollAiDigestTimerRef.current = window.setTimeout(() => {
-          void loadAiDigest({ silent: true });
-        }, 2200);
+  const loadAiDigest = useCallback(
+    async (opts?: { silent?: boolean }) => {
+      const localeKey = i18n.locale || "en";
+      const cached = cachedNativeAiDigestByLocale.get(localeKey);
+      if (!opts?.silent && cached) {
+        setAiDigest(cached);
+        setLoadingAiDigest(false);
+        // Keep polling when cached snapshot was still refreshing so the spinner resolves once done.
+        if (!cached.refreshing) return;
       }
-    } catch {
-      // non-fatal
-    } finally {
-      if (!opts?.silent) setLoadingAiDigest(false);
-    }
-  }, [i18n.locale]);
+      if (!opts?.silent && !cached) setLoadingAiDigest(true);
+      try {
+        const res = await loomInspirationApi.getNativeAiDigest();
+        cachedNativeAiDigestByLocale.set(localeKey, res);
+        setAiDigest(res);
+        if (res.refreshing) {
+          if (pollAiDigestTimerRef.current) window.clearTimeout(pollAiDigestTimerRef.current);
+          pollAiDigestTimerRef.current = window.setTimeout(() => {
+            void loadAiDigest({ silent: true });
+          }, 2200);
+        }
+      } catch {
+        // non-fatal
+      } finally {
+        if (!opts?.silent) setLoadingAiDigest(false);
+      }
+    },
+    [i18n.locale],
+  );
 
   useEffect(() => {
     if (currentKind === "ai") {
@@ -592,7 +602,9 @@ export function LoomDailyReportView({
   const otherFeedItems = useMemo(() => {
     if (streamSourceId || searchInput.trim()) return rawFeedItems;
     if (topDigestUrlSet.size === 0) return rawFeedItems;
-    const deduped = rawFeedItems.filter((item) => !topDigestUrlSet.has(normalizeUrlForDedup(item.url)));
+    const deduped = rawFeedItems.filter(
+      (item) => !topDigestUrlSet.has(normalizeUrlForDedup(item.url)),
+    );
     // Keep items visible instead of showing an empty "No matching news" waterfall when all items appear in top digest.
     return deduped.length > 0 ? deduped : rawFeedItems;
   }, [rawFeedItems, searchInput, streamSourceId, topDigestUrlSet]);
@@ -655,6 +667,15 @@ export function LoomDailyReportView({
     () => otherFeedItems.filter((item) => selectedIds.has(item.id)),
     [otherFeedItems, selectedIds],
   );
+
+  useEffect(() => {
+    if (visibleFeedCount >= otherFeedItems.length) return;
+    const upcoming = otherFeedItems.slice(visibleFeedCount, visibleFeedCount + 18);
+    return warmImageUrls(
+      upcoming.map((it) => it.thumbnail),
+      { maxCount: 18 },
+    );
+  }, [otherFeedItems, visibleFeedCount]);
 
   const handleBatchTopicSummary = useCallback(() => {
     if (selectedFeedItems.length === 0) return;
@@ -815,9 +836,7 @@ export function LoomDailyReportView({
                   {currentKind === "design" ? t`Design Briefing` : t`Today's AI Briefing`}
                 </h1>
                 <span className="font-mono text-label text-muted-foreground">
-                  {currentKind === "design"
-                    ? t`Last 7 days · ${digestDateLabel}`
-                    : digestDateLabel}
+                  {currentKind === "design" ? t`Last 7 days · ${digestDateLabel}` : digestDateLabel}
                 </span>
               </div>
               <button
@@ -1056,17 +1075,20 @@ export function LoomDailyReportView({
             </div>
 
             {loadingFeed && !feedData ? (
-              <div className="flex items-center justify-center py-14 text-body-sm text-muted-foreground">
-                <LoaderCircle className="mr-2 size-4 animate-spin" />
-                <span>{t`Loading news feed…`}</span>
-              </div>
+              <InspirationMasonrySkeleton
+                variant="news"
+                columns={streamColumns.length || 3}
+                itemsPerColumn={3}
+                srLabel={t`Loading news feed…`}
+              />
             ) : otherFeedItems.length === 0 ? (
               <div className="rounded-2xl border border-border/60 bg-card/70 p-6 text-body-sm text-muted-foreground">
                 {t`No matching news found.`}
               </div>
             ) : (
               /* Fixed-Column Zero-Jank Masonry Waterfall — Cards Never Jump Across Columns */
-              <>
+              <div className="relative">
+                <InspirationTopProgressBar active={loadingFeed || refreshingFeed} />
                 <div className="flex items-start gap-4">
                   {streamColumns.map((col, colIdx) => (
                     <div key={colIdx} className="flex min-w-0 flex-1 flex-col gap-4">
@@ -1103,7 +1125,7 @@ export function LoomDailyReportView({
                     </button>
                   </div>
                 ) : null}
-              </>
+              </div>
             )}
           </section>
         </div>

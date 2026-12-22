@@ -33,6 +33,12 @@ import {
 } from "lucide-react";
 import React from "react";
 import { createPortal } from "react-dom";
+import {
+  DrawerPagePrefetcher,
+  resolveDrawerAmbientStyle,
+  resolveDrawerGalleryImageSources,
+  warmDrawerImageUrls,
+} from "./inspiration-prefetch";
 import { isZhLocale, pickLocaleText } from "./locale-utils";
 import type { LoomCanvasBackend } from "./types";
 
@@ -58,6 +64,8 @@ interface UnifiedInspirationCardItem {
   readonly thumbUrl: string;
   readonly originalUrl: string;
   readonly fallbackUrl?: string | undefined;
+  readonly colorHint?: string | undefined;
+  readonly hueHint?: string | undefined;
   readonly videoUrl?: string | undefined;
   readonly aspectRatioNum: number;
   readonly aspectLabel: string;
@@ -155,6 +163,8 @@ function normalizeVisualItem(
     subtitle: item.style || item.purpose || item.source,
     thumbUrl,
     originalUrl: item.thumbnailUrl || thumbUrl,
+    colorHint: item.palette?.[0]?.hex,
+    hueHint: item.hue,
     aspectRatioNum: aspect.num,
     aspectLabel: `${aspect.label} · HD`,
     prompt: item.prompt?.trim() || undefined,
@@ -174,13 +184,19 @@ function normalizeWebOrBrandItem(
 ): UnifiedInspirationCardItem {
   const rawVideo = item.previewVideoUrl || item.videoUrl;
   const aspect = resolveWebAspectInfo(item);
+  const imgSources = resolveDrawerGalleryImageSources(item.thumbnailUrl);
   return {
     id: `${channel}:${item.id}`,
     channel,
     title: item.title || item.sourceName,
     subtitle: item.category || item.styles[0] || item.sourceName,
-    thumbUrl: item.thumbnailUrl,
+    thumbUrl: imgSources.primary || item.thumbnailUrl,
     originalUrl: item.thumbnailUrl,
+    fallbackUrl:
+      imgSources.fallback && imgSources.fallback !== imgSources.primary
+        ? imgSources.fallback
+        : undefined,
+    colorHint: item.color,
     videoUrl: rawVideo ? (resolveVideo ? resolveVideo(rawVideo) : rawVideo) : undefined,
     aspectRatioNum: aspect.num,
     aspectLabel: aspect.label,
@@ -497,6 +513,25 @@ const InspirationMediaCard = React.memo(function InspirationMediaCard({
   onHidePreview: () => void;
   onClearPreview: () => void;
 }) {
+  const [loaded, setLoaded] = React.useState(false);
+  const [useFallback, setUseFallback] = React.useState(false);
+  const imgRef = React.useRef<HTMLImageElement | null>(null);
+  const activeSrc = useFallback && item.fallbackUrl ? item.fallbackUrl : item.thumbUrl;
+  const ambientStyle = React.useMemo(
+    () => resolveDrawerAmbientStyle(item.colorHint, item.hueHint),
+    [item.colorHint, item.hueHint],
+  );
+
+  React.useEffect(() => {
+    setUseFallback(false);
+    const el = imgRef.current;
+    if (el?.complete && el.naturalWidth > 0) {
+      setLoaded(true);
+    } else {
+      setLoaded(false);
+    }
+  }, [item.thumbUrl]);
+
   return (
     <article
       className={`loom-insp-card${busy ? " is-busy" : ""}`}
@@ -525,20 +560,36 @@ const InspirationMediaCard = React.memo(function InspirationMediaCard({
       onMouseLeave={onHidePreview}
       onClick={() => onAddToCanvas(item, "image")}
     >
-      <div className="loom-insp-card-media" style={{ aspectRatio: String(item.aspectRatioNum) }}>
+      <div
+        className="loom-insp-card-media"
+        style={{ aspectRatio: String(item.aspectRatioNum), ...ambientStyle }}
+      >
+        {!isBroken && !loaded ? (
+          <div className="loom-insp-card-shimmer" aria-hidden="true" />
+        ) : null}
         {isBroken ? (
           <div className="loom-insp-card-fallback">
             <ImageIcon size={18} strokeWidth={1.5} />
           </div>
         ) : (
           <img
-            src={item.thumbUrl}
+            ref={imgRef}
+            src={activeSrc}
             alt={item.title}
             loading="lazy"
             decoding="async"
             draggable={false}
             referrerPolicy="no-referrer"
-            onError={() => onBroken(item.id)}
+            className={loaded ? "is-loaded" : undefined}
+            onLoad={() => setLoaded(true)}
+            onError={() => {
+              if (!useFallback && item.fallbackUrl && item.fallbackUrl !== item.thumbUrl) {
+                setUseFallback(true);
+                return;
+              }
+              setLoaded(true);
+              onBroken(item.id);
+            }}
           />
         )}
 
@@ -633,6 +684,16 @@ const InspirationDesignSystemCard = React.memo(function InspirationDesignSystemC
     ? ds.previewTheme.dots.slice(0, 5)
     : ds.previewSwatches.slice(0, 5).map((s) => s.value);
   const bg = ds.previewTheme?.background || "var(--openbot-bg-grouped)";
+  const coverSources = React.useMemo(
+    () => resolveDrawerGalleryImageSources(ds.coverImageUrl, { allowDirectCdn: ds.isPreset }),
+    [ds.coverImageUrl, ds.isPreset],
+  );
+  const [useFallbackCover, setUseFallbackCover] = React.useState(false);
+  const coverSrc = useFallbackCover ? coverSources.fallback : coverSources.primary;
+
+  React.useEffect(() => {
+    setUseFallbackCover(false);
+  }, [coverSources.primary]);
 
   return (
     <article
@@ -663,8 +724,24 @@ const InspirationDesignSystemCard = React.memo(function InspirationDesignSystemC
       onClick={() => onAddToCanvas(ds)}
     >
       <div className="loom-insp-ds-swatch-bar" style={{ background: bg }}>
-        {ds.coverImageUrl ? (
-          <img src={ds.coverImageUrl} alt={ds.name} draggable={false} loading="lazy" />
+        {coverSrc ? (
+          <img
+            src={coverSrc}
+            alt={ds.name}
+            draggable={false}
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onError={() => {
+              if (
+                !useFallbackCover &&
+                coverSources.fallback &&
+                coverSources.fallback !== coverSources.primary
+              ) {
+                setUseFallbackCover(true);
+              }
+            }}
+          />
         ) : (
           <div className="loom-insp-ds-dots">
             {dots.map((color, idx) => (
@@ -1211,6 +1288,10 @@ export function InspirationDrawerTab({
   itemsLengthRef.current = items.length;
   const nextCursorRef = React.useRef<string | null>(null);
   nextCursorRef.current = nextCursor;
+  const prefetcherRef = React.useRef<DrawerPagePrefetcher<unknown> | null>(null);
+  if (!prefetcherRef.current) {
+    prefetcherRef.current = new DrawerPagePrefetcher<unknown>();
+  }
 
   const scrollIdleTimer = React.useRef<number | null>(null);
 
@@ -1221,14 +1302,16 @@ export function InspirationDrawerTab({
   React.useEffect(() => {
     return () => {
       if (scrollIdleTimer.current !== null) window.clearTimeout(scrollIdleTimer.current);
+      prefetcherRef.current?.clear();
     };
   }, []);
 
-  // Responsive column count via ResizeObserver (2 cols < 460px, 3 cols >= 460px)
-  React.useEffect(() => {
+  // Responsive column count via ResizeObserver (2 cols < 440px, 3 cols >= 440px), synced before paint
+  React.useLayoutEffect(() => {
     const el = scrollElRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const syncCols = (width: number) => {
+      if (width <= 0) return;
       const next = width >= 440 ? 3 : 2;
       setColumnCount((prev) => (prev === next ? prev : next));
     };
@@ -1384,11 +1467,27 @@ export function InspirationDrawerTab({
         return;
       }
 
+      const queryKey = JSON.stringify({
+        ch: channel,
+        q: debouncedQuery,
+        vp: visualPurpose,
+        vs: visualStyle,
+        ws: webScope,
+        wc: webCategory,
+        wst: webStyle,
+        dc: datavizCategory,
+        ds: datavizStyle,
+        sc: slidesCategory,
+        ss: slidesStyle,
+        sd: seed,
+      });
+
       if (mode === "append") {
         if (loadingMoreRef.current) return;
         loadingMoreRef.current = true;
         setLoadingMore(true);
       } else {
+        prefetcherRef.current?.clear();
         loadingMoreRef.current = false;
         setLoadingMore(false);
         setLoading(true);
@@ -1402,15 +1501,22 @@ export function InspirationDrawerTab({
           if (!backend.searchInspirationGallery) return;
           const cursorToUse = mode === "append" ? nextCursorRef.current : null;
           if (mode === "append" && !cursorToUse) return;
-          const res = await backend.searchInspirationGallery({
-            ...(debouncedQuery ? { q: debouncedQuery } : {}),
-            ...(visualPurpose !== "all" ? { purpose: visualPurpose } : {}),
-            ...(visualStyle !== "all" ? { style: visualStyle } : {}),
-            sort: debouncedQuery ? "latest" : "random",
-            seed,
-            limit: PAGE_SIZE,
-            ...(cursorToUse ? { cursor: cursorToUse } : {}),
-          });
+          const fetchVisualPage = (cursorVal: string | null) =>
+            backend.searchInspirationGallery!({
+              ...(debouncedQuery ? { q: debouncedQuery } : {}),
+              ...(visualPurpose !== "all" ? { purpose: visualPurpose } : {}),
+              ...(visualStyle !== "all" ? { style: visualStyle } : {}),
+              sort: debouncedQuery ? "latest" : "random",
+              seed,
+              limit: PAGE_SIZE,
+              ...(cursorVal ? { cursor: cursorVal } : {}),
+            });
+          const res =
+            mode === "append" && cursorToUse
+              ? ((await prefetcherRef.current!.consumeOrFetch(queryKey, cursorToUse, () =>
+                  fetchVisualPage(cursorToUse),
+                )) as Awaited<ReturnType<typeof fetchVisualPage>>)
+              : await fetchVisualPage(null);
           if (reqSeqRef.current !== seq) return;
           const normalized = res.items.map((it) =>
             normalizeVisualItem(it, backend.resolveInspirationImageUrl),
@@ -1424,23 +1530,48 @@ export function InspirationDrawerTab({
           setTotalCount(typeof res.totalCount === "number" ? res.totalCount : null);
           setNextCursor(res.nextCursor);
           setWebHasMore(false);
+          if (res.nextCursor) {
+            const nextCur = res.nextCursor;
+            prefetcherRef.current?.prefetch(
+              queryKey,
+              nextCur,
+              () => fetchVisualPage(nextCur),
+              (nextPage) => {
+                const typed = nextPage as Awaited<ReturnType<typeof fetchVisualPage>>;
+                warmDrawerImageUrls(
+                  typed.items.map((it) =>
+                    backend.resolveInspirationImageUrl
+                      ? backend.resolveInspirationImageUrl(it.thumbnailUrl)
+                      : it.thumbnailUrl,
+                  ),
+                );
+              },
+            );
+          }
         } else if (channel === "web") {
           if (!backend.searchWebInspiration) return;
           const offset = mode === "append" ? itemsLengthRef.current : 0;
-          const res = await backend.searchWebInspiration({
-            ...(webScope === "mobile"
-              ? { platform: "mobile" as const }
-              : webScope === "section" || webScope === "b-end"
-                ? { platform: "web" as const, webScope }
-                : { scope: "all" as const }),
-            ...(debouncedQuery ? { q: debouncedQuery } : {}),
-            ...(webCategory !== "all" ? { category: webCategory } : {}),
-            ...(webStyle !== "all" ? { style: webStyle } : {}),
-            sort: debouncedQuery ? "latest" : "random",
-            seed,
-            offset,
-            limit: PAGE_SIZE,
-          });
+          const fetchWebPage = (pageOffset: number) =>
+            backend.searchWebInspiration!({
+              ...(webScope === "mobile"
+                ? { platform: "mobile" as const }
+                : webScope === "section" || webScope === "b-end"
+                  ? { platform: "web" as const, webScope }
+                  : { scope: "all" as const }),
+              ...(debouncedQuery ? { q: debouncedQuery } : {}),
+              ...(webCategory !== "all" ? { category: webCategory } : {}),
+              ...(webStyle !== "all" ? { style: webStyle } : {}),
+              sort: debouncedQuery ? "latest" : "random",
+              seed,
+              offset: pageOffset,
+              limit: PAGE_SIZE,
+            });
+          const res =
+            mode === "append"
+              ? ((await prefetcherRef.current!.consumeOrFetch(queryKey, String(offset), () =>
+                  fetchWebPage(offset),
+                )) as Awaited<ReturnType<typeof fetchWebPage>>)
+              : await fetchWebPage(0);
           if (reqSeqRef.current !== seq) return;
           const normalized = res.items.map((it) =>
             normalizeWebOrBrandItem(it, "web", backend.resolveInspirationVideoUrl),
@@ -1454,8 +1585,9 @@ export function InspirationDrawerTab({
             nextLength = merged.length;
             return merged;
           });
+          const moreAvailable = nextLength < res.total && normalized.length > 0;
           setTotalCount(res.total);
-          setWebHasMore(nextLength < res.total && normalized.length > 0);
+          setWebHasMore(moreAvailable);
           setNextCursor(null);
           const mergedCats = new Map<string, PromptGalleryFacetValue>();
           for (const entry of [
@@ -1467,18 +1599,41 @@ export function InspirationDrawerTab({
           }
           setWebCategories(Array.from(mergedCats.values()));
           setWebStyles(res.styles);
+          if (moreAvailable) {
+            const nextOffset = nextLength;
+            prefetcherRef.current?.prefetch(
+              queryKey,
+              String(nextOffset),
+              () => fetchWebPage(nextOffset),
+              (nextPage) => {
+                const typed = nextPage as Awaited<ReturnType<typeof fetchWebPage>>;
+                warmDrawerImageUrls(
+                  typed.items.map(
+                    (it) => resolveDrawerGalleryImageSources(it.thumbnailUrl).primary,
+                  ),
+                );
+              },
+            );
+          }
         } else if (isDatavizFeed) {
           if (!backend.searchDatavizInspiration) return;
           const offset = mode === "append" ? itemsLengthRef.current : 0;
-          const res = await backend.searchDatavizInspiration({
-            ...(debouncedQuery ? { q: debouncedQuery } : {}),
-            ...(datavizCategory !== "all" ? { category: datavizCategory } : {}),
-            ...(datavizStyle !== "all" ? { style: datavizStyle } : {}),
-            sort: debouncedQuery ? "latest" : "random",
-            seed,
-            offset,
-            limit: PAGE_SIZE,
-          });
+          const fetchDatavizPage = (pageOffset: number) =>
+            backend.searchDatavizInspiration!({
+              ...(debouncedQuery ? { q: debouncedQuery } : {}),
+              ...(datavizCategory !== "all" ? { category: datavizCategory } : {}),
+              ...(datavizStyle !== "all" ? { style: datavizStyle } : {}),
+              sort: debouncedQuery ? "latest" : "random",
+              seed,
+              offset: pageOffset,
+              limit: PAGE_SIZE,
+            });
+          const res =
+            mode === "append"
+              ? ((await prefetcherRef.current!.consumeOrFetch(queryKey, String(offset), () =>
+                  fetchDatavizPage(offset),
+                )) as Awaited<ReturnType<typeof fetchDatavizPage>>)
+              : await fetchDatavizPage(0);
           if (reqSeqRef.current !== seq) return;
           const normalized = res.items.map((it) =>
             normalizeWebOrBrandItem(it, "dataviz", backend.resolveInspirationVideoUrl),
@@ -1492,25 +1647,49 @@ export function InspirationDrawerTab({
             nextLength = merged.length;
             return merged;
           });
+          const moreAvailable = nextLength < res.total && normalized.length > 0;
           setTotalCount(res.total);
-          setWebHasMore(nextLength < res.total && normalized.length > 0);
+          setWebHasMore(moreAvailable);
           setNextCursor(null);
           setDatavizCategories(
             res.moduleCategories.length > 0 ? res.moduleCategories : (res.categories ?? []),
           );
           setDatavizStyles(res.styles);
+          if (moreAvailable) {
+            const nextOffset = nextLength;
+            prefetcherRef.current?.prefetch(
+              queryKey,
+              String(nextOffset),
+              () => fetchDatavizPage(nextOffset),
+              (nextPage) => {
+                const typed = nextPage as Awaited<ReturnType<typeof fetchDatavizPage>>;
+                warmDrawerImageUrls(
+                  typed.items.map(
+                    (it) => resolveDrawerGalleryImageSources(it.thumbnailUrl).primary,
+                  ),
+                );
+              },
+            );
+          }
         } else if (isSlidesFeed) {
           if (!backend.searchSlidesInspiration) return;
           const offset = mode === "append" ? itemsLengthRef.current : 0;
-          const res = await backend.searchSlidesInspiration({
-            ...(debouncedQuery ? { q: debouncedQuery } : {}),
-            ...(slidesCategory !== "all" ? { category: slidesCategory } : {}),
-            ...(slidesStyle !== "all" ? { style: slidesStyle } : {}),
-            sort: debouncedQuery ? "latest" : "random",
-            seed,
-            offset,
-            limit: PAGE_SIZE,
-          });
+          const fetchSlidesPage = (pageOffset: number) =>
+            backend.searchSlidesInspiration!({
+              ...(debouncedQuery ? { q: debouncedQuery } : {}),
+              ...(slidesCategory !== "all" ? { category: slidesCategory } : {}),
+              ...(slidesStyle !== "all" ? { style: slidesStyle } : {}),
+              sort: debouncedQuery ? "latest" : "random",
+              seed,
+              offset: pageOffset,
+              limit: PAGE_SIZE,
+            });
+          const res =
+            mode === "append"
+              ? ((await prefetcherRef.current!.consumeOrFetch(queryKey, String(offset), () =>
+                  fetchSlidesPage(offset),
+                )) as Awaited<ReturnType<typeof fetchSlidesPage>>)
+              : await fetchSlidesPage(0);
           if (reqSeqRef.current !== seq) return;
           const normalized = res.items.map((it) =>
             normalizeWebOrBrandItem(it, "slides", backend.resolveInspirationVideoUrl),
@@ -1524,13 +1703,30 @@ export function InspirationDrawerTab({
             nextLength = merged.length;
             return merged;
           });
+          const moreAvailable = nextLength < res.total && normalized.length > 0;
           setTotalCount(res.total);
-          setWebHasMore(nextLength < res.total && normalized.length > 0);
+          setWebHasMore(moreAvailable);
           setNextCursor(null);
           setSlidesCategories(
             res.moduleCategories.length > 0 ? res.moduleCategories : (res.categories ?? []),
           );
           setSlidesStyles(res.styles);
+          if (moreAvailable) {
+            const nextOffset = nextLength;
+            prefetcherRef.current?.prefetch(
+              queryKey,
+              String(nextOffset),
+              () => fetchSlidesPage(nextOffset),
+              (nextPage) => {
+                const typed = nextPage as Awaited<ReturnType<typeof fetchSlidesPage>>;
+                warmDrawerImageUrls(
+                  typed.items.map(
+                    (it) => resolveDrawerGalleryImageSources(it.thumbnailUrl).primary,
+                  ),
+                );
+              },
+            );
+          }
         }
       } catch (err) {
         if (reqSeqRef.current !== seq) return;
@@ -1543,7 +1739,13 @@ export function InspirationDrawerTab({
         if (reqSeqRef.current === seq) {
           setLoading(false);
           setLoadingMore(false);
-          loadingMoreRef.current = false;
+          if (mode === "append" && typeof window !== "undefined") {
+            window.requestAnimationFrame(() => {
+              loadingMoreRef.current = false;
+            });
+          } else {
+            loadingMoreRef.current = false;
+          }
         }
       }
     },
@@ -1604,7 +1806,7 @@ export function InspirationDrawerTab({
     ((channel === "visual" && Boolean(nextCursor)) ||
       ((channel === "web" || channel === "dataviz" || channel === "slides") && webHasMore));
 
-  // Automatic infinite lazy loading via IntersectionObserver (pre-fetches 320px ahead)
+  // Automatic infinite lazy loading via IntersectionObserver (pre-fetches 1400px ahead)
   React.useEffect(() => {
     if (!active || !canLoadMore || loadingMore) return;
     const sentinel = sentinelRef.current;
@@ -1618,7 +1820,7 @@ export function InspirationDrawerTab({
       },
       {
         root: root ?? null,
-        rootMargin: "0px 0px 320px 0px",
+        rootMargin: "0px 0px 720px 0px",
         threshold: 0,
       },
     );
@@ -2117,10 +2319,18 @@ export function InspirationDrawerTab({
               {t("重试", "Retry")}
             </button>
           </div>
-        ) : loading ? (
-          <div className="loom-insp-skeleton-grid" aria-busy="true">
-            {Array.from({ length: 8 }).map((_, idx) => (
-              <div key={idx} className="loom-insp-skeleton-card" />
+        ) : loading && (isDesignSystemMode ? !dsLoaded : items.length === 0) ? (
+          <div className="loom-insp-masonry" aria-busy="true">
+            {Array.from({ length: columnCount }).map((_, colIdx) => (
+              <div key={colIdx} className="loom-insp-masonry-col">
+                {[148, 196, 132, 174].map((h, rowIdx) => (
+                  <div
+                    key={rowIdx}
+                    className="loom-insp-skeleton-card"
+                    style={{ height: `${h + ((colIdx * 23 + rowIdx * 17) % 36)}px` }}
+                  />
+                ))}
+              </div>
             ))}
           </div>
         ) : isDesignSystemMode ? (
@@ -2158,7 +2368,16 @@ export function InspirationDrawerTab({
           </div>
         ) : (
           <>
-            <div className="loom-insp-masonry" data-testid="loom-insp-masonry">
+            {loading ? (
+              <div className="loom-insp-top-progress" aria-hidden="true">
+                <div className="loom-insp-top-progress-runner" />
+              </div>
+            ) : null}
+            <div
+              className="loom-insp-masonry"
+              data-testid="loom-insp-masonry"
+              style={loading ? { opacity: 0.72, transition: "opacity 140ms ease" } : undefined}
+            >
               {masonryColumns.map((colItems, colIdx) => (
                 <div key={colIdx} className="loom-insp-masonry-col">
                   {colItems.map((item) => (
@@ -2179,6 +2398,13 @@ export function InspirationDrawerTab({
                       onClearPreview={clearPreviewNow}
                     />
                   ))}
+                  {loadingMore ? (
+                    <div
+                      aria-hidden="true"
+                      className="loom-insp-skeleton-card"
+                      style={{ height: `${144 + ((colIdx * 29) % 40)}px` }}
+                    />
+                  ) : null}
                 </div>
               ))}
             </div>
@@ -2190,10 +2416,7 @@ export function InspirationDrawerTab({
                 data-testid="loom-insp-sentinel"
               >
                 {loadingMore ? (
-                  <span className="loom-insp-loading-more">
-                    <LoaderCircle size={13} className="is-spinning" />
-                    <span>{t("加载更多灵感…", "Loading more…")}</span>
-                  </span>
+                  <span className="sr-only">{t("加载更多灵感…", "Loading more…")}</span>
                 ) : null}
               </div>
             ) : items.length >= PAGE_SIZE ? (

@@ -45,6 +45,11 @@ import {
   listActiveDesignSystemFilterChips,
   matchesDesignSystemFilters,
 } from "../../components/design-system/design-system-filters";
+import { InspirationMasonrySkeleton } from "../../components/inspiration/InspirationLoadingPrimitives";
+import {
+  resolveAmbientPlaceholderStyle,
+  warmImageUrls,
+} from "../../components/inspiration/inspiration-prefetch";
 import { resolveGalleryImageSources } from "../../lib/loom/gallery-image-url";
 import { loomDesignSystemsApi } from "../../lib/loom/loom-api-client";
 import {
@@ -159,7 +164,12 @@ const DesignSystemGalleryCard = memo(function DesignSystemGalleryCard({
   const [imgLoaded, setImgLoaded] = useState(false);
   const [useFallbackSrc, setUseFallbackSrc] = useState(false);
   const [imgBroken, setImgBroken] = useState(false);
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const palette = useMemo(() => summaryToMiniPalette(item), [item]);
+  const ambientStyle = useMemo(
+    () => resolveAmbientPlaceholderStyle(palette.accent1 || palette.background),
+    [palette.accent1, palette.background],
+  );
   const dots = useMemo(
     () =>
       item.previewTheme?.dots && item.previewTheme.dots.length > 0
@@ -172,6 +182,12 @@ const DesignSystemGalleryCard = memo(function DesignSystemGalleryCard({
     [item.coverImageUrl, item.isPreset],
   );
   const coverSrc = useFallbackSrc ? coverSources.fallback : coverSources.primary;
+  useEffect(() => {
+    const el = imgRef.current;
+    if (el?.complete && el.naturalWidth > 0) {
+      setImgLoaded(true);
+    }
+  }, [coverSrc]);
   const eager = index < 12;
   const hasCover = Boolean(coverSrc) && !imgBroken;
   const showDelete = scope !== "market" && !item.isPreset;
@@ -189,15 +205,25 @@ const DesignSystemGalleryCard = memo(function DesignSystemGalleryCard({
       className="group flex min-w-0 flex-col"
     >
       {/* Pure Full-Bleed Card Frame */}
-      <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-border/55 bg-muted/40 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(12,18,24,0.09)]">
+      <div
+        style={hasCover ? ambientStyle : undefined}
+        className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-border/55 bg-muted/40 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(12,18,24,0.09)]"
+      >
         <button
           type="button"
           onClick={() => onOpenDetail(item.id)}
           aria-label={item.name}
           className="block size-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
+          {hasCover && !imgLoaded ? (
+            <div
+              aria-hidden="true"
+              className="loom-insp-shimmer pointer-events-none absolute inset-0 opacity-75"
+            />
+          ) : null}
           {hasCover ? (
             <img
+              ref={imgRef}
               src={coverSrc}
               alt={item.name}
               loading={eager ? "eager" : "lazy"}
@@ -696,6 +722,19 @@ export function LoomDesignAssetsView({
   const visibleItems = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
   const hasMore = visibleCount < filtered.length;
 
+  useEffect(() => {
+    if (!hasMore || loading) return;
+    const upcoming = filtered.slice(visibleCount, visibleCount + 24);
+    if (upcoming.length === 0) return;
+    return warmImageUrls(
+      upcoming.map(
+        (it) =>
+          resolveGalleryImageSources(it.coverImageUrl, { allowDirectCdn: it.isPreset }).primary,
+      ),
+      { maxCount: 24 },
+    );
+  }, [filtered, hasMore, loading, visibleCount]);
+
   const filteredLengthRef = useRef(filtered.length);
   filteredLengthRef.current = filtered.length;
 
@@ -719,19 +758,19 @@ export function LoomDesignAssetsView({
             loadNextPage();
           }
         },
-        { root: scrollRoot, rootMargin: "1000px 0px" },
+        { root: scrollRoot, rootMargin: "1600px 0px" },
       );
       observer.observe(node);
     }
 
     const rafId = window.requestAnimationFrame(() => {
       if (scrollRoot) {
-        if (scrollRoot.scrollTop + scrollRoot.clientHeight >= scrollRoot.scrollHeight - 1000) {
+        if (scrollRoot.scrollTop + scrollRoot.clientHeight >= scrollRoot.scrollHeight - 1600) {
           loadNextPage();
         }
       } else {
         const rect = node.getBoundingClientRect();
-        if (rect.top <= window.innerHeight + 1000) {
+        if (rect.top <= window.innerHeight + 1600) {
           loadNextPage();
         }
       }
@@ -1122,9 +1161,12 @@ export function LoomDesignAssetsView({
         ) : null}
 
         {loading ? (
-          <div className="grid flex-1 place-items-center py-20 text-body-sm text-muted-foreground">
-            <Spinner aria-label={t`Loading design systems…`} />
-          </div>
+          <InspirationMasonrySkeleton
+            variant="design-system"
+            columns={4}
+            itemsPerColumn={3}
+            srLabel={t`Loading design systems…`}
+          />
         ) : filtered.length === 0 ? (
           <div className="grid flex-1 place-items-center py-16 text-center">
             <div className="max-w-md">
