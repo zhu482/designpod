@@ -25,7 +25,7 @@
   <sub>macOS Apple Silicon (M 系列) &nbsp;·&nbsp; 免费开源 &nbsp;·&nbsp; <a href="#3-分钟快速开始">Homebrew / 源码部署 →</a></sub>
 </p>
 
-https://github.com/user-attachments/assets/93b94ca9-2d15-470d-9b07-0876e636a1f7
+https://github.com/user-attachments/assets/b8c5c731-3de2-416f-9b8a-9a6337a00aa3
 
 <p align="center">
   <a href="https://assets.bezier.top/readme/v36/hero-multibot-v36-light.webp"><picture>

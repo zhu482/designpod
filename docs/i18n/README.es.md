@@ -25,7 +25,7 @@
   <sub>macOS Apple Silicon &nbsp;·&nbsp; Código Abierto Gratuito &nbsp;·&nbsp; <a href="#inicio-rápido-en-3-minutos">Homebrew / Autohospedaje →</a></sub>
 </p>
 
-https://github.com/user-attachments/assets/766aa63e-bcd1-4126-a69a-ef0c771d2038
+https://github.com/user-attachments/assets/027cf65f-a8ba-4f33-9ab0-98d9722dbacc
 
 <p align="center">
   <a href="https://assets.bezier.top/readme/v37/hero-multibot-en-light.webp"><picture>
