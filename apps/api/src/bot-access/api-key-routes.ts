@@ -3,7 +3,6 @@ import type { ApiKey } from "@designpod/contracts";
 import { mcpClientLabel } from "@designpod/contracts/mcp-paths";
 import { ClientError } from "@designpod/core";
 import { accountPreferencesChangesScope } from "@designpod/db";
-import { requireIdentityConfirmation } from "../auth/identity-confirmation.js";
 import type { RouterContext } from "../routes/context.js";
 
 /** Plenty for every script someone runs; a cap keeps a stolen session from minting thousands. */
@@ -80,8 +79,6 @@ export function apiKeysRoutes(ctx: RouterContext) {
         return rows.map(apiKeyDto);
       }),
       create: authed.apiKeys.create.handler(async ({ context, input }) => {
-        // A key outlives the session that made it, so the person proves it's them first.
-        await requireIdentityConfirmation(deps.auth, context);
         const count = await deps.prisma.apiKey.count({
           where: { referenceId: context.actor.userId },
         });

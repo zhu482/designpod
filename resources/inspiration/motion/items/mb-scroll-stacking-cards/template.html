@@ -1,27 +1,63 @@
-<!-- MOTION BLOCK: mb-scroll-stacking-cards | 1:1 fancy depth-stacking cards | setProgress(t) -->
+<!-- MOTION BLOCK: mb-scroll-stacking-cards | DesignPod Ethereal Mist & Obsidian editorial photo stacking showcase -->
 <section class="mb-stack" data-motion-id="mb-scroll-stacking-cards">
   <div class="mb-stack__sticky">
-    <div class="mb-stack__viewport" data-slot="cards">
-      <article class="mb-stack__card">
-        <span class="mb-stack__num">01 / 04</span>
-        <h3 class="mb-stack__h">先立结构，再谈装饰</h3>
-        <p class="mb-stack__p">所有动效先服从阅读顺序与视觉层级，让核心信息在第一拍就稳稳落进视线焦点。</p>
-      </article>
-      <article class="mb-stack__card">
-        <span class="mb-stack__num">02 / 04</span>
-        <h3 class="mb-stack__h">滚轮即镜头推轨</h3>
-        <p class="mb-stack__p">每一格滚动对应明确的景深推进，旧卡片优雅退居后景，新卡片全亮接管舞台。</p>
-      </article>
-      <article class="mb-stack__card">
-        <span class="mb-stack__num">03 / 04</span>
-        <h3 class="mb-stack__h">像素级视觉锚点</h3>
-        <p class="mb-stack__p">顶部保留整齐阶梯边沿，让读者始终感知上下文进度，绝不迷失在长页面里。</p>
-      </article>
-      <article class="mb-stack__card">
-        <span class="mb-stack__num">04 / 04</span>
-        <h3 class="mb-stack__h">克制收尾与留白</h3>
-        <p class="mb-stack__p">四张落定成一面立体档案墙，既有电影分镜的推进感，又保留网页可回溯的自由。</p>
-      </article>
+    <div class="mb-stack__frame">
+      <div class="mb-stack__viewport" data-slot="cards">
+        <article class="mb-stack__card">
+          <div class="mb-stack__copy">
+            <span class="mb-stack__pill">01 / 04 · 器物比例</span>
+            <h3 class="mb-stack__h">先立视觉秩序，再给物理分量</h3>
+            <p class="mb-stack__p">剥离廉价装饰与视觉噪音，让每一张卡片在第一拍就凭借真实摄影、比例留白与清晰主次立住画面。</p>
+            <div class="mb-stack__foot"><span>设计系统对齐</span><span>4px 精密网格</span></div>
+          </div>
+          <div class="mb-stack__media">
+            <img class="mb-stack__photo" data-slot="photo_1" alt="极简工作台自然光影" />
+          </div>
+        </article>
+
+        <article class="mb-stack__card">
+          <div class="mb-stack__copy">
+            <span class="mb-stack__pill">02 / 04 · 光影景深</span>
+            <h3 class="mb-stack__h">每一次滚动都是真实景深推进</h3>
+            <p class="mb-stack__p">上方卡片随滚动平滑退缩并保留整齐顶边，下方新卡片全亮切入焦点，阅读过程像翻阅精装画册。</p>
+            <div class="mb-stack__foot"><span>确定性进度 t</span><span>支持任意倒滚</span></div>
+          </div>
+          <div class="mb-stack__media">
+            <img class="mb-stack__photo" data-slot="photo_2" alt="现代建筑玻璃棱镜光影" />
+          </div>
+        </article>
+
+        <article class="mb-stack__card">
+          <div class="mb-stack__copy">
+            <span class="mb-stack__pill">03 / 04 · 空间呼吸</span>
+            <h3 class="mb-stack__h">有峰有谷，拒绝满屏乱跳</h3>
+            <p class="mb-stack__p">精准控制每层的缩放步长与垂直层叠，让视线永远锁定在唯一主角卡片上，长页面也能保持呼吸感。</p>
+            <div class="mb-stack__foot"><span>主叙事编排</span><span>60fps 合成层</span></div>
+          </div>
+          <div class="mb-stack__media">
+            <img class="mb-stack__photo" data-slot="photo_3" alt="参数曲面雕塑光影" />
+          </div>
+        </article>
+
+        <article class="mb-stack__card">
+          <div class="mb-stack__copy">
+            <span class="mb-stack__pill">04 / 04 · 跨端闭环</span>
+            <h3 class="mb-stack__h">一套物理骨架，自由换皮跨端</h3>
+            <p class="mb-stack__p">零硬编码色值，网页走滚轮推轨、PPT 走步进切换、视频走进度轴渲染，自动贴合任意主题规范。</p>
+            <div class="mb-stack__foot"><span>DESIGN.md 变量驱动</span><span>无障碍降级完备</span></div>
+          </div>
+          <div class="mb-stack__media">
+            <img class="mb-stack__photo" data-slot="photo_4" alt="雾紫极简雪坡留白" />
+          </div>
+        </article>
+      </div>
+
+      <div class="mb-stack__rail" aria-label="章节进度">
+        <button class="mb-stack__dot is-active" type="button" data-idx="0" aria-label="第 1 张"></button>
+        <button class="mb-stack__dot" type="button" data-idx="1" aria-label="第 2 张"></button>
+        <button class="mb-stack__dot" type="button" data-idx="2" aria-label="第 3 张"></button>
+        <button class="mb-stack__dot" type="button" data-idx="3" aria-label="第 4 张"></button>
+      </div>
     </div>
   </div>
 </section>
@@ -29,24 +65,62 @@
   .mb-stack { position: relative; height: 260vh; color: var(--ink); }
   .mb-stack__sticky {
     position: sticky; top: 0; height: 100vh; display: flex; align-items: center;
-    justify-content: center; padding: 24px; overflow: hidden;
+    justify-content: center; padding: 24px 20px; overflow: hidden;
   }
-  .mb-stack__viewport { position: relative; width: 100%; max-width: 720px; height: min(360px, 68vh); }
+  .mb-stack__frame {
+    position: relative; width: 100%; max-width: 860px; display: flex; align-items: center; gap: 18px;
+  }
+  .mb-stack__viewport { position: relative; flex: 1; height: min(380px, 68vh); }
   .mb-stack__card {
-    position: absolute; inset: 0; border-radius: 24px; padding: clamp(24px, 4vw, 40px);
+    position: absolute; inset: 0; border-radius: 24px; padding: clamp(22px, 3.2vw, 32px);
     background: var(--surface); border: 1px solid var(--line);
-    display: flex; flex-direction: column; justify-content: space-between;
-    transform-origin: center top; will-change: transform, opacity, filter;
-    box-shadow: 0 20px 50px color-mix(in srgb, var(--ink) 12%, transparent);
+    display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 24px; align-items: stretch;
+    transform-origin: center top; will-change: transform, opacity;
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
   }
-  .mb-stack__num { font-size: 12px; font-weight: 700; letter-spacing: 0.16em; color: var(--accent); }
-  .mb-stack__h { margin: 14px 0 10px; font-size: clamp(22px, 3.4vw, 36px); font-weight: 750; letter-spacing: -0.03em; line-height: 1.15; }
-  .mb-stack__p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--muted); max-width: 46ch; }
+  .mb-stack__copy { display: flex; flex-direction: column; padding: 4px 0; }
+  .mb-stack__pill {
+    align-self: flex-start; padding: 5px 11px; border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; font-weight: 650;
+    letter-spacing: 0.08em; color: var(--ink);
+    background: var(--surface-subtle, var(--bg)); border: 1px solid var(--line);
+  }
+  .mb-stack__h {
+    margin: 18px 0 10px; font-size: clamp(20px, 2.7vw, 29px); font-weight: 740;
+    letter-spacing: -0.03em; line-height: 1.18;
+  }
+  .mb-stack__p { margin: 0; font-size: 14px; line-height: 1.65; color: var(--muted); max-width: 36ch; }
+  .mb-stack__foot {
+    margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line);
+    display: flex; gap: 16px; font-size: 11.5px; color: var(--muted);
+  }
+  .mb-stack__media {
+    position: relative; width: 100%; height: 100%; min-height: 220px;
+    border-radius: 16px; overflow: hidden; border: 1px solid var(--line);
+    background: var(--surface-subtle, var(--bg));
+  }
+  .mb-stack__photo {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+  }
+  .mb-stack__rail {
+    display: flex; flex-direction: column; gap: 8px; padding: 10px 6px;
+    border-radius: 999px; background: var(--surface); border: 1px solid var(--line);
+  }
+  .mb-stack__dot {
+    width: 7px; height: 7px; border-radius: 999px; border: 0; padding: 0; cursor: pointer;
+    background: color-mix(in srgb, var(--ink) 22%, transparent);
+    transition: height 220ms cubic-bezier(0.22, 1, 0.36, 1), background 200ms ease;
+  }
+  .mb-stack__dot.is-active { height: 22px; background: var(--ink); }
+  @media (max-width: 680px) {
+    .mb-stack__card { grid-template-columns: 1fr; }
+    .mb-stack__media, .mb-stack__rail { display: none; }
+  }
   @media (prefers-reduced-motion: reduce) {
     .mb-stack { height: auto; }
     .mb-stack__sticky { position: relative; height: auto; }
     .mb-stack__viewport { height: auto; display: flex; flex-direction: column; gap: 16px; }
-    .mb-stack__card { position: relative; transform: none !important; opacity: 1 !important; filter: none !important; }
+    .mb-stack__card { position: relative; transform: none !important; opacity: 1 !important; }
   }
 </style>
 <script data-motion-block="mb-scroll-stacking-cards">
@@ -54,41 +128,78 @@
   window.DesignPodMotion["mb-scroll-stacking-cards"] = function mountScrollStackingCards(root, opts = {}) {
     if (!root) return { setProgress() {}, destroy() {} };
     const cards = Array.from(root.querySelectorAll(".mb-stack__card"));
+    const dots = Array.from(root.querySelectorAll(".mb-stack__dot"));
     const scaleStep = typeof opts.scale_step === "number" ? opts.scale_step : 0.055;
     const topOffset = typeof opts.top_offset_px === "number" ? opts.top_offset_px : 22;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     const easeOut = (x) => 1 - Math.pow(1 - x, 3);
+    let manualTarget = null;
+    let curP = 0;
+    let rafId = 0;
 
-    function setProgress(t) {
+    function paint(p) {
       if (reduced || cards.length === 0) return;
-      const p = clamp(t, 0, 1);
       const segments = Math.max(1, cards.length - 1);
       const cursor = p * segments;
+      const activeIdx = Math.round(cursor);
+      dots.forEach((d, idx) => d.classList.toggle("is-active", idx === activeIdx));
 
       cards.forEach((card, i) => {
-        const enter = i === 0 ? 1 : easeOut(clamp(cursor - (i - 1), 0, 1));
+        const rawEnter = i === 0 ? 1 : clamp(cursor - (i - 1), 0, 1);
+        const enter = i === 0 ? 1 : easeOut(rawEnter);
         const depth = Math.max(0, cursor - i);
-        const yEnter = (1 - enter) * 118;
-        const yStack = -depth * topOffset * 0.45 + i * (topOffset * 0.55);
-        const scale = Math.max(0.78, 1 - depth * scaleStep);
-        const dim = clamp(1 - depth * 0.18, 0.45, 1);
+        const yEnter = (1 - enter) * 140;
+        const yStack = -depth * topOffset * 0.45 + i * (topOffset * 0.48);
+        const scale = Math.max(0.82, 1 - depth * scaleStep);
         card.style.zIndex = String(i + 1);
-        card.style.opacity = i === 0 ? String(dim.toFixed(3)) : String((enter * dim).toFixed(3));
+        // Keep cards 100% opaque once entered so underlying card copy never ghosts through
+        card.style.opacity = i === 0 ? "1" : (rawEnter <= 0.01 ? "0" : "1");
+        card.style.pointerEvents = i === activeIdx ? "auto" : "none";
         card.style.transform = `translate3d(0, ${(yEnter + yStack).toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
       });
     }
 
+    function animateManual() {
+      if (manualTarget === null) { rafId = 0; return; }
+      curP += (manualTarget - curP) * 0.18;
+      paint(curP);
+      if (Math.abs(manualTarget - curP) > 0.002) rafId = requestAnimationFrame(animateManual);
+      else { curP = manualTarget; paint(curP); rafId = 0; }
+    }
+
+    const handlers = [];
+    dots.forEach((dot) => {
+      const fn = () => {
+        const idx = Number(dot.dataset.idx || 0);
+        manualTarget = idx / Math.max(1, cards.length - 1);
+        if (!rafId) rafId = requestAnimationFrame(animateManual);
+      };
+      dot.addEventListener("click", fn);
+      handlers.push([dot, fn]);
+    });
+
+    function setProgress(t) {
+      if (manualTarget !== null) return;
+      curP = clamp(t, 0, 1);
+      paint(curP);
+    }
+
     const onScroll = () => {
+      manualTarget = null;
       const rect = root.getBoundingClientRect();
       const total = Math.max(1, root.offsetHeight - window.innerHeight);
       setProgress(clamp(-rect.top / total, 0, 1));
     };
     window.addEventListener("scroll", onScroll, { passive: true });
-    setProgress(0);
+    paint(0);
     return {
       setProgress,
-      destroy() { window.removeEventListener("scroll", onScroll); },
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        window.removeEventListener("scroll", onScroll);
+        handlers.forEach(([el, fn]) => el.removeEventListener("click", fn));
+      },
     };
   };
 </script>

@@ -1,71 +1,144 @@
-<!-- MOTION BLOCK: mb-morphing-card-dialog | 1:1 FLIP shared-element morphing dialog -->
+<!-- MOTION BLOCK: mb-morphing-card-dialog | DesignPod Ethereal Mist & Obsidian flagship FLIP shared-element dialog -->
 <div class="mb-mdlg" data-motion-id="mb-morphing-card-dialog">
   <button class="mb-mdlg__card" type="button" aria-haspopup="dialog" aria-expanded="false">
-    <div class="mb-mdlg__media"><img class="mb-mdlg__img" data-slot="image" alt="作品主图" /></div>
+    <div class="mb-mdlg__media">
+      <img class="mb-mdlg__img" data-slot="image" alt="DesignPod Studio 工作台摄影" />
+      <span class="mb-mdlg__badge">DESIGNPOD · STUDIO</span>
+    </div>
     <div class="mb-mdlg__bar">
-      <div>
-        <div class="mb-mdlg__title" data-slot="title">EB27 Desk Lamp</div>
-        <div class="mb-mdlg__sub" data-slot="subtitle">Edouard Wilfrid Buquet · 1927</div>
+      <div class="mb-mdlg__meta">
+        <div class="mb-mdlg__title" data-slot="title">DesignPod 空间工作台</div>
+        <div class="mb-mdlg__sub" data-slot="subtitle">Ethereal Mist 设计系统 · 2026 灵感库</div>
       </div>
-      <span class="mb-mdlg__plus" aria-hidden="true">+</span>
+      <span class="mb-mdlg__plus" aria-hidden="true">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>
+      </span>
     </div>
   </button>
+
   <div class="mb-mdlg__backdrop" hidden>
     <div class="mb-mdlg__sheet" role="dialog" aria-modal="true">
-      <button class="mb-mdlg__close" type="button" aria-label="关闭">×</button>
-      <div class="mb-mdlg__sheet-media"><img class="mb-mdlg__img" data-slot="image" alt="详情主图" /></div>
+      <button class="mb-mdlg__close" type="button" aria-label="关闭详情">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+      </button>
+      <div class="mb-mdlg__sheet-media">
+        <img class="mb-mdlg__img" data-slot="image" alt="详情主图" />
+      </div>
       <div class="mb-mdlg__sheet-body">
-        <h3 class="mb-mdlg__sheet-title">EB27 Desk Lamp</h3>
-        <div class="mb-mdlg__sheet-sub">Edouard Wilfrid Buquet · 1927</div>
-        <p class="mb-mdlg__text" data-slot="body">采用银镀黄铜双关节配重结构，单指轻触即可悬停任意角度。点击背景遮罩或按 Esc 可平滑缩回原始卡片位置。</p>
+        <span class="mb-mdlg__sheet-tag">DESIGNPOD · STUDIO</span>
+        <h3 class="mb-mdlg__sheet-title">DesignPod 空间工作台</h3>
+        <div class="mb-mdlg__sheet-sub">Ethereal Mist 设计系统 · 2026 灵感库</div>
+        <div class="mb-mdlg__details">
+          <div class="mb-mdlg__specs">
+            <div class="mb-mdlg__spec"><b>60fps</b><span>共享元素变形</span></div>
+            <div class="mb-mdlg__spec"><b>280ms</b><span>紧凑弹簧展开</span></div>
+            <div class="mb-mdlg__spec"><b>0px</b><span>原位零抖动</span></div>
+          </div>
+          <p class="mb-mdlg__text" data-slot="body">点击卡片后以真实 FLIP 几何坐标从原位置丝滑撑开为详情弹层，视觉焦点无缝衔接。按 Esc 或点击遮罩可沿原路径自然收回。</p>
+          <div class="mb-mdlg__actions">
+            <span class="mb-mdlg__cta">进入画布预览</span>
+            <span class="mb-mdlg__hint">按 Esc 或点击遮罩收回</span>
+          </div>
+        </div>
       </div>
     </div>
   </div>
 </div>
 <style data-motion-block="mb-morphing-card-dialog">
-  .mb-mdlg { display: flex; justify-content: center; padding: 24px; color: var(--ink); }
+  .mb-mdlg {
+    display: flex; align-items: center; justify-content: center; padding: 32px 20px;
+    color: var(--ink);
+  }
   .mb-mdlg__card {
-    width: min(300px, 100%); border-radius: 18px; overflow: hidden; padding: 0; text-align: left;
+    width: min(340px, 100%); border-radius: 22px; overflow: hidden; padding: 0; text-align: left;
     background: var(--surface); border: 1px solid var(--line); cursor: pointer; color: inherit;
-    box-shadow: 0 10px 30px color-mix(in srgb, var(--ink) 8%, transparent);
-    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease;
   }
-  .mb-mdlg__card:hover { transform: translateY(-2px); }
-  .mb-mdlg__media { aspect-ratio: 4 / 3; overflow: hidden; background: var(--bg); }
-  .mb-mdlg__img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .mb-mdlg__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; }
-  .mb-mdlg__title { font-size: 16px; font-weight: 680; letter-spacing: -0.02em; }
-  .mb-mdlg__sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .mb-mdlg__card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-elevated, 0 24px 56px color-mix(in srgb, var(--ink) 13%, transparent));
+  }
+  .mb-mdlg__media {
+    position: relative; aspect-ratio: 4 / 3; overflow: hidden;
+    background: var(--surface-subtle, var(--bg));
+  }
+  .mb-mdlg__img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+    transition: transform 480ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .mb-mdlg__card:hover .mb-mdlg__img { transform: scale(1.035); }
+  .mb-mdlg__badge {
+    position: absolute; top: 14px; left: 14px; padding: 4px 10px; border-radius: 999px;
+    font-size: 10px; font-weight: 650; letter-spacing: 0.1em;
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--line); color: var(--ink);
+  }
+  .mb-mdlg__bar { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 20px; }
+  .mb-mdlg__meta { min-width: 0; }
+  .mb-mdlg__title { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
+  .mb-mdlg__sub { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
   .mb-mdlg__plus {
-    width: 28px; height: 28px; border-radius: 999px; border: 1px solid var(--line);
-    display: grid; place-items: center; font-size: 16px; color: var(--muted); flex-shrink: 0;
+    width: 34px; height: 34px; border-radius: 999px; flex-shrink: 0;
+    background: var(--ink); color: var(--bg);
+    display: grid; place-items: center;
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
   }
+  .mb-mdlg__card:hover .mb-mdlg__plus { transform: scale(1.08); }
   .mb-mdlg__backdrop {
     position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px;
-    background: color-mix(in srgb, var(--ink) 38%, transparent);
-    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    background: color-mix(in srgb, var(--ink) 36%, transparent);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
     opacity: 0; transition: opacity 260ms ease;
   }
   .mb-mdlg__backdrop[hidden] { display: none; }
   .mb-mdlg__backdrop.is-open { opacity: 1; }
   .mb-mdlg__sheet {
-    position: relative; width: min(500px, 94vw); border-radius: 24px; overflow: hidden;
+    position: relative; width: min(520px, 94vw); border-radius: 24px; overflow: hidden;
     background: var(--surface); border: 1px solid var(--line); color: var(--ink);
-    box-shadow: 0 32px 80px color-mix(in srgb, var(--ink) 28%, transparent);
+    box-shadow: var(--shadow-elevated, 0 32px 84px color-mix(in srgb, var(--ink) 26%, transparent));
     transform-origin: center center; will-change: transform;
   }
   .mb-mdlg__close {
-    position: absolute; top: 14px; right: 14px; z-index: 2; width: 32px; height: 32px;
-    border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
-    font-size: 18px; cursor: pointer; display: grid; place-items: center;
+    position: absolute; top: 14px; right: 14px; z-index: 3; width: 34px; height: 34px;
+    border-radius: 999px; border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(8px); color: var(--ink); cursor: pointer; display: grid; place-items: center;
   }
-  .mb-mdlg__sheet-media { aspect-ratio: 16 / 10; background: var(--bg); overflow: hidden; }
-  .mb-mdlg__sheet-body { padding: 20px 24px 24px; }
-  .mb-mdlg__sheet-title { margin: 0; font-size: 22px; font-weight: 720; letter-spacing: -0.025em; }
-  .mb-mdlg__sheet-sub { font-size: 13px; color: var(--accent); margin-top: 4px; }
-  .mb-mdlg__text { margin: 14px 0 0; font-size: 14.5px; line-height: 1.65; color: var(--muted); }
+  .mb-mdlg__sheet-media { aspect-ratio: 16 / 10; background: var(--surface-subtle, var(--bg)); overflow: hidden; }
+  .mb-mdlg__sheet-body { padding: 22px 24px 24px; }
+  .mb-mdlg__details {
+    opacity: 0; transform: translate3d(0, 28px, 0) scale(0.94);
+    transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1) 40ms, transform 300ms cubic-bezier(0.22, 1.04, 0.36, 1) 40ms;
+  }
+  .mb-mdlg__backdrop.is-open .mb-mdlg__details {
+    opacity: 1; transform: translate3d(0, 0, 0) scale(1);
+  }
+  .mb-mdlg__sheet-tag {
+    display: inline-block; font-size: 10.5px; font-weight: 650; letter-spacing: 0.12em;
+    color: var(--muted); margin-bottom: 6px;
+  }
+  .mb-mdlg__sheet-title { margin: 0; font-size: 22px; font-weight: 740; letter-spacing: -0.025em; }
+  .mb-mdlg__sheet-sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .mb-mdlg__specs {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0;
+  }
+  .mb-mdlg__spec {
+    padding: 10px 12px; border-radius: 12px; background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px;
+  }
+  .mb-mdlg__spec b { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 16px; font-weight: 740; font-variant-numeric: tabular-nums; }
+  .mb-mdlg__spec span { font-size: 11px; color: var(--muted); }
+  .mb-mdlg__text { margin: 0; font-size: 13.5px; line-height: 1.65; color: var(--muted); }
+  .mb-mdlg__actions { margin-top: 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .mb-mdlg__cta {
+    display: inline-flex; align-items: center; padding: 9px 18px; border-radius: 999px;
+    background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 620;
+  }
+  .mb-mdlg__hint { font-size: 11.5px; color: var(--muted); }
   @media (prefers-reduced-motion: reduce) {
-    .mb-mdlg__card, .mb-mdlg__backdrop, .mb-mdlg__sheet { transition: none !important; transform: none !important; }
+    .mb-mdlg__card, .mb-mdlg__img, .mb-mdlg__plus, .mb-mdlg__backdrop, .mb-mdlg__sheet { transition: none !important; transform: none !important; }
   }
 </style>
 <script data-motion-block="mb-morphing-card-dialog">
@@ -78,9 +151,10 @@
     const closeBtn = root.querySelector(".mb-mdlg__close");
     if (!card || !backdrop || !sheet) return { destroy() {} };
 
-    const dur = typeof opts.duration_ms === "number" ? opts.duration_ms : 420;
+    const dur = typeof opts.duration_ms === "number" ? opts.duration_ms : 300;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const springEase = "cubic-bezier(0.22, 1.12, 0.32, 1)";
+    // Matches motion-primitives MorphingDialog { type: 'spring', bounce: 0.05, duration: 0.25 }
+    const springEase = "cubic-bezier(0.22, 1.04, 0.36, 1)";
     let open = false;
 
     function syncCopy() {

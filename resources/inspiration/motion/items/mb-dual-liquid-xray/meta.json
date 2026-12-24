@@ -111,5 +111,12 @@
     "compare",
     "reveal",
     "showcase"
-  ]
+  ],
+  "content_shape": "before-after-pair",
+  "narrative_jobs": [
+    "prove-contrast",
+    "focus-on-detail"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block"
 }

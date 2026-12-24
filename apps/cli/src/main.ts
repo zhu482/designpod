@@ -24,10 +24,10 @@ const USAGE = `Usage: designpod <command>
   mcp read <uri>                             Read a DesignPod MCP resource URI
   canvas read [--project <id>]               Read active DesignPod canvas project state
   library search <query> [--limit <n>]       Search Personal Library assets
-  workflow list | get <id> | match <intent>  Query or intent-match DesignPod workflows
+  workflow list | get <id> | match <intent> | run <id> [input]
   ds list [--query <q>] | get <id>           Inspect Design Systems (DESIGN.md)
   media models                               List DesignPod media models and diagnostics
-  inspiration search [--query <q>] [--limit <n>]
+  inspiration search [--query <q>] [--limit <n>] | motion [--query <q>]
 
 <bot> is a bot's id or exact name. DESIGNPOD_URL and DESIGNPOD_API_KEY override saved login.
 `;
@@ -267,8 +267,9 @@ export async function main(argv: string[], deps: CliRuntimeDeps = {}): Promise<n
   }
 
   if (command === "canvas" && (sub === "read" || sub === "overview")) {
-    return callMcpTool("loom_canvas_query", {
+    return callMcpTool("designpod_canvas_read", {
       action: "overview",
+      ...(values.project ? { project_id: values.project } : {}),
       ...(sub === "read" ? { include_raw_state: true } : {}),
     });
   }
@@ -277,7 +278,7 @@ export async function main(argv: string[], deps: CliRuntimeDeps = {}): Promise<n
     const queryText = [first, ...words].filter(Boolean).join(" ").trim() || values.query || "";
     if (!queryText) throw new Error("Usage: designpod library search <query> [--limit <n>]");
     const limitNum = values.limit ? Number(values.limit) : undefined;
-    return callMcpTool("loom_library", {
+    return callMcpTool("designpod_library", {
       action: "search",
       query: queryText,
       ...(Number.isFinite(limitNum) ? { limit: limitNum } : {}),
@@ -285,40 +286,61 @@ export async function main(argv: string[], deps: CliRuntimeDeps = {}): Promise<n
   }
 
   if (command === "library" && sub === "overview") {
-    return callMcpTool("loom_library", { action: "overview" });
+    return callMcpTool("designpod_library", { action: "overview" });
   }
 
   if (command === "workflow") {
-    if (sub === "list") return callMcpTool("loom_workflow", { action: "list" });
-    if (sub === "get" && first) return callMcpTool("loom_workflow", { action: "get", workflow_id: first });
+    if (sub === "list") return callMcpTool("designpod_workflow_read", { action: "list" });
+    if (sub === "get" && first) {
+      return callMcpTool("designpod_workflow_read", { action: "get", workflow_id: first });
+    }
     if (sub === "match") {
       const intent = [first, ...words].filter(Boolean).join(" ").trim();
       if (!intent) throw new Error("Usage: designpod workflow match <intent>");
-      return callMcpTool("loom_workflow", { action: "match_intent", intent });
+      return callMcpTool("designpod_workflow_read", { action: "match_intent", intent });
+    }
+    if (sub === "run" && first) {
+      const triggerInput = words.join(" ").trim();
+      return callMcpTool("designpod_workflow_run", {
+        action: "run",
+        workflow_id: first,
+        ...(triggerInput ? { trigger_input: triggerInput } : {}),
+        ...(values.wait ? { wait_seconds: 60 } : {}),
+      });
     }
   }
 
   if (command === "ds") {
     if (sub === "list") {
-      return callMcpTool("loom_inspiration", {
-        action: "search_design_systems",
+      return callMcpTool("designpod_design_system", {
+        action: "list",
         ...(values.query || first ? { query: values.query || first } : {}),
       });
     }
     if (sub === "get" && first) {
-      return callMcpTool("loom_inspiration", { action: "get_design_system", asset_id: first });
+      return callMcpTool("designpod_design_system", { action: "get", asset_id: first });
     }
   }
 
   if (command === "media" && sub === "models") {
-    return callMcpTool("loom_media", { action: "list_models" });
+    return callMcpTool("designpod_media", { action: "list_models" });
   }
 
   if (command === "inspiration" && sub === "search") {
     const qText = values.query || [first, ...words].filter(Boolean).join(" ").trim();
     const limitNum = values.limit ? Number(values.limit) : undefined;
-    return callMcpTool("loom_inspiration", {
+    return callMcpTool("designpod_inspiration", {
       action: "search_gallery",
+      ...(qText ? { q: qText } : {}),
+      ...(Number.isFinite(limitNum) ? { limit: limitNum } : {}),
+    });
+  }
+
+  if (command === "inspiration" && sub === "motion") {
+    const qText = values.query || [first, ...words].filter(Boolean).join(" ").trim();
+    const limitNum = values.limit ? Number(values.limit) : undefined;
+    return callMcpTool("designpod_inspiration", {
+      action: "search_motion",
       ...(qText ? { q: qText } : {}),
       ...(Number.isFinite(limitNum) ? { limit: limitNum } : {}),
     });

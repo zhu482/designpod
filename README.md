@@ -71,7 +71,7 @@ https://github.com/user-attachments/assets/027cf65f-a8ba-4f33-9ab0-98d9722dbacc
 
 - **vs. Closed AI Design Agents (Lovart)**: Apache 2.0 open-source, self-hosted, BYOK and local CLI subscription reuse with zero credit lock-in, plus multi-BOT team isolation, asset lineage, and two-way Figma paste → [Full comparison](https://designpod.cc/en/compare/lovart/)
 - **vs. AI Slide Tools (Gamma)**: Beyond native 16:9 `.pptx` / `.pdf` slide decks, drive matching websites, commercial posters, and launch decks from one `DESIGN.md` spec on a single canvas → [Full comparison](https://designpod.cc/en/compare/gamma/)
-- **vs. AI Web App Builders (v0 / Lovable)**: Ground every interface in 25,000+ visual references and 1,000+ `DESIGN.md` systems, edit visually on the canvas, paste native Auto Layout layers into Figma, and connect to Claude Code / Cursor via a 20-tool MCP server → [Full comparison](https://designpod.cc/en/compare/v0-lovable/)
+- **vs. AI Web App Builders (v0 / Lovable)**: Ground every interface in 25,000+ visual references and 1,000+ `DESIGN.md` systems, edit visually on the canvas, paste native Auto Layout layers into Figma, and connect to Claude Code / Cursor via a 12-tool Streamable HTTP MCP server → [Full comparison](https://designpod.cc/en/compare/v0-lovable/)
 - **vs. Traditional Design Tools (Figma / Canva)**: Complements Figma and MasterGo rather than replacing them, acting as an AI-native multi-BOT production studio with two-way Figma native layer paste and scheduled approval workflows → [Full comparison](https://designpod.cc/en/compare/figma-canva/)
 
 </details>
@@ -291,7 +291,7 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 | :--- | :--- |
 | **Local CLI Subscriptions (Zero Extra API Cost)** | Directly reuse your already-signed-in **Claude Code, Codex, Cursor Agent, OpenCode, Kimi, Grok, and DeepSeek Harness** CLIs right out of the box—no double-paying for API tokens and no mandatory cloud login. |
 | **Bring Your Own Key (BYOK) & Local Models** | Native support for OpenAI, Anthropic, Google Gemini, OpenRouter, **Ollama / LM Studio / vLLM**, and any OpenAI-compatible custom endpoint across text, image, and video models—zero platform credits. |
-| **Two-Way MCP Server (`@designpod/mcp-server`)** | Built-in Stdio MCP server (`packages/loom-mcp-server`) exposing Canvas, Asset Library, Design Systems, Media Generation, and Inspiration Search to external coding agents such as Claude Code, Cursor, and Codex. |
+| **Streamable HTTP MCP Server (`/api/mcp`)** | Built-in Streamable HTTP MCP server (OAuth 2.1 &amp; API Key, plus `?mode=readonly`) exposing 12 `designpod_*` tools and 10 `designpod://` resource families (30,000+ Inspiration &amp; Motion Library, `DESIGN.md` V6 + compiled `tokens.css/json`, 8 built-in craft handbooks, 16 App UI primitives, user taste habits, project decision ledgers, asset lineage graphs, live canvas, image generation, workflows, and specialist bot delegation) to Claude Code, Cursor, and Codex. |
 | **Command-Line Interface (`designpod` CLI)** | Workspace CLI (`apps/cli`, `@designpod/cli`) for dispatching tasks to DesignPod BOTs, running workflows, and pulling outputs from terminals or scripts. |
 | **Skills &amp; Plugin System** | Ships with `150+` structured design skills and `150+` plugins (including end-to-end pipelines for interactive web, 16:9 decks, posters, and runnable app UIs), extensible with custom Markdown skills. |
 

@@ -15,11 +15,23 @@
     "指针牵引",
     "微交互"
   ],
-  "mediums": ["web"],
-  "drivers": ["pointer"],
-  "placements": ["control", "hero"],
-  "intents": ["feedback", "navigate"],
-  "requires_assets": ["none"],
+  "mediums": [
+    "web"
+  ],
+  "drivers": [
+    "pointer"
+  ],
+  "placements": [
+    "control",
+    "hero"
+  ],
+  "intents": [
+    "feedback",
+    "navigate"
+  ],
+  "requires_assets": [
+    "none"
+  ],
   "feel": "crisp",
   "quality_score": 8.9,
   "risk_tier": "safe",
@@ -40,18 +52,47 @@
     "mobile_fallback": "触屏设备保留干脆的按压微缩反馈",
     "reduced_motion": "停用指针位移，保留背景色与边框悬停高亮"
   },
-  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
   "slots": [
-    { "key": "label", "type": "text", "required": true, "desc": "按钮主文案" }
+    {
+      "key": "label",
+      "type": "text",
+      "required": true,
+      "desc": "按钮主文案"
+    }
   ],
   "params": {
-    "intensity": { "default": 0.34, "range": [0.15, 0.55], "desc": "外层磁吸牵引系数" }
+    "intensity": {
+      "default": 0.34,
+      "range": [
+        0.15,
+        0.55
+      ],
+      "desc": "外层磁吸牵引系数"
+    }
   },
-  "media": { "aspect_ratio": "16:9" },
-  "files": { "template": "template.html" },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
   "source": {
     "origin": "mit-adapted",
     "reference": "ibelick/motion-primitives:magnetic",
     "license": "MIT"
-  }
+  },
+  "content_shape": "action-button",
+  "narrative_jobs": [
+    "reward-interaction"
+  ],
+  "energy_role": "micro",
+  "footprint": "inline-control"
 }

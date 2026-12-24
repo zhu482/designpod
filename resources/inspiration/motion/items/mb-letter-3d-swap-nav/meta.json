@@ -15,11 +15,24 @@
     "悬停动效",
     "排版交互"
   ],
-  "mediums": ["web"],
-  "drivers": ["pointer"],
-  "placements": ["nav", "hero", "inline"],
-  "intents": ["navigate", "feedback"],
-  "requires_assets": ["none"],
+  "mediums": [
+    "web"
+  ],
+  "drivers": [
+    "pointer"
+  ],
+  "placements": [
+    "nav",
+    "hero",
+    "inline"
+  ],
+  "intents": [
+    "navigate",
+    "feedback"
+  ],
+  "requires_assets": [
+    "none"
+  ],
   "feel": "crisp",
   "quality_score": 8.9,
   "risk_tier": "safe",
@@ -40,18 +53,47 @@
     "mobile_fallback": "移动端轻触即显强调色，不强制依赖悬停",
     "reduced_motion": "取消 3D 旋转，悬停直接切换文字强调色"
   },
-  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
   "slots": [
-    { "key": "links", "type": "list", "required": true, "desc": "3~5 个短导航词" }
+    {
+      "key": "links",
+      "type": "list",
+      "required": true,
+      "desc": "3~5 个短导航词"
+    }
   ],
   "params": {
-    "stagger_ms": { "default": 22, "range": [10, 45], "desc": "相邻字符错峰延迟（毫秒）" }
+    "stagger_ms": {
+      "default": 22,
+      "range": [
+        10,
+        45
+      ],
+      "desc": "相邻字符错峰延迟（毫秒）"
+    }
   },
-  "media": { "aspect_ratio": "16:9" },
-  "files": { "template": "template.html" },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
   "source": {
     "origin": "mit-adapted",
     "reference": "danielpetho/fancy:letter-3d-swap",
     "license": "MIT"
-  }
+  },
+  "content_shape": "nav-links-or-icons",
+  "narrative_jobs": [
+    "reward-interaction"
+  ],
+  "energy_role": "micro",
+  "footprint": "inline-control"
 }

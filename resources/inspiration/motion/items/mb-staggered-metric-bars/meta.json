@@ -97,5 +97,12 @@
     "callout",
     "compare",
     "reveal"
-  ]
+  ],
+  "content_shape": "metric-series",
+  "narrative_jobs": [
+    "elevate-number",
+    "prove-contrast"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block"
 }

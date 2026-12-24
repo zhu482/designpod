@@ -16,13 +16,25 @@
     "作品条",
     "Logo墙"
   ],
-  "mediums": ["web"],
-  "drivers": ["timeline", "pointer"],
-  "placements": ["section", "full-bleed"],
-  "intents": ["showcase"],
-  "requires_assets": ["none"],
+  "mediums": [
+    "web"
+  ],
+  "drivers": [
+    "timeline",
+    "pointer"
+  ],
+  "placements": [
+    "section",
+    "full-bleed"
+  ],
+  "intents": [
+    "showcase"
+  ],
+  "requires_assets": [
+    "none"
+  ],
   "feel": "smooth",
-  "quality_score": 9.0,
+  "quality_score": 9,
   "risk_tier": "safe",
   "summary": "无缝双轨道无限横向流动展示条：平时以克制匀速巡航，鼠标悬停时速度平滑衰减至 22% 方便细看，且支持按住左右拖拽拨动并带惯性平滑恢复巡航，两侧带柔和渐隐边缘。",
   "use_when": [
@@ -41,18 +53,48 @@
     "mobile_fallback": "移动端支持单指横向拨动并保持流畅无缝循环",
     "reduced_motion": "停用自动滚动，转为横向可滑动静态条"
   },
-  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
   "slots": [
-    { "key": "items", "type": "list", "required": true, "desc": "4~8 个卡片、作品或品牌徽章项" }
+    {
+      "key": "items",
+      "type": "list",
+      "required": true,
+      "desc": "4~8 个卡片、作品或品牌徽章项"
+    }
   ],
   "params": {
-    "speed_px": { "default": 54, "range": [20, 120], "desc": "默认巡航速度（像素/秒）" }
+    "speed_px": {
+      "default": 54,
+      "range": [
+        20,
+        120
+      ],
+      "desc": "默认巡航速度（像素/秒）"
+    }
   },
-  "media": { "aspect_ratio": "16:9" },
-  "files": { "template": "template.html" },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
   "source": {
     "origin": "mit-adapted",
     "reference": "ibelick/motion-primitives:infinite-slider + danielpetho/fancy:simple-marquee",
     "license": "MIT"
-  }
+  },
+  "content_shape": "logo-or-gallery-strip",
+  "narrative_jobs": [
+    "establish-atmosphere",
+    "reward-interaction"
+  ],
+  "energy_role": "micro",
+  "footprint": "section-block"
 }

@@ -123,5 +123,12 @@
     "reveal",
     "scroll-story",
     "showcase"
-  ]
+  ],
+  "content_shape": "single-hero-media",
+  "narrative_jobs": [
+    "establish-atmosphere",
+    "focus-on-detail"
+  ],
+  "energy_role": "signature",
+  "footprint": "full-viewport"
 }

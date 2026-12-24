@@ -28,6 +28,32 @@ const VALID_CATEGORIES = new Set([
 ]);
 const VALID_MEDIUMS = new Set(["web", "slides", "video", "app"]);
 const VALID_DRIVERS = new Set(["timeline", "scroll", "pointer", "click"]);
+const VALID_CONTENT_SHAPES = new Set([
+  "headline-only",
+  "before-after-pair",
+  "feature-to-metric-pair",
+  "multi-item-cards",
+  "single-hero-media",
+  "single-kpi-number",
+  "nav-links-or-icons",
+  "action-button",
+  "sortable-list",
+  "logo-or-gallery-strip",
+  "metric-series",
+  "overlay-sheet",
+]);
+const VALID_NARRATIVE_JOBS = new Set([
+  "prove-contrast",
+  "reveal-payoff",
+  "unpack-steps",
+  "focus-on-detail",
+  "elevate-number",
+  "reward-interaction",
+  "establish-atmosphere",
+  "organize-items",
+]);
+const VALID_ENERGY_ROLES = new Set(["signature", "choreographed", "micro"]);
+const VALID_FOOTPRINTS = new Set(["full-viewport", "section-block", "card-unit", "inline-control"]);
 const VALID_PLACEMENTS = new Set([
   "hero",
   "section",
@@ -117,6 +143,22 @@ function validateTemplateSource(itemId, templateHtml, errors) {
       `${itemId}: template.html is missing @media (prefers-reduced-motion: reduce) guard`,
     );
   }
+  // Mechanical guard: forbid hand-drawn illustration/product SVGs (only <=32px UI icons or 0x0 filter defs allowed)
+  const svgTags = templateHtml.match(/<svg\b[^>]*>/gi) ?? [];
+  for (const tag of svgTags) {
+    const vbMatch = /viewBox\s*=\s*["']\s*[\d.-]+\s+[\d.-]+\s+([\d.]+)\s+([\d.]+)\s*["']/i.exec(
+      tag,
+    );
+    if (vbMatch) {
+      const vbW = Number.parseFloat(vbMatch[1]);
+      const vbH = Number.parseFloat(vbMatch[2]);
+      if (vbW > 32 || vbH > 32) {
+        errors.push(
+          `${itemId}: template.html contains hand-drawn illustration <svg viewBox="... ${vbW} ${vbH}"> (>32px); use real <img> photography slots instead`,
+        );
+      }
+    }
+  }
 }
 
 function main() {
@@ -174,7 +216,24 @@ function main() {
     if (!VALID_CATEGORIES.has(meta.category)) {
       errors.push(`${dirName}: invalid category "${String(meta.category)}"`);
     }
-    validateEnumArray(meta.mediums, VALID_MEDIUMS, `${dirName}.mediums`, errors);
+    if (!VALID_CONTENT_SHAPES.has(meta.content_shape)) {
+      errors.push(`${dirName}: invalid or missing content_shape "${String(meta.content_shape)}"`);
+    }
+    validateEnumArray(
+      meta.narrative_jobs,
+      VALID_NARRATIVE_JOBS,
+      `${dirName}.narrative_jobs`,
+      errors,
+    );
+    if (!VALID_ENERGY_ROLES.has(meta.energy_role)) {
+      errors.push(`${dirName}: invalid or missing energy_role "${String(meta.energy_role)}"`);
+    }
+    if (!VALID_FOOTPRINTS.has(meta.footprint)) {
+      errors.push(`${dirName}: invalid or missing footprint "${String(meta.footprint)}"`);
+    }
+    if (meta.mediums !== undefined) {
+      validateEnumArray(meta.mediums, VALID_MEDIUMS, `${dirName}.mediums`, errors);
+    }
     validateEnumArray(meta.drivers, VALID_DRIVERS, `${dirName}.drivers`, errors);
     if (meta.placements !== undefined) {
       validateEnumArray(meta.placements, VALID_PLACEMENTS, `${dirName}.placements`, errors);
@@ -221,6 +280,18 @@ function main() {
             `${dirName}: runtime.supports_progress_t is true, but template.html does not expose setProgress`,
           );
         }
+        // Layer 1 static code-vs-metadata consistency checks
+        const imgCount = (html.match(/<img\b/gi) ?? []).length;
+        if (meta.requires_assets?.includes("dual-aligned-image") && imgCount < 2) {
+          errors.push(
+            `${dirName}: requires_assets includes dual-aligned-image, but template.html has only ${imgCount} <img> element(s)`,
+          );
+        }
+        if (meta.requires_assets?.includes("single-image") && imgCount < 1) {
+          errors.push(
+            `${dirName}: requires_assets includes single-image, but template.html has no <img> element`,
+          );
+        }
       }
     }
 
@@ -229,8 +300,12 @@ function main() {
       name: meta.name,
       ...(meta.name_en ? { name_en: meta.name_en } : {}),
       category: meta.category,
+      content_shape: meta.content_shape,
+      narrative_jobs: meta.narrative_jobs,
+      energy_role: meta.energy_role,
+      footprint: meta.footprint,
       tags: Array.isArray(meta.tags) ? meta.tags : [],
-      mediums: meta.mediums,
+      mediums: Array.isArray(meta.mediums) ? meta.mediums : ["web"],
       drivers: meta.drivers,
       placements: Array.isArray(meta.placements) ? meta.placements : [],
       intents: Array.isArray(meta.intents) ? meta.intents : [],

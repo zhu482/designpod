@@ -1,87 +1,620 @@
-<!-- MOTION BLOCK: mb-hold-to-confirm-button | 1:1 microinteractions.dev Hold-to-Confirm physics -->
+<!-- MOTION BLOCK: mb-hold-to-confirm-button | 1:1 microinteractions.dev HoldToConfirmButton physics (1200ms linear fill, 180ms cubic-bezier(0.23,1,0.32,1) rollback, scale 0.98 press) -->
 <div class="mb-hold" data-motion-id="mb-hold-to-confirm-button">
-  <button class="mb-hold__btn" type="button" data-state="idle">
-    <span class="mb-hold__base" data-slot="idle-label">长按确认发布</span>
-    <span class="mb-hold__fill" aria-hidden="true">
-      <span class="mb-hold__fill-txt" data-slot="holding-label">继续按住…</span>
-    </span>
-    <span class="mb-hold__done" aria-hidden="true">✓ <span data-slot="done-label">已确认</span></span>
-  </button>
+  <div class="mb-hold__card">
+    <div class="mb-hold__aura" aria-hidden="true"></div>
+    <header class="mb-hold__head">
+      <div>
+        <span class="mb-hold__kicker">SAFEGUARD ACTION</span>
+        <h3 class="mb-hold__title">发布生产版本</h3>
+      </div>
+      <span class="mb-hold__meta">v2.4.0</span>
+    </header>
+
+    <div class="mb-hold__stage">
+      <button
+        class="mb-hold__btn"
+        type="button"
+        aria-label="长按确认发布"
+        data-state="idle"
+      >
+        <span class="mb-hold__labels" aria-hidden="true">
+          <span class="mb-hold__idle" data-slot="idle-label">长按确认发布</span>
+          <span class="mb-hold__waiting" data-slot="holding-label">继续按住…</span>
+          <span class="mb-hold__sizer">已确认发布</span>
+        </span>
+        <span class="mb-hold__layer mb-hold__layer-progress" data-hold-progress aria-hidden="true">
+          <span class="mb-hold__labels">
+            <span class="mb-hold__idle">长按确认发布</span>
+            <span class="mb-hold__waiting">继续按住…</span>
+            <span class="mb-hold__sizer">已确认发布</span>
+          </span>
+        </span>
+        <span class="mb-hold__layer mb-hold__layer-done" aria-hidden="true">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m4.5 10 3.5 3.5 7.5-7.5"></path>
+          </svg>
+          <span data-slot="done-label">已确认发布</span>
+        </span>
+      </button>
+    </div>
+
+    <footer class="mb-hold__foot">
+      <span class="mb-hold__status-wrap">
+        <span class="mb-hold__dot" aria-hidden="true"></span>
+        <span class="mb-hold__status" data-hold-status>就绪 · 按住 1.2 秒执行</span>
+      </span>
+      <span class="mb-hold__mono" data-hold-duration-label>1200ms</span>
+    </footer>
+    <span class="mb-hold__vh" data-hold-instructions></span>
+    <span class="mb-hold__vh" role="status" aria-live="polite" data-hold-live></span>
+    <dialog class="mb-hold__dialog" aria-label="确认执行操作">
+      <p>确认要立即发布生产版本 v2.4.0 吗？</p>
+      <div class="mb-hold__dialog-actions">
+        <button type="button" value="cancel">取消</button>
+        <button type="button" value="confirm">确认发布</button>
+      </div>
+    </dialog>
+  </div>
 </div>
 <style data-motion-block="mb-hold-to-confirm-button">
-  .mb-hold { display: flex; justify-content: center; align-items: center; padding: 48px 20px; }
+  .mb-hold {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 28px 20px;
+    color: var(--ink);
+  }
+  .mb-hold__card {
+    position: relative;
+    overflow: hidden;
+    width: min(420px, 100%);
+    padding: 24px 26px;
+    border-radius: 24px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-hold__aura {
+    position: absolute;
+    top: -58px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 260px;
+    height: 170px;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent-soft, var(--line)) 30%, transparent) 0%,
+      color-mix(in srgb, var(--accent-warm, var(--line)) 14%, transparent) 55%,
+      transparent 76%
+    );
+    pointer-events: none;
+  }
+  .mb-hold__head {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mb-hold__kicker {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-hold__title {
+    margin: 4px 0 0;
+    font-size: 18px;
+    font-weight: 720;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+  .mb-hold__meta {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-hold__stage {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 36px 0 34px;
+  }
   .mb-hold__btn {
-    position: relative; overflow: hidden; min-width: 196px; height: 48px; padding: 0 24px;
-    border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
-    font-size: 14px; font-weight: 640; cursor: pointer; user-select: none; touch-action: none;
-    transition: transform 160ms cubic-bezier(0.19, 1, 0.22, 1);
+    --hold-ease: cubic-bezier(0.23, 1, 0.32, 1);
+    --hold-confirmed: 0;
+    --hold-state-duration: 0ms;
+    --hold-release-duration: 0ms;
+
+    position: relative;
+    isolation: isolate;
+    display: inline-grid;
+    min-width: 224px;
+    min-height: 50px;
+    place-items: center;
+    padding: 12px 28px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 14.5px;
+    font-weight: 640;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    cursor: pointer;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: pan-y;
+    -webkit-tap-highlight-color: transparent;
   }
-  .mb-hold__btn[data-state="holding"] { transform: scale(0.975); }
-  .mb-hold__base { position: relative; z-index: 1; }
-  .mb-hold__fill {
-    position: absolute; inset: 0; z-index: 2; display: grid; place-items: center;
-    background: var(--ink); color: var(--bg);
+  .mb-hold__btn::before,
+  .mb-hold__layer-progress::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    transition: transform 140ms var(--hold-ease);
+  }
+  .mb-hold__btn::before {
+    background: color-mix(in srgb, var(--ink) 7%, var(--surface-subtle, var(--bg)));
+    border: 1px solid color-mix(in srgb, var(--ink) 10%, var(--line));
+    transition:
+      background-color 150ms ease,
+      border-color 150ms ease,
+      transform 140ms var(--hold-ease);
+  }
+  .mb-hold__layer-progress::before {
+    background: var(--ink);
+    border: 1px solid var(--ink);
+  }
+  .mb-hold__btn:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 4px;
+  }
+  @media (forced-colors: none) {
+    .mb-hold__btn[data-pointer-focus] {
+      outline: none;
+    }
+  }
+  .mb-hold__btn[data-state="confirmed"] {
+    --hold-confirmed: 1;
+  }
+  .mb-hold__labels {
+    display: inline-grid;
+    justify-items: center;
+    opacity: calc(1 - var(--hold-confirmed));
+    transition: opacity var(--hold-state-duration) var(--hold-ease);
+  }
+  .mb-hold__idle,
+  .mb-hold__waiting,
+  .mb-hold__sizer {
+    grid-area: 1 / 1;
+  }
+  .mb-hold__sizer {
+    visibility: hidden;
+    padding-inline-start: 24px;
+  }
+  .mb-hold__waiting {
+    visibility: hidden;
+  }
+  .mb-hold__btn:is([data-state="holding"], [data-state="confirmed"]) .mb-hold__idle {
+    visibility: hidden;
+  }
+  .mb-hold__btn:is([data-state="holding"], [data-state="confirmed"]) .mb-hold__waiting {
+    visibility: visible;
+  }
+  .mb-hold__layer {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: inherit;
+    color: var(--bg);
+    pointer-events: none;
+  }
+  .mb-hold__layer-progress {
     clip-path: inset(0 100% 0 0);
-    transition: clip-path 220ms cubic-bezier(0.19, 1, 0.22, 1);
-    pointer-events: none;
+    transition: clip-path var(--hold-release-duration) var(--hold-ease);
   }
-  .mb-hold__btn[data-state="holding"] .mb-hold__fill {
-    clip-path: inset(0 0% 0 0);
-    transition: clip-path var(--hold-ms, 1200ms) linear;
+  .mb-hold__layer-done {
+    opacity: var(--hold-confirmed);
+    transform: translateY(calc((1 - var(--hold-confirmed)) * -3px));
+    transition:
+      opacity var(--hold-state-duration) var(--hold-ease),
+      transform var(--hold-state-duration) var(--hold-ease);
   }
-  .mb-hold__done {
-    position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center;
-    gap: 6px; background: var(--accent); color: var(--bg); opacity: 0; transform: translateY(8px);
-    transition: opacity 180ms ease, transform 240ms cubic-bezier(0.19, 1, 0.22, 1);
-    pointer-events: none;
+  .mb-hold__btn[data-state="holding"] .mb-hold__layer-progress {
+    clip-path: inset(0);
+    transition: clip-path var(--hold-duration, 1200ms) linear;
   }
-  .mb-hold__btn[data-state="done"] .mb-hold__done { opacity: 1; transform: translateY(0); }
+  .mb-hold__btn[data-state="confirmed"] .mb-hold__layer-progress {
+    clip-path: inset(0);
+  }
+  .mb-hold__foot {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .mb-hold__status-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .mb-hold__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--muted) 60%, transparent);
+    flex-shrink: 0;
+    transition: background-color 180ms ease, transform 180ms ease;
+  }
+  .mb-hold[data-phase="holding"] .mb-hold__dot {
+    background: var(--ink);
+    transform: scale(1.25);
+  }
+  .mb-hold[data-phase="confirmed"] .mb-hold__dot {
+    background: var(--accent, var(--ink));
+    transform: scale(1.25);
+  }
+  .mb-hold__mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.8;
+  }
+  .mb-hold__vh {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .mb-hold__dialog {
+    width: min(320px, calc(100vw - 32px));
+    margin: auto;
+    padding: 22px;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: var(--ink);
+    color: var(--bg);
+    font-family: inherit;
+    box-shadow: var(--shadow-elevated, 0 18px 42px color-mix(in srgb, var(--ink) 22%, transparent));
+  }
+  .mb-hold__dialog::backdrop {
+    background: color-mix(in srgb, var(--ink) 26%, transparent);
+  }
+  .mb-hold__dialog p {
+    margin: 0 0 20px;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .mb-hold__dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .mb-hold__dialog button {
+    min-height: 38px;
+    padding: 0 18px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 150ms ease, opacity 150ms ease;
+  }
+  .mb-hold__dialog button[value="confirm"] {
+    background: var(--bg);
+    color: var(--ink);
+  }
+  .mb-hold__dialog button:focus-visible {
+    outline: 2px solid var(--bg);
+    outline-offset: 2px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .mb-hold__btn:hover::before {
+      background: color-mix(in srgb, var(--ink) 11%, var(--surface-subtle, var(--bg)));
+      border-color: color-mix(in srgb, var(--ink) 18%, var(--line));
+    }
+    .mb-hold__dialog button[value="cancel"]:hover {
+      background: color-mix(in srgb, var(--bg) 12%, transparent);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .mb-hold__btn[data-input="pointer"] {
+      --hold-state-duration: 160ms;
+      --hold-release-duration: 180ms;
+    }
+    .mb-hold__btn[data-pressed]::before,
+    .mb-hold__btn[data-pressed] .mb-hold__layer-progress::before {
+      transform: scale(0.98);
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
-    .mb-hold__btn, .mb-hold__done { transform: none !important; transition-duration: 1ms; }
+    .mb-hold__btn::before,
+    .mb-hold__layer-progress::before,
+    .mb-hold__labels,
+    .mb-hold__layer-done,
+    .mb-hold__dot {
+      transition: none !important;
+      transform: none !important;
+    }
   }
 </style>
 <script data-motion-block="mb-hold-to-confirm-button">
   window.DesignPodMotion = window.DesignPodMotion || {};
   window.DesignPodMotion["mb-hold-to-confirm-button"] = function mountHoldToConfirm(root, opts = {}) {
     if (!root) return { destroy() {} };
-    const btn = root.querySelector(".mb-hold__btn");
-    if (!btn) return { destroy() {} };
-    const holdMs = typeof opts.hold_ms === "number" ? opts.hold_ms : 1200;
-    btn.style.setProperty("--hold-ms", `${holdMs}ms`);
+    const button = root.querySelector(".mb-hold__btn");
+    const progress = root.querySelector("[data-hold-progress]");
+    const instructions = root.querySelector("[data-hold-instructions]");
+    const live = root.querySelector("[data-hold-live]");
+    const statusText = root.querySelector("[data-hold-status]");
+    const durationLabel = root.querySelector("[data-hold-duration-label]");
+    const dialog = root.querySelector("dialog");
+    if (!button || !progress) return { destroy() {} };
 
-    let timer = 0;
+    // Verbatim upstream microinteractions.dev HoldToConfirmButton duration & state machine.
+    const HOLD_DURATION = typeof opts.hold_ms === "number" ? opts.hold_ms : 1200;
+    const RESET_DELAY = 1400;
+    const secLabel = `${(HOLD_DURATION / 1000).toFixed(1).replace(/\.0$/, "")} 秒`;
+
+    button.style.setProperty("--hold-duration", `${HOLD_DURATION}ms`);
+    if (durationLabel) durationLabel.textContent = `${HOLD_DURATION}ms`;
+    if (instructions) {
+      if (!instructions.id) instructions.id = `mb-hold-inst-${Math.random().toString(36).slice(2, 8)}`;
+      instructions.textContent = `按住 ${secLabel} 确认操作，松开取消。`;
+      button.setAttribute("aria-describedby", instructions.id);
+    }
+
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    let activeInput = null;
+    let spent = false;
+    let pointerHold = null;
+    let holdStart = 0;
+    let holdTimer = 0;
     let resetTimer = 0;
+    let scrollStyle = null;
 
-    function cancelHold() {
-      if (timer) { clearTimeout(timer); timer = 0; }
-      if (btn.dataset.state === "holding") btn.dataset.state = "idle";
+    const setStatus = (msg, phase = "idle") => {
+      root.dataset.phase = phase;
+      if (statusText) statusText.textContent = msg;
+    };
+
+    const unlockScroll = () => {
+      if (!scrollStyle) return;
+      Object.assign(document.documentElement.style, scrollStyle);
+      scrollStyle = null;
+    };
+
+    const syncProgressLabels = () => {
+      const idleSrc = button.querySelector(":scope > .mb-hold__labels .mb-hold__idle");
+      const holdSrc = button.querySelector(":scope > .mb-hold__labels .mb-hold__waiting");
+      const doneSrc = button.querySelector(".mb-hold__layer-done [data-slot='done-label']");
+      const idleDst = progress.querySelector(".mb-hold__idle");
+      const holdDst = progress.querySelector(".mb-hold__waiting");
+      const sizerDst = button.querySelector(":scope > .mb-hold__labels .mb-hold__sizer");
+      const sizerP = progress.querySelector(".mb-hold__sizer");
+      if (idleSrc && idleDst) idleDst.textContent = idleSrc.textContent;
+      if (holdSrc && holdDst) holdDst.textContent = holdSrc.textContent;
+      if (doneSrc && sizerDst) sizerDst.textContent = doneSrc.textContent;
+      if (doneSrc && sizerP) sizerP.textContent = doneSrc.textContent;
+    };
+    syncProgressLabels();
+
+    const reset = () => {
+      if (resetTimer) { clearTimeout(resetTimer); resetTimer = 0; }
+      button.dataset.state = "idle";
+      button.removeAttribute("aria-disabled");
+      if (live) live.textContent = "";
+      setStatus(`就绪 · 按住 ${secLabel} 执行`, "idle");
+    };
+
+    const confirmHold = () => {
+      spent = true;
+      holdTimer = 0;
+      button.dataset.state = "confirmed";
+      button.setAttribute("aria-disabled", "true");
+      if (live) live.textContent = "已确认";
+      setStatus("已确认 · 轻点或稍后复位", "confirmed");
+      resetTimer = window.setTimeout(reset, RESET_DELAY);
+      button.dispatchEvent(new CustomEvent("holdconfirm", { bubbles: true }));
+    };
+
+    const startHold = (input, type) => {
+      progress.getAnimations?.().forEach((animation) => animation.finish());
+      activeInput = input;
+      holdStart = performance.now();
+      if (live) live.textContent = "";
+      button.dataset.input = type;
+      button.dataset.state = "holding";
+      setStatus("按住蓄力中… 滑出或松开可取消", "holding");
+      holdTimer = window.setTimeout(confirmHold, HOLD_DURATION);
+    };
+
+    const disarm = () => {
+      delete button.dataset.pressed;
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      if (button.dataset.state !== "holding") return;
+      button.dataset.state = "idle";
+      if (performance.now() - holdStart > 300) {
+        if (live) live.textContent = "已取消";
+        setStatus("已取消 · 可重新长按", "idle");
+      } else {
+        setStatus(`就绪 · 按住 ${secLabel} 执行`, "idle");
+      }
+    };
+
+    const cancelHold = () => {
+      activeInput = null;
+      pointerHold?.abort();
+      pointerHold = null;
+      disarm();
+    };
+
+    const isOver = (event) => {
+      const rect = button.getBoundingClientRect();
+      const x = (event.width || 0) / 2;
+      const y = (event.height || 0) / 2;
+      return (
+        event.clientX + x >= rect.left &&
+        event.clientX - x <= rect.right &&
+        event.clientY + y >= rect.top &&
+        event.clientY - y <= rect.bottom
+      );
+    };
+
+    button.addEventListener("pointerdown", (event) => {
+      if (
+        event.button !== 0 ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        !event.isPrimary ||
+        button.matches(":disabled")
+      ) return;
+      event.preventDefault();
+      button.dataset.pointerFocus = "";
+      button.focus({ preventScroll: true });
+      if (button.dataset.state === "confirmed") {
+        spent = false;
+        reset();
+        return;
+      }
+      if (activeInput !== null) return;
+      spent = false;
+      try { button.setPointerCapture(event.pointerId); } catch {}
+      button.dataset.pressed = "";
+      startHold(event.pointerId, "pointer");
+      pointerHold = new AbortController();
+      document.addEventListener("scroll", (scroll) => {
+        if (scroll.target && scroll.target.contains && scroll.target.contains(button)) cancelHold();
+      }, { capture: true, signal: pointerHold.signal });
+    }, { signal });
+
+    button.addEventListener("pointermove", (event) => {
+      if (activeInput !== event.pointerId) return;
+      const armed = "pressed" in button.dataset;
+      const over = isOver(event);
+      if (armed && !over) disarm();
+      else if (!armed && over && !spent && button.dataset.state === "idle") {
+        button.dataset.pressed = "";
+        startHold(event.pointerId, "pointer");
+      }
+    }, { signal });
+
+    button.addEventListener("lostpointercapture", (event) => {
+      if (activeInput === event.pointerId) cancelHold();
+    }, { signal });
+
+    button.addEventListener("contextmenu", (event) => {
+      if (button.dataset.state === "holding") event.preventDefault();
+    }, { signal });
+
+    button.addEventListener("blur", () => {
+      delete button.dataset.pointerFocus;
+      cancelHold();
+    }, { signal });
+
+    window.addEventListener("blur", cancelHold, { signal });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) cancelHold();
+    }, { signal });
+
+    button.addEventListener("keydown", (event) => {
+      delete button.dataset.pointerFocus;
+      if (event.key === "Escape" && button.dataset.state === "holding") {
+        event.preventDefault();
+        event.stopPropagation();
+        cancelHold();
+        return;
+      }
+      if (event.key !== " " && event.key !== "Enter") return;
+      if (event.metaKey || event.ctrlKey || event.altKey || button.matches(":disabled")) return;
+      event.preventDefault();
+      if (event.repeat || activeInput !== null) return;
+      if (button.dataset.state === "confirmed") {
+        reset();
+        return;
+      }
+      startHold(event.key, "keyboard");
+    }, { signal });
+
+    button.addEventListener("keyup", (event) => {
+      if (event.key === " ") event.preventDefault();
+      if (activeInput === event.key) cancelHold();
+    }, { signal });
+
+    button.addEventListener("click", (event) => {
+      if (event.detail !== 0 || activeInput !== null || button.dataset.state === "confirmed" || !dialog) return;
+      if (live) live.textContent = "";
+      dialog.returnValue = "";
+      dialog.showModal();
+      const { overflow, scrollbarGutter } = document.documentElement.style;
+      scrollStyle = { overflow, scrollbarGutter };
+      document.documentElement.style.scrollbarGutter = "stable";
+      document.documentElement.style.overflow = "hidden";
+    }, { signal });
+
+    if (dialog) {
+      dialog.addEventListener("click", (event) => {
+        const choice = event.target.closest("button[value]");
+        if (choice) dialog.close(choice.value);
+      }, { signal });
+
+      dialog.addEventListener("close", () => {
+        unlockScroll();
+        if (dialog.returnValue !== "confirm") {
+          if (live) live.textContent = "已取消";
+          setStatus("已取消 · 可重新长按", "idle");
+          return;
+        }
+        button.dataset.input = "virtual";
+        confirmHold();
+      }, { signal });
     }
 
-    function startHold(e) {
-      if (e.button && e.button !== 0) return;
-      if (btn.dataset.state === "done") return;
-      btn.setPointerCapture?.(e.pointerId);
-      btn.dataset.state = "holding";
-      timer = setTimeout(() => {
-        timer = 0;
-        btn.dataset.state = "done";
-        btn.dispatchEvent(new CustomEvent("confirm", { bubbles: true }));
-        resetTimer = setTimeout(() => { btn.dataset.state = "idle"; }, 1800);
-      }, holdMs);
-    }
+    setStatus(`就绪 · 按住 ${secLabel} 执行`, "idle");
 
-    btn.addEventListener("pointerdown", startHold);
-    btn.addEventListener("pointerup", cancelHold);
-    btn.addEventListener("pointercancel", cancelHold);
-    btn.addEventListener("pointerleave", cancelHold);
     return {
       destroy() {
-        if (timer) clearTimeout(timer);
-        if (resetTimer) clearTimeout(resetTimer);
-        btn.removeEventListener("pointerdown", startHold);
-        btn.removeEventListener("pointerup", cancelHold);
-        btn.removeEventListener("pointercancel", cancelHold);
-        btn.removeEventListener("pointerleave", cancelHold);
+        controller.abort();
+        unlockScroll();
+        cancelHold();
+        if (resetTimer) { clearTimeout(resetTimer); resetTimer = 0; }
+        reset();
       },
     };
   };

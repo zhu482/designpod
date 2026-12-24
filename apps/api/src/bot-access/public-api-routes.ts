@@ -9,6 +9,7 @@ import { getLogger } from "@designpod/logging";
 import type { Context, Hono } from "hono";
 import type * as z from "zod";
 import { requestBodyLimit } from "../http/request-body-limit.js";
+import type { MountedLoomHandles } from "../loom/loom-routes.js";
 import type { BotAccess, BotAccessDeps, KeyCaller } from "./bot-access.js";
 import { createBotAccess, publicApiFailure } from "./bot-access.js";
 import { mountMcpOAuthMetadata, mountMcpRoute } from "./mcp-route.js";
@@ -279,15 +280,16 @@ export function mountBotAccess(
     encryptionKey: string;
     auth: Auth;
     dataDir?: string | undefined;
+    loomHandles?: MountedLoomHandles | undefined;
   },
   oauth: Awaited<ReturnType<typeof prepareMcpAuthorization>>,
 ) {
-  const { encryptionKey, dataDir, ...rest } = deps;
+  const { encryptionKey, dataDir, loomHandles, ...rest } = deps;
   const access = createBotAccess({
     ...rest,
     taskCallbackRootKey: taskCallbackRootKey(encryptionKey),
   });
   mountPublicApiRoutes(app, access);
   mountMcpOAuthMetadata(app, oauth && deps.auth.handler);
-  mountMcpRoute(app, access, oauth?.access(deps.auth), { dataDir });
+  mountMcpRoute(app, access, oauth?.access(deps.auth), { dataDir, loomHandles });
 }

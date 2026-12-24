@@ -1,7 +1,7 @@
-import { Trans, useLingui } from "@lingui/react/macro";
 import type { ApiKey, CreatedApiKey } from "@designpod/contracts";
-import { API_KEY_NAME_LIMIT, isIdentityConfirmationRequired } from "@designpod/contracts";
+import { API_KEY_NAME_LIMIT } from "@designpod/contracts";
 import { Button, Field, FieldGroup, FieldLabel, Input } from "@designpod/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Copy, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
@@ -10,7 +10,6 @@ import { formatRelativeTime } from "../../lib/locale/relative-time";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import { SpaceRpcProvider } from "../../lib/query/space-rpc";
 import { errorText } from "../../lib/query/user-error";
-import { useIdentityConfirmation } from "../account/ConfirmIdentityDialog";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { SETTINGS_PILL_BUTTON, SettingsGroup, SettingsRow } from "./SettingsRows";
 
@@ -27,14 +26,13 @@ function ApiKeysList() {
   const { t } = useLingui();
   const queries = useSpaceQueries();
   const keys = useQuery(queries.apiKeys.list.queryOptions());
-  const { withIdentityConfirmation, identityDialog } = useIdentityConfirmation();
   const nameId = useId();
   const [naming, setNaming] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedApiKey | null>(null);
   const [deleting, setDeleting] = useState<ApiKey | null>(null);
   const stale = [queries.apiKeys.list.queryKey()];
   const create = useSave({
-    save: (name: string, rpc) => withIdentityConfirmation(() => rpc.apiKeys.create({ name })),
+    save: (name: string, rpc) => rpc.apiKeys.create({ name }),
     stale,
     onSaved: (key) => {
       setNaming(null);
@@ -46,10 +44,7 @@ function ApiKeysList() {
     stale,
     onSaved: () => setDeleting(null),
   });
-  const createError =
-    create.error && !isIdentityConfirmationRequired(create.error)
-      ? errorText(create.error, t`Could not continue`)
-      : null;
+  const createError = create.error ? errorText(create.error, t`Could not continue`) : null;
   const revokeError = revoke.error ? errorText(revoke.error, t`Could not continue`) : null;
 
   return (
@@ -167,7 +162,6 @@ function ApiKeysList() {
           confirmLabel={revoke.pending ? <Trans>Deleting…</Trans> : <Trans>Delete</Trans>}
         />
       ) : null}
-      {identityDialog}
     </SettingsGroup>
   );
 }

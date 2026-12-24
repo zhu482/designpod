@@ -8,11 +8,12 @@ vi.mock("../../lib/copy-text", () => ({
 import { LoomMcpAccessCard } from "./LoomMcpAccessCard";
 
 describe("LoomMcpAccessCard", () => {
-  it("renders HTTP MCP URL, HTTP snippet, and stdio snippet cleanly", () => {
+  it("renders one unified MCP endpoint and universal client config without redundant entries", () => {
     const html = renderToStaticMarkup(<LoomMcpAccessCard />);
     expect(html).toContain('data-testid="loom-mcp-access"');
     expect(html).toContain("/api/mcp");
-    expect(html).toContain("loom-mcp-server");
-    expect(html).toContain("4 bot task tools");
+    expect(html).toContain("12 tools · 10 resource families · 5 prompts");
+    expect(html).not.toContain("claude mcp add");
+    expect(html).not.toContain("loom-mcp-server");
   });
 });

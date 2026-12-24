@@ -15,11 +15,26 @@
     "对比展示",
     "弹簧阻尼"
   ],
-  "mediums": ["web", "slides", "video"],
-  "drivers": ["pointer", "timeline"],
-  "placements": ["section", "card"],
-  "intents": ["compare", "reveal"],
-  "requires_assets": ["dual-aligned-image"],
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "pointer",
+    "timeline"
+  ],
+  "placements": [
+    "section",
+    "card"
+  ],
+  "intents": [
+    "compare",
+    "reveal"
+  ],
+  "requires_assets": [
+    "dual-aligned-image"
+  ],
   "feel": "smooth",
   "quality_score": 9.2,
   "risk_tier": "safe",
@@ -40,21 +55,66 @@
     "mobile_fallback": "支持单指左右拖动拉杆，完整触屏捕获防页面误滚",
     "reduced_motion": "关闭弹簧惯性滞后，拉杆与键盘左右键即时定位"
   },
-  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
   "slots": [
-    { "key": "before-image", "type": "image", "required": true, "desc": "处理前/原图（16:9，与后图对齐）" },
-    { "key": "after-image", "type": "image", "required": true, "desc": "处理后/新版图（与前图对齐）" },
-    { "key": "before-label", "type": "text", "required": false, "desc": "左上角「处理前」标签" },
-    { "key": "after-label", "type": "text", "required": false, "desc": "右上角「处理后」标签" }
+    {
+      "key": "before-image",
+      "type": "image",
+      "required": true,
+      "desc": "处理前/原图（16:9，与后图对齐）"
+    },
+    {
+      "key": "after-image",
+      "type": "image",
+      "required": true,
+      "desc": "处理后/新版图（与前图对齐）"
+    },
+    {
+      "key": "before-label",
+      "type": "text",
+      "required": false,
+      "desc": "左上角「处理前」标签"
+    },
+    {
+      "key": "after-label",
+      "type": "text",
+      "required": false,
+      "desc": "右上角「处理后」标签"
+    }
   ],
   "params": {
-    "initial_ratio": { "default": 0.5, "range": [0.1, 0.9], "desc": "默认分割位置比例" }
+    "initial_ratio": {
+      "default": 0.5,
+      "range": [
+        0.1,
+        0.9
+      ],
+      "desc": "默认分割位置比例"
+    }
   },
-  "media": { "aspect_ratio": "16:9" },
-  "files": { "template": "template.html" },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
   "source": {
     "origin": "mit-adapted",
     "reference": "ibelick/motion-primitives:image-comparison + video-shotcraft:before-after-slider-scrub",
     "license": "MIT"
-  }
+  },
+  "content_shape": "before-after-pair",
+  "narrative_jobs": [
+    "prove-contrast",
+    "reward-interaction"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block"
 }

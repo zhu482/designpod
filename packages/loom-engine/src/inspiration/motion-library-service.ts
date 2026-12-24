@@ -1,7 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { scoreDesignCandidate, tokenizeAndExpandDesignQuery } from "../design-query-engine.js";
+import {
+  diversifyRankedCandidates,
+  scoreDesignCandidate,
+  tokenizeAndExpandDesignQuery,
+} from "../design-query-engine.js";
 import type { MotionPreviewOptions } from "./motion-preview-html.js";
 import { buildMotionPreviewHtml } from "./motion-preview-html.js";
 import { resolveInspirationResourceDir } from "./seed-import.js";
@@ -16,6 +20,45 @@ export const MOTION_CATEGORIES = [
   "interactions",
 ] as const;
 export type MotionCategory = (typeof MOTION_CATEGORIES)[number];
+
+export const MOTION_CONTENT_SHAPES = [
+  "headline-only",
+  "before-after-pair",
+  "feature-to-metric-pair",
+  "multi-item-cards",
+  "single-hero-media",
+  "single-kpi-number",
+  "nav-links-or-icons",
+  "action-button",
+  "sortable-list",
+  "logo-or-gallery-strip",
+  "metric-series",
+  "overlay-sheet",
+] as const;
+export type MotionContentShape = (typeof MOTION_CONTENT_SHAPES)[number];
+
+export const MOTION_NARRATIVE_JOBS = [
+  "prove-contrast",
+  "reveal-payoff",
+  "unpack-steps",
+  "focus-on-detail",
+  "elevate-number",
+  "reward-interaction",
+  "establish-atmosphere",
+  "organize-items",
+] as const;
+export type MotionNarrativeJob = (typeof MOTION_NARRATIVE_JOBS)[number];
+
+export const MOTION_ENERGY_ROLES = ["signature", "choreographed", "micro"] as const;
+export type MotionEnergyRole = (typeof MOTION_ENERGY_ROLES)[number];
+
+export const MOTION_FOOTPRINTS = [
+  "full-viewport",
+  "section-block",
+  "card-unit",
+  "inline-control",
+] as const;
+export type MotionFootprint = (typeof MOTION_FOOTPRINTS)[number];
 
 export const MOTION_MEDIUMS = ["web", "slides", "video", "app"] as const;
 export type MotionMedium = (typeof MOTION_MEDIUMS)[number];
@@ -107,8 +150,12 @@ export interface MotionItemMeta {
   readonly name: string;
   readonly name_en?: string | undefined;
   readonly category: MotionCategory;
+  readonly content_shape?: MotionContentShape | undefined;
+  readonly narrative_jobs?: readonly MotionNarrativeJob[] | undefined;
+  readonly energy_role?: MotionEnergyRole | undefined;
+  readonly footprint?: MotionFootprint | undefined;
   readonly tags: readonly string[];
-  readonly mediums: readonly MotionMedium[];
+  readonly mediums?: readonly MotionMedium[] | undefined;
   readonly drivers: readonly MotionDriver[];
   readonly placements?: readonly MotionPlacement[] | undefined;
   readonly intents?: readonly MotionIntent[] | undefined;
@@ -148,6 +195,10 @@ export interface MotionIndexEntry {
   readonly name: string;
   readonly name_en?: string | undefined;
   readonly category: MotionCategory;
+  readonly content_shape?: MotionContentShape | undefined;
+  readonly narrative_jobs?: readonly MotionNarrativeJob[] | undefined;
+  readonly energy_role?: MotionEnergyRole | undefined;
+  readonly footprint?: MotionFootprint | undefined;
   readonly tags: readonly string[];
   readonly mediums: readonly MotionMedium[];
   readonly drivers: readonly MotionDriver[];
@@ -179,6 +230,10 @@ export interface MotionFacetCount {
 export interface MotionFacetsResponse {
   readonly total: number;
   readonly categories: readonly MotionFacetCount[];
+  readonly content_shapes: readonly MotionFacetCount[];
+  readonly narrative_jobs: readonly MotionFacetCount[];
+  readonly energy_roles: readonly MotionFacetCount[];
+  readonly footprints: readonly MotionFacetCount[];
   readonly mediums: readonly MotionFacetCount[];
   readonly drivers: readonly MotionFacetCount[];
   readonly placements: readonly MotionFacetCount[];
@@ -191,6 +246,11 @@ export interface MotionFacetsResponse {
 export interface MotionSearchInput {
   readonly q?: string | undefined;
   readonly category?: string | undefined;
+  readonly contentShape?: string | undefined;
+  readonly narrativeJob?: string | undefined;
+  readonly energyRole?: string | undefined;
+  readonly footprint?: string | undefined;
+  /** Advisory soft boost only — never hides adaptable cross-medium blocks. */
   readonly medium?: string | undefined;
   readonly driver?: string | undefined;
   readonly placement?: string | undefined;
@@ -200,6 +260,8 @@ export interface MotionSearchInput {
   readonly availableAssets?: readonly string[] | undefined;
   readonly supportsProgressT?: boolean | undefined;
   readonly minScore?: number | undefined;
+  readonly diversify?: boolean | undefined;
+  readonly seed?: number | undefined;
   readonly limit?: number | undefined;
 }
 
@@ -208,9 +270,14 @@ export interface MotionSearchResult {
   readonly filteredTotal: number;
   readonly items: readonly MotionSearchItem[];
   readonly categories: readonly MotionFacetCount[];
+  readonly relaxedFilters?: readonly string[] | undefined;
   readonly appliedFilters: {
     readonly q?: string | undefined;
     readonly category?: MotionCategory | undefined;
+    readonly contentShape?: MotionContentShape | undefined;
+    readonly narrativeJob?: MotionNarrativeJob | undefined;
+    readonly energyRole?: MotionEnergyRole | undefined;
+    readonly footprint?: MotionFootprint | undefined;
     readonly medium?: MotionMedium | undefined;
     readonly driver?: MotionDriver | undefined;
     readonly placement?: MotionPlacement | undefined;
@@ -221,6 +288,45 @@ export interface MotionSearchResult {
     readonly supportsProgressT?: boolean | undefined;
     readonly minScore: number;
   };
+}
+
+export interface MotionCastSectionInput {
+  readonly name: string;
+  readonly contentShape?: string | undefined;
+  readonly narrativeJob?: string | undefined;
+  readonly q?: string | undefined;
+  readonly availableAssets?: readonly string[] | undefined;
+  readonly preferredEnergy?: string | undefined;
+  readonly footprint?: string | undefined;
+}
+
+export interface MotionCastAssignment {
+  readonly section: string;
+  readonly decision: "assigned" | "keep-static";
+  readonly reason: string;
+  readonly block?: MotionSearchItem | undefined;
+}
+
+export interface MotionCastPlanInput {
+  readonly sections: readonly MotionCastSectionInput[];
+  readonly preferredFeel?: string | undefined;
+  readonly maxSignatures?: number | undefined;
+  readonly maxChoreographed?: number | undefined;
+  readonly supportsProgressT?: boolean | undefined;
+  readonly diversify?: boolean | undefined;
+  readonly seed?: number | undefined;
+}
+
+export interface MotionCastPlanResult {
+  readonly lockedFeel: MotionFeel | null;
+  readonly budget: {
+    readonly signaturesUsed: number;
+    readonly maxSignatures: number;
+    readonly choreographedUsed: number;
+    readonly maxChoreographed: number;
+    readonly microUsed: number;
+  };
+  readonly assignments: readonly MotionCastAssignment[];
 }
 
 export interface MotionItemDetail {
@@ -236,6 +342,10 @@ const MOTION_ID_RE = /^mb-[a-z0-9-]+$/;
 const DEFAULT_MIN_QUALITY_SCORE = 8.0;
 
 const CATEGORY_SET = new Set<string>(MOTION_CATEGORIES);
+const CONTENT_SHAPE_SET = new Set<string>(MOTION_CONTENT_SHAPES);
+const NARRATIVE_JOB_SET = new Set<string>(MOTION_NARRATIVE_JOBS);
+const ENERGY_ROLE_SET = new Set<string>(MOTION_ENERGY_ROLES);
+const FOOTPRINT_SET = new Set<string>(MOTION_FOOTPRINTS);
 const MEDIUM_SET = new Set<string>(MOTION_MEDIUMS);
 const DRIVER_SET = new Set<string>(MOTION_DRIVERS);
 const PLACEMENT_SET = new Set<string>(MOTION_PLACEMENTS);
@@ -462,6 +572,22 @@ export function isMotionCategory(value: string | undefined): value is MotionCate
   return typeof value === "string" && CATEGORY_SET.has(value);
 }
 
+export function isMotionContentShape(value: string | undefined): value is MotionContentShape {
+  return typeof value === "string" && CONTENT_SHAPE_SET.has(value);
+}
+
+export function isMotionNarrativeJob(value: string | undefined): value is MotionNarrativeJob {
+  return typeof value === "string" && NARRATIVE_JOB_SET.has(value);
+}
+
+export function isMotionEnergyRole(value: string | undefined): value is MotionEnergyRole {
+  return typeof value === "string" && ENERGY_ROLE_SET.has(value);
+}
+
+export function isMotionFootprint(value: string | undefined): value is MotionFootprint {
+  return typeof value === "string" && FOOTPRINT_SET.has(value);
+}
+
 export function isMotionMedium(value: string | undefined): value is MotionMedium {
   return typeof value === "string" && MEDIUM_SET.has(value);
 }
@@ -519,8 +645,12 @@ function toIndexEntryFromMeta(meta: MotionItemMeta): MotionIndexEntry {
     name: meta.name,
     ...(meta.name_en ? { name_en: meta.name_en } : {}),
     category: meta.category,
+    ...(meta.content_shape ? { content_shape: meta.content_shape } : {}),
+    ...(Array.isArray(meta.narrative_jobs) ? { narrative_jobs: meta.narrative_jobs } : {}),
+    ...(meta.energy_role ? { energy_role: meta.energy_role } : {}),
+    ...(meta.footprint ? { footprint: meta.footprint } : {}),
     tags: Array.isArray(meta.tags) ? meta.tags : [],
-    mediums: meta.mediums,
+    mediums: Array.isArray(meta.mediums) ? meta.mediums : ["web"],
     drivers: meta.drivers,
     placements: Array.isArray(meta.placements) ? meta.placements : [],
     intents: Array.isArray(meta.intents) ? meta.intents : [],
@@ -625,8 +755,8 @@ function scoreMotionEntry(
     { text: entry.summary, weight: 2.0 },
     { text: (entry.use_when ?? []).join(" "), weight: 2.2 },
     {
-      text: `${entry.feel} ${entry.engine} ${entry.drivers.join(" ")} ${(entry.placements ?? []).join(" ")} ${(entry.intents ?? []).join(" ")} ${entry.slot_keys.join(" ")}`,
-      weight: 1.5,
+      text: `${entry.content_shape ?? ""} ${(entry.narrative_jobs ?? []).join(" ")} ${entry.energy_role ?? ""} ${entry.footprint ?? ""} ${entry.feel} ${entry.engine} ${entry.drivers.join(" ")} ${(entry.placements ?? []).join(" ")} ${(entry.intents ?? []).join(" ")} ${entry.slot_keys.join(" ")}`,
+      weight: 1.8,
     },
   ];
 
@@ -738,6 +868,20 @@ export class MotionLibraryService {
     return {
       total: items.length,
       categories: buildFacetCounts(items, MOTION_CATEGORIES, (item) => [item.category]),
+      content_shapes: buildFacetCounts(items, MOTION_CONTENT_SHAPES, (item) =>
+        item.content_shape ? [item.content_shape] : [],
+      ),
+      narrative_jobs: buildFacetCounts(
+        items,
+        MOTION_NARRATIVE_JOBS,
+        (item) => item.narrative_jobs ?? [],
+      ),
+      energy_roles: buildFacetCounts(items, MOTION_ENERGY_ROLES, (item) =>
+        item.energy_role ? [item.energy_role] : [],
+      ),
+      footprints: buildFacetCounts(items, MOTION_FOOTPRINTS, (item) =>
+        item.footprint ? [item.footprint] : [],
+      ),
       mediums: buildFacetCounts(items, MOTION_MEDIUMS, (item) => item.mediums),
       drivers: buildFacetCounts(items, MOTION_DRIVERS, (item) => item.drivers),
       placements: buildFacetCounts(items, MOTION_PLACEMENTS, (item) => item.placements ?? []),
@@ -762,6 +906,50 @@ export class MotionLibraryService {
         );
       }
       category = rawCategory;
+    }
+
+    const rawContentShape = input.contentShape?.trim() || undefined;
+    let contentShape: MotionContentShape | undefined;
+    if (rawContentShape !== undefined) {
+      if (!isMotionContentShape(rawContentShape)) {
+        throw new Error(
+          `Invalid motion content_shape "${rawContentShape}". Expected one of: ${MOTION_CONTENT_SHAPES.join(", ")}`,
+        );
+      }
+      contentShape = rawContentShape;
+    }
+
+    const rawNarrativeJob = input.narrativeJob?.trim() || undefined;
+    let narrativeJob: MotionNarrativeJob | undefined;
+    if (rawNarrativeJob !== undefined) {
+      if (!isMotionNarrativeJob(rawNarrativeJob)) {
+        throw new Error(
+          `Invalid motion narrative_job "${rawNarrativeJob}". Expected one of: ${MOTION_NARRATIVE_JOBS.join(", ")}`,
+        );
+      }
+      narrativeJob = rawNarrativeJob;
+    }
+
+    const rawEnergyRole = input.energyRole?.trim() || undefined;
+    let energyRole: MotionEnergyRole | undefined;
+    if (rawEnergyRole !== undefined) {
+      if (!isMotionEnergyRole(rawEnergyRole)) {
+        throw new Error(
+          `Invalid motion energy_role "${rawEnergyRole}". Expected one of: ${MOTION_ENERGY_ROLES.join(", ")}`,
+        );
+      }
+      energyRole = rawEnergyRole;
+    }
+
+    const rawFootprint = input.footprint?.trim() || undefined;
+    let footprint: MotionFootprint | undefined;
+    if (rawFootprint !== undefined) {
+      if (!isMotionFootprint(rawFootprint)) {
+        throw new Error(
+          `Invalid motion footprint "${rawFootprint}". Expected one of: ${MOTION_FOOTPRINTS.join(", ")}`,
+        );
+      }
+      footprint = rawFootprint;
     }
 
     const rawMedium = input.medium?.trim() || undefined;
@@ -857,13 +1045,8 @@ export class MotionLibraryService {
     const allEntries = [...this.loadCatalog().values()].map((c) => c.entry);
     const availableAssetSet = normalizedAssets ? new Set(normalizedAssets) : null;
 
-    let filtered = allEntries.filter((entry) => {
-      if (category && entry.category !== category) return false;
-      if (medium && !entry.mediums.includes(medium)) return false;
-      if (driver && !entry.drivers.includes(driver)) return false;
-      if (placement && !(entry.placements ?? []).includes(placement)) return false;
-      if (intent && !(entry.intents ?? []).includes(intent)) return false;
-      if (feel && entry.feel !== feel) return false;
+    // Hard physical/technical gates only (medium is intentionally soft — never hides adaptable blocks).
+    const hardFiltered = allEntries.filter((entry) => {
       if (riskTier && entry.risk_tier !== riskTier) return false;
       if (
         typeof input.supportsProgressT === "boolean" &&
@@ -881,39 +1064,109 @@ export class MotionLibraryService {
       return true;
     });
 
-    const q = input.q?.trim() || undefined;
-    if (q) {
-      const expandedDesign = tokenizeAndExpandDesignQuery(q);
-      const motionTerms = expandMotionQueryTerms(q);
-      const scored = filtered
-        .map((entry) => ({
-          entry,
-          score: scoreMotionEntry(q, entry, expandedDesign, motionTerms),
-        }))
-        .filter((pair) => pair.score > 0)
-        .sort((a, b) => {
-          if (b.score !== a.score) return b.score - a.score;
-          if (b.entry.quality_score !== a.entry.quality_score) {
-            return b.entry.quality_score - a.entry.quality_score;
-          }
-          return a.entry.id.localeCompare(b.entry.id);
-        });
-      filtered = scored.map((pair) => pair.entry);
-    } else {
-      filtered.sort((a, b) => {
-        if (b.quality_score !== a.quality_score) return b.quality_score - a.quality_score;
-        return a.id.localeCompare(b.id);
+    // Soft structural filters with graceful tiered relaxation (never returns 0 when compatible blocks exist).
+    const softPredicates: Array<{
+      readonly key: string;
+      readonly match: (e: MotionSearchItem) => boolean;
+    }> = [];
+    if (category) softPredicates.push({ key: "category", match: (e) => e.category === category });
+    if (contentShape) {
+      softPredicates.push({ key: "content_shape", match: (e) => e.content_shape === contentShape });
+    }
+    if (narrativeJob) {
+      softPredicates.push({
+        key: "narrative_job",
+        match: (e) => (e.narrative_jobs ?? []).includes(narrativeJob),
       });
+    }
+    if (energyRole) {
+      softPredicates.push({ key: "energy_role", match: (e) => e.energy_role === energyRole });
+    }
+    if (intent) {
+      softPredicates.push({ key: "intent", match: (e) => (e.intents ?? []).includes(intent) });
+    }
+    if (placement) {
+      softPredicates.push({
+        key: "placement",
+        match: (e) => (e.placements ?? []).includes(placement),
+      });
+    }
+    if (footprint) {
+      softPredicates.push({ key: "footprint", match: (e) => e.footprint === footprint });
+    }
+    if (driver) softPredicates.push({ key: "driver", match: (e) => e.drivers.includes(driver) });
+    if (feel) softPredicates.push({ key: "feel", match: (e) => e.feel === feel });
+
+    // Relax from least-structural (rightmost: feel -> driver -> footprint -> placement -> intent -> energy_role -> narrative_job -> content_shape -> category)
+    const activeSoft = [...softPredicates];
+    const relaxedFilters: string[] = [];
+    let filtered = hardFiltered.filter((e) => activeSoft.every((p) => p.match(e)));
+    while (filtered.length === 0 && activeSoft.length > 0) {
+      const dropped = activeSoft.pop();
+      if (dropped) relaxedFilters.push(dropped.key);
+      filtered = hardFiltered.filter((e) => activeSoft.every((p) => p.match(e)));
+    }
+
+    const q = input.q?.trim() || undefined;
+    const expandedDesign = q ? tokenizeAndExpandDesignQuery(q) : null;
+    const motionTerms = q ? expandMotionQueryTerms(q) : [];
+
+    const scoreCandidate = (entry: MotionSearchItem): number => {
+      let score = q && expandedDesign ? scoreMotionEntry(q, entry, expandedDesign, motionTerms) : 0;
+      if (q && score <= 0 && softPredicates.length === 0) return 0;
+      // Soft structural alignment bonuses preserve ranking precision even after relaxation
+      if (contentShape && entry.content_shape === contentShape) score += 8.0;
+      if (narrativeJob && (entry.narrative_jobs ?? []).includes(narrativeJob)) score += 6.0;
+      if (energyRole && entry.energy_role === energyRole) score += 3.5;
+      if (footprint && entry.footprint === footprint) score += 2.5;
+      if (feel && entry.feel === feel) score += 2.5;
+      if (driver && entry.drivers.includes(driver)) score += 2.0;
+      if (medium && entry.mediums.includes(medium)) score += 1.6;
+      if (placement && (entry.placements ?? []).includes(placement)) score += 2.0;
+      if (intent && (entry.intents ?? []).includes(intent)) score += 2.5;
+      if (category && entry.category === category) score += 3.0;
+      if (!q && score === 0) score = entry.quality_score;
+      return score;
+    };
+
+    const scoredPairs = filtered
+      .map((entry) => ({ entry, score: scoreCandidate(entry) }))
+      .filter((pair) => (q && softPredicates.length === 0 ? pair.score > 0 : true))
+      .sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        if (b.entry.quality_score !== a.entry.quality_score) {
+          return b.entry.quality_score - a.entry.quality_score;
+        }
+        return a.entry.id.localeCompare(b.entry.id);
+      });
+
+    let ranked = scoredPairs.map((pair) => pair.entry);
+    if (input.diversify && scoredPairs.length > 1) {
+      ranked = diversifyRankedCandidates(scoredPairs, {
+        limit,
+        getId: (p) => p.entry.id,
+        getScore: (p) => p.score,
+        getGroupKey: (p) => p.entry.category,
+        getStyleKey: (p) => p.entry.feel,
+        poolKey: `motion-search:${contentShape ?? "any"}:${narrativeJob ?? "any"}:${energyRole ?? "any"}`,
+        minScoreRatio: 0.78,
+        ...(typeof input.seed === "number" ? { seed: input.seed } : {}),
+      }).map((p) => p.entry);
     }
 
     return {
       total: allEntries.length,
-      filteredTotal: filtered.length,
-      items: filtered.slice(0, limit),
-      categories: buildFacetCounts(filtered, MOTION_CATEGORIES, (item) => [item.category]),
+      filteredTotal: scoredPairs.length,
+      items: ranked.slice(0, limit),
+      categories: buildFacetCounts(ranked, MOTION_CATEGORIES, (item) => [item.category]),
+      ...(relaxedFilters.length > 0 ? { relaxedFilters } : {}),
       appliedFilters: {
         ...(q ? { q } : {}),
         ...(category ? { category } : {}),
+        ...(contentShape ? { contentShape } : {}),
+        ...(narrativeJob ? { narrativeJob } : {}),
+        ...(energyRole ? { energyRole } : {}),
+        ...(footprint ? { footprint } : {}),
         ...(medium ? { medium } : {}),
         ...(driver ? { driver } : {}),
         ...(placement ? { placement } : {}),
@@ -926,6 +1179,98 @@ export class MotionLibraryService {
           : {}),
         minScore,
       },
+    };
+  }
+
+  planCast(input: MotionCastPlanInput): MotionCastPlanResult {
+    const maxSignatures = Math.max(0, Math.min(3, Math.round(input.maxSignatures ?? 1)));
+    const maxChoreographed = Math.max(0, Math.min(5, Math.round(input.maxChoreographed ?? 2)));
+    const rawFeel = input.preferredFeel?.trim() || undefined;
+    let lockedFeel: MotionFeel | null = null;
+    if (rawFeel) {
+      if (!isMotionFeel(rawFeel)) {
+        throw new Error(
+          `Invalid preferred_feel "${rawFeel}". Expected one of: ${MOTION_FEELS.join(", ")}`,
+        );
+      }
+      lockedFeel = rawFeel;
+    }
+
+    let signaturesUsed = 0;
+    let choreographedUsed = 0;
+    let microUsed = 0;
+    const usedIds = new Set<string>();
+    const assignments: MotionCastAssignment[] = [];
+
+    for (const sec of input.sections) {
+      const requestedEnergy =
+        sec.preferredEnergy && isMotionEnergyRole(sec.preferredEnergy)
+          ? sec.preferredEnergy
+          : undefined;
+
+      const res = this.search({
+        ...(sec.q ? { q: sec.q } : {}),
+        ...(sec.contentShape ? { contentShape: sec.contentShape } : {}),
+        ...(sec.narrativeJob ? { narrativeJob: sec.narrativeJob } : {}),
+        ...(sec.footprint ? { footprint: sec.footprint } : {}),
+        ...(requestedEnergy ? { energyRole: requestedEnergy } : {}),
+        ...(lockedFeel ? { feel: lockedFeel } : {}),
+        ...(sec.availableAssets !== undefined ? { availableAssets: sec.availableAssets } : {}),
+        ...(typeof input.supportsProgressT === "boolean"
+          ? { supportsProgressT: input.supportsProgressT }
+          : {}),
+        ...(input.diversify ? { diversify: true } : {}),
+        ...(typeof input.seed === "number" ? { seed: input.seed } : {}),
+        limit: 12,
+      });
+
+      let chosen: MotionSearchItem | undefined;
+      for (const cand of res.items) {
+        if (usedIds.has(cand.id)) continue;
+        const role = cand.energy_role ?? "choreographed";
+        if (role === "signature" && signaturesUsed >= maxSignatures) continue;
+        if (role === "choreographed" && choreographedUsed >= maxChoreographed) continue;
+        chosen = cand;
+        break;
+      }
+
+      if (!chosen) {
+        assignments.push({
+          section: sec.name,
+          decision: "keep-static",
+          reason:
+            signaturesUsed >= maxSignatures && choreographedUsed >= maxChoreographed
+              ? "整页高潮与主叙事预算已满，本区块保持静态呼吸留白以衬托高光"
+              : "未找到满足当前素材条件的未重复动效，建议本区块保持克制静态或纯 CSS 状态切换",
+        });
+        continue;
+      }
+
+      usedIds.add(chosen.id);
+      const role = chosen.energy_role ?? "choreographed";
+      if (role === "signature") signaturesUsed += 1;
+      else if (role === "choreographed") choreographedUsed += 1;
+      else microUsed += 1;
+      if (!lockedFeel) lockedFeel = chosen.feel;
+
+      assignments.push({
+        section: sec.name,
+        decision: "assigned",
+        reason: `匹配 ${chosen.content_shape ?? chosen.category}（${role} · ${chosen.feel} 手感）`,
+        block: chosen,
+      });
+    }
+
+    return {
+      lockedFeel,
+      budget: {
+        signaturesUsed,
+        maxSignatures,
+        choreographedUsed,
+        maxChoreographed,
+        microUsed,
+      },
+      assignments,
     };
   }
 

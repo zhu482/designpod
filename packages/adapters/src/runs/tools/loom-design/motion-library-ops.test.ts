@@ -104,6 +104,42 @@ describe("loom_inspiration motion library actions", () => {
     expect(searchVideoFlip.ok).toBe(true);
     expect((searchVideoFlip.items as Array<{ id: string }>)[0]?.id).toBe("mb-card-flip-3d-reveal");
 
+    // Stage 1c: whole-page director cast planning tool call
+    const castRes = await runInspirationTool(ctx, {
+      action: "plan_motion_cast",
+      max_signatures: 1,
+      max_choreographed: 2,
+      sections: [
+        {
+          name: "核心对比",
+          content_shape: "feature-to-metric-pair",
+          narrative_job: "reveal-payoff",
+          available_assets: [],
+        },
+        {
+          name: "步骤故事",
+          content_shape: "multi-item-cards",
+          narrative_job: "unpack-steps",
+          available_assets: [],
+        },
+        {
+          name: "价格指标",
+          content_shape: "single-kpi-number",
+          narrative_job: "elevate-number",
+          available_assets: [],
+        },
+      ],
+    });
+    expect(castRes.ok).toBe(true);
+    const castAssignments = castRes.assignments as Array<{
+      section: string;
+      decision: string;
+      block?: { id: string };
+    }>;
+    expect(castAssignments[0]?.block?.id).toBe("mb-card-flip-3d-reveal");
+    expect(castAssignments[1]?.block?.id).toBe("mb-scroll-stacking-cards");
+    expect(castAssignments[2]?.block?.id).toBe("mb-sliding-mechanical-number");
+
     // Stage 2: lossless verbatim source retrieval with React adapter hint
     const detailReact = await runInspirationTool(ctx, {
       action: "get_motion",

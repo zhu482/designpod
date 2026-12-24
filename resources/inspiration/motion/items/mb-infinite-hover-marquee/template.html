@@ -1,35 +1,131 @@
-<!-- MOTION BLOCK: mb-infinite-hover-marquee | 1:1 hover-decelerating draggable seamless marquee -->
+<!-- MOTION BLOCK: mb-infinite-hover-marquee | DesignPod Ethereal Mist & Obsidian · verbatim motion-primitives infinite-slider + fancy simple-marquee spring slowdown & draggable wrap -->
 <section class="mb-mrq" data-motion-id="mb-infinite-hover-marquee">
+  <div class="mb-mrq__head" aria-hidden="true">
+    <span class="mb-mrq__kicker">SELECTED STUDIOS · 06</span>
+    <span class="mb-mrq__status" data-mrq-status>
+      <span class="mb-mrq__dot" data-mrq-dot></span>
+      <span data-mrq-speed>54 PX/S</span>
+    </span>
+  </div>
   <div class="mb-mrq__viewport">
     <div class="mb-mrq__track" data-slot="items">
-      <article class="mb-mrq__card"><span class="mb-mrq__k">01</span><strong>AURA ACOUSTICS</strong><span>声学工业设计</span></article>
-      <article class="mb-mrq__card"><span class="mb-mrq__k">02</span><strong>KOBO STUDIO</strong><span>空间与器物系统</span></article>
-      <article class="mb-mrq__card"><span class="mb-mrq__k">03</span><strong>MONOLITH LAB</strong><span>精密光学硬件</span></article>
-      <article class="mb-mrq__card"><span class="mb-mrq__k">04</span><strong>VERDANT ARCH</strong><span>极简建筑事务所</span></article>
-      <article class="mb-mrq__card"><span class="mb-mrq__k">05</span><strong>SOLARIS AUDIO</strong><span>母带级监听设备</span></article>
+      <article class="mb-mrq__card">
+        <div class="mb-mrq__meta"><span class="mb-mrq__k">01</span><span class="mb-mrq__tag">ACOUSTICS</span></div>
+        <strong class="mb-mrq__brand">AURA ACOUSTICS</strong>
+        <div class="mb-mrq__foot"><span>声学工业设计</span><span class="mb-mrq__city">ZÜRICH</span></div>
+      </article>
+      <article class="mb-mrq__card">
+        <div class="mb-mrq__meta"><span class="mb-mrq__k">02</span><span class="mb-mrq__tag">SPATIAL</span></div>
+        <strong class="mb-mrq__brand">KOBO STUDIO</strong>
+        <div class="mb-mrq__foot"><span>空间与器物系统</span><span class="mb-mrq__city">KYOTO</span></div>
+      </article>
+      <article class="mb-mrq__card">
+        <div class="mb-mrq__meta"><span class="mb-mrq__k">03</span><span class="mb-mrq__tag">OPTICS</span></div>
+        <strong class="mb-mrq__brand">MONOLITH LAB</strong>
+        <div class="mb-mrq__foot"><span>精密光学硬件</span><span class="mb-mrq__city">MUNICH</span></div>
+      </article>
+      <article class="mb-mrq__card">
+        <div class="mb-mrq__meta"><span class="mb-mrq__k">04</span><span class="mb-mrq__tag">ARCH</span></div>
+        <strong class="mb-mrq__brand">VERDANT ARCH</strong>
+        <div class="mb-mrq__foot"><span>极简建筑事务所</span><span class="mb-mrq__city">OSLO</span></div>
+      </article>
+      <article class="mb-mrq__card">
+        <div class="mb-mrq__meta"><span class="mb-mrq__k">05</span><span class="mb-mrq__tag">AUDIO</span></div>
+        <strong class="mb-mrq__brand">SOLARIS AUDIO</strong>
+        <div class="mb-mrq__foot"><span>母带级监听设备</span><span class="mb-mrq__city">LONDON</span></div>
+      </article>
+      <article class="mb-mrq__card">
+        <div class="mb-mrq__meta"><span class="mb-mrq__k">06</span><span class="mb-mrq__tag">MATERIAL</span></div>
+        <strong class="mb-mrq__brand">ATELIER FORM</strong>
+        <div class="mb-mrq__foot"><span>材料与界面研究</span><span class="mb-mrq__city">MILAN</span></div>
+      </article>
     </div>
   </div>
 </section>
 <style data-motion-block="mb-infinite-hover-marquee">
-  .mb-mrq { width: 100%; padding: 36px 0; color: var(--ink); overflow: hidden; }
+  .mb-mrq {
+    width: 100%; padding: clamp(24px, 5vh, 44px) 0; color: var(--ink); overflow: hidden;
+    display: flex; flex-direction: column; gap: 18px;
+  }
+  .mb-mrq__head {
+    max-width: 1120px; width: 100%; margin: 0 auto; padding: 0 clamp(18px, 3vw, 28px);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .mb-mrq__kicker {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px; font-weight: 600; letter-spacing: 0.14em; color: var(--muted);
+  }
+  .mb-mrq__status {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 4px 10px; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--line);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px; font-weight: 600; letter-spacing: 0.1em;
+    font-variant-numeric: tabular-nums; color: var(--ink);
+  }
+  .mb-mrq__dot {
+    width: 5px; height: 5px; border-radius: 999px;
+    background: var(--ink); opacity: 0.8;
+    transition: opacity 220ms ease, transform 220ms ease;
+  }
+  .mb-mrq__status.is-slow .mb-mrq__dot { opacity: 0.35; transform: scale(0.8); }
   .mb-mrq__viewport {
-    position: relative; overflow: hidden; cursor: grab; user-select: none; touch-action: pan-y;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--ink) 8%, var(--ink) 92%, transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0%, var(--ink) 8%, var(--ink) 92%, transparent 100%);
+    position: relative; overflow: hidden; padding: 8px 0 14px;
+    cursor: grab; user-select: none; touch-action: pan-y;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--ink) 9%, var(--ink) 91%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, var(--ink) 9%, var(--ink) 91%, transparent 100%);
   }
   .mb-mrq__viewport.is-drag { cursor: grabbing; }
-  .mb-mrq__track { display: flex; gap: 16px; width: max-content; will-change: transform; }
-  .mb-mrq__card {
-    flex: 0 0 auto; min-width: 220px; padding: 18px 22px; border-radius: 16px;
-    background: var(--surface); border: 1px solid var(--line);
-    display: flex; flex-direction: column; gap: 4px;
+  .mb-mrq__track {
+    display: flex; flex-direction: row; gap: 24px;
+    width: max-content; will-change: transform;
   }
-  .mb-mrq__k { font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: 0.12em; }
-  .mb-mrq__card strong { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
-  .mb-mrq__card span:last-child { font-size: 12.5px; color: var(--muted); }
+  .mb-mrq__card {
+    position: relative; flex: 0 0 auto; min-width: 248px;
+    padding: 20px 22px 18px; border-radius: 20px;
+    background: var(--surface); border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 7%, transparent));
+    display: flex; flex-direction: column; gap: 14px;
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, box-shadow 260ms ease;
+  }
+  .mb-mrq__card::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--surface) 55%, transparent);
+  }
+  .mb-mrq__card:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--ink) 22%, transparent);
+    box-shadow: var(--shadow-elevated, 0 24px 52px color-mix(in srgb, var(--ink) 12%, transparent));
+  }
+  .mb-mrq__meta {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .mb-mrq__k {
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.12em; color: var(--ink);
+  }
+  .mb-mrq__tag {
+    padding: 2px 8px; border-radius: 999px;
+    font-size: 9.5px; font-weight: 600; letter-spacing: 0.1em; color: var(--muted);
+    background: var(--surface-subtle, var(--bg)); border: 1px solid var(--line);
+  }
+  .mb-mrq__brand {
+    font-size: 16.5px; font-weight: 740; letter-spacing: -0.028em;
+    line-height: 1.15; color: var(--ink);
+  }
+  .mb-mrq__foot {
+    padding-top: 12px; border-top: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    font-size: 12px; color: var(--muted);
+  }
+  .mb-mrq__city {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px; letter-spacing: 0.12em; opacity: 0.78;
+  }
   @media (prefers-reduced-motion: reduce) {
-    .mb-mrq__viewport { overflow-x: auto; -webkit-mask-image: none; mask-image: none; }
+    .mb-mrq__viewport { overflow-x: auto; -webkit-mask-image: none; mask-image: none; cursor: default; }
     .mb-mrq__track { transform: none !important; padding: 0 20px; }
+    .mb-mrq__card:hover { transform: none; }
   }
 </style>
 <script data-motion-block="mb-infinite-hover-marquee">
@@ -38,48 +134,109 @@
     if (!root) return { destroy() {} };
     const viewport = root.querySelector(".mb-mrq__viewport");
     const track = root.querySelector(".mb-mrq__track");
+    const statusEl = root.querySelector("[data-mrq-status]");
+    const speedEl = root.querySelector("[data-mrq-speed]");
     if (!viewport || !track) return { destroy() {} };
 
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduced) return { destroy() {} };
 
+    // Verbatim upstream parameters:
+    // - motion-primitives/infinite-slider: gap = 24, speedOnHover ratio = 20 / 100 = 0.2
+    // - fancy/simple-marquee: slowDownSpringConfig = { damping: 50, stiffness: 400 }, dragVelocityDecay = 0.96
     const baseSpeed = typeof opts.speed_px === "number" ? opts.speed_px : 54;
+    const slowDownFactor = typeof opts.speed_on_hover_px === "number"
+      ? Math.max(0, opts.speed_on_hover_px / Math.max(1, baseSpeed))
+      : 0.2;
+    const SLOW_SPRING_STIFFNESS = 400;
+    const SLOW_SPRING_DAMPING = 50;
+    const DRAG_VELOCITY_DECAY = 0.96;
+    const reverse = Boolean(opts.reverse);
+    const dirSign = reverse ? 1 : -1;
+
+    const wrap = (min, max, value) => {
+      const range = max - min;
+      return ((((value - min) % range) + range) % range) + min;
+    };
+
+    // Clone originals into seamless repeating track (at least 2 sets, 3 for ultra-wide viewports)
     const originals = Array.from(track.children);
-    originals.forEach((node) => {
-      const clone = node.cloneNode(true);
-      clone.setAttribute("aria-hidden", "true");
-      track.appendChild(clone);
-    });
+    const getGap = () => {
+      const cs = getComputedStyle(track);
+      const parsed = Number.parseFloat(cs.columnGap || cs.gap || "24");
+      return Number.isFinite(parsed) ? parsed : 24;
+    };
+
+    let repeatCount = 2;
+    const appendCloneSet = () => {
+      originals.forEach((node) => {
+        const clone = node.cloneNode(true);
+        clone.setAttribute("aria-hidden", "true");
+        track.appendChild(clone);
+      });
+    };
+    appendCloneSet();
+    if (track.scrollWidth / 2 < viewport.clientWidth * 1.15) {
+      appendCloneSet();
+      repeatCount = 3;
+    }
 
     let x = 0;
-    let curSpeed = baseSpeed;
-    let targetSpeed = baseSpeed;
+    let hoverFactor = 1;
+    let hoverVel = 0;
+    let isHovered = false;
     let dragVel = 0;
     let dragging = false;
     let lastClientX = 0;
     let lastTs = performance.now();
     let rafId = 0;
+    let lastReadoutTs = 0;
 
     function tick(now) {
-      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
-      const half = track.scrollWidth / 2;
-      if (half > 0) {
-        if (!dragging) {
-          curSpeed += (targetSpeed - curSpeed) * 0.08;
-          x -= curSpeed * dt;
-          x += dragVel;
-          dragVel *= 0.92;
+      const gap = getGap();
+      // Exact seam formula from motion-primitives infinite-slider: (total + gap) / repeatCount
+      const cycleWidth = (track.scrollWidth + gap) / repeatCount;
+
+      if (cycleWidth > 0) {
+        if (dragging) {
+          // Decay throw velocity gently while pointer pauses; pointermove owns 1:1 x tracking
+          dragVel *= Math.pow(0.9, dt * 60);
+          if (Math.abs(dragVel) < 0.01) dragVel = 0;
+        } else {
+          const targetFactor = isHovered ? slowDownFactor : 1;
+          hoverVel += ((targetFactor - hoverFactor) * SLOW_SPRING_STIFFNESS - hoverVel * SLOW_SPRING_DAMPING) * dt;
+          hoverFactor += hoverVel * dt;
+          if (Math.abs(targetFactor - hoverFactor) < 0.0005 && Math.abs(hoverVel) < 0.001) {
+            hoverFactor = targetFactor;
+            hoverVel = 0;
+          }
+
+          x += dirSign * baseSpeed * hoverFactor * dt + dragVel;
+          if (Math.abs(dragVel) > 0.01) {
+            dragVel *= Math.pow(DRAG_VELOCITY_DECAY, dt * 60);
+          } else {
+            dragVel = 0;
+          }
         }
-        if (x <= -half) x += half;
-        if (x > 0) x -= half;
+
+        x = wrap(-cycleWidth, 0, x);
         track.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0)`;
       }
+
+      if (speedEl && now - lastReadoutTs > 80) {
+        lastReadoutTs = now;
+        const shownSpeed = dragging ? 0 : Math.round(Math.abs(baseSpeed * hoverFactor));
+        speedEl.textContent = dragging ? "DRAGGING" : `${shownSpeed} PX/S`;
+        if (statusEl) statusEl.classList.toggle("is-slow", isHovered || dragging);
+      }
+
       rafId = requestAnimationFrame(tick);
     }
 
-    const onEnter = () => { targetSpeed = baseSpeed * 0.22; };
-    const onLeave = () => { targetSpeed = baseSpeed; dragging = false; viewport.classList.remove("is-drag"); };
+    const onEnter = () => { isHovered = true; };
+    const onLeave = () => { isHovered = false; dragging = false; viewport.classList.remove("is-drag"); };
     const onDown = (e) => {
       dragging = true;
       lastClientX = e.clientX;
@@ -94,13 +251,19 @@
       x += dx;
       dragVel = dx * 0.7;
     };
-    const onUp = () => { dragging = false; viewport.classList.remove("is-drag"); };
+    const onUp = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      viewport.classList.remove("is-drag");
+      viewport.releasePointerCapture?.(e.pointerId);
+    };
 
     viewport.addEventListener("pointerenter", onEnter);
     viewport.addEventListener("pointerleave", onLeave);
     viewport.addEventListener("pointerdown", onDown);
     viewport.addEventListener("pointermove", onMove);
     viewport.addEventListener("pointerup", onUp);
+    viewport.addEventListener("pointercancel", onUp);
     rafId = requestAnimationFrame(tick);
 
     return {
@@ -111,6 +274,7 @@
         viewport.removeEventListener("pointerdown", onDown);
         viewport.removeEventListener("pointermove", onMove);
         viewport.removeEventListener("pointerup", onUp);
+        viewport.removeEventListener("pointercancel", onUp);
       },
     };
   };

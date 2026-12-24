@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "total": 22,
+  "total": 18,
   "categories": [
     "typography",
     "media-showcase",
@@ -16,6 +16,13 @@
       "name": "功能卡 3D 翻面掠光揭结论",
       "name_en": "3D Card Flip Specular Outcome Reveal",
       "category": "transitions",
+      "content_shape": "feature-to-metric-pair",
+      "narrative_jobs": [
+        "reveal-payoff",
+        "prove-contrast"
+      ],
+      "energy_role": "signature",
+      "footprint": "section-block",
       "tags": [
         "3d-flip",
         "card-flip",
@@ -72,6 +79,13 @@
       "name": "物理拖拽重排列表",
       "name_en": "FLIP Physics Drag-to-Reorder List",
       "category": "interactions",
+      "content_shape": "sortable-list",
+      "narrative_jobs": [
+        "organize-items",
+        "reward-interaction"
+      ],
+      "energy_role": "micro",
+      "footprint": "card-unit",
       "tags": [
         "drag-reorder",
         "sortable",
@@ -122,6 +136,13 @@
       "name": "双真图液态水银融球 X 光透视",
       "name_en": "Dual-Image Liquid Metaball X-Ray",
       "category": "media-showcase",
+      "content_shape": "before-after-pair",
+      "narrative_jobs": [
+        "prove-contrast",
+        "focus-on-detail"
+      ],
+      "energy_role": "signature",
+      "footprint": "section-block",
       "tags": [
         "x-ray",
         "liquid-mask",
@@ -173,60 +194,16 @@
       ]
     },
     {
-      "id": "mb-flashlight-border-grid",
-      "name": "跨卡片精密探照灯边框",
-      "name_en": "Cross-Gutter Flashlight Border Grid",
-      "category": "surfaces-optics",
-      "tags": [
-        "optics",
-        "border-glow",
-        "flashlight",
-        "bento",
-        "saas",
-        "specs",
-        "探照灯",
-        "边框光",
-        "光学材质"
-      ],
-      "mediums": [
-        "web",
-        "slides"
-      ],
-      "drivers": [
-        "pointer"
-      ],
-      "placements": [
-        "section",
-        "card"
-      ],
-      "intents": [
-        "showcase",
-        "feedback"
-      ],
-      "requires_assets": [
-        "none"
-      ],
-      "feel": "crisp",
-      "quality_score": 8.9,
-      "risk_tier": "safe",
-      "summary": "父容器统一追踪指针坐标并透传至相邻卡片 1px 极细边框层，指针跨过缝隙时邻边同步透出克制的 DESIGN.md 主色切边光晕。",
-      "use_when": [
-        "SaaS 核心特性网格或硬件实测参数矩阵",
-        "深色/浅色极简精密工业界面",
-        "需要不靠廉价浮起阴影也能体现交互质感的卡片组"
-      ],
-      "engine": "css",
-      "dependencies": [],
-      "supports_progress_t": false,
-      "slot_keys": [
-        "cards"
-      ]
-    },
-    {
       "id": "mb-hold-to-confirm-button",
       "name": "长按蓄力防误触确认按钮",
       "name_en": "Hold-to-Confirm Destructive Action Button",
       "category": "interactions",
+      "content_shape": "action-button",
+      "narrative_jobs": [
+        "reward-interaction"
+      ],
+      "energy_role": "micro",
+      "footprint": "inline-control",
       "tags": [
         "hold-to-confirm",
         "press-and-hold",
@@ -278,6 +255,13 @@
       "name": "悬停减速可拖拽无限画廊条",
       "name_en": "Hover-Decelerating Draggable Infinite Marquee",
       "category": "media-showcase",
+      "content_shape": "logo-or-gallery-strip",
+      "narrative_jobs": [
+        "establish-atmosphere",
+        "reward-interaction"
+      ],
+      "energy_role": "micro",
+      "footprint": "section-block",
       "tags": [
         "marquee",
         "infinite-slider",
@@ -324,60 +308,17 @@
       ]
     },
     {
-      "id": "mb-interruptible-spring-drawer",
-      "name": "可打断触发源物理抽屉",
-      "name_en": "Interruptible Origin-Aware Spring Drawer",
-      "category": "interactions",
-      "tags": [
-        "drawer",
-        "modal",
-        "interruptible",
-        "spring",
-        "linear-easing",
-        "抽屉",
-        "弹窗",
-        "可打断"
-      ],
-      "mediums": [
-        "web",
-        "app"
-      ],
-      "drivers": [
-        "pointer",
-        "click"
-      ],
-      "placements": [
-        "modal",
-        "control"
-      ],
-      "intents": [
-        "morph",
-        "feedback"
-      ],
-      "requires_assets": [
-        "none"
-      ],
-      "feel": "heavy",
-      "quality_score": 9,
-      "risk_tier": "safe",
-      "summary": "从触发源角落以 scale(0.96)→1 舒展的物理抽屉，纯 CSS linear() 微顿落锁、退场比进场快 0.62×、任意时刻中途连点可无缝折返零跳帧。",
-      "use_when": [
-        "预订配置面板、详情侧滑抽屉、操作浮层",
-        "需要高质感开关反馈的网页核心转化动作"
-      ],
-      "engine": "css",
-      "dependencies": [],
-      "supports_progress_t": false,
-      "slot_keys": [
-        "title",
-        "body"
-      ]
-    },
-    {
       "id": "mb-kinetic-line-mask",
       "name": "行遮罩爆发切字 + 进度逐词点亮",
       "name_en": "Kinetic Line Mask & Word Progress Reveal",
       "category": "typography",
+      "content_shape": "headline-only",
+      "narrative_jobs": [
+        "establish-atmosphere",
+        "reveal-payoff"
+      ],
+      "energy_role": "choreographed",
+      "footprint": "section-block",
       "tags": [
         "typography",
         "line-mask",
@@ -431,6 +372,12 @@
       "name": "3D 翻转字符悬停导航词",
       "name_en": "Staggered 3D Character-Flip Navigation Links",
       "category": "typography",
+      "content_shape": "nav-links-or-icons",
+      "narrative_jobs": [
+        "reward-interaction"
+      ],
+      "energy_role": "micro",
+      "footprint": "inline-control",
       "tags": [
         "letter-3d-swap",
         "letter-swap",
@@ -481,6 +428,12 @@
       "name": "macOS 物理放大悬浮 Dock",
       "name_en": "macOS Physics Magnification Dock",
       "category": "interactions",
+      "content_shape": "nav-links-or-icons",
+      "narrative_jobs": [
+        "reward-interaction"
+      ],
+      "energy_role": "micro",
+      "footprint": "inline-control",
       "tags": [
         "dock",
         "macos",
@@ -531,6 +484,12 @@
       "name": "双层指针磁吸主按钮",
       "name_en": "Dual-Layer Magnetic CTA Button",
       "category": "interactions",
+      "content_shape": "action-button",
+      "narrative_jobs": [
+        "reward-interaction"
+      ],
+      "energy_role": "micro",
+      "footprint": "inline-control",
       "tags": [
         "magnetic",
         "cta",
@@ -580,6 +539,13 @@
       "name": "滚轮撑开文字夹图",
       "name_en": "Media Expanding Between Split Text",
       "category": "media-showcase",
+      "content_shape": "single-hero-media",
+      "narrative_jobs": [
+        "establish-atmosphere",
+        "reveal-payoff"
+      ],
+      "energy_role": "choreographed",
+      "footprint": "section-block",
       "tags": [
         "media-between-text",
         "split-open",
@@ -635,6 +601,13 @@
       "name": "卡片原地变形展开详情弹层",
       "name_en": "Shared-Element Morphing Card Dialog",
       "category": "transitions",
+      "content_shape": "multi-item-cards",
+      "narrative_jobs": [
+        "focus-on-detail",
+        "reward-interaction"
+      ],
+      "energy_role": "choreographed",
+      "footprint": "card-unit",
       "tags": [
         "morphing-dialog",
         "shared-layout",
@@ -688,6 +661,13 @@
       "name": "圆角时空穿门推镜转场",
       "name_en": "Pinned Portal Clip-Path Expansion",
       "category": "transitions",
+      "content_shape": "single-hero-media",
+      "narrative_jobs": [
+        "establish-atmosphere",
+        "focus-on-detail"
+      ],
+      "energy_role": "signature",
+      "footprint": "full-viewport",
       "tags": [
         "portal",
         "clip-path",
@@ -745,6 +725,13 @@
       "name": "悬停渐进式景深毛玻璃图卡",
       "name_en": "Progressive Multi-Layer Backdrop Blur Card",
       "category": "surfaces-optics",
+      "content_shape": "single-hero-media",
+      "narrative_jobs": [
+        "focus-on-detail",
+        "reward-interaction"
+      ],
+      "energy_role": "micro",
+      "footprint": "card-unit",
       "tags": [
         "progressive-blur",
         "backdrop-blur",
@@ -798,6 +785,13 @@
       "name": "滚轮景深堆叠叙事卡",
       "name_en": "Scroll Depth Stacking Cards",
       "category": "camera-spatial",
+      "content_shape": "multi-item-cards",
+      "narrative_jobs": [
+        "unpack-steps",
+        "focus-on-detail"
+      ],
+      "energy_role": "choreographed",
+      "footprint": "section-block",
       "tags": [
         "stacking-cards",
         "sticky-scroll",
@@ -849,6 +843,13 @@
       "name": "机械滚轮式数字平滑跳动",
       "name_en": "Mechanical Odometer Sliding Number",
       "category": "data-callouts",
+      "content_shape": "single-kpi-number",
+      "narrative_jobs": [
+        "elevate-number",
+        "reward-interaction"
+      ],
+      "energy_role": "micro",
+      "footprint": "card-unit",
       "tags": [
         "sliding-number",
         "odometer",
@@ -906,6 +907,13 @@
       "name": "弹簧阻尼前后对比拉杆",
       "name_en": "Spring-Damped Before/After Comparison Slider",
       "category": "media-showcase",
+      "content_shape": "before-after-pair",
+      "narrative_jobs": [
+        "prove-contrast",
+        "reward-interaction"
+      ],
+      "energy_role": "choreographed",
+      "footprint": "section-block",
       "tags": [
         "before-after",
         "image-comparison",
@@ -961,6 +969,13 @@
       "name": "错峰实测数据柱与标注引线",
       "name_en": "Staggered Benchmark Bars & Callouts",
       "category": "data-callouts",
+      "content_shape": "metric-series",
+      "narrative_jobs": [
+        "elevate-number",
+        "prove-contrast"
+      ],
+      "energy_role": "choreographed",
+      "footprint": "section-block",
       "tags": [
         "data",
         "chart",
@@ -1011,111 +1026,17 @@
       ]
     },
     {
-      "id": "mb-text-morph-button",
-      "name": "公共字符原位变形文案",
-      "name_en": "Shared-Character FLIP Text Morph",
-      "category": "typography",
-      "tags": [
-        "text-morph",
-        "character-diff",
-        "button",
-        "micro-interaction",
-        "state-change",
-        "文字变形",
-        "公共字符",
-        "按钮状态切换",
-        "微交互"
-      ],
-      "mediums": [
-        "web",
-        "app"
-      ],
-      "drivers": [
-        "click",
-        "timeline"
-      ],
-      "placements": [
-        "control",
-        "inline"
-      ],
-      "intents": [
-        "morph",
-        "feedback"
-      ],
-      "requires_assets": [
-        "none"
-      ],
-      "feel": "crisp",
-      "quality_score": 8.8,
-      "risk_tier": "safe",
-      "summary": "按钮或状态标签在两段词之间切换（如 Continue → Confirm）时，自动比对两词共享字符并通过 FLIP 动画将相同字母原位平滑滑移复用，仅淡入淡出差异字符，细节克制惊艳。",
-      "use_when": [
-        "提交按钮状态切换（Continue → Confirm / Copy → Copied / Save → Saved）",
-        "切换开关、动态徽章或微状态提示条",
-        "追求 Apple / Linear 级精致文字反馈的控件"
-      ],
-      "engine": "vanilla-js",
-      "dependencies": [],
-      "supports_progress_t": false,
-      "slot_keys": [
-        "states"
-      ]
-    },
-    {
-      "id": "mb-variable-font-proximity",
-      "name": "可变字体指针距感字重排版",
-      "name_en": "Variable Font Pointer-Proximity Weight Typography",
-      "category": "typography",
-      "tags": [
-        "variable-font",
-        "proximity",
-        "typography",
-        "hover-text",
-        "weight",
-        "可变字体",
-        "字重变化",
-        "距感排版",
-        "指针交互"
-      ],
-      "mediums": [
-        "web"
-      ],
-      "drivers": [
-        "pointer"
-      ],
-      "placements": [
-        "hero",
-        "section",
-        "inline"
-      ],
-      "intents": [
-        "reveal",
-        "feedback"
-      ],
-      "requires_assets": [
-        "none"
-      ],
-      "feel": "fluid",
-      "quality_score": 8.8,
-      "risk_tier": "safe",
-      "summary": "将大标题拆分为独立字形节点，鼠标靠近时按高斯距离曲线实时连续插值每个字符的字重（wght）与微妙字距放大，离开后丝滑回落，呈现出极度克制的高级设计工作室质感。",
-      "use_when": [
-        "设计机构、品牌官网或作品集首屏互动宣言标题",
-        "极简文字墙与索引导航页的优雅指针回应",
-        "希望零图片、纯排版也能拥有顶级触感的页面"
-      ],
-      "engine": "vanilla-js",
-      "dependencies": [],
-      "supports_progress_t": false,
-      "slot_keys": [
-        "lines"
-      ]
-    },
-    {
       "id": "mb-velocity-horizontal-reel",
       "name": "纯函数横移轨道 + 速度 3D 透视斜切",
       "name_en": "Velocity-Skewed Horizontal Camera Reel",
       "category": "camera-spatial",
+      "content_shape": "logo-or-gallery-strip",
+      "narrative_jobs": [
+        "unpack-steps",
+        "establish-atmosphere"
+      ],
+      "energy_role": "choreographed",
+      "footprint": "full-viewport",
       "tags": [
         "horizontal-scroll",
         "velocity-skew",

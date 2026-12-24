@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { MotionItemMeta } from "./motion-library-service.js";
 
 export type MotionPreviewTheme = "paper" | "obsidian" | "editorial";
@@ -12,158 +15,104 @@ export interface MotionPreviewOptions {
 
 const THEME_TOKENS: Readonly<Record<MotionPreviewTheme, Readonly<Record<string, string>>>> = {
   paper: {
-    "--bg": "#f5f3ee",
+    "--bg": "#f5f5f7",
     "--surface": "#ffffff",
-    "--ink": "#141312",
-    "--muted": "#6c6860",
-    "--accent": "#c84b31",
-    "--line": "rgba(20, 19, 18, 0.12)",
+    "--surface-subtle": "#f8f9fb",
+    "--ink": "#141518",
+    "--muted": "#666871",
+    "--accent": "#141518",
+    "--accent-soft": "#c7bedb",
+    "--accent-warm": "#f0b699",
+    "--line": "rgba(20, 21, 24, 0.085)",
+    "--shadow-card": "0 14px 36px rgba(20, 21, 24, 0.075), 0 1px 2px rgba(20, 21, 24, 0.04)",
+    "--shadow-elevated": "0 28px 64px rgba(20, 21, 24, 0.14), 0 2px 6px rgba(20, 21, 24, 0.05)",
   },
   obsidian: {
-    "--bg": "#0e1014",
-    "--surface": "#171a21",
-    "--ink": "#f3f1eb",
-    "--muted": "#95928a",
-    "--accent": "#e06d42",
-    "--line": "rgba(243, 241, 235, 0.13)",
+    "--bg": "#121316",
+    "--surface": "#1a1b1f",
+    "--surface-subtle": "#22242a",
+    "--ink": "#f5f5f7",
+    "--muted": "#8e9099",
+    "--accent": "#f5f5f7",
+    "--accent-soft": "#b9afd6",
+    "--accent-warm": "#d9b98a",
+    "--line": "rgba(245, 245, 247, 0.1)",
+    "--shadow-card": "0 20px 50px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06)",
+    "--shadow-elevated": "0 32px 84px rgba(0, 0, 0, 0.64), inset 0 1px 0 rgba(255, 255, 255, 0.08)",
   },
   editorial: {
-    "--bg": "#f1eadf",
-    "--surface": "#fbf8f2",
-    "--ink": "#161d29",
-    "--muted": "#636b78",
-    "--accent": "#2255c2",
-    "--line": "rgba(22, 29, 41, 0.13)",
+    "--bg": "#f3f0ea",
+    "--surface": "#fdfcfa",
+    "--surface-subtle": "#f7f4ee",
+    "--ink": "#16171b",
+    "--muted": "#6b6963",
+    "--accent": "#16171b",
+    "--accent-soft": "#c7bedb",
+    "--accent-warm": "#dfb895",
+    "--line": "rgba(22, 23, 27, 0.095)",
+    "--shadow-card": "0 14px 36px rgba(22, 23, 27, 0.07), 0 1px 2px rgba(22, 23, 27, 0.04)",
+    "--shadow-elevated": "0 28px 64px rgba(22, 23, 27, 0.14), 0 2px 6px rgba(22, 23, 27, 0.05)",
   },
 };
 
-function svgDataUri(svg: string): string {
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.trim())}`;
+interface StudioPreviewFixtures {
+  readonly hero: string;
+  readonly outer: string;
+  readonly xray: string;
+  readonly gallery: readonly string[];
+}
+
+const PREVIEW_ASSETS_SUBPATH = path.join("resources", "inspiration", "motion", "preview-assets");
+let cachedFixtures: StudioPreviewFixtures | null = null;
+
+function resolvePreviewAssetsDir(): string | null {
+  const fromModule = path.dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    path.resolve(process.cwd(), PREVIEW_ASSETS_SUBPATH),
+    path.resolve(fromModule, "../../../../", PREVIEW_ASSETS_SUBPATH),
+    path.resolve(fromModule, "../../../../../", PREVIEW_ASSETS_SUBPATH),
+  ];
+  for (const dir of candidates) {
+    if (fs.existsSync(dir)) return dir;
+  }
+  return null;
+}
+
+function readPhotoDataUri(assetsDir: string | null, filename: string): string {
+  if (!assetsDir) return "";
+  const fullPath = path.join(assetsDir, filename);
+  if (!fs.existsSync(fullPath)) return "";
+  const buf = fs.readFileSync(fullPath);
+  const mime = filename.endsWith(".png")
+    ? "image/png"
+    : filename.endsWith(".webp")
+      ? "image/webp"
+      : "image/jpeg";
+  return `data:${mime};base64,${buf.toString("base64")}`;
 }
 
 /**
- * Self-contained high-craft studio & engineering SVG plates so every media block
- * previews crisply offline with zero external CDN dependencies.
+ * Loads bundled real studio photography (offline data URIs) so previews NEVER
+ * fall back to ugly hand-drawn SVG illustrations.
  */
-const STUDIO_OUTER_PLATE = svgDataUri(`
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#1d2026"/>
-      <stop offset="52%" stop-color="#111318"/>
-      <stop offset="100%" stop-color="#090a0d"/>
-    </linearGradient>
-    <radialGradient id="rim" cx="38%" cy="28%" r="60%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22"/>
-      <stop offset="60%" stop-color="#ffffff" stop-opacity="0.03"/>
-      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="body" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#3a3f4a"/>
-      <stop offset="45%" stop-color="#22262e"/>
-      <stop offset="100%" stop-color="#12141a"/>
-    </linearGradient>
-    <radialGradient id="cone" cx="44%" cy="40%" r="55%">
-      <stop offset="0%" stop-color="#484e5b"/>
-      <stop offset="55%" stop-color="#1d2027"/>
-      <stop offset="100%" stop-color="#0b0c10"/>
-    </radialGradient>
-  </defs>
-  <rect width="960" height="640" fill="url(#bg)"/>
-  <rect width="960" height="640" fill="url(#rim)"/>
-  <g opacity="0.16" stroke="#ffffff" stroke-width="0.75">
-    <line x1="0" y1="120" x2="960" y2="120"/>
-    <line x1="0" y1="520" x2="960" y2="520"/>
-    <line x1="240" y1="0" x2="240" y2="640"/>
-    <line x1="720" y1="0" x2="720" y2="640"/>
-  </g>
-  <rect x="270" y="96" width="420" height="448" rx="44" fill="url(#body)" stroke="rgba(255,255,255,0.22)" stroke-width="2"/>
-  <rect x="292" y="118" width="376" height="404" rx="30" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/>
-  <circle cx="480" cy="242" r="76" fill="url(#cone)" stroke="rgba(255,255,255,0.18)" stroke-width="2"/>
-  <circle cx="480" cy="242" r="24" fill="#111318" stroke="rgba(255,255,255,0.26)" stroke-width="1.5"/>
-  <circle cx="480" cy="412" r="102" fill="url(#cone)" stroke="rgba(255,255,255,0.18)" stroke-width="2"/>
-  <circle cx="480" cy="412" r="34" fill="#0d0f13" stroke="rgba(224,109,66,0.55)" stroke-width="2"/>
-  <circle cx="628" cy="148" r="5" fill="#e06d42"/>
-  <text x="312" y="152" fill="rgba(255,255,255,0.55)" font-family="ui-monospace,monospace" font-size="13" letter-spacing="3">MONOLITH 01 · STUDIO SHELL</text>
-</svg>
-`);
+function getStudioFixtures(): StudioPreviewFixtures {
+  if (cachedFixtures) return cachedFixtures;
+  const dir = resolvePreviewAssetsDir();
+  const studioMac = readPhotoDataUri(dir, "dp-studio-macbook.jpg");
+  const archPrism = readPhotoDataUri(dir, "dp-arch-prism.jpg");
+  const sculpturalWave = readPhotoDataUri(dir, "dp-sculptural-wave.jpg");
+  const lavenderSlope = readPhotoDataUri(dir, "dp-lavender-slope.jpg");
+  const koboOuter = readPhotoDataUri(dir, "dp-kobo-outer.jpg");
+  const koboXray = readPhotoDataUri(dir, "dp-kobo-xray.jpg");
 
-const STUDIO_XRAY_PLATE = svgDataUri(`
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640">
-  <defs>
-    <linearGradient id="xbg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0b131d"/>
-      <stop offset="100%" stop-color="#06090e"/>
-    </linearGradient>
-    <radialGradient id="coil" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#ff8a5b" stop-opacity="0.72"/>
-      <stop offset="60%" stop-color="#e06d42" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#e06d42" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect width="960" height="640" fill="url(#xbg)"/>
-  <g opacity="0.2" stroke="#7dd3fc" stroke-width="0.7" stroke-dasharray="4 6">
-    <line x1="0" y1="120" x2="960" y2="120"/>
-    <line x1="0" y1="320" x2="960" y2="320"/>
-    <line x1="0" y1="520" x2="960" y2="520"/>
-    <line x1="240" y1="0" x2="240" y2="640"/>
-    <line x1="480" y1="0" x2="480" y2="640"/>
-    <line x1="720" y1="0" x2="720" y2="640"/>
-  </g>
-  <rect x="270" y="96" width="420" height="448" rx="44" fill="rgba(125,211,252,0.04)" stroke="#7dd3fc" stroke-width="1.8" stroke-dasharray="10 6"/>
-  <path d="M320 510 L320 350 Q320 295 385 295 L575 295 Q640 295 640 230 L640 135" fill="none" stroke="#e06d42" stroke-width="3" opacity="0.85"/>
-  <circle cx="480" cy="242" r="76" fill="url(#coil)" stroke="#7dd3fc" stroke-width="1.8"/>
-  <circle cx="480" cy="242" r="52" fill="none" stroke="#7dd3fc" stroke-width="1" stroke-dasharray="3 4"/>
-  <circle cx="480" cy="242" r="24" fill="none" stroke="#ff8a5b" stroke-width="2.2"/>
-  <circle cx="480" cy="412" r="102" fill="url(#coil)" stroke="#7dd3fc" stroke-width="1.8"/>
-  <circle cx="480" cy="412" r="68" fill="none" stroke="#ff8a5b" stroke-width="1.4" stroke-dasharray="6 4"/>
-  <circle cx="480" cy="412" r="34" fill="none" stroke="#ff8a5b" stroke-width="2.5"/>
-  <text x="312" y="152" fill="#7dd3fc" font-family="ui-monospace,monospace" font-size="13" letter-spacing="3">INTERNAL WAVEGUIDE · X-RAY</text>
-  <text x="708" y="246" fill="#ff8a5b" font-family="ui-monospace,monospace" font-size="12">28MM BERYLLIUM</text>
-  <text x="708" y="416" fill="#7dd3fc" font-family="ui-monospace,monospace" font-size="12">NEODYMIUM COIL</text>
-</svg>
-`);
-
-const STUDIO_GALLERY_PLATES = [
-  svgDataUri(`
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" width="800" height="520">
-  <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2b2622"/><stop offset="100%" stop-color="#121110"/></linearGradient></defs>
-  <rect width="800" height="520" fill="url(#g1)"/>
-  <circle cx="560" cy="180" r="160" fill="#d97745" opacity="0.24"/>
-  <rect x="76" y="76" width="290" height="368" rx="18" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.18)"/>
-  <text x="104" y="132" fill="rgba(255,255,255,0.6)" font-family="ui-monospace,monospace" font-size="14" letter-spacing="3">ACT 01 · ARCHITECTURE</text>
-  <text x="104" y="392" fill="#f5f3ee" font-family="system-ui,sans-serif" font-size="38" font-weight="600">Monolith Light</text>
-</svg>
-  `),
-  svgDataUri(`
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" width="800" height="520">
-  <defs><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#19232c"/><stop offset="100%" stop-color="#0b1015"/></linearGradient></defs>
-  <rect width="800" height="520" fill="url(#g2)"/>
-  <polygon points="480,70 720,440 280,440" fill="rgba(96,165,250,0.18)" stroke="rgba(147,197,253,0.4)" stroke-width="1.5"/>
-  <text x="72" y="120" fill="rgba(191,219,254,0.75)" font-family="ui-monospace,monospace" font-size="14" letter-spacing="3">ACT 02 · OPTICS</text>
-  <text x="72" y="420" fill="#f3f5f8" font-family="system-ui,sans-serif" font-size="38" font-weight="600">Refraction Study</text>
-</svg>
-  `),
-  svgDataUri(`
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" width="800" height="520">
-  <defs><linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2c241d"/><stop offset="100%" stop-color="#15120f"/></linearGradient></defs>
-  <rect width="800" height="520" fill="url(#g3)"/>
-  <circle cx="400" cy="260" r="150" fill="none" stroke="rgba(251,191,36,0.4)" stroke-width="2"/>
-  <circle cx="400" cy="260" r="95" fill="rgba(251,191,36,0.12)" stroke="rgba(255,255,255,0.22)"/>
-  <text x="72" y="120" fill="rgba(253,230,138,0.75)" font-family="ui-monospace,monospace" font-size="14" letter-spacing="3">ACT 03 · ACOUSTICS</text>
-  <text x="72" y="420" fill="#f8f5ef" font-family="system-ui,sans-serif" font-size="38" font-weight="600">Brass Chamber</text>
-</svg>
-  `),
-  svgDataUri(`
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" width="800" height="520">
-  <defs><linearGradient id="g4" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1f2723"/><stop offset="100%" stop-color="#0d1210"/></linearGradient></defs>
-  <rect width="800" height="520" fill="url(#g4)"/>
-  <rect x="380" y="96" width="320" height="320" rx="160" fill="rgba(52,211,153,0.16)" stroke="rgba(110,231,183,0.38)" stroke-width="1.5"/>
-  <text x="72" y="120" fill="rgba(167,243,208,0.75)" font-family="ui-monospace,monospace" font-size="14" letter-spacing="3">ACT 04 · SURFACE</text>
-  <text x="72" y="420" fill="#f3f7f5" font-family="system-ui,sans-serif" font-size="38" font-weight="600">Anodized Grain</text>
-</svg>
-  `),
-];
+  cachedFixtures = {
+    hero: studioMac || koboOuter,
+    outer: koboOuter || studioMac,
+    xray: koboXray || archPrism || studioMac,
+    gallery: [studioMac, archPrism, sculpturalWave, lavenderSlope].filter(Boolean),
+  };
+  return cachedFixtures;
+}
 
 function escapeJsonForScript(value: unknown): string {
   return JSON.stringify(value).replace(/</g, "\\u003c");
@@ -193,6 +142,7 @@ export function buildMotionPreviewHtml(input: {
   const speed = typeof input.options?.speed === "number" ? input.options.speed : 1;
   const supportsProgress = Boolean(input.meta?.runtime?.supports_progress_t);
   const drivers = input.meta?.drivers ?? [];
+  const fixtures = getStudioFixtures();
 
   const configJson = escapeJsonForScript({
     id: input.id,
@@ -203,11 +153,7 @@ export function buildMotionPreviewHtml(input: {
     supportsProgress,
     drivers,
     themes: THEME_TOKENS,
-    fixtures: {
-      outer: STUDIO_OUTER_PLATE,
-      xray: STUDIO_XRAY_PLATE,
-      gallery: STUDIO_GALLERY_PLATES,
-    },
+    fixtures,
   });
 
   return `<!doctype html>
@@ -268,20 +214,6 @@ export function buildMotionPreviewHtml(input: {
     html[data-preview-mode="card"] .mb-kinetic-line {
       font-size: clamp(22px, 5.2vw, 34px) !important;
     }
-    html[data-preview-mode="card"] .mb-flash-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-      gap: 8px !important;
-    }
-    html[data-preview-mode="card"] .mb-flash-card__inner {
-      padding: 12px 10px !important;
-      gap: 6px !important;
-    }
-    html[data-preview-mode="card"] .mb-flash-card__inner strong {
-      font-size: 18px !important;
-    }
-    html[data-preview-mode="card"] .mb-flash-card__inner span {
-      font-size: 10.5px !important;
-    }
     html[data-preview-mode="card"] .mb-reel__slide {
       flex: 0 0 210px !important;
     }
@@ -313,35 +245,42 @@ export function buildMotionPreviewHtml(input: {
       function hydratePreviewFixtures(el) {
         if (!el) return;
         const imgs = el.querySelectorAll("img");
+        const gallery = cfg.fixtures.gallery || [];
         imgs.forEach((img, idx) => {
           if (img.getAttribute("src")) return;
           const slot = (img.getAttribute("data-slot") || "").toLowerCase();
-          if (slot.includes("inner") || slot.includes("xray") || slot.includes("after")) {
+          const indexed = /^(?:image|photo)[_-]?(d+)$/.exec(slot);
+          if (indexed && gallery.length > 0) {
+            const n = Math.max(0, Number.parseInt(indexed[1], 10) - 1);
+            img.src = gallery[n % gallery.length];
+          } else if (slot.includes("inner") || slot.includes("xray") || slot.includes("after")) {
             img.src = cfg.fixtures.xray;
-          } else if (/image_d+/.test(slot)) {
-            img.src = cfg.fixtures.gallery[idx % cfg.fixtures.gallery.length];
-          } else if (slot.includes("outer") || slot.includes("before") || slot.includes("hero") || slot.includes("image")) {
-            img.src = idx % 2 === 1 && imgs.length === 2 ? cfg.fixtures.xray : cfg.fixtures.outer;
+          } else if (slot.includes("outer") || slot.includes("before")) {
+            img.src = cfg.fixtures.outer;
+          } else if (slot === "hero" || slot === "image") {
+            img.src = cfg.fixtures.hero || cfg.fixtures.outer;
+          } else if (gallery.length > 0) {
+            img.src = gallery[idx % gallery.length];
           } else {
-            img.src = cfg.fixtures.gallery[idx % cfg.fixtures.gallery.length];
+            img.src = cfg.fixtures.hero || cfg.fixtures.outer;
           }
         });
 
         const slidesSlot = el.querySelector('[data-slot="slides"]');
-        if (slidesSlot && slidesSlot.children.length === 0) {
+        if (slidesSlot && slidesSlot.children.length === 0 && gallery.length > 0) {
           const labels = [
-            ["01 · MONOLITH", "全铝声学腔体"],
-            ["02 · OPTICS", "多层光场折射"],
-            ["03 · ACOUSTICS", "折叠低音迷宫"],
-            ["04 · SURFACE", "微砂阳极氧化"],
+            ["01 · STUDIO", "极简工作台"],
+            ["02 · OPTICS", "建筑光棱镜"],
+            ["03 · FORM", "参数曲面场"],
+            ["04 · MIST", "雾紫雪坡"],
           ];
-          slidesSlot.innerHTML = cfg.fixtures.gallery
+          slidesSlot.innerHTML = gallery
             .map((src, i) =>
               '<article class="mb-reel__slide">' +
                 '<img src="' + src + '" alt="Slide ' + (i + 1) + '" style="display:block;width:100%;aspect-ratio:16/10;object-fit:cover;" />' +
-                '<div style="padding:12px 14px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;">' +
+                '<div style="padding:12px 14px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;white-space:nowrap;">' +
                   '<strong style="font-size:13px;color:var(--ink);">' + labels[i][1] + '</strong>' +
-                  '<span style="font-size:10px;letter-spacing:0.1em;color:var(--muted);font-family:ui-monospace,monospace;">' + labels[i][0] + '</span>' +
+                  '<span style="font-size:10px;letter-spacing:0.08em;color:var(--muted);font-family:ui-monospace,monospace;">' + labels[i][0] + '</span>' +
                 '</div>' +
               '</article>'
             )
@@ -378,7 +317,6 @@ export function buildMotionPreviewHtml(input: {
       }
 
       function computeCycleProgress(p) {
-        // 0..0.42 forward, 0.42..0.62 hold peak, 0.62..0.88 return, 0.88..1.0 rest
         const cyc = p % 1;
         if (cyc < 0.42) return cyc / 0.42;
         if (cyc < 0.62) return 1;

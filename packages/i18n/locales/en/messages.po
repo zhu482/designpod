@@ -1369,8 +1369,8 @@ msgid "12-column standard grid"
 msgstr "12-column standard grid"
 
 #: apps/web/src/components/settings/LoomMcpAccessCard.tsx
-msgid "15 DesignPod canvas & creation tools + 4 bot task tools + Resources + Prompts"
-msgstr "15 DesignPod canvas & creation tools + 4 bot task tools + Resources + Prompts"
+msgid "12 tools · 10 resource families · 5 prompts"
+msgstr "12 tools · 10 resource families · 5 prompts"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
 msgid "15s"
@@ -6090,16 +6090,12 @@ msgid "Copied full DESIGN.md"
 msgstr "Copied full DESIGN.md"
 
 #: apps/web/src/components/settings/LoomMcpAccessCard.tsx
-msgid "Copied HTTP config"
-msgstr "Copied HTTP config"
+msgid "Copied config"
+msgstr "Copied config"
 
 #: apps/web/src/pages/Shell.tsx
 msgid "Copied screenshot to clipboard"
 msgstr "Copied screenshot to clipboard"
-
-#: apps/web/src/components/settings/LoomMcpAccessCard.tsx
-msgid "Copied stdio config"
-msgstr "Copied stdio config"
 
 #: apps/web/src/components/settings/LoomMcpAccessCard.tsx
 msgid "Copied URL"
@@ -6171,8 +6167,8 @@ msgid "Copy full DESIGN.md"
 msgstr "Copy full DESIGN.md"
 
 #: apps/web/src/components/settings/LoomMcpAccessCard.tsx
-msgid "Copy HTTP config"
-msgstr "Copy HTTP config"
+msgid "Copy config"
+msgstr "Copy config"
 
 #: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
@@ -6222,10 +6218,6 @@ msgstr "Copy rows"
 #: apps/web/src/pages/shell/loom/LoomSkillPreviewModal.tsx
 msgid "Copy sample prompt"
 msgstr "Copy sample prompt"
-
-#: apps/web/src/components/settings/LoomMcpAccessCard.tsx
-msgid "Copy stdio config"
-msgstr "Copy stdio config"
 
 #: apps/web/src/components/settings/LoomMcpAccessCard.tsx
 #: apps/web/src/pages/shell/loom/LoomWebDetailModal.tsx
@@ -11482,8 +11474,8 @@ msgid "hr"
 msgstr "hr"
 
 #: apps/web/src/components/settings/LoomMcpAccessCard.tsx
-msgid "HTTP MCP Client Config (Claude Code / Cursor / Codex)"
-msgstr "HTTP MCP Client Config (Claude Code / Cursor / Codex)"
+msgid "Universal MCP Client Config"
+msgstr "Universal MCP Client Config"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "HTTPS URL"
@@ -12922,10 +12914,6 @@ msgstr "Local program installed, updating status…"
 #: apps/web/src/pages/model-settings/AddProviderModal.tsx
 msgid "Local Servers"
 msgstr "Local Servers"
-
-#: apps/web/src/components/settings/LoomMcpAccessCard.tsx
-msgid "Local stdio MCP Config (offline direct)"
-msgstr "Local stdio MCP Config (offline direct)"
 
 #: apps/web/src/components/messages/ask-multimodal.ts
 #: apps/web/src/components/messages/AskAssetPicker.tsx
@@ -17343,8 +17331,8 @@ msgid "Remote Host Connection"
 msgstr "Remote Host Connection"
 
 #: apps/web/src/components/settings/LoomMcpAccessCard.tsx
-msgid "Remote Streamable HTTP MCP Endpoint"
-msgstr "Remote Streamable HTTP MCP Endpoint"
+msgid "MCP Endpoint"
+msgstr "MCP Endpoint"
 
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx

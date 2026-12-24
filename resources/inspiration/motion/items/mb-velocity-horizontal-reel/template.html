@@ -1,71 +1,219 @@
-<!-- MOTION BLOCK: mb-velocity-horizontal-reel | 100% DESIGN.md tokens | supports scroll & setProgress(t ∈ [0,1]) -->
+<!-- MOTION BLOCK: mb-velocity-horizontal-reel | DesignPod Ethereal Mist & Obsidian · verbatim scroll-to-translateX + spring-smoothed velocity skewX/rotateY physics | setProgress(t, vel) -->
 <section class="mb-reel" data-motion-id="mb-velocity-horizontal-reel">
   <div class="mb-reel__sticky">
     <div class="mb-reel__head">
-      <h2 data-slot="heading">横向推轨画卷</h2>
-      <span class="mb-reel__meter" data-reel-meter>00%</span>
+      <div class="mb-reel__title-group">
+        <span class="mb-reel__kicker">GALLERY REEL · 01–04</span>
+        <h2 data-slot="heading">横向推轨画卷</h2>
+      </div>
+      <div class="mb-reel__hud" aria-hidden="true">
+        <span class="mb-reel__pill" data-reel-index>01 / 04</span>
+        <span class="mb-reel__pill mb-reel__pill--ink">
+          <span class="mb-reel__dot" data-reel-dot></span>
+          <span class="mb-reel__meter" data-reel-meter>00%</span>
+        </span>
+      </div>
     </div>
     <div class="mb-reel__viewport">
       <div class="mb-reel__track" data-slot="slides"></div>
     </div>
+    <div class="mb-reel__footer" aria-hidden="true">
+      <div class="mb-reel__rail">
+        <span class="mb-reel__bar" data-reel-bar></span>
+      </div>
+      <span class="mb-reel__tilt" data-reel-tilt>0.0°</span>
+    </div>
   </div>
 </section>
 <style data-motion-block="mb-velocity-horizontal-reel">
-  .mb-reel { position: relative; height: 260vh; background: var(--bg); }
+  .mb-reel {
+    position: relative; height: 260vh; background: var(--bg); color: var(--ink);
+  }
   .mb-reel__sticky {
     position: sticky; top: 0; height: 100svh; overflow: hidden;
     display: flex; flex-direction: column; justify-content: center;
+    gap: clamp(16px, 2.8vh, 26px);
   }
   .mb-reel__head {
-    max-width: 1120px; width: 100%; margin: 0 auto 24px; padding: 0 28px;
-    display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+    max-width: 1120px; width: 100%; margin: 0 auto; padding: 0 clamp(18px, 3vw, 28px);
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 16px;
   }
-  .mb-reel__head h2 { margin: 0; font-size: clamp(24px, 3vw, 38px); letter-spacing: -0.03em; color: var(--ink); }
-  .mb-reel__meter { font-family: ui-monospace, monospace; font-size: 12px; color: var(--accent); letter-spacing: 0.1em; }
-  .mb-reel__viewport { width: 100%; perspective: 1200px; }
+  .mb-reel__title-group { display: flex; flex-direction: column; gap: 6px; }
+  .mb-reel__kicker {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px; font-weight: 600; letter-spacing: 0.14em; color: var(--muted);
+  }
+  .mb-reel__head h2 {
+    margin: 0; font-size: clamp(22px, 3vw, 38px); font-weight: 740;
+    letter-spacing: -0.035em; line-height: 1.08; color: var(--ink);
+  }
+  .mb-reel__hud { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .mb-reel__pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 11px; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--line);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px; font-weight: 600; letter-spacing: 0.1em;
+    font-variant-numeric: tabular-nums; color: var(--muted);
+    box-shadow: var(--shadow-card, 0 8px 24px color-mix(in srgb, var(--ink) 6%, transparent));
+  }
+  .mb-reel__pill--ink { color: var(--ink); }
+  .mb-reel__dot {
+    width: 6px; height: 6px; border-radius: 999px;
+    background: var(--ink); opacity: 0.35;
+    transition: opacity 180ms ease, transform 180ms ease;
+  }
+  .mb-reel__meter { letter-spacing: 0.08em; }
+  .mb-reel__viewport {
+    width: 100%; perspective: 1200px; padding: 6px 0 12px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--ink) 2.5%, var(--ink) 97.5%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, var(--ink) 2.5%, var(--ink) 97.5%, transparent 100%);
+  }
   .mb-reel__track {
     display: flex; gap: 24px;
     padding-left: max(28px, calc((100vw - 1120px) / 2));
+    padding-right: 40px;
     will-change: transform;
   }
   .mb-reel__slide {
-    flex: 0 0 min(70vw, 480px); border-radius: 20px; border: 1px solid var(--line);
-    background: var(--surface); overflow: hidden; will-change: transform; transform-style: preserve-3d;
+    position: relative;
+    flex: 0 0 min(70vw, 480px);
+    border-radius: 20px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    overflow: hidden;
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    will-change: transform; transform-style: preserve-3d; transform-origin: center center;
+    transition: border-color 220ms ease, box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .mb-reel__slide::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--surface) 55%, transparent);
+  }
+  .mb-reel__slide:hover {
+    border-color: color-mix(in srgb, var(--ink) 20%, transparent);
+    box-shadow: var(--shadow-elevated, 0 28px 64px color-mix(in srgb, var(--ink) 14%, transparent));
+  }
+  .mb-reel__slide img {
+    display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface-subtle, var(--bg));
+  }
+  .mb-reel__footer {
+    max-width: 1120px; width: 100%; margin: 0 auto; padding: 0 clamp(18px, 3vw, 28px);
+    display: flex; align-items: center; gap: 14px;
+  }
+  .mb-reel__rail {
+    position: relative; flex: 1; height: 2px; border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden;
+  }
+  .mb-reel__bar {
+    position: absolute; inset: 0; border-radius: inherit;
+    background: var(--ink); transform-origin: left center;
+    transform: scaleX(0); will-change: transform;
+  }
+  .mb-reel__tilt {
+    min-width: 44px; text-align: right;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em;
+    font-variant-numeric: tabular-nums; color: var(--muted);
   }
   @media (max-width: 780px), (prefers-reduced-motion: reduce) {
-    .mb-reel { height: auto; padding: 56px 0; }
+    .mb-reel { height: auto; padding: 48px 0; }
     .mb-reel__sticky { position: relative; height: auto; overflow: visible; }
+    .mb-reel__viewport { -webkit-mask-image: none; mask-image: none; }
     .mb-reel__track {
       overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 20px 14px !important;
       transform: none !important; -webkit-overflow-scrolling: touch;
     }
     .mb-reel__slide { flex: 0 0 84vw; scroll-snap-align: center; transform: none !important; }
+    .mb-reel__bar { transform: scaleX(1) !important; }
   }
 </style>
 <script data-motion-block="mb-velocity-horizontal-reel">
   window.DesignPodMotion = window.DesignPodMotion || {};
   window.DesignPodMotion["mb-velocity-horizontal-reel"] = function mountVelocityHorizontalReel(root, opts = {}) {
     if (!root) return { setProgress() {}, destroy() {} };
+    const viewport = root.querySelector(".mb-reel__viewport");
     const track = root.querySelector(".mb-reel__track");
-    const slides = Array.from(root.querySelectorAll(".mb-reel__slide"));
     const meter = root.querySelector("[data-reel-meter]");
+    const indexEl = root.querySelector("[data-reel-index]");
+    const bar = root.querySelector("[data-reel-bar]");
+    const tiltEl = root.querySelector("[data-reel-tilt]");
+    const dotEl = root.querySelector("[data-reel-dot]");
     const maxTilt = typeof opts.max_tilt_deg === "number" ? opts.max_tilt_deg : 9;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-    function setProgress(t, skewDeg = 0) {
-      if (!track || reduced) return;
-      const p = clamp(t, 0, 1);
-      const maxShift = Math.max(0, track.scrollWidth - window.innerWidth + 80);
-      track.style.transform = `translate3d(${(-p * maxShift).toFixed(1)}px, 0, 0)`;
-      const sk = clamp(skewDeg, -maxTilt, maxTilt);
-      slides.forEach((s) => {
-        s.style.transform = `skewX(${(-sk * 0.58).toFixed(2)}deg) rotateY(${(-sk * 1.05).toFixed(2)}deg)`;
-      });
-      if (meter) meter.textContent = `${String(Math.round(p * 100)).padStart(2, "0")}%`;
+    // Verbatim spring constants from velocity horizontal reel physics
+    const SPRING_STIFFNESS = 190;
+    const SPRING_DAMPING = 22;
+    const VEL_TO_SKEW = 0.0052;
+    const SKEW_X_FACTOR = 0.58;
+    const ROTATE_Y_FACTOR = 1.05;
+
+    let skew = 0;
+    let sVel = 0;
+    let lastCallTs = performance.now();
+
+    function getSlides() {
+      return track ? Array.from(track.querySelectorAll(".mb-reel__slide")) : [];
     }
 
-    let rafId = 0, active = true, smoothY = window.scrollY, lastY = window.scrollY, skew = 0, sVel = 0, last = performance.now();
+    function applyPaint(p, curSkew) {
+      if (!track || reduced) return;
+      const slides = getSlides();
+      const viewW = (viewport && viewport.clientWidth) || window.innerWidth;
+      const rightPad = Math.min(48, Math.max(16, viewW * 0.04));
+      const maxShift = Math.max(0, track.scrollWidth - viewW + rightPad);
+      track.style.transform = `translate3d(${(-p * maxShift).toFixed(2)}px, 0, 0)`;
+
+      const sk = clamp(curSkew, -maxTilt, maxTilt);
+      slides.forEach((s) => {
+        s.style.transform = `skewX(${(-sk * SKEW_X_FACTOR).toFixed(2)}deg) rotateY(${(-sk * ROTATE_Y_FACTOR).toFixed(2)}deg)`;
+      });
+
+      if (meter) meter.textContent = `${String(Math.round(p * 100)).padStart(2, "0")}%`;
+      if (bar) bar.style.transform = `scaleX(${p.toFixed(4)})`;
+      if (indexEl && slides.length > 0) {
+        const idx = clamp(Math.round(p * (slides.length - 1)) + 1, 1, slides.length);
+        indexEl.textContent = `${String(idx).padStart(2, "0")} / ${String(slides.length).padStart(2, "0")}`;
+      }
+      if (tiltEl) {
+        const deg = -sk * SKEW_X_FACTOR;
+        tiltEl.textContent = `${deg >= 0 && Math.abs(deg) >= 0.05 ? "+" : ""}${deg.toFixed(1)}°`;
+      }
+      if (dotEl) {
+        const energy = clamp(Math.abs(sk) / Math.max(1, maxTilt), 0, 1);
+        dotEl.style.opacity = (0.35 + energy * 0.65).toFixed(2);
+        dotEl.style.transform = `scale(${(1 + energy * 0.35).toFixed(2)})`;
+      }
+    }
+
+    function setProgress(t, skewDeg = 0) {
+      if (!track || reduced) return;
+      const p = clamp(Number.isFinite(t) ? t : 0, 0, 1);
+      const rawTarget = clamp(Number.isFinite(skewDeg) ? skewDeg : 0, -maxTilt, maxTilt);
+      if (opts.autoDemo) {
+        const now = performance.now();
+        const dt = clamp((now - lastCallTs) / 1000, 0.001, 1 / 30);
+        lastCallTs = now;
+        const target = p > 0.002 && p < 0.998 ? rawTarget : 0;
+        sVel += ((target - skew) * SPRING_STIFFNESS - sVel * SPRING_DAMPING) * dt;
+        skew += sVel * dt;
+        applyPaint(p, skew);
+      } else {
+        skew = rawTarget;
+        sVel = 0;
+        applyPaint(p, skew);
+      }
+    }
+
+    let rafId = 0;
+    let active = true;
+    let smoothY = window.scrollY;
+    let lastY = window.scrollY;
+    let last = performance.now();
     const io = new IntersectionObserver((e) => { active = e[0].isIntersecting; }, { rootMargin: "120px" });
     io.observe(root);
 
@@ -80,14 +228,16 @@
           smoothY += (rawY - smoothY) * (1 - Math.exp(-12 * dt));
           const span = Math.max(1, root.offsetHeight - window.innerHeight);
           const p = clamp((smoothY - root.offsetTop) / span, 0, 1);
-          const targetSkew = p > 0.002 && p < 0.998 ? clamp(rawVel * 0.0052, -maxTilt, maxTilt) : 0;
-          sVel += ((targetSkew - skew) * 190 - sVel * 22) * dt;
+          const targetSkew = p > 0.002 && p < 0.998 ? clamp(rawVel * VEL_TO_SKEW, -maxTilt, maxTilt) : 0;
+          sVel += ((targetSkew - skew) * SPRING_STIFFNESS - sVel * SPRING_DAMPING) * dt;
           skew += sVel * dt;
-          setProgress(p, skew);
+          applyPaint(p, skew);
         }
         rafId = requestAnimationFrame(frame);
       };
       rafId = requestAnimationFrame(frame);
+    } else {
+      applyPaint(0, 0);
     }
 
     return { setProgress, destroy() { cancelAnimationFrame(rafId); io.disconnect(); } };

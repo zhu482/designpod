@@ -1369,8 +1369,8 @@ msgid "12-column standard grid"
 msgstr "12 栏标准网格"
 
 #: apps/web/src/components/settings/LoomMcpAccessCard.tsx
-msgid "15 DesignPod canvas & creation tools + 4 bot task tools + Resources + Prompts"
-msgstr "15 个 DesignPod 画布与创作工具 + 4 个助手任务工具 + Resources + Prompts"
+msgid "12 tools · 10 resource families · 5 prompts"
+msgstr "12 个工具 · 10 类资料 · 5 个快捷模板"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
 msgid "15s"
@@ -6090,16 +6090,12 @@ msgid "Copied full DESIGN.md"
 msgstr "已复制完整 DESIGN.md"
 
 #: apps/web/src/components/settings/LoomMcpAccessCard.tsx
-msgid "Copied HTTP config"
-msgstr "已复制 HTTP 配置"
+msgid "Copied config"
+msgstr "已复制配置"
 
 #: apps/web/src/pages/Shell.tsx
 msgid "Copied screenshot to clipboard"
 msgstr "已复制截图到剪贴板"
-
-#: apps/web/src/components/settings/LoomMcpAccessCard.tsx
-msgid "Copied stdio config"
-msgstr "已复制 stdio 配置"
 
 #: apps/web/src/components/settings/LoomMcpAccessCard.tsx
 msgid "Copied URL"
@@ -6171,8 +6167,8 @@ msgid "Copy full DESIGN.md"
 msgstr "复制完整 DESIGN.md"
 
 #: apps/web/src/components/settings/LoomMcpAccessCard.tsx
-msgid "Copy HTTP config"
-msgstr "复制 HTTP 配置"
+msgid "Copy config"
+msgstr "复制配置"
 
 #: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
@@ -6222,10 +6218,6 @@ msgstr "复制行"
 #: apps/web/src/pages/shell/loom/LoomSkillPreviewModal.tsx
 msgid "Copy sample prompt"
 msgstr "复制示例提示词"
-
-#: apps/web/src/components/settings/LoomMcpAccessCard.tsx
-msgid "Copy stdio config"
-msgstr "复制 stdio 配置"
 
 #: apps/web/src/components/settings/LoomMcpAccessCard.tsx
 #: apps/web/src/pages/shell/loom/LoomWebDetailModal.tsx
@@ -11482,8 +11474,8 @@ msgid "hr"
 msgstr "小时"
 
 #: apps/web/src/components/settings/LoomMcpAccessCard.tsx
-msgid "HTTP MCP Client Config (Claude Code / Cursor / Codex)"
-msgstr "HTTP MCP 客户端配置（Claude Code / Cursor / Codex）"
+msgid "Universal MCP Client Config"
+msgstr "通用客户端配置"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "HTTPS URL"
@@ -12922,10 +12914,6 @@ msgstr "本地程序已安装，正在更新状态…"
 #: apps/web/src/pages/model-settings/AddProviderModal.tsx
 msgid "Local Servers"
 msgstr "本地服务"
-
-#: apps/web/src/components/settings/LoomMcpAccessCard.tsx
-msgid "Local stdio MCP Config (offline direct)"
-msgstr "本地 stdio MCP 配置（离线直连）"
 
 #: apps/web/src/components/messages/ask-multimodal.ts
 #: apps/web/src/components/messages/AskAssetPicker.tsx
@@ -17343,8 +17331,8 @@ msgid "Remote Host Connection"
 msgstr "远程主机连接"
 
 #: apps/web/src/components/settings/LoomMcpAccessCard.tsx
-msgid "Remote Streamable HTTP MCP Endpoint"
-msgstr "远程 Streamable HTTP MCP 接入点"
+msgid "MCP Endpoint"
+msgstr "MCP 接入地址"
 
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx

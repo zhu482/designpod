@@ -94,5 +94,12 @@
   "intents": [
     "showcase",
     "scroll-story"
-  ]
+  ],
+  "content_shape": "logo-or-gallery-strip",
+  "narrative_jobs": [
+    "unpack-steps",
+    "establish-atmosphere"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "full-viewport"
 }

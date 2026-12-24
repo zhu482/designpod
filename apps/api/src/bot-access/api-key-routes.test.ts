@@ -1,7 +1,6 @@
-import { createRouterClient } from "@orpc/server";
 import type { Actor } from "@designpod/contracts";
-import { IDENTITY_CONFIRMATION_REQUIRED } from "@designpod/contracts";
 import type { PrismaClient } from "@designpod/db";
+import { createRouterClient } from "@orpc/server";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router-test-support.js";
@@ -58,12 +57,14 @@ describe("API key procedures", () => {
     expect(createApiKey).toHaveBeenCalledWith(actor.userId, "laptop");
   });
 
-  it("asks the person to confirm it's them before making a key", async () => {
+  it("creates a key directly for a signed-in session without password re-confirmation", async () => {
     const { client, createApiKey } = setup({ confirmed: false });
-    await expect(client.apiKeys.create({ name: "laptop" })).rejects.toMatchObject({
-      code: IDENTITY_CONFIRMATION_REQUIRED,
+    await expect(client.apiKeys.create({ name: "laptop" })).resolves.toMatchObject({
+      id: "key-2",
+      name: "laptop",
+      key: "rkz_secret",
     });
-    expect(createApiKey).not.toHaveBeenCalled();
+    expect(createApiKey).toHaveBeenCalledWith(actor.userId, "laptop");
   });
 
   it("stops at the per-account limit", async () => {

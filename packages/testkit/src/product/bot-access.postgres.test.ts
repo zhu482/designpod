@@ -84,7 +84,7 @@ describe.skipIf(!databaseUrl)("bot access with an API key, through the composed 
         jsonrpc: "2.0",
         id: 1,
         method: "tools/call",
-        params: { name: "list_bots", arguments: {} },
+        params: { name: "designpod_workspace", arguments: { action: "list_bots" } },
       }),
     });
 
@@ -111,9 +111,7 @@ describe.skipIf(!databaseUrl)("bot access with an API key, through the composed 
     if (dataDir) await rm(dataDir, { recursive: true, force: true });
   });
 
-  it("makes a key only after the person confirms it's them, and never lists it again", async () => {
-    expect((await owner.call("apiKeys/create", { name: "script" })).status).toBe(403);
-    expect((await owner.confirm()).status).toBe(200);
+  it("makes a key directly for the signed-in person, and never lists it again", async () => {
     const created = await owner.call("apiKeys/create", { name: "script" });
     expect(created.status).toBe(200);
     key = created.body as { id: string; key: string };

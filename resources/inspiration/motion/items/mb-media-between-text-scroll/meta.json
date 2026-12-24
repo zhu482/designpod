@@ -15,13 +15,29 @@
     "杂志排版",
     "滚轮展开"
   ],
-  "mediums": ["web", "slides", "video"],
-  "drivers": ["scroll", "timeline"],
-  "placements": ["hero", "section"],
-  "intents": ["reveal", "scroll-story", "showcase"],
-  "requires_assets": ["single-image"],
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "scroll",
+    "timeline"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "reveal",
+    "scroll-story",
+    "showcase"
+  ],
+  "requires_assets": [
+    "single-image"
+  ],
   "feel": "smooth",
-  "quality_score": 9.0,
+  "quality_score": 9,
   "risk_tier": "safe",
   "summary": "左右两段巨型编辑部标题初始紧密贴合，随滚轮或时间轴推进向两侧自然退让，中央画框同步撑开并轻柔缩放揭示高清主图，极具时尚/建筑/工业设计网站的高级杂志开篇感。",
   "use_when": [
@@ -40,20 +56,60 @@
     "mobile_fallback": "窄屏转为纵向居中展开主图，文字保持清晰不截断",
     "reduced_motion": "直接以展开定格态呈现文字与主图"
   },
-  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
   "slots": [
-    { "key": "left-text", "type": "text", "required": true, "desc": "左侧大标题词（2~4字为佳）" },
-    { "key": "image", "type": "image", "required": true, "desc": "中间撑开的高清主视觉图" },
-    { "key": "right-text", "type": "text", "required": true, "desc": "右侧大标题词（2~4字为佳）" }
+    {
+      "key": "left-text",
+      "type": "text",
+      "required": true,
+      "desc": "左侧大标题词（2~4字为佳）"
+    },
+    {
+      "key": "image",
+      "type": "image",
+      "required": true,
+      "desc": "中间撑开的高清主视觉图"
+    },
+    {
+      "key": "right-text",
+      "type": "text",
+      "required": true,
+      "desc": "右侧大标题词（2~4字为佳）"
+    }
   ],
   "params": {
-    "max_width_px": { "default": 420, "range": [240, 680], "desc": "中央视觉图最大展开宽度（像素）" }
+    "max_width_px": {
+      "default": 420,
+      "range": [
+        240,
+        680
+      ],
+      "desc": "中央视觉图最大展开宽度（像素）"
+    }
   },
-  "media": { "aspect_ratio": "16:9" },
-  "files": { "template": "template.html" },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
   "source": {
     "origin": "mit-adapted",
     "reference": "danielpetho/fancy:media-between-text",
     "license": "MIT"
-  }
+  },
+  "content_shape": "single-hero-media",
+  "narrative_jobs": [
+    "establish-atmosphere",
+    "reveal-payoff"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block"
 }

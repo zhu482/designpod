@@ -267,7 +267,7 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 | 확장 인터페이스 | 세부 내용 |
 | :--- | :--- |
 | **BYOK (자체 API 키 연동)** | OpenAI, Anthropic, Google Gemini, OpenRouter 및 모든 OpenAI 호환 엔드포인트를 네이티브 지원하며 텍스트·이미지·영상 모델을 크레딧 제한 없이 자유롭게 선택할 수 있습니다. |
-| **양방향 MCP 서버 (`@designpod/mcp-server`)** | 내장 Stdio MCP 서버(`packages/loom-mcp-server`)와 HTTP `/api/mcp`를 통해 캔버스, 자산 라이브러리, 디자인 시스템, 미디어 진단, 인스피레이션 검색을 Claude Code·Cursor·Codex 등 외부 에이전트에 제공합니다. |
+| **Streamable HTTP MCP 서버 (`/api/mcp`)** | OAuth 2.1·API 키 인증(및 `?mode=readonly`)을 지원하는 내장 Streamable HTTP MCP 서버로 12개 `designpod_*` 도구(인스피레이션·모션 라이브러리, `DESIGN.md`, 자산 라이브러리, 라이브 캔버스, 이미지 생성, 워크플로우, 전문 봇 위임)를 Claude Code·Cursor·Codex 등 외부 에이전트에 제공합니다. |
 | **명령줄 인터페이스 (`designpod` CLI)** | 워크스페이스 CLI(`apps/cli`, `@designpod/cli`)를 통해 터미널이나 스크립트에서 DesignPod BOT에 작업을 지시하고 워크플로우 실행 및 결과 조회를 자동화할 수 있습니다. |
 | **스킬 및 플러그인 체계** | 웹, 16:9 슬라이드, 포스터, 실행 가능한 앱 UI 파이프라인을 포함한 `150+` 디자인 스킬과 `150+` 플러그인을 기본 제공하며, Markdown 규격으로 팀 전용 스킬을 손쉽게 확장할 수 있습니다. |
 

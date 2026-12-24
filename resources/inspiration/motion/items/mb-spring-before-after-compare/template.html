@@ -1,46 +1,121 @@
-<!-- MOTION BLOCK: mb-spring-before-after-compare | 1:1 spring-damped before/after compare | setProgress(t) -->
+<!-- MOTION BLOCK: mb-spring-before-after-compare | 1:1 upstream ibelick/motion-primitives image-comparison spring physics | setProgress(t ∈ [0,1]) -->
 <section class="mb-cmp" data-motion-id="mb-spring-before-after-compare">
-  <div class="mb-cmp__stage" role="slider" tabindex="0" aria-label="前后效果对比拉杆" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
-    <img class="mb-cmp__img" data-slot="before-image" alt="处理前画面" />
-    <div class="mb-cmp__after-wrap">
-      <img class="mb-cmp__img" data-slot="after-image" alt="处理后画面" />
-    </div>
-    <span class="mb-cmp__badge mb-cmp__badge--left" data-slot="before-label">处理前</span>
-    <span class="mb-cmp__badge mb-cmp__badge--right" data-slot="after-label">处理后</span>
-    <div class="mb-cmp__rail" aria-hidden="true">
-      <div class="mb-cmp__knob">‹ ›</div>
+  <div class="mb-cmp__frame">
+    <div class="mb-cmp__stage" role="slider" tabindex="0" aria-label="前后效果对比拉杆" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+      <div class="mb-cmp__layer mb-cmp__layer--before">
+        <img class="mb-cmp__img" data-slot="before-image" alt="处理前画面" />
+      </div>
+      <div class="mb-cmp__layer mb-cmp__layer--after">
+        <img class="mb-cmp__img" data-slot="after-image" alt="处理后画面" />
+      </div>
+
+      <span class="mb-cmp__badge mb-cmp__badge--left" data-slot="before-label">处理前</span>
+      <span class="mb-cmp__badge mb-cmp__badge--right" data-slot="after-label">处理后</span>
+      <span class="mb-cmp__ratio" data-cmp-ratio aria-hidden="true">50%</span>
+
+      <div class="mb-cmp__rail" aria-hidden="true">
+        <div class="mb-cmp__knob">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5.75 4.5 2.5 8l3.25 3.5" />
+            <path d="M10.25 4.5 13.5 8l-3.25 3.5" />
+          </svg>
+        </div>
+      </div>
     </div>
   </div>
 </section>
 <style data-motion-block="mb-spring-before-after-compare">
-  .mb-cmp { max-width: 920px; margin: 0 auto; padding: 24px 16px; color: var(--ink); }
-  .mb-cmp__stage {
-    position: relative; aspect-ratio: 16 / 10; border-radius: 20px; overflow: hidden;
-    border: 1px solid var(--line); background: var(--surface); cursor: ew-resize;
-    touch-action: none; user-select: none;
+  .mb-cmp {
+    max-width: 960px; margin: 0 auto; padding: 16px; color: var(--ink);
   }
-  .mb-cmp__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
-  .mb-cmp__after-wrap { position: absolute; inset: 0; clip-path: inset(0 0 0 50%); will-change: clip-path; }
+  .mb-cmp__frame {
+    padding: 10px; border-radius: 24px;
+    background: var(--surface); border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, 0 24px 60px color-mix(in srgb, var(--ink) 12%, transparent));
+  }
+  .mb-cmp__stage {
+    position: relative; aspect-ratio: 16 / 9; min-height: 280px; border-radius: 16px;
+    overflow: hidden; background: var(--surface-subtle, var(--bg));
+    border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+    cursor: ew-resize; touch-action: none; user-select: none;
+  }
+  .mb-cmp__stage:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .mb-cmp__layer {
+    position: absolute; inset: 0; will-change: clip-path;
+  }
+  .mb-cmp__layer--before { clip-path: inset(0 50% 0 0); }
+  .mb-cmp__layer--after { clip-path: inset(0 0 0 50%); }
+  .mb-cmp__img {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; display: block; pointer-events: none; user-select: none;
+  }
   .mb-cmp__badge {
-    position: absolute; top: 14px; padding: 5px 11px; border-radius: 999px; font-size: 11px;
-    font-weight: 650; letter-spacing: 0.06em; background: color-mix(in srgb, var(--surface) 84%, transparent);
-    color: var(--ink); border: 1px solid var(--line); backdrop-filter: blur(8px); pointer-events: none;
+    position: absolute; top: 14px; z-index: 4;
+    padding: 5px 12px; border-radius: 999px;
+    font-size: 10.5px; font-weight: 650; letter-spacing: 0.08em; line-height: 1;
+    background: color-mix(in srgb, var(--surface) 80%, transparent);
+    color: var(--ink);
+    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    pointer-events: none;
   }
   .mb-cmp__badge--left { left: 14px; }
   .mb-cmp__badge--right { right: 14px; }
+  .mb-cmp__ratio {
+    position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 4;
+    padding: 4px 10px; border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px; font-weight: 650; font-variant-numeric: tabular-nums;
+    letter-spacing: 0.06em; line-height: 1;
+    background: color-mix(in srgb, var(--surface) 78%, transparent);
+    color: var(--muted);
+    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    pointer-events: none;
+    transition: opacity 220ms ease, color 180ms ease;
+  }
+  .mb-cmp__stage.is-dragging .mb-cmp__ratio,
+  .mb-cmp__stage:hover .mb-cmp__ratio {
+    color: var(--ink);
+  }
   .mb-cmp__rail {
-    position: absolute; top: 0; bottom: 0; left: 50%; width: 2px;
-    background: var(--surface); transform: translateX(-50%); pointer-events: none; will-change: left;
-    box-shadow: 0 0 18px color-mix(in srgb, var(--ink) 45%, transparent);
+    position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; z-index: 5;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    transform: translateX(-50%); pointer-events: none; will-change: left;
+    box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--ink) 22%, transparent), 0 0 20px color-mix(in srgb, var(--ink) 26%, transparent);
   }
   .mb-cmp__knob {
-    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-    width: 38px; height: 38px; border-radius: 999px; background: var(--surface); color: var(--ink);
-    border: 1px solid var(--line); display: grid; place-items: center; font-size: 14px; font-weight: 700;
-    box-shadow: 0 6px 20px color-mix(in srgb, var(--ink) 28%, transparent);
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(1);
+    width: 36px; height: 48px; border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    color: var(--ink);
+    border: 1px solid color-mix(in srgb, var(--line) 92%, transparent);
+    display: grid; place-items: center;
+    box-shadow: var(--shadow-elevated, 0 10px 28px color-mix(in srgb, var(--ink) 24%, transparent));
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, color 180ms ease;
+  }
+  .mb-cmp__stage:hover .mb-cmp__knob {
+    transform: translate(-50%, -50%) scale(1.06);
+  }
+  .mb-cmp__stage.is-dragging .mb-cmp__knob {
+    transform: translate(-50%, -50%) scale(0.96);
+    background: var(--ink);
+    color: var(--bg);
+  }
+  @media (max-width: 600px) {
+    .mb-cmp { padding: 8px; }
+    .mb-cmp__frame { padding: 7px; border-radius: 20px; }
+    .mb-cmp__stage { border-radius: 14px; }
+    .mb-cmp__knob { width: 32px; height: 42px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .mb-cmp__after-wrap, .mb-cmp__rail { will-change: auto; }
+    .mb-cmp__layer, .mb-cmp__rail { will-change: auto; }
+    .mb-cmp__knob, .mb-cmp__ratio { transition: none !important; }
   }
 </style>
 <script data-motion-block="mb-spring-before-after-compare">
@@ -48,47 +123,87 @@
   window.DesignPodMotion["mb-spring-before-after-compare"] = function mountBeforeAfterCompare(root, opts = {}) {
     if (!root) return { setProgress() {}, destroy() {} };
     const stage = root.querySelector(".mb-cmp__stage");
-    const afterWrap = root.querySelector(".mb-cmp__after-wrap");
+    const beforeLayer = root.querySelector(".mb-cmp__layer--before");
+    const afterLayer = root.querySelector(".mb-cmp__layer--after");
     const rail = root.querySelector(".mb-cmp__rail");
-    if (!stage || !afterWrap || !rail) return { destroy() {}, setProgress() {} };
+    const ratioBadge = root.querySelector("[data-cmp-ratio]");
+    if (!stage || !beforeLayer || !afterLayer || !rail) return { destroy() {}, setProgress() {} };
 
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-    let target = typeof opts.initial_ratio === "number" ? clamp(opts.initial_ratio, 0.05, 0.95) : 0.5;
+
+    // Upstream motion-primitives ImageComparisonSpring physics:
+    // ImageComparison default = { bounce: 0, duration: 0 }; Spring demo = { bounce: 0.3 }
+    // Converted to continuous dt-independent harmonic oscillator: F = -k(x - target) - c*v
+    const enableHover = opts.enable_hover !== false;
+    const bounce = typeof opts.bounce === "number" ? clamp(opts.bounce, 0, 0.75) : 0.3;
+    const stiffness = typeof opts.stiffness === "number" ? opts.stiffness : 300;
+    const mass = typeof opts.mass === "number" ? Math.max(0.2, opts.mass) : 1;
+    const damping = typeof opts.damping === "number"
+      ? opts.damping
+      : 2 * (1 - bounce) * Math.sqrt(stiffness * mass);
+
+    let target = typeof opts.initial_ratio === "number" ? clamp(opts.initial_ratio, 0.04, 0.96) : 0.5;
     let current = target;
     let vel = 0;
     let dragging = false;
+    let hovering = false;
+    let manual = false;
     let rafId = 0;
+    let lastTs = 0;
 
     function paint(ratio) {
-      const pct = (ratio * 100).toFixed(2);
-      afterWrap.style.clipPath = `inset(0 0 0 ${pct}%)`;
-      rail.style.left = `${pct}%`;
-      stage.setAttribute("aria-valuenow", String(Math.round(ratio * 100)));
+      const pct = ratio * 100;
+      const rightPct = (100 - pct).toFixed(3);
+      const leftPct = pct.toFixed(3);
+      // Exact upstream dual clip-path geometry (zero seam overlap)
+      beforeLayer.style.clipPath = `inset(0 ${rightPct}% 0 0)`;
+      afterLayer.style.clipPath = `inset(0 0 0 ${leftPct}%)`;
+      rail.style.left = `${leftPct}%`;
+      const rounded = Math.round(pct);
+      stage.setAttribute("aria-valuenow", String(rounded));
+      if (ratioBadge) ratioBadge.textContent = `${rounded}%`;
     }
 
-    function step() {
+    function step(now) {
       if (reduced) {
         current = target;
+        vel = 0;
         paint(current);
         rafId = 0;
         return;
       }
-      vel = (vel + (target - current) * 0.22) * 0.68;
-      current += vel;
-      if (Math.abs(target - current) > 0.0008 || Math.abs(vel) > 0.0005) {
-        paint(current);
-        rafId = requestAnimationFrame(step);
-      } else {
+      const rawDt = lastTs ? (now - lastTs) / 1000 : 1 / 60;
+      lastTs = now;
+      const totalDt = Math.min(rawDt, 0.05);
+      const subSteps = Math.max(1, Math.ceil(totalDt / (1 / 240)));
+      const dt = totalDt / subSteps;
+
+      for (let i = 0; i < subSteps; i++) {
+        const accel = (-stiffness * (current - target) - damping * vel) / mass;
+        vel += accel * dt;
+        current += vel * dt;
+      }
+
+      const settled = Math.abs(target - current) < 0.0004 && Math.abs(vel) < 0.0004;
+      if (settled) {
         current = target;
+        vel = 0;
         paint(current);
         rafId = 0;
+        lastTs = 0;
+      } else {
+        paint(clamp(current, 0, 1));
+        rafId = requestAnimationFrame(step);
       }
     }
 
     function setTarget(ratio) {
-      target = clamp(ratio, 0.04, 0.96);
-      if (!rafId) rafId = requestAnimationFrame(step);
+      target = clamp(ratio, 0.02, 0.98);
+      if (!rafId) {
+        lastTs = performance.now();
+        rafId = requestAnimationFrame(step);
+      }
     }
 
     function ratioFromEvent(e) {
@@ -96,26 +211,64 @@
       return (e.clientX - rect.left) / Math.max(1, rect.width);
     }
 
-    const onDown = (e) => { dragging = true; stage.setPointerCapture?.(e.pointerId); setTarget(ratioFromEvent(e)); };
-    const onMove = (e) => { if (dragging || e.pointerType === "mouse") setTarget(ratioFromEvent(e)); };
-    const onUp = () => { dragging = false; };
+    const onDown = (e) => {
+      dragging = true;
+      manual = true;
+      stage.classList.add("is-dragging");
+      stage.setPointerCapture?.(e.pointerId);
+      setTarget(ratioFromEvent(e));
+    };
+    const onMove = (e) => {
+      if (dragging) {
+        setTarget(ratioFromEvent(e));
+      } else if (enableHover && e.pointerType === "mouse") {
+        hovering = true;
+        setTarget(ratioFromEvent(e));
+      }
+    };
+    const onEnter = (e) => {
+      if (e.pointerType === "mouse") hovering = true;
+    };
+    const onLeave = () => {
+      hovering = false;
+      if (!dragging) stage.classList.remove("is-dragging");
+    };
+    const onUp = () => {
+      dragging = false;
+      stage.classList.remove("is-dragging");
+    };
     const onKey = (e) => {
-      if (e.key === "ArrowLeft") setTarget(target - 0.05);
-      if (e.key === "ArrowRight") setTarget(target + 0.05);
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        manual = true;
+        setTarget(target + (e.key === "ArrowLeft" ? -0.05 : 0.05));
+      }
     };
 
     stage.addEventListener("pointerdown", onDown);
     stage.addEventListener("pointermove", onMove);
+    stage.addEventListener("pointerenter", onEnter);
+    stage.addEventListener("pointerleave", onLeave);
     stage.addEventListener("pointerup", onUp);
+    stage.addEventListener("pointercancel", onUp);
     stage.addEventListener("keydown", onKey);
 
     // Deterministic timeline sweep for video/slides: fast whip left -> smooth reveal right
+    // Yields permanently once user drags or uses keyboard, and pauses while hovering
     function setProgress(t) {
-      if (dragging) return;
+      if (manual || dragging || hovering) return;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+        lastTs = 0;
+      }
       const p = clamp(t, 0, 1);
-      const ratio = p < 0.35 ? 0.5 - (p / 0.35) * 0.36 : 0.14 + ((p - 0.35) / 0.65) * 0.72;
+      const ratio = p < 0.35
+        ? 0.5 - (p / 0.35) * 0.36
+        : 0.14 + ((p - 0.35) / 0.65) * 0.72;
       current = ratio;
       target = ratio;
+      vel = 0;
       paint(ratio);
     }
 
@@ -126,7 +279,10 @@
         if (rafId) cancelAnimationFrame(rafId);
         stage.removeEventListener("pointerdown", onDown);
         stage.removeEventListener("pointermove", onMove);
+        stage.removeEventListener("pointerenter", onEnter);
+        stage.removeEventListener("pointerleave", onLeave);
         stage.removeEventListener("pointerup", onUp);
+        stage.removeEventListener("pointercancel", onUp);
         stage.removeEventListener("keydown", onKey);
       },
     };

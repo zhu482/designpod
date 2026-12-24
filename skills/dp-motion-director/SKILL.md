@@ -22,17 +22,23 @@ description: DesignPod 跨媒介动效总导演技能：先调灵感库动效积
 ## Step 0 · 动效积木库优先接口（两段式无损调用）& 任务规模伸缩
 
 ### A. 优先检索 DesignPod 动效积木库（`loom_inspiration`）
-凡需招牌动效、跨屏转场、数据动态标注或微交互，**先查库再手写**，严格走两段式无损调用：
-1. **第一段 · 轻量筛库**：调 `loom_inspiration({ action: "search_motion", medium: "web" | "slides" | "video", q?, category?, driver?, feel?, available_assets?, supports_progress_t? })`（查看全部分类维度可调 `action: "get_motion_facets"`）。
-   - **7 大功能类目**：`typography`（动态排版）/ `media-showcase`（产品与视觉演绎）/ `transitions`（转场与揭幕）/ `surfaces-optics`（材质光场与卡片）/ `data-callouts`（数据与指标标注）/ `camera-spatial`（空间景深与摄影机）/ `interactions`（微交互与手势）。
-   - **素材硬门禁**：务必如实传入当前已有素材 `available_assets`（如 `["single-image"]`、`["dual-aligned-image"]`、`["data-series"]` 或 `[]`），工具会自动过滤掉缺素材的积木（`requires_assets: ["none"]` 永远兼容），默认只返回 `quality_score >= 8.0` 的精品块。
-2. **第二段 · 无损拉源码**：整页或整套片子最多挑 **1 个招牌积木**（可配 1 个轻量微交互），调 `loom_inspiration({ action: "get_motion", item_id })` 拿完整 `meta` 与逐字无损的 `templateHtml`。
-3. **无损装配铁律**：
+凡需招牌动效、跨屏转场、数据动态标注或微交互，**先查库再手写**。动效本身不锁死视觉风格与使用端（换 `DESIGN.md` 变量即换皮，改触发即跨网页/PPT/视频），请按**内容形态 + 叙事动作 + 能量档位 + 物理手感**调用：
+1. **整页/多段任务首选 · 导演一次配角**：调 `loom_inspiration({ action: "plan_motion_cast", sections: [{ name, content_shape?, narrative_job?, q?, available_assets?, preferred_energy? }], preferred_feel?, max_signatures?: 1, diversify?: true })`。
+   - 引擎自动按节奏预算控死整页音量（默认最多 1 个 `signature` 高潮 + 1~2 个 `choreographed` 主叙事 + 若干同手感 `micro` 微交互，绝不重复同款积木），并保证全站物理手感统一。
+2. **单块精准查库**：调 `loom_inspiration({ action: "search_motion", content_shape?, narrative_job?, energy_role?, feel?, footprint?, q?, available_assets?, supports_progress_t?, diversify? })`（查看全部维度可调 `action: "get_motion_facets"`）。
+   - **5 个本质查询维度（告别瞎猜「文字动效/开头动效」）**：
+     - `content_shape`（手里有什么料）：`headline-only` / `before-after-pair` / `feature-to-metric-pair` / `multi-item-cards` / `single-hero-media` / `single-kpi-number` / `nav-links-or-icons` / `action-button` / `sortable-list` / `logo-or-gallery-strip` / `metric-series` / `overlay-sheet`；
+     - `narrative_job`（想让观众懂什么）：`prove-contrast` / `reveal-payoff` / `unpack-steps` / `focus-on-detail` / `elevate-number` / `reward-interaction` / `establish-atmosphere` / `organize-items`；
+     - `energy_role`（音量档位）：`signature`（招牌高潮）/ `choreographed`（主叙事）/ `micro`（克制微动效）；
+     - `feel`（物理手感）：`crisp` / `heavy` / `smooth` / `fluid` / `light`；
+     - `footprint`（空间占位）：`full-viewport` / `section-block` / `card-unit` / `inline-control`。
+   - **唯一硬门槛 `available_assets`**：务必如实传入已有素材（如 `["single-image"]`、`["dual-aligned-image"]`、`["data-series"]` 或 `[]`），工具会自动过滤掉缺素材的积木（`requires_assets: ["none"]` 永远兼容）；其余维度支持软降级兜底，不会因条件偏严查出空结果。
+3. **第二段 · 无损拉源码**：对选角命中的积木调 `loom_inspiration({ action: "get_motion", item_id, target?: "html" | "react" | "vue" })` 拿完整 `meta` 与逐字无损的 `templateHtml`。
+4. **无损装配铁律**：
    - **保真核心引擎**：原样保留 `templateHtml` 里的物理弹簧、滚动进度、SVG 滤镜与 `prefers-reduced-motion` 兜底，严禁自行“简化重写”；
-   - **只改槽位与参数**：按 `meta.slots` 填入当前项目真实文案/图片/数据，按 `meta.params` 微调阻尼/角度/半径；
-   - **100% 吃当前 `DESIGN.md`**：将 `meta.tokens_contract` 绑定到当前页面/PPT 的语义 CSS 变量（`--bg` / `--surface` / `--ink` / `--muted` / `--accent` / `--line`），严禁硬编码色值；
-   - **跨媒介驱动**：网页默认走滚动/指针驱动；PPT 与 `loom_clip(action: "render_code_video")` 视频逐帧渲染时，直接调用积木暴露的标准进度契约 `setProgress(t ∈ [0, 1])` 精准驱动每一帧。
-4. **未命中或需定制创意**：进入下方导演流程，**按需只读命中的 1～2 本参考手册**。
+   - **只改槽位、参数与驱动**：按 `meta.slots` 填入当前项目真实文案/图片/数据，按 `meta.params` 微调阻尼/角度/半径；网页默认走滚动/点击/指针驱动，PPT 与 `loom_clip(action: "render_code_video")` 视频逐帧渲染时优先复用 `setProgress(t ∈ [0, 1])` 或按需改写触发；
+   - **100% 吃当前 `DESIGN.md`**：将 `meta.tokens_contract` 绑定到当前页面/PPT 的语义 CSS 变量（`--bg` / `--surface` / `--ink` / `--muted` / `--accent` / `--line`），严禁硬编码色值。
+5. **未命中或需定制创意**：进入下方导演流程，**按需只读命中的 1～2 本参考手册**。
 
 ### B. 按任务规模自动伸缩（拒绝官僚填表）
 - **完整官网 / 品牌发布页 / 作品集**：完整走 Step 1 → Step 4（心中或简短锁定主骨架、情绪起伏与招牌高光，不写冗长公文）。

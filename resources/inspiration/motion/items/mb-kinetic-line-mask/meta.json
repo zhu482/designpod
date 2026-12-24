@@ -107,5 +107,12 @@
   "intents": [
     "reveal",
     "scroll-story"
-  ]
+  ],
+  "content_shape": "headline-only",
+  "narrative_jobs": [
+    "establish-atmosphere",
+    "reveal-payoff"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block"
 }

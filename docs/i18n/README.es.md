@@ -267,7 +267,7 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 | Superficie de extensión | Detalles |
 | :--- | :--- |
 | **Trae tu propia clave (BYOK)** | Soporte nativo para OpenAI, Anthropic, Google Gemini, OpenRouter y cualquier endpoint compatible con OpenAI para modelos de texto, imagen y vídeo, sin créditos de plataforma. |
-| **Servidor MCP bidireccional (`@designpod/mcp-server`)** | Servidor MCP Stdio integrado (`packages/loom-mcp-server`) y endpoint HTTP `/api/mcp` que exponen el lienzo, la biblioteca de activos, sistemas de diseño, generación multimedia y búsqueda de inspiración a agentes como Claude Code, Cursor o Codex. |
+| **Servidor MCP Streamable HTTP (`/api/mcp`)** | Servidor MCP Streamable HTTP integrado (con OAuth 2.1, clave API y `?mode=readonly`) que expone 12 herramientas `designpod_*` (inspiración y motion, `DESIGN.md`, biblioteca de activos, lienzo en vivo, generación de imágenes, flujos de trabajo y delegación a bots) para Claude Code, Cursor o Codex. |
 | **Interfaz de línea de comandos (`designpod` CLI)** | CLI del espacio de trabajo (`apps/cli`, `@designpod/cli`) para enviar tareas a tus BOTs de DesignPod, ejecutar flujos y recuperar resultados desde terminal o scripts. |
 | **Sistema de habilidades y complementos** | Incluye `150+` habilidades de diseño estructuradas y `150+` complementos (con pipelines completos para web, presentaciones 16:9, pósteres e interfaces de aplicaciones ejecutables), extensibles en formato Markdown. |
 

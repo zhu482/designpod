@@ -23,6 +23,7 @@ import {
 import {
   handleGetMotion,
   handleGetMotionFacets,
+  handlePlanMotionCast,
   handleSearchMotion,
 } from "./loom-design/motion-library-ops.js";
 import { recommendStyleCandidates } from "./loom-design/style-recommendation-ops.js";
@@ -123,16 +124,18 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
           },
           motion: {
             total: motionFacets.total,
-            actions: ["search_motion", "get_motion", "get_motion_facets"],
+            actions: ["plan_motion_cast", "search_motion", "get_motion", "get_motion_facets"],
             filters: [
-              "category",
-              "medium",
-              "driver",
-              "available_assets",
+              "content_shape",
+              "narrative_job",
+              "energy_role",
               "feel",
-              "risk_tier",
+              "footprint",
+              "available_assets",
+              "category",
+              "driver",
               "supports_progress_t",
-              "min_score",
+              "diversify",
             ],
           },
         });
@@ -146,6 +149,9 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
 
       case "get_motion_facets":
         return call.finish(handleGetMotionFacets(inspirationService));
+
+      case "plan_motion_cast":
+        return call.finish(handlePlanMotionCast(inspirationService, call.args));
 
       case "recommend_styles": {
         const dsStore = services.getDesignSystemStore(scoped.spaceKey);

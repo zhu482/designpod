@@ -15,11 +15,23 @@
     "蓄力按钮",
     "微交互"
   ],
-  "mediums": ["web", "app"],
-  "drivers": ["click", "pointer"],
-  "placements": ["control"],
-  "intents": ["feedback"],
-  "requires_assets": ["none"],
+  "mediums": [
+    "web",
+    "app"
+  ],
+  "drivers": [
+    "click",
+    "pointer"
+  ],
+  "placements": [
+    "control"
+  ],
+  "intents": [
+    "feedback"
+  ],
+  "requires_assets": [
+    "none"
+  ],
   "feel": "heavy",
   "quality_score": 8.9,
   "risk_tier": "safe",
@@ -40,20 +52,59 @@
     "mobile_fallback": "完整支持长按触控与滑出取消，防止长按触发文本选中",
     "reduced_motion": "保留线性填充进度指示，停用按钮缩放微弹"
   },
-  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
   "slots": [
-    { "key": "idle-label", "type": "text", "required": true, "desc": "默认按钮文案（如「长按确认删除」）" },
-    { "key": "holding-label", "type": "text", "required": false, "desc": "按住期间文案（如「继续按住…」）" },
-    { "key": "done-label", "type": "text", "required": false, "desc": "确认完成文案（如「已确认」）" }
+    {
+      "key": "idle-label",
+      "type": "text",
+      "required": true,
+      "desc": "默认按钮文案（如「长按确认删除」）"
+    },
+    {
+      "key": "holding-label",
+      "type": "text",
+      "required": false,
+      "desc": "按住期间文案（如「继续按住…」）"
+    },
+    {
+      "key": "done-label",
+      "type": "text",
+      "required": false,
+      "desc": "确认完成文案（如「已确认」）"
+    }
   ],
   "params": {
-    "hold_ms": { "default": 1200, "range": [600, 2200], "desc": "完成确认所需长按毫秒数" }
+    "hold_ms": {
+      "default": 1200,
+      "range": [
+        600,
+        2200
+      ],
+      "desc": "完成确认所需长按毫秒数"
+    }
   },
-  "media": { "aspect_ratio": "16:9" },
-  "files": { "template": "template.html" },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
   "source": {
     "origin": "mit-adapted",
     "reference": "juandinella/microinteractions.dev:HoldToConfirmButton",
     "license": "MIT"
-  }
+  },
+  "content_shape": "action-button",
+  "narrative_jobs": [
+    "reward-interaction"
+  ],
+  "energy_role": "micro",
+  "footprint": "inline-control"
 }

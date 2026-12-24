@@ -1,4 +1,4 @@
-<!-- MOTION BLOCK: mb-dual-liquid-xray | 100% DESIGN.md tokens | supports pointer & setProgress(t ∈ [0,1]) -->
+<!-- MOTION BLOCK: mb-dual-liquid-xray | DesignPod Studio hardware inspection frame | SVG gooey metaball filter & setProgress(t ∈ [0,1]) -->
 <div class="mb-xray" data-motion-id="mb-dual-liquid-xray">
   <svg width="0" height="0" style="position:absolute;" aria-hidden="true">
     <defs>
@@ -12,65 +12,184 @@
       </mask>
     </defs>
   </svg>
-  <div class="mb-xray__layer"><img data-slot="outer-image" src="" alt="外观正视图" /></div>
-  <div class="mb-xray__layer mb-xray__inner"><img data-slot="inner-image" src="" alt="内部透视图" /></div>
-  <div class="mb-xray__ring" aria-hidden="true"></div>
-  <div class="mb-xray__bar">
-    <div class="mb-xray__pill" data-slot="hint-text"><strong>液态融球透视：</strong>鼠标滑过机身实时穿透外壳</div>
-    <button class="mb-xray__toggle" type="button">全透视模式</button>
+
+  <div class="mb-xray__viewport">
+    <div class="mb-xray__layer mb-xray__outer">
+      <img data-slot="outer-image" src="" alt="KŌBŌ S1 外观正视图" />
+    </div>
+    <div class="mb-xray__layer mb-xray__inner">
+      <img data-slot="inner-image" src="" alt="KŌBŌ S1 内部透视图" />
+    </div>
+
+    <div class="mb-xray__header">
+      <span class="mb-xray__badge">
+        <span class="mb-xray__dot" aria-hidden="true"></span>
+        <span>KŌBŌ S1 · LIQUID X-RAY</span>
+      </span>
+      <span class="mb-xray__readout" data-xray-readout>AUTO SCAN</span>
+    </div>
+
+    <div class="mb-xray__ring" aria-hidden="true">
+      <span class="mb-xray__ring-core"></span>
+    </div>
+
+    <div class="mb-xray__bar">
+      <div class="mb-xray__pill" data-slot="hint-text"><strong>液态融球透视：</strong>滑过机身实时穿透外壳</div>
+      <button class="mb-xray__toggle" type="button" aria-pressed="false">全透视模式</button>
+    </div>
   </div>
 </div>
 <style data-motion-block="mb-dual-liquid-xray">
   .mb-xray {
-    position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 320px; max-height: 78svh;
-    border-radius: 20px; border: 1px solid var(--line); overflow: hidden;
-    background: var(--bg); cursor: none; touch-action: pan-y;
+    position: relative; width: 100%; max-width: 960px; margin: 0 auto;
+    padding: 10px; border-radius: 24px;
+    background: var(--surface); border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, 0 24px 60px color-mix(in srgb, var(--ink) 12%, transparent));
+    color: var(--ink);
   }
-  .mb-xray__layer { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .mb-xray__layer img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; user-select: none; }
-  .mb-xray__inner { mask: url(#mbXrayMask); -webkit-mask: url(#mbXrayMask); }
+  .mb-xray__viewport {
+    position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 300px; max-height: 76svh;
+    border-radius: 16px; overflow: hidden;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+    cursor: none; touch-action: pan-y;
+  }
+  .mb-xray.is-full .mb-xray__viewport { cursor: default; }
+  .mb-xray__layer {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    transition: opacity 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .mb-xray__layer img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+    pointer-events: none; user-select: none;
+  }
+  .mb-xray__inner {
+    mask: url(#mbXrayMask); -webkit-mask: url(#mbXrayMask);
+  }
+  .mb-xray.is-full .mb-xray__inner {
+    mask: none; -webkit-mask: none;
+  }
+  .mb-xray__header {
+    position: absolute; top: 14px; left: 14px; right: 14px; z-index: 8;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    pointer-events: none;
+  }
+  .mb-xray__badge,
+  .mb-xray__readout {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 11px; border-radius: 999px;
+    font-size: 10px; font-weight: 650; letter-spacing: 0.1em; line-height: 1;
+    background: color-mix(in srgb, var(--surface) 78%, transparent);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+    color: var(--ink);
+  }
+  .mb-xray__readout {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+  }
+  .mb-xray__dot {
+    width: 6px; height: 6px; border-radius: 999px;
+    background: var(--ink); opacity: 0.72;
+  }
   .mb-xray__ring {
-    position: absolute; width: 42px; height: 42px; border-radius: 50%;
-    border: 1.5px solid var(--accent); pointer-events: none; z-index: 6;
-    transform: translate(-50%, -50%); opacity: 0; transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    position: absolute; top: 0; left: 0; width: 46px; height: 46px; border-radius: 50%;
+    border: 1px solid color-mix(in srgb, var(--surface) 88%, transparent);
+    background: color-mix(in srgb, var(--surface) 10%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 28%, transparent), 0 8px 24px color-mix(in srgb, var(--ink) 20%, transparent);
+    backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+    pointer-events: none; z-index: 7;
+    display: grid; place-items: center;
+    transform: translate3d(-100px, -100px, 0) translate(-50%, -50%);
+    opacity: 0;
+    transition: opacity 200ms cubic-bezier(0.16, 1, 0.3, 1);
   }
-  @media (hover: hover) { .mb-xray:hover .mb-xray__ring { opacity: 1; } }
+  .mb-xray__ring-core {
+    width: 4px; height: 4px; border-radius: 999px;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 45%, transparent);
+  }
+  @media (hover: hover) {
+    .mb-xray__viewport:hover .mb-xray__ring { opacity: 1; }
+    .mb-xray.is-full .mb-xray__viewport:hover .mb-xray__ring { opacity: 0; }
+  }
   .mb-xray__bar {
-    position: absolute; left: 18px; right: 18px; bottom: 16px; z-index: 8;
-    display: flex; align-items: center; justify-content: space-between; gap: 12px; pointer-events: none;
+    position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 8;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    pointer-events: none;
   }
   .mb-xray__pill {
-    font-size: 12px; color: var(--muted); padding: 7px 14px; border-radius: 999px;
-    background: color-mix(in srgb, var(--bg) 82%, transparent);
-    border: 1px solid var(--line); backdrop-filter: blur(10px);
+    font-size: 12px; line-height: 1.3; color: var(--muted);
+    padding: 7px 14px; border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 80%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   }
-  .mb-xray__pill strong { color: var(--ink); }
+  .mb-xray__pill strong { color: var(--ink); font-weight: 650; }
   .mb-xray__toggle {
-    pointer-events: auto; border: 1px solid var(--line); border-radius: 999px;
-    background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--ink);
-    font-size: 12px; font-weight: 600; padding: 7px 15px; cursor: pointer;
-    transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms ease;
+    pointer-events: auto; border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+    border-radius: 999px;
+    background: var(--ink); color: var(--bg);
+    font-size: 12px; font-weight: 620; letter-spacing: 0.01em;
+    padding: 8px 16px; cursor: pointer; flex-shrink: 0;
+    box-shadow: var(--shadow-card, 0 8px 20px color-mix(in srgb, var(--ink) 18%, transparent));
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
   }
-  @media (hover: hover) { .mb-xray__toggle:hover { border-color: var(--accent); } }
+  .mb-xray__toggle:hover { opacity: 0.9; }
   .mb-xray__toggle:active { transform: scale(0.96); }
-  .mb-xray.is-full .mb-xray__inner { mask: none; -webkit-mask: none; }
-  @media (prefers-reduced-motion: reduce) { .mb-xray { cursor: auto; } .mb-xray__ring { display: none; } }
+  .mb-xray__toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  @media (max-width: 600px) {
+    .mb-xray { padding: 7px; border-radius: 20px; }
+    .mb-xray__viewport { border-radius: 14px; cursor: auto; }
+    .mb-xray__readout { display: none; }
+    .mb-xray__pill { font-size: 11px; padding: 6px 11px; }
+    .mb-xray__toggle { font-size: 11px; padding: 7px 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-xray__viewport { cursor: auto; }
+    .mb-xray__ring { display: none; }
+    .mb-xray__layer, .mb-xray__toggle { transition: none !important; }
+  }
 </style>
 <script data-motion-block="mb-dual-liquid-xray">
   window.DesignPodMotion = window.DesignPodMotion || {};
   window.DesignPodMotion["mb-dual-liquid-xray"] = function mountDualLiquidXray(frame, opts = {}) {
     if (!frame) return { setProgress() {}, destroy() {} };
+    const viewport = frame.querySelector(".mb-xray__viewport") || frame;
     const goo = frame.querySelector("[data-xray-goo]");
     const ring = frame.querySelector(".mb-xray__ring");
     const toggle = frame.querySelector(".mb-xray__toggle");
+    const readout = frame.querySelector("[data-xray-readout]");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const blobCount = Math.max(4, Math.min(12, opts.blob_count ?? 8));
     const radiusPx = Math.max(50, Math.min(140, opts.radius_px ?? 92));
     const NS = "http://www.w3.org/2000/svg";
 
+    let rafId = 0;
+    let hovering = false;
+    let manual = false;
+    let externalTimeline = false;
+    let visible = true;
+    const initRect = viewport.getBoundingClientRect();
+    let tx = (initRect.width || 960) * 0.5;
+    let ty = (initRect.height || 540) * 0.5;
+
+    const updateReadout = (label) => {
+      if (readout && readout.textContent !== label) readout.textContent = label;
+    };
+
     const onToggle = () => {
       const full = frame.classList.toggle("is-full");
-      if (toggle) toggle.textContent = full ? "恢复融球透视" : "全透视模式";
+      if (toggle) {
+        toggle.textContent = full ? "恢复融球透视" : "全透视模式";
+        toggle.setAttribute("aria-pressed", String(full));
+      }
+      updateReadout(full ? "FULL X-RAY" : manual ? "POINTER LOCK" : "AUTO SCAN");
     };
     toggle?.addEventListener("click", onToggle);
 
@@ -79,47 +198,83 @@
           const c = document.createElementNS(NS, "circle");
           c.setAttribute("r", String(Math.round(i === 0 ? radiusPx : Math.max(26, radiusPx * (0.86 - i * 0.08)))));
           goo.appendChild(c);
-          return { el: c, x: 480, y: 260, k: Math.max(4, 15 - i * 1.4) };
+          return { el: c, x: tx, y: ty, k: Math.max(4, 15 - i * 1.4) };
         })
       : [];
 
-    // Deterministic t in [0,1] scan path (for Slides step or Video frame-accurate rendering)
+    function paintBlobs() {
+      for (let i = 0; i < blobs.length; i++) {
+        const b = blobs[i];
+        b.el.setAttribute("cx", b.x.toFixed(1));
+        b.el.setAttribute("cy", b.y.toFixed(1));
+      }
+    }
+
+    // Deterministic t in [0,1] scan path (yields cleanly once user moves pointer inside)
     function setProgress(t) {
-      const r = frame.getBoundingClientRect();
-      const w = r.width || 960, h = r.height || 540;
+      if (manual || hovering || frame.classList.contains("is-full")) return;
+      externalTimeline = true;
+      const r = viewport.getBoundingClientRect();
+      const w = r.width || 960;
+      const h = r.height || 540;
       const p = Math.max(0, Math.min(1, t));
       blobs.forEach((b, i) => {
         const lag = Math.max(0, p - i * 0.022);
-        const x = w * (0.14 + 0.72 * lag);
-        const y = h * (0.5 + Math.sin(lag * Math.PI * 2) * 0.16);
-        b.x = x; b.y = y;
-        b.el.setAttribute("cx", x.toFixed(1));
-        b.el.setAttribute("cy", y.toFixed(1));
+        b.x = w * (0.14 + 0.72 * lag);
+        b.y = h * (0.5 + Math.sin(lag * Math.PI * 2) * 0.16);
       });
+      paintBlobs();
+      updateReadout(`SCAN ${String(Math.round(p * 100)).padStart(3, "0")}%`);
     }
 
-    let rafId = 0, hovering = false, visible = false, tx = 480, ty = 260;
-    const io = new IntersectionObserver((e) => { visible = e[0].isIntersecting; }, { threshold: 0.05 });
-    io.observe(frame);
+    const io = new IntersectionObserver((e) => {
+      visible = e[0].isIntersecting;
+    }, { threshold: 0.05 });
+    io.observe(viewport);
 
     const setPt = (cx, cy) => {
-      const r = frame.getBoundingClientRect();
-      tx = cx - r.left; ty = cy - r.top;
-      if (ring) { ring.style.left = tx + "px"; ring.style.top = ty + "px"; }
+      const r = viewport.getBoundingClientRect();
+      tx = cx - r.left;
+      ty = cy - r.top;
+      if (ring) {
+        ring.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) translate(-50%, -50%)`;
+      }
+      const rx = Math.round(Math.max(0, Math.min(100, (tx / Math.max(1, r.width)) * 100)));
+      const ry = Math.round(Math.max(0, Math.min(100, (ty / Math.max(1, r.height)) * 100)));
+      if (!frame.classList.contains("is-full")) {
+        updateReadout(`X ${String(rx).padStart(3, "0")} · Y ${String(ry).padStart(3, "0")}`);
+      }
     };
-    const onMove = (e) => { hovering = true; setPt(e.clientX, e.clientY); };
-    const onLeave = () => { hovering = false; };
-    frame.addEventListener("pointermove", onMove);
-    frame.addEventListener("pointerdown", onMove);
-    frame.addEventListener("pointerleave", onLeave);
+
+    const onMove = (e) => {
+      if (e.target === toggle) return;
+      hovering = true;
+      manual = true;
+      setPt(e.clientX, e.clientY);
+    };
+    const onLeave = () => {
+      hovering = false;
+      if (!externalTimeline) {
+        manual = false;
+        if (!frame.classList.contains("is-full")) updateReadout("AUTO SCAN");
+      }
+    };
+
+    viewport.addEventListener("pointermove", onMove);
+    viewport.addEventListener("pointerdown", onMove);
+    viewport.addEventListener("pointerleave", onLeave);
+    viewport.addEventListener("pointercancel", onLeave);
+
+    paintBlobs();
 
     if (!reduced && opts.interactive !== false) {
       let last = performance.now();
       const tick = (now) => {
         const dt = Math.min((now - last) / 1000, 1 / 30);
         last = now;
-        if (visible && !document.hidden && !frame.classList.contains("is-full")) {
-          const r = frame.getBoundingClientRect();
+        const shouldAnimate = visible && !document.hidden && !frame.classList.contains("is-full");
+        if (shouldAnimate && (hovering || !externalTimeline)) {
+          const r = viewport.getBoundingClientRect();
           if (!hovering) {
             const t = now * 0.00105;
             tx = r.width * 0.5 + Math.cos(t) * Math.min(260, r.width * 0.27);
@@ -129,10 +284,10 @@
             const lx = i === 0 ? tx : blobs[i - 1].x;
             const ly = i === 0 ? ty : blobs[i - 1].y;
             const f = 1 - Math.exp(-b.k * dt);
-            b.x += (lx - b.x) * f; b.y += (ly - b.y) * f;
-            b.el.setAttribute("cx", b.x.toFixed(1));
-            b.el.setAttribute("cy", b.y.toFixed(1));
+            b.x += (lx - b.x) * f;
+            b.y += (ly - b.y) * f;
           });
+          paintBlobs();
         }
         rafId = requestAnimationFrame(tick);
       };
@@ -145,9 +300,10 @@
         cancelAnimationFrame(rafId);
         io.disconnect();
         toggle?.removeEventListener("click", onToggle);
-        frame.removeEventListener("pointermove", onMove);
-        frame.removeEventListener("pointerdown", onMove);
-        frame.removeEventListener("pointerleave", onLeave);
+        viewport.removeEventListener("pointermove", onMove);
+        viewport.removeEventListener("pointerdown", onMove);
+        viewport.removeEventListener("pointerleave", onLeave);
+        viewport.removeEventListener("pointercancel", onLeave);
       },
     };
   };

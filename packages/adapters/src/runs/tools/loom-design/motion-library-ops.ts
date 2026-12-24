@@ -32,6 +32,10 @@ export function handleSearchMotion(
   const res = inspirationService.searchMotion({
     ...(mergedQ ? { q: mergedQ } : {}),
     ...(optString(args.category) ? { category: optString(args.category) } : {}),
+    ...(optString(args.content_shape) ? { contentShape: optString(args.content_shape) } : {}),
+    ...(optString(args.narrative_job) ? { narrativeJob: optString(args.narrative_job) } : {}),
+    ...(optString(args.energy_role) ? { energyRole: optString(args.energy_role) } : {}),
+    ...(optString(args.footprint) ? { footprint: optString(args.footprint) } : {}),
     ...(optString(args.medium) ? { medium: optString(args.medium) } : {}),
     ...(optString(args.driver) ? { driver: optString(args.driver) } : {}),
     ...(optString(args.placement) ? { placement: optString(args.placement) } : {}),
@@ -43,6 +47,8 @@ export function handleSearchMotion(
       ? { supportsProgressT: args.supports_progress_t }
       : {}),
     ...(optNumber(args.min_score) !== undefined ? { minScore: optNumber(args.min_score) } : {}),
+    ...(typeof args.diversify === "boolean" ? { diversify: args.diversify } : {}),
+    ...(optNumber(args.seed) !== undefined ? { seed: optNumber(args.seed) } : {}),
     limit: Math.max(1, Math.min(30, Math.round(optNumber(args.limit) ?? 8))),
   });
 
@@ -90,5 +96,52 @@ export function handleGetMotionFacets(inspirationService: LoomInspirationService
     ok: true,
     action: "get_motion_facets",
     ...inspirationService.getMotionFacets(),
+  };
+}
+
+export function handlePlanMotionCast(
+  inspirationService: LoomInspirationService,
+  args: Record<string, unknown>,
+) {
+  const rawSections = Array.isArray(args.sections) ? args.sections : [];
+  if (rawSections.length === 0) {
+    return { error: "sections (non-empty array) is required for action='plan_motion_cast'." };
+  }
+  const sections = rawSections
+    .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === "object"))
+    .map((s, idx) => ({
+      name: optString(s.name) ?? `Section ${idx + 1}`,
+      ...(optString(s.content_shape) ? { contentShape: optString(s.content_shape) } : {}),
+      ...(optString(s.narrative_job) ? { narrativeJob: optString(s.narrative_job) } : {}),
+      ...(optString(s.q) ? { q: optString(s.q) } : {}),
+      ...(Array.isArray(s.available_assets)
+        ? { availableAssets: stringList(s.available_assets) }
+        : {}),
+      ...(optString(s.preferred_energy) ? { preferredEnergy: optString(s.preferred_energy) } : {}),
+      ...(optString(s.footprint) ? { footprint: optString(s.footprint) } : {}),
+    }));
+
+  const plan = inspirationService.planMotionCast({
+    sections,
+    ...(optString(args.preferred_feel) ? { preferredFeel: optString(args.preferred_feel) } : {}),
+    ...(optNumber(args.max_signatures) !== undefined
+      ? { maxSignatures: optNumber(args.max_signatures) }
+      : {}),
+    ...(optNumber(args.max_choreographed) !== undefined
+      ? { maxChoreographed: optNumber(args.max_choreographed) }
+      : {}),
+    ...(typeof args.supports_progress_t === "boolean"
+      ? { supportsProgressT: args.supports_progress_t }
+      : {}),
+    ...(typeof args.diversify === "boolean" ? { diversify: args.diversify } : {}),
+    ...(optNumber(args.seed) !== undefined ? { seed: optNumber(args.seed) } : {}),
+  });
+
+  return {
+    ok: true,
+    action: "plan_motion_cast",
+    ...plan,
+    nextStepHint:
+      "Call loom_inspiration(action='get_motion', item_id='<id>') for each assigned block you choose to assemble, keeping physics verbatim and binding DESIGN.md CSS variables.",
   };
 }

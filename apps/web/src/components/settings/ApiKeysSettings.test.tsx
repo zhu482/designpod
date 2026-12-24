@@ -34,12 +34,6 @@ vi.mock("@designpod/ui-web", () => ({
   ),
   useCopyText: () => [false, () => undefined],
 }));
-vi.mock("../account/ConfirmIdentityDialog", () => ({
-  useIdentityConfirmation: () => ({
-    withIdentityConfirmation: <T,>(action: () => Promise<T>) => action(),
-    identityDialog: null,
-  }),
-}));
 vi.mock("../ConfirmDialog", () => ({
   ConfirmDialog: ({ onConfirm }: { onConfirm: () => void }) => (
     <button type="button" data-testid="confirm-delete" onClick={onConfirm} />

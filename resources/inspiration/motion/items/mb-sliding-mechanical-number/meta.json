@@ -16,11 +16,28 @@
     "定价切换",
     "指标跳动"
   ],
-  "mediums": ["web", "slides", "video", "app"],
-  "drivers": ["timeline", "click"],
-  "placements": ["card", "inline", "section"],
-  "intents": ["callout", "feedback"],
-  "requires_assets": ["none"],
+  "mediums": [
+    "web",
+    "slides",
+    "video",
+    "app"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "card",
+    "inline",
+    "section"
+  ],
+  "intents": [
+    "callout",
+    "feedback"
+  ],
+  "requires_assets": [
+    "none"
+  ],
   "feel": "crisp",
   "quality_score": 9.1,
   "risk_tier": "safe",
@@ -40,21 +57,68 @@
     "mobile_fallback": "等宽字体自适应缩放，零布局抖动",
     "reduced_motion": "关闭滚轮位移动画，直接更新目标数字"
   },
-  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
   "slots": [
-    { "key": "prefix", "type": "text", "required": false, "desc": "前缀符号（如 ¥ / $）" },
-    { "key": "value", "type": "data", "required": true, "desc": "目标数值（如 2480）" },
-    { "key": "suffix", "type": "text", "required": false, "desc": "后缀单位（如 /月、ms、%）" }
+    {
+      "key": "prefix",
+      "type": "text",
+      "required": false,
+      "desc": "前缀符号（如 ¥ / $）"
+    },
+    {
+      "key": "value",
+      "type": "data",
+      "required": true,
+      "desc": "目标数值（如 2480）"
+    },
+    {
+      "key": "suffix",
+      "type": "text",
+      "required": false,
+      "desc": "后缀单位（如 /月、ms、%）"
+    }
   ],
   "params": {
-    "from_value": { "default": 1280, "range": [0, 999999], "desc": "起始数值" },
-    "to_value": { "default": 2480, "range": [0, 999999], "desc": "目标数值" }
+    "from_value": {
+      "default": 1280,
+      "range": [
+        0,
+        999999
+      ],
+      "desc": "起始数值"
+    },
+    "to_value": {
+      "default": 2480,
+      "range": [
+        0,
+        999999
+      ],
+      "desc": "目标数值"
+    }
   },
-  "media": { "aspect_ratio": "16:9" },
-  "files": { "template": "template.html" },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
   "source": {
     "origin": "mit-adapted",
     "reference": "ibelick/motion-primitives:sliding-number",
     "license": "MIT"
-  }
+  },
+  "content_shape": "single-kpi-number",
+  "narrative_jobs": [
+    "elevate-number",
+    "reward-interaction"
+  ],
+  "energy_role": "micro",
+  "footprint": "card-unit"
 }

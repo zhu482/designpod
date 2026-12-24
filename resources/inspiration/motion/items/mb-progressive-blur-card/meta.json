@@ -15,13 +15,27 @@
     "景深模糊",
     "作品卡"
   ],
-  "mediums": ["web", "slides"],
-  "drivers": ["pointer", "timeline"],
-  "placements": ["card", "section"],
-  "intents": ["showcase", "reveal"],
-  "requires_assets": ["single-image"],
+  "mediums": [
+    "web",
+    "slides"
+  ],
+  "drivers": [
+    "pointer",
+    "timeline"
+  ],
+  "placements": [
+    "card",
+    "section"
+  ],
+  "intents": [
+    "showcase",
+    "reveal"
+  ],
+  "requires_assets": [
+    "single-image"
+  ],
   "feel": "smooth",
-  "quality_score": 9.0,
+  "quality_score": 9,
   "risk_tier": "safe",
   "summary": "用 6 层阶梯式遮罩叠加递增模糊半径构建真正的渐进式景深毛玻璃，彻底消除普通线性黑底遮罩的生硬边界；悬停或推进进度 t 时底部模糊柔化并优雅升出作品标题与说明。",
   "use_when": [
@@ -39,20 +53,60 @@
     "mobile_fallback": "触屏点击卡片即可切换展开/收起说明层",
     "reduced_motion": "关闭位移过渡，保留清晰渐进模糊可读层"
   },
-  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
   "slots": [
-    { "key": "image", "type": "image", "required": true, "desc": "卡片高清主视觉图" },
-    { "key": "title", "type": "text", "required": true, "desc": "作品标题" },
-    { "key": "subtitle", "type": "text", "required": false, "desc": "作者、年份或简短标签" }
+    {
+      "key": "image",
+      "type": "image",
+      "required": true,
+      "desc": "卡片高清主视觉图"
+    },
+    {
+      "key": "title",
+      "type": "text",
+      "required": true,
+      "desc": "作品标题"
+    },
+    {
+      "key": "subtitle",
+      "type": "text",
+      "required": false,
+      "desc": "作者、年份或简短标签"
+    }
   ],
   "params": {
-    "max_blur_px": { "default": 14, "range": [6, 24], "desc": "最底层最大模糊半径（像素）" }
+    "max_blur_px": {
+      "default": 14,
+      "range": [
+        6,
+        24
+      ],
+      "desc": "最底层最大模糊半径（像素）"
+    }
   },
-  "media": { "aspect_ratio": "4:5" },
-  "files": { "template": "template.html" },
+  "media": {
+    "aspect_ratio": "4:5"
+  },
+  "files": {
+    "template": "template.html"
+  },
   "source": {
     "origin": "mit-adapted",
     "reference": "ibelick/motion-primitives:progressive-blur",
     "license": "MIT"
-  }
+  },
+  "content_shape": "single-hero-media",
+  "narrative_jobs": [
+    "focus-on-detail",
+    "reward-interaction"
+  ],
+  "energy_role": "micro",
+  "footprint": "card-unit"
 }

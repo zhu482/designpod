@@ -16,11 +16,27 @@
     "受光扫过",
     "成果连报"
   ],
-  "mediums": ["web", "slides", "video"],
-  "drivers": ["timeline", "click"],
-  "placements": ["section", "card"],
-  "intents": ["reveal", "compare", "callout"],
-  "requires_assets": ["none"],
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "section",
+    "card"
+  ],
+  "intents": [
+    "reveal",
+    "compare",
+    "callout"
+  ],
+  "requires_assets": [
+    "none"
+  ],
   "feel": "crisp",
   "quality_score": 9.3,
   "risk_tier": "safe",
@@ -41,21 +57,68 @@
     "mobile_fallback": "窄屏自动切为单列卡片，保留点击翻转与简化 3D 透视",
     "reduced_motion": "取消 3D 旋转过冲，改为干脆的正面/结论面即时切换"
   },
-  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
   "slots": [
-    { "key": "eyebrow", "type": "text", "required": false, "desc": "顶部眉题标签" },
-    { "key": "headline", "type": "text", "required": false, "desc": "段落主标题" },
-    { "key": "cards", "type": "list", "required": true, "desc": "3 张成对正反卡片（正面功能描述 + 背面结论数字与对照条）" }
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部眉题标签"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": false,
+      "desc": "段落主标题"
+    },
+    {
+      "key": "cards",
+      "type": "list",
+      "required": true,
+      "desc": "3 张成对正反卡片（正面功能描述 + 背面结论数字与对照条）"
+    }
   ],
   "params": {
-    "stagger_frames": { "default": 12, "range": [6, 20], "desc": "相邻卡片错峰帧数（@30fps）" },
-    "overshoot_deg": { "default": 194, "range": [184, 202], "desc": "翻转峰值过冲角度" }
+    "stagger_frames": {
+      "default": 12,
+      "range": [
+        6,
+        20
+      ],
+      "desc": "相邻卡片错峰帧数（@30fps）"
+    },
+    "overshoot_deg": {
+      "default": 194,
+      "range": [
+        184,
+        202
+      ],
+      "desc": "翻转峰值过冲角度"
+    }
   },
-  "media": { "aspect_ratio": "16:9" },
-  "files": { "template": "template.html" },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
   "source": {
     "origin": "shotcraft-adapted",
     "reference": "Vincentwei1021/video-shotcraft:card-flip-reveal",
     "license": "Apache-2.0"
-  }
+  },
+  "content_shape": "feature-to-metric-pair",
+  "narrative_jobs": [
+    "reveal-payoff",
+    "prove-contrast"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block"
 }

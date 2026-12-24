@@ -1,66 +1,130 @@
-<!-- MOTION BLOCK: mb-progressive-blur-card | 1:1 6-layer stepped progressive backdrop-blur card | setProgress(t) -->
+<!-- MOTION BLOCK: mb-progressive-blur-card | 1:1 upstream ibelick/motion-primitives 8-layer stepped ProgressiveBlur | setProgress(t ∈ [0,1]) -->
 <div class="mb-pblur" data-motion-id="mb-progressive-blur-card">
   <article class="mb-pblur__card" tabindex="0">
-    <img class="mb-pblur__img" data-slot="image" alt="作品视觉" />
-    <div class="mb-pblur__veil" aria-hidden="true">
-      <div class="mb-pblur__layer" style="--i:1"></div>
-      <div class="mb-pblur__layer" style="--i:2"></div>
-      <div class="mb-pblur__layer" style="--i:3"></div>
-      <div class="mb-pblur__layer" style="--i:4"></div>
-      <div class="mb-pblur__layer" style="--i:5"></div>
-      <div class="mb-pblur__layer" style="--i:6"></div>
+    <img class="mb-pblur__img" data-slot="image" alt="DesignPod 空间光学研究摄影" />
+    <span class="mb-pblur__chip">OPTICS · 8-LAYER</span>
+    <div class="mb-pblur__veil" data-pblur-veil aria-hidden="true">
+      <div class="mb-pblur__layer" data-blur-index="0"></div>
+      <div class="mb-pblur__layer" data-blur-index="1"></div>
+      <div class="mb-pblur__layer" data-blur-index="2"></div>
+      <div class="mb-pblur__layer" data-blur-index="3"></div>
+      <div class="mb-pblur__layer" data-blur-index="4"></div>
+      <div class="mb-pblur__layer" data-blur-index="5"></div>
+      <div class="mb-pblur__layer" data-blur-index="6"></div>
+      <div class="mb-pblur__layer" data-blur-index="7"></div>
     </div>
     <div class="mb-pblur__scrim" aria-hidden="true"></div>
     <div class="mb-pblur__caption">
-      <h3 class="mb-pblur__title" data-slot="title">Monolith Acoustic Study</h3>
-      <p class="mb-pblur__sub" data-slot="subtitle">工业声学 · 2026 年度精选</p>
+      <div class="mb-pblur__copy">
+        <h3 class="mb-pblur__title" data-slot="title">Monolith Acoustic Study</h3>
+        <p class="mb-pblur__sub" data-slot="subtitle">工业声学 · 2026 年度精选</p>
+      </div>
+      <span class="mb-pblur__arrow" aria-hidden="true">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10" />
+        </svg>
+      </span>
     </div>
   </article>
 </div>
 <style data-motion-block="mb-progressive-blur-card">
-  .mb-pblur { display: flex; justify-content: center; padding: 24px; color: var(--ink); }
+  .mb-pblur {
+    display: flex; justify-content: center; align-items: center; padding: 24px; color: var(--ink);
+  }
   .mb-pblur__card {
-    position: relative; width: min(330px, 100%); aspect-ratio: 4 / 5; border-radius: 22px;
-    overflow: hidden; border: 1px solid var(--line); background: var(--surface); cursor: pointer;
+    --pb-progress: 0;
+    position: relative; width: min(360px, 100%); aspect-ratio: 4 / 5;
+    border-radius: 24px; overflow: hidden;
+    border: 1px solid var(--line); background: var(--surface); cursor: pointer;
+    box-shadow: var(--shadow-card, 0 16px 42px color-mix(in srgb, var(--ink) 10%, transparent));
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 320ms ease;
+  }
+  .mb-pblur__card:hover,
+  .mb-pblur__card:focus-visible,
+  .mb-pblur__card.is-active {
+    --pb-progress: 1;
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-elevated, 0 26px 64px color-mix(in srgb, var(--ink) 16%, transparent));
+  }
+  .mb-pblur__card:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
   }
   .mb-pblur__img {
     width: 100%; height: 100%; object-fit: cover; display: block;
-    transition: transform 480ms cubic-bezier(0.16, 1, 0.3, 1);
+    transform: scale(calc(1 + var(--pb-progress) * 0.04));
+    transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
   }
-  .mb-pblur__card:hover .mb-pblur__img,
-  .mb-pblur__card.is-active .mb-pblur__img { transform: scale(1.045); }
+  .mb-pblur__chip {
+    position: absolute; top: 14px; left: 14px; z-index: 4;
+    padding: 5px 11px; border-radius: 999px;
+    font-size: 10px; font-weight: 650; letter-spacing: 0.1em; line-height: 1;
+    background: color-mix(in srgb, var(--surface) 78%, transparent);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+    color: var(--ink); pointer-events: none;
+  }
+  /* Upstream ProgressiveBlurHover container: bottom 75%, 0.2s easeOut opacity reveal */
   .mb-pblur__veil {
-    position: absolute; left: 0; right: 0; bottom: 0; height: 54%; pointer-events: none;
-    opacity: 0; transition: opacity 320ms cubic-bezier(0.16, 1, 0.3, 1);
+    position: absolute; left: 0; right: 0; bottom: 0; height: 75%;
+    pointer-events: none; z-index: 2; border-radius: inherit;
+    opacity: var(--pb-progress);
+    transition: opacity 200ms ease-out;
   }
-  .mb-pblur__card:hover .mb-pblur__veil,
-  .mb-pblur__card.is-active .mb-pblur__veil { opacity: 1; }
   .mb-pblur__layer {
-    position: absolute; inset: 0;
-    backdrop-filter: blur(calc(var(--i) * var(--blur-step, 2.3px)));
-    -webkit-backdrop-filter: blur(calc(var(--i) * var(--blur-step, 2.3px)));
-    mask-image: linear-gradient(to bottom, transparent calc((var(--i) - 1) * 14%), var(--ink) calc(var(--i) * 16%));
-    -webkit-mask-image: linear-gradient(to bottom, transparent calc((var(--i) - 1) * 14%), var(--ink) calc(var(--i) * 16%));
+    position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   }
   .mb-pblur__scrim {
-    position: absolute; left: 0; right: 0; bottom: 0; height: 54%; pointer-events: none;
-    background: linear-gradient(to top, color-mix(in srgb, var(--ink) 64%, transparent), transparent);
-    opacity: 0; transition: opacity 320ms ease;
+    position: absolute; left: 0; right: 0; bottom: 0; height: 62%;
+    pointer-events: none; z-index: 3;
+    background: linear-gradient(
+      to top,
+      color-mix(in srgb, var(--ink) 58%, transparent) 0%,
+      color-mix(in srgb, var(--ink) 26%, transparent) 44%,
+      transparent 100%
+    );
+    opacity: var(--pb-progress);
+    transition: opacity 220ms ease-out;
   }
-  .mb-pblur__card:hover .mb-pblur__scrim,
-  .mb-pblur__card.is-active .mb-pblur__scrim { opacity: 1; }
   .mb-pblur__caption {
-    position: absolute; left: 0; right: 0; bottom: 0; padding: 22px; color: var(--bg);
-    opacity: 0; transform: translateY(10px);
-    transition: opacity 280ms ease, transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 4;
+    padding: 22px; color: var(--bg);
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 14px;
+    opacity: var(--pb-progress);
+    transform: translateY(calc((1 - var(--pb-progress)) * 10px));
+    transition: opacity 200ms ease-out, transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
   }
-  .mb-pblur__card:hover .mb-pblur__caption,
-  .mb-pblur__card.is-active .mb-pblur__caption { opacity: 1; transform: translateY(0); }
-  .mb-pblur__title { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
-  .mb-pblur__sub { margin: 4px 0 0; font-size: 13px; opacity: 0.8; }
+  .mb-pblur__copy { min-width: 0; }
+  .mb-pblur__title {
+    margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.2;
+  }
+  .mb-pblur__sub {
+    margin: 5px 0 0; font-size: 12.5px; opacity: 0.82; line-height: 1.35;
+  }
+  .mb-pblur__arrow {
+    width: 34px; height: 34px; border-radius: 999px; flex-shrink: 0;
+    display: grid; place-items: center;
+    background: color-mix(in srgb, var(--bg) 18%, transparent);
+    border: 1px solid color-mix(in srgb, var(--bg) 28%, transparent);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    color: var(--bg);
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .mb-pblur__card:hover .mb-pblur__arrow,
+  .mb-pblur__card.is-active .mb-pblur__arrow {
+    transform: translate(2px, -2px);
+  }
   @media (prefers-reduced-motion: reduce) {
-    .mb-pblur__img, .mb-pblur__veil, .mb-pblur__scrim, .mb-pblur__caption { transition: none !important; transform: none !important; }
-    .mb-pblur__veil, .mb-pblur__scrim, .mb-pblur__caption { opacity: 1; }
+    .mb-pblur__card,
+    .mb-pblur__img,
+    .mb-pblur__veil,
+    .mb-pblur__scrim,
+    .mb-pblur__caption,
+    .mb-pblur__arrow {
+      transition: none !important;
+      transform: none !important;
+    }
+    .mb-pblur__card { --pb-progress: 1; }
   }
 </style>
 <script data-motion-block="mb-progressive-blur-card">
@@ -68,25 +132,94 @@
   window.DesignPodMotion["mb-progressive-blur-card"] = function mountProgressiveBlurCard(root, opts = {}) {
     if (!root) return { setProgress() {}, destroy() {} };
     const card = root.querySelector(".mb-pblur__card");
-    if (!card) return { setProgress() {}, destroy() {} };
-    const maxBlur = typeof opts.max_blur_px === "number" ? opts.max_blur_px : 14;
-    card.style.setProperty("--blur-step", `${(maxBlur / 6).toFixed(2)}px`);
+    const veil = root.querySelector("[data-pblur-veil]");
+    if (!card || !veil) return { setProgress() {}, destroy() {} };
 
+    // Verbatim upstream ibelick/motion-primitives ProgressiveBlur math
+    const GRADIENT_ANGLES = { top: 0, right: 90, bottom: 180, left: 270 };
+    const direction = GRADIENT_ANGLES[opts.direction] !== undefined ? opts.direction : "bottom";
+    const angle = GRADIENT_ANGLES[direction];
+    const blurLayers = Math.max(2, Math.round(typeof opts.blur_layers === "number" ? opts.blur_layers : 8));
+    const segmentSize = 1 / (blurLayers + 1);
+    const maxBlur = typeof opts.max_blur_px === "number" ? opts.max_blur_px : 14;
+    const blurIntensity = typeof opts.blur_intensity === "number"
+      ? opts.blur_intensity
+      : maxBlur / Math.max(1, blurLayers - 1);
+
+    // Ensure DOM matches configured layer count and apply stepped trapezoidal masks
+    veil.innerHTML = "";
+    for (let index = 0; index < blurLayers; index++) {
+      const layer = document.createElement("div");
+      layer.className = "mb-pblur__layer";
+      const gradientStops = [
+        index * segmentSize,
+        (index + 1) * segmentSize,
+        (index + 2) * segmentSize,
+        (index + 3) * segmentSize,
+      ].map((pos, posIndex) => {
+        const alpha = posIndex === 1 || posIndex === 2 ? 1 : 0;
+        return `rgba(255, 255, 255, ${alpha}) ${(pos * 100).toFixed(4)}%`;
+      });
+      const gradient = `linear-gradient(${angle}deg, ${gradientStops.join(", ")})`;
+      const blurPx = (index * blurIntensity).toFixed(2);
+      layer.style.maskImage = gradient;
+      layer.style.webkitMaskImage = gradient;
+      layer.style.backdropFilter = `blur(${blurPx}px)`;
+      layer.style.webkitBackdropFilter = `blur(${blurPx}px)`;
+      veil.appendChild(layer);
+    }
+
+    let pinned = false;
     let manual = false;
+    let hovering = false;
+
+    const onEnter = () => {
+      hovering = true;
+      card.style.removeProperty("--pb-progress");
+    };
+    const onLeave = () => {
+      hovering = false;
+      if (!pinned) card.style.removeProperty("--pb-progress");
+    };
+    const onFocus = () => {
+      hovering = true;
+      card.style.removeProperty("--pb-progress");
+    };
+    const onBlur = () => {
+      hovering = false;
+      if (!pinned) card.style.removeProperty("--pb-progress");
+    };
     const onClick = () => {
       manual = true;
-      card.classList.toggle("is-active");
+      pinned = !pinned;
+      card.style.removeProperty("--pb-progress");
+      card.classList.toggle("is-active", pinned);
     };
+
+    card.addEventListener("pointerenter", onEnter);
+    card.addEventListener("pointerleave", onLeave);
+    card.addEventListener("focusin", onFocus);
+    card.addEventListener("focusout", onBlur);
     card.addEventListener("click", onClick);
 
     function setProgress(t) {
-      if (manual) return;
-      card.classList.toggle("is-active", t >= 0.45);
+      if (manual || hovering) return;
+      const p = Math.max(0, Math.min(1, t));
+      // Smooth continuous reveal ramp (silent at t < 0.25, full depth-of-field blur by t = 0.72)
+      const ramp = Math.max(0, Math.min(1, (p - 0.25) / 0.47));
+      const eased = 1 - Math.pow(1 - ramp, 3);
+      card.style.setProperty("--pb-progress", eased.toFixed(4));
     }
 
     return {
       setProgress,
-      destroy() { card.removeEventListener("click", onClick); },
+      destroy() {
+        card.removeEventListener("pointerenter", onEnter);
+        card.removeEventListener("pointerleave", onLeave);
+        card.removeEventListener("focusin", onFocus);
+        card.removeEventListener("focusout", onBlur);
+        card.removeEventListener("click", onClick);
+      },
     };
   };
 </script>

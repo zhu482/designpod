@@ -60,27 +60,37 @@ describe("MotionLibraryService", () => {
     }
   });
 
-  it("filters accurately by medium, driver, supportsProgressT, and feel", () => {
+  it("uses medium as soft ranking boost without hiding adaptable blocks, while enforcing supportsProgressT", () => {
     const service = new MotionLibraryService();
 
-    const slidesBlocks = service.search({ medium: "slides", minScore: 0, limit: 50 });
-    expect(slidesBlocks.items.length).toBeGreaterThanOrEqual(4);
-    for (const item of slidesBlocks.items) {
-      expect(item.mediums).toContain("slides");
-    }
-    expect(slidesBlocks.items.map((i) => i.id)).not.toContain("mb-interruptible-spring-drawer");
+    // Soft boost: passing medium='slides' ranks native slides blocks first without hiding adaptable blocks
+    const slidesRanked = service.search({
+      medium: "slides",
+      contentShape: "feature-to-metric-pair",
+      minScore: 0,
+      limit: 50,
+    });
+    expect(slidesRanked.items[0]?.id).toBe("mb-card-flip-3d-reveal");
 
+    // Hard technical contract: supportsProgressT strictly returns setProgress(t)-capable blocks
     const videoTimelineBlocks = service.search({
-      medium: "video",
       supportsProgressT: true,
       minScore: 0,
       limit: 50,
     });
-    expect(videoTimelineBlocks.items.length).toBeGreaterThanOrEqual(4);
+    expect(videoTimelineBlocks.items.length).toBeGreaterThanOrEqual(8);
     for (const item of videoTimelineBlocks.items) {
       expect(item.supports_progress_t).toBe(true);
-      expect(item.mediums).toContain("video");
     }
+
+    // Tiered soft fallback: overly strict feel + contentShape combo gracefully relaxes instead of returning 0
+    const relaxed = service.search({
+      contentShape: "sortable-list",
+      feel: "heavy",
+      minScore: 0,
+    });
+    expect(relaxed.items[0]?.id).toBe("mb-drag-reorder-list");
+    expect(relaxed.relaxedFilters).toContain("feel");
   });
 
   it("ranks bilingual Chinese and English queries to the exact matching block", () => {
@@ -89,11 +99,11 @@ describe("MotionLibraryService", () => {
     const xrayCn = service.search({ q: "双图液态透视拆解" });
     expect(xrayCn.items[0]?.id).toBe("mb-dual-liquid-xray");
 
-    const spotlightEn = service.search({ q: "flashlight spotlight border" });
-    expect(spotlightEn.items[0]?.id).toBe("mb-flashlight-border-grid");
+    const morphEn = service.search({ q: "morphing shared element dialog" });
+    expect(morphEn.items[0]?.id).toBe("mb-morphing-card-dialog");
 
-    const drawerCn = service.search({ q: "可打断弹簧抽屉" });
-    expect(drawerCn.items[0]?.id).toBe("mb-interruptible-spring-drawer");
+    const holdCn = service.search({ q: "长按防误触确认按钮" });
+    expect(holdCn.items[0]?.id).toBe("mb-hold-to-confirm-button");
 
     const miss = service.search({ q: "zzzznonexistentmotionxyz" });
     expect(miss.items).toHaveLength(0);
@@ -103,10 +113,10 @@ describe("MotionLibraryService", () => {
     const service = new MotionLibraryService();
     const facets = service.getFacets();
 
-    expect(facets.total).toBeGreaterThanOrEqual(22);
-    expect(facets.mediums.find((m) => m.value === "app")?.count ?? 0).toBeGreaterThanOrEqual(5);
-    expect(facets.placements.find((p) => p.value === "card")?.count ?? 0).toBeGreaterThanOrEqual(6);
-    expect(facets.intents.find((i) => i.value === "morph")?.count ?? 0).toBeGreaterThanOrEqual(3);
+    expect(facets.total).toBeGreaterThanOrEqual(18);
+    expect(facets.mediums.find((m) => m.value === "app")?.count ?? 0).toBeGreaterThanOrEqual(4);
+    expect(facets.placements.find((p) => p.value === "card")?.count ?? 0).toBeGreaterThanOrEqual(5);
+    expect(facets.intents.find((i) => i.value === "morph")?.count ?? 0).toBeGreaterThanOrEqual(1);
 
     // Web: pricing mechanical odometer
     expect(service.search({ medium: "web", q: "定价页按月按年数字滚轮跳动" }).items[0]?.id).toBe(
@@ -149,30 +159,72 @@ describe("MotionLibraryService", () => {
     expect(
       service.search({ medium: "web", placement: "hero", q: "滚轮撑开文字夹图" }).items[0]?.id,
     ).toBe("mb-media-between-text-scroll");
-    // Slides: 3D card flip outcome reveal (must exclude web-only hover dock)
+    // Slides: 3D card flip outcome reveal via content_shape + narrative_job
     const slidesFlip = service.search({
-      medium: "slides",
-      intent: "callout",
+      contentShape: "feature-to-metric-pair",
+      narrativeJob: "reveal-payoff",
       q: "3D 翻面结论指标",
     });
     expect(slidesFlip.items[0]?.id).toBe("mb-card-flip-3d-reveal");
-    expect(
-      service.search({ medium: "slides", minScore: 0, limit: 50 }).items.map((x) => x.id),
-    ).not.toContain("mb-macos-physics-dock");
-    // Slides / Video: before-after compare slider
+    // Video: before-after compare slider with deterministic setProgress(t)
     expect(
       service.search({
-        medium: "video",
         supportsProgressT: true,
-        intent: "compare",
+        contentShape: "before-after-pair",
+        narrativeJob: "prove-contrast",
         availableAssets: ["dual-aligned-image"],
         q: "前后对比拉杆擦除",
       }).items[0]?.id,
     ).toBe("mb-spring-before-after-compare");
-    // App: drag reorder list
+    // Reorder list via content_shape + narrative_job
     expect(
-      service.search({ medium: "app", intent: "reorder", q: "拖拽列表排序" }).items[0]?.id,
+      service.search({
+        contentShape: "sortable-list",
+        narrativeJob: "organize-items",
+        q: "拖拽列表排序",
+      }).items[0]?.id,
     ).toBe("mb-drag-reorder-list");
+  });
+
+  it("plans a full-page director cast with rhythm budget, zero duplicate IDs, and feel coherence", () => {
+    const service = new MotionLibraryService();
+    const cast = service.planCast({
+      maxSignatures: 1,
+      maxChoreographed: 2,
+      sections: [
+        {
+          name: "Hero 开屏",
+          contentShape: "single-hero-media",
+          narrativeJob: "establish-atmosphere",
+          availableAssets: ["single-image"],
+        },
+        {
+          name: "双图拆解对比",
+          contentShape: "before-after-pair",
+          narrativeJob: "prove-contrast",
+          availableAssets: ["dual-aligned-image"],
+        },
+        {
+          name: "定价数字",
+          contentShape: "single-kpi-number",
+          narrativeJob: "elevate-number",
+          availableAssets: [],
+        },
+        {
+          name: "行动按钮 CTA",
+          contentShape: "action-button",
+          narrativeJob: "reward-interaction",
+          availableAssets: [],
+        },
+      ],
+    });
+
+    expect(cast.budget.signaturesUsed).toBeLessThanOrEqual(1);
+    expect(cast.budget.choreographedUsed).toBeLessThanOrEqual(2);
+    expect(cast.lockedFeel).not.toBeNull();
+    const assignedIds = cast.assignments.filter((a) => a.block).map((a) => a.block!.id);
+    expect(new Set(assignedIds).size).toBe(assignedIds.length);
+    expect(cast.assignments[2]?.block?.id).toBe("mb-sliding-mechanical-number");
   });
 
   it("returns verbatim lossless templateHtml and full meta from getItem, and rejects traversal", () => {

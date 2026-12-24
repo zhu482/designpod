@@ -15,11 +15,24 @@
     "平滑让位",
     "微交互"
   ],
-  "mediums": ["web", "app"],
-  "drivers": ["pointer"],
-  "placements": ["card", "control"],
-  "intents": ["reorder", "feedback"],
-  "requires_assets": ["none"],
+  "mediums": [
+    "web",
+    "app"
+  ],
+  "drivers": [
+    "pointer"
+  ],
+  "placements": [
+    "card",
+    "control"
+  ],
+  "intents": [
+    "reorder",
+    "feedback"
+  ],
+  "requires_assets": [
+    "none"
+  ],
   "feel": "crisp",
   "quality_score": 8.9,
   "risk_tier": "safe",
@@ -40,18 +53,48 @@
     "mobile_fallback": "触控拖动锁定纵轴并禁用页面误滚动，操作精准跟手",
     "reduced_motion": "取消邻项滑移过渡，保留即时重排与边框高亮反馈"
   },
-  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
   "slots": [
-    { "key": "items", "type": "list", "required": true, "desc": "可拖拽排序的条目列表" }
+    {
+      "key": "items",
+      "type": "list",
+      "required": true,
+      "desc": "可拖拽排序的条目列表"
+    }
   ],
   "params": {
-    "swap_ms": { "default": 210, "range": [120, 360], "desc": "邻项让位 FLIP 动画时长（毫秒）" }
+    "swap_ms": {
+      "default": 210,
+      "range": [
+        120,
+        360
+      ],
+      "desc": "邻项让位 FLIP 动画时长（毫秒）"
+    }
   },
-  "media": { "aspect_ratio": "4:3" },
-  "files": { "template": "template.html" },
+  "media": {
+    "aspect_ratio": "4:3"
+  },
+  "files": {
+    "template": "template.html"
+  },
   "source": {
     "origin": "mit-adapted",
     "reference": "juandinella/microinteractions.dev:DragReorder",
     "license": "MIT"
-  }
+  },
+  "content_shape": "sortable-list",
+  "narrative_jobs": [
+    "organize-items",
+    "reward-interaction"
+  ],
+  "energy_role": "micro",
+  "footprint": "card-unit"
 }

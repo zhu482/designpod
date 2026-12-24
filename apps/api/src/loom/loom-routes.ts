@@ -79,6 +79,7 @@ import type {
   LoomNotificationChannelUpdateInput,
   LoomWorkflowApprovalSubmitInput,
   LoomWorkflowCreateInput,
+  LoomWorkflowRun,
   LoomWorkflowRunOrigin,
   LoomWorkflowRunStartInput,
   LoomWorkflowSummary,
@@ -120,6 +121,11 @@ import {
   LoomCliRuntimeManager,
 } from "@designpod/studio-engine/cli-runtime-manager";
 import { createCuratedAppsMirror } from "@designpod/studio-engine/curated-apps-mirror";
+import type {
+  ExtractDesignSystemResult,
+  LoomDesignSystemStore,
+} from "@designpod/studio-engine/design-system";
+import { extractDesignSystemAsset } from "@designpod/studio-engine/design-system";
 import { imageSizeOfBytes } from "@designpod/studio-engine/image-size";
 import { isValidReportDate } from "@designpod/studio-engine/inspiration/daily-report/report";
 import {
@@ -269,6 +275,8 @@ export interface MountLoomRoutesDeps {
 
 export interface MountedLoomHandles {
   readonly close: () => void;
+  /** Shared engine data directory for workspace settings and derived artifacts. */
+  readonly engineDataRoot: string;
   /** Shared canvas state store so background API jobs trigger live WebSocket revision pushes. */
   readonly canvasStore: LoomCanvasStore;
   /** Handles HTTP upgrade requests for real-time Loom canvas collaboration sockets. Returns true if claimed. */
@@ -279,7 +287,13 @@ export interface MountedLoomHandles {
   readonly mediaReady: Promise<void>;
   /** Shared inspiration service for PPT slides anchors & dataviz structure references. */
   readonly inspirationService: LoomInspirationService;
-  /** Starts a workflow run using the full-capability API WorkflowRunner (shared by routines). */
+  /** Shared per-space personal asset library store (reuses process SQLite handles). */
+  readonly getPersonalAssetStore: (spaceId: string) => LoomPersonalAssetStore;
+  /** Shared per-space DESIGN.md store (reuses process store instances). */
+  readonly getDesignSystemStore: (spaceId: string) => LoomDesignSystemStore;
+  /** Shared per-space workflow definition & run store (reuses process SQLite handles). */
+  readonly getWorkflowStore: (spaceId: string) => LoomWorkflowStore;
+  /** Starts a workflow run using the full-capability API WorkflowRunner (shared by routines and MCP). */
   readonly startWorkflowRun: (input: {
     spaceId: string;
     userId: string;
@@ -289,6 +303,17 @@ export interface MountedLoomHandles {
     origin?: LoomWorkflowRunOrigin;
     locale?: LoomLocale;
   }) => { id: string; workflowName: string } | null;
+  /** Cancels an active workflow run through the shared API WorkflowRunner. */
+  readonly cancelWorkflowRun: (spaceId: string, runId: string) => LoomWorkflowRun | null;
+  /** Extracts a v4 DESIGN.md from a public URL using the shared multimodal prompt runner when available. */
+  readonly extractDesignSystem: (input: {
+    spaceId: string;
+    userId: string;
+    url: string;
+    name?: string | undefined;
+    captureMode?: "quick" | "deep" | undefined;
+    locale?: LoomLocale | undefined;
+  }) => Promise<ExtractDesignSystemResult>;
   /** Lists workflows with an active `schedule` trigger in the given space (reuses cached store). */
   readonly listScheduledWorkflows: (spaceId: string) => LoomWorkflowSummary[];
 }
@@ -6920,7 +6945,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     return refs;
   };
 
-  mountLoomDesignSystemRoutes(app, {
+  const designSystemRoutes = mountLoomDesignSystemRoutes(app, {
     engineDataRoot,
     requireActor,
     findCanvasReferences: findDesignSystemCanvasReferences,
@@ -7077,10 +7102,14 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
 
   return {
     handleUpgrade: handleCollabUpgrade,
+    engineDataRoot,
     mediaService,
     mediaReady,
     inspirationService,
     canvasStore,
+    getPersonalAssetStore,
+    getDesignSystemStore: designSystemRoutes.getStore,
+    getWorkflowStore,
     startWorkflowRun: (input) => {
       const spaceKey = sanitizeSegment(input.spaceId) ?? "default";
       const store = getWorkflowStore(input.spaceId);
@@ -7101,6 +7130,39 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         ),
       );
       return { id: wfRun.id, workflowName: wf.name };
+    },
+    cancelWorkflowRun: (spaceId, runId) => {
+      const store = getWorkflowStore(spaceId);
+      if (!store.getRun(runId)) return null;
+      return getWorkflowRunner(spaceId).cancelRun(runId);
+    },
+    extractDesignSystem: async (input) => {
+      const spaceKey = sanitizeSegment(input.spaceId) ?? "default";
+      const store = designSystemRoutes.getStore(input.spaceId);
+      return extractDesignSystemAsset({
+        store,
+        engineDataRoot,
+        spaceKey,
+        input: {
+          mode: "url",
+          url: input.url,
+          ...(input.name ? { name: input.name } : {}),
+          captureMode: input.captureMode === "deep" ? "deep" : "quick",
+        },
+        locale: input.locale ?? "en",
+        browserActor: "user",
+        ...(deps.runPersonalAssetPrompt
+          ? {
+              runMultimodalPrompt: (prompt, imagePaths, options) =>
+                deps.runPersonalAssetPrompt!(
+                  { userId: input.userId, spaceId: input.spaceId },
+                  prompt,
+                  imagePaths,
+                  options,
+                ),
+            }
+          : {}),
+      });
     },
     listScheduledWorkflows: (spaceId) => {
       const store = getWorkflowStore(spaceId);

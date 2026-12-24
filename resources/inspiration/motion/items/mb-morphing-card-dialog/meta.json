@@ -15,11 +15,24 @@
     "详情弹窗",
     "卡片展开"
   ],
-  "mediums": ["web", "app"],
-  "drivers": ["click"],
-  "placements": ["card", "modal"],
-  "intents": ["morph", "showcase"],
-  "requires_assets": ["single-image"],
+  "mediums": [
+    "web",
+    "app"
+  ],
+  "drivers": [
+    "click"
+  ],
+  "placements": [
+    "card",
+    "modal"
+  ],
+  "intents": [
+    "morph",
+    "showcase"
+  ],
+  "requires_assets": [
+    "single-image"
+  ],
   "feel": "crisp",
   "quality_score": 9.3,
   "risk_tier": "safe",
@@ -40,21 +53,66 @@
     "mobile_fallback": "移动端自动占满 92% 屏宽，保留平滑原地缩放展开",
     "reduced_motion": "关闭位移形变，改为瞬间清晰显隐详情层"
   },
-  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
   "slots": [
-    { "key": "image", "type": "image", "required": true, "desc": "卡片与详情共享的高清主图" },
-    { "key": "title", "type": "text", "required": true, "desc": "标题" },
-    { "key": "subtitle", "type": "text", "required": false, "desc": "副标题/作者" },
-    { "key": "body", "type": "text", "required": true, "desc": "展开后揭示的详细正文" }
+    {
+      "key": "image",
+      "type": "image",
+      "required": true,
+      "desc": "卡片与详情共享的高清主图"
+    },
+    {
+      "key": "title",
+      "type": "text",
+      "required": true,
+      "desc": "标题"
+    },
+    {
+      "key": "subtitle",
+      "type": "text",
+      "required": false,
+      "desc": "副标题/作者"
+    },
+    {
+      "key": "body",
+      "type": "text",
+      "required": true,
+      "desc": "展开后揭示的详细正文"
+    }
   ],
   "params": {
-    "duration_ms": { "default": 420, "range": [260, 620], "desc": "FLIP 原地变形时长（毫秒）" }
+    "duration_ms": {
+      "default": 420,
+      "range": [
+        260,
+        620
+      ],
+      "desc": "FLIP 原地变形时长（毫秒）"
+    }
   },
-  "media": { "aspect_ratio": "4:3" },
-  "files": { "template": "template.html" },
+  "media": {
+    "aspect_ratio": "4:3"
+  },
+  "files": {
+    "template": "template.html"
+  },
   "source": {
     "origin": "mit-adapted",
     "reference": "ibelick/motion-primitives:morphing-dialog",
     "license": "MIT"
-  }
+  },
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "focus-on-detail",
+    "reward-interaction"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "card-unit"
 }

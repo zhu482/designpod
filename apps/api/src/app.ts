@@ -1242,7 +1242,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
   mountRpcRoute(app, router, requestSession, originEnv);
   mountBotAccess(
     app,
-    { ...routerDeps, router, encryptionKey: env.encryptionKey, dataDir: env.dataDir },
+    { ...routerDeps, router, encryptionKey: env.encryptionKey, dataDir: env.dataDir, loomHandles },
     mcpAuth,
   );
   mountAccountExportRoute(app, { prisma, auth, artifacts, home });

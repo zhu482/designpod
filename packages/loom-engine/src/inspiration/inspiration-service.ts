@@ -57,6 +57,8 @@ import { createJimengService } from "./jimeng.js";
 import { JimengGalleryDb, JimengThumbService, jimengThumbPath } from "./jimeng-cache.js";
 import { isJimengImageUrl } from "./jimeng-parser.js";
 import type {
+  MotionCastPlanInput,
+  MotionCastPlanResult,
   MotionFacetsResponse,
   MotionItemDetail,
   MotionSearchInput,
@@ -912,6 +914,10 @@ export class LoomInspirationService {
 
   searchMotion(input: MotionSearchInput = {}): MotionSearchResult {
     return this.motionLibrary.search(input);
+  }
+
+  planMotionCast(input: MotionCastPlanInput): MotionCastPlanResult {
+    return this.motionLibrary.planCast(input);
   }
 
   getMotionItem(

@@ -8,7 +8,10 @@
     "name",
     "category",
     "tags",
-    "mediums",
+    "content_shape",
+    "narrative_jobs",
+    "energy_role",
+    "footprint",
     "drivers",
     "requires_assets",
     "feel",
@@ -47,6 +50,49 @@
       "minItems": 1,
       "maxItems": 16,
       "items": { "type": "string", "minLength": 1 }
+    },
+    "content_shape": {
+      "type": "string",
+      "enum": [
+        "headline-only",
+        "before-after-pair",
+        "feature-to-metric-pair",
+        "multi-item-cards",
+        "single-hero-media",
+        "single-kpi-number",
+        "nav-links-or-icons",
+        "action-button",
+        "sortable-list",
+        "logo-or-gallery-strip",
+        "metric-series",
+        "overlay-sheet"
+      ]
+    },
+    "narrative_jobs": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "prove-contrast",
+          "reveal-payoff",
+          "unpack-steps",
+          "focus-on-detail",
+          "elevate-number",
+          "reward-interaction",
+          "establish-atmosphere",
+          "organize-items"
+        ]
+      }
+    },
+    "energy_role": {
+      "type": "string",
+      "enum": ["signature", "choreographed", "micro"]
+    },
+    "footprint": {
+      "type": "string",
+      "enum": ["full-viewport", "section-block", "card-unit", "inline-control"]
     },
     "mediums": {
       "type": "array",

@@ -1,54 +1,286 @@
-<!-- MOTION BLOCK: mb-kinetic-line-mask | 100% DESIGN.md tokens | supports setProgress(t ∈ [0,1]) -->
+<!-- MOTION BLOCK: mb-kinetic-line-mask | 100% DESIGN.md tokens | Expo-Out masked editorial rise + replay lock | supports setProgress(t ∈ [0,1]) -->
 <section class="mb-ktype" data-motion-id="mb-kinetic-line-mask">
-  <span class="mb-ktype__eyebrow" data-slot="eyebrow">MANIFESTO · 01</span>
-  <h2 class="mb-ktype__title" data-slot="lines">
-    <span class="mb-ktype__mask"><span class="mb-ktype__line">删掉一切装饰噪音</span></span>
-    <span class="mb-ktype__mask"><span class="mb-ktype__line">让画面只剩结构与节奏</span></span>
-  </h2>
-  <p class="mb-ktype__manifesto" data-slot="manifesto">每一帧进场都有物理分量，每一次停顿都在为高潮让路。</p>
+  <div class="mb-ktype__card">
+    <div class="mb-ktype__aura" aria-hidden="true"></div>
+
+    <header class="mb-ktype__top">
+      <div class="mb-ktype__mask mb-ktype__mask--eyebrow">
+        <span class="mb-ktype__eyebrow" data-slot="eyebrow">
+          <span class="mb-ktype__dot" aria-hidden="true"></span>
+          MANIFESTO · 01
+        </span>
+      </div>
+      <button class="mb-ktype__replay" type="button" aria-label="重播排版入场动画">
+        <svg class="mb-ktype__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+        <span>重播</span>
+      </button>
+    </header>
+
+    <h2 class="mb-ktype__title" data-slot="lines">
+      <span class="mb-ktype__mask"><span class="mb-ktype__line">删掉一切装饰噪音</span></span>
+      <span class="mb-ktype__mask"><span class="mb-ktype__line">让画面只剩结构</span></span>
+      <span class="mb-ktype__mask"><span class="mb-ktype__line mb-ktype__line--closing">与呼吸般的节奏<span class="mb-ktype__period">.</span></span></span>
+    </h2>
+
+    <div class="mb-ktype__rule" aria-hidden="true"></div>
+
+    <div class="mb-ktype__subwrap">
+      <p class="mb-ktype__manifesto" data-slot="manifesto">每一帧进场都有物理分量，每一次停顿都在为高潮让路。</p>
+    </div>
+
+    <footer class="mb-ktype__foot" aria-hidden="true">
+      <span class="mb-ktype__spec">EXPO-OUT · 0.16, 1, 0.3, 1</span>
+      <div class="mb-ktype__track">
+        <div class="mb-ktype__bar"></div>
+      </div>
+      <span class="mb-ktype__readout">t = 0.00</span>
+    </footer>
+  </div>
 </section>
 <style data-motion-block="mb-kinetic-line-mask">
-  .mb-ktype { max-width: 960px; margin: 0 auto; padding: clamp(56px, 9vh, 112px) 24px; color: var(--ink); }
-  .mb-ktype__eyebrow {
-    display: inline-block; font-size: 11px; font-weight: 650; letter-spacing: 0.16em;
-    text-transform: uppercase; color: var(--accent); margin-bottom: 16px;
+  .mb-ktype {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: clamp(24px, 4.5vh, 48px) 20px;
+    color: var(--ink);
   }
-  .mb-ktype__title {
-    margin: 0 0 24px; font-size: clamp(32px, 5.4vw, 72px); line-height: 1.08;
-    letter-spacing: -0.035em; font-weight: 750;
+  .mb-ktype__card {
+    position: relative;
+    overflow: hidden;
+    border-radius: 28px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 18px 48px color-mix(in srgb, var(--ink) 8%, transparent));
+    padding: clamp(28px, 5vw, 56px);
+  }
+  .mb-ktype__aura {
+    position: absolute;
+    top: -110px;
+    right: -80px;
+    width: 360px;
+    height: 280px;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent-soft, var(--line)) 30%, transparent) 0%,
+      color-mix(in srgb, var(--accent-warm, var(--line)) 14%, transparent) 50%,
+      transparent 74%
+    );
+    pointer-events: none;
+  }
+  .mb-ktype__top {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: clamp(28px, 4vw, 44px);
   }
   .mb-ktype__mask {
-    display: block; overflow: clip;
-    padding-bottom: 0.08em; margin-bottom: -0.08em; /* 防止裁切 g/y/p/q 下延 */
+    display: block;
+    overflow: hidden;
+    padding-bottom: 0.1em;
+    margin-bottom: -0.1em;
+  }
+  .mb-ktype__mask--eyebrow {
+    padding-bottom: 0.16em;
+    margin-bottom: -0.16em;
+  }
+  .mb-ktype__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    will-change: transform, opacity;
+  }
+  .mb-ktype__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+  }
+  .mb-ktype__replay {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 13px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 620;
+    cursor: pointer;
+    transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 140ms ease;
+  }
+  .mb-ktype__replay:hover {
+    background-color: var(--surface-subtle, var(--bg));
+    border-color: color-mix(in srgb, var(--ink) 24%, var(--line));
+  }
+  .mb-ktype__replay:active {
+    transform: scale(0.96);
+  }
+  .mb-ktype__replay:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink) 28%, transparent);
+  }
+  .mb-ktype__icon {
+    width: 13px;
+    height: 13px;
+    transition: transform 460ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .mb-ktype__replay:hover .mb-ktype__icon {
+    transform: rotate(-36deg);
+  }
+  .mb-ktype__replay.is-playing .mb-ktype__icon {
+    transform: rotate(-360deg);
+  }
+  .mb-ktype__title {
+    position: relative;
+    margin: 0;
+    font-size: clamp(32px, 5.4vw, 68px);
+    line-height: 1.08;
+    letter-spacing: -0.04em;
+    font-weight: 760;
+    color: var(--ink);
   }
   .mb-ktype__line {
-    display: block; transform: translateY(108%);
+    display: block;
+    transform-origin: left bottom;
+    transform: translateY(108%) skewY(2deg);
     will-change: transform;
   }
-  .mb-ktype__manifesto {
-    margin: 0; max-width: 40ch; font-size: clamp(18px, 2.2vw, 26px);
-    line-height: 1.55; letter-spacing: -0.015em; color: var(--ink);
+  .mb-ktype__line--closing {
+    color: color-mix(in srgb, var(--ink) 88%, var(--muted));
   }
-  .mb-ktype__seg { display: inline; opacity: 0.22; transition: opacity 160ms cubic-bezier(0.16, 1, 0.3, 1); }
+  .mb-ktype__period {
+    color: var(--accent-warm, var(--accent));
+    margin-left: 0.04em;
+  }
+  .mb-ktype__rule {
+    position: relative;
+    height: 1px;
+    margin: clamp(26px, 4vw, 40px) 0 clamp(20px, 2.8vw, 28px);
+    background: var(--line);
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
+  }
+  .mb-ktype__subwrap {
+    position: relative;
+    max-width: 44ch;
+  }
+  .mb-ktype__manifesto {
+    margin: 0;
+    font-size: clamp(17px, 2.15vw, 24px);
+    line-height: 1.58;
+    letter-spacing: -0.015em;
+    font-weight: 500;
+    color: var(--ink);
+    will-change: transform, opacity;
+  }
+  .mb-ktype__seg {
+    display: inline;
+    opacity: 0.22;
+    transition: opacity 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .mb-ktype__foot {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: clamp(28px, 4vw, 42px);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-ktype__spec {
+    white-space: nowrap;
+  }
+  .mb-ktype__track {
+    flex: 1;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--line);
+    overflow: hidden;
+  }
+  .mb-ktype__bar {
+    height: 100%;
+    width: 100%;
+    border-radius: 999px;
+    background: var(--ink);
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
+  }
+  .mb-ktype__readout {
+    min-width: 60px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  @media (max-width: 560px) {
+    .mb-ktype__spec {
+      display: none;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
-    .mb-ktype__line { transform: none !important; }
-    .mb-ktype__seg { opacity: 1 !important; transition: none; }
+    .mb-ktype__eyebrow,
+    .mb-ktype__line,
+    .mb-ktype__rule,
+    .mb-ktype__manifesto,
+    .mb-ktype__bar {
+      transform: none !important;
+      opacity: 1 !important;
+    }
+    .mb-ktype__seg {
+      opacity: 1 !important;
+      transition: none !important;
+    }
+    .mb-ktype__replay,
+    .mb-ktype__icon {
+      transition: none !important;
+    }
   }
 </style>
 <script data-motion-block="mb-kinetic-line-mask">
   window.DesignPodMotion = window.DesignPodMotion || {};
   window.DesignPodMotion["mb-kinetic-line-mask"] = function mountKineticLineMask(root, opts = {}) {
-    if (!root) return { setProgress() {}, destroy() {} };
+    if (!root) return { setProgress() {}, replay() {}, destroy() {} };
+    const eyebrow = root.querySelector(".mb-ktype__eyebrow");
     const lines = Array.from(root.querySelectorAll(".mb-ktype__line"));
+    const rule = root.querySelector(".mb-ktype__rule");
     const manifesto = root.querySelector(".mb-ktype__manifesto");
+    const bar = root.querySelector(".mb-ktype__bar");
+    const readout = root.querySelector(".mb-ktype__readout");
+    const replayBtn = root.querySelector(".mb-ktype__replay");
+
     const dimOpacity = typeof opts.dim_opacity === "number" ? opts.dim_opacity : 0.22;
+    const staggerMs = typeof opts.stagger_ms === "number" ? opts.stagger_ms : 75;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    // Exact Expo-Out curve matching cubic-bezier(0.16, 1, 0.3, 1)
+    const easeOutExpo = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
 
     let segs = [];
     if (manifesto) {
       const text = manifesto.textContent || "";
-      const chunks = text.match(/[\u4e00-\u9fff]{1,2}|[A-Za-z0-9-]+|[^\s\u4e00-\u9fffA-Za-z0-9-]+|\s+/g) || [text];
+      const chunks =
+        text.match(/[\u4e00-\u9fff]{1,2}|[A-Za-z0-9-]+|[^\s\u4e00-\u9fffA-Za-z0-9-]+|\s+/g) || [text];
       manifesto.textContent = "";
       segs = chunks.map((ch) => {
         const s = document.createElement("span");
@@ -60,24 +292,63 @@
       });
     }
 
-    const easeOutExpo = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
+    // Derive normalized line stagger from stagger_ms (default 75ms ≈ 0.083)
+    const lineStep = clamp(staggerMs / 900, 0.045, 0.13);
 
-    // Unified deterministic progress contract: t in [0, 1] (Web scroll / Slides step / Video frame)
-    function setProgress(t) {
+    function applyProgress(t) {
       const p = clamp(t, 0, 1);
+      if (readout) readout.textContent = `t = ${p.toFixed(2)}`;
+      if (bar) bar.style.transform = `scaleX(${p.toFixed(4)})`;
+
       if (reduced) {
-        lines.forEach((l) => { l.style.transform = "translateY(0%)"; });
-        segs.forEach((s) => { s.style.opacity = "1"; });
+        if (eyebrow) {
+          eyebrow.style.transform = "translateY(0%)";
+          eyebrow.style.opacity = "1";
+        }
+        lines.forEach((l) => {
+          l.style.transform = "translateY(0%) skewY(0deg)";
+        });
+        if (rule) rule.style.transform = "scaleX(1)";
+        if (manifesto) {
+          manifesto.style.transform = "translateY(0px)";
+          manifesto.style.opacity = "1";
+        }
+        segs.forEach((s) => {
+          s.style.opacity = "1";
+        });
         return;
       }
-      // 0..0.48: staggered headline line reveal
+
+      // 0.00..0.24: eyebrow pill masked entrance
+      if (eyebrow) {
+        const ep = easeOutExpo(clamp(p / 0.24, 0, 1));
+        eyebrow.style.transform = `translateY(${((1 - ep) * 118).toFixed(2)}%)`;
+        eyebrow.style.opacity = ep.toFixed(3);
+      }
+
+      // 0.05..0.58: staggered headline line mask rise with subtle baseline skew settle
       lines.forEach((l, i) => {
-        const start = i * 0.09;
-        const lp = clamp((p - start) / 0.34, 0, 1);
-        const y = (1 - easeOutExpo(lp)) * 108;
-        l.style.transform = `translateY(${y.toFixed(2)}%)`;
+        const start = 0.05 + i * lineStep;
+        const lp = easeOutExpo(clamp((p - start) / 0.34, 0, 1));
+        const y = (1 - lp) * 108;
+        const skew = (1 - lp) * 2.2;
+        l.style.transform = `translateY(${y.toFixed(2)}%) skewY(${skew.toFixed(2)}deg)`;
       });
-      // 0.32..1.0: manifesto sequential highlight
+
+      // 0.24..0.56: hairline rule draw
+      if (rule) {
+        const rp = easeOutExpo(clamp((p - 0.24) / 0.32, 0, 1));
+        rule.style.transform = `scaleX(${rp.toFixed(4)})`;
+      }
+
+      // 0.28..0.56: subcopy block settle
+      if (manifesto) {
+        const sp = easeOutExpo(clamp((p - 0.28) / 0.28, 0, 1));
+        manifesto.style.transform = `translateY(${((1 - sp) * 14).toFixed(2)}px)`;
+        manifesto.style.opacity = sp.toFixed(3);
+      }
+
+      // 0.32..1.00: sequential word-by-word illumination
       const mp = clamp((p - 0.32) / 0.68, 0, 1);
       const count = segs.length || 1;
       segs.forEach((s, i) => {
@@ -87,7 +358,55 @@
       });
     }
 
-    setProgress(reduced ? 1 : 0);
-    return { setProgress, destroy() {} };
+    let manualLock = false;
+    let rafId = 0;
+
+    function replay() {
+      manualLock = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      if (reduced) {
+        applyProgress(1);
+        return;
+      }
+      if (replayBtn) {
+        replayBtn.classList.remove("is-playing");
+        void replayBtn.offsetWidth;
+        replayBtn.classList.add("is-playing");
+      }
+      const durationMs = 1650;
+      const startTs = performance.now();
+      applyProgress(0);
+
+      const step = (now) => {
+        const t = clamp((now - startTs) / durationMs, 0, 1);
+        applyProgress(t);
+        if (t < 1) {
+          rafId = requestAnimationFrame(step);
+        } else {
+          rafId = 0;
+          if (replayBtn) replayBtn.classList.remove("is-playing");
+        }
+      };
+      rafId = requestAnimationFrame(step);
+    }
+
+    function setProgress(t) {
+      if (manualLock) return;
+      applyProgress(t);
+    }
+
+    if (replayBtn) {
+      replayBtn.addEventListener("click", replay);
+    }
+
+    applyProgress(reduced ? 1 : 0);
+    return {
+      setProgress,
+      replay,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        if (replayBtn) replayBtn.removeEventListener("click", replay);
+      },
+    };
   };
 </script>

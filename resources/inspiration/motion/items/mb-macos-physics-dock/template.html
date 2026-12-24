@@ -1,113 +1,455 @@
-<!-- MOTION BLOCK: mb-macos-physics-dock | 1:1 continuous-distance spring magnification dock -->
+<!-- MOTION BLOCK: mb-macos-physics-dock | 1:1 motion-primitives Dock physics (mass: 0.1, stiffness: 150, damping: 12, distance: 150, magnification: 80, panelHeight: 64) -->
 <nav class="mb-dock-wrap" data-motion-id="mb-macos-physics-dock" aria-label="快捷工具坞">
-  <div class="mb-dock" data-slot="items">
-    <button class="mb-dock__item" type="button" data-label="首页" aria-label="首页">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1z"/></svg>
-      <span class="mb-dock__tip">首页</span>
-    </button>
-    <button class="mb-dock__item" type="button" data-label="作品" aria-label="作品">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-      <span class="mb-dock__tip">作品</span>
-    </button>
-    <button class="mb-dock__item" type="button" data-label="画布" aria-label="画布">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-      <span class="mb-dock__tip">画布</span>
-    </button>
-    <button class="mb-dock__item" type="button" data-label="动效" aria-label="动效">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
-      <span class="mb-dock__tip">动效</span>
-    </button>
-    <button class="mb-dock__item" type="button" data-label="消息" aria-label="消息">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"/><path d="m3 7 9 6 9-6"/></svg>
-      <span class="mb-dock__tip">消息</span>
-    </button>
-    <button class="mb-dock__item" type="button" data-label="设置" aria-label="设置">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M2 12h3m14 0h3M4.9 19.1l2.1-2.1m10-10 2.1-2.1"/></svg>
-      <span class="mb-dock__tip">设置</span>
-    </button>
+  <div class="mb-dock__card">
+    <div class="mb-dock__aura" aria-hidden="true"></div>
+    <header class="mb-dock__head">
+      <div>
+        <span class="mb-dock__kicker">APPLICATION DOCK</span>
+        <h3 class="mb-dock__heading">桌面级物理放大坞</h3>
+      </div>
+      <span class="mb-dock__active-pill" data-dock-current>首页</span>
+    </header>
+
+    <div class="mb-dock__row" data-dock-row>
+      <div class="mb-dock" role="toolbar" aria-label="快捷应用栏" data-slot="items" data-dock-panel>
+        <button class="mb-dock__item is-active" type="button" data-label="首页" aria-label="首页">
+          <span class="mb-dock__tip" role="tooltip">首页</span>
+          <span class="mb-dock__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1z"/></svg>
+          </span>
+        </button>
+        <button class="mb-dock__item" type="button" data-label="作品" aria-label="作品">
+          <span class="mb-dock__tip" role="tooltip">作品</span>
+          <span class="mb-dock__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+          </span>
+        </button>
+        <button class="mb-dock__item" type="button" data-label="组件" aria-label="组件">
+          <span class="mb-dock__tip" role="tooltip">组件</span>
+          <span class="mb-dock__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 8.5 9 12l-3.5 3.5L2 12l3.5-3.5Z"/><path d="m12 2 3.5 3.5L12 9 8.5 5.5 12 2Z"/><path d="M18.5 8.5 22 12l-3.5 3.5L15 12l3.5-3.5Z"/><path d="m12 15 3.5 3.5L12 22l-3.5-3.5L12 15Z"/></svg>
+          </span>
+        </button>
+        <button class="mb-dock__item" type="button" data-label="动态" aria-label="动态">
+          <span class="mb-dock__tip" role="tooltip">动态</span>
+          <span class="mb-dock__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          </span>
+        </button>
+        <button class="mb-dock__item" type="button" data-label="日志" aria-label="日志">
+          <span class="mb-dock__tip" role="tooltip">日志</span>
+          <span class="mb-dock__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h12a2 2 0 0 0 2-2v-2H10v2a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v3h4"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M15 8h-5"/><path d="M15 12h-5"/></svg>
+          </span>
+        </button>
+        <button class="mb-dock__item" type="button" data-label="消息" aria-label="消息">
+          <span class="mb-dock__tip" role="tooltip">消息</span>
+          <span class="mb-dock__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+          </span>
+        </button>
+        <button class="mb-dock__item" type="button" data-label="外观" aria-label="外观">
+          <span class="mb-dock__tip" role="tooltip">外观</span>
+          <span class="mb-dock__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8a2.83 2.83 0 0 0 4 4 4 4 0 1 1-4-4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.3 17.7-1.4 1.4"/><path d="m19.1 4.9-1.4 1.4"/></svg>
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <footer class="mb-dock__foot">
+      <span>横向划过图标体验邻域连续放大</span>
+      <span class="mb-dock__mono">M 0.1 · K 150 · C 12</span>
+    </footer>
   </div>
 </nav>
 <style data-motion-block="mb-macos-physics-dock">
-  .mb-dock-wrap { display: flex; justify-content: center; align-items: flex-end; min-height: 140px; padding: 36px 16px 16px; color: var(--ink); }
+  .mb-dock-wrap {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 28px 20px;
+    color: var(--ink);
+  }
+  .mb-dock__card {
+    position: relative;
+    overflow: hidden;
+    width: min(560px, 100%);
+    padding: 24px 24px 20px;
+    border-radius: 24px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-dock__aura {
+    position: absolute;
+    bottom: -48px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 340px;
+    height: 170px;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent-soft, var(--line)) 32%, transparent) 0%,
+      color-mix(in srgb, var(--accent-warm, var(--line)) 14%, transparent) 52%,
+      transparent 74%
+    );
+    pointer-events: none;
+  }
+  .mb-dock__head {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .mb-dock__kicker {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-dock__heading {
+    margin: 4px 0 0;
+    font-size: 18px;
+    font-weight: 720;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+  .mb-dock__active-pill {
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--bg);
+    font-size: 11px;
+    font-weight: 620;
+    white-space: nowrap;
+  }
+  .mb-dock__row {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    height: 64px;
+    max-width: 100%;
+    padding-bottom: 10px;
+    overflow: visible;
+  }
   .mb-dock {
-    display: inline-flex; align-items: flex-end; gap: 10px; height: 64px; padding: 10px 14px;
-    border-radius: 22px; background: var(--surface); border: 1px solid var(--line);
-    box-shadow: 0 14px 36px color-mix(in srgb, var(--ink) 12%, transparent);
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 12px;
+    height: 64px;
+    padding: 0 14px 12px;
+    border-radius: 20px;
+    background: color-mix(in srgb, var(--surface-subtle, var(--bg)) 82%, var(--surface));
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, 0 14px 32px color-mix(in srgb, var(--ink) 10%, transparent));
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
   }
   .mb-dock__item {
-    position: relative; width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--line);
-    background: var(--bg); color: var(--ink); cursor: pointer; padding: 0;
-    display: grid; place-items: center; flex-shrink: 0; will-change: width, height;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    aspect-ratio: 1 / 1;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+    flex-shrink: 0;
+    will-change: width;
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 6%, transparent);
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+    -webkit-tap-highlight-color: transparent;
   }
-  .mb-dock__item svg { width: 46%; height: 46%; pointer-events: none; }
+  .mb-dock__item::after {
+    content: "";
+    position: absolute;
+    bottom: -8px;
+    left: 50%;
+    width: 4px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--ink);
+    transform: translateX(-50%) scale(0);
+    opacity: 0;
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+  }
+  .mb-dock__item.is-active::after {
+    transform: translateX(-50%) scale(1);
+    opacity: 0.9;
+  }
+  .mb-dock__item:hover,
+  .mb-dock__item:focus-visible {
+    border-color: color-mix(in srgb, var(--ink) 26%, var(--line));
+    outline: none;
+  }
+  .mb-dock__item.is-active {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--bg);
+  }
+  .mb-dock__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    pointer-events: none;
+    will-change: width, height;
+  }
+  .mb-dock__icon svg {
+    width: 100%;
+    height: 100%;
+  }
   .mb-dock__tip {
-    position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translate(-50%, 4px);
-    padding: 4px 9px; border-radius: 8px; font-size: 11px; font-weight: 600; white-space: nowrap;
-    background: var(--ink); color: var(--bg); opacity: 0; pointer-events: none;
-    transition: opacity 140ms ease, transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+    position: absolute;
+    top: -26px;
+    left: 50%;
+    width: fit-content;
+    padding: 3px 9px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--ink);
+    color: var(--bg);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, 0);
+    transition: opacity 200ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .mb-dock__item:hover .mb-dock__tip,
-  .mb-dock__item:focus-visible .mb-dock__tip { opacity: 1; transform: translate(-50%, 0); }
+  .mb-dock__item:focus-visible .mb-dock__tip,
+  .mb-dock__item[data-hovered="1"] .mb-dock__tip {
+    opacity: 1;
+    transform: translate(-50%, -10px);
+  }
+  .mb-dock__foot {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 10px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .mb-dock__mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    opacity: 0.8;
+  }
   @media (prefers-reduced-motion: reduce) {
-    .mb-dock__item { width: 44px !important; height: 44px !important; }
-    .mb-dock__tip { transition: none; }
+    .mb-dock__item {
+      width: 40px !important;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+    .mb-dock__icon {
+      width: 20px !important;
+      height: 20px !important;
+    }
+    .mb-dock__tip,
+    .mb-dock__item::after {
+      transition: none !important;
+    }
   }
 </style>
 <script data-motion-block="mb-macos-physics-dock">
   window.DesignPodMotion = window.DesignPodMotion || {};
   window.DesignPodMotion["mb-macos-physics-dock"] = function mountMacosDock(root, opts = {}) {
     if (!root) return { destroy() {} };
-    const dock = root.querySelector(".mb-dock");
+    const row = root.querySelector("[data-dock-row]");
+    const panel = root.querySelector("[data-dock-panel]") || root.querySelector(".mb-dock");
+    const activePill = root.querySelector("[data-dock-current]");
     const items = Array.from(root.querySelectorAll(".mb-dock__item"));
-    if (!dock || !items.length) return { destroy() {} };
+    if (!panel || !items.length) return { destroy() {} };
 
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const baseSize = 44;
-    const maxSize = typeof opts.max_size_px === "number" ? opts.max_size_px : 72;
-    const radius = typeof opts.influence_px === "number" ? opts.influence_px : 140;
-    let pointerX = Infinity;
-    const cur = items.map(() => baseSize);
-    const vel = items.map(() => 0);
-    let rafId = 0;
+    // Verbatim upstream ibelick/motion-primitives Dock constants.
+    const DOCK_HEIGHT = 128;
+    const PANEL_HEIGHT = 64;
+    const BASE_WIDTH = 40;
+    const MAGNIFICATION = typeof opts.max_size_px === "number" ? opts.max_size_px : 80;
+    const DISTANCE = typeof opts.influence_px === "number" ? opts.influence_px : 150;
+    const MAX_HEIGHT = Math.max(DOCK_HEIGHT, MAGNIFICATION + MAGNIFICATION / 2 + 4);
+    const SPRING = { mass: 0.1, stiffness: 150, damping: 12 };
 
-    function step() {
-      let moving = false;
-      items.forEach((el, i) => {
-        const rect = el.getBoundingClientRect();
-        const cx = rect.left + rect.width / 2;
-        const dist = Math.abs(pointerX - cx);
-        const factor = Number.isFinite(pointerX) && dist < radius ? Math.cos((dist / radius) * (Math.PI / 2)) : 0;
-        const target = baseSize + (maxSize - baseSize) * factor * factor;
-        const force = (target - cur[i]) * 0.24;
-        vel[i] = (vel[i] + force) * 0.68;
-        cur[i] += vel[i];
-        if (Math.abs(target - cur[i]) > 0.15 || Math.abs(vel[i]) > 0.08) moving = true;
-        else cur[i] = target;
-        const px = `${cur[i].toFixed(2)}px`;
-        el.style.width = px;
-        el.style.height = px;
-      });
-      if (moving) rafId = requestAnimationFrame(step);
-      else rafId = 0;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    // Exact analytical damped harmonic oscillator matching Motion's useSpring(mass, stiffness, damping).
+    function stepSpring(state, target, dt) {
+      const m = SPRING.mass;
+      const k = SPRING.stiffness;
+      const c = SPRING.damping;
+      const x0 = state.x - target;
+      const v0 = state.v;
+      const omega0 = Math.sqrt(k / m);
+      const zeta = c / (2 * Math.sqrt(k * m));
+      const gamma = c / (2 * m);
+
+      if (zeta < 1 - 1e-6) {
+        const omegaD = omega0 * Math.sqrt(1 - zeta * zeta);
+        const env = Math.exp(-gamma * dt);
+        const B = (v0 + gamma * x0) / omegaD;
+        const cos = Math.cos(omegaD * dt);
+        const sin = Math.sin(omegaD * dt);
+        state.x = target + env * (x0 * cos + B * sin);
+        state.v = env * ((B * omegaD - gamma * x0) * cos - (x0 * omegaD + gamma * B) * sin);
+      } else if (zeta > 1 + 1e-6) {
+        const disc = Math.sqrt(gamma * gamma - omega0 * omega0);
+        const r1 = -gamma + disc;
+        const r2 = -gamma - disc;
+        const c2 = (v0 - r1 * x0) / (r2 - r1);
+        const c1 = x0 - c2;
+        const e1 = Math.exp(r1 * dt);
+        const e2 = Math.exp(r2 * dt);
+        state.x = target + c1 * e1 + c2 * e2;
+        state.v = c1 * r1 * e1 + c2 * r2 * e2;
+      } else {
+        const env = Math.exp(-gamma * dt);
+        const c2 = v0 + gamma * x0;
+        state.x = target + env * (x0 + c2 * dt);
+        state.v = env * (c2 - gamma * (x0 + c2 * dt));
+      }
+
+      if (Math.abs(target - state.x) < 0.04 && Math.abs(state.v) < 0.08) {
+        state.x = target;
+        state.v = 0;
+        return false;
+      }
+      return true;
     }
 
-    const onMove = (e) => {
-      if (reduced) return;
-      pointerX = e.clientX;
-      if (!rafId) rafId = requestAnimationFrame(step);
-    };
-    const onLeave = () => {
-      pointerX = Infinity;
-      if (!reduced && !rafId) rafId = requestAnimationFrame(step);
-    };
+    const icons = items.map((el) => el.querySelector(".mb-dock__icon"));
+    const widths = items.map(() => ({ x: BASE_WIDTH, v: 0 }));
+    const targets = items.map(() => BASE_WIDTH);
+    const rowState = { x: PANEL_HEIGHT, v: 0 };
+    let rowTarget = PANEL_HEIGHT;
+    let mouseX = Infinity;
+    let rafId = 0;
+    let lastTs = 0;
 
-    dock.addEventListener("pointermove", onMove);
-    dock.addEventListener("pointerleave", onLeave);
+    function updateTargets() {
+      if (!Number.isFinite(mouseX)) {
+        for (let i = 0; i < items.length; i++) targets[i] = BASE_WIDTH;
+        rowTarget = PANEL_HEIGHT;
+        return;
+      }
+      rowTarget = MAX_HEIGHT;
+      for (let i = 0; i < items.length; i++) {
+        const rect = items[i].getBoundingClientRect();
+        const mouseDistance = mouseX - rect.left - rect.width / 2;
+        const absDist = Math.abs(mouseDistance);
+        if (absDist >= DISTANCE) {
+          targets[i] = BASE_WIDTH;
+        } else {
+          // Upstream piecewise linear transform: [-distance, 0, distance] -> [40, magnification, 40].
+          const t = 1 - absDist / DISTANCE;
+          targets[i] = BASE_WIDTH + (MAGNIFICATION - BASE_WIDTH) * t;
+        }
+      }
+    }
+
+    function applyVisuals() {
+      for (let i = 0; i < items.length; i++) {
+        const w = widths[i].x;
+        items[i].style.width = `${w.toFixed(2)}px`;
+        if (icons[i]) {
+          // Upstream DockIcon: widthTransform = width / 2.
+          const iw = (w / 2).toFixed(2);
+          icons[i].style.width = `${iw}px`;
+          icons[i].style.height = `${iw}px`;
+        }
+      }
+      if (row) row.style.height = `${rowState.x.toFixed(2)}px`;
+    }
+
+    function tick(ts) {
+      const dt = lastTs ? Math.min((ts - lastTs) / 1000, 0.05) : 1 / 60;
+      lastTs = ts;
+      let moving = false;
+
+      for (let i = 0; i < items.length; i++) {
+        if (stepSpring(widths[i], targets[i], dt)) moving = true;
+      }
+      if (row && stepSpring(rowState, rowTarget, dt)) moving = true;
+      applyVisuals();
+
+      if (moving) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        rafId = 0;
+        lastTs = 0;
+      }
+    }
+
+    function wake() {
+      if (reduced.matches || rafId) return;
+      lastTs = 0;
+      rafId = requestAnimationFrame(tick);
+    }
+
+    panel.addEventListener("pointermove", (e) => {
+      if (reduced.matches) return;
+      mouseX = e.clientX;
+      updateTargets();
+      wake();
+    }, { signal });
+
+    panel.addEventListener("pointerleave", () => {
+      mouseX = Infinity;
+      updateTargets();
+      if (!reduced.matches) wake();
+    }, { signal });
+
+    items.forEach((btn) => {
+      const showTip = () => {
+        btn.dataset.hovered = "1";
+        if (activePill && btn.dataset.label) activePill.textContent = btn.dataset.label;
+      };
+      const hideTip = () => {
+        delete btn.dataset.hovered;
+        const active = panel.querySelector(".mb-dock__item.is-active");
+        if (activePill && active?.dataset.label) activePill.textContent = active.dataset.label;
+      };
+      btn.addEventListener("pointerenter", showTip, { signal });
+      btn.addEventListener("pointerleave", hideTip, { signal });
+      btn.addEventListener("focus", showTip, { signal });
+      btn.addEventListener("blur", hideTip, { signal });
+      btn.addEventListener("click", () => {
+        items.forEach((it) => it.classList.remove("is-active"));
+        btn.classList.add("is-active");
+        if (activePill && btn.dataset.label) activePill.textContent = btn.dataset.label;
+        panel.dispatchEvent(new CustomEvent("dockselect", { bubbles: true, detail: { label: btn.dataset.label } }));
+      }, { signal });
+    });
+
+    if (row) row.style.height = `${PANEL_HEIGHT}px`;
+    applyVisuals();
+
     return {
       destroy() {
-        if (rafId) cancelAnimationFrame(rafId);
-        dock.removeEventListener("pointermove", onMove);
-        dock.removeEventListener("pointerleave", onLeave);
+        controller.abort();
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
       },
     };
   };

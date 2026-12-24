@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { createRouterClient, ORPCError, onError } from "@orpc/server";
 import type { JobPublisher } from "@designpod/adapter-kit";
 import { taskCallbackJob } from "@designpod/adapter-kit";
 import {
@@ -15,6 +14,7 @@ import { taskSettled } from "@designpod/contracts";
 import { ClientError, deadlineSignal } from "@designpod/core";
 import type { PrismaClient } from "@designpod/db";
 import { runAsSystem, runAsTenant } from "@designpod/db";
+import { createRouterClient, ORPCError, onError } from "@orpc/server";
 import { clientErrorStatus } from "../client-error-status.js";
 import type { createRouter } from "../router.js";
 import { handleRpcError } from "../rpc-errors.js";
@@ -163,6 +163,11 @@ export function createBotAccess(deps: BotAccessDeps) {
       actor: { userId: caller.userId, spaceId, email: caller.email, isDeploymentOwner: false },
       spaceName: space.name,
     }));
+  }
+
+  async function listSpaces(caller: BotCaller): Promise<Array<{ id: string; name: string }>> {
+    const spaces = await spaceActors(caller);
+    return spaces.map(({ actor, spaceName }) => ({ id: actor.spaceId, name: spaceName }));
   }
 
   async function listBots(caller: BotCaller): Promise<Array<PublicBot & { actor: Actor }>> {
@@ -393,6 +398,7 @@ export function createBotAccess(deps: BotAccessDeps) {
   return {
     assertCanFollow,
     authenticate,
+    listSpaces,
     listBots,
     resolveBot,
     createTask,

@@ -1,69 +1,394 @@
-<!-- MOTION BLOCK: mb-magnetic-dual-button | 1:1 nested dual-layer magnetic spring CTA -->
+<!-- MOTION BLOCK: mb-magnetic-dual-button | 1:1 motion-primitives nested Magnetic physics (stiffness: 26.7, damping: 4.1, mass: 0.2, range: 200, outer: 0.2, inner: 0.1) -->
 <div class="mb-mag" data-motion-id="mb-magnetic-dual-button">
-  <button class="mb-mag__btn" type="button">
-    <span class="mb-mag__inner" data-slot="label">开始探索作品 →</span>
-  </button>
+  <div class="mb-mag__card" data-mag-stage>
+    <div class="mb-mag__aura" data-mag-aura aria-hidden="true"></div>
+    <header class="mb-mag__head">
+      <div>
+        <span class="mb-mag__kicker">MAGNETIC CTA</span>
+        <h3 class="mb-mag__heading">双层磁吸主按钮</h3>
+      </div>
+      <span class="mb-mag__pill" data-mag-badge>R 200px</span>
+    </header>
+
+    <div class="mb-mag__center">
+      <div class="mb-mag__field" aria-hidden="true">
+        <span class="mb-mag__ring"></span>
+        <span class="mb-mag__ring mb-mag__ring--inner"></span>
+      </div>
+      <div class="mb-mag__outer" data-mag-outer>
+        <button class="mb-mag__btn" type="button">
+          <span class="mb-mag__inner" data-mag-inner>
+            <span class="mb-mag__text" data-slot="label">开始探索作品</span>
+            <svg class="mb-mag__arrow" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 8h10"/>
+              <path d="m9 4 4 4-4 4"/>
+            </svg>
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <footer class="mb-mag__foot">
+      <span>移入磁力场体验双层视差牵引</span>
+      <span class="mb-mag__mono">K 26.7 · C 4.1 · M 0.2</span>
+    </footer>
+  </div>
 </div>
 <style data-motion-block="mb-magnetic-dual-button">
-  .mb-mag { display: flex; align-items: center; justify-content: center; padding: 48px 24px; }
-  .mb-mag__btn {
-    position: relative; border: 1px solid var(--line); background: var(--ink); color: var(--bg);
-    padding: 15px 30px; border-radius: 999px; font-size: 15px; font-weight: 640;
-    letter-spacing: -0.01em; cursor: pointer; will-change: transform;
-    box-shadow: 0 12px 32px color-mix(in srgb, var(--ink) 18%, transparent);
+  .mb-mag {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 28px 20px;
+    color: var(--ink);
   }
-  .mb-mag__btn:active { scale: 0.97; }
-  .mb-mag__inner { display: inline-block; will-change: transform; pointer-events: none; }
+  .mb-mag__card {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    width: min(440px, 100%);
+    min-height: 296px;
+    padding: 24px 26px 20px;
+    border-radius: 24px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-mag__aura {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 260px;
+    height: 220px;
+    margin: -110px 0 0 -130px;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent-soft, var(--line)) 38%, transparent) 0%,
+      color-mix(in srgb, var(--accent-warm, var(--line)) 16%, transparent) 52%,
+      transparent 74%
+    );
+    opacity: 0.72;
+    pointer-events: none;
+    will-change: transform, opacity;
+    transition: opacity 240ms ease;
+  }
+  .mb-mag__card[data-active="1"] .mb-mag__aura {
+    opacity: 1;
+  }
+  .mb-mag__head {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mb-mag__kicker {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-mag__heading {
+    margin: 4px 0 0;
+    font-size: 18px;
+    font-weight: 720;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+  .mb-mag__pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+  }
+  .mb-mag__card[data-active="1"] .mb-mag__pill {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--bg);
+  }
+  .mb-mag__field {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+  }
+  .mb-mag__ring {
+    grid-area: 1 / 1;
+    width: 212px;
+    height: 212px;
+    border-radius: 999px;
+    border: 1px dashed color-mix(in srgb, var(--line) 90%, transparent);
+    opacity: 0.55;
+    transform: scale(0.96);
+    transition: opacity 280ms ease, border-color 280ms ease, transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .mb-mag__ring--inner {
+    width: 136px;
+    height: 136px;
+    border-style: solid;
+    opacity: 0.35;
+  }
+  .mb-mag__card[data-active="1"] .mb-mag__ring {
+    opacity: 0.9;
+    border-color: color-mix(in srgb, var(--ink) 20%, var(--line));
+    transform: scale(1);
+  }
+  .mb-mag__card[data-active="1"] .mb-mag__ring--inner {
+    opacity: 0.55;
+  }
+  .mb-mag__center {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 36px 0;
+  }
+  .mb-mag__outer {
+    display: inline-flex;
+    will-change: transform;
+  }
+  .mb-mag__btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 15px 30px;
+    border: 1px solid color-mix(in srgb, var(--ink) 80%, transparent);
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--bg);
+    font-family: inherit;
+    font-size: 14.5px;
+    font-weight: 640;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+    cursor: pointer;
+    box-shadow: var(--shadow-elevated, 0 14px 34px color-mix(in srgb, var(--ink) 20%, transparent));
+    transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), opacity 160ms ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mb-mag__btn:hover {
+    opacity: 0.94;
+  }
+  .mb-mag__btn:active {
+    transform: scale(0.97);
+  }
+  .mb-mag__btn:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 4px;
+  }
+  .mb-mag__inner {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    will-change: transform;
+    pointer-events: none;
+  }
+  .mb-mag__arrow {
+    flex-shrink: 0;
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .mb-mag__card[data-active="1"] .mb-mag__btn:hover .mb-mag__arrow {
+    transform: translateX(3px);
+  }
+  .mb-mag__foot {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .mb-mag__mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    opacity: 0.8;
+  }
   @media (prefers-reduced-motion: reduce) {
-    .mb-mag__btn, .mb-mag__inner { transform: none !important; }
+    .mb-mag__outer,
+    .mb-mag__inner,
+    .mb-mag__aura,
+    .mb-mag__ring,
+    .mb-mag__arrow {
+      transform: none !important;
+      transition: none !important;
+    }
   }
 </style>
 <script data-motion-block="mb-magnetic-dual-button">
   window.DesignPodMotion = window.DesignPodMotion || {};
   window.DesignPodMotion["mb-magnetic-dual-button"] = function mountMagneticButton(root, opts = {}) {
     if (!root) return { destroy() {} };
+    const stage = root.querySelector("[data-mag-stage]") || root;
+    const outer = root.querySelector("[data-mag-outer]");
+    const inner = root.querySelector("[data-mag-inner]");
+    const aura = root.querySelector("[data-mag-aura]");
     const btn = root.querySelector(".mb-mag__btn");
-    const inner = root.querySelector(".mb-mag__inner");
-    if (!btn || !inner) return { destroy() {} };
+    const badge = root.querySelector("[data-mag-badge]");
+    if (!outer || !inner || !btn) return { destroy() {} };
 
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const strength = typeof opts.intensity === "number" ? opts.intensity : 0.34;
-    let tx = 0, ty = 0, cx = 0, cy = 0, vx = 0, vy = 0;
+    // Verbatim upstream ibelick/motion-primitives Magnetic SPRING_CONFIG & nested ratios.
+    const SPRING = { stiffness: 26.7, damping: 4.1, mass: 0.2 };
+    const RANGE = typeof opts.range === "number" ? opts.range : 200;
+    const OUTER_INTENSITY = typeof opts.intensity === "number" ? opts.intensity : 0.2;
+    const INNER_INTENSITY = OUTER_INTENSITY * 0.5; // Upstream magnetic-nested.tsx: 0.2 outer / 0.1 inner.
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    // Exact analytical damped harmonic oscillator (zeta ≈ 0.887 -> buttery slight overshoot).
+    function stepSpring(state, target, dt) {
+      const m = SPRING.mass;
+      const k = SPRING.stiffness;
+      const c = SPRING.damping;
+      const x0 = state.x - target;
+      const v0 = state.v;
+      const omega0 = Math.sqrt(k / m);
+      const zeta = c / (2 * Math.sqrt(k * m));
+      const gamma = c / (2 * m);
+
+      if (zeta < 1 - 1e-6) {
+        const omegaD = omega0 * Math.sqrt(1 - zeta * zeta);
+        const env = Math.exp(-gamma * dt);
+        const B = (v0 + gamma * x0) / omegaD;
+        const cos = Math.cos(omegaD * dt);
+        const sin = Math.sin(omegaD * dt);
+        state.x = target + env * (x0 * cos + B * sin);
+        state.v = env * ((B * omegaD - gamma * x0) * cos - (x0 * omegaD + gamma * B) * sin);
+      } else if (zeta > 1 + 1e-6) {
+        const disc = Math.sqrt(gamma * gamma - omega0 * omega0);
+        const r1 = -gamma + disc;
+        const r2 = -gamma - disc;
+        const c2 = (v0 - r1 * x0) / (r2 - r1);
+        const c1 = x0 - c2;
+        const e1 = Math.exp(r1 * dt);
+        const e2 = Math.exp(r2 * dt);
+        state.x = target + c1 * e1 + c2 * e2;
+        state.v = c1 * r1 * e1 + c2 * r2 * e2;
+      } else {
+        const env = Math.exp(-gamma * dt);
+        const c2 = v0 + gamma * x0;
+        state.x = target + env * (x0 + c2 * dt);
+        state.v = env * (c2 - gamma * (x0 + c2 * dt));
+      }
+
+      if (Math.abs(target - state.x) < 0.03 && Math.abs(state.v) < 0.05) {
+        state.x = target;
+        state.v = 0;
+        return false;
+      }
+      return true;
+    }
+
+    const ox = { x: 0, v: 0 };
+    const oy = { x: 0, v: 0 };
+    const ix = { x: 0, v: 0 };
+    const iy = { x: 0, v: 0 };
+    let tOx = 0, tOy = 0, tIx = 0, tIy = 0;
     let rafId = 0;
+    let lastTs = 0;
 
-    function loop() {
-      vx = (vx + (tx - cx) * 0.18) * 0.72;
-      vy = (vy + (ty - cy) * 0.18) * 0.72;
-      cx += vx;
-      cy += vy;
-      btn.style.transform = `translate3d(${cx.toFixed(2)}px, ${cy.toFixed(2)}px, 0)`;
-      inner.style.transform = `translate3d(${(cx * 0.45).toFixed(2)}px, ${(cy * 0.45).toFixed(2)}px, 0)`;
-      if (Math.abs(tx - cx) > 0.1 || Math.abs(ty - cy) > 0.1 || Math.abs(vx) > 0.05 || Math.abs(vy) > 0.05) {
-        rafId = requestAnimationFrame(loop);
+    function tick(ts) {
+      const dt = lastTs ? Math.min((ts - lastTs) / 1000, 0.05) : 1 / 60;
+      lastTs = ts;
+      const m1 = stepSpring(ox, tOx, dt);
+      const m2 = stepSpring(oy, tOy, dt);
+      const m3 = stepSpring(ix, tIx, dt);
+      const m4 = stepSpring(iy, tIy, dt);
+
+      outer.style.transform = `translate3d(${ox.x.toFixed(2)}px, ${oy.x.toFixed(2)}px, 0)`;
+      inner.style.transform = `translate3d(${ix.x.toFixed(2)}px, ${iy.x.toFixed(2)}px, 0)`;
+      if (aura) {
+        aura.style.transform = `translate3d(${(ox.x * 1.4).toFixed(2)}px, ${(oy.x * 1.4).toFixed(2)}px, 0)`;
+      }
+
+      if (m1 || m2 || m3 || m4) {
+        rafId = requestAnimationFrame(tick);
       } else {
         rafId = 0;
+        lastTs = 0;
       }
     }
 
-    const onMove = (e) => {
-      if (reduced) return;
-      const r = btn.getBoundingClientRect();
-      tx = (e.clientX - (r.left + r.width / 2)) * strength;
-      ty = (e.clientY - (r.top + r.height / 2)) * strength;
-      if (!rafId) rafId = requestAnimationFrame(loop);
-    };
-    const onLeave = () => {
-      tx = 0; ty = 0;
-      if (!reduced && !rafId) rafId = requestAnimationFrame(loop);
-    };
+    function wake() {
+      if (reduced.matches || rafId) return;
+      lastTs = 0;
+      rafId = requestAnimationFrame(tick);
+    }
 
-    root.addEventListener("pointermove", onMove);
-    root.addEventListener("pointerleave", onLeave);
+    function resetTargets() {
+      tOx = 0;
+      tOy = 0;
+      tIx = 0;
+      tIy = 0;
+      stage.dataset.active = "0";
+      if (badge) badge.textContent = `R ${RANGE}px`;
+      if (!reduced.matches) wake();
+    }
+
+    stage.addEventListener("pointermove", (e) => {
+      if (reduced.matches) return;
+      // Measure button's untransformed center via parent slot to avoid feedback oscillation.
+      const centerWrap = outer.parentElement || stage;
+      const rect = centerWrap.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const distanceX = e.clientX - centerX;
+      const distanceY = e.clientY - centerY;
+      const absoluteDistance = Math.hypot(distanceX, distanceY);
+
+      if (absoluteDistance <= RANGE) {
+        const scale = 1 - absoluteDistance / RANGE;
+        tOx = distanceX * OUTER_INTENSITY * scale;
+        tOy = distanceY * OUTER_INTENSITY * scale;
+        // Inner nested Magnetic pulls additionally inside the outer button layer.
+        tIx = distanceX * INNER_INTENSITY * scale;
+        tIy = distanceY * INNER_INTENSITY * scale;
+        stage.dataset.active = "1";
+        if (badge) badge.textContent = "已捕获";
+      } else {
+        tOx = 0;
+        tOy = 0;
+        tIx = 0;
+        tIy = 0;
+        stage.dataset.active = "0";
+        if (badge) badge.textContent = `R ${RANGE}px`;
+      }
+      wake();
+    }, { signal });
+
+    stage.addEventListener("pointerleave", resetTargets, { signal });
+    window.addEventListener("blur", resetTargets, { signal });
+
     return {
       destroy() {
-        if (rafId) cancelAnimationFrame(rafId);
-        root.removeEventListener("pointermove", onMove);
-        root.removeEventListener("pointerleave", onLeave);
+        controller.abort();
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        outer.style.transform = "";
+        inner.style.transform = "";
+        if (aura) aura.style.transform = "";
       },
     };
   };

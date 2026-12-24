@@ -15,11 +15,24 @@
     "底部栏",
     "微交互"
   ],
-  "mediums": ["web", "app"],
-  "drivers": ["pointer"],
-  "placements": ["nav", "control"],
-  "intents": ["navigate", "feedback"],
-  "requires_assets": ["none"],
+  "mediums": [
+    "web",
+    "app"
+  ],
+  "drivers": [
+    "pointer"
+  ],
+  "placements": [
+    "nav",
+    "control"
+  ],
+  "intents": [
+    "navigate",
+    "feedback"
+  ],
+  "requires_assets": [
+    "none"
+  ],
   "feel": "fluid",
   "quality_score": 9.1,
   "risk_tier": "safe",
@@ -40,19 +53,55 @@
     "mobile_fallback": "触屏设备保持等宽图标与清晰按压反馈",
     "reduced_motion": "停用图标动态放大，保留清晰悬停态与文字标签"
   },
-  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
   "slots": [
-    { "key": "items", "type": "list", "required": true, "desc": "5~8 个 Dock 图标按钮与悬浮标签" }
+    {
+      "key": "items",
+      "type": "list",
+      "required": true,
+      "desc": "5~8 个 Dock 图标按钮与悬浮标签"
+    }
   ],
   "params": {
-    "max_size_px": { "default": 72, "range": [54, 88], "desc": "中心放大最大尺寸（像素）" },
-    "influence_px": { "default": 140, "range": [90, 220], "desc": "指针放大影响半径（像素）" }
+    "max_size_px": {
+      "default": 72,
+      "range": [
+        54,
+        88
+      ],
+      "desc": "中心放大最大尺寸（像素）"
+    },
+    "influence_px": {
+      "default": 140,
+      "range": [
+        90,
+        220
+      ],
+      "desc": "指针放大影响半径（像素）"
+    }
   },
-  "media": { "aspect_ratio": "16:9" },
-  "files": { "template": "template.html" },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
   "source": {
     "origin": "mit-adapted",
     "reference": "ibelick/motion-primitives:dock",
     "license": "MIT"
-  }
+  },
+  "content_shape": "nav-links-or-icons",
+  "narrative_jobs": [
+    "reward-interaction"
+  ],
+  "energy_role": "micro",
+  "footprint": "inline-control"
 }
