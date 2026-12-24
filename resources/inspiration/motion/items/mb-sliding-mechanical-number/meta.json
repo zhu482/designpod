@@ -1,0 +1,60 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-sliding-mechanical-number",
+  "name": "机械滚轮式数字平滑跳动",
+  "name_en": "Mechanical Odometer Sliding Number",
+  "category": "data-callouts",
+  "tags": [
+    "sliding-number",
+    "odometer",
+    "ticker",
+    "pricing",
+    "kpi",
+    "counter",
+    "机械数字",
+    "滚轮计数器",
+    "定价切换",
+    "指标跳动"
+  ],
+  "mediums": ["web", "slides", "video", "app"],
+  "drivers": ["timeline", "click"],
+  "placements": ["card", "inline", "section"],
+  "intents": ["callout", "feedback"],
+  "requires_assets": ["none"],
+  "feel": "crisp",
+  "quality_score": 9.1,
+  "risk_tier": "safe",
+  "summary": "每位数字独立拥有 0–9 纵向滚轮轨，数值变化或按月/按年切换定价时每位数字按最短路径独立滚转落位，兼顾机械仪表的精密感与等宽对齐，支持进度 t 与动态设值。",
+  "use_when": [
+    "SaaS 定价页「按月 / 按年」价格平滑滚转切换",
+    "核心业绩 KPI、用户量、倒计时或实时仪表盘数字",
+    "PPT / 视频数据页中强调关键指标跃升的镜头"
+  ],
+  "avoid_when": [
+    "高频毫秒级抖动的日志表格（频繁滚动影响可读性）"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "等宽字体自适应缩放，零布局抖动",
+    "reduced_motion": "关闭滚轮位移动画，直接更新目标数字"
+  },
+  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "slots": [
+    { "key": "prefix", "type": "text", "required": false, "desc": "前缀符号（如 ¥ / $）" },
+    { "key": "value", "type": "data", "required": true, "desc": "目标数值（如 2480）" },
+    { "key": "suffix", "type": "text", "required": false, "desc": "后缀单位（如 /月、ms、%）" }
+  ],
+  "params": {
+    "from_value": { "default": 1280, "range": [0, 999999], "desc": "起始数值" },
+    "to_value": { "default": 2480, "range": [0, 999999], "desc": "目标数值" }
+  },
+  "media": { "aspect_ratio": "16:9" },
+  "files": { "template": "template.html" },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "ibelick/motion-primitives:sliding-number",
+    "license": "MIT"
+  }
+}

@@ -1,17 +1,17 @@
 /**
- * L3 Webpage Director & Dynamic Capability Orchestrator.
+ * L3 Webpage Director & Orthogonal Skill Orchestrator.
  *
- * Bridges L2's symmetric 2x2 asset model (`site` | `section` x `full` | `visual`) into L4/L5 via
- * ONE deterministic, contradiction-free orchestration decision:
- * - Route A (`depth: "full"`): subtractive mode — locks `DESIGN.md` as sole authority, disables
- *   competing skeleton/motion/fallback-token injections, drops source screenshots (`[]`), and raises
- *   the spec budget to 36,000+ chars so modular acts & native motion kernels are never truncated.
- * - Route B (`depth: "visual"` / uploaded image / unanchored): constructive mode — adds anti-slop
- *   skeleton cadence + color-neutral clean scroll motion while keeping crisp reference images.
- * - Section granularity (`A2` / `B2`): enforces strict host-page theme inheritance so modular
- *   sections never overwrite whole-site `:root` colors or typography.
- * - 4 On-Demand High-Order Skills (`signature-fx`, `play-tactile`, `clean-plate-depth`,
- *   `precision-svg`): activated strictly by explicit user/environment signals, never blindly forced.
+ * Pure scheduler — zero hardcoded design essays or color rules.
+ * - Visual Authority (`DESIGN.md` / reference): owns palette, polarity, typography & core skeleton.
+ * - Orthogonal Specialist Craft Skills (loaded on demand from single-source `skills/`
+ *   and strictly inheriting the active `DESIGN.md` variables without overriding colors):
+ *   1. `scroll-motion` (`skills/dp-motion-director/references/01..04`, sliced to only the 1–3
+ *      needed handbooks per scene) — ALWAYS co-mounted on BOTH Route A & Route B so motion rises
+ *      from basic fades to material-matched physics, scroll choreography & crisp micro-interactions.
+ *   2. `precision-svg` (`svg-craft.md`) — mounted for diagrams, charts, hardware/acoustic/architecture specs,
+ *      custom emblems, or code-only runs (with strict anti-illustration scope gate when image models exist).
+ *   3. `skeleton-cadence` / `clean-plate-depth` / `play-tactile` (sliced cleanly from `layout-and-media-craft.md`).
+ *   4. `signature-fx` (color-neutral mechanisms in `motion-recipes.ts`) — activated on explicit FX or code-only.
  */
 
 import type { AppViewTypeId } from "@designpod/canvas-contracts/asset-taxonomy";
@@ -22,7 +22,16 @@ import type {
 import { resolveDesignSystemDepth } from "../design-system/compiler.js";
 import type { AppPrimitiveId } from "./app-component-kit.js";
 import { buildOnDemandAppComponentBundle } from "./app-component-kit.js";
-import { loadWebCraftReferenceMarkdown, shouldAttachPlayTactileCraft } from "./craft-directives.js";
+import type { MotionDirectorRefId } from "./craft-directives.js";
+import {
+  LAYOUT_MEDIA_CRAFT_FILE,
+  loadMotionDirectorReferenceMarkdown,
+  loadWebCraftMarkdownSection,
+  loadWebCraftReferenceMarkdown,
+  MOTION_CRAFT_FILE,
+  SVG_CRAFT_FILE,
+  shouldAttachPlayTactileCraft,
+} from "./craft-directives.js";
 import type { L1AppViewport } from "./l1-entry-router.js";
 import {
   detectAppViewport,
@@ -87,6 +96,7 @@ export interface L3OrchestrationInput {
   readonly preferredTier?: LoomMediaTierPreference | undefined;
   readonly hasPendingVideoSlots?: boolean | undefined;
   readonly refsDirOverride?: string | undefined;
+  readonly motionRefsDirOverride?: string | undefined;
   readonly componentsDirOverride?: string | undefined;
 }
 
@@ -106,6 +116,8 @@ export interface L3OrchestrationDecision {
   readonly maxDesignSystemChars: number;
   readonly enabledSkills: readonly L3SkillId[];
   readonly skillBlocks: readonly string[];
+  /** On-demand `dp-motion-director` handbook IDs (`01`..`04`) mounted for website motion craft. */
+  readonly selectedMotionRefs?: readonly MotionDirectorRefId[] | undefined;
   /** On-demand sliced standard component IDs for Channel B (App UI); empty for websites. */
   readonly appComponentIds?: readonly AppPrimitiveId[] | undefined;
   /** Whether Channel B App UI genuinely needs generated imagery (false for pure data/admin consoles). */
@@ -120,40 +132,81 @@ export const L3_ROUTE_B_MAX_SPEC_CHARS = 18_000;
 const EXPLICIT_SIGNATURE_FX_RE =
   /(?:webgl|glsl|shader|着色器|流体光影|物理撕纸|撕纸|paper[\s-]?tear|幕布视差|curtain[\s-]?parallax|滚控搓帧|scroll[\s-]?scrub|3d\s*舞台|炫酷特效)/i;
 
+const EXPLICIT_OPTICS_FX_RE =
+  /(?:液态玻璃|折射|探照灯|透视镜|x-?ray|融球|水波|重打光|胶片颗粒|glsl|shader|webgl|three\.?js|3d\s*(?:相机|摄影机|巡游|空间|雕塑)|liquid\s*glass|metaball|relight|spotlight\s*border)/i;
+
+const EXPLICIT_STACK_REF_RE =
+  /(?:gsap|lenis|scrolltrigger|importmap|three\.?js|ogl|waapi|技术栈|起手式)/i;
+
+const EXPLICIT_MICRO_ONLY_RE = /(?:micro-?only|仅微交互)/i;
+const EXPLICIT_MOTION_REFS_RE = /motion_refs\s*[:=]\s*\[?\s*([0-4,\s"'`]+)\]?/i;
+
+/**
+ * Selects only the 1–3 targeted `dp-motion-director` handbooks (`01`..`04`) needed by the
+ * current page so the generator never suffers instruction dilution from dumping all 4 files.
+ */
+export function selectMotionDirectorRefs(
+  combinedText: string,
+  options: {
+    readonly isPureReadingScene: boolean;
+    readonly isSectionOnly: boolean;
+    readonly explicitFx: boolean;
+    readonly isCodeOnly: boolean;
+  },
+): readonly MotionDirectorRefId[] {
+  // 1. Honor explicit Main Agent SPEC directive first
+  if (EXPLICIT_MICRO_ONLY_RE.test(combinedText)) {
+    return ["01"];
+  }
+  const explicitMatch = EXPLICIT_MOTION_REFS_RE.exec(combinedText);
+  if (explicitMatch?.[1]) {
+    const parsed = Array.from(
+      new Set(
+        (explicitMatch[1].match(/\b0?[1-4]\b/g) ?? []).map(
+          (token) => (token.length === 1 ? `0${token}` : token) as MotionDirectorRefId,
+        ),
+      ),
+    );
+    if (parsed.length > 0) {
+      return parsed;
+    }
+  }
+
+  // 2. Scene-driven automatic selection (never dumps all 4 handbooks blindly)
+  if (options.isPureReadingScene) {
+    return ["01"];
+  }
+  const refs: MotionDirectorRefId[] = ["01"];
+  if (!options.isSectionOnly) {
+    refs.push("02");
+  }
+  if (options.explicitFx || options.isCodeOnly || EXPLICIT_OPTICS_FX_RE.test(combinedText)) {
+    refs.push("03");
+  } else if (EXPLICIT_STACK_REF_RE.test(combinedText)) {
+    refs.push("04");
+  }
+  return refs;
+}
+
 const HOSPITALITY_LIGHT_DOMAIN_RE = LIGHT_POLARITY_HOSPITALITY_DOMAIN_RE;
 
 const CLEAN_PLATE_DEPTH_RE =
-  /(?:净板重绘|高概念视觉稿|先出视觉稿|前景遮挡|三层景深|三层空间景深|clean[\s-]?plate|foreground\s*parallax|art\s*plate\s*redraw)/i;
+  /(?:净板重绘|高概念视觉稿|先出视觉稿|前景遮挡|三层景深|三层空间景深|前后分层|层次感|立体层次|景深|悬浮|抠图|视觉大胆|大胆构图|空间叙事|clean[\s-]?plate|layered[\s-]?depth|cutout|foreground\s*parallax|art\s*plate\s*redraw)/i;
+
+const PURE_READING_DOCS_SCENE_RE =
+  /(?:隐私政策|使用条款|服务协议|法律声明|文档中心|API\s*文档|接口文档|使用手册|帮助中心|更新日志|常见问题|FAQ|白皮书正文|changelog|documentation|privacy\s*policy|terms\s*of\s*service|readme|knowledge\s*base)/i;
 
 const PRECISION_SVG_INTENT_RE =
-  /(?:架构图|流程图|解剖图|结构线框|拓扑图|时间轴图|数据图|雷达图|折线图|柱状图|品牌徽标|logo\s*矢量|architecture\s*diagram|schematic|flowchart|data\s*viz|chart\s*svg|brand\s*emblem)/i;
+  /(?:架构图|流程图|解剖图|结构线框|剖面|蓝图|声学|频响|拓扑图|时间轴|数据图|雷达图|折线图|柱状图|仪表|品牌徽标|logo\s*矢量|音箱|耳机|硬件|工程|architecture\s*diagram|schematic|flowchart|blueprint|data\s*viz|chart\s*svg|brand\s*emblem|acoustic|hardware|telemetry)/i;
 
 const SECTION_INTENT_RE =
   /(?:只做.*(?:区块|模块|组件)|新增一个.*(?:区块|模块|定价|页脚)|局部模块|定价表|定价区|页脚组件|pricing\s*section|footer\s*section|single\s*section)/i;
 
-const SECTION_INHERIT_THEME_BLOCK = [
-  "[单区块编排约束（严格继承宿主页面皮肤）]",
-  "- 本次任务属于局部单区块（`granularity: section`）：只借用参考区块的结构骨架、比例节奏与交互状态，**100% 继承当前宿主页面的 `:root` 色板、字族与圆角**。",
-  "- 严禁擅自改写全站导航、页脚或推翻现有主题明暗极性。",
-].join("\n");
+const SECTION_INHERIT_THEME_BLOCK =
+  "[单区块约束] 局部区块仅借用结构与交互状态，100% 继承当前宿主页面的 `:root` 色板、字族与圆角，严禁改写全站导航、页脚或明暗极性。";
 
-const PRECISION_SVG_GUARD_BLOCK = [
-  "[精准 SVG 与数据图表边界]",
-  "- 内联 `<svg>` 严格仅用于：① 极简品牌徽标 / 细线与网格纹理；② 带真实坐标/刻度的精准数据图表与工艺架构线框图；③ 纯代码无生图环境下的克制几何图形。",
-  "- 具备生图能力时，严禁手绘大尺寸人物、场景、产品或装饰插画 SVG 替代真实配图。",
-].join("\n");
-
-const APP_PRECISION_SVG_BLOCK = [
-  "[L3 应用按需技能 · 高精度矢量微图表（严格还原参考图，绝不乱发挥）]",
-  "- 所有数据曲线、脉搏柱、环形仪表与拓扑连线必须用精细 `<svg>`（`<defs>` 柔光渐变、1.25px 顺滑曲线、双层柔光圆点、清晰刻度），严格还原参考图的视觉克制感与比例密度。",
-  "- 严禁画 4 条生硬弧线冒充图表，也严禁在参考图没有图表的位置擅自堆砌多余图表。",
-].join("\n");
-
-const APP_OPTICAL_CRAFT_BLOCK = [
-  "[L3 应用按需技能 · 光学材质还原（严格还原参考图，绝不乱发挥）]",
-  "- 仅当参考图或需求明确包含液态玻璃、弥散柔光、轻拟物或人物无框羽化时启用对应光学细节（方向性 `::before` 折射高光环、`mask-image: radial-gradient` 无框羽化、清透明亮洗色）。",
-  "- 严禁脱离参考图擅自加霓虹发光、重投影或厚重边框。",
-].join("\n");
+const APP_OPTICAL_CRAFT_BLOCK =
+  "[应用光学材质] 仅当参考图或需求明确包含液态玻璃、弥散柔光、轻拟物或人物无框羽化时严格按参考还原，严禁脱离参考加霓虹发光或厚边框。";
 
 const APP_OPTICAL_SIGNAL_RE =
   /(?:液态玻璃|毛玻璃|磨砂|弥散柔光|弥散|柔光|轻拟物|拟物|旋钮|光晕|羽化|空间音频|liquid[- ]?glass|soft[- ]?aurora|tactile|skeuo|frosted|aurora|glass)/i;
@@ -179,7 +232,8 @@ export function orchestrateWebpageL3(input: L3OrchestrationInput): L3Orchestrati
   // ── Channel B: Unified Single-Line Software / App UI Flow ──────────────────────────────
   if (input.isAppUi) {
     const inferredHints = inferAppSearchHints(input.prompt, input.title);
-    const viewport: L1AppViewport = input.appViewport ?? detectAppViewport(input.prompt, input.title);
+    const viewport: L1AppViewport =
+      input.appViewport ?? detectAppViewport(input.prompt, input.title);
     const viewType = input.appViewType ?? inferredHints.viewType;
     const isEdit = Boolean(input.hasExistingContent);
     const route: L3WebpageRoute = isEdit ? "app-edit-patch" : "app-ui";
@@ -229,7 +283,12 @@ export function orchestrateWebpageL3(input: L3OrchestrationInput): L3Orchestrati
       APP_DATAVIZ_SIGNAL_RE.test(fullContext)
     ) {
       enabledSkills.push("precision-svg");
-      skillBlocks.push(APP_PRECISION_SVG_BLOCK);
+      const svgDoc = loadWebCraftReferenceMarkdown(SVG_CRAFT_FILE, input.refsDirOverride);
+      if (svgDoc) {
+        skillBlocks.push(
+          `[协同工艺 · 矢量微图表与精细图标（严格贴合参考图密度与色板，不加戏）]\n${svgDoc}`,
+        );
+      }
       reasons.push("app-skill:precision-svg (micro-charts & data visuals)");
     }
 
@@ -241,14 +300,13 @@ export function orchestrateWebpageL3(input: L3OrchestrationInput): L3Orchestrati
 
     if (shouldAttachPlayTactileCraft(input.prompt, input.title)) {
       enabledSkills.push("play-tactile");
-      const playDoc = loadWebCraftReferenceMarkdown(
-        "play-and-tactile-interaction.md",
+      const playDoc = loadWebCraftMarkdownSection(
+        LAYOUT_MEDIA_CRAFT_FILE,
+        "## 3.",
         input.refsDirOverride,
       );
       if (playDoc) {
-        skillBlocks.push(
-          `[L3 应用按需技能 · 强手感交互操控（严格贴合参考图外观，不加戏）]\n${playDoc}`,
-        );
+        skillBlocks.push(`[协同工艺 · 强手感交互操控（严格贴合参考图外观，不加戏）]\n${playDoc}`);
       }
       reasons.push("app-skill:play-tactile");
     }
@@ -315,12 +373,13 @@ export function orchestrateWebpageL3(input: L3OrchestrationInput): L3Orchestrati
     );
     if (shouldAttachPlayTactileCraft(input.prompt, input.title)) {
       enabledSkills.push("play-tactile");
-      const playDoc = loadWebCraftReferenceMarkdown(
-        "play-and-tactile-interaction.md",
+      const playDoc = loadWebCraftMarkdownSection(
+        LAYOUT_MEDIA_CRAFT_FILE,
+        "## 3.",
         input.refsDirOverride,
       );
       if (playDoc) {
-        skillBlocks.push(`[L3 按需能力 · 强手感玩法与操控闭环]\n${playDoc}`);
+        skillBlocks.push(`[协同工艺 · 强手感玩法与操控闭环]\n${playDoc}`);
       }
     }
     if (resolvedGranularity === "section") {
@@ -360,44 +419,79 @@ export function orchestrateWebpageL3(input: L3OrchestrationInput): L3Orchestrati
 
   if (isRouteA) {
     reasons.push(
-      `${route}: full DESIGN.md locked as sole styling, skeleton, and motion authority (zero source screenshots)`,
+      `${route}: full DESIGN.md locked as visual authority + orthogonal craft skills co-mounted (zero source screenshots)`,
     );
     if (resolvedGranularity === "section") {
       skillBlocks.push(SECTION_INHERIT_THEME_BLOCK);
     }
   } else {
     reasons.push(
-      `${route}: visual/image route — mounting anti-boilerplate skeleton cadence and color-neutral scroll motion`,
+      `${route}: visual/image route — mounting anti-box skeleton cadence + orthogonal craft skills`,
     );
     if (resolvedGranularity === "section") {
       skillBlocks.push(SECTION_INHERIT_THEME_BLOCK);
     } else {
       enabledSkills.push("skeleton-cadence");
-      const skeletonDoc = loadWebCraftReferenceMarkdown(
-        "hero-skeletons-and-direction.md",
+      const skeletonDoc = loadWebCraftMarkdownSection(
+        LAYOUT_MEDIA_CRAFT_FILE,
+        "## 1.",
         input.refsDirOverride,
       );
       if (skeletonDoc) {
-        skillBlocks.push(`[L3 路线 B · 多幕骨架与破套壳节奏]\n${skeletonDoc}`);
+        skillBlocks.push(`[协同工艺 · 破格多幕骨架与五维调性]\n${skeletonDoc}`);
       }
-    }
-
-    enabledSkills.push("scroll-motion");
-    const motionDoc = loadWebCraftReferenceMarkdown(
-      "motion-and-scroll-narrative.md",
-      input.refsDirOverride,
-    );
-    if (motionDoc) {
-      skillBlocks.push(
-        `[L3 路线 B · 清爽基础滚动叙事（铁律：100% 继承当前规范配色，绝不改色）]\n${motionDoc}`,
-      );
     }
   }
 
-  // Dynamic High-Order Skill Gate 1: Signature FX (`motion-recipes.ts`)
+  // Orthogonal Skill 1 (ALWAYS co-mounted on BOTH Route A & Route B): Targeted Motion Director Handbooks
+  // Mounts ONLY the 1–3 matching `dp-motion-director` handbooks (`01`..`04`) instead of dumping all 4,
+  // preserving active `DESIGN.md` colors and falling back to legacy `motion-and-scroll-narrative.md`
+  // only when `dp-motion-director/references` is unavailable (e.g. isolated test temp dirs).
+  enabledSkills.push("scroll-motion");
+  const isPureReadingScene = PURE_READING_DOCS_SCENE_RE.test(combinedText);
   const explicitFx = EXPLICIT_SIGNATURE_FX_RE.test(combinedText);
+  const selectedMotionRefs = selectMotionDirectorRefs(combinedText, {
+    isPureReadingScene,
+    isSectionOnly: resolvedGranularity === "section",
+    explicitFx,
+    isCodeOnly,
+  });
+
+  const motionDirectorDocs = selectedMotionRefs
+    .map((refId) => ({
+      refId,
+      content: loadMotionDirectorReferenceMarkdown(refId, input.motionRefsDirOverride),
+    }))
+    .filter((entry): entry is { refId: MotionDirectorRefId; content: string } =>
+      Boolean(entry.content),
+    );
+
+  if (
+    motionDirectorDocs.length > 0 &&
+    (!input.refsDirOverride || Boolean(input.motionRefsDirOverride))
+  ) {
+    const motionHeader = isRouteA
+      ? `[协同工艺 · 动效导演按需切片（已挂载 ${motionDirectorDocs.map((d) => d.refId).join(", ")} · 100% 继承当前 DESIGN.md 色板与骨架，绝不改色）]`
+      : `[协同工艺 · 动效导演按需切片（已挂载 ${motionDirectorDocs.map((d) => d.refId).join(", ")} · 100% 继承当前规范色板，绝不改色）]`;
+    skillBlocks.push(
+      `${motionHeader}\n${motionDirectorDocs.map((d) => d.content).join("\n\n---\n\n")}`,
+    );
+    reasons.push(
+      `scroll-motion: mounted dp-motion-director refs [${selectedMotionRefs.join(",")}]`,
+    );
+  } else {
+    const legacyMotionDoc = loadWebCraftReferenceMarkdown(MOTION_CRAFT_FILE, input.refsDirOverride);
+    if (legacyMotionDoc) {
+      const motionHeader = isRouteA
+        ? "[协同工艺 · 动效导演与滚动叙事（100% 继承当前 DESIGN.md 色板与骨架，在原生脚本基础上升级材质出场、滚动视差与微交互，绝不改色）]"
+        : "[协同工艺 · 动效导演与滚动叙事（100% 继承当前规范色板，绝不改色）]";
+      skillBlocks.push(`${motionHeader}\n${legacyMotionDoc}`);
+    }
+  }
+
+  // Dynamic High-Order Skill Gate 1: Signature FX (color-neutral mechanisms in `motion-recipes.ts`)
   const videoScrubRequested =
-    Boolean(input.hasPendingVideoSlots) || input.preferredTier === "full-media";
+    !isRouteA && (Boolean(input.hasPendingVideoSlots) || input.preferredTier === "full-media");
   const codeOnlyFallbackFx = !isRouteA && isCodeOnly && !isHospitality;
   if (explicitFx || videoScrubRequested || codeOnlyFallbackFx) {
     enabledSkills.push("signature-fx");
@@ -413,34 +507,49 @@ export function orchestrateWebpageL3(input: L3OrchestrationInput): L3Orchestrati
   // Dynamic High-Order Skill Gate 2: Play & Tactile Interaction (Route A & B)
   if (shouldAttachPlayTactileCraft(input.prompt, input.title)) {
     enabledSkills.push("play-tactile");
-    const playDoc = loadWebCraftReferenceMarkdown(
-      "play-and-tactile-interaction.md",
+    const playDoc = loadWebCraftMarkdownSection(
+      LAYOUT_MEDIA_CRAFT_FILE,
+      "## 3.",
       input.refsDirOverride,
     );
     if (playDoc) {
-      skillBlocks.push(`[L3 按需能力 · 强手感玩法与操控闭环]\n${playDoc}`);
+      skillBlocks.push(
+        `[协同工艺 · 强手感玩法与操控闭环（继承当前规范色板，绝不改色）]\n${playDoc}`,
+      );
     }
     reasons.push("play-tactile: interactive game/knob/gacha signal detected");
   }
 
-  // Dynamic High-Order Skill Gate 3: High-Concept Clean-Plate & 3-Layer Depth
-  if (CLEAN_PLATE_DEPTH_RE.test(combinedText)) {
+  // Dynamic High-Order Skill Gate 3: Scene-Aware Layered Depth, Cutouts & Bold Media Staging
+  // Automatically mounts on visual showcase/brand sites when image capability is available,
+  // while keeping pure reading/docs/legal pages calm and restrained unless explicitly requested.
+  const autoShowcaseDepthScene =
+    hasImageCap && resolvedGranularity === "site" && !isPureReadingScene;
+  if (CLEAN_PLATE_DEPTH_RE.test(combinedText) || autoShowcaseDepthScene) {
     enabledSkills.push("clean-plate-depth");
-    const mediaDoc = loadWebCraftReferenceMarkdown(
-      "image-ideation-and-media.md",
+    const mediaDoc = loadWebCraftMarkdownSection(
+      LAYOUT_MEDIA_CRAFT_FILE,
+      "## 2.",
       input.refsDirOverride,
     );
     if (mediaDoc) {
-      skillBlocks.push(`[L3 按需能力 · 高概念视觉稿、净板重绘与三层景深]\n${mediaDoc}`);
+      skillBlocks.push(`[协同工艺 · 媒体分层、透明抠图与三层空间景深（绝不改色）]\n${mediaDoc}`);
     }
-    reasons.push("clean-plate-depth: clean-plate / foreground depth signal detected");
+    reasons.push(
+      CLEAN_PLATE_DEPTH_RE.test(combinedText)
+        ? "clean-plate-depth: explicit layered depth / cutout / bold composition signal detected"
+        : "clean-plate-depth: auto-enabled for visual brand/showcase scene",
+    );
   }
 
-  // Dynamic High-Order Skill Gate 4: Precision SVG & Data Diagrams
+  // Dynamic High-Order Skill Gate 4: Precision SVG Craft (shared `svg-craft.md`, Route A & B)
   if (PRECISION_SVG_INTENT_RE.test(combinedText) || isCodeOnly) {
     enabledSkills.push("precision-svg");
-    skillBlocks.push(PRECISION_SVG_GUARD_BLOCK);
-    reasons.push("precision-svg: diagram/emblem intent or code-only tier");
+    const svgDoc = loadWebCraftReferenceMarkdown(SVG_CRAFT_FILE, input.refsDirOverride);
+    if (svgDoc) {
+      skillBlocks.push(`[协同工艺 · 精细矢量图标、出版级图表与技术图解（绝不改色）]\n${svgDoc}`);
+    }
+    reasons.push("precision-svg: diagram/chart/hardware/emblem intent or code-only tier");
   }
 
   const hasExplicitAuthority = hasBoundSpec || Boolean(input.hasUserReferenceImages);
@@ -456,6 +565,7 @@ export function orchestrateWebpageL3(input: L3OrchestrationInput): L3Orchestrati
     maxDesignSystemChars: isRouteA ? L3_ROUTE_A_MAX_SPEC_CHARS : L3_ROUTE_B_MAX_SPEC_CHARS,
     enabledSkills,
     skillBlocks,
+    selectedMotionRefs,
     qaProfile: {
       route,
       preserveNativeMotion: isRouteA,

@@ -1,0 +1,73 @@
+<!-- MOTION BLOCK: mb-flashlight-border-grid | 100% DESIGN.md tokens | compositor-only opacity reveal -->
+<div class="mb-flash-grid" data-motion-id="mb-flashlight-border-grid" data-slot="cards">
+  <div class="mb-flash-card">
+    <div class="mb-flash-card__inner">
+      <small>METRIC 01</small>
+      <strong>28 Hz</strong>
+      <span>实测折叠声道低频下潜</span>
+    </div>
+  </div>
+  <div class="mb-flash-card">
+    <div class="mb-flash-card__inner">
+      <small>METRIC 02</small>
+      <strong>4.2 kg</strong>
+      <span>整块 6061 航空铝一体成型</span>
+    </div>
+  </div>
+  <div class="mb-flash-card">
+    <div class="mb-flash-card__inner">
+      <small>METRIC 03</small>
+      <strong>0.03%</strong>
+      <span>全频段总谐波失真</span>
+    </div>
+  </div>
+</div>
+<style data-motion-block="mb-flashlight-border-grid">
+  .mb-flash-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px; --mb-flash-r: 240px;
+  }
+  .mb-flash-card {
+    position: relative; border-radius: 16px; padding: 1px;
+    background: var(--line); overflow: hidden;
+  }
+  .mb-flash-card::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(
+      var(--mb-flash-r) circle at var(--mx, -320px) var(--my, -320px),
+      color-mix(in srgb, var(--accent) 62%, transparent),
+      transparent 65%
+    );
+    opacity: 0; transition: opacity 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @media (hover: hover) {
+    .mb-flash-grid:hover .mb-flash-card::before { opacity: 1; }
+  }
+  .mb-flash-card__inner {
+    position: relative; height: 100%; border-radius: 15px; background: var(--surface);
+    padding: 22px 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
+  }
+  .mb-flash-card__inner small { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .mb-flash-card__inner strong { font-size: 28px; letter-spacing: -0.03em; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .mb-flash-card__inner span { font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-flash-card::before { display: none; }
+  }
+</style>
+<script data-motion-block="mb-flashlight-border-grid">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-flashlight-border-grid"] = function mountFlashlightBorderGrid(grid, opts = {}) {
+    if (!grid || matchMedia("(prefers-reduced-motion: reduce)").matches) return { destroy() {} };
+    if (typeof opts.radius_px === "number") grid.style.setProperty("--mb-flash-r", `${opts.radius_px}px`);
+    const cards = Array.from(grid.querySelectorAll(".mb-flash-card"));
+    const onMove = (e) => {
+      for (const c of cards) {
+        const r = c.getBoundingClientRect();
+        c.style.setProperty("--mx", `${(e.clientX - r.left).toFixed(1)}px`);
+        c.style.setProperty("--my", `${(e.clientY - r.top).toFixed(1)}px`);
+      }
+    };
+    grid.addEventListener("pointermove", onMove);
+    return { destroy() { grid.removeEventListener("pointermove", onMove); } };
+  };
+</script>

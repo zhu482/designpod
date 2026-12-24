@@ -1,0 +1,154 @@
+<!-- MOTION BLOCK: mb-dual-liquid-xray | 100% DESIGN.md tokens | supports pointer & setProgress(t ∈ [0,1]) -->
+<div class="mb-xray" data-motion-id="mb-dual-liquid-xray">
+  <svg width="0" height="0" style="position:absolute;" aria-hidden="true">
+    <defs>
+      <filter id="mbXrayGooFilter" color-interpolation-filters="sRGB">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="16" result="blur" />
+        <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 26 -10" result="goo" />
+      </filter>
+      <mask id="mbXrayMask">
+        <rect width="100%" height="100%" fill="black" />
+        <g data-xray-goo filter="url(#mbXrayGooFilter)" fill="white"></g>
+      </mask>
+    </defs>
+  </svg>
+  <div class="mb-xray__layer"><img data-slot="outer-image" src="" alt="外观正视图" /></div>
+  <div class="mb-xray__layer mb-xray__inner"><img data-slot="inner-image" src="" alt="内部透视图" /></div>
+  <div class="mb-xray__ring" aria-hidden="true"></div>
+  <div class="mb-xray__bar">
+    <div class="mb-xray__pill" data-slot="hint-text"><strong>液态融球透视：</strong>鼠标滑过机身实时穿透外壳</div>
+    <button class="mb-xray__toggle" type="button">全透视模式</button>
+  </div>
+</div>
+<style data-motion-block="mb-dual-liquid-xray">
+  .mb-xray {
+    position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 320px; max-height: 78svh;
+    border-radius: 20px; border: 1px solid var(--line); overflow: hidden;
+    background: var(--bg); cursor: none; touch-action: pan-y;
+  }
+  .mb-xray__layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .mb-xray__layer img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; user-select: none; }
+  .mb-xray__inner { mask: url(#mbXrayMask); -webkit-mask: url(#mbXrayMask); }
+  .mb-xray__ring {
+    position: absolute; width: 42px; height: 42px; border-radius: 50%;
+    border: 1.5px solid var(--accent); pointer-events: none; z-index: 6;
+    transform: translate(-50%, -50%); opacity: 0; transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @media (hover: hover) { .mb-xray:hover .mb-xray__ring { opacity: 1; } }
+  .mb-xray__bar {
+    position: absolute; left: 18px; right: 18px; bottom: 16px; z-index: 8;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; pointer-events: none;
+  }
+  .mb-xray__pill {
+    font-size: 12px; color: var(--muted); padding: 7px 14px; border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    border: 1px solid var(--line); backdrop-filter: blur(10px);
+  }
+  .mb-xray__pill strong { color: var(--ink); }
+  .mb-xray__toggle {
+    pointer-events: auto; border: 1px solid var(--line); border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--ink);
+    font-size: 12px; font-weight: 600; padding: 7px 15px; cursor: pointer;
+    transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms ease;
+  }
+  @media (hover: hover) { .mb-xray__toggle:hover { border-color: var(--accent); } }
+  .mb-xray__toggle:active { transform: scale(0.96); }
+  .mb-xray.is-full .mb-xray__inner { mask: none; -webkit-mask: none; }
+  @media (prefers-reduced-motion: reduce) { .mb-xray { cursor: auto; } .mb-xray__ring { display: none; } }
+</style>
+<script data-motion-block="mb-dual-liquid-xray">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-dual-liquid-xray"] = function mountDualLiquidXray(frame, opts = {}) {
+    if (!frame) return { setProgress() {}, destroy() {} };
+    const goo = frame.querySelector("[data-xray-goo]");
+    const ring = frame.querySelector(".mb-xray__ring");
+    const toggle = frame.querySelector(".mb-xray__toggle");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const blobCount = Math.max(4, Math.min(12, opts.blob_count ?? 8));
+    const radiusPx = Math.max(50, Math.min(140, opts.radius_px ?? 92));
+    const NS = "http://www.w3.org/2000/svg";
+
+    const onToggle = () => {
+      const full = frame.classList.toggle("is-full");
+      if (toggle) toggle.textContent = full ? "恢复融球透视" : "全透视模式";
+    };
+    toggle?.addEventListener("click", onToggle);
+
+    const blobs = goo
+      ? Array.from({ length: blobCount }, (_, i) => {
+          const c = document.createElementNS(NS, "circle");
+          c.setAttribute("r", String(Math.round(i === 0 ? radiusPx : Math.max(26, radiusPx * (0.86 - i * 0.08)))));
+          goo.appendChild(c);
+          return { el: c, x: 480, y: 260, k: Math.max(4, 15 - i * 1.4) };
+        })
+      : [];
+
+    // Deterministic t in [0,1] scan path (for Slides step or Video frame-accurate rendering)
+    function setProgress(t) {
+      const r = frame.getBoundingClientRect();
+      const w = r.width || 960, h = r.height || 540;
+      const p = Math.max(0, Math.min(1, t));
+      blobs.forEach((b, i) => {
+        const lag = Math.max(0, p - i * 0.022);
+        const x = w * (0.14 + 0.72 * lag);
+        const y = h * (0.5 + Math.sin(lag * Math.PI * 2) * 0.16);
+        b.x = x; b.y = y;
+        b.el.setAttribute("cx", x.toFixed(1));
+        b.el.setAttribute("cy", y.toFixed(1));
+      });
+    }
+
+    let rafId = 0, hovering = false, visible = false, tx = 480, ty = 260;
+    const io = new IntersectionObserver((e) => { visible = e[0].isIntersecting; }, { threshold: 0.05 });
+    io.observe(frame);
+
+    const setPt = (cx, cy) => {
+      const r = frame.getBoundingClientRect();
+      tx = cx - r.left; ty = cy - r.top;
+      if (ring) { ring.style.left = tx + "px"; ring.style.top = ty + "px"; }
+    };
+    const onMove = (e) => { hovering = true; setPt(e.clientX, e.clientY); };
+    const onLeave = () => { hovering = false; };
+    frame.addEventListener("pointermove", onMove);
+    frame.addEventListener("pointerdown", onMove);
+    frame.addEventListener("pointerleave", onLeave);
+
+    if (!reduced && opts.interactive !== false) {
+      let last = performance.now();
+      const tick = (now) => {
+        const dt = Math.min((now - last) / 1000, 1 / 30);
+        last = now;
+        if (visible && !document.hidden && !frame.classList.contains("is-full")) {
+          const r = frame.getBoundingClientRect();
+          if (!hovering) {
+            const t = now * 0.00105;
+            tx = r.width * 0.5 + Math.cos(t) * Math.min(260, r.width * 0.27);
+            ty = r.height * 0.5 + Math.sin(t * 2) * Math.min(82, r.height * 0.16);
+          }
+          blobs.forEach((b, i) => {
+            const lx = i === 0 ? tx : blobs[i - 1].x;
+            const ly = i === 0 ? ty : blobs[i - 1].y;
+            const f = 1 - Math.exp(-b.k * dt);
+            b.x += (lx - b.x) * f; b.y += (ly - b.y) * f;
+            b.el.setAttribute("cx", b.x.toFixed(1));
+            b.el.setAttribute("cy", b.y.toFixed(1));
+          });
+        }
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        cancelAnimationFrame(rafId);
+        io.disconnect();
+        toggle?.removeEventListener("click", onToggle);
+        frame.removeEventListener("pointermove", onMove);
+        frame.removeEventListener("pointerdown", onMove);
+        frame.removeEventListener("pointerleave", onLeave);
+      },
+    };
+  };
+</script>

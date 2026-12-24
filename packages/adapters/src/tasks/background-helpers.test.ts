@@ -75,6 +75,13 @@ function harness(
   };
   const prisma = {
     $transaction: vi.fn(async (work: (client: typeof tx) => Promise<unknown>) => work(tx)),
+    run: {
+      findFirst: vi.fn(
+        async (_args?: {
+          where: { id: string };
+        }): Promise<{ trigger: string; delegatedFromRunId: string | null } | null> => null,
+      ),
+    },
     userModelCredential: {
       findMany: vi.fn(async (args?: { where?: { provider?: unknown } }) => {
         const ids = providerIds(args?.where?.provider);
@@ -215,13 +222,48 @@ describe("starting a background helper", () => {
   it.each([
     ["a routine", { trigger: "routine" }],
     ["another bot's request", { trigger: "bot_message" }],
-    ["a helper's result coming back", { trigger: "helper_result" }],
+    ["inside another subagent", { trigger: "helper" }],
   ])("refuses to start one from %s", async (_label, overrides) => {
     const h = harness(overrides);
     await expect(startBackgroundHelper(h.ctx, START)).resolves.toEqual({
       error: expect.stringContaining("cannot delegate further"),
     });
     expect(h.prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("allows multi-wave relay from helper_result below MAX_SUBAGENT_WAVES and refuses at the cap", async () => {
+    const wave1 = harness({ trigger: "helper_result" });
+    Object.assign(wave1.ctx.run, { delegatedFromRunId: "h1" });
+    const chain = new Map<string, { trigger: string; delegatedFromRunId: string | null }>([
+      ["h1", { trigger: "helper", delegatedFromRunId: "root" }],
+      ["root", { trigger: "user", delegatedFromRunId: null }],
+    ]);
+    wave1.prisma.run.findFirst.mockImplementation(async (args) =>
+      args ? (chain.get(args.where.id) ?? null) : null,
+    );
+    await expect(startBackgroundHelper(wave1.ctx, START)).resolves.toMatchObject({
+      ok: true,
+      subagent_id: "call-1",
+      name: "scout",
+    });
+
+    const wave3 = harness({ trigger: "helper_result" });
+    Object.assign(wave3.ctx.run, { delegatedFromRunId: "h3" });
+    const deepChain = new Map<string, { trigger: string; delegatedFromRunId: string | null }>([
+      ["h3", { trigger: "helper", delegatedFromRunId: "r2" }],
+      ["r2", { trigger: "helper_result", delegatedFromRunId: "h2" }],
+      ["h2", { trigger: "helper", delegatedFromRunId: "r1" }],
+      ["r1", { trigger: "helper_result", delegatedFromRunId: "h1" }],
+      ["h1", { trigger: "helper", delegatedFromRunId: "root" }],
+      ["root", { trigger: "user", delegatedFromRunId: null }],
+    ]);
+    wave3.prisma.run.findFirst.mockImplementation(async (args) =>
+      args ? (deepChain.get(args.where.id) ?? null) : null,
+    );
+    await expect(startBackgroundHelper(wave3.ctx, START)).resolves.toEqual({
+      error: expect.stringContaining("wave limit (3) reached"),
+    });
+    expect(wave3.prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it("inherits a model explicitly pinned on the parent run", async () => {
@@ -261,7 +303,12 @@ describe("starting a background helper", () => {
         modelProvider: "opencode-go",
         modelId: "claude-haiku-5-5",
       }),
-    ).resolves.toEqual({ ok: true, name: "scout", note: startedNote("scout") });
+    ).resolves.toEqual({
+      ok: true,
+      subagent_id: "call-1",
+      name: "scout",
+      note: startedNote("scout"),
+    });
     expect(h.createRun).toHaveBeenCalledWith({
       data: expect.objectContaining({
         modelProvider: "opencode-go",
@@ -286,7 +333,12 @@ describe("starting a background helper", () => {
         modelProvider: "OpenCode Go",
         modelId: "opencode-go/claude-haiku-5-5",
       }),
-    ).resolves.toEqual({ ok: true, name: "scout", note: startedNote("scout") });
+    ).resolves.toEqual({
+      ok: true,
+      subagent_id: "call-1",
+      name: "scout",
+      note: startedNote("scout"),
+    });
     expect(h.createRun).toHaveBeenCalledWith({
       data: expect.objectContaining({
         modelProvider: "opencode-go",
@@ -316,6 +368,7 @@ describe("starting a background helper", () => {
     } as unknown as ToolCall;
     await expect(messagingTools.run_subagent!(h.ctx, call)).resolves.toEqual({
       ok: true,
+      subagent_id: "call-1",
       name: "scout",
       note: startedNote("scout"),
     });

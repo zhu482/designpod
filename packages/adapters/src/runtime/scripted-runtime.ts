@@ -16,7 +16,10 @@ import {
   STEERING_CONTINUATION_PROMPT,
 } from "@designpod/core";
 
-import { BACKGROUND_HELPER_TASK_CUE } from "../tasks/background-helpers.prompt.js";
+import {
+  BACKGROUND_HELPER_FOLLOWUP_CUE,
+  BACKGROUND_HELPER_TASK_CUE,
+} from "../tasks/background-helpers.prompt.js";
 
 const running = new Map<string, AbortController>();
 
@@ -160,8 +163,14 @@ export function inferScript(
 ): NonNullable<AgentRunRequest["script"]> {
   // A helper's brief and the result it sends back are generated prompts that quote other words,
   // so they are recognized before any phrase inside them can pick another action.
-  if (prompt.toLowerCase().startsWith(BACKGROUND_HELPER_TASK_CUE.toLowerCase())) {
-    const task = prompt.split("Task from the bot (not from the user):\n").at(-1) ?? prompt;
+  if (
+    prompt.toLowerCase().startsWith(BACKGROUND_HELPER_TASK_CUE.toLowerCase()) ||
+    prompt.toLowerCase().startsWith(BACKGROUND_HELPER_FOLLOWUP_CUE.toLowerCase())
+  ) {
+    const task =
+      prompt.split("Task from the bot (not from the user):\n").at(-1) ??
+      prompt.split("do not address the user directly:\n").at(-1) ??
+      prompt;
     const url = /\bfetch (https?:\/\/\S+)/i.exec(task)?.[1];
     const write = /\bcrm\b/i.test(task);
     return [
@@ -847,7 +856,7 @@ function helperOutcome(
 ): { status: "completed" | "failed"; text: string } | undefined {
   if (prompt.startsWith(BACKGROUND_HELPER_TASK_CUE)) return undefined;
   const match =
-    /<helper_result from="[^"]*" status="(completed|failed)">\n([\s\S]*?)\n<\/helper_result>/.exec(
+    /<helper_result from="[^"]*" status="(completed|failed)"(?: id="[^"]*")?>\n([\s\S]*?)\n<\/helper_result>/.exec(
       prompt,
     );
   return match ? { status: match[1] as "completed" | "failed", text: match[2]! } : undefined;

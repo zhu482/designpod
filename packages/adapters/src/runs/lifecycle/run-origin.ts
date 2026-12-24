@@ -1,4 +1,8 @@
-import { BACKGROUND_HELPER_TRIGGER, HELPER_RESULT_TRIGGER } from "@designpod/core";
+import {
+  BACKGROUND_HELPER_TRIGGER,
+  HELPER_RESULT_TRIGGER,
+  MAX_DELEGATION_CHAIN_HOPS,
+} from "@designpod/core";
 import type { PrismaClient, Run } from "@designpod/db";
 import { storedMessageBlocks } from "@designpod/db";
 
@@ -22,7 +26,7 @@ export function isDelegatedRun(trigger: string): boolean {
 export async function loadRunOrigin(prisma: PrismaClient, run: RunOrigin) {
   if (!isDelegatedRun(run.trigger)) return null;
   let id = run.delegatedFromRunId;
-  for (let depth = 0; id && depth < 2; depth++) {
+  for (let depth = 0; id && depth < MAX_DELEGATION_CHAIN_HOPS; depth++) {
     const origin = await prisma.run.findFirst({
       where: { id, botId: run.botId, spaceId: run.spaceId, userId: run.userId },
       include: {

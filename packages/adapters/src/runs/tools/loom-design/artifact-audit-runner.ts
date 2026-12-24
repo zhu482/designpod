@@ -1,13 +1,16 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { AgentInputImage } from "@designpod/adapter-kit";
 import type {
   DeckReadingMode,
   ReferenceFidelityTarget,
   WebpageAuditIssue,
 } from "@designpod/studio-engine/web-design";
-import { auditRenderedDeckHtml, auditRenderedWebpageHtml } from "@designpod/studio-engine/web-design";
-import type { AgentInputImage } from "@designpod/adapter-kit";
+import {
+  auditRenderedDeckHtml,
+  auditRenderedWebpageHtml,
+} from "@designpod/studio-engine/web-design";
 import type { SlideOutline } from "./slide-outline.js";
 import { checkDeckAgainstOutline } from "./slide-outline.js";
 
@@ -183,6 +186,7 @@ export async function runArtifactAudit(input: {
   readonly workspacePath?: string | undefined;
   readonly referenceFidelityTarget?: ReferenceFidelityTarget | undefined;
   readonly deckMode?: DeckReadingMode | undefined;
+  readonly designSystemMarkdown?: string | undefined;
   readonly slideOutline?: SlideOutline | undefined;
   readonly isMobileApp?: boolean | undefined;
 }): Promise<ArtifactAuditSnapshot> {
@@ -199,8 +203,9 @@ export async function runArtifactAudit(input: {
     try {
       const report = await auditRenderedDeckHtml(input.html, {
         mode: input.deckMode,
+        ...(input.designSystemMarkdown ? { designSystemMarkdown: input.designSystemMarkdown } : {}),
         screenshotDir,
-        maxScreenshots: 6,
+        maxScreenshots: 12,
         ...baseDir,
       });
       const outlineIssues = input.slideOutline

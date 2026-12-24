@@ -1,0 +1,94 @@
+<!-- MOTION BLOCK: mb-scroll-stacking-cards | 1:1 fancy depth-stacking cards | setProgress(t) -->
+<section class="mb-stack" data-motion-id="mb-scroll-stacking-cards">
+  <div class="mb-stack__sticky">
+    <div class="mb-stack__viewport" data-slot="cards">
+      <article class="mb-stack__card">
+        <span class="mb-stack__num">01 / 04</span>
+        <h3 class="mb-stack__h">先立结构，再谈装饰</h3>
+        <p class="mb-stack__p">所有动效先服从阅读顺序与视觉层级，让核心信息在第一拍就稳稳落进视线焦点。</p>
+      </article>
+      <article class="mb-stack__card">
+        <span class="mb-stack__num">02 / 04</span>
+        <h3 class="mb-stack__h">滚轮即镜头推轨</h3>
+        <p class="mb-stack__p">每一格滚动对应明确的景深推进，旧卡片优雅退居后景，新卡片全亮接管舞台。</p>
+      </article>
+      <article class="mb-stack__card">
+        <span class="mb-stack__num">03 / 04</span>
+        <h3 class="mb-stack__h">像素级视觉锚点</h3>
+        <p class="mb-stack__p">顶部保留整齐阶梯边沿，让读者始终感知上下文进度，绝不迷失在长页面里。</p>
+      </article>
+      <article class="mb-stack__card">
+        <span class="mb-stack__num">04 / 04</span>
+        <h3 class="mb-stack__h">克制收尾与留白</h3>
+        <p class="mb-stack__p">四张落定成一面立体档案墙，既有电影分镜的推进感，又保留网页可回溯的自由。</p>
+      </article>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-scroll-stacking-cards">
+  .mb-stack { position: relative; height: 260vh; color: var(--ink); }
+  .mb-stack__sticky {
+    position: sticky; top: 0; height: 100vh; display: flex; align-items: center;
+    justify-content: center; padding: 24px; overflow: hidden;
+  }
+  .mb-stack__viewport { position: relative; width: 100%; max-width: 720px; height: min(360px, 68vh); }
+  .mb-stack__card {
+    position: absolute; inset: 0; border-radius: 24px; padding: clamp(24px, 4vw, 40px);
+    background: var(--surface); border: 1px solid var(--line);
+    display: flex; flex-direction: column; justify-content: space-between;
+    transform-origin: center top; will-change: transform, opacity, filter;
+    box-shadow: 0 20px 50px color-mix(in srgb, var(--ink) 12%, transparent);
+  }
+  .mb-stack__num { font-size: 12px; font-weight: 700; letter-spacing: 0.16em; color: var(--accent); }
+  .mb-stack__h { margin: 14px 0 10px; font-size: clamp(22px, 3.4vw, 36px); font-weight: 750; letter-spacing: -0.03em; line-height: 1.15; }
+  .mb-stack__p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--muted); max-width: 46ch; }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-stack { height: auto; }
+    .mb-stack__sticky { position: relative; height: auto; }
+    .mb-stack__viewport { height: auto; display: flex; flex-direction: column; gap: 16px; }
+    .mb-stack__card { position: relative; transform: none !important; opacity: 1 !important; filter: none !important; }
+  }
+</style>
+<script data-motion-block="mb-scroll-stacking-cards">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-scroll-stacking-cards"] = function mountScrollStackingCards(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const cards = Array.from(root.querySelectorAll(".mb-stack__card"));
+    const scaleStep = typeof opts.scale_step === "number" ? opts.scale_step : 0.055;
+    const topOffset = typeof opts.top_offset_px === "number" ? opts.top_offset_px : 22;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const easeOut = (x) => 1 - Math.pow(1 - x, 3);
+
+    function setProgress(t) {
+      if (reduced || cards.length === 0) return;
+      const p = clamp(t, 0, 1);
+      const segments = Math.max(1, cards.length - 1);
+      const cursor = p * segments;
+
+      cards.forEach((card, i) => {
+        const enter = i === 0 ? 1 : easeOut(clamp(cursor - (i - 1), 0, 1));
+        const depth = Math.max(0, cursor - i);
+        const yEnter = (1 - enter) * 118;
+        const yStack = -depth * topOffset * 0.45 + i * (topOffset * 0.55);
+        const scale = Math.max(0.78, 1 - depth * scaleStep);
+        const dim = clamp(1 - depth * 0.18, 0.45, 1);
+        card.style.zIndex = String(i + 1);
+        card.style.opacity = i === 0 ? String(dim.toFixed(3)) : String((enter * dim).toFixed(3));
+        card.style.transform = `translate3d(0, ${(yEnter + yStack).toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
+      });
+    }
+
+    const onScroll = () => {
+      const rect = root.getBoundingClientRect();
+      const total = Math.max(1, root.offsetHeight - window.innerHeight);
+      setProgress(clamp(-rect.top / total, 0, 1));
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    setProgress(0);
+    return {
+      setProgress,
+      destroy() { window.removeEventListener("scroll", onScroll); },
+    };
+  };
+</script>

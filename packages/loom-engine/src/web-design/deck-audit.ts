@@ -166,13 +166,14 @@ export async function auditRenderedDeckHtml(
       const priority = [
         ...new Set(
           issues
-            .filter((i) => i.severity === "error" && i.slideIndex)
+            .filter((i) => i.slideIndex)
+            .sort((a, b) => (a.severity === "error" ? -1 : 1) - (b.severity === "error" ? -1 : 1))
             .map((i) => (i.slideIndex as number) - 1),
         ),
       ];
       const picks = pickDeckScreenshotIndices(
         metrics.length,
-        options.maxScreenshots ?? 6,
+        options.maxScreenshots ?? 12,
         priority,
       );
       for (const idx of picks) {

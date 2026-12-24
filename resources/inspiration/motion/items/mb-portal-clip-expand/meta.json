@@ -1,0 +1,127 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-portal-clip-expand",
+  "name": "圆角时空穿门推镜转场",
+  "name_en": "Pinned Portal Clip-Path Expansion",
+  "category": "transitions",
+  "tags": [
+    "portal",
+    "clip-path",
+    "zoom",
+    "hero",
+    "scroll-pin",
+    "穿门",
+    "推镜",
+    "转场",
+    "开屏"
+  ],
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "scroll",
+    "timeline"
+  ],
+  "requires_assets": [
+    "single-image"
+  ],
+  "feel": "heavy",
+  "quality_score": 9.2,
+  "risk_tier": "safe",
+  "summary": "中央圆角取景窗随进度 t∈[0,1] 平滑撕裂放大至全屏，背景巨字双向让路、内部大图微缩推进，兼顾网页钉屏穿门与视频/PPT 镜头转场。",
+  "use_when": [
+    "旗舰硬件、建筑空间或强视觉品牌开屏",
+    "宣传片由局部取景框推入全屏主镜",
+    "PPT 封面进入正文的镜头穿门转场"
+  ],
+  "avoid_when": [
+    "首屏需立即操作的功能表单与后台页",
+    "无高张力视觉大图时"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "收窄初始裁切边距，隐藏两侧装饰浮签确保正文完整可读",
+    "reduced_motion": "取消钉屏与裁切变化，直接静态全幅呈现定妆帧"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
+  "slots": [
+    {
+      "key": "hero-image",
+      "type": "image",
+      "required": true,
+      "desc": "16:9 高张力居中构图大图"
+    },
+    {
+      "key": "bg-top",
+      "type": "text",
+      "required": false,
+      "desc": "背景上方巨型标识字（3~8 字符）"
+    },
+    {
+      "key": "bg-bottom",
+      "type": "text",
+      "required": false,
+      "desc": "背景下方巨型标识字（3~8 字符）"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": true,
+      "desc": "14 字以内核心主标题"
+    },
+    {
+      "key": "subcopy",
+      "type": "text",
+      "required": false,
+      "desc": "精炼副标题说明"
+    }
+  ],
+  "params": {
+    "runway_vh": {
+      "default": 235,
+      "range": [
+        180,
+        300
+      ],
+      "desc": "网页滚道高度（vh）"
+    },
+    "inset_x_pct": {
+      "default": 20,
+      "range": [
+        10,
+        30
+      ],
+      "desc": "初始水平裁切百分比"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "designpod-original",
+    "license": "MIT"
+  },
+  "placements": [
+    "hero",
+    "full-bleed"
+  ],
+  "intents": [
+    "reveal",
+    "scroll-story",
+    "showcase"
+  ]
+}

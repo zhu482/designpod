@@ -56,6 +56,14 @@ import type { JimengService } from "./jimeng.js";
 import { createJimengService } from "./jimeng.js";
 import { JimengGalleryDb, JimengThumbService, jimengThumbPath } from "./jimeng-cache.js";
 import { isJimengImageUrl } from "./jimeng-parser.js";
+import type {
+  MotionFacetsResponse,
+  MotionItemDetail,
+  MotionSearchInput,
+  MotionSearchResult,
+} from "./motion-library-service.js";
+import { MotionLibraryService } from "./motion-library-service.js";
+import type { MotionPreviewOptions } from "./motion-preview-html.js";
 import { fetchPublicResource } from "./public-fetch.js";
 import { isNsfwText, loadSafety, saveSafety } from "./safety.js";
 import {
@@ -193,6 +201,7 @@ export class LoomInspirationService {
   readonly webInspiration: WebInspirationService;
   readonly datavizInspiration: WebInspirationService;
   readonly slidesInspiration: WebInspirationService;
+  readonly motionLibrary: MotionLibraryService;
   #seedChecked = false;
   readonly #resourcesDir: string | null;
   private jimengSceneRefreshedAt = new Map<string, number>();
@@ -261,6 +270,10 @@ export class LoomInspirationService {
         disableInlineFallback: true,
       },
     );
+    this.motionLibrary = new MotionLibraryService({
+      resourcesDir: this.#resourcesDir,
+      overlayDir: path.join(this.inspirationDir, "motion-library"),
+    });
   }
 
   ensureSeeded(): void {
@@ -817,9 +830,26 @@ export class LoomInspirationService {
   }
 
   async getInspirationSchemaAsync(): Promise<CloudInspirationSchema> {
+    const motionFacets = this.motionLibrary.getFacets();
+    const motionChannelEntry = {
+      id: "motion",
+      total: motionFacets.total,
+      vectorBacked: false,
+      supportsSimilar: false,
+      facets: {
+        categories: motionFacets.categories,
+        mediums: motionFacets.mediums,
+        drivers: motionFacets.drivers,
+        requires_assets: motionFacets.requires_assets,
+        feels: motionFacets.feels,
+        risk_tiers: motionFacets.risk_tiers,
+      },
+    };
     if (this.cloudSearch.isConfigured()) {
       try {
-        return await this.cloudSearch.getSchema();
+        const cloud = await this.cloudSearch.getSchema();
+        if (cloud.channels.some((ch) => ch.id === "motion")) return cloud;
+        return { ...cloud, channels: [...cloud.channels, motionChannelEntry] };
       } catch {
         // Non-blocking: fall back to local schema totals when cloud is unreachable.
       }
@@ -875,8 +905,28 @@ export class LoomInspirationService {
             styles: datavizRes.styles,
           },
         },
+        motionChannelEntry,
       ],
     };
+  }
+
+  searchMotion(input: MotionSearchInput = {}): MotionSearchResult {
+    return this.motionLibrary.search(input);
+  }
+
+  getMotionItem(
+    id: string,
+    options?: { readonly target?: string | undefined },
+  ): MotionItemDetail | null {
+    return this.motionLibrary.getItem(id, options);
+  }
+
+  getMotionFacets(): MotionFacetsResponse {
+    return this.motionLibrary.getFacets();
+  }
+
+  getMotionPreviewHtml(id: string, options?: MotionPreviewOptions): string | null {
+    return this.motionLibrary.getPreviewHtml(id, options);
   }
 
   async searchWebInspirationAsync(

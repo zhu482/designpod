@@ -76,6 +76,7 @@ function builtinParameters(tool: ConnectorTool) {
   }
   if (tool.name === "ask_user") {
     const richOption = Type.Object({
+      id: Type.Optional(Type.String({ minLength: 1, maxLength: 128 })),
       label: Type.String({ minLength: 1, maxLength: 80 }),
       description: Type.Optional(Type.String({ maxLength: 200 })),
       imageUrl: Type.Optional(Type.String({ maxLength: 2_048 })),
@@ -148,8 +149,18 @@ function builtinParameters(tool: ConnectorTool) {
       name: Type.String(),
       task: Type.String(),
       instructions: Type.Optional(Type.String()),
+      access: Type.Optional(stringEnum(["read_only", "full"], {})),
+      wait_for: Type.Optional(stringEnum(["any", "all"], {})),
       model_provider: Type.Optional(Type.String()),
       model_id: Type.Optional(Type.String()),
+    });
+  }
+  if (tool.name === "manage_subagent") {
+    return Type.Object({
+      action: stringEnum(["list", "steer", "followup", "cancel"], {}),
+      target: Type.Optional(Type.String()),
+      message: Type.Optional(Type.String()),
+      wait_for: Type.Optional(stringEnum(["any", "all"], {})),
     });
   }
   if (tool.name === "spawn_bot") {

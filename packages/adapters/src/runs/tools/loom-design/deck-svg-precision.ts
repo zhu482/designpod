@@ -16,8 +16,7 @@ import { getLogger } from "@designpod/logging";
 import type { ComplexSlideStructureRef } from "./presentation-pipeline.js";
 import type { SlideOutline, SlideOutlineSlide } from "./slide-outline.js";
 
-export const MAX_DEDICATED_SVG_SLIDES_PER_DECK = 12;
-export const DEDICATED_SVG_PASS_TIMEOUT_MS = 70_000;
+export const MAX_DEDICATED_SVG_SLIDES_PER_DECK = 6;
 export const MIN_PRECISION_SVG_PRIMITIVES = 12;
 
 export interface SlideSvgSlotSpec {
@@ -135,7 +134,11 @@ export function buildSlideDatavizSearchQuery(slide: SlideOutlineSlide): string {
 
   // Structural archetype takes strict precedence over incidental words in copy
   // (e.g. a `chart-focus` trend chart mentioning "版本里程碑" must stay a trend chart, not a timeline).
-  if (slide.archetype === "chart-focus" || slide.archetype === "kpi-band" || slide.role === "trend") {
+  if (
+    slide.archetype === "chart-focus" ||
+    slide.archetype === "kpi-band" ||
+    slide.role === "trend"
+  ) {
     if (/桑基|漏斗|转化|流向|sankey|funnel/i.test(raw)) {
       morphologyCues.push("漏斗转化", "流向图");
     } else if (/折线|趋势|增长|增速|曲线|面积|双指标|双曲线|line|trend|area/i.test(raw)) {
@@ -229,9 +232,10 @@ export function resolveSlideSvgSlotSpec(
 }
 
 /**
- * Selects up to `maxCount` (default 12 — effectively full on-demand coverage for standard & long
- * decks) visual-first chart/diagram/architecture/timeline/matrix slides for the parallel precision
- * SVG lane, strictly excluding cover, closing, breathing big-number, and raster-image slides.
+ * Selects up to `maxCount` (default 6) genuinely complex visual-first chart/diagram/architecture/
+ * timeline/matrix slides for the parallel precision SVG lane, strictly excluding cover, closing,
+ * breathing big-number, raster-image, and simple typographic KPI/comparison-column slides (which
+ * author cleanly in 1 single pass without extra standalone SVG LLM round-trips).
  */
 export function selectDedicatedSvgSlideNumbers(
   outline: SlideOutline,
@@ -250,20 +254,28 @@ export function selectDedicatedSvgSlideNumbers(
     const structureRef = structureRefsBySlide?.get(slideNumber);
     if (!slideNeedsSvgCraft(slide, structureRef)) continue;
 
-    let priority = 0;
     const isHighPriorityArchetype = DEDICATED_HIGH_PRIORITY_ARCHETYPES.has(slide.archetype);
+    const text = `${slide.title} ${slide.coreMessage} ${slide.visualAnchor ?? ""}`;
+    const hasExplicitComplexCue = DEDICATED_SVG_CUE_RE.test(text);
+    // Simple typographic `kpi-band` / `compare-columns` slides stay single-pass unless they
+    // explicitly call for a complex chart/diagram or carry a dataviz reference.
+    if (
+      DEDICATED_SECONDARY_ARCHETYPES.has(slide.archetype) &&
+      !hasExplicitComplexCue &&
+      structureRef?.sourceKind !== "dataviz"
+    ) {
+      continue;
+    }
+
+    let priority = 0;
     if (isHighPriorityArchetype) priority += 5;
     else if (DEDICATED_SECONDARY_ARCHETYPES.has(slide.archetype)) priority += 2;
     if (structureRef?.sourceKind === "dataviz") priority += 3;
-    if (
-      !isHighPriorityArchetype &&
-      (slide.role === "trend" || slide.role === "process" || slide.role === "metrics")
-    ) {
+    if (!isHighPriorityArchetype && (slide.role === "trend" || slide.role === "process")) {
       priority += 2;
     }
-    const text = `${slide.title} ${slide.coreMessage} ${slide.visualAnchor ?? ""}`;
-    if (DEDICATED_SVG_CUE_RE.test(text)) priority += 2;
-    if (priority >= 3) {
+    if (hasExplicitComplexCue) priority += 2;
+    if (priority >= 4) {
       candidates.push({ slideNumber, priority });
     }
   }
@@ -314,12 +326,9 @@ export function extractDesignTokensForSvg(
 }
 
 export const PRECISION_SVG_SYSTEM_INSTRUCTIONS = [
-  "You are a Principal Editorial Data-Visualization & Vector Architecture Illustrator (The Economist / Pentagram / Apple Keynote). You have NO tools.",
-  "Your mission is 'Visual Grammar Fidelity + Deck DESIGN.md Skin': faithfully preserve the reference image's visual grammar — exact node container forms (naked text vs thin vertical anchor bars vs dots vs solid-header focal cards), negative space, sweeping connector spans, stroke hierarchy, gradient depth, and focal contrast — while adapting item counts strictly to the slide's real data and mapping 100% of colors, typography, and surface mood to Deck DESIGN.md.",
-  "NEVER turn open/borderless/bar/dot nodes from a reference diagram into heavy bordered boxes ('box soup'); NEVER flatten a reference's strong focal contrast into uniform faint gray-bordered rectangles.",
-  "Output ONLY ONE raw, borderless, self-contained inline `<svg ...>...</svg>` element — zero markdown fences, zero prose.",
-  'Structure the SVG cleanly into 4 semantic `<g>` layers inside the exact requested `viewBox`: `<g data-layer="grid">` (subtle coordinate/baseline hairlines & scale ticks), `<g data-layer="geometry">` (data bars/curves/nodes/connectors in exact data proportion and reference node-form fidelity), `<g data-layer="accents">` (translucent `<linearGradient>` ribbons/area fills, `<pattern>` benchmark hatching, focal headers/cores, dual-ring markers), and `<g data-layer="annotations">` (direct data labels, leader lines, crisp tabular numerals >=11px with clear axis/edge clearance).',
-  "Prefix EVERY `<defs>` ID with the required `sN-` prefix. NEVER draw an outer card border `<rect>` around the whole viewBox; NEVER duplicate the slide title inside the `<svg>`; NEVER add blurry neon glows or ALL-CAPS English decorative eyebrows; NEVER hand-draw geographic maps, portraits, or cartoon doodles.",
+  "You are a Principal Editorial Data-Visualization & Vector Architecture Illustrator with NO tools.",
+  "Output ONLY ONE raw, borderless, self-contained inline `<svg ...>...</svg>` element matching the requested `viewBox`, with prefixed `<defs>` IDs (`sN-`) and 4 semantic `<g>` layers (`grid`, `geometry`, `accents`, `annotations`) — zero markdown fences, zero prose.",
+  "Follow `<deck-design-tokens>` 100% for all colors & fonts, follow `<slides-svg-craft-directive>` for craft rules, preserve the reference's visual grammar (never force naked/bar/dot nodes into box soup), never draw an outer frame `<rect>`, and never duplicate the slide title inside `<svg>`.",
 ].join("\n");
 
 function stripDuplicateTitleTextsFromSvg(svg: string, slideTitle?: string): string {
@@ -360,8 +369,10 @@ function hasOuterBorderFrameRect(svg: string, vbW: number, vbH: number): boolean
     const wM = /\bwidth\s*=\s*["'](\d+(?:\.\d+)?)(%)?["']/i.exec(attrs);
     const hM = /\bheight\s*=\s*["'](\d+(?:\.\d+)?)(%)?["']/i.exec(attrs);
     if (!wM || !hM) continue;
-    const wRatio = wM[2] === "%" ? Number.parseFloat(wM[1]!) / 100 : Number.parseFloat(wM[1]!) / vbW;
-    const hRatio = hM[2] === "%" ? Number.parseFloat(hM[1]!) / 100 : Number.parseFloat(hM[1]!) / vbH;
+    const wRatio =
+      wM[2] === "%" ? Number.parseFloat(wM[1]!) / 100 : Number.parseFloat(wM[1]!) / vbW;
+    const hRatio =
+      hM[2] === "%" ? Number.parseFloat(hM[1]!) / 100 : Number.parseFloat(hM[1]!) / vbH;
     if (wRatio >= 0.92 && hRatio >= 0.92) {
       return true;
     }
@@ -386,18 +397,32 @@ export function evaluateStandaloneSvgQuality(
     .trim();
   const match = /<svg\b[^>]*>[\s\S]*?<\/svg>/i.exec(cleaned);
   if (!match) {
-    return { ok: false, svg: null, primitiveCount: 0, layerCount: 0, issues: ["缺少完整 <svg>...</svg> 标签"] };
+    return {
+      ok: false,
+      svg: null,
+      primitiveCount: 0,
+      layerCount: 0,
+      issues: ["缺少完整 <svg>...</svg> 标签"],
+    };
   }
   let svg = match[0].trim();
   const opens = (svg.match(/<svg\b/gi) ?? []).length;
   const closes = (svg.match(/<\/svg>/gi) ?? []).length;
   if (opens !== 1 || closes !== 1) {
-    return { ok: false, svg: null, primitiveCount: 0, layerCount: 0, issues: ["<svg> 开闭标签不唯一或嵌套损坏"] };
+    return {
+      ok: false,
+      svg: null,
+      primitiveCount: 0,
+      layerCount: 0,
+      issues: ["<svg> 开闭标签不唯一或嵌套损坏"],
+    };
   }
 
-  const vbMatch = /\bviewBox\s*=\s*["']\s*([\d.-]+)\s+([\d.-]+)\s+([\d.]+)\s+([\d.]+)\s*["']/i.exec(svg);
+  const vbMatch = /\bviewBox\s*=\s*["']\s*([\d.-]+)\s+([\d.-]+)\s+([\d.]+)\s+([\d.]+)\s*["']/i.exec(
+    svg,
+  );
   if (!vbMatch) {
-    issues.push("缺少合法的 viewBox=\"0 0 W H\"");
+    issues.push('缺少合法的 viewBox="0 0 W H"');
   }
   const vbW = vbMatch ? Number.parseFloat(vbMatch[3]!) : 0;
   const vbH = vbMatch ? Number.parseFloat(vbMatch[4]!) : 0;
@@ -412,7 +437,9 @@ export function evaluateStandaloneSvgQuality(
   ).length;
   const minPrimitives = options?.minPrimitives ?? MIN_PRECISION_SVG_PRIMITIVES;
   if (primitiveCount < minPrimitives) {
-    issues.push(`图元过少（当前仅 ${primitiveCount} 个，需 >= ${minPrimitives} 个精细层次图元，含刻度、渐变面、双层锚点与引线）`);
+    issues.push(
+      `图元过少（当前仅 ${primitiveCount} 个，需 >= ${minPrimitives} 个精细层次图元，含刻度、渐变面、双层锚点与引线）`,
+    );
   }
 
   const layerCount = (svg.match(/<g\b/gi) ?? []).length;
@@ -438,7 +465,7 @@ export function evaluateStandaloneSvgQuality(
 
   return {
     ok: issues.length === 0,
-    svg: opens === 1 && closes === 1 && Boolean(vbMatch) ? svg : null,
+    svg: opens === 1 && closes === 1 && vbMatch ? svg : null,
     primitiveCount,
     layerCount,
     issues,
@@ -524,14 +551,9 @@ export function buildPrecisionSvgPrompt(input: {
     retryBlock,
     [
       "<four-layer-output-contract>",
-      `1. 严格使用 viewBox="${input.slotSpec.viewBox}"，主图形饱满占画面 82%–90%，四周留白 >= 24px，绝不画外边框 <rect>。`,
-      `2. 必须包含 <defs>（至少含柔和 <linearGradient> 渐变或 <pattern> 斜纹底纹、箭头 <marker> 等，所有 id 以 s${n}- 开头）与 4 个语义图层：`,
-      '   - `<g data-layer="grid">`：3–5 条极细坐标基线 / 微刻度钉 / 时代背景区间带',
-      '   - `<g data-layer="geometry">`：严格按数值成比例且忠实于参考图节点形态（该无框裸字/细竖条/圆点就绝不加框）的主图形、平滑贝塞尔流带与连线',
-      '   - `<g data-layer="accents">`：通透渐隐流带/面积填充、基准斜纹 `<pattern>`、实色焦点顶栏/锚核与双层焦点圆点',
-      '   - `<g data-layer="annotations">`：直接数据标注、等宽数字、细引线（严禁文字跨压坐标轴线、贴死气泡边缘或底行粘连，线上文字垫底色防穿线）',
-      "3. 全部中文精炼易读（>= 11px），零重叠、零压轴、零截断，严禁英文科幻眉标、严禁重复整页主标题。",
-      "4. 直接输出唯一一段完整 `<svg ...>...</svg>`，不要任何围栏或解释文字。",
+      `1. 严格使用 viewBox="${input.slotSpec.viewBox}"，主图形饱满占 82%–90%，无外边框 <rect>，不重复整页主标题。`,
+      `2. 包含 <defs>（所有 id 以 s${n}- 开头）与 4 个语义图层：\`grid\` / \`geometry\` / \`accents\` / \`annotations\`（具体工艺按上方 \`<slides-svg-craft-directive>\` 执行）。`,
+      "3. 直接输出唯一一段完整 `<svg ...>...</svg>`，不要围栏或解释文字。",
       "</four-layer-output-contract>",
     ].join("\n"),
   ]
@@ -569,41 +591,29 @@ export interface DedicatedPrecisionSvgResult {
 }
 
 /**
- * Runs ONE bounded (`<= 25s`), precision-gated standalone SVG authoring pass for a single slide,
- * with at most 1 fast targeted retry if the 0ms static quality gate catches a bare/malformed draft.
- * Never throws or blocks the rest of the parallel presentation pipeline.
+ * Runs ONE precision-gated standalone SVG authoring pass for a single slide (with at most 1 fast
+ * targeted retry if the 0ms static quality gate catches a bare/malformed draft). No artificial
+ * generation timeout is imposed by default — only `input.signal` (or an explicit positive
+ * `timeoutMs`) aborts. Never throws or blocks the rest of the parallel presentation pipeline.
  */
 export async function runDedicatedPrecisionSvgPass(
   input: RunDedicatedPrecisionSvgInput,
 ): Promise<DedicatedPrecisionSvgResult> {
-  const timeoutMs = input.timeoutMs ?? DEDICATED_SVG_PASS_TIMEOUT_MS;
-  const deadline = Date.now() + timeoutMs;
+  const hasExplicitTimeout = typeof input.timeoutMs === "number" && input.timeoutMs > 0;
+  const deadline = hasExplicitTimeout ? Date.now() + input.timeoutMs! : undefined;
   const designTokens = extractDesignTokensForSvg(input.designSystemMarkdown, input.sharedCss);
 
-  const invokeOnce = async (
-    suffix: string,
-    retryIssues?: readonly string[],
-  ): Promise<string> => {
-    const remainingMs = deadline - Date.now();
-    if (remainingMs <= 2_500 || input.signal?.aborted) return "";
+  let allowVisionForSvg = Boolean(input.normalizedStructRefImg);
+
+  const invokeOnce = async (suffix: string, retryIssues?: readonly string[]): Promise<string> => {
+    const remainingMs = deadline !== undefined ? deadline - Date.now() : undefined;
+    if ((remainingMs !== undefined && remainingMs <= 2_500) || input.signal?.aborted) return "";
 
     const controller = new AbortController();
     const onParentAbort = () => controller.abort();
     input.signal?.addEventListener("abort", onParentAbort, { once: true });
-    const timer = setTimeout(() => controller.abort(), remainingMs);
-
-    const svgRunId = `${input.genRunId}-s${input.slideNumber}-svg${suffix}`;
-    const prompt = buildPrecisionSvgPrompt({
-      slideNumber: input.slideNumber,
-      slide: input.slide,
-      slotSpec: input.slotSpec,
-      ...(input.structureBlueprint ? { structureBlueprint: input.structureBlueprint } : {}),
-      ...(input.structureRef ? { structureRef: input.structureRef } : {}),
-      designTokens,
-      ...(input.svgCraftDirective ? { svgCraftDirective: input.svgCraftDirective } : {}),
-      hasReferenceImage: Boolean(input.normalizedStructRefImg),
-      ...(retryIssues && retryIssues.length > 0 ? { retryIssues } : {}),
-    });
+    const timer =
+      remainingMs !== undefined ? setTimeout(() => controller.abort(), remainingMs) : undefined;
 
     // Release grok-cli from low thinking for geometry-critical vector math; keep other models' default.
     const effectiveSvgModel: AgentRunModel =
@@ -611,7 +621,19 @@ export async function runDedicatedPrecisionSvgPass(
         ? { ...input.runModel, thinkingLevel: "medium" }
         : input.runModel;
 
-    try {
+    const executeRun = async (useVision: boolean, runSuffix: string): Promise<string> => {
+      const svgRunId = `${input.genRunId}-s${input.slideNumber}-svg${runSuffix}`;
+      const prompt = buildPrecisionSvgPrompt({
+        slideNumber: input.slideNumber,
+        slide: input.slide,
+        slotSpec: input.slotSpec,
+        ...(input.structureBlueprint ? { structureBlueprint: input.structureBlueprint } : {}),
+        ...(input.structureRef ? { structureRef: input.structureRef } : {}),
+        designTokens,
+        ...(input.svgCraftDirective ? { svgCraftDirective: input.svgCraftDirective } : {}),
+        hasReferenceImage: useVision && Boolean(input.normalizedStructRefImg),
+        ...(retryIssues && retryIssues.length > 0 ? { retryIssues } : {}),
+      });
       const svgChunks: string[] = [];
       let svgDone: string | undefined;
       for await (const event of input.runtime.run(
@@ -622,7 +644,7 @@ export async function runDedicatedPrecisionSvgPass(
           model: effectiveSvgModel,
           instructions: PRECISION_SVG_SYSTEM_INSTRUCTIONS,
           prompt,
-          ...(input.normalizedStructRefImg
+          ...(useVision && input.normalizedStructRefImg
             ? { currentTurnImages: [input.normalizedStructRefImg] }
             : {}),
           history: [],
@@ -647,6 +669,23 @@ export async function runDedicatedPrecisionSvgPass(
         }
       }
       return svgChunks.join("").trim() || (svgDone ?? "").trim();
+    };
+
+    try {
+      try {
+        return await executeRun(allowVisionForSvg, suffix);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (
+          allowVisionForSvg &&
+          !controller.signal.aborted &&
+          /cannot read images|image/i.test(msg)
+        ) {
+          allowVisionForSvg = false;
+          return await executeRun(false, `${suffix}-text`);
+        }
+        throw err;
+      }
     } catch (err) {
       getLogger().warn("loom_artifact.deck_dedicated_svg_fallback", {
         slideNumber: input.slideNumber,
@@ -655,7 +694,7 @@ export async function runDedicatedPrecisionSvgPass(
       });
       return "";
     } finally {
-      clearTimeout(timer);
+      if (timer) clearTimeout(timer);
       input.signal?.removeEventListener("abort", onParentAbort);
     }
   };
@@ -665,11 +704,7 @@ export async function runDedicatedPrecisionSvgPass(
     return { slotSpec: input.slotSpec, retried: false, primitiveCount: 0 };
   }
 
-  const firstGate = evaluateStandaloneSvgQuality(
-    firstRaw,
-    input.slideNumber,
-    input.slide.title,
-  );
+  const firstGate = evaluateStandaloneSvgQuality(firstRaw, input.slideNumber, input.slide.title);
   if (firstGate.ok && firstGate.svg) {
     return {
       svg: firstGate.svg,
@@ -679,8 +714,8 @@ export async function runDedicatedPrecisionSvgPass(
     };
   }
 
-  // At most ONE targeted retry if the 0ms gate caught a bare/malformed draft AND time remains.
-  if (!input.signal?.aborted && deadline - Date.now() > 6_000) {
+  // At most ONE targeted retry if the 0ms gate caught a bare/malformed draft.
+  if (!input.signal?.aborted && (deadline === undefined || deadline - Date.now() > 6_000)) {
     const retryRaw = await invokeOnce("-retry", firstGate.issues);
     if (retryRaw) {
       const retryGate = evaluateStandaloneSvgQuality(
@@ -709,9 +744,14 @@ export async function runDedicatedPrecisionSvgPass(
   }
 
   // Graceful fallback: accept first structurally valid SVG if it at least has >= 6 primitives & <defs>
-  const relaxedFirst = evaluateStandaloneSvgQuality(firstRaw, input.slideNumber, input.slide.title, {
-    minPrimitives: 6,
-  });
+  const relaxedFirst = evaluateStandaloneSvgQuality(
+    firstRaw,
+    input.slideNumber,
+    input.slide.title,
+    {
+      minPrimitives: 6,
+    },
+  );
   if (relaxedFirst.ok && relaxedFirst.svg) {
     return {
       svg: relaxedFirst.svg,

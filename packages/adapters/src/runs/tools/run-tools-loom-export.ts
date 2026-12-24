@@ -3,7 +3,7 @@ import { basename, dirname, extname } from "node:path";
 import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
 import {
   exportHtmlOrMarkdownToPdf,
-  exportPresentationHtmlToPptxBytes,
+  exportPresentationHtmlToPptxRenderedBytes,
   exportTableToFormat,
 } from "@designpod/studio-engine/artifact-export";
 import type { PresentationAspectRatio } from "@designpod/studio-engine/surgical-edits";
@@ -162,11 +162,10 @@ async function loomExportArtifact(ctx: RunContext, call: ToolCall) {
           // Ignore unsafe or external image URLs
         }
       }
-      void safeSourceDir;
-
-      const compiled = exportPresentationHtmlToPptxBytes(sourceText, {
+      const compiled = await exportPresentationHtmlToPptxRenderedBytes(sourceText, {
         title: cardTitle,
         aspectRatio,
+        baseDir: safeSourceDir,
         resolveAssetBytes: (rawSrc) => resolvedMediaMap.get(rawSrc) ?? null,
       });
 

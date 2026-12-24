@@ -1,0 +1,101 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-staggered-metric-bars",
+  "name": "错峰实测数据柱与标注引线",
+  "name_en": "Staggered Benchmark Bars & Callouts",
+  "category": "data-callouts",
+  "tags": [
+    "data",
+    "chart",
+    "bars",
+    "metrics",
+    "infographic",
+    "slides",
+    "数据",
+    "柱状图",
+    "对比"
+  ],
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "scroll"
+  ],
+  "requires_assets": [
+    "data-series"
+  ],
+  "feel": "crisp",
+  "quality_score": 8.8,
+  "risk_tier": "safe",
+  "summary": "纯合成 scaleX 驱动的精密横向对比数据柱，按总时长封顶错峰推进并突出核心基线，HTML 默认写出终值，原生适配网页、PPT 与解说视频。",
+  "use_when": [
+    "性能基准对比、财务/增长数据页",
+    "PPT 数据结论页逐项点亮",
+    "信息图短视频指标演示"
+  ],
+  "avoid_when": [
+    "编造无出处的虚构百分比",
+    "超过 8 项的超长明细表"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "等比自适应列宽，数值右对齐 tabular-nums 零跳动",
+    "reduced_motion": "直接以满幅比例渲染最终数据条"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
+  "slots": [
+    {
+      "key": "title",
+      "type": "text",
+      "required": false,
+      "desc": "图表标题与数据出处说明"
+    },
+    {
+      "key": "series",
+      "type": "data",
+      "required": true,
+      "desc": "3~6 组 { label, value, display, highlight? } 真实数据项"
+    }
+  ],
+  "params": {
+    "max_stagger_ratio": {
+      "default": 0.35,
+      "range": [
+        0.15,
+        0.5
+      ],
+      "desc": "错峰总占比（确保长序列不拖沓）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "designpod-original",
+    "license": "MIT"
+  },
+  "placements": [
+    "section",
+    "card"
+  ],
+  "intents": [
+    "callout",
+    "compare",
+    "reveal"
+  ]
+}

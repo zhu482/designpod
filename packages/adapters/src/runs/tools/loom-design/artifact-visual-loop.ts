@@ -2,7 +2,10 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
-import type { DesignSystemAsset, DesignSystemDepth } from "@designpod/canvas-contracts/design-system";
+import type {
+  DesignSystemAsset,
+  DesignSystemDepth,
+} from "@designpod/canvas-contracts/design-system";
 import {
   buildWebReferenceCraftBrief,
   deriveWebAntiPatternRedLines,
@@ -30,10 +33,7 @@ import {
   extractTopLevelSlideSections,
   replaceSingleSlideInDeckHtml,
 } from "./deck-slide-authoring.js";
-import {
-  groupDeckDefectsBySlide,
-  runPerSlideIsolatedDeckRepair,
-} from "./deck-slide-repair.js";
+import { groupDeckDefectsBySlide, runPerSlideIsolatedDeckRepair } from "./deck-slide-repair.js";
 import type { StagedExistingAsset } from "./design-packet.js";
 import { normalizeReferenceImagesForL4Stream } from "./l4-media-orchestrator.js";
 import type { SlideOutline } from "./slide-outline.js";
@@ -93,6 +93,14 @@ const ACTIONABLE_WEBPAGE_CRAFT_WARNINGS: ReadonlySet<WebpageAuditIssue["code"]> 
   "app-native-select-chrome",
 ]);
 
+/** Route A (full DESIGN.md) honors authored weights & card grids; only engineering/perf/legibility warnings trigger repair. */
+const ROUTE_A_STYLE_OPINION_WARNINGS: ReadonlySet<WebpageAuditIssue["code"]> = new Set([
+  "slop-heavy-weight-overuse",
+  "slop-heavy-display-num",
+  "slop-boxed-groups",
+  "slop-filled-card-wall",
+]);
+
 export interface L5RepairRegressionCheckResult {
   readonly accepted: boolean;
   readonly reason?:
@@ -131,7 +139,10 @@ export function evaluateL5RepairRegressionGuard(input: {
 
   // Guard 2a: Zero native script wipeout
   const SUBSTANTIVE_SCRIPT_RE = /<script\b[^>]*>[\s\S]{25,}<\/script>/i;
-  if (SUBSTANTIVE_SCRIPT_RE.test(input.beforeHtml) && !SUBSTANTIVE_SCRIPT_RE.test(input.afterHtml)) {
+  if (
+    SUBSTANTIVE_SCRIPT_RE.test(input.beforeHtml) &&
+    !SUBSTANTIVE_SCRIPT_RE.test(input.afterHtml)
+  ) {
     return { accepted: false, reason: "dropped-native-scripts" };
   }
 
@@ -270,6 +281,7 @@ export async function auditAndPolishRenderedArtifact(
     workspacePath: input.workspacePath,
     referenceFidelityTarget: input.referenceFidelityTarget,
     deckMode: input.deckMode,
+    ...(input.designSystemMarkdown ? { designSystemMarkdown: input.designSystemMarkdown } : {}),
     slideOutline: input.slideOutline,
     ...(isMobileApp ? { isMobileApp: true } : {}),
   } as const;
@@ -318,7 +330,9 @@ export async function auditAndPolishRenderedArtifact(
     enableSubjectiveReview && input.format === "webpage"
       ? before.issues.filter(
           (issue) =>
-            issue.severity === "warning" && ACTIONABLE_WEBPAGE_CRAFT_WARNINGS.has(issue.code),
+            issue.severity === "warning" &&
+            ACTIONABLE_WEBPAGE_CRAFT_WARNINGS.has(issue.code) &&
+            !(isRouteAFull && ROUTE_A_STYLE_OPINION_WARNINGS.has(issue.code)),
         )
       : [];
   const warningTriggeredRepair =
@@ -884,7 +898,11 @@ export async function runSurgicalArtifactPatch(
         targetSlideNumber,
         patchRaw,
       );
-      if (spliced.replaced && spliced.html !== input.existingContent && !hasLostPreservedImages(spliced.html)) {
+      if (
+        spliced.replaced &&
+        spliced.html !== input.existingContent &&
+        !hasLostPreservedImages(spliced.html)
+      ) {
         return {
           content: spliced.html,
           usedSurgicalPatch: true,

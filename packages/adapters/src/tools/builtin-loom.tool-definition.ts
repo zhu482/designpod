@@ -1255,7 +1255,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_inspiration",
     description:
-      "Public Inspiration Center (gallery/web/dataviz/slides showcases, official DESIGN.md presets, news & Daily Reports), adopt official specs to Personal Library, or pin refs to canvas. Skip search_gallery before direct loom_media generation unless user asks to browse refs.",
+      "Public Inspiration Center (gallery/web/dataviz/slides showcases, lossless Motion Library blocks via search_motion/get_motion, official DESIGN.md presets, news & Daily Reports), unified cross-modality style recommendation (`recommend_styles`), adopt official specs to Personal Library, or pin refs to canvas.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1263,6 +1263,7 @@ export const loomTools: ConnectorTool[] = [
           type: "string",
           enum: [
             "get_schema",
+            "recommend_styles",
             "search_gallery",
             "similar_gallery",
             "get_gallery_facets",
@@ -1272,6 +1273,9 @@ export const loomTools: ConnectorTool[] = [
             "get_web_facets",
             "search_dataviz",
             "search_slides",
+            "search_motion",
+            "get_motion",
+            "get_motion_facets",
             "search_design_systems",
             "get_design_system",
             "adopt_design_system",
@@ -1288,7 +1292,10 @@ export const loomTools: ConnectorTool[] = [
         neg_query: { type: "string" },
         query: { type: "string" },
         queries: { type: "array", maxItems: 5, items: { type: "string" } },
-        channel: { type: "string", enum: ["visual", "web", "slides", "dataviz"] },
+        channel: {
+          type: "string",
+          enum: ["visual", "poster", "web", "webpage", "app", "slides", "dataviz", "motion"],
+        },
         item_id: { type: "string" },
         asset_id: { type: "string" },
         name: { type: "string" },
@@ -1345,7 +1352,46 @@ export const loomTools: ConnectorTool[] = [
         density: { type: "string" },
         app_style: { type: "string" },
         view_type: { type: "string" },
-        min_score: { type: "integer", minimum: 1, maximum: 9 },
+        medium: { type: "string", enum: ["web", "slides", "video", "app"] },
+        driver: { type: "string", enum: ["timeline", "scroll", "pointer", "click"] },
+        placement: {
+          type: "string",
+          enum: ["hero", "section", "card", "nav", "modal", "control", "inline", "full-bleed"],
+        },
+        intent: {
+          type: "string",
+          enum: [
+            "reveal",
+            "compare",
+            "morph",
+            "navigate",
+            "feedback",
+            "showcase",
+            "callout",
+            "scroll-story",
+            "reorder",
+          ],
+        },
+        feel: { type: "string", enum: ["heavy", "crisp", "smooth", "fluid", "light"] },
+        risk_tier: { type: "string", enum: ["safe", "conditional", "gated"] },
+        target: { type: "string", enum: ["html", "react", "vue"] },
+        available_assets: {
+          type: "array",
+          items: {
+            type: "string",
+            enum: [
+              "none",
+              "single-image",
+              "multi-image",
+              "cutout-png",
+              "dual-aligned-image",
+              "data-series",
+              "video-frames",
+            ],
+          },
+        },
+        supports_progress_t: { type: "boolean" },
+        min_score: { type: "number", minimum: 0, maximum: 10 },
         carrier: { type: "string", enum: ["live-page", "screenshot", "all"] },
         sort: { type: "string", enum: ["latest", "random"] },
         seed: { type: "integer" },

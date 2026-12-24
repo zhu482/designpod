@@ -11,6 +11,11 @@ import {
   pickDeckScreenshotIndices,
 } from "./deck-audit-eval.js";
 import type { DeckSlideMetrics, DeckTextMetric } from "./deck-audit-script.js";
+import {
+  buildDeckShellOrchestratedInstructions,
+  buildSingleSlideOrchestratedInstructions,
+  loadCombinedSlidesSvgCraftDirective,
+} from "./deck-director.js";
 import { buildSlidesGeneratorInstructions, loadSlidesCraftCoreDirective } from "./slides-craft.js";
 
 const SHELL_STYLE = `<style data-loom-deck-runtime="1">
@@ -257,11 +262,50 @@ describe("pickDeckScreenshotIndices", () => {
   });
 });
 
-describe("deck craft core", () => {
-  it("is loadable from the repo skill and appended to generator instructions", () => {
+describe("deck craft core & orthogonal director", () => {
+  it("mounts the shared single-source craft core, SVG base+delta, and motion director onto BOTH Slide 1 shell and parallel Slides 2..N", () => {
     const core = loadSlidesCraftCoreDirective();
     expect(core).toContain("1280×720");
     expect(buildSlidesGeneratorInstructions()).toContain(core ?? "never");
+    const shellWithMotion = buildDeckShellOrchestratedInstructions({ enableMotionCraft: true });
+    expect(shellWithMotion).toContain("1280×720");
+    expect(shellWithMotion).toContain("演示文稿翻页动效与导出安全红线");
+    expect(shellWithMotion).toContain("共享动效导演核心");
+    const shellStatic = buildDeckShellOrchestratedInstructions({ enableMotionCraft: false });
+    expect(shellStatic).not.toContain("共享动效导演核心");
+
+    const singleSlideInst = buildSingleSlideOrchestratedInstructions({ enableMotionCraft: true });
+    expect(singleSlideInst).toContain("AUTHORITY ORDER");
+    expect(singleSlideInst).toContain("1280×720");
+    expect(singleSlideInst).toContain("共享动效导演核心");
+    expect(singleSlideInst).not.toContain("data-loom-deck-runtime");
+
+    const combinedSvg = loadCombinedSlidesSvgCraftDirective();
+    expect(combinedSvg).toContain("共享矢量工艺底座");
+    expect(combinedSvg).toContain("演示文稿 1280×720 专属 SVG 增量规范");
+  });
+
+  it("respects bound DESIGN.md glass/bold/card-grid choices during metric evaluation", () => {
+    const glassySlide = slideMetric({
+      frostedGlassCount: 3,
+      heavyCjkBoldCount: 2,
+      borderedBoxCount: 5,
+      texts: [
+        textMetric({ fs: 44, chars: 8, y: 60, text: "液态玻璃海报" }),
+        textMetric({ fs: 20, y: 140, text: "正文一" }),
+        textMetric({ fs: 20, y: 190, text: "正文二" }),
+        textMetric({ fs: 20, y: 240, text: "正文三" }),
+      ],
+      boxes: [{ x: 64, y: 60, w: 1100, h: 520 }],
+    });
+    const withoutSpec = evaluateDeckSlideMetrics([glassySlide]);
+    expect(withoutSpec.some((i) => i.severity === "error")).toBe(true);
+
+    const withAuthorizedSpec = evaluateDeckSlideMetrics([glassySlide], {
+      designSystemMarkdown:
+        "materials: liquid-glass backdrop-filter\nfontWeight: 700\nlayout: bento card-grid",
+    });
+    expect(withAuthorizedSpec).toEqual([]);
   });
 });
 

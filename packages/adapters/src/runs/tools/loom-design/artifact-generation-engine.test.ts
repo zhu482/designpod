@@ -165,6 +165,7 @@ describe("selectAutoDesignSystemForArtifact", () => {
 
     const throwingRuntime = {
       async *run() {
+        if (Date.now() < 0) yield { type: "text", text: "" };
         throw new Error("network hiccup");
       },
     } as unknown as AgentRuntime;
@@ -218,8 +219,8 @@ describe("buildLoomArtifactPrompt unified linear App UI orchestration", () => {
     expect(auroraPrompt).toContain("应用统一工艺底线");
     expect(auroraPrompt).toContain("应用界面视觉与工艺落地锚点");
     expect(auroraPrompt).toContain("L3 应用组件按需装配包");
-    expect(auroraPrompt).toContain("L3 应用按需技能 · 光学材质还原");
-    expect(auroraPrompt).toContain("L3 应用按需技能 · 高精度矢量微图表");
+    expect(auroraPrompt).toContain("[应用光学材质]");
+    expect(auroraPrompt).toContain("协同工艺 · 矢量微图表与精细图标");
     expect(auroraPrompt).not.toContain("data-preset=");
 
     const mobilePrompt = buildLoomArtifactPrompt({
@@ -360,9 +361,11 @@ describe("runStreamingHtmlArtifactGeneration fault recovery", () => {
 
     expect(routeAPrompt).toContain(tailMarker);
     expect(routeAPrompt).toContain("路线 A 唯一权威");
+    expect(routeAPrompt).toContain("协同工艺 · 动效导演");
+    expect(routeAPrompt).toContain("协同工艺 · 精细矢量图标、出版级图表与技术图解");
     expect(routeAPrompt).not.toContain("真实整站视觉参考图");
-    expect(routeAPrompt).not.toContain("招牌创意引擎");
-    expect(routeAPrompt).not.toContain("L3 路线 B");
+    expect(routeAPrompt).not.toContain("按需特技机制");
+    expect(routeAPrompt).not.toContain("破格多幕骨架与五维调性");
 
     const routeBPrompt = buildLoomArtifactPrompt({
       format: "webpage",
@@ -371,15 +374,16 @@ describe("runStreamingHtmlArtifactGeneration fault recovery", () => {
       mediaCapabilities: { hasImage: true, hasVideo: false },
       hasUserReferenceImages: true,
     });
-    expect(routeBPrompt).toContain("L3 路线 B · 多幕骨架与破套壳节奏");
-    expect(routeBPrompt).toContain("L3 路线 B · 清爽基础滚动叙事");
-    expect(routeBPrompt).not.toContain("招牌创意引擎");
+    expect(routeBPrompt).toContain("协同工艺 · 破格多幕骨架与五维调性");
+    expect(routeBPrompt).toContain("协同工艺 · 动效导演");
+    expect(routeBPrompt).not.toContain("按需特技机制");
   });
 });
 
 describe("extractGeneratedArtifactHtml truncated tail recovery", () => {
   it("leaves already-closed valid HTML documents untouched", () => {
-    const complete = "<!DOCTYPE html><html><head><style>body{margin:0}</style></head><body><main>OK</main><script>console.log(1)</script></body></html>";
+    const complete =
+      "<!DOCTYPE html><html><head><style>body{margin:0}</style></head><body><main>OK</main><script>console.log(1)</script></body></html>";
     expect(extractGeneratedArtifactHtml(complete)).toBe(complete);
   });
 

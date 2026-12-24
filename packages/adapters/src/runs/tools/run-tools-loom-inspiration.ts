@@ -20,6 +20,12 @@ import {
   getScopedDesignSystem,
   queryScopedDesignSystems,
 } from "./loom-design/design-system-ops.js";
+import {
+  handleGetMotion,
+  handleGetMotionFacets,
+  handleSearchMotion,
+} from "./loom-design/motion-library-ops.js";
+import { recommendStyleCandidates } from "./loom-design/style-recommendation-ops.js";
 import { loadInspirationItemImageBytes } from "./loom-design/visual-tool-results.js";
 import { inferWebSearchTrackDefaults } from "./loom-design/web-track-routing.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
@@ -105,6 +111,7 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
         const dsStore = services.getDesignSystemStore(scoped.spaceKey);
         const officialDsCount =
           cloudDsChannel?.total ?? dsStore.list().assets.filter((item) => item.isPreset).length;
+        const motionFacets = inspirationService.getMotionFacets();
         return call.finish({
           ok: true,
           action,
@@ -114,7 +121,66 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
             actions: ["search_design_systems", "get_design_system", "adopt_design_system"],
             filters: ["tone", "color_hue", "domain", "style", "layout", "font_style", "page_type"],
           },
+          motion: {
+            total: motionFacets.total,
+            actions: ["search_motion", "get_motion", "get_motion_facets"],
+            filters: [
+              "category",
+              "medium",
+              "driver",
+              "available_assets",
+              "feel",
+              "risk_tier",
+              "supports_progress_t",
+              "min_score",
+            ],
+          },
         });
+      }
+
+      case "search_motion":
+        return call.finish(handleSearchMotion(inspirationService, call.args));
+
+      case "get_motion":
+        return call.finish(handleGetMotion(inspirationService, call.args));
+
+      case "get_motion_facets":
+        return call.finish(handleGetMotionFacets(inspirationService));
+
+      case "recommend_styles": {
+        const dsStore = services.getDesignSystemStore(scoped.spaceKey);
+        const personalAssetStore = services.getPersonalAssetStore(scoped.spaceKey);
+        const rawMergedQ = [
+          optString(call.args.q) ?? optString(call.args.query),
+          ...(stringList(call.args.queries) ?? []),
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .trim();
+        const rec = await recommendStyleCandidates({
+          ctx,
+          inspirationService,
+          dsStore,
+          personalAssetStore,
+          channel: optString(call.args.channel),
+          query: rawMergedQ,
+          limit: optNumber(call.args.limit),
+        });
+        return call.finish(
+          await multiImageToolResult(
+            [...rec.previewImages],
+            {
+              ok: true,
+              action,
+              channel: rec.channel,
+              candidates: rec.candidates,
+              askUserOptions: rec.askUserOptions,
+              usageInstruction: rec.usageInstruction,
+            },
+            Boolean(ctx.computer?.modelSeesImages),
+            { maxImages: 3, maxEdge: 1024 },
+          ),
+        );
       }
 
       case "search_design_systems": {

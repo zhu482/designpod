@@ -254,7 +254,10 @@ const BUILTIN_SKILL_REF_DIRS: Readonly<Record<string, readonly string[]>> = {
   "DesignPod Web Design": ["skills/dp-web-design/references"],
   "DesignPod App Design": ["skills/dp-app-design/references"],
   "DesignPod UI Craft": ["skills/dp-web-design/references"],
-  "DesignPod Motion Craft": ["skills/dp-web-design/references"],
+  "DesignPod Motion Craft": [
+    "skills/dp-motion-director/references",
+    "skills/dp-web-design/references",
+  ],
   "DesignPod SVG Craft": ["skills/dp-web-design/references"],
   "DesignPod Design Review": ["skills/dp-web-review/references"],
   "DesignPod Web QA": ["skills/dp-web-review/references"],

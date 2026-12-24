@@ -7,6 +7,7 @@ import { Minus, Plus, Shrink } from "lucide-react";
 import React from "react";
 import { cn } from "../locales/clip-node";
 import { getCanvasHostContext, projectFetch, projectFileUrl } from "../platform/api-base";
+import { resolveSavedCardPrompt, retryCanvasCardViaAgent } from "../platform/canvas-card-retry";
 import { useCanvasLocale } from "../platform/canvas-locale";
 import { ClipEditorHostContext } from "../platform/clip-editor-host";
 import { useCanvasUiHost } from "../platform/ui-host";
@@ -210,16 +211,14 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
       for (const rawLine of raw.replace(/\r\n/g, "\n").split("\n")) {
         const line = rawLine.trim();
         if (!line) continue;
-        const subMatch = /^(?:[-*]\s*)?(?:旁白|字幕|口播|台词|Subtitle|Voiceover)\s*[:：]\s*(.+)$/i.exec(
-          line,
-        );
+        const subMatch =
+          /^(?:[-*]\s*)?(?:旁白|字幕|口播|台词|Subtitle|Voiceover)\s*[:：]\s*(.+)$/i.exec(line);
         if (subMatch) {
           subtitle = (subMatch[1] ?? "").replace(/^[「“"]|[」”"]$/g, "").trim();
           continue;
         }
-        const transMatch = /^(?:[-*]\s*)?(?:过渡|转场|衔接|下一镜|Transition)\s*[:：]\s*(.+)$/i.exec(
-          line,
-        );
+        const transMatch =
+          /^(?:[-*]\s*)?(?:过渡|转场|衔接|下一镜|Transition)\s*[:：]\s*(.+)$/i.exec(line);
         if (transMatch) {
           nextFlow = (transMatch[1] ?? "").replace(/^[「“"]|[」”"]$/g, "").trim();
           continue;
@@ -232,8 +231,7 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
     for (const attachment of linked) {
       if (attachment.validationError || attachment.sourceRowIndex === undefined) continue;
       const rowKey = `${attachment.sourceNodeId}::${attachment.sourceRowId ?? attachment.sourceRowIndex}`;
-      const isHtml =
-        attachment.mimeType === "text/html" || /\.html?$/i.test(attachment.path || "");
+      const isHtml = attachment.mimeType === "text/html" || /\.html?$/i.test(attachment.path || "");
       const kind = mediaKind(attachment.mimeType);
       if (!kind && !isHtml && attachment.content?.trim()) {
         const parsed = parseRowText(attachment.content);
@@ -1186,6 +1184,21 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
           compact={visibleTimeline.clips.length > 0}
           kind="generic"
           error={item.generation?.error}
+          onRetry={() => {
+            void retryCanvasCardViaAgent({
+              nodeId: item.id,
+              kindLabel: isZh ? "时间轴" : "timeline",
+              title: item.title,
+              savedPrompt: resolveSavedCardPrompt({
+                textInstruction: item.textInstruction,
+                generationPrompt: item.generation?.prompt,
+                text: item.text,
+                title: item.title,
+              }),
+              isZh,
+              onPatch: (patch) => data.onPatch(item.id, patch),
+            });
+          }}
         />
       ) : null}
       <Handle

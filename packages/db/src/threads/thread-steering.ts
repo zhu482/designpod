@@ -5,6 +5,7 @@ import {
   blocksToAgentHistoryText,
   HELPER_RESULT_TRIGGER,
   isConversationalRun,
+  MAX_DELEGATION_CHAIN_HOPS,
   messagingChannelId,
   QUEUE_HOLDING_RUN_STATUSES,
   STEERING_CONTINUATION_PROMPT,
@@ -81,7 +82,7 @@ async function claimSteeringOnce(
     if (delegatedResult) {
       let originId = run.delegatedFromRunId;
       let found = false;
-      for (let depth = 0; originId && depth < 2; depth++) {
+      for (let depth = 0; originId && depth < MAX_DELEGATION_CHAIN_HOPS; depth++) {
         const origin = await tx.run.findFirst({
           where: { id: originId, botId: input.botId, spaceId: run.spaceId, userId: run.userId },
           select: {

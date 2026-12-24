@@ -58,6 +58,7 @@ import type { UserSendInput } from "../threads/thread-send.js";
 import { sendAsUser } from "../threads/thread-send.js";
 import { threadSnapshot } from "../threads/thread-snapshot.js";
 import { stopThreadRuns } from "../threads/thread-stop.js";
+import { loadThreadSubagentDetail } from "../threads/thread-subagent-detail.js";
 import { takeoverReleaser } from "../threads/thread-takeover.js";
 import type { ThreadTarget } from "../threads/thread-target.js";
 import { resolveThreadTarget, threadHead } from "../threads/thread-target.js";
@@ -301,6 +302,10 @@ export function threadsRoutes(ctx: RouterContext) {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
         await stopThreadRuns(deps, context.actor, target, input.messageId);
         return { ok: true as const };
+      }),
+      subagentDetail: authed.threads.subagentDetail.handler(async ({ context, input }) => {
+        const target = await resolveThreadTarget(deps.prisma, context.actor, input);
+        return loadThreadSubagentDetail(deps.prisma, context.actor, target, input.messageId);
       }),
       clear: authed.threads.clear.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);

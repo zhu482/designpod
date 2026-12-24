@@ -1,0 +1,57 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-magnetic-dual-button",
+  "name": "双层指针磁吸主按钮",
+  "name_en": "Dual-Layer Magnetic CTA Button",
+  "category": "interactions",
+  "tags": [
+    "magnetic",
+    "cta",
+    "button",
+    "spring",
+    "pointer-attract",
+    "磁吸按钮",
+    "双层视差",
+    "指针牵引",
+    "微交互"
+  ],
+  "mediums": ["web"],
+  "drivers": ["pointer"],
+  "placements": ["control", "hero"],
+  "intents": ["feedback", "navigate"],
+  "requires_assets": ["none"],
+  "feel": "crisp",
+  "quality_score": 8.9,
+  "risk_tier": "safe",
+  "summary": "按钮外壳与内部文案分别绑定不同磁吸系数的物理弹簧，鼠标靠近并晃动时产生微距分层牵引视差，移开后带细腻回弹归位，让首屏主 CTA 极具触感。",
+  "use_when": [
+    "首屏主行动号召按钮（CTA）或关键跳转胶囊",
+    "设计工作室、品牌官网的联系/预约按钮",
+    "需要高质感微距悬停反馈的孤立重点按钮"
+  ],
+  "avoid_when": [
+    "表单密集排列的小按钮组或表格操作栏",
+    "无悬停指针的纯视频/PPT 场景"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": false,
+    "mobile_fallback": "触屏设备保留干脆的按压微缩反馈",
+    "reduced_motion": "停用指针位移，保留背景色与边框悬停高亮"
+  },
+  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "slots": [
+    { "key": "label", "type": "text", "required": true, "desc": "按钮主文案" }
+  ],
+  "params": {
+    "intensity": { "default": 0.34, "range": [0.15, 0.55], "desc": "外层磁吸牵引系数" }
+  },
+  "media": { "aspect_ratio": "16:9" },
+  "files": { "template": "template.html" },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "ibelick/motion-primitives:magnetic",
+    "license": "MIT"
+  }
+}

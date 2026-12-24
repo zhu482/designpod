@@ -149,6 +149,10 @@ export function canRetryRun(
  */
 export const BACKGROUND_HELPER_TRIGGER = "helper";
 export const HELPER_RESULT_TRIGGER = "helper_result";
+/** Maximum sequential subagent delegation waves from one user turn (e.g. research -> build -> QA). */
+export const MAX_SUBAGENT_WAVES = 3;
+/** Maximum Run.delegatedFromRunId hops when resolving a multi-wave chain back to its root turn. */
+export const MAX_DELEGATION_CHAIN_HOPS = MAX_SUBAGENT_WAVES * 2 + 2;
 /** The result a stopped background helper's card settles with, beside status "failed". */
 export const STOPPED_HELPER_RESULT = "stopped";
 

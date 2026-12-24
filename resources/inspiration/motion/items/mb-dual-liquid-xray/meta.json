@@ -1,0 +1,115 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-dual-liquid-xray",
+  "name": "双真图液态水银融球 X 光透视",
+  "name_en": "Dual-Image Liquid Metaball X-Ray",
+  "category": "media-showcase",
+  "tags": [
+    "x-ray",
+    "liquid-mask",
+    "cutaway",
+    "dual-photo",
+    "hardware",
+    "透视",
+    "拆解",
+    "液态融球"
+  ],
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "pointer",
+    "timeline"
+  ],
+  "requires_assets": [
+    "dual-aligned-image"
+  ],
+  "feel": "fluid",
+  "quality_score": 9.4,
+  "risk_tier": "safe",
+  "summary": "两张 1:1 像素对齐的外观与内部结构图叠放，指针滑过或按进度 t 扫描时以粘滞液态融球实时融开外壳，揭示内部工程蓝图或夜景。",
+  "use_when": [
+    "旗舰硬件外观与内部结构拆解对比",
+    "建筑日景/夜景或改造前后对比",
+    "已具备两张构图完全对齐的高清图"
+  ],
+  "avoid_when": [
+    "仅有单张图或纯文字场景",
+    "数据后台、文档与表单页"
+  ],
+  "runtime": {
+    "engine": "vanilla-svg",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "支持触屏拖动扫描与右上/右下角一键全透视切换",
+    "reduced_motion": "停掉自动巡航，保留一键外观/内构清晰切换"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
+  "slots": [
+    {
+      "key": "outer-image",
+      "type": "image",
+      "required": true,
+      "desc": "表层正视高清图（16:9，与内层 1:1 对齐）"
+    },
+    {
+      "key": "inner-image",
+      "type": "image",
+      "required": true,
+      "desc": "内层拆解/透视/夜景图（与表层同构图）"
+    },
+    {
+      "key": "hint-text",
+      "type": "text",
+      "required": false,
+      "desc": "底部交互提示文案"
+    }
+  ],
+  "params": {
+    "blob_count": {
+      "default": 8,
+      "range": [
+        4,
+        12
+      ],
+      "desc": "液态融球拖尾数量"
+    },
+    "radius_px": {
+      "default": 92,
+      "range": [
+        50,
+        140
+      ],
+      "desc": "主融球半径（像素）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "designpod-original",
+    "license": "MIT"
+  },
+  "placements": [
+    "hero",
+    "section",
+    "card"
+  ],
+  "intents": [
+    "compare",
+    "reveal",
+    "showcase"
+  ]
+}

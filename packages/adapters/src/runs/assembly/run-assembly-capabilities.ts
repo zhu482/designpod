@@ -57,7 +57,11 @@ import {
   currentTurnFilesInstruction,
   recentThreadFilesInstruction,
 } from "../../storage/thread-artifacts.prompt.js";
-import { backgroundHelpersAllowed } from "../../tasks/background-helpers.js";
+import {
+  backgroundHelpersAllowed,
+  countDelegationWaves,
+  isReadOnlySubagentBlocks,
+} from "../../tasks/background-helpers.js";
 import { TASK_CATALOG_GUIDANCE } from "../../tasks/task-catalog.prompt.js";
 import { agentConnectionTools, builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import type { RunExecutorServices, RunHold } from "../lifecycle/run-attempt.js";
@@ -712,8 +716,22 @@ export async function selectRunTools(
     select: { id: true },
     take: 1,
   });
+  const delegationWave = await countDelegationWaves(deps.prisma, {
+    trigger: run.trigger,
+    delegatedFromRunId: run.delegatedFromRunId,
+    botId: bot.id,
+    spaceId: run.spaceId,
+    userId: run.userId,
+  });
+  const canDelegateSubagents = backgroundHelpersAllowed({
+    trigger: run.trigger,
+    delegationWave,
+  });
+  const subagentReadOnly =
+    run.trigger === BACKGROUND_HELPER_TRIGGER && isReadOnlySubagentBlocks(sourceBlocks);
   const builtins = [
     ...selectBuiltinToolsForRun({
+      subagentReadOnly,
       ticketBoardEnabled,
       // A call rings the bot's own person in its own app chat, and only once they set up a voice
       // provider; other members of a shared Space reach it by message for now.
@@ -763,9 +781,16 @@ export async function selectRunTools(
       emailInbox,
       emailClaimable: Boolean(deps.inboundEmailDomain) && !emailName && run.userId === bot.userId,
       emailSend: Boolean(deps.email),
-    }).filter(
-      (tool) => tool.name !== "run_subagent" || backgroundHelpersAllowed({ trigger: run.trigger }),
-    ),
+    }).filter((tool) => {
+      if (tool.name === "run_subagent") return canDelegateSubagents;
+      if (tool.name === "manage_subagent") {
+        return (
+          run.trigger !== BACKGROUND_HELPER_TRIGGER &&
+          (canDelegateSubagents || run.trigger === HELPER_RESULT_TRIGGER)
+        );
+      }
+      return true;
+    }),
     // Cross-owner agent connections only exist for chat-linked bots. The chat link is its
     // creator's, and a connected agent's messages run as them, so only their runs may
     // open, approve or use one.
@@ -785,9 +810,12 @@ export async function selectRunTools(
   });
   // Connector and MCP results are other services' text, which a routine with its owner's computer
   // never reads (see selectBuiltinToolsForRun's ownPromptOnly).
-  const exposedConnectorTools = ownerComputerRoutine
-    ? []
-    : discovered.filter((tool) => !builtinAgentTools.some((builtin) => builtin.name === tool.name));
+  const exposedConnectorTools =
+    ownerComputerRoutine || subagentReadOnly
+      ? []
+      : discovered.filter(
+          (tool) => !builtinAgentTools.some((builtin) => builtin.name === tool.name),
+        );
   const strategicConnectorTools = filterStrategicInitiativeTools(exposedConnectorTools, {
     trigger: run.trigger,
     clientNonce: run.clientNonce,

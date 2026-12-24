@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import { parsePresentationDeckSlides } from "@designpod/studio-engine/surgical-edits";
 import type {
   DeckArchetypeId,
@@ -16,7 +17,6 @@ import {
   isDeckRole,
   isLoomImageTreatment,
 } from "@designpod/studio-engine/web-design";
-import type { AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import type { ProcessArtifactRole } from "./canvas-process-artifacts.js";
 import { sanitizeProcessMilestoneRoles } from "./canvas-process-artifacts.js";
 import { buildSlideOutlinePrompt, SLIDE_OUTLINE_INSTRUCTIONS } from "./slide-outline.prompt.js";
@@ -110,10 +110,18 @@ export function inferDefaultSlideImageTreatment(slide: {
   readonly visualAnchor?: string | undefined;
 }): LoomImageTreatment {
   const cue = `${slide.title} ${slide.image} ${slide.visualAnchor ?? ""}`;
-  if (/地图|疆域|版图|遗址|宫殿|版画|手绘|线稿|剖面|蓝图|map|territory|ruin|lithograph|engraving|illustration/i.test(cue)) {
+  if (
+    /地图|疆域|版图|遗址|宫殿|版画|手绘|线稿|剖面|蓝图|map|territory|ruin|lithograph|engraving|illustration/i.test(
+      cue,
+    )
+  ) {
     return "illustrated-plate";
   }
-  if (/透明|抠图|孤品|器物|青铜|兵器|硬件|设备|雕塑|产品主体|cutout|transparent|isolated|floating/i.test(cue)) {
+  if (
+    /透明|抠图|孤品|器物|青铜|兵器|硬件|设备|雕塑|产品主体|cutout|transparent|isolated|floating/i.test(
+      cue,
+    )
+  ) {
     return slide.role === "cover" ? "layered-depth" : "cutout";
   }
   if (slide.role === "cover" || slide.role === "statement" || slide.role === "section") {
@@ -346,7 +354,9 @@ export function normalizeSlideOutline(
       (d.role === "process" && d.imageTreatment !== "illustrated-plate") ||
       isSvgLeakImage;
     if (isSvgLeakImage) {
-      repairs.push(`「${d.title.slice(0, 12)}」的图表/架构类配图已转交高精 SVG 通道，避免生图出乱码`);
+      repairs.push(
+        `「${d.title.slice(0, 12)}」的图表/架构类配图已转交高精 SVG 通道，避免生图出乱码`,
+      );
     }
     let image = disallowImage ? "" : d.image;
     if (image) {
@@ -660,7 +670,7 @@ export function formatSlideOutlineBlock(
   const dirLine = dir
     ? `视觉方向：${dir.deckAesthetic ? `[${dir.deckAesthetic}${dir.tone === "dark" ? "·暗底" : dir.tone === "light" ? "·浅底" : ""}] ` : ""}${dir.aesthetic} | 图标族：${dir.iconFamily}（用 <i data-loom-icon="${dir.iconFamily}:...">）${
         dir.lightBg || dir.darkBg || dir.accent
-          ? ` | 色板：浅底 ${dir.lightBg ?? "#F8FAFC"} / 深底 ${dir.darkBg ?? "#090D16"} / 强调色 ${dir.accent ?? "#2563EB"}`
+          ? ` | 参考色提示：${[dir.lightBg ? `浅底 ${dir.lightBg}` : "", dir.darkBg ? `深底 ${dir.darkBg}` : "", dir.accent ? `强调色 ${dir.accent}` : ""].filter(Boolean).join(" / ")}（以 Deck DESIGN.md 为唯一准绳）`
           : ""
       }`
     : "";
@@ -673,6 +683,8 @@ export function formatSlideOutlineBlock(
       .join("；");
     const blueprint = options?.structureBlueprints?.get(slideNum)?.trim();
     const preSlot = options?.imageSlotBySlide?.get(slideNum)?.trim();
+    const preFit =
+      s.imageTreatment === "cutout" || s.imageTreatment === "layered-depth" ? "contain" : "cover";
     return [
       `P${n} role=${s.role} archetype=${s.archetype} rhythm=${s.rhythm}`,
       `标题：${s.title}`,
@@ -681,7 +693,7 @@ export function formatSlideOutlineBlock(
       blueprint ? `具体结构蓝图（仅结构，颜色服从 Deck DESIGN.md）：${blueprint}` : "",
       items ? `要点：${items}` : "",
       preSlot
-        ? `配图槽位：请直接放置 <div data-loom-img-slot="${preSlot}"${s.imageTreatment ? ` data-loom-treatment="${s.imageTreatment}"` : ""} style="width:100%;height:100%;overflow:hidden;"></div>（形态：${s.imageTreatment ?? "seamless-bleed"}；画面：${s.image || "已按整套规范并行生成"}；严禁在本页重复使用同一槽位两次）`
+        ? `配图槽位：请直接放置 <img data-loom-img-slot="${preSlot}"${s.imageTreatment ? ` data-loom-treatment="${s.imageTreatment}"` : ""} alt="${(s.image || s.title).slice(0, 60)}" style="width:100%;height:100%;object-fit:${preFit};display:block;" />（形态：${s.imageTreatment ?? "seamless-bleed"}；画面：${s.image || "已按整套规范并行生成"}；严禁在本页重复使用同一槽位两次）`
         : s.image && options?.allowImageGeneration !== false
           ? `配图（形态：${s.imageTreatment ?? "seamless-bleed"}）：${s.image}`
           : "",
@@ -738,8 +750,6 @@ export function checkDeckAgainstOutline(html: string, outline: SlideOutline): We
   return issues;
 }
 
-const OUTLINE_TIMEOUT_MS = 60_000;
-
 export interface PlanSlideOutlineInput {
   readonly runtime: AgentRuntime;
   readonly runModel: AgentRunModel;
@@ -755,6 +765,7 @@ export interface PlanSlideOutlineInput {
   readonly insightMarkdown?: string | undefined;
   readonly designSystemName?: string | undefined;
   readonly signal?: AbortSignal | undefined;
+  /** Optional explicit timeout (ms). Default 0 = no artificial generation timeout; only `signal` aborts. */
   readonly timeoutMs?: number | undefined;
   /** Outline planning is an extra model call; unit tests opt in explicitly. */
   readonly enableInTests?: boolean | undefined;
@@ -762,7 +773,7 @@ export interface PlanSlideOutlineInput {
 
 /**
  * Fast, tool-less planning call that turns the brief into a titles-first outline. Returns
- * undefined on any failure so generation proceeds exactly as it did before the planner existed.
+ * undefined on any failure so generation proceeds cleanly without artificial timeout cutoffs.
  */
 export async function planSlideOutline(
   input: PlanSlideOutlineInput,
@@ -772,7 +783,10 @@ export async function planSlideOutline(
   const controller = new AbortController();
   const onParentAbort = (): void => controller.abort();
   input.signal?.addEventListener("abort", onParentAbort, { once: true });
-  const timeout = setTimeout(() => controller.abort(), input.timeoutMs ?? OUTLINE_TIMEOUT_MS);
+  const timeout =
+    typeof input.timeoutMs === "number" && input.timeoutMs > 0
+      ? setTimeout(() => controller.abort(), input.timeoutMs)
+      : undefined;
   try {
     const chunks: string[] = [];
     let doneText: string | undefined;
@@ -812,7 +826,7 @@ export async function planSlideOutline(
   } catch {
     return undefined;
   } finally {
-    clearTimeout(timeout);
+    if (timeout) clearTimeout(timeout);
     input.signal?.removeEventListener("abort", onParentAbort);
   }
 }

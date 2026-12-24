@@ -28,7 +28,7 @@ import { Button, cn, Spinner } from "@designpod/ui-web";
 import { i18n } from "@lingui/core";
 import { useLingui } from "@lingui/react/macro";
 import { ArrowDown } from "lucide-react";
-import type { CSSProperties, RefObject } from "react";
+import type { CSSProperties, ReactNode, RefObject } from "react";
 import {
   Fragment,
   memo,
@@ -42,6 +42,9 @@ import {
 } from "react";
 import { ActiveBotGlyph } from "../../../components/ai/CollaborationMarker";
 import { VoiceChatCard } from "../../../components/call/VoiceChatCard";
+import type { SubagentInlineItem } from "../../../components/messages/SubagentCard";
+import { SubagentInlineGroup } from "../../../components/messages/SubagentCard";
+import { isSubagentOnlyMessage } from "../../../components/messages/subagent/subagent-utils";
 import { orderAppConnectCards } from "../../../lib/chat/order-app-connect-cards";
 import {
   isDetachedRange,
@@ -128,6 +131,7 @@ export const Transcript = memo(function Transcript({
   showTimelineScrubber = false,
   isVisible = true,
   compactWorkflowReceipt = false,
+  onInspectSubagent,
   rpc,
 }: {
   scrollRef: RefObject<HTMLDivElement | null>;
@@ -196,6 +200,8 @@ export const Transcript = memo(function Transcript({
   isVisible?: boolean;
   /** Renders workflow_summary blocks as sleek receipts when the full workflow canvas is already open. */
   compactWorkflowReceipt?: boolean;
+  /** Opens the Muse-style detail modal for a subagent message. */
+  onInspectSubagent?: (messageId: string) => void;
   rpc: ReturnType<typeof createSpaceRpc>;
 }) {
   const { t } = useLingui();
@@ -881,158 +887,235 @@ export const Transcript = memo(function Transcript({
                 {t`Load earlier messages`}
               </Button>
             ) : null}
-            {shownItems.map((item) => {
-              if (item.kind === "voiceChat") {
-                return (
-                  <div key={item.key}>
-                    {item.messages[0] && separatorIds.has(item.messages[0].id) ? (
-                      <TimeSeparator
-                        createdAt={item.messages[0].createdAt}
-                        locale={i18n.locale || "en"}
+            {(() => {
+              const renderedRows: ReactNode[] = [];
+              for (let idx = 0; idx < shownItems.length; idx += 1) {
+                const item = shownItems[idx]!;
+                if (item.kind === "voiceChat") {
+                  renderedRows.push(
+                    <div key={item.key}>
+                      {item.messages[0] && separatorIds.has(item.messages[0].id) ? (
+                        <TimeSeparator
+                          createdAt={item.messages[0].createdAt}
+                          locale={i18n.locale || "en"}
+                        />
+                      ) : null}
+                      {voiceChatHoldsMessage(item, unreadDividerId) ? (
+                        <UnreadDivider
+                          afterSeparator={Boolean(
+                            item.messages[0] && separatorIds.has(item.messages[0].id),
+                          )}
+                        />
+                      ) : null}
+                      <VoiceChatCard
+                        group={item}
+                        revealMessageId={scrollRequest?.messageId}
+                        onCallBack={onCallBack}
                       />
+                    </div>,
+                  );
+                  continue;
+                }
+
+                // Group consecutive subagent-only bot messages into one calm weak inline trace.
+                if (
+                  isSubagentOnlyMessage(item.message) &&
+                  !reactionView.reactions.has(item.message.id) &&
+                  !pageView.pages.has(item.message.id)
+                ) {
+                  const groupMessages: ThreadMessage[] = [item.message];
+                  while (idx + 1 < shownItems.length) {
+                    const next = shownItems[idx + 1]!;
+                    if (
+                      next.kind === "message" &&
+                      isSubagentOnlyMessage(next.message) &&
+                      !separatorIds.has(next.message.id) &&
+                      next.message.id !== unreadDividerId &&
+                      !reactionView.reactions.has(next.message.id) &&
+                      !pageView.pages.has(next.message.id)
+                    ) {
+                      groupMessages.push(next.message);
+                      idx += 1;
+                    } else {
+                      break;
+                    }
+                  }
+                  const first = groupMessages[0]!;
+                  const inlineItems: SubagentInlineItem[] = [];
+                  for (const msg of groupMessages) {
+                    for (const block of msg.blocks) {
+                      if (block.kind !== "subagent") continue;
+                      const onStop = !msg.id.startsWith("subagent:")
+                        ? "groupId" in artifactTarget
+                          ? () =>
+                              rpc.threads.stopHelper({
+                                groupId: artifactTarget.groupId,
+                                messageId: msg.id,
+                              })
+                          : msg.botId
+                            ? () => rpc.threads.stopHelper({ botId: msg.botId!, messageId: msg.id })
+                            : undefined
+                        : undefined;
+                      inlineItems.push({
+                        messageId: msg.id,
+                        block,
+                        ...(onStop ? { onStop } : {}),
+                        ...(onInspectSubagent
+                          ? { onInspect: () => onInspectSubagent(msg.id) }
+                          : {}),
+                      });
+                    }
+                  }
+                  renderedRows.push(
+                    <Fragment key={`subagent-group:${first.id}`}>
+                      {separatorIds.has(first.id) ? (
+                        <TimeSeparator createdAt={first.createdAt} locale={i18n.locale || "en"} />
+                      ) : null}
+                      {first.id === unreadDividerId ? (
+                        <UnreadDivider afterSeparator={separatorIds.has(first.id)} />
+                      ) : null}
+                      <div
+                        data-message-id={first.id}
+                        className="relative flex justify-start"
+                        style={{ contain: "layout style" }}
+                      >
+                        <SubagentInlineGroup items={inlineItems} />
+                      </div>
+                    </Fragment>,
+                  );
+                  continue;
+                }
+
+                const message = item.message;
+                const peerReceipt = isPeerReceiptBlocks(message.blocks);
+                const messageReactions = reactionView.reactions.get(message.id);
+                renderedRows.push(
+                  <Fragment key={message.id}>
+                    {separatorIds.has(message.id) ? (
+                      <TimeSeparator createdAt={message.createdAt} locale={i18n.locale || "en"} />
                     ) : null}
-                    {voiceChatHoldsMessage(item, unreadDividerId) ? (
-                      <UnreadDivider
-                        afterSeparator={Boolean(
-                          item.messages[0] && separatorIds.has(item.messages[0].id),
-                        )}
-                      />
+                    {message.id === unreadDividerId ? (
+                      <UnreadDivider afterSeparator={separatorIds.has(message.id)} />
                     ) : null}
-                    <VoiceChatCard
-                      group={item}
-                      revealMessageId={scrollRequest?.messageId}
-                      onCallBack={onCallBack}
-                    />
-                  </div>
-                );
-              }
-              const message = item.message;
-              const peerReceipt = isPeerReceiptBlocks(message.blocks);
-              const messageReactions = reactionView.reactions.get(message.id);
-              return (
-                <Fragment key={message.id}>
-                  {separatorIds.has(message.id) ? (
-                    <TimeSeparator createdAt={message.createdAt} locale={i18n.locale || "en"} />
-                  ) : null}
-                  {message.id === unreadDividerId ? (
-                    <UnreadDivider afterSeparator={separatorIds.has(message.id)} />
-                  ) : null}
-                  <div
-                    data-message-id={message.id}
-                    className={peerReceipt ? "relative" : "group/message relative hover:z-[1]"}
-                    style={{ contain: "layout style" }}
-                  >
                     <div
-                      className={
-                        peerReceipt
-                          ? undefined
-                          : `relative flex ${message.role === "user" ? "justify-end" : "justify-start"}`
-                      }
+                      data-message-id={message.id}
+                      className={peerReceipt ? "relative" : "group/message relative hover:z-[1]"}
+                      style={{ contain: "layout style" }}
                     >
                       <div
-                        data-testid={peerReceipt ? undefined : "message-bubble-frame"}
                         className={
                           peerReceipt
                             ? undefined
-                            : message.blocks.some(
-                                  (block) =>
-                                    block.kind === "ask" ||
-                                    block.kind === "mcp_approval" ||
-                                    block.kind === "tool_question" ||
-                                    block.kind === "workflow_approval" ||
-                                    block.kind === "workflow_summary" ||
-                                    block.kind === "workflow_result",
-                                )
-                              ? "relative w-full min-w-0 max-w-[min(calc(100%_-_8rem),36rem)] [@media(hover:none)]:max-w-xl"
-                              : `relative ${
-                                  message.blocks.some(
-                                    (block) =>
-                                      block.kind === "app_connect" ||
-                                      block.kind === "page" ||
-                                      block.kind === "computer" ||
-                                      block.kind === "routine_event",
-                                  ) || pageView.pages.has(message.id)
-                                    ? "w-full"
-                                    : "w-fit"
-                                } min-w-0 ${bubbleFrameWidth(message.role)}`
+                            : `relative flex ${message.role === "user" ? "justify-end" : "justify-start"}`
                         }
                       >
-                        <MessageView
-                          artifactTarget={artifactTarget}
-                          message={message}
-                          separateAnswers={separateAnswers.get(message.id)}
-                          meId={meId}
-                          viewer={viewer}
-                          showOwnAuthor={showOwnAuthor}
-                          markedUnread={message.id === markedUnreadMessageId}
-                          mentions={mentionView.mentions.get(message.id)}
-                          pages={pageView.pages.get(message.id)}
-                          isPageSuperseded={pageView.isSuperseded}
-                          canAnswer={answerableAskIds.has(message.id)}
-                          canDismiss={dismissableAskIds.has(message.id)}
-                          onOpenBot={onOpenBot}
-                          onOpenPeerMessages={onOpenPeerMessages}
-                          peerExchange={exchanges.lines.get(message.id)}
-                          hideSenderLabel={continuedSenderIds.has(message.id)}
-                          onAnswer={onAnswer}
-                          speakerName={
+                        <div
+                          data-testid={peerReceipt ? undefined : "message-bubble-frame"}
+                          className={
                             peerReceipt
                               ? undefined
-                              : message.role === "bot"
-                                ? memberName?.(message.botId)
+                              : message.blocks.some(
+                                    (block) =>
+                                      block.kind === "ask" ||
+                                      block.kind === "mcp_approval" ||
+                                      block.kind === "tool_question" ||
+                                      block.kind === "workflow_approval" ||
+                                      block.kind === "workflow_summary" ||
+                                      block.kind === "workflow_result",
+                                  )
+                                ? "relative w-full min-w-0 max-w-[min(calc(100%_-_8rem),36rem)] [@media(hover:none)]:max-w-xl"
+                                : `relative ${
+                                    message.blocks.some(
+                                      (block) =>
+                                        block.kind === "app_connect" ||
+                                        block.kind === "page" ||
+                                        block.kind === "computer" ||
+                                        block.kind === "routine_event",
+                                    ) || pageView.pages.has(message.id)
+                                      ? "w-full"
+                                      : "w-fit"
+                                  } min-w-0 ${bubbleFrameWidth(message.role)}`
+                          }
+                        >
+                          <MessageView
+                            artifactTarget={artifactTarget}
+                            message={message}
+                            separateAnswers={separateAnswers.get(message.id)}
+                            meId={meId}
+                            viewer={viewer}
+                            showOwnAuthor={showOwnAuthor}
+                            markedUnread={message.id === markedUnreadMessageId}
+                            mentions={mentionView.mentions.get(message.id)}
+                            pages={pageView.pages.get(message.id)}
+                            isPageSuperseded={pageView.isSuperseded}
+                            canAnswer={answerableAskIds.has(message.id)}
+                            canDismiss={dismissableAskIds.has(message.id)}
+                            onOpenBot={onOpenBot}
+                            onOpenPeerMessages={onOpenPeerMessages}
+                            peerExchange={exchanges.lines.get(message.id)}
+                            hideSenderLabel={continuedSenderIds.has(message.id)}
+                            onAnswer={onAnswer}
+                            speakerName={
+                              peerReceipt
+                                ? undefined
+                                : message.role === "bot"
+                                  ? memberName?.(message.botId)
+                                  : undefined
+                            }
+                            memberName={memberName}
+                            peerBot={peerBot}
+                            replyParent={
+                              message.replyToMessageId
+                                ? messageById.get(message.replyToMessageId)
                                 : undefined
-                          }
-                          memberName={memberName}
-                          peerBot={peerBot}
-                          replyParent={
-                            message.replyToMessageId
-                              ? messageById.get(message.replyToMessageId)
-                              : undefined
-                          }
-                          onJumpToMessage={jumpToMessage}
-                          onRefresh={onRefresh}
-                          onBotChanged={onBotChanged}
-                          onAddRoutine={onAddRoutine}
-                          voiceReady={voiceReady}
-                          speaking={speakingMessageId === message.id}
-                          callHoldsSpeaker={callHoldsSpeaker}
-                          onSpeak={onSpeak}
-                          onOpenComputer={onOpenComputer}
-                          onReleaseComputer={onReleaseComputer}
-                          onOpenImportSetup={onOpenImportSetup}
-                          onOpenAgentImport={onOpenAgentImport}
-                          rpc={rpc}
-                          showToolActivity={showToolActivity}
-                          onReply={onReply}
-                          onMarkUnread={onMarkUnread}
-                          onReact={onReact}
-                          compactWorkflowReceipt={compactWorkflowReceipt}
-                        />
+                            }
+                            onJumpToMessage={jumpToMessage}
+                            onRefresh={onRefresh}
+                            onBotChanged={onBotChanged}
+                            onAddRoutine={onAddRoutine}
+                            voiceReady={voiceReady}
+                            speaking={speakingMessageId === message.id}
+                            callHoldsSpeaker={callHoldsSpeaker}
+                            onSpeak={onSpeak}
+                            onOpenComputer={onOpenComputer}
+                            onReleaseComputer={onReleaseComputer}
+                            onOpenImportSetup={onOpenImportSetup}
+                            onOpenAgentImport={onOpenAgentImport}
+                            rpc={rpc}
+                            showToolActivity={showToolActivity}
+                            onReply={onReply}
+                            onMarkUnread={onMarkUnread}
+                            onReact={onReact}
+                            compactWorkflowReceipt={compactWorkflowReceipt}
+                            onInspectSubagent={onInspectSubagent}
+                          />
+                        </div>
                       </div>
+                      {!peerReceipt && messageReactions ? (
+                        <div
+                          data-testid="message-reactions"
+                          className={cn(
+                            "mt-1 flex flex-wrap gap-1",
+                            message.role === "user" && "justify-end",
+                          )}
+                        >
+                          {[...messageReactions].map(([emoji, count]) => (
+                            <span
+                              key={emoji}
+                              className="rounded-full border border-border bg-muted px-2 py-0.5 text-label"
+                            >
+                              {emoji}
+                              {count > 1 ? ` ${count}` : ""}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
                     </div>
-                    {!peerReceipt && messageReactions ? (
-                      <div
-                        data-testid="message-reactions"
-                        className={cn(
-                          "mt-1 flex flex-wrap gap-1",
-                          message.role === "user" && "justify-end",
-                        )}
-                      >
-                        {[...messageReactions].map(([emoji, count]) => (
-                          <span
-                            key={emoji}
-                            className="rounded-full border border-border bg-muted px-2 py-0.5 text-label"
-                          >
-                            {emoji}
-                            {count > 1 ? ` ${count}` : ""}
-                          </span>
-                        ))}
-                      </div>
-                    ) : null}
-                  </div>
-                </Fragment>
-              );
-            })}
+                  </Fragment>,
+                );
+              }
+              return renderedRows;
+            })()}
             {showWorkingGlyph ? (
               <ActiveBotGlyph
                 bots={optimisticWorkingBots}

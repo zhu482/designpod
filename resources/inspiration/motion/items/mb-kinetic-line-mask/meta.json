@@ -1,0 +1,111 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-kinetic-line-mask",
+  "name": "行遮罩爆发切字 + 进度逐词点亮",
+  "name_en": "Kinetic Line Mask & Word Progress Reveal",
+  "category": "typography",
+  "tags": [
+    "typography",
+    "line-mask",
+    "word-fill",
+    "editorial",
+    "headline",
+    "切字",
+    "动态排版",
+    "标题"
+  ],
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "scroll"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.1,
+  "risk_tier": "safe",
+  "summary": "大标题以行遮罩爆发切出（自动预留 0.08em 防切字母下延），配合副段落按统一进度 t∈[0,1] 逐词点亮，适合网页、PPT 与片头视频。",
+  "use_when": [
+    "品牌首屏大标题或宣言屏",
+    "PPT 封面大字与金句逐段切入",
+    "宣传片文字开场与口播大字"
+  ],
+  "avoid_when": [
+    "长篇正文阅读段落",
+    "数据后台或表单说明"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "保持完全一致的流式字号与切行节奏",
+    "reduced_motion": "直接以完整对比度显示全部标题与段落，不做位移"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--ink",
+    "--muted",
+    "--accent"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部极简标签"
+    },
+    {
+      "key": "lines",
+      "type": "list",
+      "required": true,
+      "desc": "2~4 行主标题文本"
+    },
+    {
+      "key": "manifesto",
+      "type": "text",
+      "required": false,
+      "desc": "按空格或标点分段逐词点亮的宣言句"
+    }
+  ],
+  "params": {
+    "stagger_ms": {
+      "default": 75,
+      "range": [
+        40,
+        120
+      ],
+      "desc": "每行错峰间隔（毫秒）"
+    },
+    "dim_opacity": {
+      "default": 0.22,
+      "range": [
+        0.12,
+        0.4
+      ],
+      "desc": "未点亮词的初始透明度"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "designpod-original",
+    "license": "MIT"
+  },
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "reveal",
+    "scroll-story"
+  ]
+}

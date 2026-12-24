@@ -194,7 +194,7 @@ export function buildLoomLibrarySummary(
   }
   if (officialDsCount > 0) {
     parts.push(
-      `公共灵感库（调 loom_inspiration）：含 ${officialDsCount} 套官方设计规范及视觉/网页/样页/图表与日报`,
+      `公共灵感库（调 loom_inspiration）：含 ${officialDsCount} 套官方设计规范，以及视觉/网页与App/样页/图表/无损动效积木（search_motion）与日报`,
     );
   }
 

@@ -62,6 +62,7 @@ import { cr } from "../locales/canvas-remainder";
 import { submitAgentTask } from "../platform/agent-bridge";
 import { getCanvasHostContext, projectFetch, projectFileUrl } from "../platform/api-base";
 import { openArtifact } from "../platform/artifact-bridge";
+import { resolveSavedCardPrompt, retryCanvasCardViaAgent } from "../platform/canvas-card-retry";
 import { useCanvasFlush, useCanvasInteractionStatus } from "../platform/canvas-compat";
 import { emitLoomCanvasEvent, onLoomCanvasEvent } from "../platform/canvas-event-bus";
 import { useCanvasLocale } from "../platform/canvas-locale";
@@ -373,6 +374,7 @@ export type CanvasBasicNode = {
     requestId: string;
     baseStoryboard?: string;
     baseText?: string;
+    prompt?: string;
     runId?: string;
     appliedRequestId?: string;
     status: "running" | "awaiting_confirmation" | "succeeded" | "failed" | "canceled";
@@ -1335,9 +1337,15 @@ function PageBody({
     );
   }
 
+  const savedRetryPrompt = resolveSavedCardPrompt({
+    text: node.text,
+    textInstruction: node.textInstruction,
+    generationPrompt: node.generation?.prompt,
+    title: node.title,
+  });
   const canCascadePage =
     !running &&
-    (Boolean(value.trim()) || Boolean(node.text?.trim()) || linkedAttachments.length > 0);
+    (Boolean(value.trim()) || Boolean(savedRetryPrompt) || linkedAttachments.length > 0);
   const pageStale = isBasicNodeUpstreamUpdated(
     node,
     Boolean(node.projectFilePath || node.generation?.previewPath),
@@ -1353,7 +1361,7 @@ function PageBody({
   async function submit(options?: { useSavedPrompt?: boolean }) {
     const latestValue = pageInlineEditor.flushPendingTextChange();
     const submittedText = latestValue.trim();
-    const fallbackSaved = options?.useSavedPrompt ? node.text?.trim() || "" : "";
+    const fallbackSaved = options?.useSavedPrompt ? savedRetryPrompt : "";
     if (running || (!submittedText && !fallbackSaved && linkedAttachments.length === 0)) return;
     const promptText = submittedText || fallbackSaved;
     const effectivePrompt =
@@ -1398,6 +1406,7 @@ function PageBody({
           generation: {
             requestId,
             status: "running",
+            prompt: effectivePrompt,
             previewPath: outputPath,
             ...(totalSlides ? { totalSlides } : {}),
           },
@@ -1408,6 +1417,7 @@ function PageBody({
         {
           requestId,
           status: "running",
+          prompt: effectivePrompt,
           previewPath: outputPath,
           ...(totalSlides ? { totalSlides } : {}),
         },
@@ -1472,9 +1482,8 @@ function PageBody({
           kind: "instruction-card",
           title: hasElementTargets
             ? bn().actions.webAskAi
-            : isPresentation
-              ? bn().actions.generatePpt
-              : bn().actions.generateWeb,
+            : node.title?.trim() ||
+              (isPresentation ? bn().actions.generatePpt : bn().actions.generateWeb),
           visiblePrompt: hasElementTargets
             ? `${attachedElements.map(formatElementChipLabel).join(" · ")} — ${effectivePrompt}`
             : isPresentation
@@ -1514,6 +1523,7 @@ function PageBody({
       const failedGen = {
         requestId,
         status: "failed" as const,
+        prompt: effectivePrompt,
         error: error instanceof Error ? error.message : bn().errors.startFailed,
       };
       if (shouldSpawnDerived && onPatchById) {
@@ -3495,7 +3505,24 @@ function SketchCanvasNode({ data, selected }: { data: BasicCanvasNodeData; selec
             kind="sketch"
             error={item.generation?.error || wfStep.error}
             retryLabel={wfStep.onRetry ? (isZh ? "重试此步" : "Retry step") : undefined}
-            onRetry={wfStep.onRetry}
+            onRetry={
+              wfStep.onRetry ??
+              (() => {
+                void retryCanvasCardViaAgent({
+                  nodeId: item.id,
+                  kindLabel: isZh ? "白板" : "whiteboard",
+                  title: item.title,
+                  savedPrompt: resolveSavedCardPrompt({
+                    text: item.text,
+                    textInstruction: item.textInstruction,
+                    generationPrompt: item.generation?.prompt,
+                    title: item.title,
+                  }),
+                  isZh,
+                  onPatch: (patch) => data.onPatch(item.id, patch),
+                });
+              })
+            }
           />
         ) : (
           host?.renderSketch?.({

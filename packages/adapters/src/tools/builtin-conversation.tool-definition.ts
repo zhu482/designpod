@@ -124,7 +124,7 @@ export const conversationTools: ConnectorTool[] = [
   {
     name: "ask_user",
     description:
-      "Ask the user an interactive question card and wait for their reply. Supports plain text choices OR rich multimodal option objects (`{ label, description?, imageUrl?, canvasCardId?, colors? }`), an interactive editable/reorderable outline skeleton (`outline: string[] | { title, note?, enabled? }[]` — ALWAYS use this instead of plain text bullets whenever asking the user to review/adjust a PPT slide outline or webpage section structure before generating), multi-select (`allowMultiple`), inline custom notes (`allowCustomInput`), and an interactive asset picker (`assetPicker: { enabled: true, sources?: ['canvas','library','upload'], kinds?, maxItems?, label? }`) so the user can pick canvas cards, personal library assets, or upload reference files/SVGs. Put any extra draft/context in `detail`.",
+      "Ask the user an interactive question card and wait for their reply. Supports plain text choices OR rich multimodal option objects (`{ id?, label, description?, imageUrl?, canvasCardId?, colors? }`), an interactive editable/reorderable outline skeleton (`outline: string[] | { title, note?, enabled? }[]` — ALWAYS use this instead of plain text bullets whenever asking the user to review/adjust a PPT slide outline or webpage section structure before generating), multi-select (`allowMultiple`), inline custom notes (`allowCustomInput`), and an interactive asset picker (`assetPicker: { enabled: true, sources?: ['canvas','library','upload'], kinds?, maxItems?, label? }`) so the user can pick canvas cards, personal library assets, or upload reference files/SVGs. IMPORTANT: Whenever recommending visual styles, design directions, or templates for ANY deliverable (slides, webpage, app UI, poster, dataviz), ALWAYS query real visual candidates via `loom_inspiration(action: \"recommend_styles\", channel, q)` first and pass each candidate's real `imageUrl` and `id` into `options` — NEVER invent styles with only `colors` swatches (reserve `colors` solely for pure color-palette tweaks). Put any extra draft/context in `detail`.",
     inputSchema: {
       type: "object",
       properties: {
@@ -138,6 +138,7 @@ export const conversationTools: ConnectorTool[] = [
               {
                 type: "object",
                 properties: {
+                  id: { type: "string", minLength: 1, maxLength: 128 },
                   label: { type: "string", minLength: 1, maxLength: 80 },
                   description: { type: "string", maxLength: 200 },
                   imageUrl: { type: "string", maxLength: 2_048 },

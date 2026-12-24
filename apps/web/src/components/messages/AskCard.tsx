@@ -39,6 +39,7 @@ import {
   materializePickedAssets,
 } from "./AskAssetPicker";
 import { AskOutlineEditor, stripLeadingOutlineIndex } from "./AskOutlineEditor";
+import { AskVisualOptions } from "./ask/AskVisualOptions";
 import type { AskEditableOutlineRow } from "./ask-multimodal";
 import {
   formatMultimodalAskAnswer,
@@ -540,130 +541,27 @@ function PromptAskCard({
 
           {askActions?.length ? (
             visualOptionQuestion ? (
-              <div
-                data-testid="ask-visual-options"
-                className={cn(
-                  "grid gap-2",
-                  mediaVisualOptionQuestion
-                    ? askActions.length >= 3
-                      ? "grid-cols-1 @[320px]:grid-cols-2 @[460px]:grid-cols-3"
-                      : askActions.length === 2
-                        ? "grid-cols-1 @[320px]:grid-cols-2"
-                        : "grid-cols-1"
-                    : "grid-cols-1",
-                )}
-              >
-                {askActions.map((action, index) => {
-                  const thumbUrl =
-                    action.imageUrl ??
-                    (action.canvasCardId ? canvasThumbMap[action.canvasCardId] : undefined);
-                  const selected = answered
-                    ? chosenOption?.id === action.id ||
-                      parsedAnsweredSummary.selectedActionIds.includes(action.id)
-                    : explicitSubmitMode
-                      ? selectedOptionIds.includes(action.id)
-                      : undefined;
-                  return (
-                    <button
-                      key={action.id}
-                      type="button"
-                      disabled={answered || !canAnswer || submitting}
-                      aria-pressed={selected}
-                      onClick={() => {
-                        if (action.id === AGENT_IMPORT_ASK_ACTION_ID) {
-                          onOpenAgentImport?.();
-                          return;
-                        }
-                        if (explicitSubmitMode) {
-                          toggleQuestionOption(action.id);
-                        } else {
-                          void submitAnswer(action.id);
-                        }
-                      }}
-                      className={cn(
-                        "group flex w-full flex-col overflow-hidden rounded-xl border text-start transition-all",
-                        selected
-                          ? "border-foreground bg-accent/60 ring-2 ring-foreground/20 disabled:opacity-100"
-                          : "border-border/80 bg-background/70 hover:border-foreground/40 hover:bg-accent/40",
-                        (answered || !canAnswer) && !selected && "opacity-75",
-                      )}
-                    >
-                      {thumbUrl ? (
-                        <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-border/60 bg-muted">
-                          <img
-                            src={thumbUrl}
-                            alt={action.label}
-                            className="size-full object-cover"
-                          />
-                          {selected ? (
-                            <span className="absolute top-1.5 right-1.5 inline-flex size-5 items-center justify-center rounded-full bg-foreground text-background ring-2 ring-card">
-                              <Check aria-hidden className="size-3" />
-                            </span>
-                          ) : null}
-                        </div>
-                      ) : null}
-                      {action.colors?.length ? (
-                        <div className="flex h-3.5 w-full overflow-hidden border-b border-border/60">
-                          {action.colors.map((color, colorIdx) => (
-                            <span
-                              key={`${color}-${colorIdx}`}
-                              className="h-full flex-1"
-                              style={{ backgroundColor: color }}
-                              title={color}
-                            />
-                          ))}
-                        </div>
-                      ) : null}
-                      <div
-                        className={cn(
-                          "flex items-start gap-2.5",
-                          mediaVisualOptionQuestion ? "px-2.5 py-2" : "px-3 py-2.5",
-                        )}
-                      >
-                        <span
-                          aria-hidden
-                          className={cn(
-                            "grid size-5 shrink-0 place-items-center rounded-md border text-caption font-medium",
-                            selected
-                              ? "border-foreground bg-foreground text-background"
-                              : "border-border bg-muted text-muted-foreground",
-                          )}
-                        >
-                          {askOptionLetter(index)}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div
-                            title={action.label}
-                            className={cn(
-                              "text-body-sm font-medium text-foreground",
-                              mediaVisualOptionQuestion
-                                ? "truncate"
-                                : "whitespace-normal break-words leading-snug",
-                            )}
-                          >
-                            {pendingAction === action.id ? <Trans>Sending…</Trans> : action.label}
-                          </div>
-                          {action.description ? (
-                            <div
-                              className={cn(
-                                "mt-0.5 text-caption text-muted-foreground",
-                                mediaVisualOptionQuestion
-                                  ? "line-clamp-2 leading-snug"
-                                  : "whitespace-normal break-words leading-relaxed",
-                              )}
-                            >
-                              {action.description}
-                            </div>
-                          ) : null}
-                        </div>
-                        {!thumbUrl && selected ? (
-                          <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-foreground" />
-                        ) : null}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+              <AskVisualOptions
+                actions={askActions}
+                canvasThumbMap={canvasThumbMap}
+                mediaVisualOptionQuestion={mediaVisualOptionQuestion}
+                answered={answered}
+                canAnswer={canAnswer}
+                submitting={submitting}
+                pendingAction={pendingAction}
+                explicitSubmitMode={explicitSubmitMode}
+                selectedOptionIds={selectedOptionIds}
+                chosenOptionId={chosenOption?.id}
+                answeredOptionIds={parsedAnsweredSummary.selectedActionIds}
+                onOpenAgentImport={onOpenAgentImport}
+                onSelect={(actionId) => {
+                  if (explicitSubmitMode) {
+                    toggleQuestionOption(actionId);
+                  } else {
+                    void submitAnswer(actionId);
+                  }
+                }}
+              />
             ) : (
               <div className="space-y-0.5">
                 {askActions.map((action, index) => {

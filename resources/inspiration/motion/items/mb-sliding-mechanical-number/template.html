@@ -1,0 +1,117 @@
+<!-- MOTION BLOCK: mb-sliding-mechanical-number | 1:1 per-digit mechanical odometer reels | setProgress(t) -->
+<div class="mb-snum" data-motion-id="mb-sliding-mechanical-number">
+  <div class="mb-snum__card">
+    <div class="mb-snum__top">
+      <span class="mb-snum__label">PRO STUDIO PLAN</span>
+      <div class="mb-snum__seg">
+        <button class="mb-snum__tab is-active" type="button" data-val="2480">按月</button>
+        <button class="mb-snum__tab" type="button" data-val="1890">按年省 24%</button>
+      </div>
+    </div>
+    <div class="mb-snum__readout">
+      <span class="mb-snum__affix" data-slot="prefix">¥</span>
+      <span class="mb-snum__digits" data-slot="value" aria-live="polite">2480</span>
+      <span class="mb-snum__unit" data-slot="suffix">/ 月</span>
+    </div>
+  </div>
+</div>
+<style data-motion-block="mb-sliding-mechanical-number">
+  .mb-snum { display: flex; justify-content: center; padding: 36px 20px; color: var(--ink); }
+  .mb-snum__card {
+    width: min(380px, 100%); padding: 24px 26px; border-radius: 20px;
+    background: var(--surface); border: 1px solid var(--line);
+  }
+  .mb-snum__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+  .mb-snum__label { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; color: var(--muted); }
+  .mb-snum__seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); }
+  .mb-snum__tab {
+    border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600;
+    padding: 5px 11px; border-radius: 999px; cursor: pointer;
+  }
+  .mb-snum__tab.is-active { background: var(--ink); color: var(--bg); }
+  .mb-snum__readout { display: flex; align-items: baseline; gap: 4px; font-variant-numeric: tabular-nums; }
+  .mb-snum__affix { font-size: 28px; font-weight: 700; color: var(--accent); }
+  .mb-snum__digits { display: inline-flex; font-size: clamp(44px, 6vw, 64px); font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
+  .mb-snum__reel { display: inline-block; height: 1em; overflow: hidden; }
+  .mb-snum__stack {
+    display: flex; flex-direction: column;
+    transition: transform 520ms cubic-bezier(0.22, 1.08, 0.32, 1);
+    will-change: transform;
+  }
+  .mb-snum__cell { height: 1em; line-height: 1em; display: block; text-align: center; }
+  .mb-snum__unit { font-size: 15px; color: var(--muted); margin-left: 4px; }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-snum__stack { transition: none !important; }
+  }
+</style>
+<script data-motion-block="mb-sliding-mechanical-number">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-sliding-mechanical-number"] = function mountSlidingNumber(root, opts = {}) {
+    if (!root) return { setProgress() {}, setValue() {}, destroy() {} };
+    const digitsEl = root.querySelector(".mb-snum__digits");
+    const tabs = Array.from(root.querySelectorAll(".mb-snum__tab"));
+    if (!digitsEl) return { setProgress() {}, setValue() {}, destroy() {} };
+
+    const fromVal = typeof opts.from_value === "number" ? opts.from_value : 1280;
+    const toVal = typeof opts.to_value === "number" ? opts.to_value : 2480;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    let reels = [];
+
+    function ensureReels(len) {
+      if (reels.length === len) return;
+      digitsEl.innerHTML = "";
+      reels = [];
+      for (let i = 0; i < len; i++) {
+        const reel = document.createElement("span");
+        reel.className = "mb-snum__reel";
+        const stack = document.createElement("span");
+        stack.className = "mb-snum__stack";
+        for (let d = 0; d <= 9; d++) {
+          const cell = document.createElement("span");
+          cell.className = "mb-snum__cell";
+          cell.textContent = String(d);
+          stack.appendChild(cell);
+        }
+        reel.appendChild(stack);
+        digitsEl.appendChild(reel);
+        reels.push(stack);
+      }
+    }
+
+    function setValue(num) {
+      const str = String(Math.max(0, Math.round(num)));
+      ensureReels(str.length);
+      for (let i = 0; i < str.length; i++) {
+        const d = Number(str[i]) || 0;
+        reels[i].style.transform = `translate3d(0, -${d}em, 0)`;
+      }
+    }
+
+    let manual = false;
+    const handlers = [];
+    tabs.forEach((btn) => {
+      const fn = () => {
+        manual = true;
+        tabs.forEach((t) => t.classList.remove("is-active"));
+        btn.classList.add("is-active");
+        setValue(Number(btn.dataset.val || toVal));
+      };
+      btn.addEventListener("click", fn);
+      handlers.push([btn, fn]);
+    });
+
+    function setProgress(t) {
+      if (manual) return;
+      const p = clamp(t, 0, 1);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setValue(fromVal + (toVal - fromVal) * eased);
+    }
+
+    setValue(toVal);
+    return {
+      setProgress,
+      setValue,
+      destroy() { handlers.forEach(([el, fn]) => el.removeEventListener("click", fn)); },
+    };
+  };
+</script>

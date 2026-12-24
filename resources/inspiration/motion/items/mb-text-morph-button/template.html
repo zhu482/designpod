@@ -1,0 +1,94 @@
+<!-- MOTION BLOCK: mb-text-morph-button | 1:1 shared-character FLIP text morph -->
+<div class="mb-tmorph" data-motion-id="mb-text-morph-button">
+  <button class="mb-tmorph__btn" type="button" data-slot="states" data-states="Continue|Confirm|Confirmed">
+    <span class="mb-tmorph__text">Continue</span>
+  </button>
+</div>
+<style data-motion-block="mb-text-morph-button">
+  .mb-tmorph { display: flex; justify-content: center; align-items: center; padding: 48px 20px; }
+  .mb-tmorph__btn {
+    border: 1px solid var(--line); background: var(--ink); color: var(--bg);
+    height: 46px; padding: 0 26px; border-radius: 999px; font-size: 15px; font-weight: 620;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    min-width: 140px;
+  }
+  .mb-tmorph__text { position: relative; display: inline-flex; white-space: pre; }
+  .mb-tmorph__ch { display: inline-block; will-change: transform, opacity; }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-tmorph__ch { transition: none !important; transform: none !important; }
+  }
+</style>
+<script data-motion-block="mb-text-morph-button">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-text-morph-button"] = function mountTextMorph(root, opts = {}) {
+    if (!root) return { destroy() {} };
+    const btn = root.querySelector(".mb-tmorph__btn");
+    const host = root.querySelector(".mb-tmorph__text");
+    if (!btn || !host) return { destroy() {} };
+
+    const dur = typeof opts.duration_ms === "number" ? opts.duration_ms : 280;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const states = (btn.dataset.states || "Continue|Confirm").split("|").filter(Boolean);
+    let idx = 0;
+
+    function keyChars(str) {
+      const counts = {};
+      return Array.from(str).map((ch) => {
+        const lower = ch.toLowerCase();
+        counts[lower] = (counts[lower] || 0) + 1;
+        return { ch, key: `${lower}_${counts[lower]}` };
+      });
+    }
+
+    function renderWord(word, animate) {
+      const oldRects = new Map();
+      if (animate && !reduced) {
+        host.querySelectorAll(".mb-tmorph__ch").forEach((el) => {
+          oldRects.set(el.dataset.key, el.getBoundingClientRect());
+        });
+      }
+      const next = keyChars(word);
+      host.innerHTML = "";
+      const nodes = next.map(({ ch, key }) => {
+        const span = document.createElement("span");
+        span.className = "mb-tmorph__ch";
+        span.dataset.key = key;
+        span.textContent = ch === " " ? "\u00A0" : ch;
+        host.appendChild(span);
+        return { span, key };
+      });
+
+      if (!animate || reduced) return;
+      nodes.forEach(({ span, key }) => {
+        const prev = oldRects.get(key);
+        const now = span.getBoundingClientRect();
+        if (prev) {
+          const dx = prev.left - now.left;
+          span.style.transition = "none";
+          span.style.transform = `translate3d(${dx.toFixed(1)}px, 0, 0)`;
+          span.getBoundingClientRect();
+          span.style.transition = `transform ${dur}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+          span.style.transform = "translate3d(0, 0, 0)";
+        } else {
+          span.style.transition = "none";
+          span.style.opacity = "0";
+          span.style.transform = "translate3d(0, 6px, 0)";
+          span.getBoundingClientRect();
+          span.style.transition = `transform ${dur}ms cubic-bezier(0.22, 1, 0.36, 1), opacity ${dur}ms ease`;
+          span.style.opacity = "1";
+          span.style.transform = "translate3d(0, 0, 0)";
+        }
+      });
+    }
+
+    const onClick = () => {
+      idx = (idx + 1) % states.length;
+      renderWord(states[idx], true);
+    };
+    renderWord(states[0], false);
+    btn.addEventListener("click", onClick);
+    return {
+      destroy() { btn.removeEventListener("click", onClick); },
+    };
+  };
+</script>

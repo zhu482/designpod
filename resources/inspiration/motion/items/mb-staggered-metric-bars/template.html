@@ -1,0 +1,81 @@
+<!-- MOTION BLOCK: mb-staggered-metric-bars | 100% DESIGN.md tokens | pure GPU scaleX | supports setProgress(t ∈ [0,1]) -->
+<div class="mb-bars" data-motion-id="mb-staggered-metric-bars">
+  <div class="mb-bars__head" data-slot="title">实测声压失真对比（越低越纯净）</div>
+  <div class="mb-bars__list" data-slot="series">
+    <div class="mb-bar is-highlight" data-ratio="0.92">
+      <div class="mb-bar__meta"><span>KOBO M-01（一体铝双腔）</span><strong>92.4 dB</strong></div>
+      <div class="mb-bar__track"><div class="mb-bar__fill"></div></div>
+    </div>
+    <div class="mb-bar" data-ratio="0.68">
+      <div class="mb-bar__meta"><span>传统木质拼装箱体</span><strong>68.0 dB</strong></div>
+      <div class="mb-bar__track"><div class="mb-bar__fill"></div></div>
+    </div>
+    <div class="mb-bar" data-ratio="0.54">
+      <div class="mb-bar__meta"><span>桌面紧凑塑壳音箱</span><strong>54.2 dB</strong></div>
+      <div class="mb-bar__track"><div class="mb-bar__fill"></div></div>
+    </div>
+  </div>
+</div>
+<style data-motion-block="mb-staggered-metric-bars">
+  .mb-bars {
+    width: 100%; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 18px; padding: 24px; color: var(--ink);
+  }
+  .mb-bars__head { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 20px; }
+  .mb-bars__list { display: flex; flex-direction: column; gap: 16px; }
+  .mb-bar__meta {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+    font-size: 13.5px; margin-bottom: 8px;
+  }
+  .mb-bar__meta span { color: var(--muted); }
+  .mb-bar.is-highlight .mb-bar__meta span { color: var(--ink); font-weight: 600; }
+  .mb-bar__meta strong { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--ink); }
+  .mb-bar.is-highlight .mb-bar__meta strong { color: var(--accent); }
+  .mb-bar__track {
+    height: 8px; border-radius: 999px; background: var(--line); overflow: hidden;
+  }
+  .mb-bar__fill {
+    height: 100%; width: 100%; border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 42%, transparent);
+    transform-origin: left center; transform: scaleX(0); will-change: transform;
+  }
+  .mb-bar.is-highlight .mb-bar__fill { background: var(--accent); }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-bar__fill { transform: scaleX(var(--target-ratio, 1)) !important; }
+  }
+</style>
+<script data-motion-block="mb-staggered-metric-bars">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-staggered-metric-bars"] = function mountStaggeredMetricBars(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const rows = Array.from(root.querySelectorAll(".mb-bar"));
+    const maxStagger = typeof opts.max_stagger_ratio === "number" ? opts.max_stagger_ratio : 0.35;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const easeOutExpo = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
+
+    rows.forEach((row) => {
+      const r = clamp(Number(row.dataset.ratio || 1), 0, 1);
+      row.style.setProperty("--target-ratio", String(r));
+    });
+
+    function setProgress(t) {
+      const p = clamp(t, 0, 1);
+      const step = rows.length > 1 ? maxStagger / (rows.length - 1) : 0;
+      rows.forEach((row, i) => {
+        const target = clamp(Number(row.dataset.ratio || 1), 0, 1);
+        const fill = row.querySelector(".mb-bar__fill");
+        if (!fill) return;
+        if (reduced) {
+          fill.style.transform = `scaleX(${target})`;
+          return;
+        }
+        const local = clamp((p - i * step) / (1 - maxStagger), 0, 1);
+        fill.style.transform = `scaleX(${(target * easeOutExpo(local)).toFixed(4)})`;
+      });
+    }
+
+    setProgress(reduced ? 1 : 0);
+    return { setProgress, destroy() {} };
+  };
+</script>

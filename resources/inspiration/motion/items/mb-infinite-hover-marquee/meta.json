@@ -1,0 +1,58 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-infinite-hover-marquee",
+  "name": "悬停减速可拖拽无限画廊条",
+  "name_en": "Hover-Decelerating Draggable Infinite Marquee",
+  "category": "media-showcase",
+  "tags": [
+    "marquee",
+    "infinite-slider",
+    "logo-wall",
+    "gallery",
+    "draggable",
+    "跑马灯",
+    "无限滚动",
+    "悬停减速",
+    "作品条",
+    "Logo墙"
+  ],
+  "mediums": ["web"],
+  "drivers": ["timeline", "pointer"],
+  "placements": ["section", "full-bleed"],
+  "intents": ["showcase"],
+  "requires_assets": ["none"],
+  "feel": "smooth",
+  "quality_score": 9.0,
+  "risk_tier": "safe",
+  "summary": "无缝双轨道无限横向流动展示条：平时以克制匀速巡航，鼠标悬停时速度平滑衰减至 22% 方便细看，且支持按住左右拖拽拨动并带惯性平滑恢复巡航，两侧带柔和渐隐边缘。",
+  "use_when": [
+    "官网客户 Logo 墙、合作品牌带或用户评价横向流",
+    "作品集案例条、设计组件或硬件图集无缝巡礼",
+    "需要持续呼吸感但不能抢走主视线的轻量动态段落"
+  ],
+  "avoid_when": [
+    "需要用户逐字精读的长段落或复杂表单内容",
+    "静态 PDF 导出或纯定格 PPT 页面"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": false,
+    "mobile_fallback": "移动端支持单指横向拨动并保持流畅无缝循环",
+    "reduced_motion": "停用自动滚动，转为横向可滑动静态条"
+  },
+  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "slots": [
+    { "key": "items", "type": "list", "required": true, "desc": "4~8 个卡片、作品或品牌徽章项" }
+  ],
+  "params": {
+    "speed_px": { "default": 54, "range": [20, 120], "desc": "默认巡航速度（像素/秒）" }
+  },
+  "media": { "aspect_ratio": "16:9" },
+  "files": { "template": "template.html" },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "ibelick/motion-primitives:infinite-slider + danielpetho/fancy:simple-marquee",
+    "license": "MIT"
+  }
+}

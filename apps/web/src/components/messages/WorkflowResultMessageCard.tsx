@@ -1,3 +1,4 @@
+import { normalizeCanvasCardKind, resolveCanvasCardKindLabel } from "@designpod/canvas-contracts";
 import type { ThreadMessage } from "@designpod/contracts";
 import { Spinner, toast } from "@designpod/ui-web";
 import { useLingui } from "@lingui/react/macro";
@@ -18,6 +19,7 @@ import { loomWorkflowsApi } from "../../lib/loom/loom-api-client";
 import { useLoomCanvasContext, useOpenWorkflow } from "../../lib/loom/loom-canvas-navigation";
 import { emitLoomWorkflowsChanged } from "../../lib/loom/loom-workflow-bridge";
 import { BuiCard } from "../ai/primitives";
+import { CanvasCardRefLightbox } from "./canvas-card/CanvasCardLightboxes";
 
 type WorkflowResultBlock = Extract<ThreadMessage["blocks"][number], { kind: "workflow_result" }>;
 
@@ -53,10 +55,15 @@ export function WorkflowResultMessageCard({
   block: WorkflowResultBlock;
   compact?: boolean;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const { agentId, activeProjectId, onOpenCanvasCard } = useLoomCanvasContext();
   const onOpenWorkflow = useOpenWorkflow();
   const [retrying, setRetrying] = useState(false);
+  const [previewDeliverable, setPreviewDeliverable] = useState<{
+    cardId: string;
+    title: string;
+    kind: string;
+  } | null>(null);
 
   const isFailed = block.status === "failed";
   const targetProjectId = block.projectId || activeProjectId || "default";
@@ -109,18 +116,27 @@ export function WorkflowResultMessageCard({
       {block.deliverables && block.deliverables.length > 0 ? (
         <div className="mt-2.5 flex flex-wrap gap-1.5">
           {block.deliverables.map((item, idx) => {
-            const canOpen = Boolean(item.canvasCardId && onOpenCanvasCard);
-            if (canOpen) {
+            const canPreview = Boolean(item.canvasCardId && agentId);
+            const canOpenCanvas = Boolean(item.canvasCardId && onOpenCanvasCard);
+            if (canPreview || canOpenCanvas) {
               return (
                 <button
                   key={`${item.title}-${idx}`}
                   type="button"
-                  onClick={() =>
-                    onOpenCanvasCard?.({
-                      projectId: targetProjectId,
-                      cardId: item.canvasCardId!,
-                    })
-                  }
+                  onClick={() => {
+                    if (canPreview) {
+                      setPreviewDeliverable({
+                        cardId: item.canvasCardId!,
+                        title: item.title,
+                        kind: item.kind,
+                      });
+                    } else if (canOpenCanvas) {
+                      onOpenCanvasCard?.({
+                        projectId: targetProjectId,
+                        cardId: item.canvasCardId!,
+                      });
+                    }
+                  }}
                   className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-border/70 bg-secondary/50 px-2.5 py-1 text-caption font-medium text-foreground transition-colors hover:bg-secondary"
                 >
                   <DeliverableIcon kind={item.kind} />
@@ -192,6 +208,27 @@ export function WorkflowResultMessageCard({
             </button>
           ) : null}
         </div>
+      ) : null}
+      {previewDeliverable && agentId ? (
+        <CanvasCardRefLightbox
+          agentId={agentId}
+          cardRef={{ projectId: targetProjectId, cardId: previewDeliverable.cardId }}
+          fallbackTitle={previewDeliverable.title}
+          kindLabel={resolveCanvasCardKindLabel(
+            normalizeCanvasCardKind(previewDeliverable.kind),
+            i18n.locale,
+          )}
+          onOpenCanvas={
+            onOpenCanvasCard
+              ? () => {
+                  const cardId = previewDeliverable.cardId;
+                  setPreviewDeliverable(null);
+                  onOpenCanvasCard({ projectId: targetProjectId, cardId });
+                }
+              : undefined
+          }
+          onClose={() => setPreviewDeliverable(null)}
+        />
       ) : null}
     </BuiCard>
   );

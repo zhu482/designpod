@@ -137,27 +137,92 @@ describe("deck-svg-precision", () => {
     expect(result.primitiveCount).toBeGreaterThanOrEqual(12);
   });
 
-  it("covers all visual-first chart/diagram slides up to default cap (12) while strictly excluding cover, closing, and raster-image slides", () => {
+  it("covers complex visual-first chart/diagram slides up to default cap (6) while keeping typographic KPI bands single-pass and excluding cover, closing, and raster-image slides", () => {
     const outline: SlideOutline = {
       mode: "balanced",
       storyline: "全年业务复盘",
       titleGrammar: "claim",
       repairs: [],
       slides: [
-        { role: "cover", archetype: "poster-bleed", rhythm: "anchor", title: "封面", coreMessage: "开场", items: [], image: "hero" },
+        {
+          role: "cover",
+          archetype: "poster-bleed",
+          rhythm: "anchor",
+          title: "封面",
+          coreMessage: "开场",
+          items: [],
+          image: "hero",
+        },
         trendSlide,
-        { role: "process", archetype: "timeline-rail", rhythm: "dense", title: "四个季度里程碑路线图", coreMessage: "演进", items: [], image: "" },
-        { role: "breakdown", archetype: "layered-stack", rhythm: "dense", title: "三层系统架构", coreMessage: "架构", items: [], image: "" },
-        { role: "comparison", archetype: "matrix-2x2", rhythm: "dense", title: "竞品四象限矩阵对比", coreMessage: "定位", items: [], image: "" },
-        { role: "metrics", archetype: "kpi-band", rhythm: "dense", title: "第五张指标图表", coreMessage: "放开后也能进精绘", items: [], image: "" },
-        { role: "case", archetype: "split-asymmetric", rhythm: "anchor", title: "客户实拍案例", coreMessage: "配图页", items: [], image: "office photo" },
-        { role: "metrics", archetype: "chart-focus", rhythm: "dense", title: "强指定实拍配图页", coreMessage: "与生图严格互斥", items: [], image: "custom studio hardware photo" },
-        { role: "closing", archetype: "closing-action", rhythm: "anchor", title: "总结", coreMessage: "收束", items: [], image: "" },
+        {
+          role: "process",
+          archetype: "timeline-rail",
+          rhythm: "dense",
+          title: "四个季度里程碑路线图",
+          coreMessage: "演进",
+          items: [],
+          image: "",
+        },
+        {
+          role: "breakdown",
+          archetype: "layered-stack",
+          rhythm: "dense",
+          title: "三层系统架构",
+          coreMessage: "架构",
+          items: [],
+          image: "",
+        },
+        {
+          role: "comparison",
+          archetype: "matrix-2x2",
+          rhythm: "dense",
+          title: "竞品四象限矩阵对比",
+          coreMessage: "定位",
+          items: [],
+          image: "",
+        },
+        {
+          role: "metrics",
+          archetype: "kpi-band",
+          rhythm: "dense",
+          title: "核心业务指标条",
+          coreMessage: "纯数字排印单遍直出",
+          items: [],
+          image: "",
+        },
+        {
+          role: "case",
+          archetype: "split-asymmetric",
+          rhythm: "anchor",
+          title: "客户实拍案例",
+          coreMessage: "配图页",
+          items: [],
+          image: "office photo",
+        },
+        {
+          role: "metrics",
+          archetype: "chart-focus",
+          rhythm: "dense",
+          title: "强指定实拍配图页",
+          coreMessage: "与生图严格互斥",
+          items: [],
+          image: "custom studio hardware photo",
+        },
+        {
+          role: "closing",
+          archetype: "closing-action",
+          rhythm: "anchor",
+          title: "总结",
+          coreMessage: "收束",
+          items: [],
+          image: "",
+        },
       ],
     };
     const picked = selectDedicatedSvgSlideNumbers(outline);
-    expect(picked.size).toBe(5);
+    expect(picked.size).toBe(4);
     expect(picked.has(1)).toBe(false);
+    expect(picked.has(6)).toBe(false); // typographic kpi-band stays single-pass
     expect(picked.has(7)).toBe(false);
     expect(picked.has(8)).toBe(false);
     expect(picked.has(9)).toBe(false);
@@ -165,7 +230,6 @@ describe("deck-svg-precision", () => {
     expect(picked.has(3)).toBe(true);
     expect(picked.has(4)).toBe(true);
     expect(picked.has(5)).toBe(true);
-    expect(picked.has(6)).toBe(true);
 
     // Explicit maxCount override still works deterministically
     expect(selectDedicatedSvgSlideNumbers(outline, undefined, 3).size).toBe(3);

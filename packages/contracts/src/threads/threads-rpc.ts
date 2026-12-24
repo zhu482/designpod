@@ -101,6 +101,56 @@ export const threadsRpc = {
     stopHelper: oc
       .input(threadTarget.safeExtend({ messageId: Id }))
       .output(z.object({ ok: z.literal(true) })),
+    /** Detailed step timeline and outputs from a background subagent's own thread. */
+    subagentDetail: oc.input(threadTarget.safeExtend({ messageId: Id })).output(
+      z.object({
+        messageId: Id,
+        agentId: z.string(),
+        name: z.string(),
+        task: z.string(),
+        status: z.enum(["running", "completed", "failed"]),
+        access: z.enum(["read_only", "full"]),
+        waitFor: z.enum(["any", "all"]),
+        result: z.string().optional(),
+        createdAt: z.string(),
+        runs: z.array(
+          z.object({
+            runId: Id,
+            status: z.string(),
+            startedAt: z.string().nullable(),
+            completedAt: z.string().nullable(),
+            steps: z.array(
+              z.object({
+                id: z.string(),
+                label: z.string(),
+                tool: z.string().optional(),
+                category: z.string().optional(),
+                source: z.string().optional(),
+                note: z.string().optional(),
+                status: z.enum(["running", "succeeded", "failed", "stopped"]),
+                calls: z
+                  .array(
+                    z.object({
+                      arguments: z.string(),
+                      summary: z.string().optional(),
+                    }),
+                  )
+                  .optional(),
+              }),
+            ),
+            steerMessages: z.array(
+              z.object({
+                id: z.string(),
+                text: z.string(),
+                createdAt: z.string(),
+              }),
+            ),
+            replyText: z.string().optional(),
+            error: z.string().nullable().optional(),
+          }),
+        ),
+      }),
+    ),
     followUp: oc
       .input(
         threadTarget.safeExtend({

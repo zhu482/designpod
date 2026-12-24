@@ -132,6 +132,7 @@ const BACKGROUND_DROPPED_TOOL_NAMES: ReadonlySet<string> = new Set([
 /** Delegation stays one level deep; account settings and direct replies remain the parent's. */
 export const SUBAGENT_HIDDEN_TOOLS: ReadonlySet<string> = new Set([
   "run_subagent",
+  "manage_subagent",
   "spawn_bot",
   "message_user",
   "call_user",
@@ -169,6 +170,8 @@ export function selectBuiltinToolsForRun(options: {
   graphicalToolsAllowed: boolean;
   /** Page browser tools need a graphical computer (Chrome), not model vision. */
   pageBrowserAllowed?: boolean;
+  /** When true on a background helper run, physically restricts tools to READ_ONLY_AGENT_TOOLS. */
+  subagentReadOnly?: boolean;
   /** False when no bot sandbox computer is available/ready (hides sandbox-only tools). */
   sandboxAvailable?: boolean;
   groupId: string | null;
@@ -254,6 +257,8 @@ export function selectBuiltinToolsForRun(options: {
       (options.sandboxAvailable !== false || !SANDBOX_COMPUTER_TOOL_NAMES.has(tool.name)) &&
       (options.trigger !== "created" || CREATED_RUN_TOOL_NAMES.has(tool.name)) &&
       (options.trigger !== BACKGROUND_HELPER_TRIGGER || !SUBAGENT_HIDDEN_TOOLS.has(tool.name)) &&
+      (!(options.trigger === BACKGROUND_HELPER_TRIGGER && options.subagentReadOnly) ||
+        READ_ONLY_AGENT_TOOLS.has(tool.name)) &&
       // A run nobody is watching is offered them too; its writes wait for the owner's approval.
       (!FLEET_TOOL_NAMES_SET.has(tool.name) ||
         (Boolean(options.fleetManagement) &&

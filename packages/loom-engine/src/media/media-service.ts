@@ -2156,7 +2156,57 @@ export class LoomMediaService {
       }
     }
 
+    // Automatic multi-provider safety net for video requests when the caller did not pin one
+    // specific model: append other healthy, ready video providers (1 per distinct provider,
+    // prioritizing dedicated video providers before dual-use image proxies) so an HTTP 404 or
+    // upstream outage on one provider seamlessly falls back to the next configured video provider.
+    if (surface === "video" && allowConfiguredFallbacks) {
+      const cliStatus = await this.#deps.probeCli(false);
+      const seenProviders = new Set<string>(chain.map((s) => s.provider));
+      const videoCatalog = this.#prioritizeVideoCandidates(
+        this.getModels(locale).video ?? DESIGNPOD_VIDEO_MODELS,
+      );
+      for (const spec of videoCatalog) {
+        if (seen.has(spec.id) || seenProviders.has(spec.provider)) continue;
+        if (
+          !this.#modelSupportsRequest(
+            spec,
+            surface,
+            operation,
+            hasReferenceImages,
+            locale,
+            videoMode,
+          )
+        ) {
+          continue;
+        }
+        if (this.#health.isDegraded(spec.provider)) continue;
+        const ready =
+          (isLoomMediaCliProviderId(spec.provider) &&
+            resolveCliStatusFromProbe(cliStatus, spec.provider).available) ||
+          (spec.transport === "api" && (await this.#isModelReady(spec)));
+        if (!ready) continue;
+        seen.add(spec.id);
+        seenProviders.add(spec.provider);
+        chain.push(spec);
+      }
+    }
+
     return chain;
+  }
+
+  #prioritizeVideoCandidates(catalog: readonly LoomMediaModelSpec[]): LoomMediaModelSpec[] {
+    // Dedicated video providers (including user-configured custom-video) rank ahead of dual-use
+    // image-first providers (nanobanana/openai) during auto-selection so image-only proxies do
+    // not hijack video tasks when a dedicated video endpoint is configured.
+    const dualUseImageFirst = new Set(["nanobanana", "openai"]);
+    const rank = (spec: LoomMediaModelSpec): number => {
+      if (spec.transport === "cli") return 0;
+      if (spec.provider === "custom-video" || spec.provider.startsWith("custom-video-")) return 1;
+      if (!dualUseImageFirst.has(spec.provider)) return 2;
+      return 3;
+    };
+    return [...catalog].sort((a, b) => rank(a) - rank(b));
   }
 
   async #resolveModelForRequest(
@@ -2257,7 +2307,9 @@ export class LoomMediaService {
     if (surface === "video") {
       const cliStatus = await this.#deps.probeCli(false);
       let degradedCandidate: LoomMediaModelSpec | null = null;
-      const videoCatalog = this.getModels(locale).video ?? DESIGNPOD_VIDEO_MODELS;
+      const videoCatalog = this.#prioritizeVideoCandidates(
+        this.getModels(locale).video ?? DESIGNPOD_VIDEO_MODELS,
+      );
       for (const candidate of videoCatalog) {
         if (
           !this.#modelSupportsRequest(

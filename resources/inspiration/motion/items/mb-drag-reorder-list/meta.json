@@ -1,0 +1,57 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-drag-reorder-list",
+  "name": "物理拖拽重排列表",
+  "name_en": "FLIP Physics Drag-to-Reorder List",
+  "category": "interactions",
+  "tags": [
+    "drag-reorder",
+    "sortable",
+    "flip",
+    "list",
+    "micro-interaction",
+    "拖拽重排",
+    "列表排序",
+    "平滑让位",
+    "微交互"
+  ],
+  "mediums": ["web", "app"],
+  "drivers": ["pointer"],
+  "placements": ["card", "control"],
+  "intents": ["reorder", "feedback"],
+  "requires_assets": ["none"],
+  "feel": "crisp",
+  "quality_score": 8.9,
+  "risk_tier": "safe",
+  "summary": "按住任意列表项拖动时条目微幅抬升离面并投下柔影，经过邻项时通过 FLIP 动画让相邻条目平滑滑移让位，松手瞬间弹性落定新位置，零第三方拖拽库依赖。",
+  "use_when": [
+    "任务优先级队列、播放列表、图层顺序或导航项拖拽排序",
+    "SaaS 配置面板与工作台卡片顺序调整",
+    "需要丝滑触感但不想引入重型拖拽库的轻量页面"
+  ],
+  "avoid_when": [
+    "跨多列看板（Kanban）复杂嵌套拖拽",
+    "纯只读展示列表或无交互视频/PPT"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": false,
+    "mobile_fallback": "触控拖动锁定纵轴并禁用页面误滚动，操作精准跟手",
+    "reduced_motion": "取消邻项滑移过渡，保留即时重排与边框高亮反馈"
+  },
+  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "slots": [
+    { "key": "items", "type": "list", "required": true, "desc": "可拖拽排序的条目列表" }
+  ],
+  "params": {
+    "swap_ms": { "default": 210, "range": [120, 360], "desc": "邻项让位 FLIP 动画时长（毫秒）" }
+  },
+  "media": { "aspect_ratio": "4:3" },
+  "files": { "template": "template.html" },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "juandinella/microinteractions.dev:DragReorder",
+    "license": "MIT"
+  }
+}

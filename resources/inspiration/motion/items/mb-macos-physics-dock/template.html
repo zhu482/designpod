@@ -1,0 +1,114 @@
+<!-- MOTION BLOCK: mb-macos-physics-dock | 1:1 continuous-distance spring magnification dock -->
+<nav class="mb-dock-wrap" data-motion-id="mb-macos-physics-dock" aria-label="快捷工具坞">
+  <div class="mb-dock" data-slot="items">
+    <button class="mb-dock__item" type="button" data-label="首页" aria-label="首页">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1z"/></svg>
+      <span class="mb-dock__tip">首页</span>
+    </button>
+    <button class="mb-dock__item" type="button" data-label="作品" aria-label="作品">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      <span class="mb-dock__tip">作品</span>
+    </button>
+    <button class="mb-dock__item" type="button" data-label="画布" aria-label="画布">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <span class="mb-dock__tip">画布</span>
+    </button>
+    <button class="mb-dock__item" type="button" data-label="动效" aria-label="动效">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
+      <span class="mb-dock__tip">动效</span>
+    </button>
+    <button class="mb-dock__item" type="button" data-label="消息" aria-label="消息">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"/><path d="m3 7 9 6 9-6"/></svg>
+      <span class="mb-dock__tip">消息</span>
+    </button>
+    <button class="mb-dock__item" type="button" data-label="设置" aria-label="设置">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M2 12h3m14 0h3M4.9 19.1l2.1-2.1m10-10 2.1-2.1"/></svg>
+      <span class="mb-dock__tip">设置</span>
+    </button>
+  </div>
+</nav>
+<style data-motion-block="mb-macos-physics-dock">
+  .mb-dock-wrap { display: flex; justify-content: center; align-items: flex-end; min-height: 140px; padding: 36px 16px 16px; color: var(--ink); }
+  .mb-dock {
+    display: inline-flex; align-items: flex-end; gap: 10px; height: 64px; padding: 10px 14px;
+    border-radius: 22px; background: var(--surface); border: 1px solid var(--line);
+    box-shadow: 0 14px 36px color-mix(in srgb, var(--ink) 12%, transparent);
+  }
+  .mb-dock__item {
+    position: relative; width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); cursor: pointer; padding: 0;
+    display: grid; place-items: center; flex-shrink: 0; will-change: width, height;
+  }
+  .mb-dock__item svg { width: 46%; height: 46%; pointer-events: none; }
+  .mb-dock__tip {
+    position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translate(-50%, 4px);
+    padding: 4px 9px; border-radius: 8px; font-size: 11px; font-weight: 600; white-space: nowrap;
+    background: var(--ink); color: var(--bg); opacity: 0; pointer-events: none;
+    transition: opacity 140ms ease, transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .mb-dock__item:hover .mb-dock__tip,
+  .mb-dock__item:focus-visible .mb-dock__tip { opacity: 1; transform: translate(-50%, 0); }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-dock__item { width: 44px !important; height: 44px !important; }
+    .mb-dock__tip { transition: none; }
+  }
+</style>
+<script data-motion-block="mb-macos-physics-dock">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-macos-physics-dock"] = function mountMacosDock(root, opts = {}) {
+    if (!root) return { destroy() {} };
+    const dock = root.querySelector(".mb-dock");
+    const items = Array.from(root.querySelectorAll(".mb-dock__item"));
+    if (!dock || !items.length) return { destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const baseSize = 44;
+    const maxSize = typeof opts.max_size_px === "number" ? opts.max_size_px : 72;
+    const radius = typeof opts.influence_px === "number" ? opts.influence_px : 140;
+    let pointerX = Infinity;
+    const cur = items.map(() => baseSize);
+    const vel = items.map(() => 0);
+    let rafId = 0;
+
+    function step() {
+      let moving = false;
+      items.forEach((el, i) => {
+        const rect = el.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const dist = Math.abs(pointerX - cx);
+        const factor = Number.isFinite(pointerX) && dist < radius ? Math.cos((dist / radius) * (Math.PI / 2)) : 0;
+        const target = baseSize + (maxSize - baseSize) * factor * factor;
+        const force = (target - cur[i]) * 0.24;
+        vel[i] = (vel[i] + force) * 0.68;
+        cur[i] += vel[i];
+        if (Math.abs(target - cur[i]) > 0.15 || Math.abs(vel[i]) > 0.08) moving = true;
+        else cur[i] = target;
+        const px = `${cur[i].toFixed(2)}px`;
+        el.style.width = px;
+        el.style.height = px;
+      });
+      if (moving) rafId = requestAnimationFrame(step);
+      else rafId = 0;
+    }
+
+    const onMove = (e) => {
+      if (reduced) return;
+      pointerX = e.clientX;
+      if (!rafId) rafId = requestAnimationFrame(step);
+    };
+    const onLeave = () => {
+      pointerX = Infinity;
+      if (!reduced && !rafId) rafId = requestAnimationFrame(step);
+    };
+
+    dock.addEventListener("pointermove", onMove);
+    dock.addEventListener("pointerleave", onLeave);
+    return {
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        dock.removeEventListener("pointermove", onMove);
+        dock.removeEventListener("pointerleave", onLeave);
+      },
+    };
+  };
+</script>

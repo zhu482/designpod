@@ -21,6 +21,7 @@ import {
 } from "../../computers/screens/computer-support.js";
 import { messageBot, unresolvedBotError } from "../../messaging/bot-messages.js";
 import { startBackgroundHelper } from "../../tasks/background-helpers.js";
+import { manageSubagent } from "../../tasks/subagent-control.js";
 import { buildLoomDelegationContextNote } from "../assembly/loom-turn-context.js";
 import type { RunContext } from "../assembly/run-context.js";
 import {
@@ -266,6 +267,8 @@ export const messagingTools: ToolHandlers = {
   },
   async run_subagent(ctx, call) {
     const { args } = call;
+    const rawAccess = String(args.access ?? "").trim();
+    const rawWaitFor = String(args.wait_for ?? "").trim();
     return call.finish(
       await startBackgroundHelper(ctx, {
         name:
@@ -274,9 +277,31 @@ export const messagingTools: ToolHandlers = {
             .slice(0, 80) || "helper",
         task: redactSecrets(String(args.task ?? "").trim(), ctx.secrets),
         instructions: redactSecrets(String(args.instructions ?? "").trim(), ctx.secrets),
+        access: rawAccess === "read_only" ? "read_only" : "full",
+        waitFor: rawWaitFor === "all" ? "all" : "any",
         modelProvider: String(args.model_provider ?? "").trim(),
         modelId: String(args.model_id ?? "").trim(),
         executionId: call.executionId,
+        effectKey: call.effectKey,
+      }),
+    );
+  },
+  async manage_subagent(ctx, call) {
+    const { args } = call;
+    const rawAction = String(args.action ?? "").trim();
+    if (!["list", "steer", "followup", "cancel"].includes(rawAction)) {
+      return call.finish({
+        error: 'action must be one of "list", "steer", "followup", or "cancel"',
+      });
+    }
+    const rawWaitFor = String(args.wait_for ?? "").trim();
+    return call.finish(
+      await manageSubagent(ctx, {
+        action: rawAction as "list" | "steer" | "followup" | "cancel",
+        target: args.target !== undefined ? String(args.target) : undefined,
+        message:
+          args.message !== undefined ? redactSecrets(String(args.message), ctx.secrets) : undefined,
+        ...(rawWaitFor === "all" || rawWaitFor === "any" ? { waitFor: rawWaitFor } : {}),
         effectKey: call.effectKey,
       }),
     );

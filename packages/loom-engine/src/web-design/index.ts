@@ -4,6 +4,7 @@ export * from "./deck-audit.js";
 export * from "./deck-audit-codes.js";
 export * from "./deck-audit-eval.js";
 export * from "./deck-audit-script.js";
+export * from "./deck-director.js";
 export * from "./deck-entry-router.js";
 export * from "./deck-motion.js";
 export * from "./deck-spec.js";

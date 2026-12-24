@@ -12,6 +12,7 @@ import { Check, LayoutPanelTop, RotateCcw } from "lucide-react";
 import React from "react";
 import { submitAgentTask } from "../../platform/agent-bridge";
 import { projectFileUrl } from "../../platform/api-base";
+import { resolveSavedCardPrompt, retryCanvasCardViaAgent } from "../../platform/canvas-card-retry";
 import { useCanvasLocale } from "../../platform/canvas-locale";
 import type { CanvasBasicNode } from "../BasicCanvasNode";
 import { CanvasSendToChatButton } from "../BasicCanvasNode";
@@ -692,6 +693,21 @@ export const VisualBriefCanvasNode = React.memo(function VisualBriefCanvasNode({
             compact={brief.blocks.length > 0}
             kind="generic"
             error={(node.generation as { error?: string } | undefined)?.error}
+            onRetry={() => {
+              void retryCanvasCardViaAgent({
+                nodeId: node.id,
+                kindLabel: isZh ? "视觉简报" : "visual brief",
+                title: displayTitle,
+                savedPrompt: resolveSavedCardPrompt({
+                  textInstruction: node.textInstruction,
+                  generationPrompt: node.generation?.prompt,
+                  text: node.text,
+                  title: displayTitle,
+                }),
+                isZh,
+                onPatch: (patch) => onPatch(node.id, patch),
+              });
+            }}
           />
         ) : null}
       </div>

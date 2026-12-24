@@ -29,6 +29,10 @@ import { ActiveBotGlyph } from "../components/ai/CollaborationMarker";
 import { CallCard } from "../components/call/CallCard";
 import { IncomingCall } from "../components/call/IncomingCall";
 import { ComputerUpdateProgress } from "../components/computers/ComputerUpdateProgress";
+import { SubagentDetailDialog } from "../components/messages/subagent/SubagentDetailDialog";
+import { SubagentHeaderPill } from "../components/messages/subagent/SubagentHeaderPill";
+import type { ThreadSubagentEntry } from "../components/messages/subagent/subagent-utils";
+import { extractThreadSubagents } from "../components/messages/subagent/subagent-utils";
 import { PageLoading } from "../components/PageLoading";
 import { PageViewHost } from "../components/pages/PageViewHost";
 import { HostConnectionBanner } from "../components/shell/HostConnectionBanner";
@@ -945,6 +949,32 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   });
   const activeMessages = activeSnapshot?.messages ?? [];
   const activeThreadId = activeSnapshot?.threadId;
+  const threadSubagents = useMemo(() => extractThreadSubagents(activeMessages), [activeMessages]);
+  const [inspectedSubagentId, setInspectedSubagentId] = useState<string | null>(null);
+  const inspectedSubagent = useMemo(
+    () =>
+      inspectedSubagentId
+        ? (threadSubagents.find((entry) => entry.messageId === inspectedSubagentId) ?? null)
+        : null,
+    [inspectedSubagentId, threadSubagents],
+  );
+  const subagentTarget = useMemo(
+    () =>
+      inGroup && activeGroup ? { groupId: activeGroup.id } : active ? { botId: active.id } : null,
+    [inGroup, activeGroup, active],
+  );
+  const handleStopSubagent = useCallback(
+    async (entry: ThreadSubagentEntry) => {
+      if (entry.messageId.startsWith("subagent:")) return;
+      if (inGroup && activeGroup) {
+        return rpc.threads.stopHelper({ groupId: activeGroup.id, messageId: entry.messageId });
+      }
+      const targetBotId = entry.botId ?? active?.id;
+      if (!targetBotId) return;
+      return rpc.threads.stopHelper({ botId: targetBotId, messageId: entry.messageId });
+    },
+    [inGroup, activeGroup, active?.id, rpc],
+  );
   const activeChatKey = inGroup ? `group:${groupId}` : active?.id ? `bot:${active.id}` : undefined;
   const { items: activeQueuedMessages } = useComposerQueue(activeChatKey);
   const {
@@ -1128,6 +1158,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
       onOpenAgentImport={openAgentImport}
       showTimelineScrubber={options?.showTimelineScrubber ?? false}
       isVisible={isChatViewVisible}
+      onInspectSubagent={setInspectedSubagentId}
       rpc={rpc}
     />
   );
@@ -1174,34 +1205,37 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
               {active?.name || activeGroup?.name || t`AI Bot`}
             </span>
             {canvasDetailScope?.scopeLabel || loom.activeProject?.title ? (
-              <span className="truncate text-label text-muted-foreground">
+              <span
+                title={canvasDetailScope?.scopeLabel || loom.activeProject?.title}
+                className="max-w-[116px] truncate text-label text-muted-foreground"
+              >
                 · {canvasDetailScope?.scopeLabel || loom.activeProject?.title}
               </span>
             ) : null}
-            <span
-              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-caption font-medium ${
-                waitingForReply
-                  ? "bg-amber-500/12 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
-                  : "bg-[#F4F2F7] text-foreground dark:bg-muted"
-              }`}
-            >
+            {waitingForReply || composerRunning ? (
               <span
-                className={`size-1.5 rounded-full ${
+                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-caption font-medium ${
                   waitingForReply
-                    ? "bg-amber-500"
-                    : `bg-[#2E9E5B] ${composerRunning ? "animate-pulse" : ""}`
+                    ? "bg-amber-500/12 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
+                    : "bg-[#F4F2F7] text-foreground dark:bg-muted"
                 }`}
-              />
-              <span>
-                {waitingForReply
-                  ? t`Waiting for reply`
-                  : composerRunning
-                    ? t`Replying…`
-                    : t`Focused canvas`}
+              >
+                <span
+                  className={`size-1.5 rounded-full ${
+                    waitingForReply ? "bg-amber-500" : "animate-pulse bg-[#2E9E5B]"
+                  }`}
+                />
+                <span>{waitingForReply ? t`Waiting for reply` : t`Replying…`}</span>
               </span>
-            </span>
+            ) : null}
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            <SubagentHeaderPill
+              entries={threadSubagents}
+              onSelectEntry={(entry) => setInspectedSubagentId(entry.messageId)}
+              onStopEntry={handleStopSubagent}
+              align="end"
+            />
             {!isBottomOnlyDetail && !isRightDockedDetail ? (
               <button
                 type="button"
@@ -2535,6 +2569,9 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                     onTogglePanel={toggleChatPanel}
                     onCall={openCall}
                     onNewChat={() => dialogs.setCreateBotOpen(true)}
+                    subagentEntries={threadSubagents}
+                    onSelectSubagent={(entry) => setInspectedSubagentId(entry.messageId)}
+                    onStopSubagent={handleStopSubagent}
                   />
                 }
                 composer={
@@ -2949,6 +2986,12 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
             />
           </Suspense>
         ) : null}
+        <SubagentDetailDialog
+          entry={inspectedSubagent}
+          target={subagentTarget}
+          onClose={() => setInspectedSubagentId(null)}
+          onStop={handleStopSubagent}
+        />
       </div>
     </ShellTopBarProvider>
   );

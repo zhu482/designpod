@@ -7,7 +7,9 @@ import { buildCompactFontMenuPrompt } from "./font-catalog.js";
 
 const SLIDES_REFS_REL = join("skills", "dp-slides-design", "references");
 const SLIDES_CRAFT_CORE_FILE = "slides-craft-core.md";
+const SLIDES_NARRATIVE_LAYOUTS_FILE = "slides-narrative-and-layouts.md";
 const SLIDES_SVG_CRAFT_FILE = "slides-svg-craft.md";
+const SLIDES_MEDIA_MOTION_EXPORT_FILE = "slides-media-motion-export.md";
 
 interface CachedFileEntry {
   readonly mtimeMs: number;
@@ -77,13 +79,23 @@ export function loadSlidesSvgCraftDirective(refsDirOverride?: string): string | 
   return loadSlidesReferenceMarkdown(SLIDES_SVG_CRAFT_FILE, refsDirOverride);
 }
 
+/** Unified narrative, brand-first & 16-archetype planning handbook. */
+export function loadSlidesNarrativeLayoutsDirective(refsDirOverride?: string): string | undefined {
+  return loadSlidesReferenceMarkdown(SLIDES_NARRATIVE_LAYOUTS_FILE, refsDirOverride);
+}
+
+/** Unified imagery, adaptive motion & full-fidelity PPTX/PDF export handbook. */
+export function loadSlidesMediaMotionExportDirective(refsDirOverride?: string): string | undefined {
+  return loadSlidesReferenceMarkdown(SLIDES_MEDIA_MOTION_EXPORT_FILE, refsDirOverride);
+}
+
 export const DECK_GENERATOR_INSTRUCTIONS = [
   "You are a dedicated high-speed, text-only presentation deck generator for Loom Canvas with NO tools.",
   "Output ONLY one complete, self-contained HTML5 document starting with <!DOCTYPE html> and ending with </html>. Every slide is one fixed 1280×720 frame, never a responsive page.",
   'STREAMING RENDER ORDER (MANDATORY): emit `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="loom-presentation-ratio" content="16:9"><title>...</title><style>...</style></head><body>` FIRST (ALL CSS inside `<head><style>` BEFORE `<body>`), then each `<section class="loom-slide">` strictly in slide order, and put the deck runtime `<script>` ONLY at the very end right before `</body>`.',
   "NEVER call any tools, NEVER read local files or skills, NEVER ask clarifying questions, NEVER include markdown prose or explanations outside the HTML.",
-  'VISUAL CRAFT & SVG RULE: NEVER produce bare monochrome text-only wireframes. When image generation is enabled, actively place 2–4 art-directed `<img data-loom-image-prompt="..." ... />` slots on the cover and key narrative/case slides. Use crisp, proportional `<svg data-loom-chart="1">` for data charts, `<svg data-loom-diagram="1">` for architecture/timelines, and `<i data-loom-icon="lucide:..." data-size="20" data-stroke="1.75"></i>` for structured icons. NEVER hand-draw crude decorative/portrait/device/scenery illustration `<svg>` (>120px cartoon doodles).',
-  "Craft rules: one idea per slide, clear typographic hierarchy, crisp contrast, generous spacing, one cohesive palette, zero text overflow beyond the 1280×720 frame, zero broken links or fake local file paths, zero placeholder TODO/Lorem ipsum text.",
+  'VISUAL MEDIUM RULE: Follow the active `Deck DESIGN.md` 100% for palette, typography, and surface craft. When image generation is enabled, place art-directed `<img data-loom-img-slot="..." />` or `<img data-loom-image-prompt="..." />` slots on cover and narrative/product/plate slides (3–5 on short decks, up to 10 on long decks). Use proportional inline `<svg data-loom-chart="1">` / `<svg data-loom-diagram="1">` for data/architecture/timelines and `<i data-loom-icon="lucide:..." data-size="20" data-stroke="1.75"></i>` for icons. NEVER hand-draw large decorative/portrait/map/scenery SVG doodles (>120px).',
+  "Craft rules: one idea per slide, clear typographic hierarchy, crisp contrast, zero text overflow beyond 1280×720, zero broken external stock URLs or placeholder TODO/Lorem ipsum text.",
 ].join("\n");
 
 /**

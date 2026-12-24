@@ -1,0 +1,57 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-letter-3d-swap-nav",
+  "name": "3D 翻转字符悬停导航词",
+  "name_en": "Staggered 3D Character-Flip Navigation Links",
+  "category": "typography",
+  "tags": [
+    "letter-3d-swap",
+    "letter-swap",
+    "nav",
+    "hover-text",
+    "3d-text",
+    "字符翻转",
+    "立体导航",
+    "悬停动效",
+    "排版交互"
+  ],
+  "mediums": ["web"],
+  "drivers": ["pointer"],
+  "placements": ["nav", "hero", "inline"],
+  "intents": ["navigate", "feedback"],
+  "requires_assets": ["none"],
+  "feel": "crisp",
+  "quality_score": 8.9,
+  "risk_tier": "safe",
+  "summary": "鼠标悬停导航词或按钮时，每个字符按 22ms 错峰沿 X 轴 90° 立体翻转替换为强调色/斜体新字形，移开顺滑复位，给极简官网顶栏或目录列表极强的设计工程辨识度。",
+  "use_when": [
+    "设计工作室、独立品牌网站的主导航或作品目录列表",
+    "全屏菜单页的大号文字链接交互",
+    "需要干净利落但不流于普通变色的链接悬停反馈"
+  ],
+  "avoid_when": [
+    "长句子或超过 20 个字符的段落链接",
+    "无指针悬停的纯视频/PPT 画面"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": false,
+    "mobile_fallback": "移动端轻触即显强调色，不强制依赖悬停",
+    "reduced_motion": "取消 3D 旋转，悬停直接切换文字强调色"
+  },
+  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "slots": [
+    { "key": "links", "type": "list", "required": true, "desc": "3~5 个短导航词" }
+  ],
+  "params": {
+    "stagger_ms": { "default": 22, "range": [10, 45], "desc": "相邻字符错峰延迟（毫秒）" }
+  },
+  "media": { "aspect_ratio": "16:9" },
+  "files": { "template": "template.html" },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "danielpetho/fancy:letter-3d-swap",
+    "license": "MIT"
+  }
+}

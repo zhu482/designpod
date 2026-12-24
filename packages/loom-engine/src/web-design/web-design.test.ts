@@ -548,6 +548,12 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
     expect(dashRecipe.recipe.id).toBe("b2b-telemetry-dashboard");
 
     // B-side tracks must lock sans-serif + tabular mono (never editorial serif)
+    expect(
+      pickFontPairing({
+        designSystemText:
+          '```css\n:root {\n  --font-display: "Inter", sans-serif;\n  --font-body: "Inter", sans-serif;\n  --font-serif: "Georgia", serif;\n}\n```',
+      }).id,
+    ).toBe("tech-precision");
     expect(pickFontPairing({ track: "b-side-admin", fontFamily: "Instrument Serif" }).id).toBe(
       "swiss-finance",
     );

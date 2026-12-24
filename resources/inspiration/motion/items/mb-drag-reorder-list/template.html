@@ -1,0 +1,124 @@
+<!-- MOTION BLOCK: mb-drag-reorder-list | 1:1 FLIP neighbor-displacement drag reorder -->
+<div class="mb-reord" data-motion-id="mb-drag-reorder-list">
+  <ul class="mb-reord__list" data-slot="items">
+    <li class="mb-reord__item"><span class="mb-reord__grip" aria-hidden="true">⋮⋮</span><span class="mb-reord__txt">01 · 建立视觉与色彩系统</span><span class="mb-reord__tag">优先</span></li>
+    <li class="mb-reord__item"><span class="mb-reord__grip" aria-hidden="true">⋮⋮</span><span class="mb-reord__txt">02 · 编排首屏与滚轮节奏</span><span class="mb-reord__tag">核心</span></li>
+    <li class="mb-reord__item"><span class="mb-reord__grip" aria-hidden="true">⋮⋮</span><span class="mb-reord__txt">03 · 注入高频物理微交互</span><span class="mb-reord__tag">质感</span></li>
+    <li class="mb-reord__item"><span class="mb-reord__grip" aria-hidden="true">⋮⋮</span><span class="mb-reord__txt">04 · 真机验证性能与无障碍</span><span class="mb-reord__tag">验收</span></li>
+  </ul>
+</div>
+<style data-motion-block="mb-drag-reorder-list">
+  .mb-reord { max-width: 440px; margin: 0 auto; padding: 28px 16px; color: var(--ink); }
+  .mb-reord__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .mb-reord__item {
+    position: relative; display: flex; align-items: center; gap: 12px; padding: 13px 16px;
+    border-radius: 14px; background: var(--surface); border: 1px solid var(--line);
+    cursor: grab; user-select: none; touch-action: none; will-change: transform;
+  }
+  .mb-reord__item.is-dragging {
+    z-index: 20; cursor: grabbing; border-color: var(--accent);
+    box-shadow: 0 18px 40px color-mix(in srgb, var(--ink) 18%, transparent);
+  }
+  .mb-reord__grip { color: var(--muted); font-size: 13px; letter-spacing: -1px; }
+  .mb-reord__txt { flex: 1; font-size: 14px; font-weight: 560; }
+  .mb-reord__tag {
+    font-size: 11px; padding: 2px 8px; border-radius: 999px;
+    color: var(--muted); border: 1px solid var(--line);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-reord__item { transition: none !important; }
+  }
+</style>
+<script data-motion-block="mb-drag-reorder-list">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-drag-reorder-list"] = function mountDragReorder(root, opts = {}) {
+    if (!root) return { destroy() {} };
+    const list = root.querySelector(".mb-reord__list");
+    if (!list) return { destroy() {} };
+
+    const swapMs = typeof opts.swap_ms === "number" ? opts.swap_ms : 210;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let active = null;
+    let startY = 0;
+    let offsetY = 0;
+
+    function flipAnimate(siblings, beforeRects) {
+      if (reduced) return;
+      siblings.forEach((el) => {
+        const before = beforeRects.get(el);
+        if (!before) return;
+        const after = el.getBoundingClientRect();
+        const dy = before.top - after.top;
+        if (Math.abs(dy) < 0.5) return;
+        el.style.transition = "none";
+        el.style.transform = `translate3d(0, ${dy.toFixed(1)}px, 0)`;
+        el.getBoundingClientRect();
+        el.style.transition = `transform ${swapMs}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+        el.style.transform = "translate3d(0, 0, 0)";
+      });
+    }
+
+    const onDown = (e) => {
+      const item = e.target.closest(".mb-reord__item");
+      if (!item || !list.contains(item)) return;
+      active = item;
+      startY = e.clientY;
+      offsetY = 0;
+      active.classList.add("is-dragging");
+      active.setPointerCapture?.(e.pointerId);
+    };
+
+    const onMove = (e) => {
+      if (!active) return;
+      const dy = e.clientY - startY - offsetY;
+      active.style.transition = "none";
+      active.style.transform = `translate3d(0, ${dy.toFixed(1)}px, 0) scale(1.02)`;
+
+      const items = Array.from(list.children);
+      const activeRect = active.getBoundingClientRect();
+      const mid = activeRect.top + activeRect.height / 2;
+
+      for (const other of items) {
+        if (other === active) continue;
+        const r = other.getBoundingClientRect();
+        const otherMid = r.top + r.height / 2;
+        const activeIdx = items.indexOf(active);
+        const otherIdx = items.indexOf(other);
+        if ((activeIdx < otherIdx && mid > otherMid) || (activeIdx > otherIdx && mid < otherMid)) {
+          const siblings = items.filter((el) => el !== active);
+          const beforeRects = new Map(siblings.map((el) => [el, el.getBoundingClientRect()]));
+          const prevTop = active.offsetTop;
+          if (activeIdx < otherIdx) list.insertBefore(active, other.nextSibling);
+          else list.insertBefore(active, other);
+          offsetY += active.offsetTop - prevTop;
+          const nextDy = e.clientY - startY - offsetY;
+          active.style.transform = `translate3d(0, ${nextDy.toFixed(1)}px, 0) scale(1.02)`;
+          flipAnimate(siblings, beforeRects);
+          break;
+        }
+      }
+    };
+
+    const onUp = () => {
+      if (!active) return;
+      const released = active;
+      active = null;
+      released.classList.remove("is-dragging");
+      released.style.transition = reduced ? "none" : `transform ${swapMs}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+      released.style.transform = "translate3d(0, 0, 0)";
+    };
+
+    list.addEventListener("pointerdown", onDown);
+    list.addEventListener("pointermove", onMove);
+    list.addEventListener("pointerup", onUp);
+    list.addEventListener("pointercancel", onUp);
+    return {
+      destroy() {
+        list.removeEventListener("pointerdown", onDown);
+        list.removeEventListener("pointermove", onMove);
+        list.removeEventListener("pointerup", onUp);
+        list.removeEventListener("pointercancel", onUp);
+      },
+    };
+  };
+</script>

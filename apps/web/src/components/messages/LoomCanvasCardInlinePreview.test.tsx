@@ -8,6 +8,8 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loomProjectsApi } from "../../lib/loom/loom-api-client";
 import { LoomCanvasNavigationProvider } from "../../lib/loom/loom-canvas-navigation";
+import { DESIGNPOD_QUERY_KEYS } from "../../lib/loom/loom-query-keys";
+import { CanvasCardRefLightbox } from "./canvas-card/CanvasCardLightboxes";
 import {
   humanizeCanvasCardError,
   LoomCanvasCardInlinePreview,
@@ -1100,6 +1102,444 @@ describe("LoomCanvasCardInlinePreview", () => {
     await act(async () => {
       await Promise.resolve();
     });
+    expect(getCanvasStateSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens webpage preview in lightweight lightbox with download while Canvas button still navigates", async () => {
+    const onOpenCanvasCard = vi.fn();
+    vi.spyOn(loomProjectsApi, "getCanvasState").mockResolvedValue({
+      revision: 1,
+      state: {
+        workbenchBasicNodes: [
+          {
+            id: "web-1",
+            kind: "page",
+            artifactFormat: "webpage",
+            title: "AIR PULSE Landing",
+            projectFilePath: "outputs/pages/air-pulse.html",
+            updatedAt: 42,
+          },
+        ],
+      },
+    });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    act(() =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <LoomCanvasNavigationProvider
+            agentId="bot-chief"
+            activeProjectId="proj-1"
+            onOpenCanvasCard={onOpenCanvasCard}
+          >
+            <LoomCanvasCardInlinePreview
+              cardRef={{ projectId: "proj-1", cardId: "web-1" }}
+              label="AIR PULSE Landing"
+            />
+          </LoomCanvasNavigationProvider>
+        </QueryClientProvider>,
+      ),
+    );
+
+    const previewBtn = await vi.waitFor(() => {
+      const btn = container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Preview AIR PULSE Landing"]',
+      );
+      if (!btn) throw new Error("waiting for webpage preview button");
+      return btn;
+    });
+
+    // Inline card exposes direct HTML download link
+    const inlineDownload = container.querySelector<HTMLAnchorElement>("a[download]");
+    expect(inlineDownload?.getAttribute("href")).toBe(
+      "/api/loom/files/agent/bot-chief/outputs/pages/air-pulse.html",
+    );
+
+    // Clicking card preview opens lightweight lightbox without jumping to canvas
+    act(() => previewBtn.click());
+    expect(onOpenCanvasCard).not.toHaveBeenCalled();
+
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog).not.toBeNull();
+    const iframe = dialog?.querySelector<HTMLIFrameElement>(
+      '[data-testid="loom-webpage-lightbox-stage"] iframe',
+    );
+    expect(iframe?.getAttribute("src")).toContain(
+      "/api/loom/files/agent/bot-chief/outputs/pages/air-pulse.html",
+    );
+
+    // Clicking View on canvas inside lightbox closes dialog and navigates
+    const locateButton = [...dialog!.querySelectorAll("button")].find((btn) =>
+      btn.textContent?.includes("View on canvas"),
+    );
+    act(() => locateButton?.click());
+    expect(onOpenCanvasCard).toHaveBeenCalledWith({ projectId: "proj-1", cardId: "web-1" });
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("paginates multi-slide presentations inside the lightbox without inline pagination", async () => {
+    const onOpenCanvasCard = vi.fn();
+    vi.spyOn(loomProjectsApi, "getCanvasState").mockResolvedValue({
+      revision: 1,
+      state: {
+        workbenchBasicNodes: [
+          {
+            id: "ppt-2",
+            kind: "page",
+            artifactFormat: "presentation",
+            title: "Launch Deck",
+            projectFilePath: "outputs/presentations/launch.html",
+            updatedAt: 100,
+          },
+        ],
+      },
+    });
+    const deckHtml = `<!doctype html><html><head><style>.loom-slide{padding:24px}</style></head><body>
+      <section class="loom-slide" data-loom-slide="1"><h1>Slide One</h1></section>
+      <section class="loom-slide" data-loom-slide="2"><h1>Slide Two</h1></section>
+    </body></html>`;
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(deckHtml, { status: 200, headers: { "content-type": "text/html" } }),
+    );
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    act(() =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <LoomCanvasNavigationProvider
+            agentId="bot-chief"
+            activeProjectId="proj-1"
+            onOpenCanvasCard={onOpenCanvasCard}
+          >
+            <LoomCanvasCardInlinePreview
+              cardRef={{ projectId: "proj-1", cardId: "ppt-2" }}
+              label="Launch Deck"
+            />
+          </LoomCanvasNavigationProvider>
+        </QueryClientProvider>,
+      ),
+    );
+
+    const previewBtn = await vi.waitFor(() => {
+      const btn = container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Preview Launch Deck"]',
+      );
+      if (!btn) throw new Error("waiting for presentation preview button");
+      return btn;
+    });
+
+    // No pagination controls inside inline card
+    expect(
+      container.querySelector('[data-testid="loom-presentation-lightbox-counter"]'),
+    ).toBeNull();
+
+    // Open lightbox and verify slide counter + next slide button
+    act(() => previewBtn.click());
+    const counter = await vi.waitFor(() => {
+      const el = document.querySelector<HTMLElement>(
+        '[data-testid="loom-presentation-lightbox-counter"]',
+      );
+      if (!el) throw new Error("waiting for presentation slide counter");
+      return el;
+    });
+    expect(counter.textContent?.trim()).toBe("1 / 2");
+    const slideIframe = document.querySelector<HTMLIFrameElement>('[role="dialog"] iframe');
+    expect(slideIframe?.getAttribute("srcdoc")).toContain("dp-slide-scaler");
+    expect(slideIframe?.getAttribute("srcdoc")).toContain("overflow:hidden!important");
+
+    const nextBtn = document.querySelector<HTMLButtonElement>('button[aria-label="Next slide"]');
+    act(() => nextBtn?.click());
+    expect(counter.textContent?.trim()).toBe("2 / 2");
+  });
+
+  it("renders compact table preview inline and opens full multi-sheet table in lightbox", async () => {
+    vi.spyOn(loomProjectsApi, "getCanvasState").mockResolvedValue({
+      revision: 1,
+      state: {
+        workbenchBasicNodes: [
+          {
+            id: "tbl-multi",
+            kind: "table",
+            title: "Launch Schedule",
+            tableData: {
+              columns: ["Phase", "Owner"],
+              rows: [
+                ["Teaser", "Design"],
+                ["Launch", "Growth"],
+              ],
+              sheets: [
+                { name: "Q1", columns: ["Phase", "Owner"], rows: [["Teaser", "Design"]] },
+                { name: "Q2", columns: ["Phase", "Owner"], rows: [["Review", "Analytics"]] },
+              ],
+            },
+          },
+        ],
+      },
+    });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    act(() =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <LoomCanvasNavigationProvider
+            agentId="bot-chief"
+            activeProjectId="proj-1"
+            onOpenCanvasCard={vi.fn()}
+          >
+            <LoomCanvasCardInlinePreview
+              cardRef={{ projectId: "proj-1", cardId: "tbl-multi" }}
+              label="Launch Schedule"
+            />
+          </LoomCanvasNavigationProvider>
+        </QueryClientProvider>,
+      ),
+    );
+
+    const previewBtn = await vi.waitFor(() => {
+      const btn = container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Preview Launch Schedule"]',
+      );
+      if (!btn) throw new Error("waiting for table preview button");
+      return btn;
+    });
+    expect(container.textContent).toContain("Teaser");
+
+    act(() => previewBtn.click());
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog?.textContent).toContain("Design");
+
+    const q2Btn = [...dialog!.querySelectorAll("button")].find(
+      (btn) => btn.textContent?.trim() === "Q2",
+    );
+    act(() => q2Btn?.click());
+    expect(dialog?.textContent).toContain("Analytics");
+  });
+
+  it("renders zoomable WhiteboardLightbox (not raw JSON) for workflow whiteboard deliverables", async () => {
+    const boardJson = JSON.stringify({
+      format: "loom-whiteboard-v3",
+      title: "Workflow Architecture",
+      updatedAt: "2026-12-24T04:00:00.000Z",
+      children: [
+        {
+          id: "n1",
+          type: "geometry",
+          shape: "roundRectangle",
+          points: [
+            [40, 40],
+            [200, 100],
+          ],
+          text: { children: [{ text: "Node A" }] },
+        },
+      ],
+      stats: {
+        notes: 0,
+        mindmaps: 0,
+        shapes: 1,
+        connectors: 0,
+        frames: 0,
+        links: 0,
+        attachments: 0,
+        drawings: 0,
+      },
+    });
+    vi.spyOn(loomProjectsApi, "getCanvasState").mockResolvedValue({
+      revision: 1,
+      state: {
+        workbenchBasicNodes: [
+          {
+            id: "wb-wf-1",
+            kind: "sketch",
+            title: "Workflow Architecture",
+            projectFilePath: "outputs/whiteboards/wf.reasoning.json",
+          },
+        ],
+      },
+    });
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(boardJson, { status: 200, headers: { "content-type": "application/json" } }),
+    );
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    act(() =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <CanvasCardRefLightbox
+            agentId="bot-chief"
+            cardRef={{ projectId: "proj-1", cardId: "wb-wf-1" }}
+            fallbackTitle="Workflow Architecture"
+            kindLabel="Whiteboard"
+            onOpenCanvas={vi.fn()}
+            onClose={vi.fn()}
+          />
+        </QueryClientProvider>,
+      ),
+    );
+
+    const stage = await vi.waitFor(() => {
+      const el = document.querySelector<HTMLElement>(
+        '[data-testid="loom-whiteboard-lightbox-stage"]',
+      );
+      if (!el) throw new Error("waiting for WhiteboardLightbox stage");
+      return el;
+    });
+    expect(stage.querySelector("img")?.getAttribute("src")).toMatch(/^data:image\/svg\+xml/);
+    expect(document.body.textContent).not.toContain('"loom-whiteboard-v3"');
+  });
+
+  it("allows previewing a generating webpage draft and hot-refreshes iframe on loom:canvas-refresh-now", async () => {
+    vi.spyOn(loomProjectsApi, "getCanvasState").mockResolvedValue({
+      revision: 1,
+      state: {
+        workbenchBasicNodes: [
+          {
+            id: "web-gen-draft",
+            kind: "page",
+            artifactFormat: "webpage",
+            title: "AIR PULSE Draft",
+            updatedAt: 10,
+            generation: {
+              status: "running",
+              detail: "正在设计网页…",
+              previewPath: "outputs/pages/air-draft.html",
+            },
+          },
+        ],
+      },
+    });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    act(() =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <LoomCanvasNavigationProvider
+            agentId="bot-chief"
+            activeProjectId="proj-1"
+            onOpenCanvasCard={vi.fn()}
+          >
+            <LoomCanvasCardInlinePreview
+              cardRef={{ projectId: "proj-1", cardId: "web-gen-draft" }}
+              label="AIR PULSE Draft"
+            />
+          </LoomCanvasNavigationProvider>
+        </QueryClientProvider>,
+      ),
+    );
+
+    const previewBtn = await vi.waitFor(() => {
+      const btn = container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Preview AIR PULSE Draft"]',
+      );
+      if (!btn) throw new Error("waiting for generating draft preview button");
+      return btn;
+    });
+
+    act(() => previewBtn.click());
+    const initialSrc = document
+      .querySelector<HTMLIFrameElement>('[data-testid="loom-webpage-lightbox-stage"] iframe')
+      ?.getAttribute("src");
+    expect(initialSrc).toContain("outputs/pages/air-draft.html");
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("loom:canvas-refresh-now", {
+          detail: { projectId: "proj-1", nodeIds: ["web-gen-draft"] },
+        }),
+      );
+    });
+
+    await vi.waitFor(() => {
+      const nextSrc = document
+        .querySelector<HTMLIFrameElement>('[data-testid="loom-webpage-lightbox-stage"] iframe')
+        ?.getAttribute("src");
+      expect(nextSrc).toBeTruthy();
+      expect(nextSrc).not.toBe(initialSrc);
+    });
+  });
+
+  it("never reports 'Removed from canvas' when cached canvas state is null or fetch fails", async () => {
+    vi.spyOn(loomProjectsApi, "getCanvasState").mockRejectedValue(
+      new Error("Service connection temporarily interrupted (502)"),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // Simulate a poisoned null entry in the shared cache.
+    client.setQueryData(DESIGNPOD_QUERY_KEYS.canvasState("bot-chief", "proj-1", null), null);
+
+    act(() =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <LoomCanvasNavigationProvider
+            agentId="bot-chief"
+            activeProjectId="proj-1"
+            onOpenCanvasCard={vi.fn()}
+          >
+            <LoomCanvasCardInlinePreview
+              cardRef={{ projectId: "proj-1", cardId: "basic-page-bbbf6b4d" }}
+              label="苹果 50 年：从车库到空间计算"
+            />
+          </LoomCanvasNavigationProvider>
+        </QueryClientProvider>,
+      ),
+    );
+
+    await vi.waitFor(() => {
+      const chip = container.querySelector<HTMLButtonElement>(".rk-chat-canvas-chip");
+      if (!chip) throw new Error("waiting for fallback chip");
+      return chip;
+    });
+    expect(container.querySelector('[data-card-status="deleted"]')).toBeNull();
+    expect(container.textContent).not.toContain("Removed from canvas");
+  });
+
+  it("verifies a stale pre-existing cache snapshot instead of falsely showing 'Removed from canvas'", async () => {
+    const getCanvasStateSpy = vi.spyOn(loomProjectsApi, "getCanvasState").mockResolvedValue({
+      revision: 4,
+      state: {
+        workbenchBasicNodes: [
+          {
+            id: "basic-page-bbbf6b4d",
+            kind: "page",
+            artifactFormat: "presentation",
+            title: "苹果 50 年：从车库到空间计算",
+            projectFilePath: "outputs/presentations/apple-50.html",
+            artifact: { status: "ready" },
+          },
+        ],
+      },
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // Pre-populate cache with an older snapshot (before this card existed) and a timestamp strictly older than mount.
+    client.setQueryData(
+      DESIGNPOD_QUERY_KEYS.canvasState("bot-chief", "proj-1", null),
+      { revision: 1, state: { workbenchBasicNodes: [] } },
+      { updatedAt: Date.now() - 5_000 },
+    );
+
+    act(() =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <LoomCanvasNavigationProvider
+            agentId="bot-chief"
+            activeProjectId="proj-1"
+            onOpenCanvasCard={vi.fn()}
+          >
+            <LoomCanvasCardInlinePreview
+              cardRef={{ projectId: "proj-1", cardId: "basic-page-bbbf6b4d" }}
+              label="苹果 50 年：从车库到空间计算"
+            />
+          </LoomCanvasNavigationProvider>
+        </QueryClientProvider>,
+      ),
+    );
+
+    // Must never show deleted status while re-verifying; must settle into the real ready card.
+    expect(container.querySelector('[data-card-status="deleted"]')).toBeNull();
+    const readyCard = await vi.waitFor(() => {
+      const el = container.querySelector<HTMLElement>('[data-testid="loom-canvas-inline-card"]');
+      if (el?.dataset.cardStatus !== "ready") throw new Error("waiting for verified ready card");
+      return el;
+    });
+    expect(readyCard.dataset.cardKind).toBe("presentation");
     expect(getCanvasStateSpy).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
-import { getLogger } from "@designpod/logging";
 import type { DesignSystemDepth } from "@designpod/canvas-contracts/design-system";
+import { getLogger } from "@designpod/logging";
 import type { WebpageTrack } from "@designpod/studio-engine/web-design";
 import { normalizeReferenceImageForModel } from "../../../media/tool-result-image.js";
 import type {
@@ -13,9 +13,6 @@ import {
   PROCESS_ARTIFACT_SURFACING_CHARTER,
   sanitizeProcessMilestoneRoles,
 } from "./canvas-process-artifacts.js";
-
-const WEBPAGE_PROCESS_TIMEOUT_MS = 45_000;
-const WEBPAGE_VISION_PROCESS_TIMEOUT_MS = 95_000;
 
 export interface WebpageHeroImageSlot {
   readonly prompt: string;
@@ -372,11 +369,6 @@ export async function planWebpageProcessMilestones(
   const controller = new AbortController();
   const onParentAbort = (): void => controller.abort();
   input.signal?.addEventListener("abort", onParentAbort, { once: true });
-  const plannerTimeoutMs =
-    input.allowVisionInput !== false && (input.referenceImages?.length ?? 0) > 0
-      ? WEBPAGE_VISION_PROCESS_TIMEOUT_MS
-      : WEBPAGE_PROCESS_TIMEOUT_MS;
-  const timeout = setTimeout(() => controller.abort(), plannerTimeoutMs);
 
   const effectiveModel: AgentRunModel =
     (input.runModel.provider === "grok-cli" && !input.runModel.thinkingLevel) ||
@@ -641,7 +633,6 @@ export async function planWebpageProcessMilestones(
         : {}),
     };
   } finally {
-    clearTimeout(timeout);
     input.signal?.removeEventListener("abort", onParentAbort);
   }
 }

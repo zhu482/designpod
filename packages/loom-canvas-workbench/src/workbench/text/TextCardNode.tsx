@@ -17,6 +17,7 @@ import { cr } from "../../locales/canvas-remainder";
 import { submitAgentTask } from "../../platform/agent-bridge";
 import { getCanvasHostContext, projectFileUrl } from "../../platform/api-base";
 import { openArtifact, openTextDocument } from "../../platform/artifact-bridge";
+import { resolveSavedCardPrompt } from "../../platform/canvas-card-retry";
 import { useCanvasLocale } from "../../platform/canvas-locale";
 import { useCanvasUiHost } from "../../platform/ui-host";
 import { Icon } from "../../ui/Icon";
@@ -26,12 +27,12 @@ import { CanvasCardMoreMenu } from "../CanvasCardMoreMenu";
 import { CanvasEditableTitle, handleCanvasCardKeyDown } from "../CanvasCardPrimitives";
 import { useIsCanvasComposerOwner } from "../CanvasComposerChrome";
 import { CanvasFailedState } from "../CanvasFailedState";
-import { resolveWorkflowStepFailure } from "../CanvasWorkflowStepBadge";
 import { CanvasGeneratingWave } from "../CanvasGeneratingWave";
 import { CanvasNodeSourceHandle } from "../CanvasNodeSourceHandle";
 import { CanvasNodeStarter, CanvasTicketFooter } from "../CanvasNodeStarter";
 import { CanvasOutputFrame, CanvasOutputStatus } from "../CanvasOutputNode";
 import { useCanvasRenderDetail } from "../CanvasRenderPolicy";
+import { resolveWorkflowStepFailure } from "../CanvasWorkflowStepBadge";
 import { useRegisterCascadeRunner } from "../canvas-cascade-refresh";
 import { CANVAS_INPUT_SELECTOR } from "../canvas-interaction";
 import type { CanvasLinkedAttachment } from "../canvas-linked-attachments";
@@ -183,7 +184,14 @@ export function TextArtifactNode({
   );
   const prompt = item.textInstruction || "";
   const hasInstruction = Boolean(prompt.trim());
-  const canRetryText = hasInstruction || Boolean(lastInstructionRef.current);
+  const savedRetryPrompt = resolveSavedCardPrompt({
+    draft: prompt,
+    lastSubmitted: lastInstructionRef.current,
+    textInstruction: item.textInstruction,
+    generationPrompt: item.generation?.prompt,
+    title: item.title,
+  });
+  const canRetryText = Boolean(savedRetryPrompt);
 
   const textAttachmentByTokenId = React.useMemo(() => {
     const map = new Map<string, CanvasLinkedAttachment>();
@@ -290,7 +298,15 @@ export function TextArtifactNode({
   async function generateText(useLastInstruction = false) {
     const flushedPrompt = textInlineEditor.flushPendingTextChange();
     const rawInstruction = (
-      flushedPrompt.trim() || (useLastInstruction ? lastInstructionRef.current : "")
+      useLastInstruction
+        ? resolveSavedCardPrompt({
+            draft: flushedPrompt,
+            lastSubmitted: lastInstructionRef.current,
+            textInstruction: item.textInstruction,
+            generationPrompt: item.generation?.prompt,
+            title: item.title,
+          })
+        : flushedPrompt.trim()
     ).trim();
     if (submissionRef.current || running || !rawInstruction) return;
     lastInstructionRef.current = rawInstruction;
@@ -305,7 +321,7 @@ export function TextArtifactNode({
           text: "",
           textInstruction: "",
           projectFilePath: undefined,
-          generation: { requestId, status: "running", baseText: "" },
+          generation: { requestId, status: "running", baseText: "", prompt: rawInstruction },
         }) ?? item.id)
       : item.id;
     if (shouldSpawnDerived) {
@@ -314,7 +330,12 @@ export function TextArtifactNode({
       data.onPatch(item.id, {
         ...(inputsHash ? { lastGeneratedInputsHash: inputsHash } : {}),
         ...(flushedPrompt.trim() ? { textInstruction: "" } : {}),
-        generation: { requestId, status: "running", baseText: item.text || "" },
+        generation: {
+          requestId,
+          status: "running",
+          baseText: item.text || "",
+          prompt: rawInstruction,
+        },
       });
     }
     try {
@@ -357,6 +378,7 @@ export function TextArtifactNode({
         generation: {
           requestId,
           status: "failed",
+          prompt: rawInstruction,
           error: error instanceof Error ? error.message : bn().errors.startFailed,
         },
       });

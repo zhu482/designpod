@@ -112,7 +112,7 @@ export const fleetTools: ConnectorTool[] = [
   {
     name: "run_subagent",
     description:
-      "Delegate a task to an independent subagent. Returns immediately; its result comes back later. You remain available to the user. Never call this because the user asked to create a bot — that is spawn_bot, and spawn_bot alone.",
+      "Delegate a bounded task to an independent background subagent. Returns immediately with a subagent_id; results come back automatically. Set access='read_only' for research or independent QA so write tools are physically disabled. Set wait_for='all' when spawning multiple parallel subagents that should wake you once together after all finish. Never call this when the user asked to create a bot — that is spawn_bot alone.",
     inputSchema: {
       type: "object",
       properties: {
@@ -125,6 +125,18 @@ export const fleetTools: ConnectorTool[] = [
           type: "string",
           description: "Optional extra system instructions for the helper.",
         },
+        access: {
+          type: "string",
+          enum: ["read_only", "full"],
+          description:
+            "Permission scope: 'read_only' physically restricts the subagent to read-only inspection/research tools; 'full' (default) grants normal workspace/canvas tools.",
+        },
+        wait_for: {
+          type: "string",
+          enum: ["any", "all"],
+          description:
+            "Wake policy: 'any' (default) wakes you as soon as this subagent finishes; 'all' holds wakes until every subagent in this wave finishes, then wakes you once with all results combined.",
+        },
         model_provider: {
           type: "string",
           description: "Provider id (e.g. opencode-go). Set together with model_id.",
@@ -135,6 +147,35 @@ export const fleetTools: ConnectorTool[] = [
         },
       },
       required: ["name", "task"],
+    },
+  },
+  {
+    name: "manage_subagent",
+    description:
+      "Inspect, steer, resume, or cancel subagents in this conversation. Use list to check active/recent subagent_ids and statuses; steer to inject a live mid-run update into a running subagent; followup to resume a completed/failed subagent on its existing thread with full prior context intact; cancel to stop one specific active subagent.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: ["list", "steer", "followup", "cancel"],
+          description: "Control action to perform.",
+        },
+        target: {
+          type: "string",
+          description: "Target subagent_id or exact name (required for steer, followup, cancel).",
+        },
+        message: {
+          type: "string",
+          description: "Directive or follow-up task (required for steer and followup).",
+        },
+        wait_for: {
+          type: "string",
+          enum: ["any", "all"],
+          description: "Optional wake policy override for action='followup'.",
+        },
+      },
+      required: ["action"],
     },
   },
   {

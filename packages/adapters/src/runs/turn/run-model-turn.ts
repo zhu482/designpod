@@ -10,7 +10,6 @@ import {
 } from "@designpod/studio-engine/workspace-settings-reader";
 import { isStrategicInitiativeRun } from "../../routines/strategic-initiative.js";
 import { personSpeaker } from "../../runtime/context/history-speakers.js";
-import { backgroundHelpersAllowed } from "../../tasks/background-helpers.js";
 import { builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import { promptVersion } from "../assembly/prompt-version.js";
 import type { AssembledTurn } from "../assembly/run-assembly.js";
@@ -296,9 +295,7 @@ function modelTurnRequest(
             : new Set([...disabledBuiltinTools, ...SANDBOX_COMPUTER_TOOL_NAMES]),
       offeredFleetTools: offeredFleetTools(strategicBuiltins),
       followUpsOffered: followUpsOffered(strategicBuiltins, ownerStartedRun, run.trigger),
-      backgroundHelpersAllowed: backgroundHelpersAllowed({
-        trigger: run.trigger,
-      }),
+      backgroundHelpersAllowed: strategicBuiltins.some((tool) => tool.name === "run_subagent"),
       userComputer,
     })
       .filter((instruction): instruction is string => Boolean(instruction))

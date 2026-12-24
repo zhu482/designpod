@@ -1,0 +1,59 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-media-between-text-scroll",
+  "name": "滚轮撑开文字夹图",
+  "name_en": "Media Expanding Between Split Text",
+  "category": "media-showcase",
+  "tags": [
+    "media-between-text",
+    "split-open",
+    "editorial",
+    "scroll-reveal",
+    "hero",
+    "文字夹图",
+    "撑开揭幕",
+    "杂志排版",
+    "滚轮展开"
+  ],
+  "mediums": ["web", "slides", "video"],
+  "drivers": ["scroll", "timeline"],
+  "placements": ["hero", "section"],
+  "intents": ["reveal", "scroll-story", "showcase"],
+  "requires_assets": ["single-image"],
+  "feel": "smooth",
+  "quality_score": 9.0,
+  "risk_tier": "safe",
+  "summary": "左右两段巨型编辑部标题初始紧密贴合，随滚轮或时间轴推进向两侧自然退让，中央画框同步撑开并轻柔缩放揭示高清主图，极具时尚/建筑/工业设计网站的高级杂志开篇感。",
+  "use_when": [
+    "品牌首屏或大章节开篇（关键词 + 核心主视觉）",
+    "作品集案例入口或设计宣言段落",
+    "PPT / 视频片头从文字自然切入画面的桥段"
+  ],
+  "avoid_when": [
+    "左右文字过长超过 6~8 个字导致窄屏换行的场景",
+    "没有高质量主图或纯功能表单页面"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏转为纵向居中展开主图，文字保持清晰不截断",
+    "reduced_motion": "直接以展开定格态呈现文字与主图"
+  },
+  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "slots": [
+    { "key": "left-text", "type": "text", "required": true, "desc": "左侧大标题词（2~4字为佳）" },
+    { "key": "image", "type": "image", "required": true, "desc": "中间撑开的高清主视觉图" },
+    { "key": "right-text", "type": "text", "required": true, "desc": "右侧大标题词（2~4字为佳）" }
+  ],
+  "params": {
+    "max_width_px": { "default": 420, "range": [240, 680], "desc": "中央视觉图最大展开宽度（像素）" }
+  },
+  "media": { "aspect_ratio": "16:9" },
+  "files": { "template": "template.html" },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "danielpetho/fancy:media-between-text",
+    "license": "MIT"
+  }
+}

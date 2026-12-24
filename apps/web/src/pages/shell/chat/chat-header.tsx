@@ -1,4 +1,3 @@
-import { useLingui } from "@lingui/react/macro";
 import type { LoomProjectSummary } from "@designpod/canvas-contracts/ipc";
 import type { Bot, Group, ThreadSnapshot } from "@designpod/contracts";
 import { MEETING_CALENDAR_RETURN_PARAM } from "@designpod/contracts";
@@ -10,6 +9,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@designpod/ui-web";
+import { useLingui } from "@lingui/react/macro";
 import {
   Check,
   ChevronDown,
@@ -24,6 +24,8 @@ import {
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { IconTooltip } from "../../../components/IconTooltip";
+import { SubagentHeaderPill } from "../../../components/messages/subagent/SubagentHeaderPill";
+import type { ThreadSubagentEntry } from "../../../components/messages/subagent/subagent-utils";
 import { WindowChrome } from "../../../components/WindowChrome";
 import { desktopBridge, windowChromeKind } from "../../../lib/platform/desktop";
 import { ShellTopBarSlot, useShellTopBar } from "../shell-topbar-context";
@@ -61,6 +63,9 @@ export function ChatHeader({
   onTogglePanel,
   onCall,
   onNewChat,
+  subagentEntries = [],
+  onSelectSubagent,
+  onStopSubagent,
 }: {
   inGroup: boolean;
   active: Bot | undefined;
@@ -85,6 +90,9 @@ export function ChatHeader({
   onTogglePanel: () => void;
   onCall: (bot: Bot) => void;
   onNewChat?: () => void;
+  subagentEntries?: readonly ThreadSubagentEntry[];
+  onSelectSubagent?: (entry: ThreadSubagentEntry) => void;
+  onStopSubagent?: (entry: ThreadSubagentEntry) => Promise<unknown>;
 }) {
   const { t } = useLingui();
   const [botMenuOpen, setBotMenuOpen] = useState(false);
@@ -139,6 +147,15 @@ export function ChatHeader({
           data-testid="chat-header-right"
           className="app-no-drag flex shrink-0 items-center justify-end gap-1.5"
         >
+          {workspaceMode === "chat" && subagentEntries.length > 0 && onSelectSubagent ? (
+            <SubagentHeaderPill
+              entries={subagentEntries}
+              onSelectEntry={onSelectSubagent}
+              onStopEntry={onStopSubagent}
+              align="end"
+            />
+          ) : null}
+
           {phoneCallsEnabled && !inGroup && active ? (
             <IconTooltip label={inCall ? t`Open call` : t`Call`}>
               <button

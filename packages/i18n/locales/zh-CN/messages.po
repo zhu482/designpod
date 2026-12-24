@@ -24847,3 +24847,205 @@ msgstr "运行时间"
 #: apps/web/src/pages/shell/loom/LoomWorkflowTriggerCard.tsx
 msgid "Click \"Run Now\", or @mention this workflow directly in chat."
 msgstr "点击下方「立即运行」，或在对话中直接 @ 提及此工作流即可开始。"
+
+
+#: apps/web/src/components/messages/SubagentCard.tsx
+msgid "and"
+msgstr "和"
+
+#: apps/web/src/components/messages/SubagentCard.tsx
+msgid "working"
+msgstr "工作中"
+
+#: apps/web/src/components/messages/SubagentCard.tsx
+msgid "stopped"
+msgstr "已停止"
+
+#: apps/web/src/components/messages/SubagentCard.tsx
+msgid "completed"
+msgstr "已完成"
+
+#: apps/web/src/components/messages/SubagentCard.tsx
+msgid "started working"
+msgstr "开始工作"
+
+#: apps/web/src/components/messages/SubagentCard.tsx
+msgid "Read-only"
+msgstr "只读"
+
+#: apps/web/src/components/messages/subagent/SubagentHeaderPill.tsx
+msgid "In progress"
+msgstr "进行中"
+
+#: apps/web/src/components/messages/subagent/SubagentHeaderPill.tsx
+msgid "Earlier"
+msgstr "更早"
+
+#: apps/web/src/components/messages/subagent/SubagentHeaderPill.tsx
+msgid "{0} running · {1} total"
+msgstr "{0} 运行中 · 共 {1} 个"
+
+#: apps/web/src/components/messages/subagent/SubagentHeaderPill.tsx
+msgid "{0} total"
+msgstr "共 {0} 个"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Started"
+msgstr "已开始"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Permission"
+msgstr "权限"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Full workspace"
+msgstr "完整工作区"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Wake mode"
+msgstr "唤醒方式"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Wait for batch"
+msgstr "等齐汇总"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Delegated to subagent"
+msgstr "已委托子代理"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Delegated Brief"
+msgstr "委托任务书"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Mid-run update"
+msgstr "中途插话更新"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Mid-run Steering Directive"
+msgstr "中途纠偏指令"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Category"
+msgstr "分类"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Follow-up result"
+msgstr "追问结果"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Final report"
+msgstr "最终汇报"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Follow-up Report"
+msgstr "追问汇报"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Subagent Report"
+msgstr "子代理汇报"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Run error"
+msgstr "运行异常"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Execution Error"
+msgstr "执行错误"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Live progress"
+msgstr "实时进度"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Subagent"
+msgstr "子智能体"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Loading steps…"
+msgstr "正在加载执行步骤…"
+
+
+#: apps/web/src/components/messages/SubagentCard.tsx
+msgid "Running {count} parallel subagents"
+msgstr "正在并行执行 {count} 项子代理任务"
+
+#: apps/web/src/components/messages/SubagentCard.tsx
+msgid "Running subagent · {firstName}"
+msgstr "正在执行子代理 · {firstName}"
+
+#: apps/web/src/components/messages/SubagentCard.tsx
+msgid "Stopped {count} subagents"
+msgstr "已停止 {count} 项子代理任务"
+
+#: apps/web/src/components/messages/SubagentCard.tsx
+msgid "Stopped · {firstName}"
+msgstr "已停止 · {firstName}"
+
+#: apps/web/src/components/messages/SubagentCard.tsx
+msgid "Subagent finished with errors"
+msgstr "子代理执行异常"
+
+#: apps/web/src/components/messages/SubagentCard.tsx
+msgid "Failed · {firstName}"
+msgstr "执行异常 · {firstName}"
+
+#: apps/web/src/components/messages/SubagentCard.tsx
+msgid "Completed {count} parallel subagents"
+msgstr "已完成 {count} 项并行子代理任务"
+
+#: apps/web/src/components/messages/SubagentCard.tsx
+msgid "Completed · {firstName}"
+msgstr "已完成 · {firstName}"
+
+#: apps/web/src/components/messages/SubagentCard.tsx
+msgid "{count} tasks"
+msgstr "{count} 项任务"
+
+#: apps/web/src/components/messages/subagent/SubagentHeaderPill.tsx
+msgid "Subagent tasks"
+msgstr "子代理任务"
+
+#: apps/web/src/components/messages/subagent/SubagentHeaderPill.tsx
+msgid "{runningCount} running · {totalCount} total"
+msgstr "{runningCount} 运行中 · 共 {totalCount} 条"
+
+#: apps/web/src/components/messages/subagent/SubagentHeaderPill.tsx
+msgid "{totalCount} total"
+msgstr "共 {totalCount} 条记录"
+
+#: apps/web/src/components/messages/subagent/SubagentHeaderPill.tsx
+msgid "Live"
+msgstr "实时"
+
+#: apps/web/src/components/messages/subagent/SubagentHeaderPill.tsx
+msgid "Full"
+msgstr "完整"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Execution trace"
+msgstr "执行轨迹"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Duration {durationLabel}"
+msgstr "耗时 {durationLabel}"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Step output"
+msgstr "步骤输出"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Stop task"
+msgstr "停止当前任务"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Subagent is running in the background. You can stop it anytime or wait for its report."
+msgstr "子代理正在后台运行中，你可以随时停止或等待其自动汇报。"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Task stopped. Execution steps prior to stopping are preserved."
+msgstr "任务已手动停止，已保留停止前的执行步骤与记录。"
+
+#: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
+msgid "Execution trace and output are saved in this conversation."
+msgstr "执行轨迹与输出已归档保存在当前对话中。"

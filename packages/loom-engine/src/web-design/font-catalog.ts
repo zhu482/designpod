@@ -146,15 +146,22 @@ export function pickFontPairing(hint?: {
   if (hint?.track === "b-side-dashboard") {
     return DESIGNPOD_FONT_PAIRINGS.find((p) => p.id === "tech-precision")!;
   }
-  // Extract explicit fontFamily values from DESIGN.md YAML first so generic prose words
-  // like "balanced-editorial" or "editorial photography" do not misclassify sans-serif brands.
+  // Extract explicit primary display/body font declarations from BOTH legacy YAML (`fontFamily:`)
+  // and v6 CSS tokens (`--font-display:` / `--font-body:` / `--loom-font-*`), skipping bare `var(...)`
+  // indirections and secondary utility vars (`--font-serif`) so sans-serif brands never misclassify.
   const dsText = hint?.designSystemText ?? "";
   const yamlFontMatches = Array.from(dsText.matchAll(/fontFamily:\s*["']?([^"'\r\n]+)["']?/gi)).map(
     (m) => m[1] || "",
   );
-  const explicitFonts = `${hint?.fontFamily ?? ""} ${yamlFontMatches.slice(0, 4).join(" ")}`
-    .trim()
-    .toLowerCase();
+  const cssFontMatches = Array.from(
+    dsText.matchAll(/--(?:loom-)?font-(?:display|body)\s*:\s*([^;}\r\n]+)/gi),
+  )
+    .map((m) => (m[1] || "").trim())
+    .filter((v) => v.length > 0 && !/^var\(/i.test(v));
+  const explicitFonts =
+    `${hint?.fontFamily ?? ""} ${[...cssFontMatches, ...yamlFontMatches].slice(0, 6).join(" ")}`
+      .trim()
+      .toLowerCase();
   const target = explicitFonts || dsText.toLowerCase();
 
   if (/cormorant|静奢|quiet\s*luxury/i.test(target)) {

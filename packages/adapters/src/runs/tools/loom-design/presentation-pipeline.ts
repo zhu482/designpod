@@ -45,10 +45,7 @@ import type {
   StreamingHtmlArtifactMediaHost,
 } from "./artifact-generation-engine.js";
 import { encodeWorkspaceFileUrl } from "./artifact-generation-engine.js";
-import {
-  extractDesignSystemMediaDna,
-} from "./brand-media-director.js";
-import { buildSlideDatavizSearchQuery } from "./deck-svg-precision.js";
+import { extractDesignSystemMediaDna } from "./brand-media-director.js";
 import type {
   ProcessArtifactRole,
   ProcessMilestonePayload,
@@ -65,6 +62,7 @@ import {
   tryPersistDeckDesign,
   tryReadPersistedDeckDesign,
 } from "./deck-design-synthesis.js";
+import { buildSlideDatavizSearchQuery } from "./deck-svg-precision.js";
 import type { GeneratedImageSurfaceReport } from "./image-surface-probe.js";
 import { extractVerifiedCutoutPng, inspectGeneratedImageSurface } from "./image-surface-probe.js";
 import type { CanonicalDeckAesthetic, SlideOutline, SlideOutlineSlide } from "./slide-outline.js";
@@ -73,6 +71,7 @@ import {
   formatSlideOutlineBlock,
   parseDeckBlueprintMarkdown,
   planSlideOutline,
+  resolveMaxImageSlidesForDeck,
 } from "./slide-outline.js";
 import type { PersonalVisualAssetCandidate } from "./streaming-image-slots.js";
 import { matchPersonalAssetForImageSlot } from "./streaming-image-slots.js";
@@ -80,7 +79,6 @@ import { matchPersonalAssetForImageSlot } from "./streaming-image-slots.js";
 export { buildFallbackDeckDesignMarkdown, inferDeckAestheticAndTone };
 
 const MAX_STRUCTURE_REF_IMAGES = 16;
-const MAX_EARLY_DECK_IMAGES = 5;
 
 export interface ComplexSlideStructureRef {
   readonly slideNumber: number;
@@ -767,7 +765,9 @@ export async function preparePresentationDeckContext(
         refStrategy !== "library_only"
       );
       const personalMatch = allowPersonalForSlide
-        ? personalQueue.find((it) => !reservedPersonalIds.has(it.id) && !isOppositeTonePersonalRef(it))
+        ? personalQueue.find(
+            (it) => !reservedPersonalIds.has(it.id) && !isOppositeTonePersonalRef(it),
+          )
         : undefined;
       if (personalMatch) {
         reservedPersonalIds.add(personalMatch.id);
@@ -870,9 +870,7 @@ export async function preparePresentationDeckContext(
       const slot = candidateSlots[idx]!;
       const candidates = publicCandidatesBySlot[idx] ?? [];
       const picked =
-        slot.personalPicked ??
-        candidates.find((it) => !usedIds.has(it.id)) ??
-        candidates[0];
+        slot.personalPicked ?? candidates.find((it) => !usedIds.has(it.id)) ?? candidates[0];
       if (picked) {
         usedIds.add(picked.id);
         const ref: ComplexSlideStructureRef = {
@@ -1052,9 +1050,12 @@ export async function preparePresentationDeckContext(
     deckBgHexMatch?.[1]?.toUpperCase() ?? (deckTone === "dark" ? "#0A0A0B" : "#FAF8F4");
 
   const aiSpecsToLaunch: ArtifactImageSpec[] = [];
+  const maxEarlyDeckImages = slideOutline
+    ? resolveMaxImageSlidesForDeck(slideOutline.slides.length)
+    : 5;
   if (!input.skipEarlyImages && slideOutline && (canLaunchAiImages || personalAssets.length > 0)) {
     for (let i = 0; i < slideOutline.slides.length; i += 1) {
-      if (earlyImageSpecs.length >= MAX_EARLY_DECK_IMAGES) break;
+      if (earlyImageSpecs.length >= maxEarlyDeckImages) break;
       const slide = slideOutline.slides[i];
       if (!slide?.image?.trim()) continue;
       const slideNum = i + 1;
@@ -1138,11 +1139,15 @@ export async function preparePresentationDeckContext(
     }
   }
 
-  // Launch per-slide non-blocking AI image tasks (wave1 immediately; wave2 awaits ONLY Slide 1).
+  // Launch per-slide non-blocking AI image tasks (wave1 immediately; wave2 awaits ONLY the hero subject slide).
   if (aiSpecsToLaunch.length > 0 && input.mediaHost) {
     const host = input.mediaHost;
     const supportsRefImg = Boolean(input.mediaCapabilities?.supportsReferenceImages);
-    const heroSpec = aiSpecsToLaunch.find((s) => slideNumBySlot.get(s.slot) === 1);
+    const heroSpec =
+      aiSpecsToLaunch.find(
+        (s) => slideNumBySlot.get(s.slot) === 1 && !followsHeroBySlot.get(s.slot),
+      ) ?? aiSpecsToLaunch.find((s) => !followsHeroBySlot.get(s.slot));
+    const heroSlideNum = heroSpec ? slideNumBySlot.get(heroSpec.slot) : undefined;
     const heroAnchorPrompt = heroSpec?.prompt?.trim().slice(0, 140) ?? "";
     let heroGeneratedRelPath: string | undefined;
 
@@ -1161,7 +1166,7 @@ export async function preparePresentationDeckContext(
           isSeriesFollowup && heroAnchorPrompt
             ? useHeroI2i
               ? `Same exact physical product/architecture from the reference image (matching geometry, material finish, seam accents, and colorway), photographed from a new camera angle: ${spec.prompt}`
-              : `${spec.prompt} (Must depict the EXACT same physical product/architecture design as Slide 1: ${heroAnchorPrompt} — keep identical geometry, material finish, and accent colorway from this new camera angle.)`
+              : `${spec.prompt} (Must depict the EXACT same physical product/architecture design as the hero slide: ${heroAnchorPrompt} — keep identical geometry, material finish, and accent colorway from this new camera angle.)`
             : spec.prompt;
 
         const task = await host.mediaService.generate({
@@ -1188,7 +1193,7 @@ export async function preparePresentationDeckContext(
 
         let activeRelPath = done.file.name;
         let url = encodeWorkspaceFileUrl(host.agentId, activeRelPath);
-        if (slideNum === 1) {
+        if (heroSlideNum !== undefined && slideNum === heroSlideNum) {
           heroGeneratedRelPath = activeRelPath;
         }
 
@@ -1250,7 +1255,8 @@ export async function preparePresentationDeckContext(
       const p = runOneAiSpec(spec);
       if (sNum) imagePromiseBySlide.set(sNum, p);
     }
-    const heroPromise = imagePromiseBySlide.get(1);
+    const heroPromise =
+      heroSlideNum !== undefined ? imagePromiseBySlide.get(heroSlideNum) : undefined;
     for (const spec of wave2) {
       const sNum = slideNumBySlot.get(spec.slot);
       const p = runOneAiSpec(spec, heroPromise);

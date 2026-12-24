@@ -1,0 +1,58 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-macos-physics-dock",
+  "name": "macOS 物理放大悬浮 Dock",
+  "name_en": "macOS Physics Magnification Dock",
+  "category": "interactions",
+  "tags": [
+    "dock",
+    "macos",
+    "magnification",
+    "navigation",
+    "spring",
+    "悬浮导航",
+    "物理放大",
+    "底部栏",
+    "微交互"
+  ],
+  "mediums": ["web", "app"],
+  "drivers": ["pointer"],
+  "placements": ["nav", "control"],
+  "intents": ["navigate", "feedback"],
+  "requires_assets": ["none"],
+  "feel": "fluid",
+  "quality_score": 9.1,
+  "risk_tier": "safe",
+  "summary": "桌面级底部悬浮图标 Dock，指针横向划过时按连续距离高斯衰减实时放大邻近图标并自然推开间距，上方浮现对应文字标签，移开后带阻尼弹簧平滑回位。",
+  "use_when": [
+    "个人主页、作品集或创意工作台的底部悬浮快捷导航栏",
+    "工具类 Web App 底部浮动操作坞",
+    "5~8 个高识别度图标的快捷切换入口"
+  ],
+  "avoid_when": [
+    "移动端纯触屏主导航（无悬停指针）",
+    "超过 10 个文字菜单项的传统企业站顶栏"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": false,
+    "mobile_fallback": "触屏设备保持等宽图标与清晰按压反馈",
+    "reduced_motion": "停用图标动态放大，保留清晰悬停态与文字标签"
+  },
+  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "slots": [
+    { "key": "items", "type": "list", "required": true, "desc": "5~8 个 Dock 图标按钮与悬浮标签" }
+  ],
+  "params": {
+    "max_size_px": { "default": 72, "range": [54, 88], "desc": "中心放大最大尺寸（像素）" },
+    "influence_px": { "default": 140, "range": [90, 220], "desc": "指针放大影响半径（像素）" }
+  },
+  "media": { "aspect_ratio": "16:9" },
+  "files": { "template": "template.html" },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "ibelick/motion-primitives:dock",
+    "license": "MIT"
+  }
+}

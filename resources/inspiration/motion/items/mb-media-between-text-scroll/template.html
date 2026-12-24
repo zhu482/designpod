@@ -1,0 +1,71 @@
+<!-- MOTION BLOCK: mb-media-between-text-scroll | 1:1 fancy media-between-text | setProgress(t) -->
+<section class="mb-mbt" data-motion-id="mb-media-between-text-scroll">
+  <div class="mb-mbt__row">
+    <span class="mb-mbt__word" data-slot="left-text">CRAFT</span>
+    <div class="mb-mbt__frame">
+      <img class="mb-mbt__img" data-slot="image" alt="主视觉展示" />
+    </div>
+    <span class="mb-mbt__word mb-mbt__word--italic" data-slot="right-text">LIGHT</span>
+  </div>
+</section>
+<style data-motion-block="mb-media-between-text-scroll">
+  .mb-mbt {
+    max-width: 1120px; margin: 0 auto; padding: clamp(56px, 10vh, 110px) 20px;
+    display: flex; align-items: center; justify-content: center; color: var(--ink);
+  }
+  .mb-mbt__row {
+    display: flex; align-items: center; justify-content: center; gap: clamp(8px, 1.6vw, 22px);
+    width: 100%; overflow: hidden;
+  }
+  .mb-mbt__word {
+    font-size: clamp(32px, 6.2vw, 84px); font-weight: 720; letter-spacing: -0.04em;
+    line-height: 1; white-space: nowrap; flex-shrink: 0;
+  }
+  .mb-mbt__word--italic { font-style: italic; color: var(--accent); font-weight: 500; }
+  .mb-mbt__frame {
+    width: 0; height: clamp(140px, 24vw, 250px); border-radius: 16px; overflow: hidden;
+    flex-shrink: 0; border: 1px solid var(--line); background: var(--surface);
+    will-change: width, opacity;
+  }
+  .mb-mbt__img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+    transform: scale(1.18); will-change: transform;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-mbt__frame { width: min(360px, 46vw) !important; opacity: 1 !important; }
+    .mb-mbt__img { transform: none !important; }
+  }
+</style>
+<script data-motion-block="mb-media-between-text-scroll">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-media-between-text-scroll"] = function mountMediaBetweenText(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const frame = root.querySelector(".mb-mbt__frame");
+    const img = root.querySelector(".mb-mbt__img");
+    const maxW = typeof opts.max_width_px === "number" ? opts.max_width_px : 420;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+
+    function setProgress(t) {
+      if (!frame) return;
+      const p = reduced ? 1 : ease(clamp(t, 0, 1));
+      const responsiveMax = Math.min(maxW, Math.max(160, root.clientWidth * 0.44));
+      frame.style.width = `${(p * responsiveMax).toFixed(1)}px`;
+      frame.style.opacity = clamp(p * 1.4, 0, 1).toFixed(3);
+      if (img) img.style.transform = `scale(${(1.18 - 0.18 * p).toFixed(3)})`;
+    }
+
+    const onScroll = () => {
+      const rect = root.getBoundingClientRect();
+      const p = clamp((window.innerHeight * 0.85 - rect.top) / (window.innerHeight * 0.65), 0, 1);
+      setProgress(p);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    setProgress(reduced ? 1 : 0.15);
+    return {
+      setProgress,
+      destroy() { window.removeEventListener("scroll", onScroll); },
+    };
+  };
+</script>

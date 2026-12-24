@@ -25,7 +25,6 @@ import { normalizeReferenceImageForModel } from "../../../media/tool-result-imag
 import type { CanonicalDeckAesthetic, SlideOutline } from "./slide-outline.js";
 import { loadInspirationItemImageBytes } from "./visual-tool-results.js";
 
-export const DECK_DESIGN_TIMEOUT_MS = 45_000;
 export const MAX_STYLE_ANCHOR_IMAGES = 3;
 
 interface AestheticFallbackPreset {
@@ -230,30 +229,9 @@ const AESTHETIC_FALLBACK_PRESETS: Readonly<
   },
 };
 
-export const BANNED_CHEAP_AI_ACCENTS = new Set([
-  "#3B82F6",
-  "#2563EB",
-  "#0EA5E9",
-  "#38BDF8",
-  "#00D4FF",
-  "#06B6D4",
-  "#F43F5E",
-  "#FF2E63",
-  "#6366F1",
-  "#8B5CF6",
-  "#A855F7",
-]);
-
-function sanitizeHexColor(
-  raw: string | undefined,
-  fallback: string,
-  rejectCheapAiAccent = false,
-): string {
+function sanitizeHexColor(raw: string | undefined, fallback: string): string {
   const clean = (raw ?? "").trim().toUpperCase();
   if (!/^#[0-9A-F]{6}$/.test(clean)) return fallback.toUpperCase();
-  if (rejectCheapAiAccent && BANNED_CHEAP_AI_ACCENTS.has(clean)) {
-    return fallback.toUpperCase();
-  }
   return clean;
 }
 
@@ -513,7 +491,7 @@ export function buildFallbackDeckDesignMarkdown(input: {
   const dir = input.outline?.visualDirection;
   const lightBg = sanitizeHexColor(dir?.lightBg, preset.lightBg);
   const darkBg = sanitizeHexColor(dir?.darkBg, preset.darkBg);
-  const accent = sanitizeHexColor(dir?.accent, preset.accent, true);
+  const accent = sanitizeHexColor(dir?.accent, preset.accent);
   const isDark = input.tone === "dark";
   const bg = isDark ? darkBg : lightBg;
   const surface = isDark ? preset.darkSurface : preset.surface;
@@ -702,21 +680,21 @@ export function buildFallbackDeckDesignMarkdown(input: {
   ].join("\n");
 }
 
-/** Focused, non-duplicated Art Director instructions for live vision-to-DESIGN.md synthesis. */
+/** Focused, style-neutral Art Director instructions for live vision-to-DESIGN.md synthesis. */
 const DECK_DESIGN_SYNTHESIS_INSTRUCTIONS = [
   "You are a Principal Presentation Art Director (Pentagram / Apple Keynote). You have NO tools.",
-  "Inspect the attached 2-3 real presentation anchor images to synthesize ONE complete, ODB-standard `DESIGN.md` in Chinese that captures their REAL visual soul — palette, typography tension, surface materiality, bold color-block or editorial rhythm, and art direction. NEVER flatten expressive anchors into generic corporate card templates.",
+  "Inspect the attached 2-3 real presentation anchor images to synthesize ONE complete, ODB-standard `DESIGN.md` in Chinese that faithfully captures their REAL visual soul — actual palette, bold color blocks or editorial quietness, typography weight tension, corner radius, surface materiality (matte, paper, glass, bold solid planes, or structured grids), and art direction. NEVER flatten expressive, colorful, playful, or high-contrast anchors into generic monochrome minimalism.",
   "Output ONLY clean Markdown starting with YAML frontmatter `---` (no outer code fence, no preamble).",
   "REQUIRED STRUCTURE (valid YAML + CSS blocks):",
   '0. YAML Frontmatter: `name`, `description`, `source: "loom-deck-synthesis"`, `modality: "presentation"`, `density: "comfortable"`, `polarity: "light"|"dark"`, `confidence: 0.92`.',
-  "1. `# Deck DESIGN.md · <Title>` + `## Overview`: name the visual direction extracted directly from the anchor images, base polarity, planned polarity-flip / color-block moments, and signature motifs.",
-  "2. `## Colors`: 90% clean neutral + <=10% ONE low-glare accent extracted from the anchors (dark ground uses pure neutral `#0A0A0B`/`#121214`, never bluish navy `#090D16`; never cyber-neon `#00D4FF`/`#3B82F6`/`#F43F5E`). Include BOTH a ```yaml `colors:` block (`accent`, `light:`, `dark:` with exact 6-digit hex & WCAG >=4.5:1) AND a ```css `:root` block (`--bg`, `--bg-flip`, `--surface`, `--surface-2`, `--ink`, `--ink-2`, `--line`, `--accent`, `--on-accent`).",
-  "3. `## Typography`: ```yaml `typography:` locking 2 font families + 1 mono family across 5 stops calibrated strictly to 1280×720 (`display-xl` 60–78px weight 400–500, `headline-lg` 38–50px weight 400–500, `title-md` 20–24px weight 500, `body-md` 17–19px weight 400, `mono-sm` 13–14px weight 400). Choose fonts strictly from the DesignPod curated commercial-free library below (include both Latin + Chinese faces).",
+  "1. `# Deck DESIGN.md · <Title>` + `## Overview`: name the authentic visual direction extracted directly from the anchor images (never force a canned bucket name), base polarity, planned polarity-flip / color-block moments, and signature visual motifs.",
+  "2. `## Colors`: extract the REAL color hierarchy directly from the anchor images (neutral + brand/accent proportions true to the anchors; guarantee WCAG >=4.5:1 for body text and >=3:1 for large display). Include BOTH a ```yaml `colors:` block (`accent`, `light:`, `dark:` with exact 6-digit hex) AND a ```css `:root` block (`--bg`, `--bg-flip`, `--surface`, `--surface-2`, `--ink`, `--ink-2`, `--line`, `--accent`, `--on-accent`).",
+  "3. `## Typography`: ```yaml `typography:` locking 2 font families + 1 mono family across 5 stops calibrated strictly to 1280×720 (`display-xl` 60–78px, `headline-lg` 38–50px, `title-md` 20–24px, `body-md` 17–19px, `mono-sm` 13–14px), matching the anchor images' real display weight (regular/medium for refined editorial, bold 600–700 when anchors use bold poster typography). Choose fonts strictly from the DesignPod curated commercial-free library below (include both Latin + Chinese faces).",
   buildCompactFontMenuPrompt("presentation"),
-  "4. `## Layout & Spacing`: 1280×720 invisible 12-column grid (`64px` X / `56px` Y / `28px` footer), >=40% breathing whitespace, plus ```yaml `spacing:` block.",
-  "5. `## Materials & Surface Craft` + `## Shapes`: borderless typography + 1px hairlines or 100% opaque solid matte planes (zero frosted glass, zero colored left/top bars), with ```yaml `materials:` and `rounded:` blocks.",
+  "4. `## Layout & Spacing`: 1280×720 invisible 12-column grid (`64px` X / `56px` Y / `28px` footer), breathing whitespace & alignment rhythm faithful to the anchors, plus ```yaml `spacing:` block.",
+  "5. `## Materials & Surface Craft` + `## Shapes`: describe the exact surface materiality & corner radius observed in the anchors (borderless editorial, solid color blocks, crisp bento cards, or refined glass — whatever the anchors genuinely use; only forbid unmotivated muddy AI clutter), with ```yaml `materials:` and `rounded:` blocks.",
   "6. `## Imagery & Iconography`: unified photography/plate art direction matching the anchors, 1 icon family, and strict cross-library chart recoloring into `:root`.",
-  "7. `## Do's & Don'ts`: 3 crisp `### Do` + 3 crisp `### Don't` bullets (no frosted glass/colored accent bars, no cyber neon, no copied English HUD eyebrows on Chinese decks).",
+  "7. `## Do's & Don'ts`: 3 crisp `### Do` + 3 crisp `### Don't` bullets tailored to this specific visual system (always forbidding copied English HUD eyebrows on Chinese decks and unreadable low-contrast text).",
 ].join("\n");
 
 function ensureStandardDeckDesignMarkdown(rawMd: string, fallbackMd: string): string {
@@ -803,7 +781,6 @@ export async function synthesizeDeckDesignMarkdown(input: {
   const controller = new AbortController();
   const onParentAbort = (): void => controller.abort();
   input.signal?.addEventListener("abort", onParentAbort, { once: true });
-  const timeout = setTimeout(() => controller.abort(), DECK_DESIGN_TIMEOUT_MS);
 
   const anchorMeta = input.anchorItems
     .slice(0, MAX_STYLE_ANCHOR_IMAGES)
@@ -830,18 +807,19 @@ export async function synthesizeDeckDesignMarkdown(input: {
       ? { ...input.runModel, thinkingLevel: "low" }
       : input.runModel;
 
-  try {
+  const runSynthesisPass = async (withVision: boolean, suffix: string): Promise<string> => {
+    const passRunId = `${runId}${suffix}`;
     const chunks: string[] = [];
     let doneText: string | undefined;
     for await (const event of input.runtime.run(
       {
         botId: input.botId,
-        threadId: runId,
-        runId,
+        threadId: passRunId,
+        runId: passRunId,
         model: effectiveModel,
         instructions: DECK_DESIGN_SYNTHESIS_INSTRUCTIONS,
         prompt: promptText,
-        ...(input.allowVisionInput && input.anchorImages.length > 0
+        ...(withVision && input.anchorImages.length > 0
           ? { currentTurnImages: [...input.anchorImages.slice(0, MAX_STYLE_ANCHOR_IMAGES)] }
           : {}),
         history: [],
@@ -850,12 +828,12 @@ export async function synthesizeDeckDesignMarkdown(input: {
         usageOperationKind: "answer",
       },
       {
-        operationId: runId,
-        traceId: input.traceId ?? runId,
+        operationId: passRunId,
+        traceId: input.traceId ?? passRunId,
         spaceId: input.spaceId,
         userId: input.userId,
         botId: input.botId,
-        runId,
+        runId: passRunId,
         signal: controller.signal,
       },
     )) {
@@ -864,7 +842,22 @@ export async function synthesizeDeckDesignMarkdown(input: {
         doneText = event.text;
       }
     }
-    const raw = (chunks.join("").trim() || doneText || "").trim();
+    return (chunks.join("").trim() || doneText || "").trim();
+  };
+
+  try {
+    const canTryVision = input.allowVisionInput && input.anchorImages.length > 0;
+    let raw: string;
+    try {
+      raw = await runSynthesisPass(canTryVision, "");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (canTryVision && !controller.signal.aborted && /cannot read images|image/i.test(msg)) {
+        raw = await runSynthesisPass(false, "-text");
+      } else {
+        throw err;
+      }
+    }
     const cleaned = raw
       .replace(/^```(?:markdown|md)?\s*\r?\n/i, "")
       .replace(/\r?\n```$/i, "")
@@ -880,7 +873,6 @@ export async function synthesizeDeckDesignMarkdown(input: {
     });
     return fallback;
   } finally {
-    clearTimeout(timeout);
     input.signal?.removeEventListener("abort", onParentAbort);
   }
 }

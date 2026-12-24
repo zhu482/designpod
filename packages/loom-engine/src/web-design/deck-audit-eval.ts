@@ -16,6 +16,27 @@ import type { WebpageAuditIssue } from "./visual-audit.js";
 
 export interface DeckAuditOptions {
   readonly mode?: DeckReadingMode | undefined;
+  /** Optional bound `Deck DESIGN.md` so legitimate glass, bold poster display, or brand cards are never falsely vetoed. */
+  readonly designSystemMarkdown?: string | undefined;
+}
+
+function designSystemPermitsGlass(md?: string): boolean {
+  if (!md) return false;
+  return /(?:liquid[- ]?glass|glassmorphism|backdrop-filter|frosted|translucent|液态玻璃|毛玻璃|磨砂玻璃|半透明玻璃)/i.test(
+    md,
+  );
+}
+
+function designSystemPermitsBoldDisplay(md?: string): boolean {
+  if (!md) return false;
+  return /(?:fontWeight\s*:\s*(?:700|800)|font-weight\s*:\s*(?:700|800)|粗黑|特粗|poster[- ]?bold|brutalist|野兽派)/i.test(
+    md,
+  );
+}
+
+function designSystemPermitsCardGrid(md?: string): boolean {
+  if (!md) return false;
+  return /(?:bento|card[- ]?grid|rounded[- ]?card|卡片网格|圆角卡片|看板卡片)/i.test(md);
 }
 
 function issue(
@@ -94,10 +115,14 @@ const FREE_LAYOUT_ROLES = new Set(["cover", "section", "statement", "closing", "
 
 export function evaluateDeckSlideMetrics(
   slides: readonly DeckSlideMetrics[],
-  _options: DeckAuditOptions = {},
+  options: DeckAuditOptions = {},
 ): WebpageAuditIssue[] {
   const issues: WebpageAuditIssue[] = [];
   const { width: FW, height: FH } = DECK_STAGE;
+  const specAllowsGlass = designSystemPermitsGlass(options.designSystemMarkdown);
+  const specAllowsBold = designSystemPermitsBoldDisplay(options.designSystemMarkdown);
+  const specAllowsCards = designSystemPermitsCardGrid(options.designSystemMarkdown);
+  const hasExplicitSpec = Boolean(options.designSystemMarkdown?.trim());
 
   for (const slide of slides) {
     const n = slide.index;
@@ -218,34 +243,46 @@ export function evaluateDeckSlideMetrics(
     if (typeof slide.accentBarCount === "number" && slide.accentBarCount >= 2) {
       issues.push(
         issue(
-          "error",
+          hasExplicitSpec ? "warning" : "error",
           "deck-pill-badges",
           n,
-          `检测到 ${slide.accentBarCount} 处 AI 味彩色装饰竖条或顶横条（border-left/border-top 或 SVG 窄彩条），已全局禁用，请彻底删除并改用留白与字号层级。`,
+          `检测到 ${slide.accentBarCount} 处彩色装饰竖条或顶横条（border-left/border-top 或 SVG 窄彩条），若非设计规范刻意要求请移除并改用留白与字号层级。`,
         ),
       );
     }
-    if (typeof slide.frostedGlassCount === "number" && slide.frostedGlassCount >= 2) {
+    if (
+      !specAllowsGlass &&
+      typeof slide.frostedGlassCount === "number" &&
+      slide.frostedGlassCount >= 2
+    ) {
       issues.push(
         issue(
-          "error",
+          hasExplicitSpec ? "warning" : "error",
           "deck-pill-badges",
           n,
-          `检测到 ${slide.frostedGlassCount} 处廉价磨砂玻璃或半透脏灰圆角框，请彻底移除 backdrop-filter 与半透描边卡，改用 0 边框纯排印 + 1px 结构线或 100% 实色哑光面块。`,
+          `检测到 ${slide.frostedGlassCount} 处磨砂玻璃或半透描边圆角框，若非设计规范明确授权请改用无框排印 + 1px 结构线或实色哑光面块。`,
         ),
       );
     }
-    if (typeof slide.heavyCjkBoldCount === "number" && slide.heavyCjkBoldCount >= 1) {
+    if (
+      !specAllowsBold &&
+      typeof slide.heavyCjkBoldCount === "number" &&
+      slide.heavyCjkBoldCount >= 1
+    ) {
       issues.push(
         issue(
           "warning",
           "deck-weak-hierarchy",
           n,
-          `中文大标题使用了笨重 700 粗黑体（${slide.heavyCjkBoldCount} 处），请改回精致 400–500 字重并靠字号反差与留白建立张力。`,
+          `中文大标题使用了 700 粗黑体（${slide.heavyCjkBoldCount} 处），默认建议用 400–500 精致字重靠字号反差立层级（海报风规范除外）。`,
         ),
       );
     }
-    if (typeof slide.borderedBoxCount === "number" && slide.borderedBoxCount >= 4) {
+    if (
+      !specAllowsCards &&
+      typeof slide.borderedBoxCount === "number" &&
+      slide.borderedBoxCount >= 4
+    ) {
       issues.push(
         issue(
           "warning",
@@ -339,7 +376,12 @@ export function evaluateDeckSlideMetrics(
 
     if (slide.pills >= 2) {
       issues.push(
-        issue("warning", "deck-pill-badges", n, `出现 ${slide.pills} 个行内胶囊标签，请改为纯净无框文字排印。`),
+        issue(
+          "warning",
+          "deck-pill-badges",
+          n,
+          `出现 ${slide.pills} 个行内胶囊标签，请改为纯净无框文字排印。`,
+        ),
       );
     }
 

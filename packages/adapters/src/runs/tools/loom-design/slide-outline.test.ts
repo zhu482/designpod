@@ -328,7 +328,9 @@ describe("deck prompt wiring", () => {
     expect(
       buildDeckPromptHeader({ mode: "balanced", hasOutline: true, slides: 12 }).join("\n"),
     ).toContain("页数以 <deck-outline> 为准");
-    expect(buildDeckImageSlotProtocol()).toContain("整套不超过 5 个");
+    const imgProto = buildDeckImageSlotProtocol();
+    expect(imgProto).toContain("slides-media-motion-export.md");
+    expect(imgProto).toContain("上限 **10 张**");
   });
 
   it("presentation prompts include outline and image protocol; webpages are unchanged", () => {
@@ -344,6 +346,16 @@ describe("deck prompt wiring", () => {
     expect(deckPrompt).toContain("<deck-outline");
     expect(deckPrompt).toContain("演示文稿配图协议");
     expect(deckPrompt).not.toContain("6～8 页结构完整");
+
+    const deckPromptWithPending = buildLoomArtifactPrompt({
+      format: "presentation",
+      title: "复购复盘",
+      prompt: "做一份工作汇报",
+      slideOutlineBlock: formatSlideOutlineBlock(outline),
+      pendingImageSlots: [{ slot: "deck-slide-1", prompt: "封面静物图", aspectRatio: "16:9" }],
+      mediaCapabilities: { hasImage: true },
+    });
+    expect(deckPromptWithPending).toContain("演示文稿配图协议");
 
     const noImage = buildLoomArtifactPrompt({
       format: "presentation",

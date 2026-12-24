@@ -1,0 +1,60 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-spring-before-after-compare",
+  "name": "弹簧阻尼前后对比拉杆",
+  "name_en": "Spring-Damped Before/After Comparison Slider",
+  "category": "media-showcase",
+  "tags": [
+    "before-after",
+    "image-comparison",
+    "slider",
+    "scrub",
+    "compare",
+    "前后对比",
+    "拉杆擦除",
+    "对比展示",
+    "弹簧阻尼"
+  ],
+  "mediums": ["web", "slides", "video"],
+  "drivers": ["pointer", "timeline"],
+  "placements": ["section", "card"],
+  "intents": ["compare", "reveal"],
+  "requires_assets": ["dual-aligned-image"],
+  "feel": "smooth",
+  "quality_score": 9.2,
+  "risk_tier": "safe",
+  "summary": "两张 1:1 构图对齐的前后对比图叠加，中间分割拉杆支持拖拽与悬停实时擦除并带细腻弹簧阻尼惯性；同时支持确定性进度 t 自动快甩慢扫，一镜讲清改前与改后差异。",
+  "use_when": [
+    "AI 图像增强、调色、去噪、重绘等用前 vs 用后对比",
+    "设计改版前后、深浅双主题界面对比",
+    "建筑昼夜、室内翻新或渲染前后对比展示"
+  ],
+  "avoid_when": [
+    "两张图构图或宽高比不一致导致明显错位",
+    "仅有单张图或纯文字对比的场景"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "支持单指左右拖动拉杆，完整触屏捕获防页面误滚",
+    "reduced_motion": "关闭弹簧惯性滞后，拉杆与键盘左右键即时定位"
+  },
+  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "slots": [
+    { "key": "before-image", "type": "image", "required": true, "desc": "处理前/原图（16:9，与后图对齐）" },
+    { "key": "after-image", "type": "image", "required": true, "desc": "处理后/新版图（与前图对齐）" },
+    { "key": "before-label", "type": "text", "required": false, "desc": "左上角「处理前」标签" },
+    { "key": "after-label", "type": "text", "required": false, "desc": "右上角「处理后」标签" }
+  ],
+  "params": {
+    "initial_ratio": { "default": 0.5, "range": [0.1, 0.9], "desc": "默认分割位置比例" }
+  },
+  "media": { "aspect_ratio": "16:9" },
+  "files": { "template": "template.html" },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "ibelick/motion-primitives:image-comparison + video-shotcraft:before-after-slider-scrub",
+    "license": "MIT"
+  }
+}

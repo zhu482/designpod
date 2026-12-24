@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isPostGenQaEnabled } from "./post-gen-qa-gates.js";
 
 describe("isPostGenQaEnabled", () => {
-  it("defaults all pipelines to false when env var is unset or blank", () => {
+  it("defaults all post-gen QA pipelines to false when env var is unset or blank", () => {
     for (const env of [{}, { LOOM_ENABLE_POST_GEN_QA: "" }, { LOOM_ENABLE_POST_GEN_QA: "   " }]) {
       expect(isPostGenQaEnabled("artifactVisual", env)).toBe(false);
       expect(isPostGenQaEnabled("posterQuality", env)).toBe(false);

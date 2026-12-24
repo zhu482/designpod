@@ -5,7 +5,7 @@ description: Evidence-first review of HTML presentation decks — per-slide rend
 
 # DesignPod Slides Review
 
-逐页检查，不抽样。后端已经内置这套体检；手写 deck 或用户要求「看看这套 PPT」时，用同一套标准。
+逐页检查，不抽样。用户要求「看看这套 PPT / 评审修复」或需要排查页面渲染问题时，按这套标准执行。
 
 ## 工作方式
 
@@ -14,7 +14,7 @@ description: Evidence-first review of HTML presentation decks — per-slide rend
 3. 按 [references/deck-review-rubric.md](references/deck-review-rubric.md) 检查。输出按严重度排序：**P0 阻断必修 / P1 明显体验伤 / P2 可选打磨**，并保留 1–2 条「保留项」，修补时不得磨平。
 4. 单纯评审只出报告，不改文件；需要修复时，多页 deck 按 L5 **逐页隔离并发返修**（只修有缺陷的 1–4 页，健康页字节级零触碰，且单页独立回滚）；单页或人工零星微调才用局部补丁。最多 2 轮，每轮后重新体检。
 
-## 体检项（后端会逐页执行）
+## 体检项
 
 | 码 | 级别 | 含义 |
 | :--- | :--- | :--- |

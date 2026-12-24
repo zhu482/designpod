@@ -1,0 +1,58 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-scroll-stacking-cards",
+  "name": "滚轮景深堆叠叙事卡",
+  "name_en": "Scroll Depth Stacking Cards",
+  "category": "camera-spatial",
+  "tags": [
+    "stacking-cards",
+    "sticky-scroll",
+    "scroll-story",
+    "depth",
+    "product-story",
+    "堆叠卡片",
+    "滚轮叙事",
+    "景深层叠",
+    "粘性卡片"
+  ],
+  "mediums": ["web", "slides"],
+  "drivers": ["scroll", "timeline"],
+  "placements": ["section", "card"],
+  "intents": ["scroll-story", "showcase"],
+  "requires_assets": ["none"],
+  "feel": "heavy",
+  "quality_score": 9.1,
+  "risk_tier": "safe",
+  "summary": "多张大画幅特性卡片随滚轮逐张上滑入位，已落位的上方卡片自动按景深缩小、轻压暗并保留整齐顶边叠放，打造 Apple / 品牌故事页经典的层级推进节奏，支持确定性进度 t 驱动。",
+  "use_when": [
+    "产品核心卖点分步叙事（3~5 个阶段或支柱能力）",
+    "品牌故事页、作品集案例章节推进",
+    "长页面中需要把同级模块压缩成有景深节奏的聚焦阅读"
+  ],
+  "avoid_when": [
+    "需要同时并排横向对比全部参数表的场景",
+    "超过 6 张卡导致滚动距离过长的页面"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "移动端保持柔和缩放堆叠，自动收窄卡片内边距",
+    "reduced_motion": "禁用缩放与位移，展开为清晰纵向卡片列表"
+  },
+  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "slots": [
+    { "key": "cards", "type": "list", "required": true, "desc": "3~5 张叙事卡片（编号、标题、正文与视觉焦点）" }
+  ],
+  "params": {
+    "scale_step": { "default": 0.055, "range": [0.02, 0.1], "desc": "每压一层缩小的比例步长" },
+    "top_offset_px": { "default": 22, "range": [12, 40], "desc": "堆叠露出的顶边阶梯高度（像素）" }
+  },
+  "media": { "aspect_ratio": "16:9" },
+  "files": { "template": "template.html" },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "danielpetho/fancy:stacking-cards",
+    "license": "MIT"
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-flashlight-border-grid",
+  "name": "跨卡片精密探照灯边框",
+  "name_en": "Cross-Gutter Flashlight Border Grid",
+  "category": "surfaces-optics",
+  "tags": [
+    "optics",
+    "border-glow",
+    "flashlight",
+    "bento",
+    "saas",
+    "specs",
+    "探照灯",
+    "边框光",
+    "光学材质"
+  ],
+  "mediums": [
+    "web",
+    "slides"
+  ],
+  "drivers": [
+    "pointer"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 8.9,
+  "risk_tier": "safe",
+  "summary": "父容器统一追踪指针坐标并透传至相邻卡片 1px 极细边框层，指针跨过缝隙时邻边同步透出克制的 DESIGN.md 主色切边光晕。",
+  "use_when": [
+    "SaaS 核心特性网格或硬件实测参数矩阵",
+    "深色/浅色极简精密工业界面",
+    "需要不靠廉价浮起阴影也能体现交互质感的卡片组"
+  ],
+  "avoid_when": [
+    "文学长文或杂志阅读区",
+    "仅有单张孤立卡片时"
+  ],
+  "runtime": {
+    "engine": "css",
+    "dependencies": [],
+    "supports_progress_t": false,
+    "mobile_fallback": "仅在 @media (hover: hover) 下启用指针光环，触屏保持干净细线边框",
+    "reduced_motion": "保留静态细线边框与清晰对比度，不触发连续光效"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
+  "slots": [
+    {
+      "key": "cards",
+      "type": "list",
+      "required": true,
+      "desc": "2~6 张规格或特性卡片（含小标题、主数值/标题与简短说明）"
+    }
+  ],
+  "params": {
+    "radius_px": {
+      "default": 240,
+      "range": [
+        140,
+        360
+      ],
+      "desc": "边框探照灯光斑半径（像素）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "designpod-original",
+    "license": "MIT"
+  },
+  "placements": [
+    "section",
+    "card"
+  ],
+  "intents": [
+    "showcase",
+    "feedback"
+  ]
+}

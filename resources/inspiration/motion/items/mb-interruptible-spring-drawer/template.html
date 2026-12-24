@@ -1,0 +1,79 @@
+<!-- MOTION BLOCK: mb-interruptible-spring-drawer | 100% DESIGN.md tokens | CSS linear() spring + fast exit -->
+<div class="mb-drawer-backdrop" data-motion-backdrop="mb-interruptible-spring-drawer"></div>
+<aside class="mb-drawer" data-motion-id="mb-interruptible-spring-drawer" role="dialog" aria-modal="true">
+  <div class="mb-drawer__head">
+    <h3 data-slot="title">配置与预订</h3>
+    <button class="mb-drawer__close" type="button" data-drawer-close aria-label="关闭">✕</button>
+  </div>
+  <div class="mb-drawer__body" data-slot="body"></div>
+</aside>
+<style data-motion-block="mb-interruptible-spring-drawer">
+  .mb-drawer-backdrop {
+    position: fixed; inset: 0; z-index: 100;
+    background: color-mix(in srgb, var(--bg) 62%, transparent);
+    opacity: 0; pointer-events: none;
+    transition: opacity 150ms cubic-bezier(0.3, 0, 0.8, 0.15);
+  }
+  .mb-drawer-backdrop.is-open {
+    opacity: 1; pointer-events: auto;
+    transition: opacity 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .mb-drawer {
+    position: fixed; right: 20px; bottom: 20px; z-index: 105;
+    width: min(400px, calc(100vw - 40px));
+    background: var(--surface); border: 1px solid var(--line); border-radius: 20px;
+    padding: 24px; color: var(--ink);
+    transform-origin: bottom right;
+    opacity: 0; transform: translateY(10px) scale(0.96); pointer-events: none;
+    transition: transform 150ms cubic-bezier(0.3, 0, 0.8, 0.15), opacity 150ms cubic-bezier(0.3, 0, 0.8, 0.15);
+  }
+  .mb-drawer.is-open {
+    opacity: 1; transform: translateY(0) scale(1); pointer-events: auto;
+    transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @supports (transition-timing-function: linear(0, 1)) {
+    .mb-drawer.is-open {
+      transition: transform 420ms linear(0, 0.015 1.5%, 0.16 6%, 0.62 16%, 0.96 28%, 1.024 38%, 1.01 54%, 0.998 72%, 1),
+        opacity 220ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+  }
+  .mb-drawer__head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .mb-drawer__head h3 { margin: 0; font-size: 18px; }
+  .mb-drawer__close {
+    width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line);
+    background: transparent; color: var(--ink); cursor: pointer;
+    transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms ease;
+  }
+  @media (hover: hover) { .mb-drawer__close:hover { border-color: var(--accent); } }
+  .mb-drawer__close:active { transform: scale(0.94); }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-drawer { transform: none !important; transition: opacity 120ms ease !important; }
+  }
+</style>
+<script data-motion-block="mb-interruptible-spring-drawer">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-interruptible-spring-drawer"] = function mountInterruptibleSpringDrawer(drawer, opts = {}) {
+    if (!drawer) return { open() {}, close() {}, toggle() {}, destroy() {} };
+    const backdrop = opts.backdrop || document.querySelector('[data-motion-backdrop="mb-interruptible-spring-drawer"]');
+    if (opts.origin) drawer.style.transformOrigin = opts.origin;
+    const setOpen = (v) => {
+      drawer.classList.toggle("is-open", v);
+      backdrop?.classList.toggle("is-open", v);
+    };
+    const onClose = () => setOpen(false);
+    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
+    drawer.querySelector("[data-drawer-close]")?.addEventListener("click", onClose);
+    backdrop?.addEventListener("click", onClose);
+    window.addEventListener("keydown", onKey);
+    return {
+      open: () => setOpen(true),
+      close: () => setOpen(false),
+      toggle: () => setOpen(!drawer.classList.contains("is-open")),
+      destroy() {
+        drawer.querySelector("[data-drawer-close]")?.removeEventListener("click", onClose);
+        backdrop?.removeEventListener("click", onClose);
+        window.removeEventListener("keydown", onKey);
+      },
+    };
+  };
+</script>

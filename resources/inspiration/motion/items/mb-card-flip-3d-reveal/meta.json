@@ -1,0 +1,61 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-card-flip-3d-reveal",
+  "name": "功能卡 3D 翻面掠光揭结论",
+  "name_en": "3D Card Flip Specular Outcome Reveal",
+  "category": "transitions",
+  "tags": [
+    "3d-flip",
+    "card-flip",
+    "outcome",
+    "specular",
+    "bento",
+    "before-after",
+    "翻面",
+    "结论卡片",
+    "受光扫过",
+    "成果连报"
+  ],
+  "mediums": ["web", "slides", "video"],
+  "drivers": ["timeline", "click"],
+  "placements": ["section", "card"],
+  "intents": ["reveal", "compare", "callout"],
+  "requires_assets": ["none"],
+  "feel": "crisp",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "一排三张功能卡按错峰节奏沿 Y 轴 3D 翻面（-10°蓄力后仰→194°过冲→阻尼弹簧落定 180°），侧棱最薄瞬间掠过一道与角度联动的物理受光，背面翻出高对比结论大数字与前后对照条，支持点击单卡复翻与时间轴进度 t 驱动。",
+  "use_when": [
+    "功能界面到实测成果的一一对应叙事（三连成果指标）",
+    "产品发布会页或 PPT 关键数据揭晓段",
+    "Bento 指标卡片需要点击翻看详细参数与实测结果"
+  ],
+  "avoid_when": [
+    "背面需要塞入大段长文或复杂表单的场景",
+    "超过 4 张卡同时翻面造成视觉拥挤的布局"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏自动切为单列卡片，保留点击翻转与简化 3D 透视",
+    "reduced_motion": "取消 3D 旋转过冲，改为干脆的正面/结论面即时切换"
+  },
+  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "slots": [
+    { "key": "eyebrow", "type": "text", "required": false, "desc": "顶部眉题标签" },
+    { "key": "headline", "type": "text", "required": false, "desc": "段落主标题" },
+    { "key": "cards", "type": "list", "required": true, "desc": "3 张成对正反卡片（正面功能描述 + 背面结论数字与对照条）" }
+  ],
+  "params": {
+    "stagger_frames": { "default": 12, "range": [6, 20], "desc": "相邻卡片错峰帧数（@30fps）" },
+    "overshoot_deg": { "default": 194, "range": [184, 202], "desc": "翻转峰值过冲角度" }
+  },
+  "media": { "aspect_ratio": "16:9" },
+  "files": { "template": "template.html" },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:card-flip-reveal",
+    "license": "Apache-2.0"
+  }
+}

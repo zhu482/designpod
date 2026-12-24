@@ -115,7 +115,7 @@ import { clearSpaceSelection, selectedSpaceId, withSpaceHeaders } from "../query
 import { subscribePersonalAssetsChanged as subscribePersonalAssetsSpaceSignal } from "../query/space-changes";
 import type { LoomCuratedAssistant, LoomCuratedSkill } from "./loom-marketplace-catalog";
 import { localizeLoomCuratedSkill } from "./loom-marketplace-catalog";
-import { DESIGNPOD_QUERY_KEYS, invalidateLoomCache } from "./loom-query-keys";
+import { DESIGNPOD_QUERY_KEYS, invalidateLoomCache, syncCanvasStateCache } from "./loom-query-keys";
 
 export const DESIGNPOD_PERSONAL_ASSETS_CHANGED_EVENT = "loom:personal-assets-changed";
 
@@ -384,12 +384,18 @@ export const loomProjectsApi = {
       body: JSON.stringify({ ...(projectId ? { projectId } : {}), ...patch }),
     });
   },
-  getCanvasState(
+  async getCanvasState(
     agentId: string,
     projectId?: string,
   ): Promise<{ revision: number; state: Record<string, unknown> }> {
     const query = projectId ? `?projectId=${encodeURIComponent(projectId)}` : "";
-    return loomJsonFetch(`/api/loom/agents/${encodeURIComponent(agentId)}/canvas/state${query}`);
+    const result = await loomJsonFetch<{ revision: number; state: Record<string, unknown> }>(
+      `/api/loom/agents/${encodeURIComponent(agentId)}/canvas/state${query}`,
+    );
+    if (!result?.state || typeof result.state !== "object" || Array.isArray(result.state)) {
+      throw new Error("Invalid canvas state response");
+    }
+    return result;
   },
 };
 
@@ -2258,16 +2264,20 @@ export function createOdbLoomBackend(options: {
       };
 
   return {
-    getCanvasState: (agentId, projectId) => {
+    getCanvasState: async (agentId, projectId) => {
       const q = projectId ? `?projectId=${encodeURIComponent(projectId)}` : "";
-      return loomJsonFetch(`/api/loom/agents/${encodeURIComponent(agentId)}/canvas/state${q}`);
+      const result = await loomJsonFetch<{ state: LoomCanvasStateRecord; revision: number }>(
+        `/api/loom/agents/${encodeURIComponent(agentId)}/canvas/state${q}`,
+      );
+      syncCanvasStateCache(agentId, projectId, result, selectedSpaceId());
+      return result;
     },
     getCanvasRevision: (agentId, projectId) => {
       const q = projectId ? `?projectId=${encodeURIComponent(projectId)}` : "";
       return loomJsonFetch(`/api/loom/agents/${encodeURIComponent(agentId)}/canvas/revision${q}`);
     },
-    patchCanvasState: (input) =>
-      loomJsonFetch(
+    patchCanvasState: async (input) => {
+      const result = await loomJsonFetch<{ state: LoomCanvasStateRecord; revision: number }>(
         `/api/loom/agents/${encodeURIComponent(input.agentId)}/canvas/state`,
         {
           method: "PATCH",
@@ -2282,7 +2292,10 @@ export function createOdbLoomBackend(options: {
           }),
         },
         { retryTransientGateway: true, retryDelayMs: 900 },
-      ),
+      );
+      syncCanvasStateCache(input.agentId, input.projectId, result, selectedSpaceId());
+      return result;
+    },
     listFiles: async (agentId) => {
       const res = await loomJsonFetch<{ files: LoomCanvasFileInfo[] }>(
         `/api/loom/agents/${encodeURIComponent(agentId)}/files`,

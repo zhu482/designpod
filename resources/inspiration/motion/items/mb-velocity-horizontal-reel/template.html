@@ -1,0 +1,95 @@
+<!-- MOTION BLOCK: mb-velocity-horizontal-reel | 100% DESIGN.md tokens | supports scroll & setProgress(t ∈ [0,1]) -->
+<section class="mb-reel" data-motion-id="mb-velocity-horizontal-reel">
+  <div class="mb-reel__sticky">
+    <div class="mb-reel__head">
+      <h2 data-slot="heading">横向推轨画卷</h2>
+      <span class="mb-reel__meter" data-reel-meter>00%</span>
+    </div>
+    <div class="mb-reel__viewport">
+      <div class="mb-reel__track" data-slot="slides"></div>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-velocity-horizontal-reel">
+  .mb-reel { position: relative; height: 260vh; background: var(--bg); }
+  .mb-reel__sticky {
+    position: sticky; top: 0; height: 100svh; overflow: hidden;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .mb-reel__head {
+    max-width: 1120px; width: 100%; margin: 0 auto 24px; padding: 0 28px;
+    display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+  }
+  .mb-reel__head h2 { margin: 0; font-size: clamp(24px, 3vw, 38px); letter-spacing: -0.03em; color: var(--ink); }
+  .mb-reel__meter { font-family: ui-monospace, monospace; font-size: 12px; color: var(--accent); letter-spacing: 0.1em; }
+  .mb-reel__viewport { width: 100%; perspective: 1200px; }
+  .mb-reel__track {
+    display: flex; gap: 24px;
+    padding-left: max(28px, calc((100vw - 1120px) / 2));
+    will-change: transform;
+  }
+  .mb-reel__slide {
+    flex: 0 0 min(70vw, 480px); border-radius: 20px; border: 1px solid var(--line);
+    background: var(--surface); overflow: hidden; will-change: transform; transform-style: preserve-3d;
+  }
+  @media (max-width: 780px), (prefers-reduced-motion: reduce) {
+    .mb-reel { height: auto; padding: 56px 0; }
+    .mb-reel__sticky { position: relative; height: auto; overflow: visible; }
+    .mb-reel__track {
+      overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 20px 14px !important;
+      transform: none !important; -webkit-overflow-scrolling: touch;
+    }
+    .mb-reel__slide { flex: 0 0 84vw; scroll-snap-align: center; transform: none !important; }
+  }
+</style>
+<script data-motion-block="mb-velocity-horizontal-reel">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-velocity-horizontal-reel"] = function mountVelocityHorizontalReel(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const track = root.querySelector(".mb-reel__track");
+    const slides = Array.from(root.querySelectorAll(".mb-reel__slide"));
+    const meter = root.querySelector("[data-reel-meter]");
+    const maxTilt = typeof opts.max_tilt_deg === "number" ? opts.max_tilt_deg : 9;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+    function setProgress(t, skewDeg = 0) {
+      if (!track || reduced) return;
+      const p = clamp(t, 0, 1);
+      const maxShift = Math.max(0, track.scrollWidth - window.innerWidth + 80);
+      track.style.transform = `translate3d(${(-p * maxShift).toFixed(1)}px, 0, 0)`;
+      const sk = clamp(skewDeg, -maxTilt, maxTilt);
+      slides.forEach((s) => {
+        s.style.transform = `skewX(${(-sk * 0.58).toFixed(2)}deg) rotateY(${(-sk * 1.05).toFixed(2)}deg)`;
+      });
+      if (meter) meter.textContent = `${String(Math.round(p * 100)).padStart(2, "0")}%`;
+    }
+
+    let rafId = 0, active = true, smoothY = window.scrollY, lastY = window.scrollY, skew = 0, sVel = 0, last = performance.now();
+    const io = new IntersectionObserver((e) => { active = e[0].isIntersecting; }, { rootMargin: "120px" });
+    io.observe(root);
+
+    if (!reduced && opts.scroll !== false && !matchMedia("(max-width: 780px)").matches) {
+      const frame = (now) => {
+        const dt = Math.min((now - last) / 1000, 1 / 30);
+        last = now;
+        if (active && !document.hidden) {
+          const rawY = window.scrollY;
+          const rawVel = (rawY - lastY) / Math.max(0.008, dt);
+          lastY = rawY;
+          smoothY += (rawY - smoothY) * (1 - Math.exp(-12 * dt));
+          const span = Math.max(1, root.offsetHeight - window.innerHeight);
+          const p = clamp((smoothY - root.offsetTop) / span, 0, 1);
+          const targetSkew = p > 0.002 && p < 0.998 ? clamp(rawVel * 0.0052, -maxTilt, maxTilt) : 0;
+          sVel += ((targetSkew - skew) * 190 - sVel * 22) * dt;
+          skew += sVel * dt;
+          setProgress(p, skew);
+        }
+        rafId = requestAnimationFrame(frame);
+      };
+      rafId = requestAnimationFrame(frame);
+    }
+
+    return { setProgress, destroy() { cancelAnimationFrame(rafId); io.disconnect(); } };
+  };
+</script>

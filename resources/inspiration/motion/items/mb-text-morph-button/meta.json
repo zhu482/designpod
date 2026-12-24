@@ -1,0 +1,57 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-text-morph-button",
+  "name": "公共字符原位变形文案",
+  "name_en": "Shared-Character FLIP Text Morph",
+  "category": "typography",
+  "tags": [
+    "text-morph",
+    "character-diff",
+    "button",
+    "micro-interaction",
+    "state-change",
+    "文字变形",
+    "公共字符",
+    "按钮状态切换",
+    "微交互"
+  ],
+  "mediums": ["web", "app"],
+  "drivers": ["click", "timeline"],
+  "placements": ["control", "inline"],
+  "intents": ["morph", "feedback"],
+  "requires_assets": ["none"],
+  "feel": "crisp",
+  "quality_score": 8.8,
+  "risk_tier": "safe",
+  "summary": "按钮或状态标签在两段词之间切换（如 Continue → Confirm）时，自动比对两词共享字符并通过 FLIP 动画将相同字母原位平滑滑移复用，仅淡入淡出差异字符，细节克制惊艳。",
+  "use_when": [
+    "提交按钮状态切换（Continue → Confirm / Copy → Copied / Save → Saved）",
+    "切换开关、动态徽章或微状态提示条",
+    "追求 Apple / Linear 级精致文字反馈的控件"
+  ],
+  "avoid_when": [
+    "完全没有任何重叠字符的极长整句替换",
+    "高频每秒刷新多次的实时日志"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": false,
+    "mobile_fallback": "等比支持点击切换，自动平滑适配胶囊宽度",
+    "reduced_motion": "取消字母位移，点击直接替换文案"
+  },
+  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "slots": [
+    { "key": "states", "type": "list", "required": true, "desc": "切换状态词列表（如 Continue / Confirm）" }
+  ],
+  "params": {
+    "duration_ms": { "default": 280, "range": [160, 460], "desc": "字符 FLIP 滑移时长（毫秒）" }
+  },
+  "media": { "aspect_ratio": "16:9" },
+  "files": { "template": "template.html" },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "ibelick/motion-primitives:text-morph",
+    "license": "MIT"
+  }
+}

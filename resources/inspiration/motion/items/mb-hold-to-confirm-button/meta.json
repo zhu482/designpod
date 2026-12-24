@@ -1,0 +1,59 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-hold-to-confirm-button",
+  "name": "长按蓄力防误触确认按钮",
+  "name_en": "Hold-to-Confirm Destructive Action Button",
+  "category": "interactions",
+  "tags": [
+    "hold-to-confirm",
+    "press-and-hold",
+    "micro-interaction",
+    "button",
+    "confirm",
+    "长按确认",
+    "防误触",
+    "蓄力按钮",
+    "微交互"
+  ],
+  "mediums": ["web", "app"],
+  "drivers": ["click", "pointer"],
+  "placements": ["control"],
+  "intents": ["feedback"],
+  "requires_assets": ["none"],
+  "feel": "heavy",
+  "quality_score": 8.9,
+  "risk_tier": "safe",
+  "summary": "高危操作防误触按钮：按住 1.2 秒期间反色进度层从左到右丝滑铺满并切换提示文案，中途松手立即弹性回退取消，蓄满后干脆落定确认态并展示勾选图标。",
+  "use_when": [
+    "删除、发布、覆盖、不可逆提交等高风险操作确认",
+    "替代烦人的二次确认弹窗，用物理时长建立心理确认感",
+    "桌面端与移动端皆友好的高级微交互控件"
+  ],
+  "avoid_when": [
+    "普通跳转链接或高频轻量点击操作（会增加摩擦）",
+    "纯视频或无交互 PPT 演示场景"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": false,
+    "mobile_fallback": "完整支持长按触控与滑出取消，防止长按触发文本选中",
+    "reduced_motion": "保留线性填充进度指示，停用按钮缩放微弹"
+  },
+  "tokens_contract": ["--bg", "--surface", "--ink", "--muted", "--line", "--accent"],
+  "slots": [
+    { "key": "idle-label", "type": "text", "required": true, "desc": "默认按钮文案（如「长按确认删除」）" },
+    { "key": "holding-label", "type": "text", "required": false, "desc": "按住期间文案（如「继续按住…」）" },
+    { "key": "done-label", "type": "text", "required": false, "desc": "确认完成文案（如「已确认」）" }
+  ],
+  "params": {
+    "hold_ms": { "default": 1200, "range": [600, 2200], "desc": "完成确认所需长按毫秒数" }
+  },
+  "media": { "aspect_ratio": "16:9" },
+  "files": { "template": "template.html" },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "juandinella/microinteractions.dev:HoldToConfirmButton",
+    "license": "MIT"
+  }
+}

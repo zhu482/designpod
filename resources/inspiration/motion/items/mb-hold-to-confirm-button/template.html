@@ -1,0 +1,88 @@
+<!-- MOTION BLOCK: mb-hold-to-confirm-button | 1:1 microinteractions.dev Hold-to-Confirm physics -->
+<div class="mb-hold" data-motion-id="mb-hold-to-confirm-button">
+  <button class="mb-hold__btn" type="button" data-state="idle">
+    <span class="mb-hold__base" data-slot="idle-label">长按确认发布</span>
+    <span class="mb-hold__fill" aria-hidden="true">
+      <span class="mb-hold__fill-txt" data-slot="holding-label">继续按住…</span>
+    </span>
+    <span class="mb-hold__done" aria-hidden="true">✓ <span data-slot="done-label">已确认</span></span>
+  </button>
+</div>
+<style data-motion-block="mb-hold-to-confirm-button">
+  .mb-hold { display: flex; justify-content: center; align-items: center; padding: 48px 20px; }
+  .mb-hold__btn {
+    position: relative; overflow: hidden; min-width: 196px; height: 48px; padding: 0 24px;
+    border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    font-size: 14px; font-weight: 640; cursor: pointer; user-select: none; touch-action: none;
+    transition: transform 160ms cubic-bezier(0.19, 1, 0.22, 1);
+  }
+  .mb-hold__btn[data-state="holding"] { transform: scale(0.975); }
+  .mb-hold__base { position: relative; z-index: 1; }
+  .mb-hold__fill {
+    position: absolute; inset: 0; z-index: 2; display: grid; place-items: center;
+    background: var(--ink); color: var(--bg);
+    clip-path: inset(0 100% 0 0);
+    transition: clip-path 220ms cubic-bezier(0.19, 1, 0.22, 1);
+    pointer-events: none;
+  }
+  .mb-hold__btn[data-state="holding"] .mb-hold__fill {
+    clip-path: inset(0 0% 0 0);
+    transition: clip-path var(--hold-ms, 1200ms) linear;
+  }
+  .mb-hold__done {
+    position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center;
+    gap: 6px; background: var(--accent); color: var(--bg); opacity: 0; transform: translateY(8px);
+    transition: opacity 180ms ease, transform 240ms cubic-bezier(0.19, 1, 0.22, 1);
+    pointer-events: none;
+  }
+  .mb-hold__btn[data-state="done"] .mb-hold__done { opacity: 1; transform: translateY(0); }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-hold__btn, .mb-hold__done { transform: none !important; transition-duration: 1ms; }
+  }
+</style>
+<script data-motion-block="mb-hold-to-confirm-button">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-hold-to-confirm-button"] = function mountHoldToConfirm(root, opts = {}) {
+    if (!root) return { destroy() {} };
+    const btn = root.querySelector(".mb-hold__btn");
+    if (!btn) return { destroy() {} };
+    const holdMs = typeof opts.hold_ms === "number" ? opts.hold_ms : 1200;
+    btn.style.setProperty("--hold-ms", `${holdMs}ms`);
+
+    let timer = 0;
+    let resetTimer = 0;
+
+    function cancelHold() {
+      if (timer) { clearTimeout(timer); timer = 0; }
+      if (btn.dataset.state === "holding") btn.dataset.state = "idle";
+    }
+
+    function startHold(e) {
+      if (e.button && e.button !== 0) return;
+      if (btn.dataset.state === "done") return;
+      btn.setPointerCapture?.(e.pointerId);
+      btn.dataset.state = "holding";
+      timer = setTimeout(() => {
+        timer = 0;
+        btn.dataset.state = "done";
+        btn.dispatchEvent(new CustomEvent("confirm", { bubbles: true }));
+        resetTimer = setTimeout(() => { btn.dataset.state = "idle"; }, 1800);
+      }, holdMs);
+    }
+
+    btn.addEventListener("pointerdown", startHold);
+    btn.addEventListener("pointerup", cancelHold);
+    btn.addEventListener("pointercancel", cancelHold);
+    btn.addEventListener("pointerleave", cancelHold);
+    return {
+      destroy() {
+        if (timer) clearTimeout(timer);
+        if (resetTimer) clearTimeout(resetTimer);
+        btn.removeEventListener("pointerdown", startHold);
+        btn.removeEventListener("pointerup", cancelHold);
+        btn.removeEventListener("pointercancel", cancelHold);
+        btn.removeEventListener("pointerleave", cancelHold);
+      },
+    };
+  };
+</script>

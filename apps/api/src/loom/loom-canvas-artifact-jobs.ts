@@ -4,6 +4,7 @@ import { extname, join, resolve } from "node:path";
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import type {
   ArtifactImageSpec,
+  PersonalVisualAssetCandidate,
   PresentationPipelineResult,
   ProcessMilestonePayload,
   SlideOutline,
@@ -983,6 +984,7 @@ export function mountLoomCanvasArtifactJobRoutes(
           );
     let tmpDir: string | null = null;
     const imagePaths: string[] = [];
+    const canvasPersonalVisualAssets: PersonalVisualAssetCandidate[] = [];
     try {
       if (rawImages.length > 0 || requestedPersonalAssetIds.length > 0) {
         tmpDir = join(engineDataRoot, "tmp-canvas-artifact-gen", jobId);
@@ -1039,6 +1041,31 @@ export function mountLoomCanvasArtifactJobRoutes(
                 const imgPath = join(tmpDir, `brand-asset-${idx}${ext}`);
                 writeFileSync(imgPath, bytes);
                 imagePaths.push(imgPath);
+                const stagedRel = `sources/personal-assets/${asset.id.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24) || `asset-${idx}`}${ext}`;
+                try {
+                  await canvasStore.writeFile({
+                    agentId: compositeKey,
+                    path: stagedRel,
+                    base64: Buffer.from(bytes).toString("base64"),
+                  });
+                  const nameLower = `${asset.name} ${(asset.tags ?? []).join(" ")}`.toLowerCase();
+                  const role: PersonalVisualAssetCandidate["role"] = /(?:logo|标志|徽标)/i.test(
+                    nameLower,
+                  )
+                    ? "logo"
+                    : /(?:product|产品|实物|单品)/i.test(nameLower)
+                      ? "product"
+                      : "photo";
+                  canvasPersonalVisualAssets.push({
+                    id: asset.id,
+                    name: asset.name,
+                    url: encodeWorkspaceFileUrl(cleanAgent, stagedRel),
+                    role,
+                    tags: asset.tags,
+                  });
+                } catch {
+                  // Non-blocking: keep style reference imagePath even if workspace staging fails.
+                }
               } catch {
                 // Skip missing or non-readable personal asset without blocking generation.
               }
@@ -1532,6 +1559,9 @@ export function mountLoomCanvasArtifactJobRoutes(
             allowVisionInput: true,
             inspirationService: deps.inspirationService,
             personalAssetStore,
+            ...(canvasPersonalVisualAssets.length > 0
+              ? { personalVisualAssets: canvasPersonalVisualAssets }
+              : {}),
             referenceStrategy: requestedReferenceStrategy,
             workspacePath,
             outputPath,
@@ -1557,6 +1587,8 @@ export function mountLoomCanvasArtifactJobRoutes(
                     agentId: cleanAgent,
                     projectId: resolvedProjectId,
                     writeFile: (args) => canvasStore.writeFile(args),
+                    resolveSafeFilePath: (rel) =>
+                      canvasStore.resolveSafeFilePath(compositeKey, rel),
                   },
                 }
               : {}),
@@ -1772,6 +1804,7 @@ export function mountLoomCanvasArtifactJobRoutes(
         let resolvedVideoUrls: string[] = [];
         let styleAnchorForPolish: string | undefined;
         let effectiveMediaRefsForPolish: readonly string[] = [];
+        let notifyCanvasV1Persisted: (() => void) | undefined;
 
         if (deps.runtime && runModelForPolish) {
           const artifactFormatForPatch = format === "presentation" ? "presentation" : "webpage";
@@ -1855,6 +1888,9 @@ export function mountLoomCanvasArtifactJobRoutes(
               referenceTurnImages: referenceImages,
               allowVisionInput: true,
               styleReferenceCandidate,
+              ...(canvasPersonalVisualAssets.length > 0
+                ? { personalVisualAssets: canvasPersonalVisualAssets }
+                : {}),
               mediaCapabilities,
               effectiveMediaTier,
               resolvedImages: earlyResolvedImages,
@@ -1896,6 +1932,8 @@ export function mountLoomCanvasArtifactJobRoutes(
                       agentId: cleanAgent,
                       projectId: resolvedProjectId,
                       writeFile: (args) => canvasStore.writeFile(args),
+                      resolveSafeFilePath: (rel) =>
+                        canvasStore.resolveSafeFilePath(compositeKey, rel),
                     },
                   }
                 : {}),
@@ -1924,6 +1962,11 @@ export function mountLoomCanvasArtifactJobRoutes(
                     deckContext.earlyImageSpecs,
                   )
                 : streamResult.html;
+            let resolveCanvasV1Persisted: (() => void) | undefined;
+            const canvasV1PersistedPromise = new Promise<void>((resolve) => {
+              resolveCanvasV1Persisted = resolve;
+            });
+            notifyCanvasV1Persisted = resolveCanvasV1Persisted;
             if (
               format === "html" &&
               deps.mediaService &&
@@ -1943,7 +1986,8 @@ export function mountLoomCanvasArtifactJobRoutes(
                 styleAnchor: streamResult.refinedMediaDna.styleAnchor,
                 encodeFileUrl: encodeWorkspaceFileUrl,
                 resolveSafeFilePath: (rel) => canvasStore.resolveSafeFilePath(compositeKey, rel),
-                initialWaitBudgetMs: 12_000,
+                initialWaitBudgetMs: 0,
+                readyToBackfill: canvasV1PersistedPromise,
                 onLateVideoReady: async (lateVideo) => {
                   try {
                     const current = await canvasStore.readTextFile(compositeKey, outputPath);
@@ -2032,6 +2076,7 @@ export function mountLoomCanvasArtifactJobRoutes(
           path: outputPath,
           text: html,
         });
+        notifyCanvasV1Persisted?.();
 
         let v1VersionSnapshot: LoomCanvasRecord | undefined;
         let v1VersionId: string | undefined;
@@ -2055,7 +2100,8 @@ export function mountLoomCanvasArtifactJobRoutes(
           }
         }
 
-        const slopWarnings = format === "html" ? auditAiSlopSignals(html) : [];
+        const slopWarnings =
+          format === "html" && isPostGenQaEnabled("artifactVisual") ? auditAiSlopSignals(html) : [];
 
         // Authoritative sync of matching generating cards in canvas-state.json with optimistic-concurrency
         // retry so concurrent canvas drags/edits or tab reloads never leave a card stuck in "running".

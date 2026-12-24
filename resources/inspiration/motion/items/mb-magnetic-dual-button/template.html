@@ -1,0 +1,70 @@
+<!-- MOTION BLOCK: mb-magnetic-dual-button | 1:1 nested dual-layer magnetic spring CTA -->
+<div class="mb-mag" data-motion-id="mb-magnetic-dual-button">
+  <button class="mb-mag__btn" type="button">
+    <span class="mb-mag__inner" data-slot="label">开始探索作品 →</span>
+  </button>
+</div>
+<style data-motion-block="mb-magnetic-dual-button">
+  .mb-mag { display: flex; align-items: center; justify-content: center; padding: 48px 24px; }
+  .mb-mag__btn {
+    position: relative; border: 1px solid var(--line); background: var(--ink); color: var(--bg);
+    padding: 15px 30px; border-radius: 999px; font-size: 15px; font-weight: 640;
+    letter-spacing: -0.01em; cursor: pointer; will-change: transform;
+    box-shadow: 0 12px 32px color-mix(in srgb, var(--ink) 18%, transparent);
+  }
+  .mb-mag__btn:active { scale: 0.97; }
+  .mb-mag__inner { display: inline-block; will-change: transform; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-mag__btn, .mb-mag__inner { transform: none !important; }
+  }
+</style>
+<script data-motion-block="mb-magnetic-dual-button">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-magnetic-dual-button"] = function mountMagneticButton(root, opts = {}) {
+    if (!root) return { destroy() {} };
+    const btn = root.querySelector(".mb-mag__btn");
+    const inner = root.querySelector(".mb-mag__inner");
+    if (!btn || !inner) return { destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const strength = typeof opts.intensity === "number" ? opts.intensity : 0.34;
+    let tx = 0, ty = 0, cx = 0, cy = 0, vx = 0, vy = 0;
+    let rafId = 0;
+
+    function loop() {
+      vx = (vx + (tx - cx) * 0.18) * 0.72;
+      vy = (vy + (ty - cy) * 0.18) * 0.72;
+      cx += vx;
+      cy += vy;
+      btn.style.transform = `translate3d(${cx.toFixed(2)}px, ${cy.toFixed(2)}px, 0)`;
+      inner.style.transform = `translate3d(${(cx * 0.45).toFixed(2)}px, ${(cy * 0.45).toFixed(2)}px, 0)`;
+      if (Math.abs(tx - cx) > 0.1 || Math.abs(ty - cy) > 0.1 || Math.abs(vx) > 0.05 || Math.abs(vy) > 0.05) {
+        rafId = requestAnimationFrame(loop);
+      } else {
+        rafId = 0;
+      }
+    }
+
+    const onMove = (e) => {
+      if (reduced) return;
+      const r = btn.getBoundingClientRect();
+      tx = (e.clientX - (r.left + r.width / 2)) * strength;
+      ty = (e.clientY - (r.top + r.height / 2)) * strength;
+      if (!rafId) rafId = requestAnimationFrame(loop);
+    };
+    const onLeave = () => {
+      tx = 0; ty = 0;
+      if (!reduced && !rafId) rafId = requestAnimationFrame(loop);
+    };
+
+    root.addEventListener("pointermove", onMove);
+    root.addEventListener("pointerleave", onLeave);
+    return {
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        root.removeEventListener("pointermove", onMove);
+        root.removeEventListener("pointerleave", onLeave);
+      },
+    };
+  };
+</script>

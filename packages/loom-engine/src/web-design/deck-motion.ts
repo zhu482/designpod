@@ -16,12 +16,21 @@ export interface DeckMotionSelectionInput {
   readonly prompt?: string | undefined;
   readonly deckAesthetic?: string | undefined;
   readonly deckMode?: "speaker" | "balanced" | "reading" | undefined;
+  /** Optional active `Deck DESIGN.md` so motion adapts to bespoke design systems rather than 6 hardcoded names. */
+  readonly designSystemMarkdown?: string | undefined;
 }
 
 const NO_MOTION_RE =
   /(?:不要动效|无动效|关闭动效|静态\s*ppt|纯静态|no\s+motion|no\s+animation|static\s+only)/i;
 const FORCE_KEYNOTE_MOTION_RE =
   /(?:发布会动效|电影动效|丝滑动效|酷炫动效|加动效|带动画|keynote\s+motion|cinematic\s+motion)/i;
+
+const SPEC_KEYNOTE_RE =
+  /(?:obsidian[- ]?keynote|avant[- ]?garde|polarity:\s*["']?dark["']?|发布会|新品发布|品牌战役|高张力|电影感|戏剧光影|keynote|launch|campaign)/i;
+const SPEC_EDITORIAL_RE =
+  /(?:editorial|quiet[- ]?luxury|gallery|museum|serif|Playfair|Cormorant|KingHwaOldSong|Zhuque|画册|社论|博物馆|静奢|温润纸面|书册)/i;
+const SPEC_PRECISION_RE =
+  /(?:swiss[- ]?grid|blueprint|technical|IBM Plex|JetBrains Mono|工程蓝图|瑞士网格|财报|精密网格|技术架构|系统方案|数据看板)/i;
 
 export function selectDeckMotionProfile(input: DeckMotionSelectionInput): DeckMotionProfile {
   const prompt = (input.prompt ?? "").trim();
@@ -40,6 +49,18 @@ export function selectDeckMotionProfile(input: DeckMotionSelectionInput): DeckMo
   }
   if (aesthetic === "国际瑞士网格" || aesthetic === "工程蓝图") {
     return "precision";
+  }
+  const spec = (input.designSystemMarkdown ?? "").trim();
+  if (spec) {
+    if (SPEC_PRECISION_RE.test(spec) && !SPEC_KEYNOTE_RE.test(spec)) {
+      return "precision";
+    }
+    if (SPEC_EDITORIAL_RE.test(spec)) {
+      return "editorial";
+    }
+    if (SPEC_KEYNOTE_RE.test(spec)) {
+      return "keynote";
+    }
   }
   if (input.deckMode === "speaker") {
     return "keynote";
@@ -235,8 +256,27 @@ export interface InjectDeckMotionResult {
   readonly injected: boolean;
 }
 
+const EXPORT_SAFETY_GUARD_STYLE = [
+  `<style data-loom-deck-motion="authored-guard">`,
+  `@media (prefers-reduced-motion:reduce),print{`,
+  `.loom-slide *,.loom-slide [data-loom-anim]{animation:none!important;transition:none!important;opacity:1!important;transform:none!important}`,
+  `}`,
+  `html[data-loom-audit="1"] .loom-slide *,html[data-loom-audit="1"] .loom-slide [data-loom-anim]{animation:none!important;transition:none!important;opacity:1!important;transform:none!important}`,
+  `</style>`,
+].join("\n");
+
+/** Detects bespoke author-written slide choreography so fallback fade-up never double-stacks over it. */
+function hasBespokeAuthoredDeckMotion(html: string): boolean {
+  const hasSlideKeyframes = /@keyframes\s+[a-z0-9_-]+/i.test(html);
+  const targetsActiveSlide = /\.loom-slide\.is-active\b[^{]*\{[^}]*\banimation\s*:/i.test(html);
+  const hasExplicitAnimAttr = /\bdata-loom-anim\s*=/i.test(html);
+  return (hasSlideKeyframes && targetsActiveSlide) || (hasSlideKeyframes && hasExplicitAnimAttr);
+}
+
 /**
  * Injects an idempotent, adaptive, export-safe motion choreography layer into a presentation HTML document.
+ * When the slide author already wrote bespoke choreography guided by the shared Motion Director skill,
+ * preserves it verbatim and injects ONLY the lightweight print/reduced-motion/audit final-state guard.
  */
 export function injectAdaptiveDeckMotionIntoHtml(
   html: string,
@@ -250,6 +290,13 @@ export function injectAdaptiveDeckMotionIntoHtml(
   }
   if (!/loom-slide/i.test(html)) {
     return { html, profile: options.profile, injected: false };
+  }
+
+  if (hasBespokeAuthoredDeckMotion(html)) {
+    const out = /<\/head>/i.test(html)
+      ? html.replace(/<\/head>/i, `${EXPORT_SAFETY_GUARD_STYLE}\n</head>`)
+      : `${EXPORT_SAFETY_GUARD_STYLE}\n${html}`;
+    return { html: out, profile: options.profile, injected: true };
   }
 
   const styleTag = buildDeckMotionStyleTag(options.profile);

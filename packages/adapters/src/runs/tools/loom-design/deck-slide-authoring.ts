@@ -12,17 +12,22 @@
  */
 
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
+import { abortableDelay, retry, retryDelayMs } from "@designpod/core";
 import { getLogger } from "@designpod/logging";
 import type { LoomImageTreatment } from "@designpod/studio-engine/web-design";
-import { loadSlidesSvgCraftDirective } from "@designpod/studio-engine/web-design";
+import {
+  buildSingleSlideOrchestratedInstructions,
+  loadDeckSpecialistDirectives,
+  selectDeckMotionProfile,
+} from "@designpod/studio-engine/web-design";
 import { normalizeReferenceImageForModel } from "../../../media/tool-result-image.js";
 import type { ArtifactImageSpec } from "./artifact-generation-engine.js";
+import type { SlideSvgSlotSpec } from "./deck-svg-precision.js";
 import {
   extractValidStandaloneSlideSvg,
   MAX_DEDICATED_SVG_SLIDES_PER_DECK,
   resolveSlideSvgSlotSpec,
   runDedicatedPrecisionSvgPass,
-  type SlideSvgSlotSpec,
   selectDedicatedSvgSlideNumbers,
   slideNeedsSvgCraft,
 } from "./deck-svg-precision.js";
@@ -40,8 +45,12 @@ export {
 
 export const DECK_SHARED_CSS_MAX_CHARS = 14_000;
 export const DECK_PARALLEL_MIN_SLIDES = 4;
-export const DECK_PARALLEL_CONCURRENCY = 8;
-export const PER_SLIDE_IMAGE_WAIT_MS = 25_000;
+export const DECK_PARALLEL_CONCURRENCY = 4;
+export const DECK_SINGLE_SLIDE_MAX_ATTEMPTS = 3;
+export const DECK_RECOVERY_MAX_ATTEMPTS = 2;
+const PARALLEL_WORKER_STAGGER_MS = 350;
+const SINGLE_SLIDE_RETRY_DELAYS_MS: readonly number[] = [1_200, 3_000];
+const MISSING_SLIDE_RECOVERY_COOLDOWN_MS = 1_500;
 const PARALLEL_SLIDE_STREAM_THROTTLE_MS = 320;
 const PARALLEL_SLIDE_SPOTLIGHT_DWELL_MS = 900;
 const PARALLEL_SLIDE_MIN_LIVE_BODY_CHARS = 60;
@@ -59,24 +68,24 @@ export function buildImageTreatmentCssGuidance(
           0.0722 * (Number.parseInt(bgHex.slice(5, 7), 16) / 255) >=
         0.45
       : false;
-  const opaqueBlendCue = nativeTransparent
-    ? "原生透明 PNG，配 `filter: drop-shadow(0 24px 36px rgba(0,0,0,0.34));`"
+  const blendCue = nativeTransparent
+    ? "原生透明 PNG，配克制 `filter: drop-shadow(...)`"
     : isLightHex
-      ? "纯浅底孤品图，无边框，加 `mix-blend-mode: multiply; mask-image: radial-gradient(ellipse 90% 90% at 50% 50%, #000 72%, transparent 100%);` 融进纸面"
-      : "纯深底孤品图，无边框，加 `mix-blend-mode: lighten; mask-image: radial-gradient(ellipse 88% 88% at 50% 50%, #000 66%, transparent 100%);` 融进深底";
+      ? "浅底融底：`mix-blend-mode: multiply` + 径向 `mask-image`"
+      : "深底融底：`mix-blend-mode: lighten` + 径向 `mask-image`";
   switch (treatment) {
     case "cutout":
-      return `形态【去框悬浮孤品 cutout】：零边框透明底，\`object-fit:contain\`，${opaqueBlendCue}。`;
+      return `形态 \`cutout\`：\`object-fit:contain\`，零外框，${blendCue}。`;
     case "layered-depth":
-      return `形态【前后分层叠压 layered-depth】：底景 z:1 → 巨型标题 z:2 → 前景主体 z:3 (\`pointer-events:none; object-fit:contain\`)，${opaqueBlendCue}。`;
+      return `形态 \`layered-depth\`：底景 z:1 → 可编辑标题 z:2 → 前景主体 z:3（\`pointer-events:none; object-fit:contain\`），${blendCue}。`;
     case "seamless-bleed":
-      return `形态【同底融边出血 seamless-bleed】：零边框铺满主视觉区，加平滑 \`mask-image\` 羽化融进底色 \`${ground}\`。`;
+      return `形态 \`seamless-bleed\`：铺满并平滑 \`mask-image\` 羽化融进 \`${ground}\`，零边框切口。`;
     case "editorial-shape":
-      return `形态【建筑感画幅 editorial-shape】：无边框纯出血或建筑切角/拱门裁切，避免死板 1px 邮票框。`;
+      return "形态 `editorial-shape`：贴边纯出血或按 Deck DESIGN.md 做建筑感画幅裁切。";
     case "illustrated-plate":
-      return `形态【版画/地图图版 illustrated-plate】：零边框径向羽化融进 \`${ground}\`，说明文字放图外侧排版（禁在图上盲贴绝对定位文字）。`;
+      return `形态 \`illustrated-plate\`：羽化融进 \`${ground}\`，说明文字放图外侧排印（禁在图上盲贴绝对定位文字）。`;
     default:
-      return "形态【编辑级无框构图】：优先边缘羽化融底或贴边纯出血，避免 1px 矩形框。";
+      return "按 Deck DESIGN.md 表面语言自然构图，优先出血或融底，避免无意义邮票框。";
   }
 }
 
@@ -163,7 +172,9 @@ export function sanitizeSlideSectionTag(
     attrs = attrs.replace(
       /\bclass\s*=\s*(["'])([^"']*)\1/i,
       (_full, quote: string, cls: string) => {
-        const tokens = cls.split(/\s+/).filter((t) => Boolean(t) && (keepActive || t !== "is-active"));
+        const tokens = cls
+          .split(/\s+/)
+          .filter((t) => Boolean(t) && (keepActive || t !== "is-active"));
         if (!tokens.includes("loom-slide")) tokens.unshift("loom-slide");
         if (keepActive && !tokens.includes("is-active")) tokens.push("is-active");
         return `class=${quote}${tokens.join(" ")}${quote}`;
@@ -215,7 +226,10 @@ export function extractSingleSlideParts(
  * `position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%)` to
  * `position: relative; display: flex` and inherits leftover `top/left/transform` from `<head>`.
  */
-function extractRedefinedSlideSelectors(newSlideCss: string, slideNumber: number): ReadonlySet<string> {
+function extractRedefinedSlideSelectors(
+  newSlideCss: string,
+  slideNumber: number,
+): ReadonlySet<string> {
   const selectors = new Set<string>();
   const slidePrefixRe = new RegExp(
     `(?:^|[\\s>+~,(])(\\.s${slideNumber}-[a-zA-Z0-9_-]+|#s${slideNumber}-[a-zA-Z0-9_-]+|\\.slide-${slideNumber}(?![a-zA-Z0-9_-])|#slide-${slideNumber}(?![a-zA-Z0-9_-])|\\[data-(?:loom-)?slide\\s*=\\s*["']?${slideNumber}["']?\\])`,
@@ -301,13 +315,16 @@ function stripConflictingSlideRulesFromSharedStyles(
 ): string {
   const conflictingTokens = extractRedefinedSlideSelectors(newSlideCss, slideNumber);
   if (conflictingTokens.size === 0) return html;
-  return html.replace(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi, (full, attrs: string, body: string) => {
-    if (/data-loom-(?:slide-css|runtime|webfont-bundle|deck-motion)/i.test(attrs)) {
-      return full;
-    }
-    const cleaned = stripConflictingRulesFromCssBlock(body, conflictingTokens);
-    return cleaned === body ? full : `<style${attrs}>${cleaned}</style>`;
-  });
+  return html.replace(
+    /<style\b([^>]*)>([\s\S]*?)<\/style>/gi,
+    (full, attrs: string, body: string) => {
+      if (/data-loom-(?:slide-css|runtime|webfont-bundle|deck-motion)/i.test(attrs)) {
+        return full;
+      }
+      const cleaned = stripConflictingRulesFromCssBlock(body, conflictingTokens);
+      return cleaned === body ? full : `<style${attrs}>${cleaned}</style>`;
+    },
+  );
 }
 
 /**
@@ -601,12 +618,12 @@ export function buildDeckSlide1Prompt(basePrompt: string, totalSlides: number): 
 
 function buildCompactRhythmHint(slide: SlideOutlineSlide): string {
   if (slide.rhythm === "breathing" || slide.role === "cover" || slide.role === "statement") {
-    return '<slide-rhythm mode="breathing">简 · 呼吸震撼页：留白 50%–65%，总字数 ≤55 字，0 边框盒，1 个绝对视觉主角。</slide-rhythm>';
+    return '<slide-rhythm mode="breathing">简 · 呼吸震撼页：留白 50%–65%，总字数 ≤55 字，1 个绝对视觉主角，表面材质严格服从 Deck DESIGN.md。</slide-rhythm>';
   }
   if (slide.rhythm === "anchor" || slide.role === "image" || slide.role === "case") {
-    return '<slide-rhythm mode="anchor">中 · 视觉锚点页：留白 40%–50%，总字数 ≤95 字，0 边框盒，1 张主图/主视觉 + ≤3 条无框短要点。</slide-rhythm>';
+    return '<slide-rhythm mode="anchor">中 · 视觉锚点页：留白 40%–50%，总字数 ≤95 字，1 张主图/主视觉 + ≤3 条短要点，容器风格服从 Deck DESIGN.md。</slide-rhythm>';
   }
-  return '<slide-rhythm mode="dense">繁在图、简在框 · 可视化/解析页：留白 35%–45%，正文 ≤145 字，图表直接落底不套外框，外层仅主标题 + 1 句核心洞察 + 2–3 条无框短要点。</slide-rhythm>';
+  return '<slide-rhythm mode="dense">繁在图、简在层 · 可视化/解析页：留白 35%–45%，正文 ≤145 字，图表直接落底不套多余外框，容器圆角与材质严格服从 Deck DESIGN.md。</slide-rhythm>';
 }
 
 export function buildSingleDeckSlidePrompt(input: {
@@ -623,6 +640,7 @@ export function buildSingleDeckSlidePrompt(input: {
   readonly sharedCss: string;
   readonly needsSvgCraft: boolean;
   readonly svgCraftDirective?: string;
+  readonly mediaSlotCraftDirective?: string;
   readonly preAuthoredSvg?: string;
   readonly preAuthoredSvgSlotSpec?: SlideSvgSlotSpec;
   readonly imageSurfaceReport?: GeneratedImageSurfaceReport;
@@ -690,9 +708,9 @@ export function buildSingleDeckSlidePrompt(input: {
   const refLine = input.structureRef
     ? [
         "<slide-structure-reference>",
-        `- 本页直配参考图（${input.structureRef.sourceKind === "dataviz" ? `图表库 · ${input.structureRef.item.category ?? "图表"}` : `单页构图库 · ${input.structureRef.item.category ?? "构图"}`}）：「${input.structureRef.item.title}」— ${input.structureRef.item.description ?? ""}`,
+        `- 本页参考图（${input.structureRef.sourceKind === "dataviz" ? `图表库 · ${input.structureRef.item.category ?? "图表"}` : `单页构图库 · ${input.structureRef.item.category ?? "构图"}`}）：「${input.structureRef.item.title}」— ${input.structureRef.item.description ?? ""}`,
         refDescriptionEn ? `- 工艺拆解：${refDescriptionEn}` : "",
-        "- 吸收参考图的构图切割、图表细节与留白张力，色彩 100% 映射为本套 Deck DESIGN.md `:root` 色盘，严禁抄原图文字/品牌。",
+        "- 权限顺序：1) Deck DESIGN.md 独占色盘、字族、材质与字重；2) 本页 <target-slide> 内容决定实际分区与条目数；3) 本参考图仅作图表标注精度与构图比例启发（100% 剥离原色与原文字，绝不为了抄参考图强塞空列或改掉本页内容结构）。",
         "</slide-structure-reference>",
       ]
         .filter(Boolean)
@@ -724,6 +742,9 @@ export function buildSingleDeckSlidePrompt(input: {
     attachedImageManifest,
     buildCompactRhythmHint(input.slide),
     imageLine,
+    imageLine && input.mediaSlotCraftDirective
+      ? `<slides-media-craft-directive>\n${input.mediaSlotCraftDirective}\n</slides-media-craft-directive>`
+      : "",
     preAuthoredSvgBlock,
     refLine,
     input.needsSvgCraft && input.svgCraftDirective
@@ -736,25 +757,38 @@ export function buildSingleDeckSlidePrompt(input: {
     .join("\n\n");
 }
 
-/** Bounded per-slide image readiness wait (0ms when slide has no pending image). */
+/** Awaits THIS slide's own image readiness without an artificial generation timeout (0ms when slide has no pending image). */
 export async function awaitSlideImageReady(
   imagePromisesBySlide: ReadonlyMap<number, Promise<void>> | undefined,
   slideNumber: number,
   signal?: AbortSignal,
-  timeoutMs = PER_SLIDE_IMAGE_WAIT_MS,
+  timeoutMs = 0,
 ): Promise<void> {
   const p = imagePromisesBySlide?.get(slideNumber);
   if (!p || signal?.aborted) return;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let onAbort: (() => void) | undefined;
   try {
-    await Promise.race([
-      p,
-      new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, timeoutMs);
-      }),
-    ]);
+    const racers: Array<Promise<void>> = [p];
+    if (signal) {
+      racers.push(
+        new Promise<void>((resolve) => {
+          onAbort = () => resolve();
+          signal.addEventListener("abort", onAbort, { once: true });
+        }),
+      );
+    }
+    if (timeoutMs > 0) {
+      racers.push(
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, timeoutMs);
+        }),
+      );
+    }
+    await Promise.race(racers);
   } finally {
     if (timer) clearTimeout(timer);
+    if (signal && onAbort) signal.removeEventListener("abort", onAbort);
   }
 }
 
@@ -799,15 +833,10 @@ export interface RunParallelDeckSlidesInput {
   ) => Promise<void>;
 }
 
-const SINGLE_SLIDE_SYSTEM_INSTRUCTIONS = [
-  "You are a Principal Presentation Designer authoring ONE single 1280×720 HTML5 slide with NO tools.",
-  'Output ONLY `<style data-loom-slide-css="N">...</style>` (all classes prefixed `.sN-` or scoped to `[data-loom-slide="N"]`) followed immediately by ONE `<section class="loom-slide" data-loom-slide="N" data-slide="N" ...>...</section>`. No document wrapper, HUD, `<script>`, or prose.',
-  "Follow the locked Deck DESIGN.md & shared CSS 100%: 1 focal point & <=2 zones, borderless charts & <=2 bordered boxes (prefer 0), <=2 hairlines, 0 inline pills, 12-col invisible grid (`64px–1216px`), 400–500 CJK display weight, >=35% whitespace, zero frosted glass/colored accent bars/ALL-CAPS English HUD eyebrows, >=200px bottom-right footer clearance.",
-].join("\n");
-
 /**
- * Runs Slides `2..N` in parallel (`CONCURRENCY = 8`) with per-slide non-blocking image awaiting
- * and standalone precision SVG pre-authoring (bounded per-slide timeout + 0ms quality gate).
+ * Runs Slides `2..N` in parallel (`CONCURRENCY = 4` with staggered worker launch, per-slide
+ * retry + text-only fallback, and a sequential missing-slide recovery sweep) so transient
+ * provider rate limits never silently drop slides from a deck.
  */
 export async function runParallelDeckSlidesAuthoring(
   input: RunParallelDeckSlidesInput,
@@ -819,15 +848,26 @@ export async function runParallelDeckSlidesAuthoring(
   }
 
   const sharedCss = extractSharedHeadStyleForBatch(input.slide1ShellHtml);
-  const svgCraftDirective = loadSlidesSvgCraftDirective();
+  const enableMotionCraft =
+    selectDeckMotionProfile({
+      prompt: input.prompt,
+      deckAesthetic: input.slideOutline.visualDirection?.deckAesthetic,
+      deckMode: input.slideOutline.mode,
+      designSystemMarkdown: input.designSystemMarkdown,
+    }) !== "none";
+  const singleSlideInstructions = buildSingleSlideOrchestratedInstructions({ enableMotionCraft });
+  const specialistDirectives = loadDeckSpecialistDirectives();
+  const svgCraftDirective = specialistDirectives.svgCraft;
+  const mediaSlotCraftDirective = specialistDirectives.mediaSlotCraft;
   const pendingSlotById = new Map(input.pendingImageSpecs.map((s) => [s.slot, s] as const));
   const styleAnchorForSlides = input.refImages.slice(0, 3);
   const dedicatedSvgSlides = selectDedicatedSvgSlideNumbers(
     input.slideOutline,
     input.deckStructureRefsBySlide,
   );
+  const isTestEnv = Boolean(process.env.VITEST);
 
-  // Schedule non-image slides FIRST so they start in 0ms while image slides settle concurrently!
+  // Schedule non-image slides FIRST so they start right away while image slides settle concurrently.
   const nonImageSlides: number[] = [];
   const imageSlides: number[] = [];
   for (let num = existingSlideCount + 1; num <= totalDeckSlides; num += 1) {
@@ -840,21 +880,26 @@ export async function runParallelDeckSlidesAuthoring(
   const targetSlideNumbers = [...nonImageSlides, ...imageSlides];
 
   const parallelResults: Array<{ readonly slideNumber: number; readonly rawOutput: string }> = [];
+  const succeededSlideNumbers = new Set<number>();
   let completedCount = 0;
-  // Anti-strobe single-spotlight preview scheduler: while up to 6 slides author concurrently,
+  // Anti-strobe single-spotlight preview scheduler: while slides author concurrently,
   // stream live token growth for ONE focused slide at a time and flip cleanly to every newly
   // completed slide so the card shows real-time per-slide progress without flickering.
   let spotlightSlideNumber: number | null = null;
   let lastSpotlightSwitchAt = 0;
   let lastLivePushAt = 0;
   const activeStreamingSlides = new Set<number>();
+  let visionRejectedByModel = false;
 
-  const runOneSlide = async (slideNumber: number): Promise<void> => {
-    if (input.signal?.aborted) return;
+  const runOneSlide = async (
+    slideNumber: number,
+    options?: { readonly isRecovery?: boolean },
+  ): Promise<void> => {
+    if (input.signal?.aborted || succeededSlideNumbers.has(slideNumber)) return;
     const slide = input.slideOutline.slides[slideNumber - 1];
     if (!slide) return;
 
-    // Wait ONLY for THIS slide's own image (0ms for non-image slides or already-filled personal photos!)
+    // Wait ONLY for THIS slide's own image (0ms for non-image slides or already-filled personal photos).
     await awaitSlideImageReady(input.deckImagePromisesBySlide, slideNumber, input.signal);
     if (input.signal?.aborted) return;
 
@@ -870,25 +915,33 @@ export async function runParallelDeckSlidesAuthoring(
     const slideImages: AgentInputImage[] = [];
     const attachedImageLabels: string[] = [];
     let normalizedStructRefImg: AgentInputImage | undefined;
-    if (input.allowVision) {
+    if (input.allowVision && !visionRejectedByModel) {
       if (generatedSlideImg) {
         slideImages.push(generatedSlideImg);
-        attachedImageLabels.push("【本页实际生成的配图】观察其边缘、主体重心与明暗，按像素策略排版");
+        attachedImageLabels.push(
+          "【本页实际生成的配图】观察其边缘、主体重心与明暗，按像素策略排版",
+        );
       }
       if (structureRefImg) {
-        const normalized = await normalizeReferenceImageForModel(
-          structureRefImg.data,
-          structureRefImg.mimeType,
-          1024,
-        ).catch(() => null);
+        let normalized: Awaited<ReturnType<typeof normalizeReferenceImageForModel>> | null = null;
+        try {
+          normalized = await normalizeReferenceImageForModel(
+            structureRefImg.data,
+            structureRefImg.mimeType,
+            1024,
+          );
+        } catch {
+          normalized = null;
+        }
         if (normalized) {
           const ext = normalized.mimeType === "image/png" ? "png" : "jpg";
-          normalizedStructRefImg = {
+          const readyRefImg: AgentInputImage = {
             name: structureRefImg.name.replace(/\.(webp|gif)$/i, `.${ext}`),
             mimeType: normalized.mimeType,
             data: normalized.data,
           };
-          slideImages.push(normalizedStructRefImg);
+          normalizedStructRefImg = readyRefImg;
+          slideImages.push(readyRefImg);
           attachedImageLabels.push(
             `【本页专属参考图】（${structureRef?.item.title ?? "单页构图"}）吸收其构图分割与图表细节，配色 100% 映射 Deck DESIGN.md`,
           );
@@ -911,9 +964,10 @@ export async function runParallelDeckSlidesAuthoring(
     let preAuthoredSvg: string | undefined;
     let preAuthoredSvgSlotSpec: SlideSvgSlotSpec | undefined;
     const shouldRunDedicatedSvgPass =
+      !options?.isRecovery &&
       dedicatedSvgSlides.has(slideNumber) &&
       Boolean(svgCraftDirective) &&
-      (!process.env.VITEST || Boolean(input.enableDedicatedSvgInTests)) &&
+      (!isTestEnv || Boolean(input.enableDedicatedSvgInTests)) &&
       !input.signal?.aborted;
     if (shouldRunDedicatedSvgPass) {
       const slotSpec = resolveSlideSvgSlotSpec(slide, structureRef);
@@ -959,11 +1013,15 @@ export async function runParallelDeckSlidesAuthoring(
       sharedCss,
       needsSvgCraft: needsSvg,
       ...(needsSvg && svgCraftDirective ? { svgCraftDirective } : {}),
+      ...(mediaSlotCraftDirective ? { mediaSlotCraftDirective } : {}),
       ...(preAuthoredSvg ? { preAuthoredSvg } : {}),
       ...(preAuthoredSvgSlotSpec ? { preAuthoredSvgSlotSpec } : {}),
     });
 
-    const runSinglePass = async (imgs: readonly AgentInputImage[], suffix: string): Promise<string> => {
+    const runSinglePass = async (
+      imgs: readonly AgentInputImage[],
+      suffix: string,
+    ): Promise<string> => {
       const singleRunId = `${input.genRunId}-s${slideNumber}${suffix}`;
       const effectiveModel: AgentRunModel =
         input.runModel.provider === "grok-cli" && !input.runModel.thinkingLevel
@@ -980,7 +1038,7 @@ export async function runParallelDeckSlidesAuthoring(
             threadId: singleRunId,
             runId: singleRunId,
             model: effectiveModel,
-            instructions: SINGLE_SLIDE_SYSTEM_INSTRUCTIONS,
+            instructions: singleSlideInstructions,
             prompt: slidePrompt,
             ...(imgs.length > 0 ? { currentTurnImages: [...imgs] } : {}),
             history: [],
@@ -1022,13 +1080,20 @@ export async function runParallelDeckSlidesAuthoring(
                     lastSpotlightSwitchAt = now;
                   }
                   lastLivePushAt = now;
-                  await input
-                    .onPartialMerged(liveHtml, existingSlideCount + completedCount, totalDeckSlides, {
-                      activeSlideNumber: slideNumber,
-                      activeSlideTitle: slide.title,
-                      isStreamingSlide: true,
-                    })
-                    .catch(() => undefined);
+                  try {
+                    await input.onPartialMerged(
+                      liveHtml,
+                      existingSlideCount + completedCount,
+                      totalDeckSlides,
+                      {
+                        activeSlideNumber: slideNumber,
+                        activeSlideTitle: slide.title,
+                        isStreamingSlide: true,
+                      },
+                    );
+                  } catch {
+                    // Best-effort ephemeral preview push.
+                  }
                 }
               }
             }
@@ -1042,28 +1107,85 @@ export async function runParallelDeckSlidesAuthoring(
       return localChunks.join("").trim() || (localDone ?? "").trim();
     };
 
+    const maxAttempts = options?.isRecovery
+      ? DECK_RECOVERY_MAX_ATTEMPTS
+      : DECK_SINGLE_SLIDE_MAX_ATTEMPTS;
+    let attemptIndex = 0;
     let succeededThisSlide = false;
     try {
-      let out = await runSinglePass(slideImages, "");
-      let secs = extractTopLevelSlideSections(stripMarkdownFencesForSlideFragment(out));
-      if (secs.length === 0 && slideImages.length > 0 && !input.signal?.aborted) {
-        out = await runSinglePass([], "-textfallback");
-        secs = extractTopLevelSlideSections(stripMarkdownFencesForSlideFragment(out));
-      }
-      if (secs.length > 0) {
-        parallelResults.push({ slideNumber, rawOutput: out });
-        succeededThisSlide = true;
-        input.onSlideRawOutput?.(out);
-      }
+      const validOut = await retry(
+        async () => {
+          const currentAttempt = attemptIndex;
+          attemptIndex += 1;
+          const isFinalFallbackAttempt = options?.isRecovery
+            ? currentAttempt > 0
+            : currentAttempt >= maxAttempts - 1;
+          const imgsForPass = isFinalFallbackAttempt || visionRejectedByModel ? [] : slideImages;
+          const suffix = options?.isRecovery
+            ? `-recover${currentAttempt}${imgsForPass.length === 0 ? "-text" : ""}`
+            : currentAttempt === 0
+              ? ""
+              : imgsForPass.length === 0
+                ? `-r${currentAttempt}-textfallback`
+                : `-r${currentAttempt}`;
+          let out: string;
+          try {
+            out = await runSinglePass(imgsForPass, suffix);
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            if (imgsForPass.length > 0 && /cannot read images/i.test(msg)) {
+              visionRejectedByModel = true;
+            }
+            throw err;
+          }
+          const secs = extractTopLevelSlideSections(stripMarkdownFencesForSlideFragment(out));
+          if (secs.length === 0) {
+            throw new Error(`Slide ${slideNumber} produced no valid <section>`);
+          }
+          return out;
+        },
+        {
+          attempts: maxAttempts,
+          delayMs: isTestEnv
+            ? 0
+            : (attempt, error) =>
+                retryDelayMs(
+                  error,
+                  SINGLE_SLIDE_RETRY_DELAYS_MS[
+                    Math.min(attempt, SINGLE_SLIDE_RETRY_DELAYS_MS.length - 1)
+                  ] ?? 3_000,
+                ),
+          ...(input.signal ? { signal: input.signal } : {}),
+          retryable: () => !input.signal?.aborted,
+          onRetry: (error, attempt, delayMs) => {
+            getLogger().warn("loom_artifact.deck_single_slide_retrying", {
+              slideNumber,
+              totalDeckSlides,
+              attempt: attempt + 1,
+              maxAttempts,
+              delayMs,
+              isRecovery: Boolean(options?.isRecovery),
+              error: error instanceof Error ? error.message : String(error),
+            });
+          },
+        },
+      );
+      parallelResults.push({ slideNumber, rawOutput: validOut });
+      succeededSlideNumbers.add(slideNumber);
+      succeededThisSlide = true;
+      input.onSlideRawOutput?.(validOut);
     } catch (err) {
       getLogger().warn("loom_artifact.deck_single_slide_failed", {
         slideNumber,
         totalDeckSlides,
+        isRecovery: Boolean(options?.isRecovery),
         error: err instanceof Error ? err.message : String(err),
       });
     } finally {
-      completedCount += 1;
-      if (input.onPartialMerged && parallelResults.length > 0) {
+      if (succeededThisSlide) {
+        completedCount = succeededSlideNumbers.size;
+      }
+      if (input.onPartialMerged && parallelResults.length > 0 && !input.signal?.aborted) {
         const partial = mergeParallelDeckSlidesHtml(input.slide1ShellHtml, parallelResults);
         const targetSlide = succeededThisSlide
           ? slideNumber
@@ -1077,16 +1199,20 @@ export async function runParallelDeckSlidesAuthoring(
           targetSlide,
           totalDeckSlides,
         ).html;
-        await input.onPartialMerged(
-          previewWithActiveSlide,
-          existingSlideCount + completedCount,
-          totalDeckSlides,
-          {
-            activeSlideNumber: targetSlide,
-            activeSlideTitle: input.slideOutline.slides[targetSlide - 1]?.title,
-            isStreamingSlide: false,
-          },
-        );
+        try {
+          await input.onPartialMerged(
+            previewWithActiveSlide,
+            existingSlideCount + completedCount,
+            totalDeckSlides,
+            {
+              activeSlideNumber: targetSlide,
+              activeSlideTitle: input.slideOutline.slides[targetSlide - 1]?.title,
+              isStreamingSlide: false,
+            },
+          );
+        } catch {
+          // Best-effort ephemeral preview push.
+        }
       }
     }
   };
@@ -1094,7 +1220,14 @@ export async function runParallelDeckSlidesAuthoring(
   let cursor = 0;
   const workerCount = Math.min(DECK_PARALLEL_CONCURRENCY, targetSlideNumbers.length);
   await Promise.all(
-    Array.from({ length: workerCount }, async () => {
+    Array.from({ length: workerCount }, async (_unused, workerIndex) => {
+      if (!isTestEnv && workerIndex > 0 && !input.signal?.aborted) {
+        try {
+          await abortableDelay(workerIndex * PARALLEL_WORKER_STAGGER_MS, input.signal);
+        } catch {
+          return;
+        }
+      }
       while (cursor < targetSlideNumbers.length && !input.signal?.aborted) {
         const nextSlide = targetSlideNumbers[cursor];
         cursor += 1;
@@ -1104,6 +1237,37 @@ export async function runParallelDeckSlidesAuthoring(
       }
     }),
   );
+
+  // Sequential missing-slide recovery sweep: once the parallel burst settles, recover any
+  // slide that still failed one-by-one so transient rate limits never truncate the final deck.
+  const missingAfterParallel = targetSlideNumbers.filter((n) => !succeededSlideNumbers.has(n));
+  if (missingAfterParallel.length > 0 && !input.signal?.aborted) {
+    getLogger().warn("loom_artifact.deck_missing_slides_recovery_start", {
+      totalDeckSlides,
+      missingSlides: missingAfterParallel,
+    });
+    if (!isTestEnv) {
+      try {
+        await abortableDelay(MISSING_SLIDE_RECOVERY_COOLDOWN_MS, input.signal);
+      } catch {
+        // Signal aborted during cooldown.
+      }
+    }
+    for (const missingSlideNumber of missingAfterParallel) {
+      if (input.signal?.aborted) break;
+      await runOneSlide(missingSlideNumber, { isRecovery: true });
+    }
+  }
+
+  const stillMissing = targetSlideNumbers.filter((n) => !succeededSlideNumbers.has(n));
+  if (stillMissing.length > 0 && !input.signal?.aborted) {
+    getLogger().error("loom_artifact.deck_slides_incomplete", {
+      expectedSlides: totalDeckSlides,
+      generatedSlides: existingSlideCount + succeededSlideNumbers.size,
+      missingSlides: stillMissing,
+    });
+    throw new Error(`演示文稿生成不完整（缺少第 ${stillMissing.join("、")} 页），请重试`);
+  }
 
   if (parallelResults.length === 0) return input.slide1ShellHtml;
   const merged = mergeParallelDeckSlidesHtml(input.slide1ShellHtml, parallelResults);

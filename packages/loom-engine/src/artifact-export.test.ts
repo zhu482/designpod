@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   exportHtmlOrMarkdownToPdf,
   exportPresentationHtmlToPptxBytes,
+  exportPresentationHtmlToPptxRenderedBytes,
   exportTableToFormat,
 } from "./artifact-export.js";
 
@@ -63,6 +64,34 @@ describe("exportPresentationHtmlToPptxBytes", () => {
     const presXml = strFromU8(archive["ppt/presentation.xml"]!);
     expect(presXml).toContain("p:sldSz");
   });
+
+  it("renders dark slide background and rasterizes inline <svg> charts in high-fidelity rendered PPTX export", async () => {
+    const html = `<!doctype html><html><head><style>
+      :root { --bg: #0A0A0B; --accent: #D4845A; }
+      .loom-slide { display: none; width: 1280px; height: 720px; }
+      .loom-slide.is-active { display: block; }
+    </style></head><body><main class="loom-deck-stage">
+      <section class="loom-slide is-active" data-loom-slide="1" data-slide-title="性能对比" data-speaker-notes="实测吞吐翻倍">
+        <div data-loom-slide-root="1" style="width:1280px;height:720px;background:#0A0A0B;color:#F5F7FA;padding:56px 64px;box-sizing:border-box;">
+          <h1 style="font-size:44px;margin:0 0 24px;color:#F5F7FA;">吞吐提升 3.4 倍</h1>
+          <svg data-loom-chart="1" viewBox="0 0 400 200" width="400" height="200">
+            <rect x="20" y="100" width="80" height="80" fill="#525866" />
+            <rect x="160" y="20" width="80" height="160" fill="var(--accent)" />
+          </svg>
+        </div>
+      </section>
+    </main></body></html>`;
+
+    const res = await exportPresentationHtmlToPptxRenderedBytes(html, { title: "性能对比" });
+    expect(res.slideCount).toBe(1);
+    const archive = unzipSync(res.bytes);
+    const slide1Xml = strFromU8(archive["ppt/slides/slide1.xml"]!);
+    expect(slide1Xml).toContain("吞吐提升 3.4 倍");
+    if (res.engine === "rendered-dom") {
+      expect(slide1Xml).toContain('val="0A0A0B"');
+      expect(archive["ppt/media/image1.png"]).toBeDefined();
+    }
+  }, 30_000);
 });
 
 describe("exportTableToFormat", () => {
@@ -84,31 +113,24 @@ describe("exportTableToFormat", () => {
 });
 
 describe("exportHtmlOrMarkdownToPdf", () => {
-  it(
-    "exports markdown to a valid PDF file when headless browser is available, or throws a clear error",
-    async () => {
-      const dir = mkdtempSync(join(tmpdir(), "loom-pdf-test-"));
-      tempDirs.push(dir);
-      const outPdf = join(dir, "report.pdf");
+  it("exports markdown to a valid PDF file when headless browser is available, or throws a clear error", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "loom-pdf-test-"));
+    tempDirs.push(dir);
+    const outPdf = join(dir, "report.pdf");
 
-      try {
-        const res = await exportHtmlOrMarkdownToPdf(
-          "# 测试报告\n\n- 第1条结论\n- 第2条建议\n",
-          {
-            format: "markdown",
-            title: "测试报告",
-            outputPath: outPdf,
-          },
-        );
-        expect(res.ok).toBe(true);
-        expect(res.bytes).toBeGreaterThan(100);
-        expect(existsSync(outPdf)).toBe(true);
-        expect(readFileSync(outPdf).subarray(0, 4).toString("utf8")).toBe("%PDF");
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        expect(message).toMatch(/agent-browser|Chrome|Chromium/i);
-      }
-    },
-    20_000,
-  );
+    try {
+      const res = await exportHtmlOrMarkdownToPdf("# 测试报告\n\n- 第1条结论\n- 第2条建议\n", {
+        format: "markdown",
+        title: "测试报告",
+        outputPath: outPdf,
+      });
+      expect(res.ok).toBe(true);
+      expect(res.bytes).toBeGreaterThan(100);
+      expect(existsSync(outPdf)).toBe(true);
+      expect(readFileSync(outPdf).subarray(0, 4).toString("utf8")).toBe("%PDF");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      expect(message).toMatch(/agent-browser|Chrome|Chromium/i);
+    }
+  }, 20_000);
 });

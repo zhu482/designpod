@@ -1,0 +1,117 @@
+<!-- MOTION BLOCK: mb-infinite-hover-marquee | 1:1 hover-decelerating draggable seamless marquee -->
+<section class="mb-mrq" data-motion-id="mb-infinite-hover-marquee">
+  <div class="mb-mrq__viewport">
+    <div class="mb-mrq__track" data-slot="items">
+      <article class="mb-mrq__card"><span class="mb-mrq__k">01</span><strong>AURA ACOUSTICS</strong><span>声学工业设计</span></article>
+      <article class="mb-mrq__card"><span class="mb-mrq__k">02</span><strong>KOBO STUDIO</strong><span>空间与器物系统</span></article>
+      <article class="mb-mrq__card"><span class="mb-mrq__k">03</span><strong>MONOLITH LAB</strong><span>精密光学硬件</span></article>
+      <article class="mb-mrq__card"><span class="mb-mrq__k">04</span><strong>VERDANT ARCH</strong><span>极简建筑事务所</span></article>
+      <article class="mb-mrq__card"><span class="mb-mrq__k">05</span><strong>SOLARIS AUDIO</strong><span>母带级监听设备</span></article>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-infinite-hover-marquee">
+  .mb-mrq { width: 100%; padding: 36px 0; color: var(--ink); overflow: hidden; }
+  .mb-mrq__viewport {
+    position: relative; overflow: hidden; cursor: grab; user-select: none; touch-action: pan-y;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--ink) 8%, var(--ink) 92%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, var(--ink) 8%, var(--ink) 92%, transparent 100%);
+  }
+  .mb-mrq__viewport.is-drag { cursor: grabbing; }
+  .mb-mrq__track { display: flex; gap: 16px; width: max-content; will-change: transform; }
+  .mb-mrq__card {
+    flex: 0 0 auto; min-width: 220px; padding: 18px 22px; border-radius: 16px;
+    background: var(--surface); border: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .mb-mrq__k { font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: 0.12em; }
+  .mb-mrq__card strong { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+  .mb-mrq__card span:last-child { font-size: 12.5px; color: var(--muted); }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-mrq__viewport { overflow-x: auto; -webkit-mask-image: none; mask-image: none; }
+    .mb-mrq__track { transform: none !important; padding: 0 20px; }
+  }
+</style>
+<script data-motion-block="mb-infinite-hover-marquee">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-infinite-hover-marquee"] = function mountHoverMarquee(root, opts = {}) {
+    if (!root) return { destroy() {} };
+    const viewport = root.querySelector(".mb-mrq__viewport");
+    const track = root.querySelector(".mb-mrq__track");
+    if (!viewport || !track) return { destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) return { destroy() {} };
+
+    const baseSpeed = typeof opts.speed_px === "number" ? opts.speed_px : 54;
+    const originals = Array.from(track.children);
+    originals.forEach((node) => {
+      const clone = node.cloneNode(true);
+      clone.setAttribute("aria-hidden", "true");
+      track.appendChild(clone);
+    });
+
+    let x = 0;
+    let curSpeed = baseSpeed;
+    let targetSpeed = baseSpeed;
+    let dragVel = 0;
+    let dragging = false;
+    let lastClientX = 0;
+    let lastTs = performance.now();
+    let rafId = 0;
+
+    function tick(now) {
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      const half = track.scrollWidth / 2;
+      if (half > 0) {
+        if (!dragging) {
+          curSpeed += (targetSpeed - curSpeed) * 0.08;
+          x -= curSpeed * dt;
+          x += dragVel;
+          dragVel *= 0.92;
+        }
+        if (x <= -half) x += half;
+        if (x > 0) x -= half;
+        track.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0)`;
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    const onEnter = () => { targetSpeed = baseSpeed * 0.22; };
+    const onLeave = () => { targetSpeed = baseSpeed; dragging = false; viewport.classList.remove("is-drag"); };
+    const onDown = (e) => {
+      dragging = true;
+      lastClientX = e.clientX;
+      dragVel = 0;
+      viewport.classList.add("is-drag");
+      viewport.setPointerCapture?.(e.pointerId);
+    };
+    const onMove = (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastClientX;
+      lastClientX = e.clientX;
+      x += dx;
+      dragVel = dx * 0.7;
+    };
+    const onUp = () => { dragging = false; viewport.classList.remove("is-drag"); };
+
+    viewport.addEventListener("pointerenter", onEnter);
+    viewport.addEventListener("pointerleave", onLeave);
+    viewport.addEventListener("pointerdown", onDown);
+    viewport.addEventListener("pointermove", onMove);
+    viewport.addEventListener("pointerup", onUp);
+    rafId = requestAnimationFrame(tick);
+
+    return {
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        viewport.removeEventListener("pointerenter", onEnter);
+        viewport.removeEventListener("pointerleave", onLeave);
+        viewport.removeEventListener("pointerdown", onDown);
+        viewport.removeEventListener("pointermove", onMove);
+        viewport.removeEventListener("pointerup", onUp);
+      },
+    };
+  };
+</script>

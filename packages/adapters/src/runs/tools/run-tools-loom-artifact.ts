@@ -52,6 +52,7 @@ import {
   ensureDesignSystemCardLinkedOnCanvas,
   extractGeneratedArtifactHtml,
   extractGeneratedDocumentMarkdown,
+  hydrateDeclaredVideoSlotsForL4,
   injectResolvedImageSlotsIntoHtml,
   inspectTargetUpstreamProcessState,
   orchestrateWebpageProcessMilestones,
@@ -120,8 +121,7 @@ class SurgicalPatchPreservedError extends Error {
   }
 }
 
-const ARTIFACT_IDLE_TIMEOUT_MS = 300_000;
-const ARTIFACT_VIDEO_INITIAL_WAIT_MS = 15_000;
+const ARTIFACT_IDLE_TIMEOUT_MS = 0;
 const MAX_BACKGROUND_ARTIFACT_IMAGES = 3;
 const MAX_BACKGROUND_ARTIFACT_VIDEOS = 2;
 
@@ -130,6 +130,7 @@ export {
   buildStreamingPreviewHtml,
   extractGeneratedArtifactHtml,
   extractGeneratedDocumentMarkdown,
+  hydrateDeclaredVideoSlotsForL4,
   injectResolvedImageSlotsIntoHtml,
   type LoomArtifactFormat,
 };
@@ -1076,7 +1077,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         };
       };
 
-      const videoWaitBudgetMs = shouldWait ? 0 : ARTIFACT_VIDEO_INITIAL_WAIT_MS;
+      const videoWaitBudgetMs = 0;
       const videoJobsPromise =
         videoSpecs.length > 0 && format !== "document"
           ? (async () => {
@@ -1375,6 +1376,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             agentId: scoped.agentId,
             projectId,
             writeFile: (args) => canvasStore.writeFile(args),
+            resolveSafeFilePath: (rel) => canvasStore.resolveSafeFilePath(scoped.key, rel),
           },
           onImageSlotReady: async ({ slot, url }) => {
             await notifyLoomCanvasUpdated(ctx, {
@@ -1677,6 +1679,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       }
 
       let generatedBody: string;
+      let notifyV1Persisted: ((savedPath: string) => void) | undefined;
       if (!extractedBody && format !== "document") {
         // Unified streaming HTML/presentation kernel shared with canvas-card generation
         const streamResult = await runStreamingHtmlArtifactGeneration({
@@ -1708,6 +1711,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             agentId: scoped.agentId,
             projectId,
             writeFile: (args) => canvasStore.writeFile(args),
+            resolveSafeFilePath: (rel) => canvasStore.resolveSafeFilePath(scoped.key, rel),
           },
           resolvedImages,
           pendingImageSpecs: allPendingImageSpecs,
@@ -1792,10 +1796,78 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
                 allPendingImageSpecs,
               )
             : streamResult.html;
-        generatedBody =
+        let resolveV1Persisted: (() => void) | undefined;
+        let persistedOutputPath = outputPath;
+        const v1PersistedPromise = new Promise<void>((resolve) => {
+          resolveV1Persisted = resolve;
+        });
+        let htmlWithVideos =
           resolvedVideos.size > 0
             ? injectResolvedVideoSlotsIntoHtml(withExtraImages, resolvedVideos, videoSpecs)
             : withExtraImages;
+        if (
+          format === "webpage" &&
+          effectiveMediaTier === "full-media" &&
+          videoSpecs.length === 0 &&
+          !process.env.VITEST
+        ) {
+          const declaredVideoHydration = await hydrateDeclaredVideoSlotsForL4({
+            html: htmlWithVideos,
+            mediaService: services.mediaService,
+            mediaReady: services.mediaReady,
+            mediaCapabilities,
+            effectiveMediaTier,
+            scopedKey: scoped.key,
+            agentId: scoped.agentId,
+            projectId,
+            designSystemMarkdown: designSystem?.markdown,
+            styleAnchor: refinedMediaDna.styleAnchor,
+            encodeFileUrl: encodeWorkspaceFileUrl,
+            resolveSafeFilePath: (rel) => canvasStore.resolveSafeFilePath(scoped.key, rel),
+            initialWaitBudgetMs: 0,
+            readyToBackfill: v1PersistedPromise,
+            onLateVideoReady: async (lateVideo) => {
+              try {
+                const current = await canvasStore.readTextFile(scoped.key, persistedOutputPath);
+                if (!current.content.trim()) return;
+                const updated = injectResolvedVideoSlotsIntoHtml(
+                  current.content,
+                  new Map([[lateVideo.slot, lateVideo]]),
+                  [{ slot: lateVideo.slot, prompt: lateVideo.prompt, role: lateVideo.role }],
+                );
+                if (updated !== current.content) {
+                  await canvasStore.writeFile({
+                    agentId: scoped.key,
+                    path: persistedOutputPath,
+                    text: updated,
+                  });
+                  await bestEffort(
+                    "loom-artifact-late-video-notify",
+                    notifyLoomCanvasUpdated(ctx, {
+                      projectId,
+                      revision: 0,
+                      nodeIds: [cardIdForJob],
+                      phase: "updated",
+                      kind: format,
+                      title: initialTitle,
+                    }),
+                  );
+                }
+              } catch {
+                // Non-blocking background backfill
+              }
+            },
+          });
+          htmlWithVideos = declaredVideoHydration.html;
+          for (const v of declaredVideoHydration.resolvedVideos) {
+            resolvedVideos.set(v.slot, v);
+          }
+        }
+        generatedBody = htmlWithVideos;
+        notifyV1Persisted = (savedPath: string) => {
+          persistedOutputPath = savedPath;
+          resolveV1Persisted?.();
+        };
       } else {
         if (!extractedBody) {
           const rawOutput = await runNativeLoomDocumentGeneration({
@@ -1901,6 +1973,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         path: outputPath,
         text: generatedBody,
       });
+      notifyV1Persisted?.(saved.path);
       let activeVersionId: string | undefined;
       let initialVersionEntry: LoomCanvasRecord | undefined;
       try {

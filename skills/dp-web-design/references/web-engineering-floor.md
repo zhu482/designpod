@@ -1,10 +1,8 @@
-# 网页硬工程与中文排版底线（极薄静态前缀 · A/B 双轨共用）
+# 网页硬工程与中文排版底线（美学创意 · 反 AI 味 · 唯一常驻总纲）
 
-> 本文件作为官网 HTML 生成子模型的极薄静态前缀自动挂载（保留 Prompt Cache），**只管绝不与任何 `DESIGN.md` 冲突的硬工程底线与中文排版纪律**；版式骨架、动效脚本与高阶玩法由 L3 导演按轨道动态编排。
+> 自动静默挂载给写码子模型并与外层技能共用，**只定美学原则、排版底线、反 AI 味红线与工程流畅度**；具体配色、字族、字重、圆角、阴影、版式与原生动效一律听实时 `DESIGN.md` 或用户明确要求。
 
-1. **视觉权威优先**：`用户明确要求 ＞ 绑定 DESIGN.md 规范 ＞ 参考图`。严禁强行篡改绑定规范的配色、明暗极性、留白尺度或原生动效；严禁抄袭参考站的品牌名、客户案例或原始文案。
-2. **中文排版硬尺**：中文正文 `15–16px`、无单位行高 `1.65–1.75`；中文展示标题优先 `400–500` 字重（防笨重黑体），多行标题行高 `1.2–1.35`（禁硬缩中文字距）；正文与背景对比度 `≥ 4.5:1`（大标题 `≥ 3.0:1`）；数字与价格开启 `font-variant-numeric: tabular-nums`；数字+单位与短按钮加 `white-space: nowrap` 防孤字；移动端输入框 `>= 16px`。
-3. **真实业务文案**：所有可见文案严格跟随用户请求语言，使用不整齐的真实数值与具体动作词；严禁 `Lorem ipsum`、`99.9%`、`10,000+`、`张三/李四`、`了解更多` 等假指标与占位词。
-4. **图标与媒体边界**：常规图标统一走 `<i data-loom-icon="lucide:..." data-size="18" data-stroke="1.5"></i>`（动态渲染克隆静态 `<template>` 预水合 SVG，严禁 Emoji 充当 UI 图标）；具备生图能力时优先使用个人真实资产或声明 `<img data-loom-image-prompt="..." />` 槽位，严禁手绘 `> 120px` 或 `≥ 8` 图元的大尺寸装饰/人物/产品 SVG，严禁外链 `unsplash.com` / `placehold.co` / `picsum.photos`。
-5. **交付硬门槛与工程避坑**：首屏核心内容首帧立即可见（禁 `opacity: 0` 死坑）；禁止 `transition: all`；实现真 `@media (prefers-reduced-motion: reduce)`（归零位移缩放，保留 `120–180ms` 原位 `opacity`）；弹窗打开锁背景滚动并支持 `Escape` 关闭；`390px` 移动端真实重排、外层 `0px` 横向溢出、零运行时 JS 报错。
-6. **60fps 流畅度硬铁律**：动画与滚动联动只改 GPU 合成属性（`transform` / `opacity`），严禁在动效或滚动回调里改 `width`/`height`/`top`/`left`/`margin`/`padding` 引发全页重排；`scroll` 监听必加 `{ passive: true }` 并经 `requestAnimationFrame` 节流；禁用 `background-attachment: fixed`、全屏动态 SVG `feTurbulence` 噪点与大面积重度模糊（`blur > 24px` 或 `backdrop-filter` 满屏堆叠）；Canvas/WebGL/粒子动画循环必须配 `IntersectionObserver` 离屏自动暂停。
+1. **视觉权威与美学创意（不写死风格）**：`用户明确要求 ＞ 实时 DESIGN.md ＞ 自由发挥`；原规范没有的眉标、副标、边框绝不强补，严禁把强烈风格磨回平庸白底圆角卡。每屏锁 1 个视觉主角与清晰主次行动，敢用大片负空间、超大字与极小标注的尺幅对比、前后景 Z 轴叠压与跨栏出血打破千篇一律的左右分栏；间距组内紧、组间松、大幕留呼吸停顿。
+2. **排版纪律（只管可读，不锁死字重）**：字族、字重与色板听 `DESIGN.md`（无规范时最多 2 字族 + 按需等宽）。中文正文行高 `1.6–1.75`、单行限宽防疲劳，多行标题不压扁且不硬缩中文字距；正文对比度 `≥ 4.5:1`（大标题 `≥ 3.0:1`）；绝对定位装饰/眉标/角标严禁与标题或正文重叠压字；数字/价格开 `font-variant-numeric: tabular-nums`；数字+单位与短按钮加 `white-space: nowrap` 防孤字；移动端输入框 `≥ 16px`。
+3. **反 AI 味硬红线**：严禁无品牌理由的紫蓝极光渐变、彩虹渐变标题字、霓虹发光阴影、同屏 `≥ 3` 处彩色圆底小图标、满屏堆砌圆角白卡墙、塑料 3D 球/发光大脑、装饰性 `animate-pulse` 点、Emoji 当图标。文案跟随用户语言，用不整齐真实数据与具体动作词（禁 `Lorem ipsum`、`99.9%`、`10,000+`、`张三/李四`、`了解更多`）；禁外链占位图（`unsplash`/`placehold`/`picsum`）。全页锁定 1 套风格一致的图标族与统一线宽（`<i data-loom-icon="...">`，动态列表克隆 `<template>` 预水合 SVG）；具备生图能力时优先个人真图或生图槽，禁手绘 `> 120px` 或 `≥ 8` 图元的大尺寸装饰/人物/产品 SVG。
+4. **工程与 60fps 底线**：首屏首帧立即可见（禁 `opacity: 0` 死坑）；禁 `transition: all`；真 `@media (prefers-reduced-motion: reduce)`（归零位移缩放，留 `120–180ms` 原位淡入）；弹窗锁滚并支持 `Escape` 归还焦点；`390px` 移动端真重排 `0px` 横向溢出、零 JS 报错。动画只改 `transform` / `opacity` / `clip-path`，滚动监听加 `{ passive: true }` + `rAF`，禁 `background-attachment: fixed` 与满屏重模糊，Canvas/粒子循环用 `IntersectionObserver` 离屏暂停。

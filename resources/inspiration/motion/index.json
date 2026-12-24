@@ -1,0 +1,1166 @@
+{
+  "version": "1.0.0",
+  "total": 22,
+  "categories": [
+    "typography",
+    "media-showcase",
+    "transitions",
+    "surfaces-optics",
+    "data-callouts",
+    "camera-spatial",
+    "interactions"
+  ],
+  "items": [
+    {
+      "id": "mb-card-flip-3d-reveal",
+      "name": "功能卡 3D 翻面掠光揭结论",
+      "name_en": "3D Card Flip Specular Outcome Reveal",
+      "category": "transitions",
+      "tags": [
+        "3d-flip",
+        "card-flip",
+        "outcome",
+        "specular",
+        "bento",
+        "before-after",
+        "翻面",
+        "结论卡片",
+        "受光扫过",
+        "成果连报"
+      ],
+      "mediums": [
+        "web",
+        "slides",
+        "video"
+      ],
+      "drivers": [
+        "timeline",
+        "click"
+      ],
+      "placements": [
+        "section",
+        "card"
+      ],
+      "intents": [
+        "reveal",
+        "compare",
+        "callout"
+      ],
+      "requires_assets": [
+        "none"
+      ],
+      "feel": "crisp",
+      "quality_score": 9.3,
+      "risk_tier": "safe",
+      "summary": "一排三张功能卡按错峰节奏沿 Y 轴 3D 翻面（-10°蓄力后仰→194°过冲→阻尼弹簧落定 180°），侧棱最薄瞬间掠过一道与角度联动的物理受光，背面翻出高对比结论大数字与前后对照条，支持点击单卡复翻与时间轴进度 t 驱动。",
+      "use_when": [
+        "功能界面到实测成果的一一对应叙事（三连成果指标）",
+        "产品发布会页或 PPT 关键数据揭晓段",
+        "Bento 指标卡片需要点击翻看详细参数与实测结果"
+      ],
+      "engine": "vanilla-js",
+      "dependencies": [],
+      "supports_progress_t": true,
+      "slot_keys": [
+        "eyebrow",
+        "headline",
+        "cards"
+      ]
+    },
+    {
+      "id": "mb-drag-reorder-list",
+      "name": "物理拖拽重排列表",
+      "name_en": "FLIP Physics Drag-to-Reorder List",
+      "category": "interactions",
+      "tags": [
+        "drag-reorder",
+        "sortable",
+        "flip",
+        "list",
+        "micro-interaction",
+        "拖拽重排",
+        "列表排序",
+        "平滑让位",
+        "微交互"
+      ],
+      "mediums": [
+        "web",
+        "app"
+      ],
+      "drivers": [
+        "pointer"
+      ],
+      "placements": [
+        "card",
+        "control"
+      ],
+      "intents": [
+        "reorder",
+        "feedback"
+      ],
+      "requires_assets": [
+        "none"
+      ],
+      "feel": "crisp",
+      "quality_score": 8.9,
+      "risk_tier": "safe",
+      "summary": "按住任意列表项拖动时条目微幅抬升离面并投下柔影，经过邻项时通过 FLIP 动画让相邻条目平滑滑移让位，松手瞬间弹性落定新位置，零第三方拖拽库依赖。",
+      "use_when": [
+        "任务优先级队列、播放列表、图层顺序或导航项拖拽排序",
+        "SaaS 配置面板与工作台卡片顺序调整",
+        "需要丝滑触感但不想引入重型拖拽库的轻量页面"
+      ],
+      "engine": "vanilla-js",
+      "dependencies": [],
+      "supports_progress_t": false,
+      "slot_keys": [
+        "items"
+      ]
+    },
+    {
+      "id": "mb-dual-liquid-xray",
+      "name": "双真图液态水银融球 X 光透视",
+      "name_en": "Dual-Image Liquid Metaball X-Ray",
+      "category": "media-showcase",
+      "tags": [
+        "x-ray",
+        "liquid-mask",
+        "cutaway",
+        "dual-photo",
+        "hardware",
+        "透视",
+        "拆解",
+        "液态融球"
+      ],
+      "mediums": [
+        "web",
+        "slides",
+        "video"
+      ],
+      "drivers": [
+        "pointer",
+        "timeline"
+      ],
+      "placements": [
+        "hero",
+        "section",
+        "card"
+      ],
+      "intents": [
+        "compare",
+        "reveal",
+        "showcase"
+      ],
+      "requires_assets": [
+        "dual-aligned-image"
+      ],
+      "feel": "fluid",
+      "quality_score": 9.4,
+      "risk_tier": "safe",
+      "summary": "两张 1:1 像素对齐的外观与内部结构图叠放，指针滑过或按进度 t 扫描时以粘滞液态融球实时融开外壳，揭示内部工程蓝图或夜景。",
+      "use_when": [
+        "旗舰硬件外观与内部结构拆解对比",
+        "建筑日景/夜景或改造前后对比",
+        "已具备两张构图完全对齐的高清图"
+      ],
+      "engine": "vanilla-svg",
+      "dependencies": [],
+      "supports_progress_t": true,
+      "slot_keys": [
+        "outer-image",
+        "inner-image",
+        "hint-text"
+      ]
+    },
+    {
+      "id": "mb-flashlight-border-grid",
+      "name": "跨卡片精密探照灯边框",
+      "name_en": "Cross-Gutter Flashlight Border Grid",
+      "category": "surfaces-optics",
+      "tags": [
+        "optics",
+        "border-glow",
+        "flashlight",
+        "bento",
+        "saas",
+        "specs",
+        "探照灯",
+        "边框光",
+        "光学材质"
+      ],
+      "mediums": [
+        "web",
+        "slides"
+      ],
+      "drivers": [
+        "pointer"
+      ],
+      "placements": [
+        "section",
+        "card"
+      ],
+      "intents": [
+        "showcase",
+        "feedback"
+      ],
+      "requires_assets": [
+        "none"
+      ],
+      "feel": "crisp",
+      "quality_score": 8.9,
+      "risk_tier": "safe",
+      "summary": "父容器统一追踪指针坐标并透传至相邻卡片 1px 极细边框层，指针跨过缝隙时邻边同步透出克制的 DESIGN.md 主色切边光晕。",
+      "use_when": [
+        "SaaS 核心特性网格或硬件实测参数矩阵",
+        "深色/浅色极简精密工业界面",
+        "需要不靠廉价浮起阴影也能体现交互质感的卡片组"
+      ],
+      "engine": "css",
+      "dependencies": [],
+      "supports_progress_t": false,
+      "slot_keys": [
+        "cards"
+      ]
+    },
+    {
+      "id": "mb-hold-to-confirm-button",
+      "name": "长按蓄力防误触确认按钮",
+      "name_en": "Hold-to-Confirm Destructive Action Button",
+      "category": "interactions",
+      "tags": [
+        "hold-to-confirm",
+        "press-and-hold",
+        "micro-interaction",
+        "button",
+        "confirm",
+        "长按确认",
+        "防误触",
+        "蓄力按钮",
+        "微交互"
+      ],
+      "mediums": [
+        "web",
+        "app"
+      ],
+      "drivers": [
+        "click",
+        "pointer"
+      ],
+      "placements": [
+        "control"
+      ],
+      "intents": [
+        "feedback"
+      ],
+      "requires_assets": [
+        "none"
+      ],
+      "feel": "heavy",
+      "quality_score": 8.9,
+      "risk_tier": "safe",
+      "summary": "高危操作防误触按钮：按住 1.2 秒期间反色进度层从左到右丝滑铺满并切换提示文案，中途松手立即弹性回退取消，蓄满后干脆落定确认态并展示勾选图标。",
+      "use_when": [
+        "删除、发布、覆盖、不可逆提交等高风险操作确认",
+        "替代烦人的二次确认弹窗，用物理时长建立心理确认感",
+        "桌面端与移动端皆友好的高级微交互控件"
+      ],
+      "engine": "vanilla-js",
+      "dependencies": [],
+      "supports_progress_t": false,
+      "slot_keys": [
+        "idle-label",
+        "holding-label",
+        "done-label"
+      ]
+    },
+    {
+      "id": "mb-infinite-hover-marquee",
+      "name": "悬停减速可拖拽无限画廊条",
+      "name_en": "Hover-Decelerating Draggable Infinite Marquee",
+      "category": "media-showcase",
+      "tags": [
+        "marquee",
+        "infinite-slider",
+        "logo-wall",
+        "gallery",
+        "draggable",
+        "跑马灯",
+        "无限滚动",
+        "悬停减速",
+        "作品条",
+        "Logo墙"
+      ],
+      "mediums": [
+        "web"
+      ],
+      "drivers": [
+        "timeline",
+        "pointer"
+      ],
+      "placements": [
+        "section",
+        "full-bleed"
+      ],
+      "intents": [
+        "showcase"
+      ],
+      "requires_assets": [
+        "none"
+      ],
+      "feel": "smooth",
+      "quality_score": 9,
+      "risk_tier": "safe",
+      "summary": "无缝双轨道无限横向流动展示条：平时以克制匀速巡航，鼠标悬停时速度平滑衰减至 22% 方便细看，且支持按住左右拖拽拨动并带惯性平滑恢复巡航，两侧带柔和渐隐边缘。",
+      "use_when": [
+        "官网客户 Logo 墙、合作品牌带或用户评价横向流",
+        "作品集案例条、设计组件或硬件图集无缝巡礼",
+        "需要持续呼吸感但不能抢走主视线的轻量动态段落"
+      ],
+      "engine": "vanilla-js",
+      "dependencies": [],
+      "supports_progress_t": false,
+      "slot_keys": [
+        "items"
+      ]
+    },
+    {
+      "id": "mb-interruptible-spring-drawer",
+      "name": "可打断触发源物理抽屉",
+      "name_en": "Interruptible Origin-Aware Spring Drawer",
+      "category": "interactions",
+      "tags": [
+        "drawer",
+        "modal",
+        "interruptible",
+        "spring",
+        "linear-easing",
+        "抽屉",
+        "弹窗",
+        "可打断"
+      ],
+      "mediums": [
+        "web",
+        "app"
+      ],
+      "drivers": [
+        "pointer",
+        "click"
+      ],
+      "placements": [
+        "modal",
+        "control"
+      ],
+      "intents": [
+        "morph",
+        "feedback"
+      ],
+      "requires_assets": [
+        "none"
+      ],
+      "feel": "heavy",
+      "quality_score": 9,
+      "risk_tier": "safe",
+      "summary": "从触发源角落以 scale(0.96)→1 舒展的物理抽屉，纯 CSS linear() 微顿落锁、退场比进场快 0.62×、任意时刻中途连点可无缝折返零跳帧。",
+      "use_when": [
+        "预订配置面板、详情侧滑抽屉、操作浮层",
+        "需要高质感开关反馈的网页核心转化动作"
+      ],
+      "engine": "css",
+      "dependencies": [],
+      "supports_progress_t": false,
+      "slot_keys": [
+        "title",
+        "body"
+      ]
+    },
+    {
+      "id": "mb-kinetic-line-mask",
+      "name": "行遮罩爆发切字 + 进度逐词点亮",
+      "name_en": "Kinetic Line Mask & Word Progress Reveal",
+      "category": "typography",
+      "tags": [
+        "typography",
+        "line-mask",
+        "word-fill",
+        "editorial",
+        "headline",
+        "切字",
+        "动态排版",
+        "标题"
+      ],
+      "mediums": [
+        "web",
+        "slides",
+        "video"
+      ],
+      "drivers": [
+        "timeline",
+        "scroll"
+      ],
+      "placements": [
+        "hero",
+        "section"
+      ],
+      "intents": [
+        "reveal",
+        "scroll-story"
+      ],
+      "requires_assets": [
+        "none"
+      ],
+      "feel": "crisp",
+      "quality_score": 9.1,
+      "risk_tier": "safe",
+      "summary": "大标题以行遮罩爆发切出（自动预留 0.08em 防切字母下延），配合副段落按统一进度 t∈[0,1] 逐词点亮，适合网页、PPT 与片头视频。",
+      "use_when": [
+        "品牌首屏大标题或宣言屏",
+        "PPT 封面大字与金句逐段切入",
+        "宣传片文字开场与口播大字"
+      ],
+      "engine": "vanilla-js",
+      "dependencies": [],
+      "supports_progress_t": true,
+      "slot_keys": [
+        "eyebrow",
+        "lines",
+        "manifesto"
+      ]
+    },
+    {
+      "id": "mb-letter-3d-swap-nav",
+      "name": "3D 翻转字符悬停导航词",
+      "name_en": "Staggered 3D Character-Flip Navigation Links",
+      "category": "typography",
+      "tags": [
+        "letter-3d-swap",
+        "letter-swap",
+        "nav",
+        "hover-text",
+        "3d-text",
+        "字符翻转",
+        "立体导航",
+        "悬停动效",
+        "排版交互"
+      ],
+      "mediums": [
+        "web"
+      ],
+      "drivers": [
+        "pointer"
+      ],
+      "placements": [
+        "nav",
+        "hero",
+        "inline"
+      ],
+      "intents": [
+        "navigate",
+        "feedback"
+      ],
+      "requires_assets": [
+        "none"
+      ],
+      "feel": "crisp",
+      "quality_score": 8.9,
+      "risk_tier": "safe",
+      "summary": "鼠标悬停导航词或按钮时，每个字符按 22ms 错峰沿 X 轴 90° 立体翻转替换为强调色/斜体新字形，移开顺滑复位，给极简官网顶栏或目录列表极强的设计工程辨识度。",
+      "use_when": [
+        "设计工作室、独立品牌网站的主导航或作品目录列表",
+        "全屏菜单页的大号文字链接交互",
+        "需要干净利落但不流于普通变色的链接悬停反馈"
+      ],
+      "engine": "vanilla-js",
+      "dependencies": [],
+      "supports_progress_t": false,
+      "slot_keys": [
+        "links"
+      ]
+    },
+    {
+      "id": "mb-macos-physics-dock",
+      "name": "macOS 物理放大悬浮 Dock",
+      "name_en": "macOS Physics Magnification Dock",
+      "category": "interactions",
+      "tags": [
+        "dock",
+        "macos",
+        "magnification",
+        "navigation",
+        "spring",
+        "悬浮导航",
+        "物理放大",
+        "底部栏",
+        "微交互"
+      ],
+      "mediums": [
+        "web",
+        "app"
+      ],
+      "drivers": [
+        "pointer"
+      ],
+      "placements": [
+        "nav",
+        "control"
+      ],
+      "intents": [
+        "navigate",
+        "feedback"
+      ],
+      "requires_assets": [
+        "none"
+      ],
+      "feel": "fluid",
+      "quality_score": 9.1,
+      "risk_tier": "safe",
+      "summary": "桌面级底部悬浮图标 Dock，指针横向划过时按连续距离高斯衰减实时放大邻近图标并自然推开间距，上方浮现对应文字标签，移开后带阻尼弹簧平滑回位。",
+      "use_when": [
+        "个人主页、作品集或创意工作台的底部悬浮快捷导航栏",
+        "工具类 Web App 底部浮动操作坞",
+        "5~8 个高识别度图标的快捷切换入口"
+      ],
+      "engine": "vanilla-js",
+      "dependencies": [],
+      "supports_progress_t": false,
+      "slot_keys": [
+        "items"
+      ]
+    },
+    {
+      "id": "mb-magnetic-dual-button",
+      "name": "双层指针磁吸主按钮",
+      "name_en": "Dual-Layer Magnetic CTA Button",
+      "category": "interactions",
+      "tags": [
+        "magnetic",
+        "cta",
+        "button",
+        "spring",
+        "pointer-attract",
+        "磁吸按钮",
+        "双层视差",
+        "指针牵引",
+        "微交互"
+      ],
+      "mediums": [
+        "web"
+      ],
+      "drivers": [
+        "pointer"
+      ],
+      "placements": [
+        "control",
+        "hero"
+      ],
+      "intents": [
+        "feedback",
+        "navigate"
+      ],
+      "requires_assets": [
+        "none"
+      ],
+      "feel": "crisp",
+      "quality_score": 8.9,
+      "risk_tier": "safe",
+      "summary": "按钮外壳与内部文案分别绑定不同磁吸系数的物理弹簧，鼠标靠近并晃动时产生微距分层牵引视差，移开后带细腻回弹归位，让首屏主 CTA 极具触感。",
+      "use_when": [
+        "首屏主行动号召按钮（CTA）或关键跳转胶囊",
+        "设计工作室、品牌官网的联系/预约按钮",
+        "需要高质感微距悬停反馈的孤立重点按钮"
+      ],
+      "engine": "vanilla-js",
+      "dependencies": [],
+      "supports_progress_t": false,
+      "slot_keys": [
+        "label"
+      ]
+    },
+    {
+      "id": "mb-media-between-text-scroll",
+      "name": "滚轮撑开文字夹图",
+      "name_en": "Media Expanding Between Split Text",
+      "category": "media-showcase",
+      "tags": [
+        "media-between-text",
+        "split-open",
+        "editorial",
+        "scroll-reveal",
+        "hero",
+        "文字夹图",
+        "撑开揭幕",
+        "杂志排版",
+        "滚轮展开"
+      ],
+      "mediums": [
+        "web",
+        "slides",
+        "video"
+      ],
+      "drivers": [
+        "scroll",
+        "timeline"
+      ],
+      "placements": [
+        "hero",
+        "section"
+      ],
+      "intents": [
+        "reveal",
+        "scroll-story",
+        "showcase"
+      ],
+      "requires_assets": [
+        "single-image"
+      ],
+      "feel": "smooth",
+      "quality_score": 9,
+      "risk_tier": "safe",
+      "summary": "左右两段巨型编辑部标题初始紧密贴合，随滚轮或时间轴推进向两侧自然退让，中央画框同步撑开并轻柔缩放揭示高清主图，极具时尚/建筑/工业设计网站的高级杂志开篇感。",
+      "use_when": [
+        "品牌首屏或大章节开篇（关键词 + 核心主视觉）",
+        "作品集案例入口或设计宣言段落",
+        "PPT / 视频片头从文字自然切入画面的桥段"
+      ],
+      "engine": "vanilla-js",
+      "dependencies": [],
+      "supports_progress_t": true,
+      "slot_keys": [
+        "left-text",
+        "image",
+        "right-text"
+      ]
+    },
+    {
+      "id": "mb-morphing-card-dialog",
+      "name": "卡片原地变形展开详情弹层",
+      "name_en": "Shared-Element Morphing Card Dialog",
+      "category": "transitions",
+      "tags": [
+        "morphing-dialog",
+        "shared-layout",
+        "flip",
+        "app-store",
+        "modal",
+        "原地变形",
+        "共享元素",
+        "详情弹窗",
+        "卡片展开"
+      ],
+      "mediums": [
+        "web",
+        "app"
+      ],
+      "drivers": [
+        "click"
+      ],
+      "placements": [
+        "card",
+        "modal"
+      ],
+      "intents": [
+        "morph",
+        "showcase"
+      ],
+      "requires_assets": [
+        "single-image"
+      ],
+      "feel": "crisp",
+      "quality_score": 9.3,
+      "risk_tier": "safe",
+      "summary": "点击产品或作品卡片时，卡片外壳与主图通过真实 FLIP 共享元素算法原地弹性变形展开为居中详情弹层，背景柔和虚化，点击遮罩或按 Esc 丝滑缩回原位，带来 App Store 级连续空间感。",
+      "use_when": [
+        "作品集案例、产品陈列网格点击查看详情",
+        "团队成员、硬件参数或设计灵感卡片的原位展开",
+        "希望避免生硬弹窗跳转、保持空间连续性的交互"
+      ],
+      "engine": "vanilla-js",
+      "dependencies": [],
+      "supports_progress_t": false,
+      "slot_keys": [
+        "image",
+        "title",
+        "subtitle",
+        "body"
+      ]
+    },
+    {
+      "id": "mb-portal-clip-expand",
+      "name": "圆角时空穿门推镜转场",
+      "name_en": "Pinned Portal Clip-Path Expansion",
+      "category": "transitions",
+      "tags": [
+        "portal",
+        "clip-path",
+        "zoom",
+        "hero",
+        "scroll-pin",
+        "穿门",
+        "推镜",
+        "转场",
+        "开屏"
+      ],
+      "mediums": [
+        "web",
+        "slides",
+        "video"
+      ],
+      "drivers": [
+        "scroll",
+        "timeline"
+      ],
+      "placements": [
+        "hero",
+        "full-bleed"
+      ],
+      "intents": [
+        "reveal",
+        "scroll-story",
+        "showcase"
+      ],
+      "requires_assets": [
+        "single-image"
+      ],
+      "feel": "heavy",
+      "quality_score": 9.2,
+      "risk_tier": "safe",
+      "summary": "中央圆角取景窗随进度 t∈[0,1] 平滑撕裂放大至全屏，背景巨字双向让路、内部大图微缩推进，兼顾网页钉屏穿门与视频/PPT 镜头转场。",
+      "use_when": [
+        "旗舰硬件、建筑空间或强视觉品牌开屏",
+        "宣传片由局部取景框推入全屏主镜",
+        "PPT 封面进入正文的镜头穿门转场"
+      ],
+      "engine": "vanilla-js",
+      "dependencies": [],
+      "supports_progress_t": true,
+      "slot_keys": [
+        "hero-image",
+        "bg-top",
+        "bg-bottom",
+        "headline",
+        "subcopy"
+      ]
+    },
+    {
+      "id": "mb-progressive-blur-card",
+      "name": "悬停渐进式景深毛玻璃图卡",
+      "name_en": "Progressive Multi-Layer Backdrop Blur Card",
+      "category": "surfaces-optics",
+      "tags": [
+        "progressive-blur",
+        "backdrop-blur",
+        "glass-card",
+        "hover-reveal",
+        "editorial",
+        "渐进模糊",
+        "毛玻璃卡片",
+        "景深模糊",
+        "作品卡"
+      ],
+      "mediums": [
+        "web",
+        "slides"
+      ],
+      "drivers": [
+        "pointer",
+        "timeline"
+      ],
+      "placements": [
+        "card",
+        "section"
+      ],
+      "intents": [
+        "showcase",
+        "reveal"
+      ],
+      "requires_assets": [
+        "single-image"
+      ],
+      "feel": "smooth",
+      "quality_score": 9,
+      "risk_tier": "safe",
+      "summary": "用 6 层阶梯式遮罩叠加递增模糊半径构建真正的渐进式景深毛玻璃，彻底消除普通线性黑底遮罩的生硬边界；悬停或推进进度 t 时底部模糊柔化并优雅升出作品标题与说明。",
+      "use_when": [
+        "摄影、建筑、工业设计、音乐专辑或案例作品卡片墙",
+        "需要在高清图上叠加可读标题但不想破坏画面通透感",
+        "高级画册、杂志感落地页的图文卡片"
+      ],
+      "engine": "vanilla-js",
+      "dependencies": [],
+      "supports_progress_t": true,
+      "slot_keys": [
+        "image",
+        "title",
+        "subtitle"
+      ]
+    },
+    {
+      "id": "mb-scroll-stacking-cards",
+      "name": "滚轮景深堆叠叙事卡",
+      "name_en": "Scroll Depth Stacking Cards",
+      "category": "camera-spatial",
+      "tags": [
+        "stacking-cards",
+        "sticky-scroll",
+        "scroll-story",
+        "depth",
+        "product-story",
+        "堆叠卡片",
+        "滚轮叙事",
+        "景深层叠",
+        "粘性卡片"
+      ],
+      "mediums": [
+        "web",
+        "slides"
+      ],
+      "drivers": [
+        "scroll",
+        "timeline"
+      ],
+      "placements": [
+        "section",
+        "card"
+      ],
+      "intents": [
+        "scroll-story",
+        "showcase"
+      ],
+      "requires_assets": [
+        "none"
+      ],
+      "feel": "heavy",
+      "quality_score": 9.1,
+      "risk_tier": "safe",
+      "summary": "多张大画幅特性卡片随滚轮逐张上滑入位，已落位的上方卡片自动按景深缩小、轻压暗并保留整齐顶边叠放，打造 Apple / 品牌故事页经典的层级推进节奏，支持确定性进度 t 驱动。",
+      "use_when": [
+        "产品核心卖点分步叙事（3~5 个阶段或支柱能力）",
+        "品牌故事页、作品集案例章节推进",
+        "长页面中需要把同级模块压缩成有景深节奏的聚焦阅读"
+      ],
+      "engine": "vanilla-js",
+      "dependencies": [],
+      "supports_progress_t": true,
+      "slot_keys": [
+        "cards"
+      ]
+    },
+    {
+      "id": "mb-sliding-mechanical-number",
+      "name": "机械滚轮式数字平滑跳动",
+      "name_en": "Mechanical Odometer Sliding Number",
+      "category": "data-callouts",
+      "tags": [
+        "sliding-number",
+        "odometer",
+        "ticker",
+        "pricing",
+        "kpi",
+        "counter",
+        "机械数字",
+        "滚轮计数器",
+        "定价切换",
+        "指标跳动"
+      ],
+      "mediums": [
+        "web",
+        "slides",
+        "video",
+        "app"
+      ],
+      "drivers": [
+        "timeline",
+        "click"
+      ],
+      "placements": [
+        "card",
+        "inline",
+        "section"
+      ],
+      "intents": [
+        "callout",
+        "feedback"
+      ],
+      "requires_assets": [
+        "none"
+      ],
+      "feel": "crisp",
+      "quality_score": 9.1,
+      "risk_tier": "safe",
+      "summary": "每位数字独立拥有 0–9 纵向滚轮轨，数值变化或按月/按年切换定价时每位数字按最短路径独立滚转落位，兼顾机械仪表的精密感与等宽对齐，支持进度 t 与动态设值。",
+      "use_when": [
+        "SaaS 定价页「按月 / 按年」价格平滑滚转切换",
+        "核心业绩 KPI、用户量、倒计时或实时仪表盘数字",
+        "PPT / 视频数据页中强调关键指标跃升的镜头"
+      ],
+      "engine": "vanilla-js",
+      "dependencies": [],
+      "supports_progress_t": true,
+      "slot_keys": [
+        "prefix",
+        "value",
+        "suffix"
+      ]
+    },
+    {
+      "id": "mb-spring-before-after-compare",
+      "name": "弹簧阻尼前后对比拉杆",
+      "name_en": "Spring-Damped Before/After Comparison Slider",
+      "category": "media-showcase",
+      "tags": [
+        "before-after",
+        "image-comparison",
+        "slider",
+        "scrub",
+        "compare",
+        "前后对比",
+        "拉杆擦除",
+        "对比展示",
+        "弹簧阻尼"
+      ],
+      "mediums": [
+        "web",
+        "slides",
+        "video"
+      ],
+      "drivers": [
+        "pointer",
+        "timeline"
+      ],
+      "placements": [
+        "section",
+        "card"
+      ],
+      "intents": [
+        "compare",
+        "reveal"
+      ],
+      "requires_assets": [
+        "dual-aligned-image"
+      ],
+      "feel": "smooth",
+      "quality_score": 9.2,
+      "risk_tier": "safe",
+      "summary": "两张 1:1 构图对齐的前后对比图叠加，中间分割拉杆支持拖拽与悬停实时擦除并带细腻弹簧阻尼惯性；同时支持确定性进度 t 自动快甩慢扫，一镜讲清改前与改后差异。",
+      "use_when": [
+        "AI 图像增强、调色、去噪、重绘等用前 vs 用后对比",
+        "设计改版前后、深浅双主题界面对比",
+        "建筑昼夜、室内翻新或渲染前后对比展示"
+      ],
+      "engine": "vanilla-js",
+      "dependencies": [],
+      "supports_progress_t": true,
+      "slot_keys": [
+        "before-image",
+        "after-image",
+        "before-label",
+        "after-label"
+      ]
+    },
+    {
+      "id": "mb-staggered-metric-bars",
+      "name": "错峰实测数据柱与标注引线",
+      "name_en": "Staggered Benchmark Bars & Callouts",
+      "category": "data-callouts",
+      "tags": [
+        "data",
+        "chart",
+        "bars",
+        "metrics",
+        "infographic",
+        "slides",
+        "数据",
+        "柱状图",
+        "对比"
+      ],
+      "mediums": [
+        "web",
+        "slides",
+        "video"
+      ],
+      "drivers": [
+        "timeline",
+        "scroll"
+      ],
+      "placements": [
+        "section",
+        "card"
+      ],
+      "intents": [
+        "callout",
+        "compare",
+        "reveal"
+      ],
+      "requires_assets": [
+        "data-series"
+      ],
+      "feel": "crisp",
+      "quality_score": 8.8,
+      "risk_tier": "safe",
+      "summary": "纯合成 scaleX 驱动的精密横向对比数据柱，按总时长封顶错峰推进并突出核心基线，HTML 默认写出终值，原生适配网页、PPT 与解说视频。",
+      "use_when": [
+        "性能基准对比、财务/增长数据页",
+        "PPT 数据结论页逐项点亮",
+        "信息图短视频指标演示"
+      ],
+      "engine": "vanilla-js",
+      "dependencies": [],
+      "supports_progress_t": true,
+      "slot_keys": [
+        "title",
+        "series"
+      ]
+    },
+    {
+      "id": "mb-text-morph-button",
+      "name": "公共字符原位变形文案",
+      "name_en": "Shared-Character FLIP Text Morph",
+      "category": "typography",
+      "tags": [
+        "text-morph",
+        "character-diff",
+        "button",
+        "micro-interaction",
+        "state-change",
+        "文字变形",
+        "公共字符",
+        "按钮状态切换",
+        "微交互"
+      ],
+      "mediums": [
+        "web",
+        "app"
+      ],
+      "drivers": [
+        "click",
+        "timeline"
+      ],
+      "placements": [
+        "control",
+        "inline"
+      ],
+      "intents": [
+        "morph",
+        "feedback"
+      ],
+      "requires_assets": [
+        "none"
+      ],
+      "feel": "crisp",
+      "quality_score": 8.8,
+      "risk_tier": "safe",
+      "summary": "按钮或状态标签在两段词之间切换（如 Continue → Confirm）时，自动比对两词共享字符并通过 FLIP 动画将相同字母原位平滑滑移复用，仅淡入淡出差异字符，细节克制惊艳。",
+      "use_when": [
+        "提交按钮状态切换（Continue → Confirm / Copy → Copied / Save → Saved）",
+        "切换开关、动态徽章或微状态提示条",
+        "追求 Apple / Linear 级精致文字反馈的控件"
+      ],
+      "engine": "vanilla-js",
+      "dependencies": [],
+      "supports_progress_t": false,
+      "slot_keys": [
+        "states"
+      ]
+    },
+    {
+      "id": "mb-variable-font-proximity",
+      "name": "可变字体指针距感字重排版",
+      "name_en": "Variable Font Pointer-Proximity Weight Typography",
+      "category": "typography",
+      "tags": [
+        "variable-font",
+        "proximity",
+        "typography",
+        "hover-text",
+        "weight",
+        "可变字体",
+        "字重变化",
+        "距感排版",
+        "指针交互"
+      ],
+      "mediums": [
+        "web"
+      ],
+      "drivers": [
+        "pointer"
+      ],
+      "placements": [
+        "hero",
+        "section",
+        "inline"
+      ],
+      "intents": [
+        "reveal",
+        "feedback"
+      ],
+      "requires_assets": [
+        "none"
+      ],
+      "feel": "fluid",
+      "quality_score": 8.8,
+      "risk_tier": "safe",
+      "summary": "将大标题拆分为独立字形节点，鼠标靠近时按高斯距离曲线实时连续插值每个字符的字重（wght）与微妙字距放大，离开后丝滑回落，呈现出极度克制的高级设计工作室质感。",
+      "use_when": [
+        "设计机构、品牌官网或作品集首屏互动宣言标题",
+        "极简文字墙与索引导航页的优雅指针回应",
+        "希望零图片、纯排版也能拥有顶级触感的页面"
+      ],
+      "engine": "vanilla-js",
+      "dependencies": [],
+      "supports_progress_t": false,
+      "slot_keys": [
+        "lines"
+      ]
+    },
+    {
+      "id": "mb-velocity-horizontal-reel",
+      "name": "纯函数横移轨道 + 速度 3D 透视斜切",
+      "name_en": "Velocity-Skewed Horizontal Camera Reel",
+      "category": "camera-spatial",
+      "tags": [
+        "horizontal-scroll",
+        "velocity-skew",
+        "camera-pan",
+        "gallery",
+        "portfolio",
+        "横滑",
+        "画卷",
+        "运镜"
+      ],
+      "mediums": [
+        "web",
+        "video"
+      ],
+      "drivers": [
+        "scroll",
+        "timeline"
+      ],
+      "placements": [
+        "section",
+        "full-bleed"
+      ],
+      "intents": [
+        "showcase",
+        "scroll-story"
+      ],
+      "requires_assets": [
+        "multi-image"
+      ],
+      "feel": "heavy",
+      "quality_score": 9,
+      "risk_tier": "safe",
+      "summary": "像轨道摄影机横向扫过 3~6 张统一比例画幅，位移严格按 t∈[0,1] 纯函数映射，并把瞬时推进速度喂给阻尼弹簧产生 3D 透视斜切与回正。",
+      "use_when": [
+        "设计师作品集、多角度微距细节展陈",
+        "建筑多空间漫游与品牌故事分步画卷",
+        "宣传片横向产品陈列推轨镜头"
+      ],
+      "engine": "vanilla-js",
+      "dependencies": [],
+      "supports_progress_t": true,
+      "slot_keys": [
+        "heading",
+        "slides"
+      ]
+    }
+  ]
+}

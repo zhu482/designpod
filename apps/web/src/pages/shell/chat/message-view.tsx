@@ -127,6 +127,7 @@ export const MessageView = memo(function MessageView({
   markedUnread = false,
   onReact,
   compactWorkflowReceipt = false,
+  onInspectSubagent,
 }: {
   artifactTarget: ArtifactTarget;
   canAnswer: boolean;
@@ -190,6 +191,8 @@ export const MessageView = memo(function MessageView({
   onReact: (message: ThreadMessage, reaction: MessageReaction) => Promise<void>;
   /** True inside the Workflows editor dock where the left canvas already displays the full graph. */
   compactWorkflowReceipt?: boolean;
+  /** Opens the Muse-style detail modal for a subagent message. */
+  onInspectSubagent?: (messageId: string) => void;
 }) {
   const { t } = useLingui();
   const isNarration =
@@ -541,11 +544,26 @@ export const MessageView = memo(function MessageView({
           if (block.kind === "subagent") {
             const { botId } = message;
             // A saved running card is a background helper's; a live one belongs to this turn.
-            const onStop =
-              botId && !message.id.startsWith("subagent:")
-                ? () => rpc.threads.stopHelper({ botId, messageId: message.id })
-                : undefined;
-            return <SubagentCard key={i} block={block} onStop={onStop} />;
+            const onStop = !message.id.startsWith("subagent:")
+              ? "groupId" in artifactTarget
+                ? () =>
+                    rpc.threads.stopHelper({
+                      groupId: artifactTarget.groupId,
+                      messageId: message.id,
+                    })
+                : botId
+                  ? () => rpc.threads.stopHelper({ botId, messageId: message.id })
+                  : undefined
+              : undefined;
+            return (
+              <SubagentCard
+                key={i}
+                messageId={message.id}
+                block={block}
+                onStop={onStop}
+                onInspect={onInspectSubagent ? () => onInspectSubagent(message.id) : undefined}
+              />
+            );
           }
           if (block.kind === "child_bot") {
             return (

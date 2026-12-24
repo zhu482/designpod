@@ -20,6 +20,8 @@ import { DESIGNPOD_QUERY_KEYS } from "../../../lib/loom/loom-query-keys";
 import type { SpaceQueries } from "../../../lib/query/query";
 import { queryClient } from "../../../lib/query/query";
 import type { createSpaceRpc } from "../../../lib/query/rpc";
+import { selectedSpaceId } from "../../../lib/query/rpc";
+import { useBoundSpaceId } from "../../../lib/query/space-rpc";
 import {
   buildDesignSystemMentions,
   buildLibraryAssetMentions,
@@ -127,12 +129,18 @@ export function useComposerMentions({
     return bots.length === 0 ? [] : mentionConnectorsFrom(connections ?? [], catalog ?? []);
   }, [bots.length, composerConnections.data]);
   const resolvedProjectId = activeLoomProjectId ?? undefined;
+  const boundSpaceId = useBoundSpaceId();
+  const activeSpaceId = boundSpaceId === undefined ? selectedSpaceId() : boundSpaceId;
   const loomCanvasQuery = useQuery({
-    queryKey: DESIGNPOD_QUERY_KEYS.canvasState(loomAgentId ?? "", resolvedProjectId ?? "active"),
-    queryFn: () =>
-      loomProjectsApi.getCanvasState(loomAgentId!, resolvedProjectId).catch(() => null),
+    queryKey: DESIGNPOD_QUERY_KEYS.canvasState(
+      loomAgentId ?? "",
+      resolvedProjectId ?? "active",
+      activeSpaceId,
+    ),
+    queryFn: () => loomProjectsApi.getCanvasState(loomAgentId!, resolvedProjectId),
     enabled: Boolean(loomAgentId),
     staleTime: 10_000,
+    retry: false,
   });
   useEffect(() => {
     if (!loomAgentId) return;

@@ -234,7 +234,7 @@ export function extractDeclaredImageSlotsFromHtml(
   maxSlots = DEFAULT_MAX_STREAMING_IMAGE_SLOTS,
 ): readonly StreamingHtmlImageSlot[] {
   if (!html?.includes("data-loom-image-prompt")) return [];
-  const cap = Math.max(1, Math.min(6, Math.round(maxSlots)));
+  const cap = Math.max(1, Math.min(10, Math.round(maxSlots)));
   const slots: StreamingHtmlImageSlot[] = [];
   const seenIds = new Set<string>();
 
@@ -298,7 +298,7 @@ export function stampStreamingImageSlotIds(
   maxSlots = DEFAULT_MAX_STREAMING_IMAGE_SLOTS,
 ): string {
   if (!html?.includes("data-loom-image-prompt")) return html;
-  const cap = Math.max(1, Math.min(6, Math.round(maxSlots)));
+  const cap = Math.max(1, Math.min(10, Math.round(maxSlots)));
   let cursor = 0;
   const seenIds = new Set<string>();
 
@@ -326,14 +326,22 @@ export function stampStreamingImageSlotIds(
       }
       const aspectRatio = normalizeImageAspectRatio(readHtmlAttr(rawAttrs, "data-loom-aspect"));
       const ratioCss = aspectRatio.replace(":", "/");
-      if (!/\baspect-ratio\s*:/i.test(nextAttrs)) {
+      const rawTreatment = readHtmlAttr(rawAttrs, "data-loom-treatment");
+      const isCutoutLike =
+        readHtmlAttr(rawAttrs, "data-loom-cutout") === "true" ||
+        rawTreatment === "cutout" ||
+        rawTreatment === "layered-depth";
+      const hasFullBleedFill =
+        /\bheight\s*:\s*100%/i.test(nextAttrs) || /\binset\s*:\s*0/i.test(nextAttrs);
+      if (!/\baspect-ratio\s*:/i.test(nextAttrs) && !hasFullBleedFill) {
         if (/\bstyle\s*=\s*"([^"]*)"/i.test(nextAttrs)) {
           nextAttrs = nextAttrs.replace(
             /\bstyle\s*=\s*"([^"]*)"/i,
             (_m, s: string) => `style="${s.trim().replace(/;?$/, ";")}aspect-ratio:${ratioCss};"`,
           );
         } else {
-          nextAttrs = `${nextAttrs} style="aspect-ratio:${ratioCss};width:100%;object-fit:cover;display:block;"`;
+          const fit = isCutoutLike ? "contain" : "cover";
+          nextAttrs = `${nextAttrs} style="aspect-ratio:${ratioCss};width:100%;object-fit:${fit};display:block;"`;
         }
       }
       return `<${tag}${nextAttrs}${isSelfClosing ? " />" : ">"}`;

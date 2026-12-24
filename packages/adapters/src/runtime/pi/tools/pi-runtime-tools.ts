@@ -75,12 +75,20 @@ function sanitizeAskOptionColors(rawColors: unknown): string[] | undefined {
 }
 
 type NormalizedAskOption = {
+  id?: string;
   label: string;
   description?: string;
   imageUrl?: string;
   canvasCardId?: string;
   colors?: string[];
 };
+
+function sanitizeAskOptionId(rawId: unknown): string | undefined {
+  if (typeof rawId !== "string") return undefined;
+  const trimmed = rawId.trim();
+  if (!trimmed || trimmed.length > 128 || /\s/.test(trimmed)) return undefined;
+  return trimmed;
+}
 
 function normalizeAskOptions(rawOptions: unknown): {
   options: NormalizedAskOption[];
@@ -93,6 +101,7 @@ function normalizeAskOptions(rawOptions: unknown): {
     if (item && typeof item === "object" && !Array.isArray(item)) {
       hasRichOption = true;
       const obj = item as Record<string, unknown>;
+      const id = sanitizeAskOptionId(obj.id);
       const label =
         typeof obj.label === "string" ? obj.label.trim() : String(obj.label ?? "").trim();
       const description =
@@ -106,6 +115,7 @@ function normalizeAskOptions(rawOptions: unknown): {
           : undefined;
       const colors = sanitizeAskOptionColors(obj.colors);
       options.push({
+        ...(id ? { id } : {}),
         label,
         ...(description ? { description } : {}),
         ...(imageUrl ? { imageUrl } : {}),
@@ -461,6 +471,14 @@ export function describeToolActivity(
   if (toolName === "browser_act") return "Using the page";
   if (toolName === "computer_act") return "Operating the computer";
   if (toolName === "run_subagent") return `Delegating to helper: ${detail(record.name)}`;
+  if (toolName === "manage_subagent") {
+    const action = String(record.action ?? "list");
+    if (action === "list") return "Checking active subagents";
+    if (action === "steer") return `Steering subagent: ${detail(record.target)}`;
+    if (action === "followup") return `Following up with subagent: ${detail(record.target)}`;
+    if (action === "cancel") return `Cancelling subagent: ${detail(record.target)}`;
+    return "Managing subagents";
+  }
   if (toolName === "create_space") return `Creating space: ${detail(record.name)}`;
   if (toolName === "list_fleet") return "Checking your bots";
   if (toolName === "create_group") return `Creating group: ${detail(record.name)}`;
@@ -691,8 +709,18 @@ function toAgentTool(
           name: String(raw.name ?? "helper"),
           task: String(raw.task ?? ""),
           instructions: raw.instructions ? String(raw.instructions) : "",
+          ...(raw.access ? { access: String(raw.access) } : {}),
+          ...(raw.wait_for ? { wait_for: String(raw.wait_for) } : {}),
           model_provider: String(raw.model_provider ?? ""),
           model_id: String(raw.model_id ?? ""),
+        };
+      }
+      if (tool.name === "manage_subagent") {
+        return {
+          action: String(raw.action ?? "list"),
+          ...(raw.target !== undefined ? { target: String(raw.target) } : {}),
+          ...(raw.message !== undefined ? { message: String(raw.message) } : {}),
+          ...(raw.wait_for ? { wait_for: String(raw.wait_for) } : {}),
         };
       }
       if (tool.name === "spawn_bot") {
@@ -841,14 +869,24 @@ function toAgentTool(
                     : {}),
                   ...(options.length > 0
                     ? {
-                        actions: options.map((option, index) => ({
-                          id: `choice-${index + 1}`,
-                          label: option.label,
-                          ...(option.description ? { description: option.description } : {}),
-                          ...(option.imageUrl ? { imageUrl: option.imageUrl } : {}),
-                          ...(option.canvasCardId ? { canvasCardId: option.canvasCardId } : {}),
-                          ...(option.colors ? { colors: option.colors } : {}),
-                        })),
+                        actions: (() => {
+                          const usedIds = new Set<string>();
+                          return options.map((option, index) => {
+                            const candidateId =
+                              option.id && !usedIds.has(option.id)
+                                ? option.id
+                                : `choice-${index + 1}`;
+                            usedIds.add(candidateId);
+                            return {
+                              id: candidateId,
+                              label: option.label,
+                              ...(option.description ? { description: option.description } : {}),
+                              ...(option.imageUrl ? { imageUrl: option.imageUrl } : {}),
+                              ...(option.canvasCardId ? { canvasCardId: option.canvasCardId } : {}),
+                              ...(option.colors ? { colors: option.colors } : {}),
+                            };
+                          });
+                        })(),
                       }
                     : {}),
                   ...(allowMultiple ? { allowMultiple: true } : {}),

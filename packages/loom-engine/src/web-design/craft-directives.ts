@@ -5,12 +5,23 @@ import { buildCompactFontMenuPrompt } from "./font-catalog.js";
 import { classifyWebEntryChannel } from "./l1-entry-router.js";
 
 const WEB_DESIGN_REFS_REL = join("skills", "dp-web-design", "references");
+const MOTION_DIRECTOR_REFS_REL = join("skills", "dp-motion-director", "references");
 const APP_DESIGN_REFS_REL = join("skills", "dp-app-design", "references");
 const APP_DESIGN_COMPONENTS_REL = join("skills", "dp-app-design", "components");
-const HTML_CRAFT_CORE_FILE = "html-craft-core.md";
 const WEB_ENGINEERING_FLOOR_FILE = "web-engineering-floor.md";
 const APP_CRAFT_CORE_FILE = "app-craft-core.md";
-const PLAY_TACTILE_FILE = "play-and-tactile-interaction.md";
+export const MOTION_CRAFT_FILE = "motion-and-scroll-narrative.md";
+export const SVG_CRAFT_FILE = "svg-craft.md";
+export const LAYOUT_MEDIA_CRAFT_FILE = "layout-and-media-craft.md";
+
+export type MotionDirectorRefId = "01" | "02" | "03" | "04";
+
+export const MOTION_DIRECTOR_REF_FILES: Readonly<Record<MotionDirectorRefId, string>> = {
+  "01": "01-physics-and-rhythm.md",
+  "02": "02-scroll-and-layering.md",
+  "03": "03-optics-fx-and-3d.md",
+  "04": "04-tech-stack-map.md",
+};
 
 const PLAY_TACTILE_INTENT_RE =
   /(?:小游戏|抽奖|扭蛋|转盘|盲盒|开箱|刮刮乐|打卡养成|养成游戏|旋钮|拉杆|摇杆|合成器|鼓机|交互玩具|街机|mini-?game|gacha|slot\s*machine|lottery\s*wheel|tactile\s*(?:knob|lever|toy|synth)|arcade|playable\s*game)/i;
@@ -22,6 +33,7 @@ interface CachedFileEntry {
 
 const fileCache = new Map<string, CachedFileEntry>();
 let resolvedRefsDirCache: string | null | undefined;
+let resolvedMotionRefsDirCache: string | null | undefined;
 let resolvedAppRefsDirCache: string | null | undefined;
 let resolvedAppComponentsDirCache: string | null | undefined;
 
@@ -59,6 +71,32 @@ export function resolveWebDesignReferencesDir(explicitStartDir?: string): string
   const found = resolveSkillReferencesDir(WEB_DESIGN_REFS_REL, explicitStartDir);
   if (!explicitStartDir) resolvedRefsDirCache = found ?? null;
   return found;
+}
+
+/**
+ * Resolves `skills/dp-motion-director/references` across local dev workspaces, Vitest runs,
+ * and packaged Electron `odb-server/` bundles.
+ */
+export function resolveMotionDirectorReferencesDir(explicitStartDir?: string): string | undefined {
+  if (!explicitStartDir && resolvedMotionRefsDirCache !== undefined) {
+    return resolvedMotionRefsDirCache ?? undefined;
+  }
+  const found = resolveSkillReferencesDir(MOTION_DIRECTOR_REFS_REL, explicitStartDir);
+  if (!explicitStartDir) resolvedMotionRefsDirCache = found ?? null;
+  return found;
+}
+
+/**
+ * Loads one targeted specialist handbook (`01`..`04`) from `skills/dp-motion-director/references/`
+ * with the same `mtimeMs`-keyed hot-reload cache so L3 mounts only the 1–2 handbooks needed.
+ */
+export function loadMotionDirectorReferenceMarkdown(
+  refId: MotionDirectorRefId,
+  motionRefsDirOverride?: string,
+): string | undefined {
+  const refsDir = motionRefsDirOverride ?? resolveMotionDirectorReferencesDir();
+  if (!refsDir) return undefined;
+  return loadWebCraftReferenceMarkdown(MOTION_DIRECTOR_REF_FILES[refId], refsDir);
 }
 
 /**
@@ -116,19 +154,42 @@ export function loadWebCraftReferenceMarkdown(
 }
 
 /**
- * Loads the slim, conflict-free engineering & CJK floor (`skills/dp-web-design/references/web-engineering-floor.md`)
- * shared across both Route A (full v6 DESIGN.md) and Route B (visual/image fallback) without overriding
- * layout skeletons or native motion scripts.
+ * Extracts a single `## <prefix>` section from a shared reference handbook in
+ * `skills/dp-web-design/references/` so multiple skills can live in one single-source file
+ * while L3 mounts only the exact slice needed for a task.
  */
-export function loadWebEngineeringFloorDirective(refsDirOverride?: string): string | undefined {
-  return loadWebCraftReferenceMarkdown(WEB_ENGINEERING_FLOOR_FILE, refsDirOverride);
+export function loadWebCraftMarkdownSection(
+  filename: string,
+  headingPrefix: string,
+  refsDirOverride?: string,
+): string | undefined {
+  const full = loadWebCraftReferenceMarkdown(filename, refsDirOverride);
+  if (!full) return undefined;
+  const lines = full.split(/\r?\n/);
+  const startIdx = lines.findIndex((line) => line.trim().startsWith(headingPrefix));
+  if (startIdx < 0) return full;
+  let endIdx = lines.length;
+  for (let i = startIdx + 1; i < lines.length; i += 1) {
+    if (/^##\s+/.test(lines[i]?.trim() ?? "")) {
+      endIdx = i;
+      break;
+    }
+  }
+  const slice = lines
+    .slice(startIdx, endIdx)
+    .join("\n")
+    .replace(/\n---\s*$/, "")
+    .trim();
+  return slice || full;
 }
 
 /**
- * Loads the legacy full HTML craft core (`skills/dp-web-design/references/html-craft-core.md`).
+ * Loads the single shared webpage master handbook (`skills/dp-web-design/references/web-engineering-floor.md`)
+ * covering style-agnostic aesthetics, CJK typography legibility, Anti-AI-Slop redlines, and 60fps
+ * engineering across both Route A (full v6 DESIGN.md) and Route B without overriding layout or style.
  */
-export function loadHtmlCraftCoreDirective(refsDirOverride?: string): string | undefined {
-  return loadWebCraftReferenceMarkdown(HTML_CRAFT_CORE_FILE, refsDirOverride);
+export function loadWebEngineeringFloorDirective(refsDirOverride?: string): string | undefined {
+  return loadWebCraftReferenceMarkdown(WEB_ENGINEERING_FLOOR_FILE, refsDirOverride);
 }
 
 /**
@@ -176,10 +237,10 @@ export function loadOptionalWebCraftAddons(
     }
   }
   if (shouldAttachPlayTactileCraft(prompt, title)) {
-    const playDoc = loadWebCraftReferenceMarkdown(PLAY_TACTILE_FILE, refsDirOverride);
+    const playDoc = loadWebCraftMarkdownSection(LAYOUT_MEDIA_CRAFT_FILE, "## 3.", refsDirOverride);
     if (playDoc) {
       addons.push(
-        `[专项玩法与强手感操控手册（自动按需挂载自 skills/dp-web-design/references/${PLAY_TACTILE_FILE}）]\n${playDoc}`,
+        `[专项玩法与强手感操控手册（自动按需挂载自 skills/dp-web-design/references/${LAYOUT_MEDIA_CRAFT_FILE}）]\n${playDoc}`,
       );
     }
   }
@@ -196,9 +257,7 @@ export function buildWebpageGeneratorInstructions(
   baseInstructions: string,
   refsDirOverride?: string,
 ): string {
-  const floor =
-    loadWebEngineeringFloorDirective(refsDirOverride) ??
-    loadHtmlCraftCoreDirective(refsDirOverride);
+  const floor = loadWebEngineeringFloorDirective(refsDirOverride);
   const fontMenu = buildCompactFontMenuPrompt("webpage");
   if (!floor) return `${baseInstructions}\n\n${fontMenu}`;
   return `${baseInstructions}\n\n${floor}\n\n${fontMenu}`;

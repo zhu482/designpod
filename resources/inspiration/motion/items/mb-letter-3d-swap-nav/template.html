@@ -1,0 +1,79 @@
+<!-- MOTION BLOCK: mb-letter-3d-swap-nav | 1:1 staggered 3D X-axis character flip nav -->
+<nav class="mb-l3d" data-motion-id="mb-letter-3d-swap-nav" aria-label="精选作品导航">
+  <ul class="mb-l3d__list" data-slot="links">
+    <li><a class="mb-l3d__link" href="#work">SELECTED WORK</a></li>
+    <li><a class="mb-l3d__link" href="#studio">DESIGN STUDIO</a></li>
+    <li><a class="mb-l3d__link" href="#journal">FIELD NOTES</a></li>
+    <li><a class="mb-l3d__link" href="#contact">GET IN TOUCH</a></li>
+  </ul>
+</nav>
+<style data-motion-block="mb-letter-3d-swap-nav">
+  .mb-l3d { max-width: 760px; margin: 0 auto; padding: 36px 24px; color: var(--ink); }
+  .mb-l3d__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .mb-l3d__link {
+    display: inline-flex; text-decoration: none; color: var(--ink);
+    font-size: clamp(26px, 4.4vw, 52px); font-weight: 720; letter-spacing: -0.03em; line-height: 1.1;
+    perspective: 700px;
+  }
+  .mb-l3d__box {
+    position: relative; display: inline-block; transform-style: preserve-3d;
+    transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition-delay: var(--d, 0ms);
+    will-change: transform;
+  }
+  .mb-l3d__link:hover .mb-l3d__box,
+  .mb-l3d__link:focus-visible .mb-l3d__box {
+    transform: rotateX(-90deg);
+  }
+  .mb-l3d__front, .mb-l3d__alt {
+    display: inline-block; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  }
+  .mb-l3d__front { transform: translateZ(0.5em); }
+  .mb-l3d__alt {
+    position: absolute; left: 0; top: 0; color: var(--accent); font-style: italic;
+    transform: rotateX(90deg) translateZ(0.5em);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-l3d__box { transition: none !important; transform: none !important; }
+    .mb-l3d__link:hover { color: var(--accent); }
+    .mb-l3d__alt { display: none; }
+  }
+</style>
+<script data-motion-block="mb-letter-3d-swap-nav">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-letter-3d-swap-nav"] = function mountLetter3dSwap(root, opts = {}) {
+    if (!root) return { destroy() {} };
+    const staggerMs = typeof opts.stagger_ms === "number" ? opts.stagger_ms : 22;
+    const links = Array.from(root.querySelectorAll(".mb-l3d__link"));
+    const handlers = [];
+
+    links.forEach((link) => {
+      const txt = (link.textContent || "").trim();
+      link.textContent = "";
+      link.setAttribute("aria-label", txt);
+      Array.from(txt).forEach((ch, idx) => {
+        const box = document.createElement("span");
+        box.className = "mb-l3d__box";
+        box.style.setProperty("--d", `${idx * staggerMs}ms`);
+        const disp = ch === " " ? "\u00A0" : ch;
+        const f = document.createElement("span");
+        f.className = "mb-l3d__front";
+        f.setAttribute("aria-hidden", "true");
+        f.textContent = disp;
+        const a = document.createElement("span");
+        a.className = "mb-l3d__alt";
+        a.setAttribute("aria-hidden", "true");
+        a.textContent = disp;
+        box.append(f, a);
+        link.appendChild(box);
+      });
+      const prevent = (e) => { if (link.getAttribute("href")?.startsWith("#")) e.preventDefault(); };
+      link.addEventListener("click", prevent);
+      handlers.push([link, prevent]);
+    });
+
+    return {
+      destroy() { handlers.forEach(([el, fn]) => el.removeEventListener("click", fn)); },
+    };
+  };
+</script>

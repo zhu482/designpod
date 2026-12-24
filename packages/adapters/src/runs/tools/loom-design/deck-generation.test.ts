@@ -210,11 +210,13 @@ describe("runStreamingHtmlArtifactGeneration for presentations", () => {
     };
 
     const dedicated = selectDedicatedSvgSlideNumbers(sixSlideOutline);
-    expect(dedicated.size).toBe(4);
+    expect(dedicated.size).toBe(3); // layered-stack (3, 5) + hub-spoke (4); typographic kpi-band (2) stays single-pass
     expect(dedicated.has(1)).toBe(false); // cover never uses dedicated SVG
+    expect(dedicated.has(2)).toBe(false); // typographic kpi-band stays single-pass
     expect(dedicated.has(6)).toBe(false); // photo slide stays on image track
     expect(dedicated.has(3)).toBe(true);
     expect(dedicated.has(4)).toBe(true);
+    expect(dedicated.has(5)).toBe(true);
     // Explicit maxCount=2 still prioritizes the highest-complexity architecture slides
     const top2 = selectDedicatedSvgSlideNumbers(sixSlideOutline, undefined, 2);
     expect(top2.size).toBe(2);
@@ -367,7 +369,9 @@ describe("runStreamingHtmlArtifactGeneration for presentations", () => {
       }),
     ).toBe(false);
 
-    expect(extractValidStandaloneSlideSvg("<svg viewBox='0 0 100 100'><rect/></svg>", 2)).toBeNull();
+    expect(
+      extractValidStandaloneSlideSvg("<svg viewBox='0 0 100 100'><rect/></svg>", 2),
+    ).toBeNull();
     const richSvg = [
       '<svg data-loom-diagram="1" viewBox="0 0 1120 430">',
       '<defs><linearGradient id="s2-g"><stop offset="0%" stop-color="#B64A3A"/></linearGradient></defs>',
@@ -531,10 +535,42 @@ describe("runStreamingHtmlArtifactGeneration for presentations", () => {
       titleGrammar: "claim",
       repairs: [],
       slides: [
-        { role: "cover", archetype: "mono-statement", rhythm: "anchor", title: "年度复盘", coreMessage: "开场", items: [], image: "" },
-        { role: "metrics", archetype: "kpi-band", rhythm: "dense", title: "收入增长", coreMessage: "增长", items: [], image: "" },
-        { role: "process", archetype: "timeline-rail", rhythm: "dense", title: "落地节奏", coreMessage: "节奏", items: [], image: "" },
-        { role: "closing", archetype: "closing-action", rhythm: "anchor", title: "明年目标", coreMessage: "收束", items: [], image: "" },
+        {
+          role: "cover",
+          archetype: "mono-statement",
+          rhythm: "anchor",
+          title: "年度复盘",
+          coreMessage: "开场",
+          items: [],
+          image: "",
+        },
+        {
+          role: "metrics",
+          archetype: "kpi-band",
+          rhythm: "dense",
+          title: "收入增长",
+          coreMessage: "增长",
+          items: [],
+          image: "",
+        },
+        {
+          role: "process",
+          archetype: "timeline-rail",
+          rhythm: "dense",
+          title: "落地节奏",
+          coreMessage: "节奏",
+          items: [],
+          image: "",
+        },
+        {
+          role: "closing",
+          archetype: "closing-action",
+          rhythm: "anchor",
+          title: "明年目标",
+          coreMessage: "收束",
+          items: [],
+          image: "",
+        },
       ],
     };
     const runtime = {
@@ -579,5 +615,188 @@ describe("runStreamingHtmlArtifactGeneration for presentations", () => {
     expect(finalSections).toHaveLength(4);
     expect(finalSections[0]).toContain("is-active");
     expect(finalSections.slice(1).every((s) => !/\bis-active\b/.test(s))).toBe(true);
+  });
+
+  it("recovers transiently failing parallel slides through retries and sequential missing-slide recovery without dropping slides", async () => {
+    const fiveSlideOutline: SlideOutline = {
+      mode: "balanced",
+      storyline: "微软 50 年完整演进",
+      titleGrammar: "topic",
+      repairs: [],
+      slides: [
+        {
+          role: "cover",
+          archetype: "poster-bleed",
+          rhythm: "anchor",
+          title: "封面",
+          coreMessage: "1975-2026",
+          items: [],
+          image: "",
+        },
+        {
+          role: "process",
+          archetype: "timeline-rail",
+          rhythm: "dense",
+          title: "全景时间轴",
+          coreMessage: "三次跃迁",
+          items: [],
+          image: "",
+        },
+        {
+          role: "case",
+          archetype: "split-asymmetric",
+          rhythm: "dense",
+          title: "DOS 时代",
+          coreMessage: "起步",
+          items: [],
+          image: "",
+        },
+        {
+          role: "comparison",
+          archetype: "compare-columns",
+          rhythm: "dense",
+          title: "云为先重生",
+          coreMessage: "转折",
+          items: [],
+          image: "",
+        },
+        {
+          role: "closing",
+          archetype: "closing-action",
+          rhythm: "anchor",
+          title: "结语",
+          coreMessage: "自我更新",
+          items: [],
+          image: "",
+        },
+      ],
+    };
+
+    const slide1Shell =
+      '<!DOCTYPE html><html><head><style>:root{--bg:#0A0A0B;--accent:#6096BA}.loom-slide{display:none}.loom-slide.is-active{display:block}</style></head><body><main class="loom-deck-stage"><section class="loom-slide is-active" data-loom-slide="1" data-slide="1"><h1>封面</h1></section></main><span>1 / 1</span></body></html>';
+
+    const attemptsBySlide = new Map<number, number>();
+    const runtime = {
+      async *run(params: { prompt: string; runId?: string }) {
+        const m = /单页精工任务 · 第 (\d+) 页/.exec(params.prompt);
+        if (!m) {
+          yield { type: "text", text: slide1Shell };
+          yield { type: "done", text: slide1Shell };
+          return;
+        }
+        const num = Number(m[1]);
+        const count = (attemptsBySlide.get(num) ?? 0) + 1;
+        attemptsBySlide.set(num, count);
+        // Slide 2 hits rate-limit twice during parallel wave, succeeds on 3rd attempt (text fallback).
+        if (num === 2 && count <= 2) {
+          throw Object.assign(new Error("429 Too Many Requests"), { status: 429 });
+        }
+        // Slide 4 fails all 3 parallel attempts and only succeeds on sequential recovery sweep (4th attempt).
+        if (num === 4 && count <= 3) {
+          throw Object.assign(new Error("503 Service Unavailable"), { status: 503 });
+        }
+        const html = `<section class="loom-slide" data-loom-slide="${num}" data-slide="${num}"><h2>P${num}</h2></section>`;
+        yield { type: "text", text: html };
+        yield { type: "done", text: html };
+      },
+    };
+
+    const res = await runStreamingHtmlArtifactGeneration({
+      ...base,
+      runtime: runtime as never,
+      format: "presentation",
+      slideOutline: fiveSlideOutline,
+      enablePerSlideDeckInTests: true,
+    });
+
+    const sections = extractTopLevelSlideSections(res.html);
+    expect(sections).toHaveLength(5);
+    expect(sections.map((s) => /data-loom-slide="(\d+)"/.exec(s)?.[1])).toEqual([
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+    ]);
+    expect(attemptsBySlide.get(2)).toBe(3);
+    expect(attemptsBySlide.get(4)).toBe(4);
+  });
+
+  it("throws an explicit incomplete-deck error instead of silently shipping a truncated presentation when a slide fails permanently", async () => {
+    const fourSlideOutline: SlideOutline = {
+      mode: "balanced",
+      storyline: "完整性校验",
+      titleGrammar: "topic",
+      repairs: [],
+      slides: [
+        {
+          role: "cover",
+          archetype: "poster-bleed",
+          rhythm: "anchor",
+          title: "封面",
+          coreMessage: "开场",
+          items: [],
+          image: "",
+        },
+        {
+          role: "process",
+          archetype: "timeline-rail",
+          rhythm: "dense",
+          title: "失联页",
+          coreMessage: "模拟永久失败",
+          items: [],
+          image: "",
+        },
+        {
+          role: "case",
+          archetype: "split-asymmetric",
+          rhythm: "dense",
+          title: "第三页",
+          coreMessage: "正常",
+          items: [],
+          image: "",
+        },
+        {
+          role: "closing",
+          archetype: "closing-action",
+          rhythm: "anchor",
+          title: "结语",
+          coreMessage: "收口",
+          items: [],
+          image: "",
+        },
+      ],
+    };
+
+    const slide1Shell =
+      '<!DOCTYPE html><html><head><style>.loom-slide{display:none}.loom-slide.is-active{display:block}</style></head><body><main class="loom-deck-stage"><section class="loom-slide is-active" data-loom-slide="1" data-slide="1"><h1>封面</h1></section></main></body></html>';
+
+    const runtime = {
+      async *run(params: { prompt: string }) {
+        const m = /单页精工任务 · 第 (\d+) 页/.exec(params.prompt);
+        if (!m) {
+          yield { type: "text", text: slide1Shell };
+          yield { type: "done", text: slide1Shell };
+          return;
+        }
+        const num = Number(m[1]);
+        if (num === 2) {
+          throw new Error("persistent upstream failure");
+        }
+        const html = `<section class="loom-slide" data-loom-slide="${num}" data-slide="${num}"><h2>P${num}</h2></section>`;
+        yield { type: "text", text: html };
+        yield { type: "done", text: html };
+      },
+    };
+
+    await expect(
+      runStreamingHtmlArtifactGeneration({
+        ...base,
+        runtime: runtime as never,
+        format: "presentation",
+        slideOutline: fourSlideOutline,
+        enablePerSlideDeckInTests: true,
+      }),
+    ).rejects.toThrow(/缺少第 2 页/);
   });
 });

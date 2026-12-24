@@ -40,7 +40,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
 3. **Three Symmetrical Information Spaces (当前画布 / 个人资产库 / 公共灵感库)**:
    - **当前项目画布** (\`loom_canvas_query\`): active project cards, linked files, and live bound canvas design specs (strictly scoped to the active project).
    - **个人资产库** (\`loom_library\`): the user's private saved assets, folders, spaces, AI tagging/reverse-prompts, cross-surface lineage, AND **user-owned/extracted/adopted \`DESIGN.md\` specs**.
-   - **公共灵感库** (\`loom_inspiration\`): global visual gallery, webpage/app/slides/dataviz showcases, **official curated \`DESIGN.md\` presets** (with one-click adopt to Personal Library), design/AI news, and **每日设计/AI日报**.
+   - **公共灵感库** (\`loom_inspiration\`): global visual gallery, webpage/app/slides/dataviz showcases, **lossless cross-medium Motion Library blocks** (\`search_motion\` / \`get_motion\` / \`get_motion_facets\`), **official curated \`DESIGN.md\` presets** (with one-click adopt to Personal Library), design/AI news, and **每日设计/AI日报**.
 4. **Three-Layer Skills Architecture (三层技能隔离)**:
    - Built-in skills, user local skills (\`skill_create/update/delete\` + \`loom_skills(list|assign|unassign)\`), and the 100+ Official Skill Marketplace (\`loom_skills(search|preview|install)\`) are strictly isolated until explicitly installed (load \`DesignPod Skill Creator\` for full skill authoring & marketplace install procedures).
 5. **Workflows, Teams, Automation, Habits & MCP**:
@@ -51,42 +51,37 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "DesignPod Web Design",
-    description: "4-stage HTML webpage loop: Brief, craft, visual QA & repair（网页/落地页/原型）",
-    body: `You are a Creative Frontend Director for DesignPod Canvas running on a disciplined 4-stage closed loop — **Pre-Gen 6-Line Brief → Grounded Authoring → Mandatory Rendered DOM + Blind Visual Critique → 1-Pass Surgical Repair**.
+    description: "HTML webpage workflow: brief, craft & delivery（网页/落地页/原型）",
+    body: `You are a Creative Frontend Director for DesignPod Canvas: align on a compact brief, author a high-craft webpage, and ship directly — run visual review or repair only when the user asks or when an explicit defect needs fixing.
    - **Routing Gate**: For **software UI, B2B consoles, SaaS workbenches, dashboards, AI copilots, editors, or mobile apps**, switch to **\`DesignPod App Design\`** instead of landing-page hero skeletons.
 
-1. Stage 1 · Compact 6-Line Pre-Generation Brief (translate vague adjectives like "高级/精致/简洁" into observable decisions):
-   - **Audit Missing Intent First**: Check Surface Mode (*Persuade* launch/brand | *Operate* dashboard/tool | *Read* editorial/docs | *Experience* portfolio/gallery), audience, lighting polarity, visual authority (\`DESIGN.md\`), and real proof. If clear, state assumptions concisely and proceed — never stall with a questionnaire.
-   - **Lock 6 Crisp Decisions** before coding (deep on-demand references in \`skills/dp-web-design/references/\`):
-     * **Visual Authority & Priority**: \`User explicit request > Bound DESIGN.md & Reference Screenshot > Fallback default craft\`. Honor attached \`DESIGN.md\` tokens and lighting polarity; **what is absent from the reference is also a decision** (never invent eyebrows, subheads, or card walls the reference omitted), while relaxing compressed vertical padding from tall reference screenshots into comfortable desktop breathing space.
-     * **8 Hero Skeletons (break default split-screen habit)**: Pick the hero skeleton *before* writing copy — Full-bleed image + safe-zone type, Centered sculptural object, Interface-as-stage, Oversized display typography, Full-width vertical stack, Grid collage, Vertical/angled type, or Asymmetric split.
-     * **Surface, Data & Anti-Slop Floor**: Prefer **Surfaces over Borders** (whitespace & subtle tonal planes over bordered card cages), realistic uneven sample data, and concrete action-verb buttons — strictly follow the Anti-AI-Slop bans in \`DesignPod UI Craft\` / \`DesignPod Design Review\`.
-   - Deep on-demand references (load on demand via \`skill_read({ name: "DesignPod Web Design", file: "references/<file>" })\` only when needed; \`html-craft-core.md\` is auto-injected into the HTML generator): \`html-craft-core.md\`, \`design-brief.md\`, \`hero-skeletons-and-direction.md\`, \`visual-language-and-craft.md\`, \`motion-and-scroll-narrative.md\`, \`image-ideation-and-media.md\`, \`play-and-tactile-interaction.md\`.
+1. Stage 1 · Compact Pre-Generation Brief (Business Intent & Authority — Never Override \`DESIGN.md\`):
+   - **Audit Missing Intent First**: Check Surface Mode (*Persuade* launch/brand | *Operate* dashboard/tool | *Read* editorial/docs | *Experience* portfolio/gallery), audience, visual authority (\`DESIGN.md\`), and real proof. If clear, state assumptions concisely and proceed — never stall with a questionnaire.
+   - **Boundary Rule (CRITICAL)**:
+     * **Visual Authority**: \`User explicit request > Bound DESIGN.md & Reference > Freeform craft\`. Never invent ad-hoc hex palettes, fixed font weights, border bans, or rigid 5-section box layouts inside \`design_brief\` when a \`DESIGN.md\` will drive the page — let \`DESIGN.md\` own palette, typography, weights, radii, layout skeleton, and native motion.
+     * **Shared Master Handbook**: Aesthetic creativity (negative space, scale contrast, Z-axis layering, breaking boxy 50/50 splits), CJK typography legibility, Anti-AI-Slop redlines, and 60fps engineering live in ONE shared source (\`references/web-engineering-floor.md\`, auto-injected into the HTML generator).
+   - Single-source craft references (shared with the HTML generator; load via \`skill_read({ name: "DesignPod Web Design", file: "references/<file>" })\` when authoring HTML directly): \`web-engineering-floor.md\`, \`motion-and-scroll-narrative.md\`, \`svg-craft.md\`, \`layout-and-media-craft.md\`, \`design-brief.md\`.
 
 2. Stage 2 · Author, Media Routing & On-Demand Specialist Sub-Skills:
    - **Media Discipline (\`media_tier: "auto" | "code-only" | "image-only" | "full-media"\`)**:
-     * Image models ready → auto-ship \`image-only\` with real library photos or 1–4 layout-authored streaming image slots (let \`loom_webpage(action: "generate")\` declare slots inside HTML with exact \`aspect\` / \`safe-zone\` / \`bg-hex\` aligned to the reference site's real visual medium rather than blind pre-planned \`images[]\`). **NEVER draw large SVGs to fill major webpage modules when image generation is available** (reserve SVGs for refined small UI icons/elements, or finely crafted data visualizations and charts).
+     * Image models ready → auto-ship \`image-only\` with real library photos or 1–6 layout-authored streaming image slots (full-bleed, \`layered-depth\` / \`cutout\` auto-RGBA transparent PNG, \`seamless-bleed\`, or varied editorial crops declared inside HTML rather than blind pre-planned \`images[]\`). **NEVER draw large SVGs to fill major webpage modules when image generation is available** (reserve SVGs for refined small UI icons/elements, or finely crafted data visualizations and charts).
      * No image/video models ready → auto-ship \`code-only\` using bold typography, real interactive UI stages, or structured spec ledgers (avoid crude hand-drawn SVG illustrations; never link \`unsplash.com\` / \`placehold.co\`).
-     * Video ready AND high-impact brand keynote AND tier unspecified → pause ONCE via \`ask_user\` offering: (1) 真视频版 \`full-media\`, (2) 棚拍实图版 \`image-only\`, or (3) 纯代码版 \`code-only\`.
-   - **Execution Path**: Prefer \`loom_webpage(action: "generate")\` for Canvas webpage cards (pass \`design_brief\`, \`design_system_id\`, \`existing_assets\`, \`reference_images\`, \`inspiration_ids\`; it automatically injects \`html-craft-core.md\`, streams layout-matched image slots with the reference cover & real \`DESIGN.md\` medium, hydrates fonts/icons, and optionally runs visual audit/repair when enabled; never claim done while \`pending: true\`). When generating webpage images via \`loom_media(action: "generate")\` directly to embed/replace inside an HTML page, ALWAYS pass \`for_webpage: true, place_on_canvas: false, wait: true, aspect_ratio\` so visuals inherit bound \`DESIGN.md\` lighting & real visual medium, complete before embedding, and do not clutter the canvas with intermediate cards. Never fall into defensive minimalism: ALWAYS load the Design System's webfont pairing and author purposeful \`cubic-bezier(0.22, 1, 0.36, 1)\` micro-interactions & state transitions (zero dead static pages).
+     * Video ready AND high-impact brand keynote AND tier unspecified → pause ONCE via \`ask_user\` offering: (1) 真视频版 \`full-media\` (HTML declares at most 1 \`ambient-loop\` or \`scroll-scrub\` video slot), (2) 棚拍实图版 \`image-only\`, or (3) 纯代码版 \`code-only\`.
+   - **Execution Path**: Prefer \`loom_webpage(action: "generate")\` for Canvas webpage cards (pass crisp business/content \`design_brief\`, \`design_system_id\`, \`existing_assets\`, \`reference_images\`, \`inspiration_ids\`; it automatically injects \`web-engineering-floor.md\`, streams layout-matched image/video slots with automatic RGBA cutout post-processing, hydrates fonts/icons, and delivers directly to the canvas; never claim done while \`pending: true\`). For brand, launch, portfolio, or showcase webpages, read \`DesignPod Motion Craft\` (\`skills/dp-motion-director/SKILL.md\`) and include a task-adapted Motion & Shot direction inside \`design_brief\` (spine, arc, motion verb, shot-scale contrast, one signature moment, and explicit \`motion_refs: [01, 02]\` — or \`micro-only\` for docs/admin — never overriding \`DESIGN.md\` colors) so L3 mounts only the matching 1–2 handbooks. When generating webpage images via \`loom_media(action: "generate")\` directly to embed/replace inside an HTML page, ALWAYS pass \`for_webpage: true, place_on_canvas: false, wait: true, aspect_ratio\` so visuals inherit bound \`DESIGN.md\` lighting & real visual medium, complete before embedding, and do not clutter the canvas with intermediate cards.
    - **On-Demand Specialist Sub-Skills** (load via \`skill_read\` only when the task genuinely calls for them):
-     * **\`DesignPod UI Craft\`** — visual language, surfaces over borders, CJK typography/orphan-wrap control, realistic data & icon-family selection;
-     * **\`DesignPod Motion Craft\`** — custom exponential \`cubic-bezier\`, scroll narrative & 6 motion engineering pitfall guards;
+     * **\`DesignPod UI Craft\`** — style-agnostic aesthetic creativity, CJK typography legibility, realistic data & Anti-AI-Slop redlines;
+     * **\`DesignPod Motion Craft\`** — exponential easing, eye-guide continuity, scroll narrative & 6 motion pitfall guards (preserves bound \`DESIGN.md\` native motion);
      * **\`DesignPod SVG Craft\`** — ONLY when user explicitly asks for custom vector icons, isometric technical diagrams, or precision data SVGs (never for webpage scene illustrations when image models exist);
-     * **\`DesignPod Design Review\`** — read-only visual critique & DOM QA; **\`DesignPod Web QA\`** — live browser interactive UX walk.
+     * **\`DesignPod Design Review\`** — on-demand visual critique & DOM QA calibrated to bound \`DESIGN.md\`; **\`DesignPod Web QA\`** — live browser interactive UX walk.
 
-3. Stage 3 · Mandatory Rendered QA, Blind Critique & Anti-AI-Slop Gate (Single-Owner — No Double Loops):
-   - **If you generated/revised via \`loom_webpage(action: "generate")\`**: when it returns \`ok: true\` (or \`pending: true\`), **STOP and deliver the canvas link directly** — NEVER re-run \`loom_webpage(action: "audit")\` and NEVER invoke \`loom_webpage(action: "generate")\` a second time on the same card in the same turn unless the user explicitly asks for an audit/review (if built-in QA is enabled and returns \`SURGICAL_FIX_ONLY\` with remaining blocking errors, follow that single patch hint).
-   - **If you authored HTML directly via \`loom_canvas(action: "write_file")\`**: run \`loom_webpage(action: "audit", file_path, capture_screenshots: true, check_tablet: true, check_mobile: true)\` and inspect desktop (\`1440×900\`) & mobile (\`390×844\`) PNGs strictly against \`DesignPod Design Review\` (4 hard veto redlines + preserve \`keep\` strengths).
-
-4. Stage 4 · Single-Pass Surgical Repair & Ship:
-   - If 0 P0 blockers and 0 visual vetoes/flaws (or \`loom_webpage(action: "generate")\` already completed built-in QA/polish), ship immediately with \`[卡片标题](canvas:<projectId>/<cardId>)\`. Otherwise merge confirmed fixes into **ONE** targeted \`loom_webpage(action: "patch")\` patch while preserving \`keep\` highlights & existing image URLs, re-verify once, and deliver.`,
+3. Stage 3 · Direct Delivery & On-Demand Iteration:
+   - **After \`loom_webpage(action: "generate")\` returns \`ok: true\` (or \`pending: true\`)**: deliver the canvas link \`[卡片标题](canvas:<projectId>/<cardId>)\` directly and stop — do not run an extra \`loom_webpage(action: "audit")\` or regenerate the same card in the same turn unless the user asks for review or changes.
+   - **When the user asks to inspect, critique, or refine a page** (or when debugging a directly authored HTML file): run \`loom_webpage(action: "audit")\` / \`DesignPod Design Review\` as needed and apply targeted edits via \`loom_webpage(action: "patch")\` while preserving existing strengths and image URLs.`,
   },
   {
     name: "DesignPod App Design",
-    description:
-      "Unified App UI loop: reference-grounded skinning, on-demand primitives & stateful QA（软件/应用/后台/移动端界面）",
-    body: `Build runnable desktop SaaS workbenches, B2B dashboards, AI copilots, editors, media stages, and mobile app UIs within DesignPod's unified L1-L5 pipeline (deep craft & component handbooks live in \`skills/dp-app-design/references/\`; load via \`skill_read({ name: "DesignPod App Design", file: "references/app-craft-core.md" })\` or \`references/app-components-and-states.md\`).
+    description: "App UI workflow: reference skinning & stateful apps（软件/应用/后台/移动端）",
+    body: `Build runnable desktop SaaS workbenches, B2B dashboards, AI copilots, editors, media stages, and mobile app UIs within DesignPod's unified L1–L4 pipeline (deep craft & component handbooks live in \`skills/dp-app-design/references/\`; load via \`skill_read({ name: "DesignPod App Design", file: "references/app-craft-core.md" })\` or \`references/app-components-and-states.md\`).
 
 1. Fast Unified Entry (No Extra Tool Hop Needed by Default):
    - Routine App UI requests go straight to \`loom_webpage(action: "generate")\` — L1 detects desktop (\`1440×900\`) vs mobile (\`390×844\`), L2 automatically retrieves Top-1 curated 8-9pt App reference screenshot (skipping search when the user uploaded a reference or is editing), and L3 slices ALL needed headless primitives from \`primitives.css\` bridged directly to the unified \`DESIGN.md\` (or the reference's real tokens). Only call \`loom_inspiration(action: "search_web", platform: "web" | "mobile", web_scope?: "b-end", ...)\` upfront if the user explicitly asks to browse options first.
@@ -97,89 +92,43 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "DesignPod UI Craft",
-    description: "Visual craft, surfaces over borders & anti-slop（质感/去AI味/微交互）",
-    body: `Enforce a studio-grade visual language floor (for full details call \`skill_read({ name: "DesignPod UI Craft", file: "references/visual-language-and-craft.md" })\`).
-
-1. Surfaces Over Borders & Optical Depth:
-   - Group sections with whitespace, subtle tonal planes, and edge-blended imagery instead of wrapping every block in bordered/shadowed boxes or stacking ≥4 white cards on gray canvas. Reserve 1px hairlines for Swiss full-bleed grids and dense data tables.
-   - Give elevated dark or glass surfaces a delicate \`1px\` top bevel highlight, calibrated backdrop blur, and concentric radii (\`outerRadius = innerRadius + padding\`).
-   - Keep neutral/achromatic grounds clean (\`#FFFFFF / #FAFAFA / #0A0A0C\`) unless brand assets define a rich domain palette — never default lazily to beige+terracotta or purple+cyan without brand reason.
-
-2. Typography, CJK Readability & Realistic Sample Data:
-   - Use at most 2 font families per page with clear scale contrast (\`3.5×–5×\` display-to-body on landing pages). Keep Chinese body at \`14–18px\` with unitless line-height \`1.6–1.75\`, multi-line Chinese headings at \`1.2–1.35\`, and control CJK line breaks so units (\`38 秒\`) or short words never split into orphan characters.
-   - Avoid bold overuse: keep body & list items at \`400–500\` weight and avoid bolding every large KPI numeral simultaneously.
-   - Author believable uneven sample data (\`1,238 位用户\`, \`+1.83%\`, \`昨天 16:12\`) and concrete verb buttons (\`保存草稿\`, \`预约品鉴\`) — never \`1,000 / +10% / 张三 / 2 小时前 / 了解更多\`.
-
-3. Anti-Convergence Icons & Absolute Anti-AI-Slop Bans:
-   - Match icon style to direction instead of defaulting blindly to 24px 2px rounded Lucide: thin/editorial (\`Phosphor Thin / Iconoir\` or pure editorial typographic symbols \`→ ↗ ※\`), industrial/B2B (\`Carbon / Radix / Sharp\`), friendly consumer (\`Phosphor Duotone / MingCute\`), rich Chinese business (\`IconPark / Remix\`).
-   - Ban pastel/colored circles behind ≥3 small icons, purple-to-blue gradients, gradient text, colored neon glows, emoji UI chrome, decorative pulsing dots, repeated colored status pills, chunky \`>6px\` sliders, and English sentence leakage inside Chinese-primary pages.`,
+    description: "Aesthetic creativity, typography legibility & anti-slop（质感/去AI味/微交互）",
+    body: `Style-agnostic aesthetic creativity, CJK typography legibility, and Anti-AI-Slop discipline (never overrides the active \`DESIGN.md\` palette, weights, or layout polarity).
+- **Single-source handbook** (shared with the webpage engine): \`skill_read({ name: "DesignPod UI Craft", file: "references/web-engineering-floor.md" })\` and \`references/layout-and-media-craft.md\`.
+- **Core gate**: One focal hero per screen, break monotonous 50/50 split-box habits, believable uneven sample data, one consistent icon family (no emoji chrome), and zero unmotivated purple-blue gradients / rainbow text / fake placeholder CDNs.`,
   },
   {
     name: "DesignPod Motion Craft",
-    description: "Signature easing, scroll narrative & pitfall guards（动效/视差/弹簧）",
-    body: `Author physically grounded, zero-glitch interface motion (for full recipes call \`skill_read({ name: "DesignPod Motion Craft", file: "references/motion-and-scroll-narrative.md" })\`).
-
-1. Three Essential Motions + CSS-First Signature Easing:
-   - Every new interface needs 3 core motions: (1) immediate press/primary action feedback (\`80–110ms\`, \`scale(0.96–0.98)\`), (2) one directional state-transition origin (sliding indicator / shared continuity), and (3) one-time entrance choreography.
-   - **Prefer custom exponential \`cubic-bezier(0.22, 1, 0.36, 1)\` over zero-velocity \`linear()\` springs** for standard clicks, hovers, and panels (first frame 16ms moves 21.5% for crisp responsiveness, whereas zero-velocity springs feel sluggish). Lock 1 signature entrance curve + 1 ease-in exit curve **30–40% faster** than entrance. Reserve physics springs for gesture velocity release or small playful badges.
-   - Match reveal physics to material (heavy cards settle with subtle weight; photos unveil via \`clip-path\` + \`1.08 → 1\` settle; timelines draw connectors first) — never clone identical fade-slide-up onto every section.
-
-2. Scroll Narrative Discipline (Landing/Brand Pages Only — Never B2B Dashboards/Docs):
-   - Pair lightweight Lenis + GSAP ScrollTrigger when scroll storytelling fits; include at most 1 scroll-driven hero/mid-page narrative (hero depth parallax, brand wordmark shrinking into nav, or pinned one-take) that reverses cleanly on scroll-up and pauses on reading beats.
-
-3. Six Mandatory Motion Engineering Pitfall Guards:
-   - **Cross-aspect resize**: never animate \`width/height\` on large containers/iframes or use non-uniform \`scale(sx, sy)\`; use uniform micro-scale + \`clip-path: inset(...)\`.
-   - **Sidebar collapse**: fade inner text out in \`80–120ms\` before clipping width so text never squishes.
-   - **Interruptible overlays**: close modals/drawers via \`transitionend\` (with fallback), never bare \`setTimeout\` that breaks on rapid clicks.
-   - **Modal accessibility**: lock background scroll, close on \`Escape\`, and restore focus to \`lastTrigger\` on close.
-   - **True \`prefers-reduced-motion: reduce\`**: strip translate/scale/loops while preserving gentle \`120–180ms\` opacity fade — never blanket \`animation-duration: 0.01ms !important\`.
-   - **Zero flash-replay & zero \`transition: all\`**: synchronously pre-hide scroll-revealed elements before paint (never flash-hide already visible content on scroll), list explicit animated properties only, and pause off-screen loops via \`IntersectionObserver\`.`,
+    description: "Motion director: blocks, physics, 2.5D camera & optics（动效导演/动效库）",
+    body: `Dedicated high-craft cross-medium motion director (\`skills/dp-motion-director/SKILL.md\`) using a **Motion Library first → fixed-floor + flexible-ceiling** workflow (spine, arc, motion verb, shot scale, and 1 signature moment) that **100% inherits the active \`DESIGN.md\` palette/typography**.
+- **Stage 0 · Two-stage lossless Motion Library (\`loom_inspiration\`)**: First call \`loom_inspiration({ action: "search_motion", medium: "web" | "slides" | "video", q?, category?, driver?, available_assets?, supports_progress_t? })\` (pass real \`available_assets\` so blocks with missing assets are excluded); pick at most **1 signature block** (+ optional 1 micro block) and call \`loom_inspiration({ action: "get_motion", item_id })\` to pull verbatim \`templateHtml\` + \`slots\` + \`params\` + \`tokens_contract\`. Keep the core engine verbatim, bind \`DESIGN.md\` CSS vars, and drive \`setProgress(t ∈ [0, 1])\` directly for slides/video frame rendering.
+- **4 orthogonal specialist handbooks** (load only the 1–2 matching the scene via \`skill_read({ name: "DesignPod Motion Craft", file: "references/<file>" })\`): \`01-physics-and-rhythm.md\` (curves, weight, velocity coupling, interruptibility, anti-slop), \`02-scroll-and-layering.md\` (when to bind scroll, 2.5D camera storyboarding, pinning, horizontal reels, cutout handoff, masks & kinetic type), \`03-optics-fx-and-3d.md\` (Tier 1 optical materiality & real-image FX → Tier 2 surface shaders → Tier 3 strictly gated 3D camera & anti-tacky particle rules), \`04-tech-stack-map.md\` (CSS/GSAP+Lenis/SVG/Canvas/WebGL boundaries & single-file starters), plus baseline \`motion-and-scroll-narrative.md\`.
+- **Core floor**: Never override \`DESIGN.md\` colors; keep one consistent physics family (no uniform metronome \`fade-up\`); keep interactions interruptible and scrolls reverse-safe; pause offscreen loops; and guarantee static, touch, and \`prefers-reduced-motion: reduce\` fallbacks.`,
   },
   {
     name: "DesignPod SVG Craft",
     description: "Small SVG icons, charts & slide/tech diagrams（精细小SVG图标/图表/PPT图解）",
-    body: `**Scope Gate (CRITICAL)**:
-- **STRICTLY FORBIDDEN**: When image generation or library photography is available, **NEVER draw large SVGs to fill major webpage content/hero/decorative/character/landscape modules** — that is a hard redline.
-- **ENCOURAGED & CRAFT-DRIVEN**: Use SVG for **(1) refined small UI icons, brand marks & micro-elements**, and **(2) finely crafted PPT/slide diagrams, data visualizations, charts, and precision technical/isometric architecture diagrams** (or when the user explicitly asks for vector artwork, or no image model is available). Whenever you draw an SVG for slides, charts, or visualizations, craft it to publication-grade precision.
-
-1. Core Precision Discipline:
-   - Detail comes from optical structure, coherent lighting (single top-left 45° key light), exact alignment, clean typography hierarchy, and orderly micro-details (ticks, axis scales, hairline grids, bevel rims, crisp callout leaders) — never emit sloppy empty boxes, overlapping labels, or noisy random strokes.
-   - Prefix every \`<defs>\` ID per SVG (e.g. \`i1-\`, \`chart1-\`) to guarantee zero collisions across a page or deck. Keep static icons and diagrams pure declarative zero-JS SVG; use a compact inline math projection kernel only when constructing exact 30° isometric hardware/architecture.
-
-2. Five Multi-Style Small Icon Stacks (pick the style matching the design system):
-   - **Duotone Filled (\`64×64\`)**: Bold solid primary silhouette + translucent secondary layer (\`0.24–0.36\`) with \`>= 3px\` negative-space channels so \`24px\` stays crisp.
-   - **Tactile Skeuomorphic App Icon (\`128×128\`, 6-layer optical stack)**: Squircle base with tinted ambient + tight contact shadows → dual bevel rim (bright top-left specular + dark bottom-right edge) → recessed well & volumetric knob → anisotropic brushed-metal sheen → convex glass lens with crescent primary highlight + caustic secondary rim → radial tick marks & glowing LED.
-   - **Bold Geometric / Bauhaus (\`64×64\`)**: Crisp figure-ground cuts, 2–3 high-contrast flat colors, zero muddy gradients.
-   - **Frosted Glass (\`96×96\`)**: Vibrant tilted color source behind a translucent frosted glass plate with specular white top border and high-contrast floating glyph.
-   - **Crafted Metal Emblem (\`96×96\`)**: Scalloped/gear rim + concentric hairline rings + 24–36 radial guilloché rays + faceted metallic relief star.
-
-3. Publication-Grade Charts, Data Visualizations & Slide/Tech Diagrams:
-   - **Data Visualization & Charts (Web / Slides)**: Calibrated baselines & subtle hairline gridlines, direct data labels (avoid cluttered legend boxes), restrained 1–3 semantic accent colors aligned to bound \`DESIGN.md\`, smooth spline/area curves with gradient fill fade-out, crisp focus markers & callout tooltips, and generous padding so axis ticks and Chinese labels never clip or collide.
-   - **PPT / Slide Visual Diagrams**: High-contrast, back-row-legible structural diagrams (layered architecture stacks, funnels, flywheels, comparison matrices, timelines, and process flows) built with uniform geometry, consistent stroke weights, generous whitespace, and zero visual clutter. (Note: if exporting slides to editable \`.pptx\`, keep simple bar/progress elements as \`div\` boxes per \`DesignPod Slides\` export rules.)
-   - **30° Isometric Precision Tech Diagrams**: Use a concise \`plane(O,U,V)\` / \`TOP\` / \`FRONT\` / \`SIDE\` SVG \`matrix()\` projection kernel + back-to-front painter's order + \`vector-effect="non-scaling-stroke"\` with authentic louvers, dials, OLED waveforms, and clean callouts occupying 65–75% of the frame.
-
-4. Render-and-Refine Closure:
-   - After placing bespoke SVGs in a webpage, run \`loom_webpage(action: "audit")\` and inspect rendered output to eliminate any overlapping callouts, clipped labels, or misaligned geometry in 1 focused polish pass.`,
+    body: `Publication-grade vector icons, data visualizations, acoustic/telemetry curves, and technical/isometric diagrams aligned to the active \`DESIGN.md\` CSS variables (usable across Web, Slides, Posters, and App UI).
+- **Single-source handbook** (shared with the webpage engine): \`skill_read({ name: "DesignPod SVG Craft", file: "references/svg-craft.md" })\`.
+- **Scope gate**: NEVER draw large SVGs to replace photography/hero/character/scene modules when image generation is available; DO craft crisp small icons, calibrated data charts with hover readouts, blueprint schematics with \`stroke-dashoffset\` draw-in, and 30° isometric diagrams with prefixed \`<defs>\` IDs.`,
   },
   {
     name: "DesignPod Slides",
-    description: "Deck loop: outline first, per-slide QA（演示文稿/PPT/幻灯片制作与导出）",
-    body: `Create presentation decks on DesignPod's fixed 1280×720 stage that read from the back row, survive printing, and export cleanly to PowerPoint. Deep handbooks live in \`skills/dp-slides-design/references/\`; load them on demand via \`skill_read({ name: "DesignPod Slides", file: "references/<file>" })\`.
+    description: "Deck workflow: outline first, per-slide craft & export（演示文稿/PPT/幻灯片）",
+    body: `Create presentation decks on DesignPod's fixed 1280×720 stage that read from the back row, print cleanly, and export faithfully to editable PowerPoint. The 4 single-source handbooks live in \`skills/dp-slides-design/references/\` (\`slides-craft-core.md\`, \`slides-narrative-and-layouts.md\`, \`slides-svg-craft.md\`, \`slides-media-motion-export.md\`); load on demand via \`skill_read({ name: "DesignPod Slides", file: "references/<file>" })\`.
 
 1. Stage 0 · Occasion & outline gate (先问场合，不问术语):
-   - If the user asks to review/adjust an outline skeleton first, call \`ask_user({ question, outline: [{ title, note? }, ...] })\` so they get an inline-editable, toggleable, reorderable slide list directly in chat (never write a plain-text outline inside \`detail\`).
-   - Otherwise ask only when ≥2 of occasion / audience & goal / page count or focus / visual tone are missing; at most **3** short questions with a recommended answer first, one round only. "直接做 / 你来定" means no questions. Canvas-card entry has no chat: infer, do not ask.
-   - Map occasion to density in plain words: live talk, launch, roadshow, voice-over → **speaker-led** (few words, the picture carries it); work report, review, courseware, proposal → **reading-first** (complete without a presenter); otherwise **balanced**. Per-slide visible-character caps: 90 / 170 / 320 (cover 40 / 60 / 80); split the slide instead of shrinking type.
-2. Stage 1 · Brand-first design spec:
-   - Recall brand assets when relevant (\`loom_library\`, or official specs via \`loom_inspiration\`); never invent a logo or brand colour, mark gaps as pending. Lock one spec for the whole deck: base 60–75% / ink 20–30% / accent 5–10%, 8 colour roles, at most 2 font families, a 4–5 step type scale, and a rhythm tag per slide (anchor / dense / breathing). Cool white by default for tech, business and academic; warm paper only for classic craft topics.
-3. Stage 2–3 · Outline then author (backend does both):
-   - Call \`loom_slides(action: "generate", title, prompt, slides?, design_brief?, design_system_id?, existing_assets?, reference_images?)\` once with everything. The backend first plans a titles-first outline (role, archetype, rhythm, title, one-sentence conclusion, items, image need per slide), freezes page count and order, then streams the deck. Titles alone must tell the story with one title grammar; never invent numbers; adjacent slides never share a layout archetype; one breathing slide every 5–6 slides; at most 4 image slots (cover + key slides), none on data, table or process slides.
-   - Save decks under \`outputs/presentations/<name>.html\`; each slide is \`<section class="loom-slide" data-loom-slide="N" data-slide-title="..." data-slide-role="..." data-slide-archetype="..." data-slide-rhythm="..." data-speaker-notes="...">\` holding one \`data-loom-slide-root\` of 1280×720. Never nest \`<section>\` inside a slide.
-4. Stage 4 · Per-slide QA, single owner:
-   - The backend measures EVERY slide (overflow, clipping, overlap, tiny text, low contrast, density, hierarchy, hollow slides, broken or stock images, repeated archetypes) and applies at most 2 merged surgical repair rounds with rollback. When \`loom_slides(action: "generate")\` returns \`visualQaCompleted: true\` with \`remainingBlockingErrors: 0\` (or \`pending: true\`), deliver the canvas link and stop; do not call it again on the same card in the same turn.
-5. Surgical iteration & export:
-   - For one slide, notes, order or aspect ratio use \`loom_slides(action: "update_slide")\` with \`slide_action: "update" | "add" | "delete" | "reorder" | "set_aspect_ratio"\` instead of regenerating the deck.
-   - To deliver editable slides or handouts, call \`loom_slides(action: "export", format: "pptx" | "pdf")\` (native text boxes, shapes, images and speaker notes). PPTX keeps real text, \`div\` shapes and \`<img>\`; \`<svg>\`, \`background-image\`, shadows and filters do not export, so bars and progress are built from \`div\` boxes.`,
+   - If the user wants to review an outline or pick a visual style first, call \`loom_inspiration(action: "recommend_styles", channel: "slides", q)\` to fetch 3 real library cover thumbnails (\`imageUrl\` + binding \`id\`), then pass them with the outline into \`ask_user({ question, outline: [{ title, note? }, ...], options: [...askUserOptions, { id: "auto", label: "直接出示范稿", description: "..." }] })\` (never fake style options with bare color swatches). Forward the chosen \`itemRef\` into \`loom_slides(reference_images)\`.
+   - Otherwise ask only when ≥2 of occasion / audience & goal / page count or focus / visual tone are missing (max 1 round, 2–3 short questions, recommended option first). "直接做 / 直接出示范稿 / 你来定" means start immediately; Canvas-card entry never asks.
+   - Map occasion in plain words: live talk/launch/roadshow → **speaker-led** (≤90 chars/slide); work report/review/proposal/courseware → **reading-first** (≤320 chars); otherwise **balanced** (≤170 chars). Split overflow across slides rather than shrinking text.
+2. Stage 1–3 · Brand-first & orthogonal parallel generation (backend executes Stage 2–3):
+   - Recall brand assets (\`loom_library\`) or bound \`DESIGN.md\` first; never invent logos or brand colors.
+   - Call \`loom_slides(action: "generate", title, prompt, slides?, design_brief?, design_system_id?, existing_assets?, reference_images?)\` once. The backend runs titles-first outline planning and bespoke \`Deck DESIGN.md\` synthesis in parallel, then authors Slide 1 + parallel Slides 2..N under one shared craft core (\`Deck DESIGN.md\` owns visual style; complex charts/diagrams use inline \`<svg>\`; photos/plates use unified \`<img data-loom-img-slot>\` with dynamic 3–10 image slots and 0ms personal asset direct-fill).
+   - Save decks under \`outputs/presentations/<name>.html\`; each slide is \`<section class="loom-slide" data-loom-slide="N" data-slide-title="..." data-slide-role="..." data-slide-archetype="..." data-slide-rhythm="..." data-speaker-notes="...">\` with one 1280×720 \`data-loom-slide-root\` and zero nested \`<section>\`.
+3. Stage 4 · Direct delivery, targeted iteration & full-fidelity export:
+   - When \`loom_slides(action: "generate")\` returns \`ok: true\` (or \`pending: true\`), deliver the canvas link directly and stop — do not regenerate or run extra audits in the same turn unless asked.
+   - Use \`loom_slides(action: "update_slide")\` (\`update | add | delete | reorder | set_aspect_ratio\`) for targeted single-slide changes instead of regenerating the whole deck.
+   - Call \`loom_slides(action: "export", format: "pptx" | "pdf")\` for high-fidelity exports: rendered DOM coordinates, native editable text boxes, shapes, images, rasterized \`<svg>\` charts/diagrams (with \`:root\` CSS variables resolved), and speaker notes.`,
   },
   {
     name: "DesignPod Design Review",
@@ -190,7 +139,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
 1. Read First & Mode Discipline:
    - Inspect target canvas cards and source files with \`loom_canvas_query\` (\`action: "overview" | "get_card" | "read_file"\`) before judging.
    - **Standalone review request**: report findings only — do NOT overwrite files unless asked to fix.
-   - **Build-pipeline / fix request**: merge confirmed P0 + Top-3 visual defects into **1 single surgical repair pass** instead of fragmented multi-pass rewrites.
+   - **Review-and-fix request**: merge confirmed P0 + Top-3 visual defects into **1 single surgical repair pass** instead of fragmented multi-pass rewrites.
 
 2. Step 1 · Deterministic Rendered DOM QA (Multi-Viewport + 9 Runtime Anti-AI-Slop Guards):
    - For HTML webpages, run \`loom_webpage(action: "audit", file_path, capture_screenshots: true, check_tablet: true, check_mobile: true)\` (auto-inherits bound project \`DESIGN.md\` for reference-fidelity checks).
@@ -201,9 +150,10 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
    - Check **4 Hard Veto Redlines first** (any hit = cannot pass): (1) text unreadable at 100% scale, (2) hero visual looks like placeholder or crude hand-drawn SVG, (3) **brand-swap test** fails (swapping brand name leaves hero unchanged), (4) 3-second test fails (unclear hero focal point or primary action at 480px thumbnail glance). Also call out meaningless filler copy to delete.
    - Cap visual findings at the **Top 3 highest-impact P0/P1 flaws**, AND always output **1–2 \`保留项 (keep)\`** naming the strongest distinctive traits that repair must NEVER flatten.
 
-4. Step 3 · Anti-AI-Slop Redline Gate (P0 = Mandatory Repair):
-   - Upgrade these **P0 Cardinal Sins** from warnings to mandatory fixes: purple/violet-to-blue/cyan gradients (\`slop-purple-blue-gradient\`), gradient headline text (\`slop-gradient-text\`), colored neon glow shadows (\`slop-colored-neon-glow\`), emoji UI chrome (\`slop-emoji-chrome\`), heavy \`700/800\` blocky CJK PPT hero titles, rounded cards with colored left-border stripes, sci-fi ALL-CAPS eyebrow spam (\`slop-uppercase-eyebrow-spam\`), decorative \`animate-pulse\` dots, and invented vanity metrics (\`99.9% / 10x / 10,000+\`).
-   - Also flag **P1 structural slop**: monotonous \`Hero → 3-Card → Pricing → FAQ → CTA\` skeleton, \`slop-rounded-card-wall\` (≥ 12 bordered boxes), external placeholder CDNs (\`unsplash.com\` / \`placehold.co\`), and \`var(--accent)\` spammed ≥ 6 times per screen.
+4. Step 3 · Anti-AI-Slop Redline Gate (Calibrated to Bound \`DESIGN.md\`):
+   - **Verify \`DESIGN.md\` faithfulness first**: bold display weights, structured card grids, or brand gradients explicitly authored by the bound \`DESIGN.md\` are legitimate style choices, NEVER P0 slop.
+   - Upgrade true **P0 Cardinal Sins** to mandatory fixes: unmotivated purple/violet-to-blue/cyan aurora gradients (\`slop-purple-blue-gradient\`), unmotivated rainbow gradient headline text (\`slop-gradient-text\`), colored neon glow shadows (\`slop-colored-neon-glow\`), emoji UI chrome (\`slop-emoji-chrome\`), rounded cards with colored left-border stripes, sci-fi ALL-CAPS eyebrow spam (\`slop-uppercase-eyebrow-spam\`), decorative \`animate-pulse\` dots, and invented vanity metrics (\`99.9% / 10x / 10,000+\`).
+   - Also flag **P1 structural slop** (when unmotivated by \`DESIGN.md\`): monotonous \`Hero → 3-Card → Pricing → FAQ → CTA\` skeleton, \`slop-rounded-card-wall\` (≥ 12 bordered boxes), external placeholder CDNs (\`unsplash.com\` / \`placehold.co\`), and \`var(--accent)\` spammed ≥ 6 times per screen.
 
 5. Step 4 · Severity-Ranked Report & 1-Pass Surgical Repair:
    - Rank confirmed issues strictly into **P0 阻断必修 / P1 明显体验伤 / P2 可选打磨** and cite cards as \`[卡片标题](canvas:<projectId>/<cardId>)\`.

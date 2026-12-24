@@ -70,7 +70,7 @@ describe("L3 Webpage Director & Dynamic Capability Orchestrator", () => {
     expect(sys.length).toBeLessThan(2500);
   });
 
-  it("routes full v6 site specs to A1-full-site with single authority lock and zero competing skills", () => {
+  it("routes full v6 site specs to A1-full-site with visual authority lock AND orthogonal motion/SVG collaboration", () => {
     const decision = orchestrateWebpageL3({
       title: "声学耳机官网",
       prompt: "帮我做一个极简工业风耳机品牌官网",
@@ -90,7 +90,12 @@ describe("L3 Webpage Director & Dynamic Capability Orchestrator", () => {
     expect(decision.allowFallbackTokens).toBe(false);
     expect(decision.allowAutoStyleRecall).toBe(false);
     expect(decision.maxDesignSystemChars).toBe(L3_ROUTE_A_MAX_SPEC_CHARS);
-    expect(decision.enabledSkills).toEqual([]);
+    expect(decision.enabledSkills).toContain("scroll-motion");
+    expect(decision.enabledSkills).toContain("precision-svg");
+    expect(decision.enabledSkills).not.toContain("skeleton-cadence");
+    expect(decision.selectedMotionRefs).toEqual(["01", "02"]);
+    expect(decision.skillBlocks.join("\n")).toContain("动效导演按需切片（已挂载 01, 02");
+    expect(decision.skillBlocks.join("\n")).toContain("精细矢量图标、出版级图表与技术图解");
     expect(decision.qaProfile).toEqual({
       route: "A1-full-site",
       preserveNativeMotion: true,
@@ -117,7 +122,7 @@ describe("L3 Webpage Director & Dynamic Capability Orchestrator", () => {
     expect(decision.singleAuthorityLocked).toBe(true);
     expect(decision.allowReferenceImages).toBe(false);
     expect(decision.qaProfile.sectionOnly).toBe(true);
-    expect(decision.skillBlocks.join("\n")).toContain("严格继承宿主页面皮肤");
+    expect(decision.skillBlocks.join("\n")).toContain("100% 继承当前宿主页面的 `:root` 色板");
   });
 
   it("routes visual/image sites to B1-visual-site with skeleton + color-neutral scroll motion and NO forced signature-fx", () => {
@@ -172,8 +177,26 @@ describe("L3 Webpage Director & Dynamic Capability Orchestrator", () => {
     expect(routeAWithGachaAndDiagram.route).toBe("A1-full-site");
     expect(routeAWithGachaAndDiagram.enabledSkills).toContain("play-tactile");
     expect(routeAWithGachaAndDiagram.enabledSkills).toContain("precision-svg");
+    expect(routeAWithGachaAndDiagram.enabledSkills).toContain("scroll-motion");
     expect(routeAWithGachaAndDiagram.enabledSkills).not.toContain("skeleton-cadence");
-    expect(routeAWithGachaAndDiagram.enabledSkills).not.toContain("scroll-motion");
+
+    const routeAWithFullMedia = orchestrateWebpageL3({
+      title: "旗舰声学发布页",
+      prompt: "基于这套规范做一个旗舰音响品牌官网，视觉大胆有前后分层层次感",
+      designSystem: {
+        name: "Kineta Studio Flagship v6",
+        markdown: SAMPLE_V6_FULL_SITE_MD,
+        schemaVersion: "6.0",
+        depth: "full",
+        granularity: "site",
+      },
+      preferredTier: "full-media",
+      mediaCapabilities: { hasImage: true, hasVideo: true },
+    });
+    expect(routeAWithFullMedia.route).toBe("A1-full-site");
+    expect(routeAWithFullMedia.enabledSkills).toContain("scroll-motion");
+    expect(routeAWithFullMedia.enabledSkills).toContain("clean-plate-depth");
+    expect(routeAWithFullMedia.enabledSkills).not.toContain("signature-fx");
 
     const cleanPlate = orchestrateWebpageL3({
       title: "高概念视觉官网",
@@ -181,6 +204,47 @@ describe("L3 Webpage Director & Dynamic Capability Orchestrator", () => {
       mediaCapabilities: { hasImage: true },
     });
     expect(cleanPlate.enabledSkills).toContain("clean-plate-depth");
+
+    const plainBrandShowcase = orchestrateWebpageL3({
+      title: "木作家具官网",
+      prompt: "帮我做一个独立家具品牌官网",
+      mediaCapabilities: { hasImage: true },
+    });
+    expect(plainBrandShowcase.enabledSkills).toContain("clean-plate-depth");
+    expect(plainBrandShowcase.enabledSkills).toContain("scroll-motion");
+
+    const pureDocsPage = orchestrateWebpageL3({
+      title: "隐私政策与服务协议",
+      prompt: "做一个极简隐私政策与使用条款文档中心页面",
+      mediaCapabilities: { hasImage: true },
+    });
+    expect(pureDocsPage.enabledSkills).not.toContain("clean-plate-depth");
+    expect(pureDocsPage.selectedMotionRefs).toEqual(["01"]);
+  });
+
+  it("mounts only targeted dp-motion-director handbooks (01..04) per explicit SPEC or scene instead of dumping all 4", () => {
+    const explicitRefs = orchestrateWebpageL3({
+      title: "旗舰音响官网",
+      prompt: "打造高端声学官网，motion_refs: [01, 03]",
+      mediaCapabilities: { hasImage: true },
+    });
+    expect(explicitRefs.selectedMotionRefs).toEqual(["01", "03"]);
+    const explicitText = explicitRefs.skillBlocks.join("\n");
+    expect(explicitText).toContain("动效导演按需切片（已挂载 01, 03");
+
+    const microOnly = orchestrateWebpageL3({
+      title: "SaaS 定价页",
+      prompt: "做一个克制的定价与说明页（micro-only）",
+      mediaCapabilities: { hasImage: true },
+    });
+    expect(microOnly.selectedMotionRefs).toEqual(["01"]);
+
+    const opticsScene = orchestrateWebpageL3({
+      title: "3D 空间光影展厅",
+      prompt: "做一个带 Three.js 摄影机巡游与液态玻璃折射的品牌发布页",
+      mediaCapabilities: { hasImage: true },
+    });
+    expect(opticsScene.selectedMotionRefs).toEqual(["01", "02", "03"]);
   });
 
   it("routes iterative edits cleanly to edit-patch without re-attaching full skeleton/motion packs", () => {

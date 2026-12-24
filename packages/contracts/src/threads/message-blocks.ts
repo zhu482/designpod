@@ -353,9 +353,12 @@ export const MessageBlock = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("subagent"),
     agentId: z.string(),
+    runId: z.string().optional(),
     name: z.string(),
     task: z.string(),
     status: z.enum(["running", "completed", "failed"]),
+    access: z.enum(["read_only", "full"]).optional(),
+    waitFor: z.enum(["any", "all"]).optional(),
     progress: z.string().optional(),
     result: z.string().optional(),
   }),

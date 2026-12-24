@@ -8,7 +8,7 @@ description: Unified webpage quality gate combining rendered headless-browser DO
 Run all three post-generation checks (**Rendered DOM QA + Multimodal Screenshot Critique + Anti-AI-Slop Redlines**) over a **single browser capture session** so defects are merged into **one** focused surgical repair pass instead of three fragmented loops.
 
 Use this skill in two modes:
-- **Pipeline Gate Mode** (called from Stage 3 of `dp-web-design`): run Steps 1–4, then execute **at most 1 surgical repair pass** if any P0 defect or Top-3 visual flaw is confirmed.
+- **Review & Fix Mode** (user asks to inspect and fix an existing webpage, or when debugging a concrete rendering issue): run Steps 1–4, then execute **at most 1 surgical repair pass** if any P0 defect or Top-3 visual flaw is confirmed.
 - **Standalone Review Mode** (user asks "帮我评审/走查/挑刺/去 AI 味" on an existing webpage): run Steps 1–3 and output the severity-ranked report **without overwriting files** unless the user asked to fix them.
 
 ---
@@ -65,17 +65,17 @@ Read [references/visual-critique-rubric.md](references/visual-critique-rubric.md
 
 Read [references/anti-ai-slop.md](references/anti-ai-slop.md) and cross-check both the static detector signals from Step 1 (`slop-*` issue codes) and the rendered HTML/CSS.
 
-1. **Upgrade P0 Cardinal Sins to Mandatory Fix (`P0`)**:
-   - Purple/violet-to-blue/cyan hue gradients (`slop-purple-blue-gradient`)
-   - Gradient headline text (`slop-gradient-text` / `background-clip: text`)
+1. **Calibrate Against Bound `DESIGN.md` First**: Check faithfulness to the active `DESIGN.md` before flagging stylistic choices — intentional heavy display weights, structured grids, or brand gradients authored by the bound `DESIGN.md` are valid design language and must NOT be flattened as AI slop.
+2. **Upgrade True P0 Cardinal Sins to Mandatory Fix (`P0`)**:
+   - Unmotivated purple/violet-to-blue/cyan aurora gradients (`slop-purple-blue-gradient`)
+   - Unmotivated rainbow gradient headline text (`slop-gradient-text` when not authored by `DESIGN.md`)
    - Colored zero-offset neon glow shadows (`slop-colored-neon-glow`)
    - Emoji icons inside headings, nav links, or buttons (`slop-emoji-chrome`)
    - Rounded cards with colored left-border accent stripes
    - Invented vanity metrics (`slop-invented-metrics`: `99.9%`, `10x`, `10,000+`) or placeholder copy
    - Sci-fi tracked ALL-CAPS eyebrows (`slop-uppercase-eyebrow-spam`) & decorative `animate-pulse` status dots (`slop-fake-pulse-dot`)
-   - Heavy `700 / 800` blocky Chinese sans-serif hero titles (CJK PPT look)
-2. **Flag P1 Structural Slop** (fix during the same pass if present):
-   - Unvaried `Hero → 3-Col Feature Cards → Pricing → FAQ → CTA` skeleton or `slop-rounded-card-wall` (≥ 12 bordered rounded boxes)
+3. **Flag P1 Structural Slop** (fix during the same pass if present and not dictated by `DESIGN.md`):
+   - Unvaried `Hero → 3-Col Feature Cards → Pricing → FAQ → CTA` skeleton or unmotivated `slop-rounded-card-wall` (≥ 12 bordered rounded boxes)
    - External placeholder image CDNs (`unsplash.com`, `placehold.co`, `picsum.photos`)
    - Accent color (`var(--accent)`) spammed 6+ times on one screen
 

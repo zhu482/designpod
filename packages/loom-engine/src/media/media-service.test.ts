@@ -1025,4 +1025,62 @@ describe("LoomMediaService multi-instance custom media APIs", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it("prioritizes dedicated video providers over image-first proxies and auto-falls back across configured video providers", async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "odb-media-vid-fb-")));
+    const workspacesRoot = join(root, "workspaces");
+    mkdirSync(workspacesRoot, { recursive: true });
+    try {
+      const store = new LoomCanvasStore(() => workspacesRoot);
+      const attempted: string[] = [];
+      const service = new LoomMediaService(join(root, "data"), noopCipher, store, {
+        host: { registerSecretValue: () => undefined },
+        probeCli: async () => ({
+          codex: { installed: false, loggedIn: false, available: false },
+          grok: { installed: false, loggedIn: false, available: false },
+          dreamina: { installed: false, loggedIn: false, available: false },
+          kling: { installed: false, loggedIn: false, available: false },
+          pixverse: { installed: false, loggedIn: false, available: false },
+          minimax: { installed: false, loggedIn: false, available: false },
+          ark: { installed: false, loggedIn: false, available: false },
+        }),
+        renderApiVideo: async (req) => {
+          attempted.push(`${req.model.provider}:${req.model.id}`);
+          if (req.model.provider === "custom-video") {
+            throw new Error("custom-video upstream temporary error");
+          }
+          return {
+            bytes: Buffer.from("fake-mp4-bytes"),
+            suggestedExt: ".mp4",
+            providerNote: req.model.id,
+          };
+        },
+      });
+      await service.init();
+      await service.saveConfig({
+        providers: {
+          nanobanana: { apiKey: "nb-test-key-123456" },
+          "custom-video": {
+            apiKey: "cv-test-key-123456",
+            baseUrl: "https://video.example.com/v1",
+            model: "demo-video-v1",
+          },
+        },
+      });
+
+      const vidTask = await service.generate({
+        agentId: "spaceA::bot-vid",
+        projectId: "proj-vid",
+        surface: "video",
+        prompt: "slow light across brushed aluminum",
+        aspect: "16:9",
+      });
+      const done = await service.waitForTask(vidTask.taskId, 5_000);
+      expect(done.status).toBe("done");
+      expect(attempted[0]).toBe("custom-video:custom-video");
+      expect(attempted[1]).toBe("nanobanana:veo-3.1-generate-preview");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });

@@ -31,8 +31,8 @@ import type {
 import {
   buildAppGeneratorInstructions,
   buildArtDirectedImagePrompt,
+  buildDeckShellOrchestratedInstructions,
   buildEmergencyGoldenSkeletonHtml,
-  buildSlidesGeneratorInstructions,
   buildV4DesignSystemShortlistAsync,
   buildWebpageGeneratorInstructions,
   detectAppViewport,
@@ -47,7 +47,6 @@ import {
   shouldAttachAppUiCraft,
 } from "@designpod/studio-engine/web-design";
 import { normalizeReferenceImageForModel } from "../../../media/tool-result-image.js";
-import { createIdleWatchdog } from "../../../models/model-oneshot.js";
 import type { DesignSystemMediaDna } from "./brand-media-director.js";
 import { extractDesignSystemMediaDna } from "./brand-media-director.js";
 import { buildDeckImageSlotProtocol, buildDeckPromptHeader } from "./deck-prompt.js";
@@ -68,7 +67,12 @@ import {
 } from "./deck-slide-authoring.js";
 import type { GeneratedImageSurfaceReport } from "./image-surface-probe.js";
 import { formatImageSurfaceDirective } from "./image-surface-probe.js";
-import { normalizeReferenceImagesForL4Stream } from "./l4-media-orchestrator.js";
+import {
+  buildWebpageImageSlotProtocol,
+  buildWebpageVideoSlotProtocol,
+  materializeVerifiedCutoutForL4Slot,
+  normalizeReferenceImagesForL4Stream,
+} from "./l4-media-orchestrator.js";
 import type { ComplexSlideStructureRef } from "./presentation-pipeline.js";
 import type { SlideOutline } from "./slide-outline.js";
 import type { PersonalVisualAssetCandidate } from "./streaming-image-slots.js";
@@ -120,11 +124,15 @@ export {
   resolveL1WebpageEntry,
 } from "./l1-webpage-entry-resolver.js";
 export {
+  buildWebpageImageSlotProtocol,
+  buildWebpageVideoSlotProtocol,
   extractDeclaredVideoSlotsFromHtml,
   type HydrateL4VideoSlotsInput,
   type HydrateL4VideoSlotsResult,
   hydrateDeclaredVideoSlotsForL4,
+  materializeVerifiedCutoutForL4Slot,
   normalizeReferenceImagesForL4Stream,
+  stampDeclaredVideoSlotIds,
   toPersonalVisualAssetCandidates,
 } from "./l4-media-orchestrator.js";
 export {
@@ -608,8 +616,8 @@ export function buildLoomArtifactPrompt(input: {
           input.pendingImageSlots?.length,
       );
     const styleAuthorityNote = hasVisualReferenceAuthority
-      ? "1. 风格锚定：严格执行本次绑定的设计系统与参考图极性、字体气质和表面工艺，参考里没有的眉标/卡片框绝不强行补回；所有间距、字重、对比度、对齐轴线与反 AI 味细则直接遵照系统指令中的「HTML 网页写码工艺核心铁律」。"
-      : "1. 无参考兜底：先从系统指令中的 8 种首屏骨架择一再排整页，严格落实 8px 间距亲密性、全页主对齐轴、正文 15–16px（单行 ≤40 字、对比度 ≥4.5:1）、两档字重、每屏唯一主按钮与等宽数字。";
+      ? "1. 风格锚定：严格执行本次绑定的设计系统与参考图极性、字体气质、字重与表面工艺，参考里没有的眉标/卡片框绝不强行补回；美学创意、中文可读底线与反 AI 味细则直接遵照系统指令中的「网页硬工程与中文排版底线（美学创意 · 反 AI 味 · 唯一常驻总纲）」。"
+      : "1. 无参考兜底：结合系统指令总纲（美学创意、中文可读与反 AI 味）与按需骨架手册主动构图（打破默认左右分栏），锁定清晰的单一视觉主角、可读排版阶差与真实业务文案。";
     const mediaLaneNote = hasImageCapability
       ? '2. 视觉介质：具备实时并发生图能力，主视觉与章节配图优先用个人库真图或直接声明 `<img data-loom-image-prompt="..." />` 槽位；严禁手绘 >120px 或 ≥8 图元的大尺寸 SVG。'
       : "2. 视觉介质：当前为纯代码无图档，靠巨型排字、真实交互界面或规格档案撑场面，严禁用手绘大尺寸 SVG 或外链占位图。";
@@ -620,7 +628,7 @@ export function buildLoomArtifactPrompt(input: {
         "本次生成重点：",
         styleAuthorityNote,
         mediaLaneNote,
-        "3. 交付硬门槛：首屏立即可见（禁 opacity: 0 死坑）、文字零重叠碰撞、至少 1 处真实可操作交互、390px 移动端 0px 横向溢出。",
+        "3. 交付硬门槛：首屏首帧立即可见（禁 opacity: 0 死坑）、文字零重叠碰撞、至少 1 处真实可操作交互、**必须落地流畅可见的动效（首屏入场、滚入 `IntersectionObserver` 逐幕揭示、悬停与状态切换过渡，严禁偷懒做成死静态页）**、390px 移动端 0px 横向溢出。",
         "4. 语言锁定：页面所有可见标题、导航、按钮、正文与交互文案必须严格跟随用户创作要求的语言（中文需求写自然中文，严禁因参考设计系统或配图提示词为英文而把页面写偏成英文）。",
       ].join("\n"),
     );
@@ -678,28 +686,35 @@ export function buildLoomArtifactPrompt(input: {
     );
   }
   if (input.format !== "document" && input.pendingImageSlots?.length) {
-    const slotLines = input.pendingImageSlots.map(
-      (spec, idx) =>
-        `${idx + 1}. 槽位 \`${spec.slot}\`（比例 ${spec.aspectRatio ?? "16:9"}，画面：${spec.prompt.slice(0, 120)}）→ 必须写为 \`<div data-loom-img-slot="${spec.slot}" style="aspect-ratio:${(spec.aspectRatio ?? "16:9").replace(":", "/")};width:100%;overflow:hidden;"></div>\``,
-    );
+    const slotLines = input.pendingImageSlots.map((spec, idx) => {
+      if (input.format === "presentation") {
+        const fit =
+          spec.treatment === "cutout" || spec.treatment === "layered-depth" ? "contain" : "cover";
+        return `${idx + 1}. 槽位 \`${spec.slot}\`（比例 ${spec.aspectRatio ?? "16:9"}，画面：${spec.prompt.slice(0, 120)}）→ 必须写为 \`<img data-loom-img-slot="${spec.slot}"${spec.treatment ? ` data-loom-treatment="${spec.treatment}"` : ""} alt="${spec.prompt.slice(0, 60)}" style="width:100%;height:100%;object-fit:${fit};display:block;" />\``;
+      }
+      return `${idx + 1}. 槽位 \`${spec.slot}\`（比例 ${spec.aspectRatio ?? "16:9"}，画面：${spec.prompt.slice(0, 120)}）→ 必须写为 \`<div data-loom-img-slot="${spec.slot}" style="aspect-ratio:${(spec.aspectRatio ?? "16:9").replace(":", "/")};width:100%;overflow:hidden;"></div>\``;
+    });
     lines.push(
-      `[后台正在并发绘制以下真实配图，完成后系统会自动原地无刷新淡入到对应槽位。请直接在网页布局对应位置写入带 \`data-loom-img-slot\` 的占位容器（给容器配好圆角、比例与优雅底色），严禁虚构不存在的本地图片路径]\n${slotLines.join("\n")}`,
+      input.format === "presentation"
+        ? `[后台正在并发绘制以下真实配图，完成后系统会自动原地无刷新淡入到对应槽位。请直接在幻灯片布局对应位置写入带 \`data-loom-img-slot\` 的 \`<img>\` 槽位（每页同一槽位仅 1 次），严禁虚构不存在的本地图片路径]\n${slotLines.join("\n")}`
+        : `[后台正在并发绘制以下真实配图，完成后系统会自动原地无刷新淡入到对应槽位。请直接在网页布局对应位置写入带 \`data-loom-img-slot\` 的占位容器（给容器配好圆角、比例与优雅底色），严禁虚构不存在的本地图片路径]\n${slotLines.join("\n")}`,
     );
+    if (
+      input.format === "presentation" &&
+      input.mediaCapabilities?.hasImage &&
+      input.preferredTier !== "code-only"
+    ) {
+      lines.push(buildDeckImageSlotProtocol());
+    }
   } else if (
     input.format === "webpage" &&
     input.mediaCapabilities?.hasImage &&
     input.preferredTier !== "code-only"
   ) {
     lines.push(
-      [
-        "[按区块布局实时并发配图协议（流式写完即刻生图，图文严丝合缝）]",
-        "你可以在页面真正需要视觉画面的位置直接声明 **1～4 个**原生生图槽位（系统在流式读到该标签闭合时就会立刻携带参考站风格图与 DESIGN.md 视觉介质并发出图，并原地无刷新淡入）：",
-        '`<img data-loom-image-prompt="具体主体、材质、光线与景别描述（严格贴合参考站视觉介质，画内零文字/零水印/零 UI 框）" data-loom-aspect="16:9" data-loom-safe-zone="left-50" data-loom-bg-hex="#0B0D12" alt="简短中文说明" style="width:100%;aspect-ratio:16/9;object-fit:cover;display:block;" />`',
-        "- `data-loom-aspect`：必须严格匹配当前容器比例（`16:9` / `4:3` / `3:2` / `1:1` / `3:4` / `2:3` / `21:9`）。",
-        "- `data-loom-safe-zone`：文字压图时必选，确保文字落在干净负空间而不遮挡主体：`left-50`（左半留白给左文右图）、`right-50`（右半留白）、`center-clear`（中间留白给居中大标题）、`top-40` / `bottom-40`、`edge-frame`（独立居中物件留呼吸边距）、`full-bleed-clean`（纯视觉展示）、`atmosphere-backdrop`（毛玻璃/大字背后柔和氛围光场）。",
-        '- `data-loom-bg-hex`：填写该区块实际底色 Hex（便于光影与暗/浅色背景自然融合）；需要悬浮透明抠图物件时加 `data-loom-cutout="true"`。',
-        "- 严禁虚构不存在的本地图片路径，也严禁改用手绘大尺寸 `<svg>` 敷衍替代真实配图。",
-      ].join("\n"),
+      buildWebpageImageSlotProtocol({
+        isRouteAFull: Boolean(l3?.singleAuthorityLocked),
+      }),
     );
   } else if (
     input.format === "presentation" &&
@@ -722,6 +737,14 @@ export function buildLoomArtifactPrompt(input: {
     lines.push(
       `[后台正在并发渲染以下真实 AI 视频（含自动提取首帧 poster 与可选 ffmpeg 滚控拆帧），完成后系统会自动原地回填到对应槽位并刷新卡片。请按以下槽位规范编写容器与零黑屏兜底，严禁虚构不存在的本地视频路径]\n${videoLines.join("\n")}`,
     );
+  } else if (
+    input.format === "webpage" &&
+    !isAppReference &&
+    input.mediaCapabilities?.hasVideo &&
+    input.preferredTier !== "code-only" &&
+    input.preferredTier !== "image-only"
+  ) {
+    lines.push(buildWebpageVideoSlotProtocol());
   }
 
   if (
@@ -755,7 +778,7 @@ export function buildLoomArtifactPrompt(input: {
     const maxSpecChars = l3 ? l3.maxDesignSystemChars : 18_000;
     const clippedSpec = input.designSystem.markdown.trim().slice(0, maxSpecChars);
     const authorityNote = l3?.singleAuthorityLocked
-      ? "本规范为完整整站/区块规范（`depth: full`，路线 A 唯一权威），请忠实执行其色彩、字阶、多幕骨架与原生动效内核，仅按用户需求替换品牌、业务文案与真实配图："
+      ? "本规范为完整整站/区块规范（`depth: full`，路线 A 唯一权威），请忠实执行其色彩、字阶、多幕骨架与**每一幕的原生动效内核（Motion Kernel / `@keyframes` / `IntersectionObserver` 滚入揭示 / 视差与微交互，严禁为了省字数删掉动效交付死静态页）**，仅按用户需求替换品牌、业务文案与真实配图："
       : "严格使用该规范中的主色、背景、卡片表面、字体、圆角与阴影纪律：";
     lines.push(
       `[必须严格遵循的用户设计系统规范：${input.designSystem.name}]\n${authorityNote}\n\`\`\`markdown\n${clippedSpec}\n\`\`\``,
@@ -811,6 +834,7 @@ export interface StreamingHtmlArtifactMediaHost {
     readonly path: string;
     readonly base64: string;
   }) => Promise<unknown>;
+  readonly resolveSafeFilePath?: (relPath: string) => Promise<string>;
 }
 
 export interface LoomMediaCapabilityProbeHost {
@@ -1061,7 +1085,17 @@ export async function runStreamingHtmlArtifactGeneration(
           const done = await host.mediaService.waitForTask(task.taskId, 0);
           input.onActivity?.();
           if (done.status === "done" && done.file?.name) {
-            const url = encodeWorkspaceFileUrl(host.agentId, done.file.name);
+            const finalRelFile =
+              slotSpec.cutout && host.resolveSafeFilePath && host.writeFile
+                ? await materializeVerifiedCutoutForL4Slot({
+                    relFileName: done.file.name,
+                    bgHex: slotSpec.bgHex,
+                    scopedKey: host.scopedKey,
+                    resolveSafeFilePath: host.resolveSafeFilePath,
+                    writeFile: host.writeFile,
+                  })
+                : done.file.name;
+            const url = encodeWorkspaceFileUrl(host.agentId, finalRelFile);
             resolvedImages.set(slotSpec.slot, url);
             await input.onImageSlotReady?.({ slot: slotSpec.slot, url });
           }
@@ -1122,12 +1156,21 @@ export async function runStreamingHtmlArtifactGeneration(
     });
   };
 
+  const deckMotionEnabled =
+    input.format === "presentation"
+      ? selectDeckMotionProfile({
+          prompt: input.prompt,
+          deckAesthetic: input.slideOutline?.visualDirection?.deckAesthetic,
+          deckMode: input.slideOutline?.mode,
+          designSystemMarkdown: input.designSystemMarkdown,
+        }) !== "none"
+      : false;
   const instructions =
     input.format === "webpage"
       ? isAppUiStream
         ? buildAppGeneratorInstructions(HTML_GENERATOR_INSTRUCTIONS)
         : buildWebpageGeneratorInstructions(HTML_GENERATOR_INSTRUCTIONS)
-      : buildSlidesGeneratorInstructions();
+      : buildDeckShellOrchestratedInstructions({ enableMotionCraft: deckMotionEnabled });
   const allowVision = input.allowVisionInput ?? true;
   const maxRefImages = input.format === "presentation" ? 5 : 4;
   const rawRefImages = (input.referenceTurnImages ?? []).slice(0, maxRefImages);
@@ -1179,59 +1222,44 @@ export async function runStreamingHtmlArtifactGeneration(
     const effectiveGeneratorModel: AgentRunModel = shouldCapThinkingLow
       ? { ...input.runModel, thinkingLevel: "low" }
       : input.runModel;
-    // Bound a single hung attempt to 2 minutes of complete silence (no events at all) so a
-    // stalled upstream connection triggers automatic retry instead of blocking for 5+ minutes.
-    const passIdleTimeoutMs = process.env.VITEST ? 0 : 120_000;
-    const passWatchdog =
-      passIdleTimeoutMs > 0
-        ? createIdleWatchdog(passIdleTimeoutMs, input.signal ? [input.signal] : [])
-        : undefined;
-    const passSignal = passWatchdog?.signal ?? input.signal;
-    try {
-      for await (const event of input.runtime.run(
-        {
-          botId: input.botId,
-          threadId: passRunId,
-          runId: passRunId,
-          model: effectiveGeneratorModel,
-          instructions: instructionsToSend,
-          prompt: promptToSend,
-          ...(withImages.length > 0 ? { currentTurnImages: [...withImages] } : {}),
-          history: [],
-          tools: [],
-          allowSilentEmpty: false,
-          usageOperationKind: "answer",
-        },
-        {
-          operationId: passRunId,
-          traceId: input.traceId ?? passRunId,
-          spaceId: input.spaceId,
-          userId: input.userId,
-          botId: input.botId,
-          runId: passRunId,
-          ...(passSignal ? { signal: passSignal } : {}),
-        },
-      )) {
-        passWatchdog?.touch();
-        input.onActivity?.();
-        eventCounts[event.type] = (eventCounts[event.type] ?? 0) + 1;
-        if (event.type === "text" && event.text) {
-          chunks.push(event.text);
-          accumulated += event.text;
-          if (enablePreview) {
-            await maybePushStreamingPreview(false);
-          } else {
-            launchDeclaredStreamSlots(accumulated);
-          }
-        } else if (event.type === "done" && typeof event.text === "string" && event.text.trim()) {
-          doneText = event.text;
+    const passSignal = input.signal;
+    for await (const event of input.runtime.run(
+      {
+        botId: input.botId,
+        threadId: passRunId,
+        runId: passRunId,
+        model: effectiveGeneratorModel,
+        instructions: instructionsToSend,
+        prompt: promptToSend,
+        ...(withImages.length > 0 ? { currentTurnImages: [...withImages] } : {}),
+        history: [],
+        tools: [],
+        allowSilentEmpty: false,
+        usageOperationKind: "answer",
+      },
+      {
+        operationId: passRunId,
+        traceId: input.traceId ?? passRunId,
+        spaceId: input.spaceId,
+        userId: input.userId,
+        botId: input.botId,
+        runId: passRunId,
+        ...(passSignal ? { signal: passSignal } : {}),
+      },
+    )) {
+      input.onActivity?.();
+      eventCounts[event.type] = (eventCounts[event.type] ?? 0) + 1;
+      if (event.type === "text" && event.text) {
+        chunks.push(event.text);
+        accumulated += event.text;
+        if (enablePreview) {
+          await maybePushStreamingPreview(false);
+        } else {
+          launchDeclaredStreamSlots(accumulated);
         }
+      } else if (event.type === "done" && typeof event.text === "string" && event.text.trim()) {
+        doneText = event.text;
       }
-    } finally {
-      passWatchdog?.stop();
-    }
-    if (passWatchdog?.signal.aborted && !input.signal?.aborted) {
-      throw new Error("Model stream stalled without output");
     }
     if (enablePreview) {
       await maybePushStreamingPreview(true);
@@ -1539,6 +1567,7 @@ export async function runStreamingHtmlArtifactGeneration(
             prompt: input.prompt,
             deckAesthetic: input.slideOutline?.visualDirection?.deckAesthetic,
             deckMode: input.slideOutline?.mode,
+            designSystemMarkdown: input.designSystemMarkdown,
           }),
         }).html
       : postProcessedHtml;
@@ -1552,8 +1581,6 @@ export async function runStreamingHtmlArtifactGeneration(
     effectiveMediaImageRefs,
   };
 }
-
-const DESIGN_SYSTEM_SELECTOR_TIMEOUT_MS = 6_000;
 
 function formatShortlistCandidateLine(index: number, item: DesignSystemAssetSummary): string {
   const tone = item.previewTheme?.isDark ? "dark" : "light";
@@ -1651,7 +1678,6 @@ export async function selectAutoDesignSystemForArtifact(input: {
   const controller = new AbortController();
   const onParentAbort = () => controller.abort();
   input.signal?.addEventListener("abort", onParentAbort, { once: true });
-  const timeout = setTimeout(() => controller.abort(), DESIGN_SYSTEM_SELECTOR_TIMEOUT_MS);
 
   try {
     const chunks: string[] = [];
@@ -1692,17 +1718,18 @@ export async function selectAutoDesignSystemForArtifact(input: {
       return matched;
     }
     if (rawReply) {
-      console.warn(
-        `[selectAutoDesignSystemForArtifact] unmapped model selection "${rawReply.slice(0, 60)}", using shortlist top candidate "${fallback.id}".`,
-      );
+      getLogger().warn("loom_artifact.auto_ds_selector_unmapped", {
+        rawReply: rawReply.slice(0, 60),
+        fallbackId: fallback.id,
+      });
     }
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
-    console.warn(
-      `[selectAutoDesignSystemForArtifact] selector failed (${msg}), using shortlist top candidate "${fallback.id}".`,
-    );
+    getLogger().warn("loom_artifact.auto_ds_selector_failed", {
+      error: msg,
+      fallbackId: fallback.id,
+    });
   } finally {
-    clearTimeout(timeout);
     input.signal?.removeEventListener("abort", onParentAbort);
   }
 

@@ -7,12 +7,19 @@ import { promisify } from "node:util";
 import { strToU8, zipSync } from "fflate";
 import { writeFileAtomicSync } from "./atomic-fs.js";
 import { resolveAgentBrowserBin } from "./browser/agent-browser-service.js";
+import type {
+  RenderedPptxExportOptions,
+  RenderedSlideCapture,
+} from "./presentation-pptx-rendered.js";
 import {
-  parseCsvTable,
-  parsePresentationDeckSlides,
-  type PresentationAspectRatio,
-  serializeCsvTable,
-} from "./surgical-edits.js";
+  compileRenderedSlidesToPptxBytes,
+  tryExportPresentationHtmlViaHeadlessPptx,
+} from "./presentation-pptx-rendered.js";
+import type { PresentationAspectRatio } from "./surgical-edits.js";
+import { parseCsvTable, parsePresentationDeckSlides, serializeCsvTable } from "./surgical-edits.js";
+
+export type { RenderedSlideCapture };
+export { compileRenderedSlidesToPptxBytes };
 
 const execFileAsync = promisify(execFile);
 const EMU_PER_PX = 9525;
@@ -376,6 +383,26 @@ export function exportPresentationHtmlToPptxBytes(
 
   const bytes = zipSync(files, { level: 6 });
   return { bytes, slideCount: slides.length };
+}
+
+/**
+ * High-fidelity async PPTX exporter for backend/chat execution: renders the 1280×720 stage in
+ * headless browser to preserve real backgrounds, coordinates, native shapes, editable text boxes,
+ * and 2x HiDPI rasterized `<svg>` charts, falling back to `exportPresentationHtmlToPptxBytes` only
+ * if headless browser is unavailable.
+ */
+export async function exportPresentationHtmlToPptxRenderedBytes(
+  html: string,
+  options?: ExportPresentationToPptxOptions & RenderedPptxExportOptions,
+): Promise<{
+  readonly bytes: Uint8Array;
+  readonly slideCount: number;
+  readonly engine: "rendered-dom" | "static-fallback";
+}> {
+  const rendered = await tryExportPresentationHtmlViaHeadlessPptx(html, options).catch(() => null);
+  if (rendered) return rendered;
+  const fallback = exportPresentationHtmlToPptxBytes(html, options);
+  return { ...fallback, engine: "static-fallback" };
 }
 
 /** Converts CSV text into clean normalized CSV, TSV, or structured JSON array rows. */

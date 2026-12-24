@@ -6,8 +6,11 @@ import {
   HELPER_RESULT_TRIGGER,
   isApprovalAskBlock,
   isConversationalRun,
+  MAX_DELEGATION_CHAIN_HOPS,
+  MAX_SUBAGENT_WAVES,
   STOPPED_HELPER_RESULT,
 } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import {
   appendEventInTransaction,
   assertRunCanWriteHistory,
@@ -35,25 +38,94 @@ import {
 } from "../runtime/pi/tools/pi-runtime-subagent.js";
 import {
   backgroundHelperLimitNote,
+  batchResultPrompt,
   HELPER_MODEL_DECLINED,
   helperPrompt,
   resultPrompt,
   SUBAGENT_DELEGATION_UNAVAILABLE,
   startedNote,
+  subagentWaveLimitNote,
 } from "./background-helpers.prompt.js";
 
 const RESULT_LIMIT = 12_000;
 
+export type SubagentAccessMode = "read_only" | "full";
+export type SubagentWaitMode = "any" | "all";
+
 // Stop only settles a card, so it brings no job queue.
-type HelperDeps = Pick<ExecutorDeps, "prisma"> & {
+export type HelperDeps = Pick<ExecutorDeps, "prisma"> & {
   events: Pick<ExecutorDeps["events"], "notify">;
   jobs?: ExecutorDeps["jobs"];
 };
-type HelperBlock = Extract<MessageBlock, { kind: "subagent" }>;
+export type HelperBlock = Extract<MessageBlock, { kind: "subagent" }>;
 
-/** Delegation has one behavior in every conversation, without recursive result chains. */
-export function backgroundHelpersAllowed(turn: { trigger: string }): boolean {
-  return turn.trigger !== HELPER_RESULT_TRIGGER && isConversationalRun(turn.trigger);
+/**
+ * Counts how many completed/prior subagent waves precede this run inside the current user turn
+ * by walking `Run.delegatedFromRunId`. Zero queries for normal user turns.
+ */
+export async function countDelegationWaves(
+  prisma: Pick<PrismaClient, "run"> | undefined,
+  run: {
+    trigger: string;
+    delegatedFromRunId?: string | null;
+    botId?: string;
+    spaceId?: string;
+    userId?: string;
+  },
+): Promise<number> {
+  if (run.trigger !== HELPER_RESULT_TRIGGER && run.trigger !== BACKGROUND_HELPER_TRIGGER) {
+    return 0;
+  }
+  const findFirst = prisma?.run?.findFirst;
+  if (!findFirst || !run.delegatedFromRunId) {
+    return run.trigger === HELPER_RESULT_TRIGGER ? 1 : 0;
+  }
+  let waves = 0;
+  let cursor: string | null | undefined = run.delegatedFromRunId;
+  for (let hop = 0; cursor && hop < MAX_DELEGATION_CHAIN_HOPS; hop++) {
+    const ancestor: {
+      trigger: string;
+      delegatedFromRunId: string | null;
+    } | null = await findFirst({
+      where: {
+        id: cursor,
+        ...(run.botId ? { botId: run.botId } : {}),
+        ...(run.spaceId ? { spaceId: run.spaceId } : {}),
+        ...(run.userId ? { userId: run.userId } : {}),
+      },
+      select: { trigger: true, delegatedFromRunId: true },
+    });
+    if (!ancestor) break;
+    if (ancestor.trigger === BACKGROUND_HELPER_TRIGGER) {
+      waves += 1;
+    } else if (ancestor.trigger !== HELPER_RESULT_TRIGGER) {
+      break;
+    }
+    cursor = ancestor.delegatedFromRunId;
+  }
+  return Math.max(waves, run.trigger === HELPER_RESULT_TRIGGER ? 1 : 0);
+}
+
+/**
+ * Delegation is allowed in normal conversations and in bounded multi-wave `helper_result`
+ * follow-ups (up to `MAX_SUBAGENT_WAVES`), never inside a subagent itself (no nesting).
+ */
+export function backgroundHelpersAllowed(turn: {
+  trigger: string;
+  delegationWave?: number;
+}): boolean {
+  if (turn.trigger === BACKGROUND_HELPER_TRIGGER) return false;
+  if (turn.trigger === HELPER_RESULT_TRIGGER) {
+    return (turn.delegationWave ?? 1) < MAX_SUBAGENT_WAVES;
+  }
+  return isConversationalRun(turn.trigger);
+}
+
+/** True when a helper run's source card locked it into strict read-only mode. */
+export function isReadOnlySubagentBlocks(blocks: readonly MessageBlock[] | undefined): boolean {
+  return Boolean(
+    blocks?.some((block) => block.kind === "subagent" && block.access === "read_only"),
+  );
 }
 
 /** A catalog provider id, including the stored Azure alias. Display labels are not ids. */
@@ -104,14 +176,26 @@ export async function startBackgroundHelper(
     instructions: string;
     modelProvider: string;
     modelId: string;
+    access?: SubagentAccessMode;
+    waitFor?: SubagentWaitMode;
     executionId: string;
     effectKey: string;
   },
 ) {
   const { deps, run, runId, bot, thread } = ctx;
-  if (!backgroundHelpersAllowed(run)) {
+  const delegationWave = await countDelegationWaves(deps.prisma, {
+    trigger: run.trigger,
+    delegatedFromRunId: run.delegatedFromRunId,
+    botId: bot.id,
+    spaceId: run.spaceId,
+    userId: run.userId,
+  });
+  if (!backgroundHelpersAllowed({ trigger: run.trigger, delegationWave })) {
     return {
-      error: SUBAGENT_DELEGATION_UNAVAILABLE,
+      error:
+        run.trigger === HELPER_RESULT_TRIGGER
+          ? subagentWaveLimitNote(MAX_SUBAGENT_WAVES)
+          : SUBAGENT_DELEGATION_UNAVAILABLE,
     };
   }
   if (Boolean(input.modelProvider) !== Boolean(input.modelId)) {
@@ -126,14 +210,23 @@ export async function startBackgroundHelper(
     modelProvider = resolved.provider;
     modelId = resolved.model;
   }
+  const access: SubagentAccessMode = input.access === "read_only" ? "read_only" : "full";
+  const waitFor: SubagentWaitMode = input.waitFor === "all" ? "all" : "any";
   const clientNonce = `background-helper:${input.effectKey}`;
-  const started = { ok: true as const, name: input.name, note: startedNote(input.name) };
+  const started = {
+    ok: true as const,
+    subagent_id: input.executionId,
+    name: input.name,
+    note: startedNote(input.name, waitFor),
+  };
   const card: HelperBlock = {
     kind: "subagent",
     agentId: input.executionId,
     name: input.name,
     task: input.task,
     status: "running",
+    ...(access === "read_only" ? { access } : {}),
+    ...(waitFor === "all" ? { waitFor } : {}),
   };
   const committed = await deps.prisma.$transaction(async (tx) => {
     // Every start goes through this chat, so its lock makes the replay check and the cap exact
@@ -184,7 +277,7 @@ export async function startBackgroundHelper(
         botId: bot.id,
         threadId: helperThread.id,
         userId: run.userId,
-        prompt: helperPrompt(input),
+        prompt: helperPrompt({ ...input, access }),
         status: "queued",
       },
     });
@@ -217,7 +310,7 @@ export async function startBackgroundHelper(
       ),
     );
     if (attachments.length) {
-      const input = await createThreadMessageInTransaction(tx, {
+      const inputMsg = await createThreadMessageInTransaction(tx, {
         threadId: helperThread.id,
         role: "user",
         authorUserId: run.userId,
@@ -232,7 +325,7 @@ export async function startBackgroundHelper(
         botId: bot.id,
         runId: helperRun.id,
         type: "thread.message.created",
-        payload: { messageId: input.id, role: "user", blocks: attachments },
+        payload: { messageId: inputMsg.id, role: "user", blocks: attachments },
       });
     }
     return { eventSeq: event.seq, helperRunId: helperRun.id };
@@ -250,7 +343,9 @@ export async function startBackgroundHelper(
 
 /**
  * Settle a finished helper's card and bring its result back to the chat that started it as a
- * new turn. Each helper returns once; a helper the user stopped only settles its card.
+ * new turn. Supports batch fan-in coalescing (`waitFor: "all"`): siblings hold inside the
+ * thread-locked transaction until the last active sibling in the wave settles, then wake the
+ * parent ONCE with every result combined.
  */
 export async function returnHelperOutcome(
   deps: HelperDeps,
@@ -260,8 +355,10 @@ export async function returnHelperOutcome(
     botId: string;
     userId: string;
     sourceMessageId?: string | null;
+    delegatedFromRunId?: string | null;
   },
   outcome: { status: "completed" | "failed" | "stopped"; text: string },
+  options?: { wakeBatchIfLast?: boolean },
 ) {
   // The card's chat, read first so the lock below can come before any other row.
   const source = run.sourceMessageId
@@ -353,11 +450,91 @@ export async function returnHelperOutcome(
       type: "thread.message.updated",
       payload: { messageId: card.id, role: "bot", blocks: nextBlocks },
     });
-    if (
-      outcome.status === "stopped" ||
-      (card.thread?.group && (card.thread.group.archivedAt || !card.thread.group.members.length))
-    )
+
+    if (card.thread?.group && (card.thread.group.archivedAt || !card.thread.group.members.length)) {
       return { threadId: card.threadId, eventSeq: event.seq };
+    }
+
+    // Inspect siblings in the same parent wave to support batch fan-in (`waitFor: "all"`)
+    // and OpenClaw-style active-sibling awareness in immediate (`waitFor: "any"`) wakes.
+    const parentRunId = run.delegatedFromRunId ?? null;
+    const waveSiblings =
+      parentRunId && typeof tx.run.findMany === "function"
+        ? await tx.run.findMany({
+            where: {
+              botId: run.botId,
+              spaceId: run.spaceId,
+              delegatedFromRunId: parentRunId,
+              trigger: BACKGROUND_HELPER_TRIGGER,
+            },
+            orderBy: { createdAt: "asc" },
+            select: {
+              id: true,
+              status: true,
+              sourceMessageId: true,
+              sourceMessage: { select: { id: true, blocks: true } },
+            },
+          })
+        : [];
+
+    const activeStatusSet = new Set<string>(ACTIVE_RUN_STATUSES);
+    const activeSiblings: { id: string; name: string }[] = [];
+    const batchSettledEntries: {
+      runId: string;
+      id: string;
+      name: string;
+      status: "completed" | "failed";
+      result: string;
+    }[] = [];
+    let waveHasBatchWait = helper.waitFor === "all";
+
+    for (const sibling of waveSiblings) {
+      const siblingBlocks =
+        sibling.id === run.id
+          ? nextBlocks
+          : sibling.sourceMessage
+            ? storedMessageBlocks(sibling.sourceMessage)
+            : [];
+      const siblingCard = siblingBlocks.find(
+        (block): block is HelperBlock => block.kind === "subagent",
+      );
+      if (siblingCard?.waitFor === "all") waveHasBatchWait = true;
+      if (sibling.id !== run.id && activeStatusSet.has(sibling.status)) {
+        activeSiblings.push({
+          id: siblingCard?.agentId ?? sibling.id,
+          name: siblingCard?.name ?? "helper",
+        });
+      } else if (siblingCard) {
+        batchSettledEntries.push({
+          runId: sibling.id,
+          id: siblingCard.agentId,
+          name: siblingCard.name,
+          status: siblingCard.status === "completed" ? "completed" : "failed",
+          result:
+            siblingCard.result === STOPPED_HELPER_RESULT
+              ? "Cancelled before finishing."
+              : siblingCard.result || "done.",
+        });
+      }
+    }
+
+    // Stopped helpers normally only settle their card (e.g. user pressed Stop). When cancelled
+    // individually via `manage_subagent(action="cancel")`, wake only if a `waitFor: "all"` batch
+    // now has zero active siblings left and at least one non-stopped sibling result waiting.
+    if (outcome.status === "stopped") {
+      const shouldFlushBatch =
+        options?.wakeBatchIfLast === true &&
+        waveHasBatchWait &&
+        activeSiblings.length === 0 &&
+        batchSettledEntries.some((entry) => entry.runId !== run.id);
+      if (!shouldFlushBatch) {
+        return { threadId: card.threadId, eventSeq: event.seq };
+      }
+    } else if (helper.waitFor === "all" && activeSiblings.length > 0) {
+      // Hold wake until the remaining active siblings in this batch settle.
+      return { threadId: card.threadId, eventSeq: event.seq };
+    }
+
     // Like the cloud-agent wake: only for a person still in the space and a bot still active
     // there. In a shared space that bot may be another member's; the turn runs as this person.
     const [member, bot] = await Promise.all([
@@ -371,13 +548,42 @@ export async function returnHelperOutcome(
       }),
     ]);
     if (!member || !bot) return { threadId: card.threadId, eventSeq: event.seq };
+
+    const useBatchWake =
+      waveHasBatchWait &&
+      activeSiblings.length === 0 &&
+      batchSettledEntries.length > 1 &&
+      Boolean(parentRunId);
+    const wakeNonce = useBatchWake ? `helper-batch:${parentRunId}` : `helper-result:${run.id}`;
+    if (
+      useBatchWake &&
+      typeof tx.run.findFirst === "function" &&
+      (await tx.run.findFirst({
+        where: { spaceId: run.spaceId, clientNonce: wakeNonce },
+        select: { id: true },
+      }))
+    ) {
+      return { threadId: card.threadId, eventSeq: event.seq };
+    }
+
+    const promptText = useBatchWake
+      ? batchResultPrompt(batchSettledEntries)
+      : resultPrompt(
+          helper.name,
+          outcome.status === "completed" ? "completed" : "failed",
+          result,
+          activeSiblings.length > 0 || helper.waitFor === "all"
+            ? { subagentId: helper.agentId, activeSiblings }
+            : undefined,
+        );
+
     const task = await tx.task.create({
       data: {
         spaceId: run.spaceId,
         botId: run.botId,
         threadId: card.threadId,
         userId: run.userId,
-        prompt: resultPrompt(helper.name, outcome.status, result),
+        prompt: promptText,
         status: "queued",
       },
     });
@@ -391,12 +597,18 @@ export async function returnHelperOutcome(
         status: "queued",
         trigger: HELPER_RESULT_TRIGGER,
         delegatedFromRunId: run.id,
-        clientNonce: `helper-result:${run.id}`,
+        clientNonce: wakeNonce,
       },
       select: { id: true },
     });
+    const attachmentRunIds = useBatchWake
+      ? batchSettledEntries.map((entry) => entry.runId)
+      : [run.id];
     const replies = await tx.message.findMany({
-      where: { runId: run.id, role: "bot" },
+      where: {
+        runId: attachmentRunIds.length === 1 ? attachmentRunIds[0] : { in: attachmentRunIds },
+        role: "bot",
+      },
       orderBy: { seq: "asc" },
       select: { id: true, blocks: true },
     });

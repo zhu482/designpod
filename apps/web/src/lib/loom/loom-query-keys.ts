@@ -18,8 +18,8 @@ export const DESIGNPOD_QUERY_KEYS = {
   botHabitsRoot: ["loom", "bot-habits"] as const,
   botHabits: (botId: string) => ["loom", "bot-habits", botId] as const,
   agentFiles: (botId: string) => ["loom", "agent-files", botId] as const,
-  canvasState: (agentId: string, projectId = "active") =>
-    ["loom-canvas-state", agentId, projectId] as const,
+  canvasState: (agentId: string, projectId = "active", spaceId?: string | null) =>
+    ["loom-canvas-state", agentId, projectId, spaceId ?? ""] as const,
   canvasStateForAgent: (agentId: string) => ["loom-canvas-state", agentId] as const,
   scheduleRoutines: ["loom-schedule-routines"] as const,
   scheduleExtrasRoot: ["loom-schedule-extras"] as const,
@@ -51,6 +51,51 @@ const DOMAIN_QUERY_KEYS: Record<LoomCacheDomain, readonly (readonly unknown[])[]
   botHabits: [DESIGNPOD_QUERY_KEYS.botHabitsRoot],
   scheduleExtras: [DESIGNPOD_QUERY_KEYS.scheduleExtrasRoot],
 };
+
+/**
+ * Synchronizes an authoritative canvas state snapshot (fetched or patched by the canvas workbench)
+ * into the shared React Query cache used by inline chat card previews and composer `@` mentions.
+ * Never overwrites a newer revision or writes null/malformed payloads into cache.
+ */
+export function syncCanvasStateCache(
+  agentId: string,
+  projectId: string | undefined,
+  snapshot: { revision?: number; state?: unknown } | null | undefined,
+  spaceId?: string | null,
+): void {
+  if (
+    !agentId ||
+    !snapshot?.state ||
+    typeof snapshot.state !== "object" ||
+    Array.isArray(snapshot.state)
+  ) {
+    return;
+  }
+  const normalizedSnapshot = {
+    revision: typeof snapshot.revision === "number" ? snapshot.revision : 0,
+    state: snapshot.state as Record<string, unknown>,
+  };
+  const key = DESIGNPOD_QUERY_KEYS.canvasState(agentId, projectId ?? "active", spaceId);
+  try {
+    queryClient.setQueryData<{ revision: number; state: Record<string, unknown> }>(
+      key,
+      (current) => {
+        if (
+          current?.state &&
+          typeof current.state === "object" &&
+          !Array.isArray(current.state) &&
+          typeof current.revision === "number" &&
+          current.revision > normalizedSnapshot.revision
+        ) {
+          return current;
+        }
+        return normalizedSnapshot;
+      },
+    );
+  } catch {
+    // Ignore cache sync errors in isolated test harnesses without a live query cache.
+  }
+}
 
 /**
  * Invalidates all cached queries belonging to one or more Loom domains.

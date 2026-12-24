@@ -552,10 +552,10 @@ export function auditAiSlopSignals(html: string): readonly WebpageAuditIssue[] {
       ) || /@keyframes\s+[a-z0-9_-]+/i.test(strippedReduced);
     if (hasInteractiveControls && !hasActiveTransition) {
       issues.push({
-        severity: "warning",
+        severity: "error",
         code: "flat-zero-motion",
         message:
-          "页面缺少任何有效交互过渡或入场动效（纯静态死页）；请遵循 ODB Motion Craft 至少补齐按钮按压反馈、状态切换与指数缓动 cubic-bezier(0.22, 1, 0.36, 1)。",
+          "页面缺少任何有效交互过渡或入场动效（纯静态死页）；请遵循动效导演手册至少补齐入场/滚入揭示、主操作微反馈与指数缓动 cubic-bezier(0.22, 1, 0.36, 1)。",
         viewport: "desktop",
       });
     }
@@ -1426,9 +1426,12 @@ export async function auditRenderedWebpageHtml(
     options?.baseDir && !/<base\b/i.test(rewrittenHtml)
       ? `<base href="${pathToFileURL(`${options.baseDir.replace(/\/+$/, "")}/`).href}" />`
       : "";
-  const auditHtml = /<head\b[^>]*>/i.test(rewrittenHtml)
-    ? rewrittenHtml.replace(/<head\b[^>]*>/i, (m) => `${m}${baseTag}${runtimeErrorTrap}`)
-    : `${baseTag}${runtimeErrorTrap}${rewrittenHtml}`;
+  // Strip `loading="lazy"` in the temporary audit copy so full-page screenshots and DOM probes
+  // eagerly load all below-the-fold images without altering the delivered HTML's runtime perf.
+  const eagerAuditBody = rewrittenHtml.replace(/\s*\bloading\s*=\s*(?:"lazy"|'lazy')/gi, "");
+  const auditHtml = /<head\b[^>]*>/i.test(eagerAuditBody)
+    ? eagerAuditBody.replace(/<head\b[^>]*>/i, (m) => `${m}${baseTag}${runtimeErrorTrap}`)
+    : `${baseTag}${runtimeErrorTrap}${eagerAuditBody}`;
   writeFileSync(htmlPath, auditHtml, "utf8");
 
   const run = async (args: string[]): Promise<{ ok: boolean; stdout: string; stderr: string }> => {
@@ -1466,7 +1469,29 @@ export async function auditRenderedWebpageHtml(
         skippedReason: `agent-browser unavailable: ${openRes.stderr.trim().slice(0, 120)}`,
       };
     }
-    await run(["wait", "900"]);
+    await run(["wait", "600"]);
+    // Walk down the page in viewport steps so IntersectionObserver scroll-reveals fire and
+    // below-the-fold images decode before DOM contrast/visibility probing & full-page capture.
+    await run([
+      "eval",
+      `(async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const maxH = Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
+        const step = Math.max(420, Math.round((window.innerHeight || 900) * 0.75));
+        const maxSteps = Math.min(18, Math.ceil(maxH / step));
+        for (let i = 1; i <= maxSteps; i++) {
+          window.scrollTo(0, Math.min(maxH, i * step));
+          await wait(70);
+        }
+        const imgs = Array.from(document.querySelectorAll('img')).filter((img) => img.currentSrc || img.getAttribute('src'));
+        await Promise.race([
+          Promise.all(imgs.map((img) => (typeof img.decode === 'function' ? img.decode().catch(() => {}) : Promise.resolve()))),
+          wait(2500),
+        ]);
+        window.scrollTo(0, 0);
+        await wait(350);
+      })()`,
+    ]);
     const evalDesktop = await run(["eval", `JSON.stringify(${AUDIT_DOM_SCRIPT})`]);
     if (evalDesktop.ok && evalDesktop.stdout.trim()) {
       try {

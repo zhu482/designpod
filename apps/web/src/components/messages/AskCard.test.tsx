@@ -1426,3 +1426,56 @@ it("preserves year/range titles in outline rows, strips pasted newlines, and avo
   expect(container.textContent).not.toContain("Confirm outline (0)");
   expect(container.textContent).toContain("Submit");
 });
+
+it("renders real style image options with zoom lightbox, full-width skip option, and preserves bound ref ids", async () => {
+  const onAnswer = vi.fn(async () => undefined);
+  await render(
+    {
+      kind: "ask",
+      text: "Choose a visual direction",
+      status: "pending",
+      actions: [
+        {
+          id: "inspiration:slides:sl-1",
+          label: "Minimal Light",
+          description: "Editorial airy spacing",
+          imageUrl: "/api/loom/inspiration/slides/image/sl-1.webp",
+        },
+        {
+          id: "inspiration:slides:sl-2",
+          label: "Keynote Dark",
+          description: "High-contrast dark stage",
+          imageUrl: "/api/loom/inspiration/slides/image/sl-2.webp",
+        },
+        {
+          id: "auto",
+          label: "Generate directly",
+          description: "Use recommended default",
+        },
+      ],
+    },
+    async () => undefined,
+    onAnswer,
+  );
+
+  // Clicking zoom preview opens MediaLightbox without answering the card
+  const zoomBtn = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="Preview Minimal Light"]',
+  );
+  expect(zoomBtn).not.toBeNull();
+  await act(async () => zoomBtn?.click());
+  expect(onAnswer).not.toHaveBeenCalled();
+  expect(document.querySelector('[role="dialog"] img')).not.toBeNull();
+
+  // Close lightbox
+  const closeBtn = document.querySelector<HTMLButtonElement>('button[aria-label="Close preview"]');
+  await act(async () => closeBtn?.click());
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+  // Clicking the visual card submits its bound inspiration ref id directly
+  const optionBtn = [...container.querySelectorAll("button")].find((btn) =>
+    btn.textContent?.includes("Minimal Light"),
+  );
+  await act(async () => optionBtn?.click());
+  expect(onAnswer).toHaveBeenCalledWith("inspiration:slides:sl-1");
+});

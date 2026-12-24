@@ -1,0 +1,98 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-velocity-horizontal-reel",
+  "name": "纯函数横移轨道 + 速度 3D 透视斜切",
+  "name_en": "Velocity-Skewed Horizontal Camera Reel",
+  "category": "camera-spatial",
+  "tags": [
+    "horizontal-scroll",
+    "velocity-skew",
+    "camera-pan",
+    "gallery",
+    "portfolio",
+    "横滑",
+    "画卷",
+    "运镜"
+  ],
+  "mediums": [
+    "web",
+    "video"
+  ],
+  "drivers": [
+    "scroll",
+    "timeline"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "feel": "heavy",
+  "quality_score": 9,
+  "risk_tier": "safe",
+  "summary": "像轨道摄影机横向扫过 3~6 张统一比例画幅，位移严格按 t∈[0,1] 纯函数映射，并把瞬时推进速度喂给阻尼弹簧产生 3D 透视斜切与回正。",
+  "use_when": [
+    "设计师作品集、多角度微距细节展陈",
+    "建筑多空间漫游与品牌故事分步画卷",
+    "宣传片横向产品陈列推轨镜头"
+  ],
+  "avoid_when": [
+    "超过 8 张的超长列表",
+    "定价对比表、文档或移动端强表单页"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "小屏自动取消钉屏，无缝降级为原生手势 scroll-snap 横向滑动",
+    "reduced_motion": "取消钉屏与 3D 斜切，保持清爽可横向浏览画廊"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
+  "slots": [
+    {
+      "key": "heading",
+      "type": "text",
+      "required": false,
+      "desc": "画卷顶部标题"
+    },
+    {
+      "key": "slides",
+      "type": "list",
+      "required": true,
+      "desc": "3~6 张等比例图文或高清图展品卡"
+    }
+  ],
+  "params": {
+    "max_tilt_deg": {
+      "default": 9,
+      "range": [
+        3,
+        14
+      ],
+      "desc": "最高速度 3D 透视斜切上限（度）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "designpod-original",
+    "license": "MIT"
+  },
+  "placements": [
+    "section",
+    "full-bleed"
+  ],
+  "intents": [
+    "showcase",
+    "scroll-story"
+  ]
+}

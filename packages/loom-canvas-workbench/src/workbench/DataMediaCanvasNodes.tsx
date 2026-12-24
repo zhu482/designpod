@@ -17,6 +17,7 @@ import {
 import React from "react";
 import { projectFileUrl } from "../platform/api-base";
 import { openArtifact } from "../platform/artifact-bridge";
+import { resolveSavedCardPrompt, retryCanvasCardViaAgent } from "../platform/canvas-card-retry";
 import { emitLoomCanvasEvent } from "../platform/canvas-event-bus";
 import { useCanvasLocale } from "../platform/canvas-locale";
 import type { CanvasBasicNode } from "./BasicCanvasNode";
@@ -516,6 +517,21 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
             compact={hasTableContent}
             kind="generic"
             error={node.generation?.error}
+            onRetry={() => {
+              void retryCanvasCardViaAgent({
+                nodeId: node.id,
+                kindLabel: isZh ? "表格" : "table",
+                title: node.title,
+                savedPrompt: resolveSavedCardPrompt({
+                  text: node.text,
+                  textInstruction: node.textInstruction,
+                  generationPrompt: node.generation?.prompt,
+                  title: node.title,
+                }),
+                isZh,
+                onPatch: (patch) => onPatch(node.id, patch),
+              });
+            }}
           />
         ) : null}
       </div>
@@ -724,6 +740,21 @@ export const ChartCanvasNode = React.memo(function ChartCanvasNode({
             compact={Boolean(svgUrl)}
             kind="generic"
             error={node.generation?.error}
+            onRetry={() => {
+              void retryCanvasCardViaAgent({
+                nodeId: node.id,
+                kindLabel: isZh ? "图表" : "chart",
+                title: displayTitle,
+                savedPrompt: resolveSavedCardPrompt({
+                  text: node.text,
+                  textInstruction: node.textInstruction,
+                  generationPrompt: node.generation?.prompt,
+                  title: displayTitle,
+                }),
+                isZh,
+                onPatch: (patch) => onPatch(node.id, patch),
+              });
+            }}
           />
         ) : null}
       </div>
