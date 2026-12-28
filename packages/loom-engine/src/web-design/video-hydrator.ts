@@ -46,7 +46,9 @@ export interface ExtractVideoMediaResult {
   readonly ffmpegAvailable: boolean;
 }
 
-const DEFAULT_SCRUB_MAX_FRAMES = 60;
+const DEFAULT_SCRUB_MAX_FRAMES = 45;
+const MAX_SCRUB_FRAMES_CAP = 45;
+const SCRUB_SCALE_WIDTH = 960;
 const FFMPEG_TIMEOUT_MS = 45_000;
 
 export function buildArtDirectedVideoPrompt(input: {
@@ -120,9 +122,7 @@ export async function resolveFfmpegBinary(
     try {
       await execFileAsync(candidate, ["-version"], { env: runEnv, timeout: 4_000 });
       return candidate;
-    } catch {
-      continue;
-    }
+    } catch {}
   }
   return null;
 }
@@ -190,28 +190,62 @@ export async function extractVideoPosterAndFrames(input: {
 
   const frameRelPaths: string[] = [];
   if (input.role === "scroll-scrub") {
-    const cap = Math.max(12, Math.min(72, Math.round(input.maxFrames ?? DEFAULT_SCRUB_MAX_FRAMES)));
-    const framePattern = path.join(assetSubDirAbs, "f%03d.jpg");
+    const cap = Math.max(
+      12,
+      Math.min(MAX_SCRUB_FRAMES_CAP, Math.round(input.maxFrames ?? DEFAULT_SCRUB_MAX_FRAMES)),
+    );
+    const webpPattern = path.join(assetSubDirAbs, "f%03d.webp");
+    const jpgPattern = path.join(assetSubDirAbs, "f%03d.jpg");
     try {
-      await execFileAsync(
-        ffmpeg,
-        [
-          "-y",
-          "-i",
-          input.videoAbsPath,
-          "-vf",
-          "fps=10,scale=1280:-2",
-          "-frames:v",
-          String(cap),
-          "-q:v",
-          "4",
-          framePattern,
-        ],
-        { env, timeout: FFMPEG_TIMEOUT_MS },
-      );
-      const entries = (await readdir(assetSubDirAbs))
-        .filter((name) => /^f\d{3}\.jpg$/i.test(name))
-        .sort((a, b) => a.localeCompare(b));
+      let entries: string[] = [];
+      try {
+        await execFileAsync(
+          ffmpeg,
+          [
+            "-y",
+            "-i",
+            input.videoAbsPath,
+            "-vf",
+            `fps=10,scale=${SCRUB_SCALE_WIDTH}:-2`,
+            "-frames:v",
+            String(cap),
+            "-c:v",
+            "libwebp",
+            "-quality",
+            "72",
+            "-f",
+            "image2",
+            webpPattern,
+          ],
+          { env, timeout: FFMPEG_TIMEOUT_MS },
+        );
+        entries = (await readdir(assetSubDirAbs))
+          .filter((name) => /^f\d{3}\.webp$/i.test(name))
+          .sort((a, b) => a.localeCompare(b));
+        if (entries.length === 0) {
+          throw new Error("libwebp image2 muxer produced 0 frames");
+        }
+      } catch {
+        await execFileAsync(
+          ffmpeg,
+          [
+            "-y",
+            "-i",
+            input.videoAbsPath,
+            "-vf",
+            `fps=10,scale=${SCRUB_SCALE_WIDTH}:-2`,
+            "-frames:v",
+            String(cap),
+            "-q:v",
+            "5",
+            jpgPattern,
+          ],
+          { env, timeout: FFMPEG_TIMEOUT_MS },
+        );
+        entries = (await readdir(assetSubDirAbs))
+          .filter((name) => /^f\d{3}\.jpg$/i.test(name))
+          .sort((a, b) => a.localeCompare(b));
+      }
       for (const name of entries) {
         frameRelPaths.push(`${assetSubDirRel}/${name}`);
       }

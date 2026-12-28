@@ -1,0 +1,835 @@
+<!-- MOTION BLOCK: mb-collab-cursor-ensemble | Apache-2.0 adapted from Vincentwei1021/video-shotcraft:interaction/collab-cursor-moves (CursorCastEnsemble) | 5 staggered spring cursors + dual-frequency drift + inline-caret typing cameo + gather hold | auto-preview & setProgress(t ∈ [0,1]) -->
+<section class="mb-cce" data-motion-id="mb-collab-cursor-ensemble" aria-label="多人协作光标群演与打字锚点">
+  <div class="mb-cce__stage" data-stage>
+    <div class="mb-cce__world" data-world>
+      <div class="mb-cce__dots" data-dots aria-hidden="true"></div>
+
+      <div class="mb-cce__cam" data-cam>
+        <!-- Sticky notes: 4 far (subtle blur/scale) + 2 near -->
+        <article class="mb-cce__note is-far" data-owner="0" style="left:48px;top:84px;--rot:-3.2deg;">
+          <div class="mb-cce__note-title">Open on a crash zoom</div>
+          <div class="mb-cce__note-meta"><span class="mb-cce__dot"></span>Ines · 4 votes</div>
+        </article>
+        <article class="mb-cce__note is-far" data-owner="1" style="left:756px;top:80px;--rot:2.6deg;">
+          <div class="mb-cce__note-title">Logo sting outro</div>
+          <div class="mb-cce__note-meta"><span class="mb-cce__dot"></span>Kofi · In review</div>
+        </article>
+        <article class="mb-cce__note" data-owner="2" style="left:28px;top:276px;--rot:2.2deg;">
+          <div class="mb-cce__note-title">Beat map at 120 BPM</div>
+          <div class="mb-cce__note-meta"><span class="mb-cce__dot"></span>Mei · 2 comments</div>
+        </article>
+        <article class="mb-cce__note" data-owner="3" style="left:764px;top:278px;--rot:-2.4deg;">
+          <div class="mb-cce__note-title">Real page captures</div>
+          <div class="mb-cce__note-meta"><span class="mb-cce__dot"></span>Tomás · Due Wed</div>
+        </article>
+        <article class="mb-cce__note is-far" data-owner="4" style="left:264px;top:396px;--rot:-1.6deg;">
+          <div class="mb-cce__note-title">Renders: 214</div>
+          <div class="mb-cce__note-meta"><span class="mb-cce__dot"></span>Rita · Live count</div>
+        </article>
+        <article class="mb-cce__note is-far" data-owner="0" style="left:518px;top:400px;--rot:1.8deg;">
+          <div class="mb-cce__note-title">SFX mix pass</div>
+          <div class="mb-cce__note-meta"><span class="mb-cce__dot"></span>Ines · Needs mix</div>
+        </article>
+
+        <!-- Central Project Brief Card: Rita's inline typing stage -->
+        <article class="mb-cce__card">
+          <div class="mb-cce__card-head">
+            <span class="mb-cce__eyebrow" data-slot="meta">PROJECT BRIEF</span>
+            <span class="mb-cce__sep" aria-hidden="true"></span>
+            <span class="mb-cce__due">Due Thu, Oct 16</span>
+            <span class="mb-cce__status" data-status>
+              <span class="mb-cce__status-dot" aria-hidden="true"></span>
+              <span data-status-label>Draft</span>
+            </span>
+          </div>
+
+          <h3 class="mb-cce__title" data-slot="brief_title">
+            <span data-typed></span><span class="mb-cce__anchor" aria-hidden="true"><span class="mb-cce__caret" data-caret></span><span class="mb-cce__cursor mb-cce__cursor--rita" data-cursor="4"><svg width="18" height="27" viewBox="0 0 14 21" fill="none"><path d="M0.5 0.5 L0.5 17.2 L4.7 13.4 L7.3 19.5 L10 18.3 L7.4 12.3 L13 12.3 Z" fill="var(--actor-c)" stroke="var(--surface)" stroke-width="1.2" stroke-linejoin="round"/></svg><span class="mb-cce__pill" data-badge="4">Rita</span></span></span>
+          </h3>
+
+          <div class="mb-cce__card-foot">
+            <div class="mb-cce__mini-avatars" aria-hidden="true">
+              <span style="--actor-c:var(--actor-4)">R</span>
+              <span style="--actor-c:var(--actor-0)">I</span>
+              <span style="--actor-c:var(--actor-1)">K</span>
+            </div>
+            <span class="mb-cce__owners">3 owners · 12 shots</span>
+            <span class="mb-cce__prog-track" aria-hidden="true"><i data-prog-fill></i></span>
+            <span class="mb-cce__prog-num" data-prog-num>38%</span>
+          </div>
+        </article>
+
+        <!-- Four drifting ensemble cursors -->
+        <div class="mb-cce__cursor" data-cursor="0" style="--actor-c:var(--actor-0)" aria-hidden="true">
+          <svg width="18" height="27" viewBox="0 0 14 21" fill="none"><path d="M0.5 0.5 L0.5 17.2 L4.7 13.4 L7.3 19.5 L10 18.3 L7.4 12.3 L13 12.3 Z" fill="var(--actor-c)" stroke="var(--surface)" stroke-width="1.2" stroke-linejoin="round"/></svg>
+          <span class="mb-cce__pill" data-badge="0">Ines</span>
+        </div>
+        <div class="mb-cce__cursor" data-cursor="1" style="--actor-c:var(--actor-1)" aria-hidden="true">
+          <svg width="18" height="27" viewBox="0 0 14 21" fill="none"><path d="M0.5 0.5 L0.5 17.2 L4.7 13.4 L7.3 19.5 L10 18.3 L7.4 12.3 L13 12.3 Z" fill="var(--actor-c)" stroke="var(--surface)" stroke-width="1.2" stroke-linejoin="round"/></svg>
+          <span class="mb-cce__pill" data-badge="1">Kofi</span>
+        </div>
+        <div class="mb-cce__cursor" data-cursor="2" style="--actor-c:var(--actor-2)" aria-hidden="true">
+          <svg width="18" height="27" viewBox="0 0 14 21" fill="none"><path d="M0.5 0.5 L0.5 17.2 L4.7 13.4 L7.3 19.5 L10 18.3 L7.4 12.3 L13 12.3 Z" fill="var(--actor-c)" stroke="var(--surface)" stroke-width="1.2" stroke-linejoin="round"/></svg>
+          <span class="mb-cce__pill" data-badge="2">Mei</span>
+        </div>
+        <div class="mb-cce__cursor" data-cursor="3" style="--actor-c:var(--actor-3)" aria-hidden="true">
+          <svg width="18" height="27" viewBox="0 0 14 21" fill="none"><path d="M0.5 0.5 L0.5 17.2 L4.7 13.4 L7.3 19.5 L10 18.3 L7.4 12.3 L13 12.3 Z" fill="var(--actor-c)" stroke="var(--surface)" stroke-width="1.2" stroke-linejoin="round"/></svg>
+          <span class="mb-cce__pill" data-badge="3">Tomás</span>
+        </div>
+      </div>
+
+      <!-- Fixed Chrome: Topbar -->
+      <header class="mb-cce__topbar">
+        <div class="mb-cce__brand">
+          <span class="mb-cce__mark" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/>
+              <path d="M5.5 11 10.5 5"/>
+            </svg>
+          </span>
+          <span class="mb-cce__board" data-slot="board_title">Launch Film Kickoff</span>
+          <span class="mb-cce__studio">DesignPod</span>
+        </div>
+        <div class="mb-cce__top-right">
+          <div class="mb-cce__avatars" aria-label="在线协作者">
+            <span class="mb-cce__av-slot" data-av-slot="0"><span class="mb-cce__av" data-av="0" style="--actor-c:var(--actor-0)">I</span></span>
+            <span class="mb-cce__av-slot" data-av-slot="1"><span class="mb-cce__av" data-av="1" style="--actor-c:var(--actor-1)">K</span></span>
+            <span class="mb-cce__av-slot" data-av-slot="2"><span class="mb-cce__av" data-av="2" style="--actor-c:var(--actor-2)">M</span></span>
+            <span class="mb-cce__av-slot" data-av-slot="3"><span class="mb-cce__av" data-av="3" style="--actor-c:var(--actor-3)">T</span></span>
+            <span class="mb-cce__av-slot" data-av-slot="4"><span class="mb-cce__av" data-av="4" style="--actor-c:var(--actor-4)">R</span></span>
+          </div>
+          <button class="mb-cce__share" type="button" data-replay aria-label="重新播放协作群演">Replay</button>
+        </div>
+      </header>
+
+      <!-- Fixed Chrome: Bottom floating toolbar -->
+      <nav class="mb-cce__toolbar" aria-label="画布工具">
+        <span class="mb-cce__tool"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M4.2 2.4v10.2l2.8-2.6 2 4.1 1.8-.9-2-4h3.9z"/></svg></span>
+        <span class="mb-cce__tool"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 8V4.4a1 1 0 0 1 2 0V7M7.5 6.8V3.4a1 1 0 0 1 2 0V7M9.5 7V4.2a1 1 0 0 1 2 0V9c0 2.6-1.7 4.4-4 4.4s-3.5-1.2-4.2-3L2.5 8.5a1 1 0 0 1 1.7-1L5.5 8"/></svg></span>
+        <span class="mb-cce__tool is-active"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3.5 2.8h9v6.6l-3.2 3.2H3.5zM9.3 12.6V9.4h3.2"/></svg></span>
+        <span class="mb-cce__tool"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3.5 4.2V3h9v1.2M8 3v10M6 13h4"/></svg></span>
+        <span class="mb-cce__tool"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.8" y="3" width="5.8" height="5.8" rx="1.4"/><circle cx="10.8" cy="10.8" r="2.7"/></svg></span>
+        <span class="mb-cce__tool"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l.9-3.2L10.8 3a1.4 1.4 0 0 1 2 2L6 11.8zM9.4 4.4l2 2"/></svg></span>
+      </nav>
+    </div>
+  </div>
+</section>
+
+<style data-motion-block="mb-collab-cursor-ensemble">
+  .mb-cce {
+    --actor-0: color-mix(in srgb, var(--accent) 92%, hsl(224 90% 56%));
+    --actor-1: hsl(158 84% 36%);
+    --actor-2: color-mix(in srgb, var(--accent-warm, hsl(22 90% 53%)) 88%, hsl(22 90% 53%));
+    --actor-3: hsl(258 92% 64%);
+    --actor-4: hsl(335 84% 55%);
+    --ok-color: hsl(158 84% 36%);
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    color: var(--ink);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    user-select: none;
+  }
+  .mb-cce__stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 20px;
+    background:
+      radial-gradient(ellipse 64% 52% at 50% 34%, color-mix(in srgb, var(--surface) 88%, transparent), transparent 72%),
+      radial-gradient(ellipse 52% 48% at 90% 96%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%),
+      var(--bg);
+    border: 1px solid color-mix(in srgb, var(--line) 94%, transparent);
+    box-shadow: var(--shadow-card, 0 18px 46px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-cce__world {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 924px;
+    height: 520px;
+    transform-origin: 0 0;
+  }
+  .mb-cce__dots {
+    position: absolute;
+    inset: -28px;
+    transform-origin: 50% 50%;
+    background-image: radial-gradient(color-mix(in srgb, var(--ink) 14%, transparent) 1px, transparent 1.25px);
+    background-size: 20px 20px;
+    -webkit-mask-image: radial-gradient(ellipse 76% 74% at 50% 50%, var(--ink) 44%, transparent 100%);
+    mask-image: radial-gradient(ellipse 76% 74% at 50% 50%, var(--ink) 44%, transparent 100%);
+    will-change: transform;
+  }
+  .mb-cce__cam {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 48%;
+    will-change: transform;
+  }
+  .mb-cce__note {
+    --actor-c: var(--actor-0);
+    position: absolute;
+    width: 140px;
+    height: 112px;
+    padding: 13px 13px 11px;
+    box-sizing: border-box;
+    border-radius: 9px;
+    display: flex;
+    flex-direction: column;
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--surface) 44%, transparent), transparent 34%),
+      color-mix(in srgb, var(--actor-c) 14%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--actor-c) 22%, var(--line));
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--surface) 75%, transparent),
+      0 10px 22px -12px color-mix(in srgb, var(--ink) 26%, transparent);
+    transform: rotate(var(--rot, 0deg));
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease;
+    cursor: pointer;
+  }
+  .mb-cce__note[data-owner="0"] { --actor-c: var(--actor-0); }
+  .mb-cce__note[data-owner="1"] { --actor-c: var(--actor-1); }
+  .mb-cce__note[data-owner="2"] { --actor-c: var(--actor-2); }
+  .mb-cce__note[data-owner="3"] { --actor-c: var(--actor-3); }
+  .mb-cce__note[data-owner="4"] { --actor-c: var(--actor-4); }
+  .mb-cce__note.is-far {
+    transform: rotate(var(--rot, 0deg)) scale(0.94);
+    filter: blur(0.9px) saturate(0.86);
+    opacity: 0.78;
+  }
+  .mb-cce__note.is-pinged {
+    border-color: var(--actor-c);
+    transform: rotate(0deg) scale(1.03);
+    filter: none;
+    opacity: 1;
+    z-index: 4;
+  }
+  .mb-cce__note-title {
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1.16;
+    letter-spacing: -0.02em;
+    color: color-mix(in srgb, var(--ink) 90%, transparent);
+  }
+  .mb-cce__note-meta {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.5px;
+    font-weight: 560;
+    color: color-mix(in srgb, var(--ink) 56%, transparent);
+    white-space: nowrap;
+  }
+  .mb-cce__dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--actor-c);
+    flex: none;
+  }
+  .mb-cce__card {
+    position: absolute;
+    left: 208px;
+    top: 154px;
+    width: 508px;
+    height: 208px;
+    padding: 25px 27px 23px;
+    box-sizing: border-box;
+    border-radius: 18px;
+    background: linear-gradient(180deg, var(--surface) 0%, color-mix(in srgb, var(--surface-subtle, var(--surface)) 55%, var(--surface)) 100%);
+    border: 1px solid color-mix(in srgb, var(--line) 96%, transparent);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--surface) 85%, transparent),
+      var(--shadow-elevated, 0 26px 56px -22px color-mix(in srgb, var(--ink) 26%, transparent));
+    z-index: 3;
+  }
+  .mb-cce__card-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 24px;
+  }
+  .mb-cce__eyebrow {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-cce__sep {
+    width: 3px;
+    height: 3px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--muted) 65%, transparent);
+  }
+  .mb-cce__due {
+    font-size: 12.5px;
+    font-weight: 520;
+    color: var(--muted);
+  }
+  .mb-cce__status {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 23px;
+    padding: 0 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 660;
+    color: var(--muted);
+    background: var(--surface-subtle, color-mix(in srgb, var(--ink) 5%, var(--surface)));
+    border: 1px solid color-mix(in srgb, var(--line) 95%, transparent);
+    will-change: transform;
+  }
+  .mb-cce__status-dot {
+    width: 6.5px;
+    height: 6.5px;
+    border-radius: 999px;
+    background: var(--muted);
+  }
+  .mb-cce__status.is-ready {
+    color: var(--ok-color);
+    background: color-mix(in srgb, var(--ok-color) 12%, transparent);
+    border-color: color-mix(in srgb, var(--ok-color) 32%, transparent);
+  }
+  .mb-cce__status.is-ready .mb-cce__status-dot {
+    background: var(--ok-color);
+  }
+  .mb-cce__title {
+    margin: 12px 0 0;
+    font-size: 38px;
+    font-weight: 760;
+    line-height: 1.07;
+    letter-spacing: -0.035em;
+    color: var(--ink);
+    min-height: 82px;
+  }
+  .mb-cce__anchor {
+    position: relative;
+    display: inline-block;
+    width: 0;
+    height: 32px;
+    vertical-align: -0.06em;
+  }
+  .mb-cce__caret {
+    position: absolute;
+    left: 2px;
+    top: -1px;
+    width: 2.8px;
+    height: 35px;
+    border-radius: 2px;
+    background: var(--actor-4);
+    opacity: 0;
+  }
+  .mb-cce__card-foot {
+    position: absolute;
+    left: 27px;
+    right: 27px;
+    bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+  }
+  .mb-cce__mini-avatars {
+    display: flex;
+  }
+  .mb-cce__mini-avatars span {
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    margin-left: -6px;
+    background: var(--actor-c);
+    border: 2px solid var(--surface);
+    display: grid;
+    place-items: center;
+    color: hsl(0 0% 100%);
+    font-size: 9.5px;
+    font-weight: 760;
+  }
+  .mb-cce__mini-avatars span:first-child {
+    margin-left: 0;
+  }
+  .mb-cce__owners {
+    font-size: 12.5px;
+    font-weight: 540;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .mb-cce__prog-track {
+    margin-left: auto;
+    width: 118px;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--surface-subtle, color-mix(in srgb, var(--ink) 7%, var(--surface)));
+    border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+    overflow: hidden;
+  }
+  .mb-cce__prog-track i {
+    display: block;
+    height: 100%;
+    width: 38%;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+  .mb-cce__prog-num {
+    width: 32px;
+    text-align: right;
+    font-size: 12.5px;
+    font-weight: 680;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .mb-cce__cursor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+    z-index: 12;
+    will-change: transform;
+  }
+  .mb-cce__cursor svg {
+    display: block;
+    overflow: visible;
+    filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--ink) 28%, transparent));
+  }
+  .mb-cce__cursor--rita {
+    --actor-c: var(--actor-4);
+    z-index: 14;
+  }
+  .mb-cce__pill {
+    position: absolute;
+    left: 14px;
+    top: 21px;
+    padding: 3px 9px 3.5px;
+    border-radius: 4px 10px 10px 10px;
+    background: linear-gradient(180deg, hsl(0 0% 100% / 0.16), transparent 55%), var(--actor-c);
+    color: hsl(0 0% 100%);
+    font-size: 11.5px;
+    font-weight: 680;
+    letter-spacing: -0.005em;
+    white-space: nowrap;
+    box-shadow:
+      inset 0 1px 0 hsl(0 0% 100% / 0.28),
+      0 2px 4px color-mix(in srgb, var(--ink) 16%, transparent),
+      0 8px 18px -6px color-mix(in srgb, var(--actor-c) 58%, transparent);
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-cce__topbar {
+    position: absolute;
+    left: 28px;
+    right: 28px;
+    top: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 20;
+  }
+  .mb-cce__brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .mb-cce__mark {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .mb-cce__board {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .mb-cce__studio {
+    font-size: 12px;
+    font-weight: 520;
+    color: var(--muted);
+  }
+  .mb-cce__top-right {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .mb-cce__avatars {
+    display: flex;
+    align-items: center;
+  }
+  .mb-cce__av-slot {
+    position: relative;
+    height: 28px;
+    width: 0;
+  }
+  .mb-cce__av {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    background: var(--actor-c);
+    border: 2px solid var(--surface);
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    color: hsl(0 0% 100%);
+    font-size: 11px;
+    font-weight: 760;
+    transform: scale(0);
+    opacity: 0;
+    box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--actor-c) 60%, transparent);
+    will-change: transform, opacity;
+  }
+  .mb-cce__share {
+    height: 28px;
+    padding: 0 13px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--accent);
+    color: hsl(0 0% 100%);
+    font-size: 12px;
+    font-weight: 660;
+    cursor: pointer;
+    box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--accent) 70%, transparent);
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+  }
+  .mb-cce__share:hover {
+    opacity: 0.92;
+  }
+  .mb-cce__share:active {
+    transform: scale(0.96);
+  }
+  .mb-cce__share:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  .mb-cce__toolbar {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    height: 38px;
+    padding: 0 7px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 94%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--surface) 85%, transparent),
+      0 12px 28px -12px color-mix(in srgb, var(--ink) 24%, transparent);
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    z-index: 20;
+  }
+  .mb-cce__tool {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+  }
+  .mb-cce__tool.is-active {
+    background: color-mix(in srgb, var(--accent) 13%, transparent);
+    color: var(--accent);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-cce__cam,
+    .mb-cce__dots,
+    .mb-cce__cursor,
+    .mb-cce__pill,
+    .mb-cce__note,
+    .mb-cce__share {
+      transition: none !important;
+      will-change: auto;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-collab-cursor-ensemble">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-collab-cursor-ensemble"] = function mountCollabCursorEnsemble(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const stage = root.querySelector("[data-stage]");
+    const world = root.querySelector("[data-world]");
+    const dotsEl = root.querySelector("[data-dots]");
+    const camEl = root.querySelector("[data-cam]");
+    const typedEl = root.querySelector("[data-typed]");
+    const caretEl = root.querySelector("[data-caret]");
+    const statusEl = root.querySelector("[data-status]");
+    const statusLabel = root.querySelector("[data-status-label]");
+    const progFill = root.querySelector("[data-prog-fill]");
+    const progNum = root.querySelector("[data-prog-num]");
+    const replayBtn = root.querySelector("[data-replay]");
+    const notes = Array.from(root.querySelectorAll(".mb-cce__note"));
+    const cursorEls = [0, 1, 2, 3, 4].map((i) => root.querySelector(`[data-cursor="${i}"]`));
+    const badgeEls = [0, 1, 2, 3, 4].map((i) => root.querySelector(`[data-badge="${i}"]`));
+    const avSlots = [0, 1, 2, 3, 4].map((i) => root.querySelector(`[data-av-slot="${i}"]`));
+    const avEls = [0, 1, 2, 3, 4].map((i) => root.querySelector(`[data-av="${i}"]`));
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp01 = (t) => (t < 0 ? 0 : t > 1 ? 1 : t);
+    const mix = (a, b, t) => a + (b - a) * t;
+    const driftScale = typeof opts.drift_ratio === "number" ? Math.max(0.2, Math.min(1.5, opts.drift_ratio)) : 1;
+
+    function cubicBezier(p1x, p1y, p2x, p2y) {
+      return (x) => {
+        if (x <= 0) return 0;
+        if (x >= 1) return 1;
+        let lo = 0;
+        let hi = 1;
+        for (let i = 0; i < 14; i++) {
+          const mid = (lo + hi) * 0.5;
+          const bx = 3 * (1 - mid) * (1 - mid) * mid * p1x + 3 * (1 - mid) * mid * mid * p2x + mid * mid * mid;
+          if (bx < x) lo = mid;
+          else hi = mid;
+        }
+        const t = (lo + hi) * 0.5;
+        return 3 * (1 - t) * (1 - t) * t * p1y + 3 * (1 - t) * t * t * p2y + t * t * t;
+      };
+    }
+
+    const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+    const easeSmooth = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const easeSwift = cubicBezier(0.32, 0, 0.16, 1);
+
+    const ramp = (f, start, dur, ease) => {
+      const u = clamp01((f - start) / dur);
+      return ease ? ease(u) : u;
+    };
+
+    function springAt(f, start, { damping = 15, stiffness = 80, mass = 1 } = {}) {
+      if (f <= start) return 0;
+      const t = (f - start) / 30;
+      const w0 = Math.sqrt(stiffness / mass);
+      const zeta = damping / (2 * Math.sqrt(stiffness * mass));
+      if (zeta < 1) {
+        const wd = w0 * Math.sqrt(1 - zeta * zeta);
+        return 1 - Math.exp(-zeta * w0 * t) * (Math.cos(wd * t) + ((zeta * w0) / wd) * Math.sin(wd * t));
+      }
+      return 1 - Math.exp(-w0 * t) * (1 + w0 * t);
+    }
+
+    const mulberry32 = (a) => () => {
+      let t = (a += 0x6d2b79f5);
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+
+    const TOTAL = 156;
+    const WORLD_W = 924;
+    const WORLD_H = 520;
+    const TITLE = "Ship a launch film by Friday.";
+    const TYPE0 = 48;
+    const READY = 106;
+
+    const TYPE_AT = (() => {
+      const r = mulberry32(41);
+      const at = [];
+      let f = TYPE0;
+      for (let i = 0; i < TITLE.length; i++) {
+        at.push(f);
+        f += 1.6 + r() * 0.8 + (TITLE[i] === " " ? 0.9 : 0);
+      }
+      return at;
+    })();
+    const TYPE_END = TYPE_AT[TYPE_AT.length - 1];
+
+    // Normalized to 924×520 world coordinates from upstream 1920×1080
+    const ACTORS = [
+      { from: [-76, 126], home: [158, 226], gather: [152, 178], delay: 2, phase: 0.0 },
+      { from: [1000, 106], home: [770, 226], gather: [728, 158], delay: 7, phase: 1.7 },
+      { from: [-76, 472], home: [182, 412], gather: [432, 378], delay: 11, phase: 3.1 },
+      { from: [1000, 480], home: [740, 420], gather: [708, 384], delay: 16, phase: 4.4 },
+      { from: [472, -96], home: [0, 0], gather: [0, 0], delay: 22, phase: 5.6 },
+    ];
+    const ANCHOR0 = [235, 214];
+    let pingActor = -1;
+    let pingTimer = 0;
+
+    function measure() {
+      if (!stage || !world) return;
+      const w = stage.clientWidth || WORLD_W;
+      const h = stage.clientHeight || WORLD_H;
+      const s = Math.min(w / WORLD_W, h / WORLD_H);
+      const ox = (w - WORLD_W * s) * 0.5;
+      const oy = (h - WORLD_H * s) * 0.5;
+      world.style.transform = `translate3d(${ox.toFixed(2)}px, ${oy.toFixed(2)}px, 0) scale(${s.toFixed(4)})`;
+    }
+
+    let lastFrame = 0;
+    function renderFrame(f) {
+      lastFrame = f;
+      const cam = mix(1, 1.045, ramp(f, 0, TOTAL, easeSwift));
+      const camFar = mix(1, 1.02, ramp(f, 0, TOTAL, easeSwift));
+      const gatherT = ramp(f, 98, 28, easeSmooth);
+      const typed = TYPE_AT.filter((t) => f >= t).length;
+      const ready = ramp(f, READY, 8, easeOut);
+      const typingHold = clamp01((f - 40) / 8);
+
+      if (dotsEl) dotsEl.style.transform = `scale(${camFar.toFixed(4)})`;
+      if (camEl) camEl.style.transform = `scale(${cam.toFixed(4)})`;
+
+      if (typedEl) typedEl.textContent = TITLE.slice(0, typed);
+      const caretOn = typed < TITLE.length || Math.floor(f / 9) % 2 === 0;
+      if (caretEl) caretEl.style.opacity = f >= TYPE0 - 6 && caretOn ? "1" : "0";
+
+      const isReady = ready > 0.5;
+      if (statusEl) {
+        statusEl.classList.toggle("is-ready", isReady);
+        statusEl.style.transform = `scale(${(1 + 0.06 * Math.sin(Math.PI * ready)).toFixed(4)})`;
+      }
+      if (statusLabel) statusLabel.textContent = isReady ? "Ready" : "Draft";
+      const pct = mix(38, 72, ready);
+      if (progFill) progFill.style.width = `${pct.toFixed(1)}%`;
+      if (progNum) progNum.textContent = `${Math.round(pct)}%`;
+
+      // Ensemble cursors 0..3
+      for (let i = 0; i < 4; i++) {
+        const a = ACTORS[i];
+        const curEl = cursorEls[i];
+        const s = springAt(f, a.delay, { damping: 15, stiffness: 80, mass: 0.9 });
+        let x = mix(a.from[0], a.home[0], s);
+        let y = mix(a.from[1], a.home[1], s);
+        const settled = clamp01((f - a.delay - 20) / 12);
+        const dX = (Math.sin(f * 0.055 + a.phase) * 19 + Math.sin(f * 0.021 + a.phase * 2) * 12.5) * driftScale;
+        const dY = (Math.cos(f * 0.047 + a.phase * 1.3) * 15.5 + Math.cos(f * 0.017 + a.phase) * 9.5) * driftScale;
+        x += dX * settled * (1 - gatherT);
+        y += dY * settled * (1 - gatherT);
+        x = mix(x, a.gather[0] + dX * 0.25, gatherT);
+        y = mix(y, a.gather[1] + dY * 0.25, gatherT);
+
+        const boost = pingActor === i ? 1.16 : 1;
+        if (curEl) {
+          curEl.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${boost})`;
+        }
+        const badge = ramp(f, a.delay + 10, 12, easeOut);
+        if (badgeEls[i]) {
+          badgeEls[i].style.opacity = badge.toFixed(3);
+          badgeEls[i].style.transform = `translateY(${((1 - badge) * 6).toFixed(2)}px)`;
+        }
+      }
+
+      // Rita (inline caret anchor)
+      const rita = ACTORS[4];
+      const rs = springAt(f, rita.delay, { damping: 16, stiffness: 70, mass: 1 });
+      const rDrift = (1 - typingHold * (f < TYPE_END + 6 ? 1 : 1 - clamp01((f - TYPE_END - 6) / 14) * 0.75)) * driftScale;
+      const rx = (rita.from[0] - ANCHOR0[0]) * (1 - rs) + 6 + Math.sin(f * 0.06 + 1) * 9 * rDrift;
+      const ry = (rita.from[1] - ANCHOR0[1]) * (1 - rs) - 4 + Math.cos(f * 0.05) * 7 * rDrift;
+      if (cursorEls[4]) {
+        const boost = pingActor === 4 ? 1.16 : 1;
+        cursorEls[4].style.transform = `translate3d(${rx.toFixed(2)}px, ${ry.toFixed(2)}px, 0) scale(${boost})`;
+      }
+      const rBadge = ramp(f, rita.delay + 12, 12, easeOut);
+      if (badgeEls[4]) {
+        badgeEls[4].style.opacity = rBadge.toFixed(3);
+        badgeEls[4].style.transform = `translateY(${((1 - rBadge) * 6).toFixed(2)}px)`;
+      }
+
+      // Top-right avatar group pop with expanding slot width
+      for (let i = 0; i < 5; i++) {
+        const p = springAt(f, ACTORS[i].delay + 8, { damping: 15, stiffness: 190 });
+        if (avSlots[i]) avSlots[i].style.width = `${((i ? 21 : 28) * clamp01(p)).toFixed(2)}px`;
+        if (avEls[i]) {
+          avEls[i].style.transform = `scale(${p.toFixed(3)})`;
+          avEls[i].style.opacity = clamp01(p * 3).toFixed(3);
+        }
+      }
+    }
+
+    let externalLocked = false;
+    let rafId = 0;
+    let startTs = performance.now();
+    const durationMs = typeof opts.duration_ms === "number" ? opts.duration_ms : 5200;
+    const holdMs = 1300;
+    const cycleMs = durationMs + holdMs;
+
+    function startLoop() {
+      externalLocked = false;
+      startTs = performance.now();
+      if (!rafId && !reduced) rafId = requestAnimationFrame(tick);
+    }
+
+    function tick(now) {
+      if (externalLocked || reduced) {
+        rafId = 0;
+        return;
+      }
+      const elapsed = (now - startTs) % cycleMs;
+      const f = elapsed <= durationMs ? (elapsed / durationMs) * TOTAL : TOTAL;
+      renderFrame(f);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      measure();
+      renderFrame(clamp01(typeof t === "number" ? t : 0) * TOTAL);
+    }
+
+    const listeners = [];
+    if (replayBtn) {
+      const onReplay = () => startLoop();
+      replayBtn.addEventListener("click", onReplay);
+      listeners.push([replayBtn, "click", onReplay]);
+    }
+    notes.forEach((note) => {
+      const owner = Number(note.dataset.owner || 0);
+      const onPing = () => {
+        notes.forEach((n) => n.classList.remove("is-pinged"));
+        note.classList.add("is-pinged");
+        pingActor = owner;
+        if (pingTimer) clearTimeout(pingTimer);
+        pingTimer = setTimeout(() => {
+          note.classList.remove("is-pinged");
+          pingActor = -1;
+          renderFrame(lastFrame);
+        }, 900);
+        renderFrame(lastFrame);
+      };
+      note.addEventListener("click", onPing);
+      listeners.push([note, "click", onPing]);
+    });
+
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => {
+      measure();
+      renderFrame(lastFrame);
+    }) : null;
+    if (ro && stage) ro.observe(stage);
+
+    measure();
+    renderFrame(reduced ? TOTAL : 14);
+    if (!reduced && opts.auto !== false) {
+      rafId = requestAnimationFrame(tick);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        if (pingTimer) clearTimeout(pingTimer);
+        if (ro) ro.disconnect();
+        listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+      },
+    };
+  };
+</script>

@@ -1,0 +1,1000 @@
+<!-- MOTION BLOCK: mb-brand-frame-snap | ShotCraft Apache-2.0 (brand-frame-snap) | Bold structural perimeter frame grows first, studio viewport drops inside, and mode switch snaps tonal polarity in lockstep -->
+<section
+  class="mb-bfs"
+  data-motion-id="mb-brand-frame-snap"
+  tabindex="0"
+  role="region"
+  aria-label="品牌画框同帧硬翻色双模式演示"
+>
+  <!-- Solid perimeter bands forming the structural frame (never border property) -->
+  <div class="mb-bfs__band mb-bfs__band--top" aria-hidden="true"></div>
+  <div class="mb-bfs__band mb-bfs__band--bottom" aria-hidden="true"></div>
+  <div class="mb-bfs__band mb-bfs__band--left" aria-hidden="true"></div>
+  <div class="mb-bfs__band mb-bfs__band--right" aria-hidden="true"></div>
+
+  <!-- Inner framed stage -->
+  <div class="mb-bfs__inner">
+    <div class="mb-bfs__floor-glow" aria-hidden="true"></div>
+    <div class="mb-bfs__camera">
+      <div class="mb-bfs__win">
+        <!-- Titlebar with interactive Design | Dev mode switch -->
+        <div class="mb-bfs__bar">
+          <div class="mb-bfs__lights" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="mb-bfs__crumb">
+            <span>Landing</span><span class="mb-bfs__sep">/</span><strong>Promo card</strong>
+          </div>
+          <div class="mb-bfs__toggle" role="group" aria-label="切换模式">
+            <button type="button" class="mb-bfs__seg is-on" data-mode="design">
+              <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 1.6 12.8 7 8 14.4 3.2 7z" />
+                <path d="M8 14.4V8.6" />
+              </svg>
+              Design
+            </button>
+            <button type="button" class="mb-bfs__seg" data-mode="dev">
+              <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5.2 4 1.6 8l3.6 4" />
+                <path d="M10.8 4 14.4 8l-3.6 4" />
+                <path d="M9.2 2.6 6.8 13.4" />
+              </svg>
+              Dev
+            </button>
+          </div>
+        </div>
+
+        <!-- Viewport body: Left panel / Dotted canvas / Right panel -->
+        <div class="mb-bfs__body">
+          <!-- Left sidebar -->
+          <aside class="mb-bfs__side mb-bfs__side--left">
+            <div class="mb-bfs__pane mb-bfs__pane--design">
+              <div class="mb-bfs__phead">Layers</div>
+              <div class="mb-bfs__lrow"><i></i>Promo card</div>
+              <div class="mb-bfs__lrow is-indent"><i></i>Header</div>
+              <div class="mb-bfs__lrow is-indent"><i></i>Price</div>
+              <div class="mb-bfs__lrow is-indent"><i></i>Features</div>
+              <div class="mb-bfs__lrow is-indent is-sel"><i></i>Render film</div>
+              <div class="mb-bfs__lrow is-indent"><i></i>Footnote</div>
+            </div>
+            <div class="mb-bfs__pane mb-bfs__pane--dev">
+              <div class="mb-bfs__phead">Tokens</div>
+              <div class="mb-bfs__trow"><span class="mb-bfs__sw is-ink"></span>color/ink</div>
+              <div class="mb-bfs__trow"><span class="mb-bfs__sw is-surf"></span>color/surface</div>
+              <div class="mb-bfs__trow"><span class="mb-bfs__sw is-dash"></span>radius/lg</div>
+              <div class="mb-bfs__trow"><span class="mb-bfs__sw is-dash"></span>space/8</div>
+              <div class="mb-bfs__phead mb-bfs__phead--gap">Assets</div>
+              <div class="mb-bfs__arow">arrow.svg <em>Export</em></div>
+              <div class="mb-bfs__arow">check.svg <em>Export</em></div>
+            </div>
+          </aside>
+
+          <!-- Center dotted studio canvas with promo card -->
+          <div class="mb-bfs__canvas">
+            <div class="mb-bfs__frame-meta">Promo card · 468 × 600</div>
+            <div class="mb-bfs__card">
+              <div class="mb-bfs__card-top">
+                <span class="mb-bfs__card-brand"><i aria-hidden="true"></i>DESIGNPOD</span>
+                <span class="mb-bfs__pill">Open source</span>
+              </div>
+              <div class="mb-bfs__price">
+                <strong data-slot="card_title">$0</strong>
+                <span>/ forever</span>
+              </div>
+              <div class="mb-bfs__card-sub">Your product, in motion.</div>
+              <ul class="mb-bfs__feats">
+                <li>
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7" /></svg>
+                  Shot recipe cards
+                </li>
+                <li>
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7" /></svg>
+                  Beat-synced cuts
+                </li>
+                <li>
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7" /></svg>
+                  Token-bound themes
+                </li>
+              </ul>
+
+              <!-- CTA wrapped by Design selection handles OR Dev redline measurements -->
+              <div class="mb-bfs__cta-wrap">
+                <div class="mb-bfs__cta">
+                  <span>Render launch film</span>
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </div>
+
+                <!-- Design selection overlay -->
+                <div class="mb-bfs__sel" aria-hidden="true">
+                  <span class="mb-bfs__h mb-bfs__h--tl"></span>
+                  <span class="mb-bfs__h mb-bfs__h--tm"></span>
+                  <span class="mb-bfs__h mb-bfs__h--tr"></span>
+                  <span class="mb-bfs__h mb-bfs__h--ml"></span>
+                  <span class="mb-bfs__h mb-bfs__h--mr"></span>
+                  <span class="mb-bfs__h mb-bfs__h--bl"></span>
+                  <span class="mb-bfs__h mb-bfs__h--bm"></span>
+                  <span class="mb-bfs__h mb-bfs__h--br"></span>
+                  <span class="mb-bfs__dim-pill">404 × 76</span>
+                </div>
+
+                <!-- Dev redline overlay -->
+                <div class="mb-bfs__redlines" aria-hidden="true">
+                  <div class="mb-bfs__rline mb-bfs__rline--top"><em>404</em></div>
+                  <div class="mb-bfs__rline mb-bfs__rline--right"><em>76</em></div>
+                  <div class="mb-bfs__rline mb-bfs__rline--left"><em>32</em></div>
+                  <div class="mb-bfs__rline mb-bfs__rline--bot"><em>32</em></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right inspector / dark code panel -->
+          <aside class="mb-bfs__side mb-bfs__side--right">
+            <div class="mb-bfs__pane mb-bfs__pane--design">
+              <div class="mb-bfs__phead">Frame</div>
+              <div class="mb-bfs__fields">
+                <span><em>W</em> 404</span><span><em>H</em> 76</span>
+                <span><em>R</em> 20</span><span><em>G</em> 12</span>
+              </div>
+              <div class="mb-bfs__phead mb-bfs__phead--gap">Fill</div>
+              <div class="mb-bfs__fill-row"><span class="mb-bfs__sw is-ink"></span>Primary Ink <em>100%</em></div>
+              <div class="mb-bfs__phead mb-bfs__phead--gap">Auto layout</div>
+              <div class="mb-bfs__al">
+                <span class="is-on">→</span><span>↓</span><span>⤢</span>
+              </div>
+              <div class="mb-bfs__phead mb-bfs__phead--gap">Prototype</div>
+              <div class="mb-bfs__proto">On tap → Render queue</div>
+            </div>
+            <div class="mb-bfs__pane mb-bfs__pane--dev mb-bfs__code-panel">
+              <div class="mb-bfs__code-tabs">
+                <span class="is-on">CSS</span><span>SwiftUI</span><span>Compose</span>
+              </div>
+              <pre class="mb-bfs__code"><code><span class="c">/* Button · Primary */</span>
+<span class="k">.cta</span> {
+  height: <span class="v">76px</span>;
+  padding: <span class="v">0 32px</span>;
+  border-radius: <span class="v">20px</span>;
+  font-weight: <span class="v">650</span>;
+  gap: <span class="v">12px</span>;
+}</code></pre>
+              <div class="mb-bfs__copy-btn">Copy code</div>
+            </div>
+          </aside>
+        </div>
+
+        <!-- Animated cursor -->
+        <svg class="mb-bfs__cursor" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+          <path d="M5 3.2 19 12l-6.4 1.3L9.4 19.6z" fill="currentColor" stroke="var(--surface)" stroke-width="1.7" stroke-linejoin="round" />
+        </svg>
+      </div>
+    </div>
+    <div class="mb-bfs__inner-rim" aria-hidden="true"></div>
+  </div>
+
+  <!-- Top frame band labels: lockstep swap on flip frame -->
+  <div class="mb-bfs__band-lbl mb-bfs__band-lbl--left">
+    <svg class="mb-bfs__mode-ico mb-bfs__mode-ico--design" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M8 1.6 12.8 7 8 14.4 3.2 7z" />
+      <path d="M8 14.4V8.6" />
+    </svg>
+    <svg class="mb-bfs__mode-ico mb-bfs__mode-ico--dev" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M5.2 4 1.6 8l3.6 4" />
+      <path d="M10.8 4 14.4 8l-3.6 4" />
+      <path d="M9.2 2.6 6.8 13.4" />
+    </svg>
+    <span class="mb-bfs__mode-text" data-slot="mode_a">DESIGN</span>
+  </div>
+  <div class="mb-bfs__band-lbl mb-bfs__band-lbl--right">
+    <span class="mb-bfs__mark" aria-hidden="true"></span>
+    <span>designpod</span>
+  </div>
+
+  <!-- Radial snap flash on flip frame -->
+  <div class="mb-bfs__flash" aria-hidden="true"></div>
+</section>
+<style data-motion-block="mb-brand-frame-snap">
+  .mb-bfs {
+    --bfs-color: var(--accent);
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    outline: none;
+    cursor: pointer;
+    background: var(--bfs-color);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+  }
+  .mb-bfs.is-dev {
+    --bfs-color: var(--accent-warm, var(--ink));
+  }
+  .mb-bfs:focus-visible {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  /* 4 structural perimeter bands */
+  .mb-bfs__band {
+    position: absolute;
+    background: var(--bfs-color);
+    z-index: 5;
+    pointer-events: none;
+  }
+  .mb-bfs__band--top { left: 0; top: 0; right: 0; height: 34px; }
+  .mb-bfs__band--bottom { left: 0; bottom: 0; right: 0; height: 34px; }
+  .mb-bfs__band--left { left: 0; top: 0; bottom: 0; width: 34px; }
+  .mb-bfs__band--right { right: 0; top: 0; bottom: 0; width: 34px; }
+  .mb-bfs__inner {
+    position: absolute;
+    inset: 34px;
+    border-radius: 18px;
+    overflow: hidden;
+    background: var(--bg);
+    z-index: 2;
+  }
+  .mb-bfs__floor-glow {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse 68% 46% at 50% 104%, color-mix(in srgb, var(--bfs-color) 20%, transparent), transparent 72%);
+  }
+  .mb-bfs__inner-rim {
+    position: absolute;
+    inset: 0;
+    border-radius: 18px;
+    pointer-events: none;
+    z-index: 4;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent), inset 0 4px 14px color-mix(in srgb, var(--ink) 12%, transparent);
+  }
+  .mb-bfs__camera {
+    position: absolute;
+    inset: 0;
+    padding: 18px 22px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    perspective: 1600px;
+    transform-origin: 50% 52%;
+    will-change: transform;
+  }
+  .mb-bfs__win {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    max-width: 810px;
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, 0 22px 48px color-mix(in srgb, var(--ink) 18%, transparent));
+    display: flex;
+    flex-direction: column;
+    transform-origin: 50% 100%;
+    will-change: transform, opacity, filter;
+  }
+  .mb-bfs__bar {
+    height: 40px;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    gap: 8px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+  .mb-bfs__lights {
+    display: flex;
+    gap: 5px;
+  }
+  .mb-bfs__lights i {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 18%, transparent);
+  }
+  .mb-bfs__crumb {
+    margin-left: 10px;
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mb-bfs__crumb strong {
+    color: var(--ink);
+    font-weight: 650;
+  }
+  .mb-bfs__toggle {
+    margin-left: auto;
+    display: flex;
+    padding: 3px;
+    border-radius: 9px;
+    background: var(--surface-subtle, color-mix(in srgb, var(--ink) 6%, var(--bg)));
+    border: 1px solid var(--line);
+  }
+  .mb-bfs__seg {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 650;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .mb-bfs__seg.is-on {
+    background: var(--bfs-color);
+    color: var(--surface);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--bfs-color) 38%, transparent);
+  }
+  .mb-bfs__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 162px minmax(0, 1fr) 206px;
+  }
+  .mb-bfs__side {
+    background: var(--surface);
+    padding: 14px 12px;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+  .mb-bfs__side--left { border-right: 1px solid var(--line); }
+  .mb-bfs__side--right { border-left: 1px solid var(--line); padding: 0; }
+  .mb-bfs__side--right .mb-bfs__pane--design { padding: 14px; }
+  .mb-bfs__pane--dev { display: none; }
+  .mb-bfs.is-dev .mb-bfs__pane--design { display: none; }
+  .mb-bfs.is-dev .mb-bfs__pane--dev { display: block; }
+  .mb-bfs__phead {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .mb-bfs__phead--gap { margin-top: 14px; }
+  .mb-bfs__lrow,
+  .mb-bfs__trow,
+  .mb-bfs__arow {
+    height: 25px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 7px;
+    border-radius: 6px;
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .mb-bfs__lrow i {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    border: 1.5px solid var(--muted);
+    flex: 0 0 auto;
+  }
+  .mb-bfs__lrow.is-indent { padding-left: 18px; }
+  .mb-bfs__lrow.is-sel {
+    background: color-mix(in srgb, var(--bfs-color) 12%, transparent);
+    color: var(--bfs-color);
+    font-weight: 650;
+  }
+  .mb-bfs__lrow.is-sel i { border-color: var(--bfs-color); }
+  .mb-bfs__trow,
+  .mb-bfs__arow {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+  }
+  .mb-bfs__arow { justify-content: space-between; }
+  .mb-bfs__arow em { font-style: normal; font-weight: 700; color: var(--bfs-color); }
+  .mb-bfs__sw {
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    border: 1px solid var(--line);
+    flex: 0 0 auto;
+  }
+  .mb-bfs__sw.is-ink { background: var(--ink); }
+  .mb-bfs__sw.is-surf { background: var(--surface); }
+  .mb-bfs__sw.is-dash { border-style: dashed; border-color: var(--muted); }
+  /* Right Design Inspector */
+  .mb-bfs__fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .mb-bfs__fields span {
+    background: var(--surface-subtle, color-mix(in srgb, var(--ink) 5%, var(--bg)));
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 11px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    gap: 6px;
+  }
+  .mb-bfs__fields em { font-style: normal; color: var(--muted); }
+  .mb-bfs__fill-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .mb-bfs__fill-row em { margin-left: auto; font-style: normal; color: var(--muted); }
+  .mb-bfs__al { display: flex; gap: 6px; }
+  .mb-bfs__al span {
+    width: 30px;
+    height: 26px;
+    border-radius: 6px;
+    background: var(--surface-subtle, color-mix(in srgb, var(--ink) 5%, var(--bg)));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .mb-bfs__al span.is-on {
+    background: color-mix(in srgb, var(--bfs-color) 14%, transparent);
+    color: var(--bfs-color);
+    font-weight: 700;
+  }
+  .mb-bfs__proto {
+    background: var(--surface-subtle, color-mix(in srgb, var(--ink) 5%, var(--bg)));
+    border-radius: 6px;
+    padding: 7px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  /* Right Dev Code Panel (inverted contrast) */
+  .mb-bfs__code-panel {
+    height: 100%;
+    background: var(--ink);
+    color: var(--surface);
+    padding: 10px 14px 14px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+  }
+  .mb-bfs.is-dev .mb-bfs__code-panel { display: flex; }
+  .mb-bfs__code-tabs {
+    display: flex;
+    gap: 12px;
+    font-size: 10.5px;
+    font-weight: 650;
+    padding-bottom: 8px;
+    border-bottom: 1px solid color-mix(in srgb, var(--surface) 14%, transparent);
+    color: color-mix(in srgb, var(--surface) 45%, transparent);
+  }
+  .mb-bfs__code-tabs span.is-on {
+    color: var(--surface);
+    box-shadow: inset 0 -2px 0 var(--bfs-color);
+    padding-bottom: 6px;
+    margin-bottom: -8px;
+  }
+  .mb-bfs__code {
+    margin: 12px 0 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    line-height: 1.75;
+    color: color-mix(in srgb, var(--surface) 84%, transparent);
+    overflow: hidden;
+  }
+  .mb-bfs__code .c { color: color-mix(in srgb, var(--surface) 42%, transparent); }
+  .mb-bfs__code .k { color: var(--surface); font-weight: 700; }
+  .mb-bfs__code .v { color: var(--bfs-color); font-weight: 700; }
+  .mb-bfs__copy-btn {
+    margin-top: auto;
+    height: 30px;
+    border-radius: 8px;
+    background: var(--bfs-color);
+    color: var(--surface);
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  /* Center dotted canvas & promo card */
+  .mb-bfs__canvas {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 12%, transparent) 1px, transparent 1.3px);
+    background-size: 18px 18px;
+  }
+  .mb-bfs__frame-meta {
+    width: 268px;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+  .mb-bfs__card {
+    width: 268px;
+    padding: 18px;
+    box-sizing: border-box;
+    border-radius: 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 30px color-mix(in srgb, var(--ink) 10%, transparent));
+    color: var(--ink);
+  }
+  .mb-bfs__card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .mb-bfs__card-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: 0.08em;
+  }
+  .mb-bfs__card-brand i {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--bfs-color);
+  }
+  .mb-bfs__pill {
+    font-size: 9.5px;
+    font-weight: 650;
+    color: var(--muted);
+    background: var(--surface-subtle, color-mix(in srgb, var(--ink) 5%, var(--bg)));
+    padding: 3px 8px;
+    border-radius: 999px;
+  }
+  .mb-bfs__price {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .mb-bfs__price strong {
+    font-size: 48px;
+    font-weight: 850;
+    letter-spacing: -0.055em;
+    line-height: 0.92;
+  }
+  .mb-bfs__price span { font-size: 12px; color: var(--muted); }
+  .mb-bfs__card-sub { font-size: 11.5px; color: var(--muted); margin-top: 5px; }
+  .mb-bfs__feats {
+    list-style: none;
+    padding: 0;
+    margin: 14px 0 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 560;
+  }
+  .mb-bfs__feats li { display: flex; align-items: center; gap: 8px; }
+  .mb-bfs__feats svg { color: var(--muted); flex: 0 0 auto; }
+  .mb-bfs__cta-wrap { position: relative; }
+  .mb-bfs__cta {
+    height: 40px;
+    border-radius: 11px;
+    background: var(--ink);
+    color: var(--surface);
+    font-size: 13px;
+    font-weight: 680;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+  }
+  /* Design selection handles */
+  .mb-bfs__sel {
+    position: absolute;
+    inset: -4px;
+    border: 2px solid var(--bfs-color);
+    border-radius: 14px;
+    pointer-events: none;
+    will-change: opacity;
+  }
+  .mb-bfs.is-dev .mb-bfs__sel { opacity: 0 !important; }
+  .mb-bfs__h {
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+    background: var(--surface);
+    border: 2px solid var(--bfs-color);
+    transform: translate(-50%, -50%);
+    will-change: transform;
+  }
+  .mb-bfs__h--tl { left: 0; top: 0; }
+  .mb-bfs__h--tm { left: 50%; top: 0; }
+  .mb-bfs__h--tr { left: 100%; top: 0; }
+  .mb-bfs__h--ml { left: 0; top: 50%; }
+  .mb-bfs__h--mr { left: 100%; top: 50%; }
+  .mb-bfs__h--bl { left: 0; top: 100%; }
+  .mb-bfs__h--bm { left: 50%; top: 100%; }
+  .mb-bfs__h--br { left: 100%; top: 100%; }
+  .mb-bfs__dim-pill {
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 7px);
+    transform: translateX(-50%);
+    background: var(--bfs-color);
+    color: var(--surface);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 5px;
+    white-space: nowrap;
+    will-change: transform;
+  }
+  /* Dev redlines */
+  .mb-bfs__redlines {
+    position: absolute;
+    inset: -1px;
+    border: 1.5px dashed var(--bfs-color);
+    border-radius: 12px;
+    pointer-events: none;
+    display: none;
+  }
+  .mb-bfs.is-dev .mb-bfs__redlines { display: block; }
+  .mb-bfs__rline {
+    position: absolute;
+    background: var(--bfs-color);
+    will-change: transform, opacity;
+  }
+  .mb-bfs__rline em {
+    position: absolute;
+    font-style: normal;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9px;
+    font-weight: 750;
+    background: var(--bfs-color);
+    color: var(--surface);
+    padding: 1px 5px;
+    border-radius: 4px;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .mb-bfs__rline--top { left: 0; right: 0; top: -11px; height: 1.5px; transform-origin: 50% 50%; }
+  .mb-bfs__rline--right { top: 0; bottom: 0; right: -14px; width: 1.5px; transform-origin: 50% 50%; }
+  .mb-bfs__rline--left { left: -19px; width: 18px; top: 50%; height: 1.5px; }
+  .mb-bfs__rline--bot { bottom: -19px; height: 18px; left: 74%; width: 1.5px; }
+  /* Frame band header labels */
+  .mb-bfs__band-lbl {
+    position: absolute;
+    top: 0;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--surface);
+    z-index: 8;
+    pointer-events: none;
+    will-change: opacity, transform;
+  }
+  .mb-bfs__band-lbl--left {
+    left: 36px;
+    font-size: 13px;
+    font-weight: 820;
+    letter-spacing: 0.16em;
+  }
+  .mb-bfs__band-lbl--right {
+    right: 36px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    opacity: 0.92;
+  }
+  .mb-bfs__mode-ico--dev { display: none; }
+  .mb-bfs.is-dev .mb-bfs__mode-ico--design { display: none; }
+  .mb-bfs.is-dev .mb-bfs__mode-ico--dev { display: block; }
+  .mb-bfs__mark {
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    border: 2px solid var(--surface);
+    box-sizing: border-box;
+  }
+  .mb-bfs__cursor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    color: var(--ink);
+    pointer-events: none;
+    z-index: 9;
+    transform-origin: 5px 4px;
+    filter: drop-shadow(0 3px 6px color-mix(in srgb, var(--ink) 28%, transparent));
+    will-change: transform, opacity;
+  }
+  .mb-bfs__flash {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+    opacity: 0;
+    background: radial-gradient(ellipse 72% 72% at 50% 50%, color-mix(in srgb, var(--surface) 28%, transparent) 38%, var(--surface) 100%);
+  }
+  @media (max-width: 720px) {
+    .mb-bfs__body { grid-template-columns: 1fr; }
+    .mb-bfs__side { display: none; }
+    .mb-bfs__band-lbl--right { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-bfs__win,
+    .mb-bfs__camera,
+    .mb-bfs__band-lbl,
+    .mb-bfs__h,
+    .mb-bfs__dim-pill,
+    .mb-bfs__rline {
+      transform: none !important;
+      filter: none !important;
+      opacity: 1 !important;
+    }
+    .mb-bfs__cursor,
+    .mb-bfs__flash {
+      display: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-brand-frame-snap">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-brand-frame-snap"] = function mountBrandFrameSnap(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const bands = {
+      top: root.querySelector(".mb-bfs__band--top"),
+      bottom: root.querySelector(".mb-bfs__band--bottom"),
+      left: root.querySelector(".mb-bfs__band--left"),
+      right: root.querySelector(".mb-bfs__band--right"),
+    };
+    const inner = root.querySelector(".mb-bfs__inner");
+    const camera = root.querySelector(".mb-bfs__camera");
+    const win = root.querySelector(".mb-bfs__win");
+    const segDesign = root.querySelector('[data-mode="design"]');
+    const segDev = root.querySelector('[data-mode="dev"]');
+    const modeText = root.querySelector(".mb-bfs__mode-text");
+    const lblLeft = root.querySelector(".mb-bfs__band-lbl--left");
+    const lblRight = root.querySelector(".mb-bfs__band-lbl--right");
+    const sel = root.querySelector(".mb-bfs__sel");
+    const handles = Array.from(root.querySelectorAll(".mb-bfs__h"));
+    const dimPill = root.querySelector(".mb-bfs__dim-pill");
+    const rlines = Array.from(root.querySelectorAll(".mb-bfs__rline"));
+    const cursor = root.querySelector(".mb-bfs__cursor");
+    const flash = root.querySelector(".mb-bfs__flash");
+
+    const modeALabel = (modeText.textContent || "DESIGN").trim();
+    const modeBLabel = "DEV MODE";
+
+    // Exact ShotCraft timeline (140f @ 30fps ≈ 4.67s)
+    const TOTAL_FRAMES = 140;
+    const FLIP = clamp(typeof opts.flip_frame === "number" ? opts.flip_frame : 84, 52, 108);
+    const BAND = clamp(typeof opts.band_px === "number" ? opts.band_px : 34, 22, 46);
+
+    function clamp(v, a, b) {
+      return Math.max(a, Math.min(b, v));
+    }
+    const mix = (a, b, t) => a + (b - a) * t;
+    const easeOut = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+    const easeSnappy = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 4);
+    const easeSwift = (t) => {
+      const x = clamp(t, 0, 1);
+      return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+    };
+    const easeSmooth = (t) => {
+      const x = clamp(t, 0, 1);
+      return x * x * (3 - 2 * x);
+    };
+    const easeExit = (t) => Math.pow(clamp(t, 0, 1), 2.3);
+    const ramp = (f, a, dur, fn) => fn(clamp((f - a) / Math.max(0.001, dur), 0, 1));
+
+    // Exact analytical damped spring for Remotion-faithful drop-in
+    function springAt(f, start, { damping = 15, stiffness = 115 } = {}) {
+      const t = (f - start) / 30;
+      if (t <= 0) return 0;
+      const w0 = Math.sqrt(stiffness);
+      const zeta = damping / (2 * w0);
+      if (zeta < 1) {
+        const wd = w0 * Math.sqrt(1 - zeta * zeta);
+        return 1 - Math.exp(-zeta * w0 * t) * (Math.cos(wd * t) + ((zeta * w0) / wd) * Math.sin(wd * t));
+      }
+      return 1 - (1 + w0 * t) * Math.exp(-w0 * t);
+    }
+
+    function setModeUI(isDev) {
+      root.classList.toggle("is-dev", isDev);
+      segDesign.classList.toggle("is-on", !isDev);
+      segDev.classList.toggle("is-on", isDev);
+      modeText.textContent = isDev ? modeBLabel : modeALabel;
+    }
+
+    function applyFrame(f) {
+      const isDev = f >= FLIP;
+      setModeUI(isDev);
+
+      // 1) Perimeter frame grows FIRST (0 -> BAND) + lock-in mechanical bounce at FLIP
+      const grow = ramp(f, -1, 19, easeSnappy);
+      const since = f - FLIP;
+      const bounce = !reduced && since >= 0 ? Math.exp(-since * 0.24) * Math.cos(since * 0.95) * 7 : 0;
+      const bandPx = Math.max(0, BAND * grow + bounce);
+
+      bands.top.style.height = `${bandPx.toFixed(1)}px`;
+      bands.bottom.style.height = `${bandPx.toFixed(1)}px`;
+      bands.left.style.width = `${bandPx.toFixed(1)}px`;
+      bands.right.style.width = `${bandPx.toFixed(1)}px`;
+      inner.style.inset = `${bandPx.toFixed(1)}px`;
+
+      const lblIn = ramp(f, 6, 14, easeSnappy);
+      lblLeft.style.height = `${Math.max(24, bandPx).toFixed(1)}px`;
+      lblRight.style.height = `${Math.max(24, bandPx).toFixed(1)}px`;
+      lblLeft.style.opacity = lblIn.toFixed(3);
+      lblRight.style.opacity = (lblIn * 0.92).toFixed(3);
+      lblLeft.style.transform = `translateY(${((1 - lblIn) * 10).toFixed(1)}px)`;
+      lblRight.style.transform = `translateY(${((1 - lblIn) * 10).toFixed(1)}px)`;
+
+      // 2) Studio viewport drops inside the frame with spring tilt + velocity blur
+      const drop = springAt(f, 10, { damping: 15, stiffness: 115 });
+      const winY = mix(240, 0, drop);
+      const tilt = mix(16, 0, drop);
+      const winS = mix(0.88, 1, drop);
+      const vy = f >= 10 ? Math.abs(mix(240, 0, springAt(f + 0.5, 10, { damping: 15, stiffness: 115 })) - winY) : 0;
+      win.style.transform = `translateY(${winY.toFixed(1)}px) rotateX(${tilt.toFixed(2)}deg) scale(${winS.toFixed(4)})`;
+      win.style.opacity = clamp(drop * 5, 0, 1).toFixed(3);
+      win.style.filter = !reduced && vy > 2.2 ? `blur(${Math.min(5, vy * 0.2).toFixed(2)}px)` : "";
+
+      // 3) Design selection handles (36-52f) OR Dev redlines (86-104f)
+      sel.style.opacity = ramp(f, 36, 10, easeSnappy).toFixed(3);
+      handles.forEach((h, i) => {
+        const hp = springAt(f, 40 + i * 1.2, { damping: 14, stiffness: 260 });
+        h.style.transform = `translate(-50%, -50%) scale(${Math.max(0, hp).toFixed(3)})`;
+      });
+      const pillS = springAt(f, 46, { damping: 15, stiffness: 200 });
+      dimPill.style.transform = `translateX(-50%) scale(${Math.max(0, pillS).toFixed(3)})`;
+
+      rlines.forEach((rl, i) => {
+        const rp = ramp(f, FLIP + 2 + i * 3, 9, easeSnappy);
+        rl.style.opacity = rp > 0 ? "1" : "0";
+        rl.style.transform = i % 2 === 0 ? `scaleX(${rp.toFixed(3)})` : `scaleY(${rp.toFixed(3)})`;
+      });
+
+      // 4) Cursor arcs from canvas to Dev toggle, presses 80-84, releases on FLIP
+      const cT = ramp(f, 56, 24, easeSwift);
+      const winRect = win.getBoundingClientRect();
+      const devRect = segDev.getBoundingClientRect();
+      const tx = devRect.left - winRect.left + devRect.width * 0.5;
+      const ty = devRect.top - winRect.top + devRect.height * 0.56;
+      const sx = winRect.width * 0.62;
+      const sy = winRect.height * 0.72;
+      const cx = mix(sx, tx, cT);
+      const cy = mix(sy, ty, cT) - Math.sin(cT * Math.PI) * 32;
+      const press =
+        f >= 80 && f < FLIP
+          ? ramp(f, 80, 3, easeOut)
+          : f >= FLIP
+            ? 1 - ramp(f, FLIP, 6, easeOut)
+            : 0;
+      const cOp = ramp(f, 54, 6, easeOut) * (1 - ramp(f, FLIP + 16, 10, easeExit));
+      cursor.style.opacity = cOp.toFixed(3);
+      cursor.style.transform = `translate(${(cx - 5).toFixed(1)}px, ${(cy - 4).toFixed(1)}px) scale(${(1 - 0.14 * press).toFixed(3)})`;
+
+      // 5) 3f radial flash + content punch
+      const fl = !reduced && since >= 0 && since < 3 ? 0.54 - since * 0.18 : 0;
+      flash.style.opacity = fl.toFixed(3);
+      const punch =
+        !reduced && since >= 0
+          ? Math.exp(-since * 0.35) * Math.sin(Math.min(Math.PI, since * 0.9) + 0.0001) * 0.012
+          : 0;
+      const push = mix(1, 1.02, ramp(f, 40, 100, easeSmooth)) + punch;
+      camera.style.transform = `scale(${push.toFixed(4)})`;
+    }
+
+    let destroyed = false;
+    let rafId = 0;
+    let externalLocked = false;
+    let lastT = reduced ? 1 : 0;
+    let startTs = performance.now();
+    const PLAY_MS = 4667;
+    const LOOP_MS = 5500;
+
+    function tickLoop(now) {
+      if (destroyed || externalLocked) {
+        rafId = 0;
+        return;
+      }
+      const elapsed = (now - startTs) % LOOP_MS;
+      const t = Math.min(1, elapsed / PLAY_MS);
+      lastT = t;
+      applyFrame(t * TOTAL_FRAMES);
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastT = clamp(typeof t === "number" ? t : 0, 0, 1);
+      applyFrame(lastT * TOTAL_FRAMES);
+    }
+
+    function replay() {
+      if (reduced) return;
+      externalLocked = false;
+      startTs = performance.now();
+      lastT = 0;
+      applyFrame(0);
+      if (!rafId) rafId = requestAnimationFrame(tickLoop);
+    }
+
+    const onSegDesign = (e) => {
+      e.stopPropagation();
+      externalLocked = true;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      lastT = 0.48;
+      applyFrame(66);
+    };
+    const onSegDev = (e) => {
+      e.stopPropagation();
+      externalLocked = true;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      lastT = 0.85;
+      applyFrame(118);
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        replay();
+      }
+    };
+
+    segDesign.addEventListener("click", onSegDesign);
+    segDev.addEventListener("click", onSegDev);
+    root.addEventListener("click", replay);
+    root.addEventListener("keydown", onKeyDown);
+    root.setMotionProgress = setProgress;
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => applyFrame(lastT * TOTAL_FRAMES))
+        : null;
+    if (ro) ro.observe(root);
+
+    applyFrame(lastT * TOTAL_FRAMES);
+    if (!reduced) rafId = requestAnimationFrame(tickLoop);
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        segDesign.removeEventListener("click", onSegDesign);
+        segDev.removeEventListener("click", onSegDev);
+        root.removeEventListener("click", replay);
+        root.removeEventListener("keydown", onKeyDown);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

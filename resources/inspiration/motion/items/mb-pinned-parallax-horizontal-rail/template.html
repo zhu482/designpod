@@ -1,0 +1,616 @@
+<!--
+  DesignPod Motion Block: mb-pinned-parallax-horizontal-rail
+  Source physics: CurveStudio Act 06 (120Hz exponential damping 1 - exp(-dt * 7.8))
+  - Monotonic sinusoidal poise around each card center (u - (0.42 / 6π) * sin(6πu))
+  - Whisper-thin top 1px scaleX progress bar + tabular 01 / 04 counter
+  - 4 monochrome-graded architectural/industrial cards with ±44px opposing inner image parallax
+  - Velocity-coupled optical breathing (scale 1 -> 0.985, ZERO skew!)
+  - ResizeObserver container-relative card metrics so 960x600 & 560x350 stay razor-sharp and balanced
+  - Deterministic setProgress(t): t=0.50 lands squarely on glideU=0.50 (Cards 02 & 03 balanced cleanly across viewport!)
+-->
+<section
+  class="dp-mb mb-rail"
+  data-motion-id="mb-pinned-parallax-horizontal-rail"
+  data-full-bleed="true"
+  style="position: relative; width: 100%; height: 100vh; min-height: 314px; overflow: hidden;"
+  aria-label="竖滚转横向视差长卷"
+>
+  <style>
+    .mb-rail {
+      --rail-bg: var(--surface-subtle);
+      --rail-ink: var(--ink);
+      --rail-muted: var(--muted);
+      --rail-track: color-mix(in srgb, var(--ink) 16%, transparent);
+      --rail-fill: var(--ink);
+      --rail-card-bg: color-mix(in srgb, var(--ink) 92%, var(--bg));
+      --rail-card-border: color-mix(in srgb, var(--ink) 12%, transparent);
+      --rail-card-shadow: 0 18px 44px rgba(0, 0, 0, 0.14);
+      --rail-card-ink: var(--surface);
+      --rail-card-sub: color-mix(in srgb, var(--surface) 64%, transparent);
+      --rail-card-idx: color-mix(in srgb, var(--surface) 62%, transparent);
+      --rail-vignette-bot: rgba(8, 9, 11, 0.84);
+      --rail-vignette-mid: rgba(8, 9, 11, 0.24);
+      --rail-vignette-top: rgba(8, 9, 11, 0);
+
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      min-height: 314px;
+      overflow: hidden;
+      background: var(--rail-bg);
+      color: var(--rail-ink);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Inter", system-ui, sans-serif;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    html[data-preview-theme="obsidian"] .mb-rail,
+    html[data-theme="obsidian"] .mb-rail,
+    [data-theme="obsidian"] .mb-rail {
+      --rail-bg: var(--bg);
+      --rail-ink: var(--ink);
+      --rail-muted: color-mix(in srgb, var(--ink) 56%, transparent);
+      --rail-track: color-mix(in srgb, var(--ink) 14%, transparent);
+      --rail-fill: var(--ink);
+      --rail-card-bg: color-mix(in srgb, var(--surface) 92%, var(--bg));
+      --rail-card-border: color-mix(in srgb, var(--ink) 12%, transparent);
+      --rail-card-shadow: 0 22px 54px rgba(0, 0, 0, 0.52);
+      --rail-card-ink: var(--ink);
+      --rail-card-sub: color-mix(in srgb, var(--ink) 54%, transparent);
+      --rail-card-idx: color-mix(in srgb, var(--ink) 56%, transparent);
+      --rail-vignette-bot: rgba(8, 9, 11, 0.86);
+      --rail-vignette-mid: rgba(8, 9, 11, 0.24);
+      --rail-vignette-top: rgba(8, 9, 11, 0);
+    }
+
+    .mb-rail__scene {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--rail-bg);
+      will-change: opacity;
+    }
+
+    .mb-rail__head {
+      position: relative;
+      z-index: 4;
+      flex: 0 0 auto;
+      padding: clamp(20px, 5.2vh, 52px) clamp(24px, 5vw, 68px) 0;
+      display: flex;
+      align-items: center;
+      gap: clamp(14px, 2.8vw, 28px);
+    }
+
+    .mb-rail__eyebrow {
+      font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+      font-size: clamp(8.5px, 1.0vw, 11px);
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--rail-muted);
+      white-space: nowrap;
+    }
+
+    .mb-rail__progress-track {
+      flex: 1 1 auto;
+      min-width: 40px;
+      height: 1px;
+      background: var(--rail-track);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .mb-rail__progress-fill {
+      position: absolute;
+      inset: 0;
+      background: var(--rail-fill);
+      transform-origin: left center;
+      transform: scaleX(0);
+      will-change: transform;
+    }
+
+    .mb-rail__counter {
+      font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+      font-size: clamp(10px, 1.15vw, 12px);
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      color: var(--rail-ink);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .mb-rail__viewport {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      padding-bottom: clamp(18px, 4.2vh, 42px);
+    }
+
+    .mb-rail__track {
+      display: flex;
+      align-items: center;
+      gap: var(--rail-gap, 28px);
+      padding: 0 var(--rail-pad-x, 48px);
+      will-change: transform;
+    }
+
+    .mb-rail__card {
+      position: relative;
+      flex: 0 0 auto;
+      width: var(--rail-card-w, 420px);
+      height: var(--rail-card-h, 360px);
+      border-radius: clamp(8px, 1.1vw, 11px);
+      border: 1px solid var(--rail-card-border);
+      overflow: hidden;
+      background: var(--rail-card-bg);
+      box-shadow: var(--rail-card-shadow);
+      will-change: transform;
+      transform-origin: center center;
+    }
+
+    .mb-rail__img-wrap {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background:
+        linear-gradient(
+          150deg,
+          color-mix(in srgb, var(--rail-card-ink) 16%, var(--rail-card-bg)) 0%,
+          var(--rail-card-bg) 54%,
+          color-mix(in srgb, var(--rail-card-ink) 10%, var(--rail-card-bg)) 100%
+        );
+    }
+
+    .mb-rail__img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      will-change: transform;
+      transform: scale(1.16);
+    }
+
+    .mb-rail__img--1 { filter: grayscale(0.86) contrast(1.08) brightness(0.95); }
+    .mb-rail__img--2 { filter: grayscale(0.94) contrast(1.08) brightness(0.90); }
+    .mb-rail__img--3 { filter: grayscale(0.96) contrast(1.05) brightness(0.90); }
+    .mb-rail__img--4 { filter: grayscale(0.96) contrast(1.06) brightness(0.90); }
+
+    .mb-rail__vignette {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        to top,
+        var(--rail-vignette-bot) 0%,
+        var(--rail-vignette-mid) 42%,
+        var(--rail-vignette-top) 74%
+      );
+      pointer-events: none;
+    }
+
+    .mb-rail__meta {
+      position: absolute;
+      left: clamp(16px, 2.6vw, 28px);
+      right: clamp(16px, 2.6vw, 28px);
+      bottom: clamp(14px, 2.8vh, 26px);
+      display: flex;
+      align-items: flex-end;
+      gap: clamp(10px, 1.8vw, 18px);
+    }
+
+    .mb-rail__idx {
+      font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+      font-size: clamp(9.5px, 1.05vw, 11px);
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      color: var(--rail-card-idx);
+      padding-bottom: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mb-rail__titles {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(2px, 0.5vh, 4px);
+      min-width: 0;
+    }
+
+    .mb-rail__title {
+      margin: 0;
+      font-size: clamp(17px, 2.6vw, 28px);
+      font-weight: 500;
+      letter-spacing: -0.03em;
+      color: var(--rail-card-ink);
+      line-height: 1.1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mb-rail__sub {
+      font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+      font-size: clamp(8px, 0.92vw, 10.5px);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--rail-card-sub);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mb-rail__scene {
+        opacity: 1 !important;
+      }
+      .mb-rail__card {
+        transform: scale(1) !important;
+      }
+    }
+  </style>
+
+  <div class="mb-rail__scene" data-role="scene">
+    <header class="mb-rail__head">
+      <span class="mb-rail__eyebrow">06 · PINNED HORIZONTAL RAIL</span>
+      <div class="mb-rail__progress-track" aria-hidden="true">
+        <div class="mb-rail__progress-fill" data-role="progress"></div>
+      </div>
+      <span class="mb-rail__counter" data-role="counter">01 / 04</span>
+    </header>
+
+    <div class="mb-rail__viewport" data-role="viewport">
+      <div class="mb-rail__track" data-role="track">
+        <article class="mb-rail__card" data-card="0">
+          <div class="mb-rail__img-wrap">
+            <img
+              class="mb-rail__img mb-rail__img--1"
+              data-slot="outer"
+              data-img="0"
+              alt="声学腔体"
+              draggable="false"
+            />
+          </div>
+          <div class="mb-rail__vignette" aria-hidden="true"></div>
+          <div class="mb-rail__meta">
+            <span class="mb-rail__idx">01</span>
+            <div class="mb-rail__titles">
+              <h3 class="mb-rail__title">声学腔体</h3>
+              <span class="mb-rail__sub">ANODIZED ACOUSTIC MONOLITH</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="mb-rail__card" data-card="1">
+          <div class="mb-rail__img-wrap">
+            <img
+              class="mb-rail__img mb-rail__img--2"
+              data-slot="arch_night"
+              data-img="1"
+              alt="暮色亭廊"
+              draggable="false"
+            />
+          </div>
+          <div class="mb-rail__vignette" aria-hidden="true"></div>
+          <div class="mb-rail__meta">
+            <span class="mb-rail__idx">02</span>
+            <div class="mb-rail__titles">
+              <h3 class="mb-rail__title">暮色亭廊</h3>
+              <span class="mb-rail__sub">CANTILEVERED GLASS PAVILION</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="mb-rail__card" data-card="2">
+          <div class="mb-rail__img-wrap">
+            <img
+              class="mb-rail__img mb-rail__img--3"
+              data-slot="hero"
+              data-img="2"
+              alt="静物工作台"
+              draggable="false"
+            />
+          </div>
+          <div class="mb-rail__vignette" aria-hidden="true"></div>
+          <div class="mb-rail__meta">
+            <span class="mb-rail__idx">03</span>
+            <div class="mb-rail__titles">
+              <h3 class="mb-rail__title">静物工作台</h3>
+              <span class="mb-rail__sub">MACHINED ALUMINUM SURFACE</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="mb-rail__card" data-card="3">
+          <div class="mb-rail__img-wrap">
+            <img
+              class="mb-rail__img mb-rail__img--4"
+              data-slot="arch_day"
+              data-img="3"
+              alt="晨光石苑"
+              draggable="false"
+            />
+          </div>
+          <div class="mb-rail__vignette" aria-hidden="true"></div>
+          <div class="mb-rail__meta">
+            <span class="mb-rail__idx">04</span>
+            <div class="mb-rail__titles">
+              <h3 class="mb-rail__title">晨光石苑</h3>
+              <span class="mb-rail__sub">TRAVERTINE &amp; TIMBER HORIZON</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  (function () {
+    const BLOCK_ID = "mb-pinned-parallax-horizontal-rail";
+
+    const clamp = (v, min = 0, max = 1) => (v < min ? min : v > max ? max : v);
+    const mapRange = (p, inStart, inEnd) =>
+      inEnd === inStart ? 0 : clamp((p - inStart) / (inEnd - inStart));
+    const quartOut = (t) => {
+      const x = clamp(t);
+      return 1 - Math.pow(1 - x, 4);
+    };
+
+    function mount(root, opts) {
+      if (!root) return null;
+      if (root.__dpMounted && root.__dpApi) return root.__dpApi;
+
+      const scene = root.querySelector('[data-role="scene"]');
+      const viewport = root.querySelector('[data-role="viewport"]');
+      const track = root.querySelector('[data-role="track"]');
+      const progressFill = root.querySelector('[data-role="progress"]');
+      const counter = root.querySelector('[data-role="counter"]');
+      const cards = [0, 1, 2, 3].map((i) => root.querySelector(`[data-card="${i}"]`));
+      const imgs = [0, 1, 2, 3].map((i) => root.querySelector(`[data-img="${i}"]`));
+
+      const reduced =
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      const CYCLE_MS = 10400;
+      const IDLE_RESUME_MS = 2400;
+      const HERO_P = 0.5;
+      const POISE_A = 0.42 / (6 * Math.PI);
+
+      let stageW = 960;
+      let stageH = 600;
+      let maxShift = 960;
+
+      function measure() {
+        const rect = viewport.getBoundingClientRect();
+        const rootRect = root.getBoundingClientRect();
+        stageW = Math.max(320, rect.width || rootRect.width || 960);
+        stageH = Math.max(240, rootRect.height || 600);
+
+        // Balance two cards symmetrically across the viewport at glideU = 0.50 (both 960x600 & 560x350)
+        const cardW = Math.round(clamp(stageW * 0.44, 210, 560));
+        const cardH = Math.round(clamp(stageH * 0.62, 190, 460));
+        const gap = Math.round(clamp(stageW * 0.032, 16, 40));
+        const padX = Math.round(clamp(stageW * 0.05, 22, 68));
+
+        root.style.setProperty("--rail-card-w", cardW + "px");
+        root.style.setProperty("--rail-card-h", cardH + "px");
+        root.style.setProperty("--rail-gap", gap + "px");
+        root.style.setProperty("--rail-pad-x", padX + "px");
+
+        const totalTrackW = 4 * cardW + 3 * gap + 2 * padX;
+        maxShift = Math.max(0, totalTrackW - stageW);
+      }
+
+      function render(p, velocity = 0, sceneOpacity = 1) {
+        const clampedP = clamp(p);
+        if (scene) scene.style.opacity = clamp(sceneOpacity).toFixed(3);
+
+        // Exact CurveStudio Act 06 monotonic sinusoidal poise around card centers
+        const rawU = mapRange(clampedP, 0.08, 0.92);
+        const glideU = clamp(rawU - POISE_A * Math.sin(rawU * Math.PI * 6));
+
+        if (track) {
+          track.style.transform = `translate3d(${(-glideU * maxShift).toFixed(2)}px, 0, 0)`;
+        }
+        if (progressFill) {
+          progressFill.style.transform = `scaleX(${glideU.toFixed(4)})`;
+        }
+        if (counter) {
+          const activeIdx = Math.min(4, Math.max(1, Math.round(glideU * 3) + 1));
+          counter.textContent = `0${activeIdx} / 04`;
+        }
+
+        // Velocity-coupled optical breathing (1 -> 0.985, ZERO skew!)
+        const breatheAmount = reduced ? 0 : clamp(velocity * 0.032, 0, 0.015);
+        const cardScale = 1 - breatheAmount;
+
+        for (let idx = 0; idx < 4; idx++) {
+          const cardEl = cards[idx];
+          const imgEl = imgs[idx];
+          if (cardEl) {
+            cardEl.style.transform = `scale(${cardScale.toFixed(4)})`;
+          }
+          if (imgEl) {
+            const cardCenterU = idx / 3;
+            const rel = clamp((glideU - cardCenterU) * 1.5, -1, 1);
+            const parallaxX = -rel * 44;
+            imgEl.style.transform = `translate3d(${parallaxX.toFixed(2)}px, 0, 0) scale(1.16)`;
+          }
+        }
+      }
+
+      let playing = false;
+      let destroyed = false;
+      let rafId = 0;
+      let lastTs = 0;
+      let autoU = 0;
+      let manualMode = false;
+      let targetP = HERO_P;
+      let smoothP = HERO_P;
+      let prevAppliedP = HERO_P;
+      let smoothVel = 0;
+      let idleTimer = 0;
+
+      function tick(now) {
+        if (destroyed) return;
+        const dt = lastTs ? Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000)) : 0.016;
+        lastTs = now;
+
+        let sceneOpacity = 1;
+
+        if (!manualMode && playing && !reduced) {
+          autoU = (autoU + (dt * 1000) / CYCLE_MS) % 1;
+          // Smooth forward rail cruise: 0..0.92 glides across all 4 cards, 0.92..0.96 soft dissolve out, 0.96..1.00 dissolve into Card 01
+          if (autoU < 0.92) {
+            targetP = autoU / 0.92;
+            sceneOpacity = 1;
+          } else if (autoU < 0.96) {
+            targetP = 1;
+            sceneOpacity = 1 - quartOut((autoU - 0.92) / 0.04);
+          } else {
+            targetP = 0;
+            smoothP = 0;
+            prevAppliedP = 0;
+            smoothVel = 0;
+            sceneOpacity = quartOut((autoU - 0.96) / 0.04);
+          }
+        }
+
+        // True 120Hz frame-rate-independent exponential damping (exact CurveStudio λ = 7.8)
+        const alpha = 1 - Math.exp(-dt * 7.8);
+        smoothP += (targetP - smoothP) * alpha;
+        if (Math.abs(targetP - smoothP) < 0.00012) {
+          smoothP = targetP;
+        }
+
+        // Velocity estimation for subtle optical breathing
+        const instantVel = Math.abs(smoothP - prevAppliedP) / Math.max(0.004, dt);
+        prevAppliedP = smoothP;
+        smoothVel += (instantVel - smoothVel) * (1 - Math.exp(-dt * 12));
+
+        render(smoothP, smoothVel, sceneOpacity);
+
+        if (
+          (playing && !reduced) ||
+          (manualMode && (Math.abs(targetP - smoothP) >= 0.00012 || smoothVel > 0.005))
+        ) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+        }
+      }
+
+      function ensureRaf() {
+        if (!rafId && !destroyed) {
+          lastTs = 0;
+          rafId = requestAnimationFrame(tick);
+        }
+      }
+
+      function onWheel(ev) {
+        ev.preventDefault();
+        manualMode = true;
+        clearTimeout(idleTimer);
+        const rawDelta = Math.abs(ev.deltaX) > Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY;
+        const step = rawDelta / Math.max(680, maxShift * 1.15);
+        targetP = clamp(targetP + step, 0, 1);
+        autoU = targetP * 0.92;
+        ensureRaf();
+        idleTimer = setTimeout(() => {
+          manualMode = false;
+          if (playing && !reduced) ensureRaf();
+        }, IDLE_RESUME_MS);
+      }
+
+      let ro = null;
+      if (typeof ResizeObserver !== "undefined") {
+        ro = new ResizeObserver(() => {
+          measure();
+          render(smoothP, smoothVel, 1);
+        });
+        ro.observe(root);
+      }
+      const onResize = () => {
+        measure();
+        render(smoothP, smoothVel, 1);
+      };
+
+      window.addEventListener("resize", onResize);
+      root.addEventListener("wheel", onWheel, { passive: false });
+
+      measure();
+      // Initial hero frame: Cards 02 & 03 symmetrically balanced with 50% progress bar
+      render(HERO_P, 0, 1);
+      autoU = HERO_P * 0.92;
+
+      const api = {
+        ownsLoop: true,
+        setProgress(t) {
+          const val = clamp(Number(t) || 0, 0, 1);
+          manualMode = false;
+          targetP = val;
+          smoothP = val;
+          prevAppliedP = val;
+          smoothVel = 0;
+          autoU = val * 0.92;
+          render(val, 0, 1);
+        },
+        play() {
+          playing = true;
+          manualMode = false;
+          if (!reduced) ensureRaf();
+        },
+        pause() {
+          playing = false;
+          manualMode = false;
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        },
+        replay() {
+          manualMode = false;
+          autoU = 0;
+          targetP = 0;
+          smoothP = 0;
+          prevAppliedP = 0;
+          smoothVel = 0;
+          render(0, 0, 1);
+          playing = true;
+          if (!reduced) ensureRaf();
+        },
+        destroy() {
+          destroyed = true;
+          playing = false;
+          manualMode = false;
+          clearTimeout(idleTimer);
+          if (rafId) cancelAnimationFrame(rafId);
+          if (ro) ro.disconnect();
+          window.removeEventListener("resize", onResize);
+          root.removeEventListener("wheel", onWheel);
+          if (window.__MOTION_DEMO__ === api) delete window.__MOTION_DEMO__;
+          delete root.__dpMounted;
+          delete root.__dpApi;
+        },
+      };
+
+      root.__dpMounted = true;
+      root.__dpApi = api;
+      root.setMotionProgress = api.setProgress;
+      window.__MOTION_DEMO__ = api;
+
+      if (!opts || opts.autoplay !== false) {
+        api.play();
+      }
+      return api;
+    }
+
+    window.__DP_MOTION_BLOCK__ = { mount };
+    window.DesignPodMotion = window.DesignPodMotion || {};
+    window.DesignPodMotion[BLOCK_ID] = mount;
+  })();
+</script>

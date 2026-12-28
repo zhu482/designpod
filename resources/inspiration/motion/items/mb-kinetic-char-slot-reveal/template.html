@@ -1,0 +1,502 @@
+<!-- MOTION BLOCK: mb-kinetic-char-slot-reveal | MIT adapted from codrops/TextCharacterAnimations (hero.js) | Individual vertical character masks, shared prefix anchored, diverging suffix swaps in stacked grid cell with expo-out stagger + replay + setProgress(t) -->
+<section class="mb-kslot" data-motion-id="mb-kinetic-char-slot-reveal" tabindex="0" aria-label="单字垂直遮罩槽位切字">
+  <div class="mb-kslot__frame">
+    <header class="mb-kslot__head">
+      <span class="mb-kslot__eyebrow" data-slot="eyebrow">TYPOGRAPHY · CHAR SLOT</span>
+      <span class="mb-kslot__pair" data-role="pair">TIDE → TIME</span>
+    </header>
+
+    <div class="mb-kslot__stage" data-role="stage">
+      <div class="mb-kslot__guide mb-kslot__guide--top" aria-hidden="true"></div>
+      <h1 class="mb-kslot__word" data-role="word" data-word-from="TIDE" data-word-to="TIME" aria-label="TIDE to TIME"></h1>
+      <div class="mb-kslot__guide mb-kslot__guide--bottom" aria-hidden="true"></div>
+    </div>
+
+    <footer class="mb-kslot__foot">
+      <div class="mb-kslot__left">
+        <p class="mb-kslot__caption" data-slot="caption">共享前缀稳固锚定，差异尾缀沿垂直槽位无缝换字。</p>
+      </div>
+      <div class="mb-kslot__controls">
+        <div class="mb-kslot__dots" role="tablist" aria-label="切换词组">
+          <button class="mb-kslot__dot is-active" type="button" data-pair="0" aria-label="TIDE 到 TIME"></button>
+          <button class="mb-kslot__dot" type="button" data-pair="1" aria-label="FORM 到 FLOW"></button>
+          <button class="mb-kslot__dot" type="button" data-pair="2" aria-label="NOTE 到 NODE"></button>
+        </div>
+        <button class="mb-kslot__btn" type="button" data-action="replay" aria-label="重播切字动效">
+          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.5 8a5.5 5.5 0 1 1 1.6 3.9" />
+            <path d="M2.5 12V8.5H6" />
+          </svg>
+          <span>重播</span>
+        </button>
+      </div>
+      <div class="mb-kslot__track" aria-hidden="true">
+        <i class="mb-kslot__bar" data-role="bar"></i>
+      </div>
+    </footer>
+  </div>
+</section>
+<style data-motion-block="mb-kinetic-char-slot-reveal">
+  .mb-kslot {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    color: var(--ink);
+    outline: none;
+  }
+  .mb-kslot:focus-visible .mb-kslot__frame {
+    box-shadow: 0 0 0 2px var(--accent, var(--ink)), var(--shadow-card);
+  }
+  .mb-kslot__frame {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    padding: clamp(22px, 3.8vh, 36px) clamp(22px, 4.4vw, 48px) clamp(18px, 3vh, 26px);
+    border-radius: 26px;
+    border: 1px solid var(--line);
+    background:
+      radial-gradient(ellipse 68% 58% at 50% 48%, color-mix(in srgb, var(--surface) 94%, transparent), transparent 76%),
+      radial-gradient(ellipse 60% 45% at 86% 10%, color-mix(in srgb, var(--accent-soft, var(--surface)) 15%, transparent), transparent 68%),
+      var(--surface-subtle, var(--bg));
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: clamp(14px, 2.6vh, 24px);
+    overflow: hidden;
+  }
+  .mb-kslot__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    z-index: 2;
+  }
+  .mb-kslot__eyebrow {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+  }
+  .mb-kslot__pair {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0.1em;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .mb-kslot__stage {
+    position: relative;
+    flex: 1;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    min-height: 0;
+  }
+  .mb-kslot__guide {
+    position: absolute;
+    left: 4%;
+    right: 4%;
+    height: 1px;
+    background: color-mix(in srgb, var(--line) 95%, transparent);
+    pointer-events: none;
+  }
+  .mb-kslot__guide--top {
+    top: 14%;
+  }
+  .mb-kslot__guide--bottom {
+    bottom: 14%;
+  }
+  .mb-kslot__word {
+    margin: 0;
+    display: inline-flex;
+    align-items: flex-end;
+    justify-content: center;
+    font-size: clamp(68px, 15.5vw, 186px);
+    font-weight: 860;
+    letter-spacing: -0.055em;
+    line-height: 0.94;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--ink);
+  }
+  .mb-kslot__slot {
+    position: relative;
+    display: inline-block;
+    overflow: hidden;
+    padding: 0.04em 0.015em 0.06em;
+    vertical-align: bottom;
+    border-left: 1px solid color-mix(in srgb, var(--line) 42%, transparent);
+  }
+  .mb-kslot__slot:first-child {
+    border-left-color: transparent;
+  }
+  .mb-kslot__char {
+    display: inline-block;
+    will-change: transform, opacity;
+  }
+  .mb-kslot__ending {
+    display: inline-grid;
+    align-items: end;
+  }
+  .mb-kslot__layer {
+    grid-area: 1 / 1;
+    display: inline-flex;
+    align-items: flex-end;
+  }
+  .mb-kslot__foot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px 16px;
+    z-index: 2;
+  }
+  .mb-kslot__caption {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--muted);
+    letter-spacing: -0.01em;
+    line-height: 1.4;
+  }
+  .mb-kslot__controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .mb-kslot__dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+  }
+  .mb-kslot__dot {
+    appearance: none;
+    border: 0;
+    padding: 0;
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    cursor: pointer;
+    background: color-mix(in srgb, var(--ink) 20%, transparent);
+    transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+  }
+  .mb-kslot__dot.is-active {
+    width: 18px;
+    background: var(--ink);
+  }
+  .mb-kslot__btn {
+    appearance: none;
+    border: 0;
+    height: 32px;
+    padding: 0 13px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--accent, var(--ink));
+    color: var(--bg);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+  }
+  .mb-kslot__btn:hover {
+    opacity: 0.88;
+  }
+  .mb-kslot__btn:active {
+    transform: scale(0.95);
+  }
+  .mb-kslot__track {
+    grid-column: 1 / -1;
+    width: 100%;
+    height: 2px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--line) 96%, transparent);
+    overflow: hidden;
+  }
+  .mb-kslot__bar {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--ink);
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
+  }
+  @media (max-width: 620px) {
+    .mb-kslot__frame {
+      padding: 18px 16px;
+      border-radius: 20px;
+    }
+    .mb-kslot__word {
+      font-size: clamp(54px, 19vw, 96px);
+    }
+    .mb-kslot__foot {
+      grid-template-columns: 1fr;
+    }
+    .mb-kslot__controls {
+      justify-content: space-between;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-kslot__char {
+      transform: none !important;
+      opacity: 1 !important;
+    }
+    .mb-kslot__layer--from {
+      display: none !important;
+    }
+    .mb-kslot__bar {
+      transform: scaleX(1) !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-kinetic-char-slot-reveal">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-kinetic-char-slot-reveal"] = function mountKineticCharSlotReveal(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const wordEl = root.querySelector('[data-role="word"]');
+    const pairEl = root.querySelector('[data-role="pair"]');
+    const stage = root.querySelector('[data-role="stage"]');
+    const barEl = root.querySelector('[data-role="bar"]');
+    const replayBtn = root.querySelector('[data-action="replay"]');
+    const dots = Array.from(root.querySelectorAll(".mb-kslot__dot"));
+    if (!wordEl) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const easeOutExpo = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
+    const easeInCubic = (x) => x * x * x;
+
+    const travelPct = typeof opts.travel_pct === "number" ? clamp(opts.travel_pct, 105, 180) : 140;
+    const staggerSpan = typeof opts.stagger === "number" ? clamp(opts.stagger, 0.02, 0.16) : 0.07;
+
+    const defaultFrom = (wordEl.getAttribute("data-word-from") || "TIDE").toUpperCase();
+    const defaultTo = (wordEl.getAttribute("data-word-to") || "TIME").toUpperCase();
+    const PAIRS = [
+      [defaultFrom, defaultTo],
+      ["FORM", "FLOW"],
+      ["NOTE", "NODE"],
+    ];
+
+    let activePairIdx = 0;
+    let sharedChars = [];
+    let fromChars = [];
+    let toChars = [];
+
+    function sharedPrefixLen(a, b) {
+      let i = 0;
+      while (i < a.length && i < b.length && a[i] === b[i]) i++;
+      return i;
+    }
+
+    function makeSlotChar(ch) {
+      const slot = document.createElement("span");
+      slot.className = "mb-kslot__slot";
+      slot.setAttribute("aria-hidden", "true");
+      const inner = document.createElement("span");
+      inner.className = "mb-kslot__char";
+      inner.textContent = ch;
+      slot.appendChild(inner);
+      return { slot, inner };
+    }
+
+    function buildPair(idx) {
+      activePairIdx = ((idx % PAIRS.length) + PAIRS.length) % PAIRS.length;
+      const [fromWord, toWord] = PAIRS[activePairIdx];
+      const sharedLen = sharedPrefixLen(fromWord, toWord);
+
+      wordEl.innerHTML = "";
+      wordEl.setAttribute("aria-label", `${fromWord} to ${toWord}`);
+      if (pairEl) pairEl.textContent = `${fromWord} → ${toWord}`;
+      dots.forEach((d, i) => d.classList.toggle("is-active", i === activePairIdx));
+
+      sharedChars = [];
+      fromChars = [];
+      toChars = [];
+
+      for (let i = 0; i < sharedLen; i++) {
+        const item = makeSlotChar(fromWord[i]);
+        wordEl.appendChild(item.slot);
+        sharedChars.push(item.inner);
+      }
+
+      const ending = document.createElement("span");
+      ending.className = "mb-kslot__ending";
+      const fromLayer = document.createElement("span");
+      fromLayer.className = "mb-kslot__layer mb-kslot__layer--from";
+      const toLayer = document.createElement("span");
+      toLayer.className = "mb-kslot__layer mb-kslot__layer--to";
+
+      for (let i = sharedLen; i < fromWord.length; i++) {
+        const item = makeSlotChar(fromWord[i]);
+        fromLayer.appendChild(item.slot);
+        fromChars.push(item.inner);
+      }
+      for (let i = sharedLen; i < toWord.length; i++) {
+        const item = makeSlotChar(toWord[i]);
+        toLayer.appendChild(item.slot);
+        toChars.push(item.inner);
+      }
+
+      ending.append(fromLayer, toLayer);
+      wordEl.appendChild(ending);
+    }
+
+    function renderAt(t) {
+      const p = clamp(t, 0, 1);
+      if (barEl) barEl.style.transform = `scaleX(${p.toFixed(4)})`;
+
+      if (reduced) {
+        sharedChars.forEach((el) => {
+          el.style.transform = "translate3d(0, 0, 0)";
+          el.style.opacity = "1";
+        });
+        fromChars.forEach((el) => {
+          el.style.opacity = "0";
+        });
+        toChars.forEach((el) => {
+          el.style.transform = "translate3d(0, 0, 0)";
+          el.style.opacity = "1";
+        });
+        return;
+      }
+
+      // Phase 1 [0.00 -> 0.42]: First word slides up from masked slots (expo.out + stagger)
+      // Phase 2 [0.42 -> 0.56]: Calm hold
+      // Phase 3 [0.56 -> 0.80]: Diverging suffix exits upward (power3.in)
+      // Phase 4 [0.64 -> 0.94]: New suffix rises into identical stacked grid cell (expo.out)
+      const firstWord = [...sharedChars, ...fromChars];
+      const count = Math.max(1, firstWord.length);
+      const step = staggerSpan * 0.65;
+      const enterDur = Math.max(0.18, 0.42 - (count - 1) * step);
+
+      firstWord.forEach((el, i) => {
+        const localEnter = clamp((p - i * step) / enterDur, 0, 1);
+        const enterY = travelPct * (1 - easeOutExpo(localEnter));
+        if (i < sharedChars.length) {
+          el.style.transform = `translate3d(0, ${enterY.toFixed(2)}%, 0) rotate(${((1 - easeOutExpo(localEnter)) * 4).toFixed(2)}deg)`;
+          el.style.opacity = localEnter > 0.01 ? "1" : "0";
+        } else {
+          const suffixIdx = i - sharedChars.length;
+          const leaveStart = 0.56 + suffixIdx * step;
+          const localLeave = clamp((p - leaveStart) / 0.18, 0, 1);
+          const leaveY = -travelPct * easeInCubic(localLeave);
+          const y = localLeave > 0 ? leaveY : enterY;
+          el.style.transform = `translate3d(0, ${y.toFixed(2)}%, 0)`;
+          el.style.opacity = localEnter > 0.01 && localLeave < 0.99 ? "1" : "0";
+        }
+      });
+
+      toChars.forEach((el, i) => {
+        const enterStart = 0.64 + i * step;
+        const local = clamp((p - enterStart) / 0.28, 0, 1);
+        const eased = easeOutExpo(local);
+        const y = travelPct * (1 - eased);
+        el.style.transform = `translate3d(0, ${y.toFixed(2)}%, 0) rotate(${((1 - eased) * -3.5).toFixed(2)}deg)`;
+        el.style.opacity = local > 0.01 ? "1" : "0";
+      });
+    }
+
+    const cycleSec = 4.2;
+    let elapsed = 0;
+    let externalLocked = false;
+    let rafId = 0;
+    let lastTs = performance.now();
+
+    function tick(now) {
+      const dt = Math.min(Math.max((now - lastTs) / 1000, 0), 0.05);
+      lastTs = now;
+      if (!externalLocked && !document.hidden) {
+        elapsed += dt;
+        if (elapsed >= cycleSec) {
+          elapsed -= cycleSec;
+          buildPair(activePairIdx + 1);
+        }
+        renderAt(clamp(elapsed / 3.2, 0, 1));
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      const p = clamp(t, 0, 1);
+      elapsed = p * 3.2;
+      renderAt(p);
+    }
+
+    function replay(pairIdx) {
+      externalLocked = false;
+      if (typeof pairIdx === "number") buildPair(pairIdx);
+      elapsed = 0;
+      lastTs = performance.now();
+      renderAt(0);
+      if (!rafId && !reduced) rafId = requestAnimationFrame(tick);
+    }
+
+    const dotHandlers = dots.map((dot, idx) => {
+      const fn = (e) => {
+        e.stopPropagation();
+        replay(idx);
+      };
+      dot.addEventListener("click", fn);
+      return [dot, fn];
+    });
+
+    const onStageClick = () => replay(activePairIdx + 1);
+    const onReplayClick = (e) => {
+      e.stopPropagation();
+      replay(activePairIdx);
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "r" || e.key === "R") {
+        e.preventDefault();
+        replay(activePairIdx);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        replay(activePairIdx + 1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        replay(activePairIdx - 1);
+      }
+    };
+
+    stage?.addEventListener("click", onStageClick);
+    replayBtn?.addEventListener("click", onReplayClick);
+    root.addEventListener("keydown", onKeyDown);
+
+    buildPair(0);
+    renderAt(reduced ? 1 : 0);
+    if (!reduced) rafId = requestAnimationFrame(tick);
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      replay,
+      destroy() {
+        cancelAnimationFrame(rafId);
+        stage?.removeEventListener("click", onStageClick);
+        replayBtn?.removeEventListener("click", onReplayClick);
+        root.removeEventListener("keydown", onKeyDown);
+        dotHandlers.forEach(([el, fn]) => el.removeEventListener("click", fn));
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

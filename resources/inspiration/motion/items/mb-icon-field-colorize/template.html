@@ -1,0 +1,547 @@
+<!-- MOTION BLOCK: mb-icon-field-colorize | ShotCraft icon-field-colorize (Apache-2.0) + DesignPod Mist/Obsidian | 112 staggered keycap icons + 4 diagonal clip-wipe activation waves + hero card reveal -->
+<section class="mb-ifc" data-motion-id="mb-icon-field-colorize">
+  <div class="mb-ifc__stage">
+    <div class="mb-ifc__camera">
+      <div class="mb-ifc__spill" aria-hidden="true"></div>
+      <div class="mb-ifc__field" aria-hidden="true"></div>
+    </div>
+
+    <div class="mb-ifc__scrim" aria-hidden="true"></div>
+
+    <div class="mb-ifc__hero">
+      <div class="mb-ifc__kicker">
+        <span class="mb-ifc__kdot" aria-hidden="true"></span>
+        <span data-slot="kicker">DESIGNPOD STUDIO</span>
+      </div>
+      <h2 class="mb-ifc__title">
+        <span class="mb-ifc__line" data-slot="headline_top">Every shot,</span>
+        <span class="mb-ifc__line mb-ifc__line--accent" data-slot="headline_accent">one place.</span>
+      </h2>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-icon-field-colorize">
+  .mb-ifc {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 300px;
+    margin: 0 auto;
+    border-radius: 24px;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid color-mix(in srgb, var(--line) 94%, transparent);
+    box-shadow: var(--shadow-card, 0 18px 44px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+  }
+
+  .mb-ifc__stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 70% 52% at 50% 0%, color-mix(in srgb, var(--accent-soft, var(--line)) 22%, transparent), transparent 72%),
+      radial-gradient(ellipse 68% 48% at 50% 108%, color-mix(in srgb, var(--accent-warm, var(--accent)) 14%, transparent), transparent 72%),
+      var(--bg);
+  }
+
+  .mb-ifc__camera {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 50%;
+    will-change: transform, opacity;
+  }
+
+  .mb-ifc__spill {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .mb-ifc__band {
+    position: absolute;
+    left: -12%;
+    right: -12%;
+    height: 132px;
+    pointer-events: none;
+    opacity: 0;
+    will-change: opacity, background;
+  }
+
+  .mb-ifc__field {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  .mb-ifc__tile {
+    position: absolute;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+
+  .mb-ifc__face {
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+
+  .mb-ifc__face svg {
+    width: 18px;
+    height: 18px;
+    display: block;
+  }
+
+  .mb-ifc__face--off {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--surface) 88%, var(--surface-subtle, var(--bg)) 12%) 0%,
+      var(--surface-subtle, var(--bg)) 100%
+    );
+    color: color-mix(in srgb, var(--muted) 72%, var(--line) 28%);
+    border: 1px solid color-mix(in srgb, var(--line) 96%, transparent);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--surface) 92%, transparent),
+      0 5px 12px -4px color-mix(in srgb, var(--ink) 12%, transparent);
+  }
+
+  .mb-ifc__face--lit {
+    --tile-c: var(--accent, var(--ink));
+    clip-path: inset(0 0 100% 0 round 12px);
+    color: var(--bg);
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--tile-c) 86%, var(--surface) 14%) 0%,
+      var(--tile-c) 58%,
+      color-mix(in srgb, var(--tile-c) 88%, var(--ink) 12%) 100%
+    );
+    border: 1px solid color-mix(in srgb, var(--surface) 28%, var(--tile-c) 72%);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--surface) 42%, transparent),
+      0 0 18px color-mix(in srgb, var(--tile-c) 34%, transparent),
+      0 8px 16px -6px color-mix(in srgb, var(--tile-c) 42%, transparent);
+  }
+
+  .mb-ifc__face--lit[data-wave="0"] {
+    --tile-c: var(--accent, var(--ink));
+  }
+  .mb-ifc__face--lit[data-wave="1"] {
+    --tile-c: color-mix(in srgb, var(--accent, var(--ink)) 62%, var(--accent-warm, var(--accent)) 38%);
+  }
+  .mb-ifc__face--lit[data-wave="2"] {
+    --tile-c: color-mix(in srgb, var(--accent-warm, var(--accent)) 82%, var(--ink) 18%);
+  }
+  .mb-ifc__face--lit[data-wave="3"] {
+    --tile-c: color-mix(in srgb, var(--accent-soft, var(--accent)) 62%, var(--ink) 38%);
+  }
+
+  .mb-ifc__face--lit.is-hot {
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--surface) 64%, transparent),
+      0 0 28px color-mix(in srgb, var(--tile-c) 54%, transparent),
+      0 10px 20px -6px color-mix(in srgb, var(--tile-c) 48%, transparent);
+  }
+
+  .mb-ifc__flash {
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--surface) 88%, var(--accent-warm, var(--accent)) 12%);
+    opacity: 0;
+    mix-blend-mode: screen;
+    pointer-events: none;
+  }
+
+  .mb-ifc__scrim {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse 52% 48% at 50% 50%,
+      color-mix(in srgb, var(--bg) 96%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 86%, transparent) 44%,
+      color-mix(in srgb, var(--bg) 18%, transparent) 78%,
+      transparent 100%
+    );
+    will-change: opacity;
+  }
+
+  .mb-ifc__hero {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px;
+    pointer-events: none;
+  }
+
+  .mb-ifc__kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 96%, transparent);
+    box-shadow: var(--shadow-elevated, 0 8px 24px color-mix(in srgb, var(--ink) 10%, transparent));
+    backdrop-filter: blur(10px);
+    opacity: 0;
+    transform: translateY(10px);
+    will-change: transform, opacity;
+  }
+
+  .mb-ifc__kdot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent, var(--ink));
+  }
+
+  .mb-ifc__title {
+    margin: 18px 0 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: clamp(42px, 6.8vw, 68px);
+    font-weight: 820;
+    letter-spacing: -0.04em;
+    line-height: 0.98;
+    color: var(--ink);
+  }
+
+  .mb-ifc__line {
+    display: inline-block;
+    opacity: 0;
+    transform: translateY(18px);
+    will-change: transform, opacity;
+  }
+
+  .mb-ifc__line--accent {
+    color: var(--accent, var(--ink));
+    margin-top: 2px;
+  }
+
+  @media (max-width: 680px) {
+    .mb-ifc {
+      height: min(440px, calc(100vh - 28px));
+    }
+    .mb-ifc__title {
+      font-size: clamp(32px, 9vw, 48px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mb-ifc__tile {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    .mb-ifc__flash {
+      display: none !important;
+    }
+    .mb-ifc__scrim,
+    .mb-ifc__kicker,
+    .mb-ifc__line {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    .mb-ifc__camera {
+      transform: none !important;
+      opacity: 1 !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-icon-field-colorize">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-icon-field-colorize"] = function mountIconFieldColorize(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const cameraEl = root.querySelector(".mb-ifc__camera");
+    const spillEl = root.querySelector(".mb-ifc__spill");
+    const fieldEl = root.querySelector(".mb-ifc__field");
+    const scrimEl = root.querySelector(".mb-ifc__scrim");
+    const kickerEl = root.querySelector(".mb-ifc__kicker");
+    const lineEls = Array.from(root.querySelectorAll(".mb-ifc__line"));
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const DURATION_F = 170;
+    const FPS = 30;
+    const DURATION_SEC = DURATION_F / FPS;
+    const FLIP_F = 4;
+    const COLS = 15;
+    const ROWS = 8;
+    const CELL_X = 64;
+    const CELL_Y = 64;
+    const TILE = 42;
+    const BASE_W = 924;
+    const BASE_H = 520;
+    const X0 = (BASE_W - ((COLS - 1) * CELL_X + CELL_X / 2 + TILE)) / 2;
+    const Y0 = (BASE_H - ((ROWS - 1) * CELL_Y + TILE)) / 2;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const waveTilt = typeof opts.wave_tilt === "number" ? clamp(opts.wave_tilt, 0, 0.8) : 0.25;
+    const popAmp = typeof opts.pop_scale === "number" ? clamp(opts.pop_scale, 0.05, 0.35) : 0.2;
+
+    const easeOut = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+    const easeSnappy = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 4);
+    const easeSmooth = (t) => {
+      const x = clamp(t, 0, 1);
+      return x * x * (3 - 2 * x);
+    };
+    const easeOvershoot = (t) => {
+      const x = clamp(t, 0, 1);
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+    };
+    const ramp = (f, start, dur, fn) => fn((f - start) / Math.max(0.001, dur));
+
+    const mulberry32 = (a) => () => {
+      let t = (a += 0x6d2b79f5);
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+
+    const SHAPES = [
+      '<path fill="currentColor" d="M12 20.5s-7.2-4.5-9.1-8.6C1.2 8.4 3 5 6.3 5c1.9 0 3.1 1 3.8 2h3.8c.7-1 1.9-2 3.8-2 3.3 0 5.1 3.4 3.4 6.9-1.9 4.1-9.1 8.6-9.1 8.6z"/>',
+      '<path fill="currentColor" d="M12 2.4l2.6 5.9 6.4.6-4.8 4.2 1.5 6.3L12 16l-5.7 3.4 1.5-6.3L3 8.9l6.4-.6z"/>',
+      '<path fill="currentColor" d="M13 2L4.5 13.5H11L10 22l9.5-11.5H13z"/>',
+      '<circle fill="currentColor" cx="12" cy="12" r="8"/>',
+      '<path fill="currentColor" d="M9 4v11.6A3.2 3.2 0 1 0 11 18V8h7v6.6A3.2 3.2 0 1 0 20 17V4z"/>',
+      '<path fill="currentColor" d="M4.5 5h15A1.5 1.5 0 0 1 21 6.5v8a1.5 1.5 0 0 1-1.5 1.5H9.2L5 19.8V6.5A1.5 1.5 0 0 1 6.5 5z"/>',
+      '<path fill="currentColor" d="M8.5 4h7l1.2 2H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2.3zm3.5 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/>',
+      '<path fill="currentColor" d="M6.8 18.5a4.2 4.2 0 0 1-.4-8.4 5.7 5.7 0 0 1 11-1.2 4 4 0 0 1-.3 9.6z"/>',
+      '<path fill="currentColor" d="M12 3a6.5 6.5 0 0 0-6.5 6.5c0 4.8 6.5 11.5 6.5 11.5s6.5-6.7 6.5-11.5A6.5 6.5 0 0 0 12 3zm0 8.8a2.3 2.3 0 1 1 0-4.6 2.3 2.3 0 0 1 0 4.6z"/>',
+      '<path fill="currentColor" d="M3.8 10.5L12 3.6l8.2 6.9V20h-5.6v-5.2H9.4V20H3.8z"/>',
+      '<path fill="currentColor" d="M4 7.5h16v3.5H4zm1.8 4.8h5.1V19H5.8zm7.3 0h5.1V19h-5.1z"/>',
+      '<path fill="currentColor" d="M19.8 7.2L9.7 17.3l-5.5-5.5 2-2 3.5 3.5 8.1-8.1z"/>',
+      '<path fill="currentColor" d="M12 3l1.7 3.6H10.3zm0 18l-1.7-3.6h3.4zM3 12l3.6-1.7v3.4zm18 0l-3.6 1.7v-3.4zm-9-3.6a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2z"/>',
+      '<path fill="currentColor" d="M19.5 4.5C10 4.5 4.8 9.2 4.3 15.5l-.3 4 4-.3c6.3-.5 11-5.7 11.5-14.7zm-12 12c2.8-5.2 7.2-8.2 7.2-8.2s-4.8 1.6-7.2 8.2z"/>',
+      '<path fill="currentColor" d="M4 6a2 2 0 0 1 2-2h4.2l1.8 2H18a2 2 0 0 1 2 2v9.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>',
+      '<path fill="currentColor" d="M5 5h6v6H5zm8 0h6v6h-6zM5 13h6v6H5zm8 0h6v6h-6z"/>',
+    ];
+
+    const WAVES = [
+      { id: 0, fromRow: 0, start: 66, varExpr: "var(--accent, var(--ink))" },
+      { id: 1, fromRow: 2, start: 72, varExpr: "color-mix(in srgb, var(--accent, var(--ink)) 62%, var(--accent-warm, var(--accent)) 38%)" },
+      { id: 2, fromRow: 4, start: 78, varExpr: "color-mix(in srgb, var(--accent-warm, var(--accent)) 82%, var(--ink) 18%)" },
+      { id: 3, fromRow: 6, start: 84, varExpr: "color-mix(in srgb, var(--accent-soft, var(--accent)) 62%, var(--ink) 38%)" },
+    ];
+
+    const rnd = mulberry32(20260718);
+    const bandEls = [];
+    if (spillEl) {
+      spillEl.innerHTML = "";
+      for (let r = 0; r < ROWS; r++) {
+        const band = document.createElement("div");
+        band.className = "mb-ifc__band";
+        band.style.top = `${((Y0 + r * CELL_Y + TILE / 2 - 66) / BASE_H * 100).toFixed(2)}%`;
+        spillEl.appendChild(band);
+        bandEls.push(band);
+      }
+    }
+
+    const tiles = [];
+    if (fieldEl) {
+      fieldEl.innerHTML = "";
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const r1 = rnd();
+          const r2 = rnd();
+          const r3 = rnd();
+          const x = X0 + c * CELL_X + (r % 2) * (CELL_X / 2);
+          const y = Y0 + r * CELL_Y;
+          const dist = Math.hypot(x + TILE / 2 - BASE_W / 2, y + TILE / 2 - BASE_H / 2) / Math.hypot(BASE_W / 2, BASE_H / 2);
+          const batch = Math.min(9, Math.floor((dist * 0.75 + r1 * 0.35) * 10));
+          const shape = SHAPES[Math.floor(r3 * SHAPES.length) % SHAPES.length];
+
+          const el = document.createElement("div");
+          el.className = "mb-ifc__tile";
+          el.style.left = `${((x / BASE_W) * 100).toFixed(3)}%`;
+          el.style.top = `${((y / BASE_H) * 100).toFixed(3)}%`;
+
+          const off = document.createElement("div");
+          off.className = "mb-ifc__face mb-ifc__face--off";
+          off.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${shape}</svg>`;
+
+          const lit = document.createElement("div");
+          lit.className = "mb-ifc__face mb-ifc__face--lit";
+          lit.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${shape}</svg>`;
+
+          const flash = document.createElement("div");
+          flash.className = "mb-ifc__flash";
+
+          el.appendChild(off);
+          el.appendChild(lit);
+          el.appendChild(flash);
+          fieldEl.appendChild(el);
+
+          const arrivals = WAVES.filter((w) => r >= w.fromRow).map((w) => ({
+            wave: w,
+            at: w.start + (r - w.fromRow) * 1.4 + c * waveTilt + r3 * 1.5,
+          }));
+
+          tiles.push({
+            r,
+            c,
+            t0: 2 + batch * 4.4 + r2 * 3,
+            arrivals,
+            el,
+            litEl: lit,
+            flashEl: flash,
+            lastWaveId: -1,
+          });
+        }
+      }
+    }
+
+    function paint(frame) {
+      const f = clamp(frame, 0, DURATION_F);
+      const inhale = ramp(f, 56, 10, easeSmooth) * (1 - ramp(f, 66, 8, easeOut));
+      const push = 1 + 0.04 * ramp(f, 0, DURATION_F, easeSmooth);
+      if (cameraEl) {
+        cameraEl.style.transform = `scale(${push.toFixed(4)})`;
+        cameraEl.style.opacity = (1 - 0.12 * inhale).toFixed(3);
+      }
+
+      const rowLit = new Array(ROWS).fill(0);
+      const rowWave = new Array(ROWS).fill(null);
+
+      for (let i = 0; i < tiles.length; i++) {
+        const ic = tiles[i];
+        const op = ramp(f, ic.t0, 7, easeOut);
+        if (op <= 0) {
+          ic.el.style.opacity = "0";
+          continue;
+        }
+        const appearScale = 0.6 + 0.4 * ramp(f, ic.t0, 13, easeOvershoot);
+        const lift = (1 - ramp(f, ic.t0, 13, easeSnappy)) * 10;
+
+        let activeWave = null;
+        let fillP = 0;
+        let since = -1;
+        for (let wIdx = 0; wIdx < ic.arrivals.length; wIdx++) {
+          const arr = ic.arrivals[wIdx];
+          const q = clamp((f - arr.at) / FLIP_F, 0, 1);
+          if (q > 0) {
+            activeWave = arr.wave;
+            fillP = q;
+            since = f - arr.at;
+          }
+        }
+
+        const flipping = fillP > 0 && fillP < 1;
+        const pop = flipping ? 1 + Math.sin(fillP * Math.PI) * popAmp : 1;
+        const flash = since >= FLIP_F ? Math.max(0, 1 - (since - FLIP_F) / 5) : 0;
+
+        ic.el.style.opacity = op.toFixed(3);
+        ic.el.style.transform = `translate3d(0, ${lift.toFixed(2)}px, 0) scale(${(appearScale * pop).toFixed(4)})`;
+
+        if (activeWave) {
+          rowLit[ic.r] += 1 / COLS;
+          rowWave[ic.r] = activeWave;
+          if (ic.lastWaveId !== activeWave.id) {
+            ic.litEl.setAttribute("data-wave", String(activeWave.id));
+            ic.lastWaveId = activeWave.id;
+          }
+          const clipBottom = ((1 - easeOut(fillP)) * 100).toFixed(2);
+          ic.litEl.style.clipPath = `inset(0 0 ${clipBottom}% 0 round 12px)`;
+          ic.litEl.classList.toggle("is-hot", since >= 0 && since < 10);
+        } else {
+          ic.litEl.style.clipPath = "inset(0 0 100% 0 round 12px)";
+          ic.litEl.classList.remove("is-hot");
+        }
+        ic.flashEl.style.opacity = (flash * 0.42).toFixed(3);
+      }
+
+      for (let r = 0; r < bandEls.length; r++) {
+        const w = rowWave[r];
+        const band = bandEls[r];
+        if (!w || rowLit[r] <= 0) {
+          band.style.opacity = "0";
+          continue;
+        }
+        band.style.opacity = (rowLit[r] * 0.24).toFixed(3);
+        band.style.background = `linear-gradient(180deg, transparent 0%, ${w.varExpr} 50%, transparent 100%)`;
+      }
+
+      const scrimOp = ramp(f, 118, 22, easeOut);
+      if (scrimEl) scrimEl.style.opacity = scrimOp.toFixed(3);
+
+      const kOp = ramp(f, 120, 14, easeOut);
+      const kY = (1 - ramp(f, 120, 18, easeSnappy)) * 12;
+      if (kickerEl) {
+        kickerEl.style.opacity = kOp.toFixed(3);
+        kickerEl.style.transform = `translate3d(0, ${kY.toFixed(2)}px, 0)`;
+      }
+
+      lineEls.forEach((el, idx) => {
+        const start = 124 + idx * 8;
+        const lOp = ramp(f, start, 18, easeOut);
+        const lY = (1 - ramp(f, start, 20, easeSnappy)) * 20;
+        el.style.opacity = lOp.toFixed(3);
+        el.style.transform = `translate3d(0, ${lY.toFixed(2)}px, 0)`;
+      });
+    }
+
+    let externalLocked = false;
+    let destroyed = false;
+    let rafId = 0;
+    const startTs = performance.now();
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      paint(p * DURATION_F);
+    }
+
+    function tick(now) {
+      if (destroyed || reduced || externalLocked) {
+        rafId = 0;
+        return;
+      }
+      const elapsedSec = ((now - startTs) / 1000) % (DURATION_SEC + 0.8);
+      paint(Math.min(DURATION_F, elapsedSec * FPS));
+      rafId = requestAnimationFrame(tick);
+    }
+
+    root.setMotionProgress = setProgress;
+    if (reduced) {
+      paint(DURATION_F);
+    } else {
+      paint(0);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

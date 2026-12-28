@@ -1,0 +1,130 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-animated-code-backdrop",
+  "name": "等宽字符流光矩阵背景",
+  "name_en": "Ambient Monospace Glyph-Wave Backdrop",
+  "category": "surfaces-optics",
+  "tags": [
+    "canvas-2d",
+    "code-background",
+    "glyph-wave",
+    "ambient",
+    "monospace",
+    "hero-backdrop",
+    "pointer-ripple",
+    "字符矩阵",
+    "流光背景",
+    "氛围层"
+  ],
+  "content_shape": "headline-only",
+  "narrative_jobs": [
+    "establish-atmosphere",
+    "reward-interaction"
+  ],
+  "energy_role": "choreographed",
+  "feel": "fluid",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "pointer",
+    "timeline"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "full-bleed"
+  ],
+  "intents": [
+    "showcase",
+    "feedback",
+    "reveal"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "quality_score": 9.1,
+  "risk_tier": "safe",
+  "summary": "基于高分屏 Canvas 2D 的极简等宽字符波动背景：实时读取宿主 CSS Token（--ink / --muted / --accent-soft / --accent-warm）绘制克制的字符密度波浪与斜向微光流，指针划过或推进 t 时荡开柔和涟漪并托起前景主标题与行动胶囊。",
+  "use_when": [
+    "开发者工具、AI 产品或工程品牌首屏的克制氛围背景",
+    "无需照片素材但希望呈现精密、通透且有呼吸感的页面底衬",
+    "浅色雾面与深色黑曜石双主题下都需要自动适配的高质感动态背景"
+  ],
+  "avoid_when": [
+    "大段密集阅读型正文区背后，以免分散注意力",
+    "需要突出高饱和真实产品摄影的主展位"
+  ],
+  "runtime": {
+    "engine": "canvas-2d",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "自动放大网格步距并降低同时绘制的字符数量，保障高帧率与标题可读性",
+    "reduced_motion": "暂停连续波动与波纹循环，仅绘制一帧低对比静态字符矩阵"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "前景胶囊眉题"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": true,
+      "desc": "前景居中主标题"
+    },
+    {
+      "key": "subcopy",
+      "type": "text",
+      "required": false,
+      "desc": "前景简短副文案"
+    },
+    {
+      "key": "cta",
+      "type": "text",
+      "required": false,
+      "desc": "主行动按钮文案"
+    }
+  ],
+  "params": {
+    "cell_px": {
+      "default": 20,
+      "range": [14, 30],
+      "desc": "单个等宽字符格子的基准间距（px）"
+    },
+    "ripple_radius": {
+      "default": 190,
+      "range": [90, 320],
+      "desc": "指针与点击涟漪的扩散半径（px）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "codrops/AnimatedCodeBackground",
+    "license": "MIT"
+  }
+}

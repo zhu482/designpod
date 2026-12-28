@@ -1,0 +1,1089 @@
+<!-- MOTION BLOCK: mb-drag-select-table | 1:1 microinteractions.dev DragSelectTable physics (EDGE=48, MAX_SCROLL=14, BAND_WIDTH=28, BAND_INSET=6, draw=160ms, follow=90ms, cubic-bezier(0.23,1,0.32,1)) -->
+<div class="mb-dst" data-motion-id="mb-drag-select-table">
+  <div class="mb-dst__card">
+    <div class="mb-dst__aura" aria-hidden="true"></div>
+    <header class="mb-dst__head">
+      <div class="mb-dst__titles">
+        <span class="mb-dst__kicker">BATCH SELECTION</span>
+        <h3 class="mb-dst__heading">动效资产清单</h3>
+      </div>
+      <span class="mb-dst__count" data-count>0 / 9</span>
+    </header>
+
+    <div class="mb-dst__frame">
+      <div class="mb-dst__scroll" data-scroll>
+        <table class="mb-dst__table" aria-label="动效资产清单">
+          <thead>
+            <tr>
+              <th class="mb-dst__box-cell" scope="col">
+                <label class="mb-dst__box mb-dst__box-all">
+                  <input type="checkbox" aria-label="全选" data-all />
+                  <svg class="mb-dst__check" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
+                    <path pathLength="1" d="M5 9.4l2.7 2.6L13 6.5"></path>
+                  </svg>
+                  <svg class="mb-dst__dash" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
+                    <path d="M5.5 9h7"></path>
+                  </svg>
+                </label>
+              </th>
+              <th scope="col">积木名称</th>
+              <th scope="col">分类</th>
+              <th scope="col" class="mb-dst__col-ms">时长</th>
+            </tr>
+          </thead>
+          <tbody data-slot="items">
+            <tr>
+              <td class="mb-dst__box-cell" data-box-cell>
+                <span class="mb-dst__box">
+                  <input type="checkbox" aria-label="折线变形箭头按钮" />
+                  <svg class="mb-dst__check" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
+                    <path pathLength="1" d="M5 9.4l2.7 2.6L13 6.5"></path>
+                  </svg>
+                </span>
+              </td>
+              <th scope="row"><span class="mb-dst__name">折线变形箭头按钮</span></th>
+              <td class="mb-dst__cat">行动控件</td>
+              <td class="mb-dst__ms">190ms</td>
+            </tr>
+            <tr>
+              <td class="mb-dst__box-cell" data-box-cell>
+                <span class="mb-dst__box">
+                  <input type="checkbox" aria-label="滑动面板 FAQ 手风琴" />
+                  <svg class="mb-dst__check" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
+                    <path pathLength="1" d="M5 9.4l2.7 2.6L13 6.5"></path>
+                  </svg>
+                </span>
+              </td>
+              <th scope="row"><span class="mb-dst__name">滑动面板 FAQ 手风琴</span></th>
+              <td class="mb-dst__cat">折叠披露</td>
+              <td class="mb-dst__ms">300ms</td>
+            </tr>
+            <tr>
+              <td class="mb-dst__box-cell" data-box-cell>
+                <span class="mb-dst__box">
+                  <input type="checkbox" aria-label="弹性吸附分栏工作区" />
+                  <svg class="mb-dst__check" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
+                    <path pathLength="1" d="M5 9.4l2.7 2.6L13 6.5"></path>
+                  </svg>
+                </span>
+              </td>
+              <th scope="row"><span class="mb-dst__name">弹性吸附分栏工作区</span></th>
+              <td class="mb-dst__cat">直接操作</td>
+              <td class="mb-dst__ms">240ms</td>
+            </tr>
+            <tr>
+              <td class="mb-dst__box-cell" data-box-cell>
+                <span class="mb-dst__box">
+                  <input type="checkbox" aria-label="物理拖拽重排列表" />
+                  <svg class="mb-dst__check" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
+                    <path pathLength="1" d="M5 9.4l2.7 2.6L13 6.5"></path>
+                  </svg>
+                </span>
+              </td>
+              <th scope="row"><span class="mb-dst__name">物理拖拽重排列表</span></th>
+              <td class="mb-dst__cat">直接操作</td>
+              <td class="mb-dst__ms">250ms</td>
+            </tr>
+            <tr>
+              <td class="mb-dst__box-cell" data-box-cell>
+                <span class="mb-dst__box">
+                  <input type="checkbox" aria-label="滑动胶囊分段控件" />
+                  <svg class="mb-dst__check" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
+                    <path pathLength="1" d="M5 9.4l2.7 2.6L13 6.5"></path>
+                  </svg>
+                </span>
+              </td>
+              <th scope="row"><span class="mb-dst__name">滑动胶囊分段控件</span></th>
+              <td class="mb-dst__cat">切换选择</td>
+              <td class="mb-dst__ms">210ms</td>
+            </tr>
+            <tr>
+              <td class="mb-dst__box-cell" data-box-cell>
+                <span class="mb-dst__box">
+                  <input type="checkbox" aria-label="弹性开关按钮" />
+                  <svg class="mb-dst__check" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
+                    <path pathLength="1" d="M5 9.4l2.7 2.6L13 6.5"></path>
+                  </svg>
+                </span>
+              </td>
+              <th scope="row"><span class="mb-dst__name">弹性开关按钮</span></th>
+              <td class="mb-dst__cat">切换选择</td>
+              <td class="mb-dst__ms">180ms</td>
+            </tr>
+            <tr>
+              <td class="mb-dst__box-cell" data-box-cell>
+                <span class="mb-dst__box">
+                  <input type="checkbox" aria-label="边缘感知气泡提示" />
+                  <svg class="mb-dst__check" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
+                    <path pathLength="1" d="M5 9.4l2.7 2.6L13 6.5"></path>
+                  </svg>
+                </span>
+              </td>
+              <th scope="row"><span class="mb-dst__name">边缘感知气泡提示</span></th>
+              <td class="mb-dst__cat">反馈提示</td>
+              <td class="mb-dst__ms">150ms</td>
+            </tr>
+            <tr>
+              <td class="mb-dst__box-cell" data-box-cell>
+                <span class="mb-dst__box">
+                  <input type="checkbox" aria-label="机械滚轮数字跳变" />
+                  <svg class="mb-dst__check" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
+                    <path pathLength="1" d="M5 9.4l2.7 2.6L13 6.5"></path>
+                  </svg>
+                </span>
+              </td>
+              <th scope="row"><span class="mb-dst__name">机械滚轮数字跳变</span></th>
+              <td class="mb-dst__cat">数值表达</td>
+              <td class="mb-dst__ms">320ms</td>
+            </tr>
+            <tr>
+              <td class="mb-dst__box-cell" data-box-cell>
+                <span class="mb-dst__box">
+                  <input type="checkbox" aria-label="长按确认安全按钮" />
+                  <svg class="mb-dst__check" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
+                    <path pathLength="1" d="M5 9.4l2.7 2.6L13 6.5"></path>
+                  </svg>
+                </span>
+              </td>
+              <th scope="row"><span class="mb-dst__name">长按确认安全按钮</span></th>
+              <td class="mb-dst__cat">行动控件</td>
+              <td class="mb-dst__ms">650ms</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <span class="mb-dst__band" data-band aria-hidden="true">
+          <span class="mb-dst__band-cap" data-band-top></span>
+          <span class="mb-dst__band-body" data-band-body></span>
+          <span class="mb-dst__band-cap mb-dst__band-cap--end" data-band-bottom></span>
+        </span>
+      </div>
+
+      <div class="mb-dst__pill" data-batch-pill aria-live="polite">
+        <span class="mb-dst__pill-count" data-pill-count>已选 0 项</span>
+        <div class="mb-dst__pill-actions">
+          <button class="mb-dst__pill-btn mb-dst__pill-btn--ghost" type="button" data-clear-btn>清空</button>
+          <button class="mb-dst__pill-btn mb-dst__pill-btn--solid" type="button" data-export-btn>导出清单</button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="mb-dst__foot">
+      <span class="mb-dst__keys">
+        <kbd>Shift</kbd> 连选 · <kbd>Esc</kbd> 清空
+      </span>
+      <span class="mb-dst__mono" data-status>拖曳复选框列或数据行</span>
+    </footer>
+    <span class="mb-dst__vh" data-instructions>沿复选框列拖拽连续选中或取消，Shift 加点击或方向键可扩展区间，Escape 取消拖拽或清空选择。</span>
+    <span class="mb-dst__vh" role="status" data-live></span>
+  </div>
+</div>
+
+<style data-motion-block="mb-drag-select-table">
+  .mb-dst {
+    --dst-ease: cubic-bezier(0.23, 1, 0.32, 1);
+    --dst-row: 40px;
+    --dst-head: 36px;
+    --dst-draw: 0ms;
+    --dst-follow: 0ms;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    padding: 28px 20px;
+    color: var(--ink);
+  }
+  .mb-dst__card {
+    position: relative;
+    overflow: hidden;
+    width: min(560px, 100%);
+    padding: 24px;
+    border-radius: 24px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-dst__aura {
+    position: absolute;
+    top: -80px;
+    right: -60px;
+    width: 260px;
+    height: 195px;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent-soft, var(--line)) 30%, transparent) 0%,
+      color-mix(in srgb, var(--accent-warm, var(--line)) 14%, transparent) 52%,
+      transparent 74%
+    );
+    pointer-events: none;
+  }
+  .mb-dst__head {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .mb-dst__titles {
+    min-width: 0;
+  }
+  .mb-dst__kicker {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-dst__heading {
+    margin: 4px 0 0;
+    font-size: 18px;
+    font-weight: 720;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+  .mb-dst__count {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+  }
+  .mb-dst[data-has-selection] .mb-dst__count {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--bg);
+  }
+  .mb-dst__frame {
+    position: relative;
+    overflow: hidden;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: var(--surface-subtle, var(--bg));
+  }
+  .mb-dst__scroll {
+    position: relative;
+    max-height: calc(var(--dst-head) + var(--dst-row) * 5.6);
+    padding: 0 8px 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    isolation: isolate;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--ink) 20%, transparent) transparent;
+  }
+  .mb-dst__table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13px;
+  }
+  .mb-dst__table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    height: var(--dst-head);
+    padding: 0;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface-subtle, var(--bg));
+    box-shadow: 0 -8px 0 var(--surface-subtle, var(--bg));
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-align: start;
+  }
+  .mb-dst__table tbody :is(td, th) {
+    height: var(--dst-row);
+    padding: 0;
+    font-weight: 500;
+    text-align: start;
+    vertical-align: middle;
+    transition: background-color 120ms ease;
+  }
+  .mb-dst__table thead th:not(.mb-dst__box-cell),
+  .mb-dst__table tbody :is(td, th):not(.mb-dst__box-cell) {
+    padding-inline-end: 12px;
+  }
+  .mb-dst__col-ms,
+  .mb-dst__ms {
+    text-align: end !important;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-dst__table .mb-dst__box-cell {
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .mb-dst__name {
+    display: block;
+    color: var(--ink);
+    font-weight: 560;
+    letter-spacing: -0.01em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mb-dst__cat {
+    color: var(--muted);
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .mb-dst tbody tr {
+    cursor: pointer;
+  }
+  .mb-dst[data-dragging] {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .mb-dst[data-keyboard] {
+    --dst-draw: 0ms;
+  }
+  .mb-dst tr[data-selected] > * {
+    background: color-mix(in srgb, var(--ink) 8%, var(--surface));
+  }
+  .mb-dst tr[data-edge~="top"] > :first-child {
+    border-start-start-radius: 10px;
+  }
+  .mb-dst tr[data-edge~="top"] > :last-child {
+    border-start-end-radius: 10px;
+  }
+  .mb-dst tr[data-edge~="bottom"] > :first-child {
+    border-end-start-radius: 10px;
+  }
+  .mb-dst tr[data-edge~="bottom"] > :last-child {
+    border-end-end-radius: 10px;
+  }
+  .mb-dst__box {
+    position: relative;
+    display: grid;
+    width: 18px;
+    height: 18px;
+    margin: 0 auto;
+    place-items: center;
+  }
+  .mb-dst__box-all {
+    position: absolute;
+    inset: 0;
+    width: auto;
+    height: auto;
+    margin: 0;
+    cursor: pointer;
+  }
+  .mb-dst__box input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    border: 1.5px solid color-mix(in srgb, var(--ink) 26%, var(--line));
+    border-radius: 5px;
+    background: var(--surface);
+    cursor: pointer;
+    appearance: none;
+    scroll-margin-top: calc(var(--dst-head) + 12px);
+    scroll-margin-bottom: 12px;
+    transition: background-color 100ms ease, border-color 100ms ease;
+  }
+  .mb-dst[data-keyboard] .mb-dst__box input {
+    transition: none;
+  }
+  .mb-dst__box input:checked,
+  .mb-dst__box input:indeterminate {
+    border-color: var(--ink);
+    background: var(--ink);
+  }
+  .mb-dst__box input:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  .mb-dst__box input[data-pointer-focus] {
+    outline: none;
+  }
+  .mb-dst__box svg {
+    position: absolute;
+    inset: 0;
+    width: 18px;
+    height: 18px;
+    margin: auto;
+    fill: none;
+    stroke: var(--bg);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2.1;
+    pointer-events: none;
+  }
+  .mb-dst__check path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  .mb-dst__box input:checked + .mb-dst__check path {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset var(--dst-draw) var(--dst-ease);
+  }
+  .mb-dst__box input:indeterminate + .mb-dst__check path {
+    stroke-dashoffset: 1;
+    transition: none;
+  }
+  .mb-dst__dash {
+    opacity: 0;
+  }
+  .mb-dst__box input:indeterminate ~ .mb-dst__dash {
+    opacity: 1;
+  }
+  /* Verbatim 3-piece transform-only capsule band around checkbox column */
+  .mb-dst__band {
+    --dst-band-line: color-mix(in srgb, var(--ink) 55%, transparent);
+    --dst-band-fill: color-mix(in srgb, var(--ink) 6%, transparent);
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    width: 28px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 100ms var(--dst-ease);
+  }
+  .mb-dst__band[data-mode="clear"] {
+    --dst-band-line: var(--muted);
+    --dst-band-fill: transparent;
+  }
+  .mb-dst__band[data-shown] {
+    opacity: 1;
+    transition-duration: 150ms;
+  }
+  .mb-dst__band-cap,
+  .mb-dst__band-body {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 28px;
+    border: 1.5px solid var(--dst-band-line);
+    background: var(--dst-band-fill);
+    transform-origin: top;
+    transition: transform var(--dst-follow) var(--dst-ease);
+  }
+  .mb-dst__band-cap {
+    height: 14px;
+    border-bottom: 0;
+    border-radius: 14px 14px 0 0;
+  }
+  .mb-dst__band-cap--end {
+    border-top: 0;
+    border-bottom: 1.5px solid var(--dst-band-line);
+    border-radius: 0 0 14px 14px;
+  }
+  .mb-dst__band-body {
+    height: 1px;
+    border-block: 0;
+  }
+  .mb-dst__band[data-instant] > * {
+    transition: none;
+  }
+  /* Floating batch-action pill inside the table frame */
+  .mb-dst__pill {
+    position: absolute;
+    left: 50%;
+    bottom: 12px;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 6px 6px 6px 14px;
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--bg);
+    box-shadow: var(--shadow-elevated, 0 18px 40px color-mix(in srgb, var(--ink) 26%, transparent));
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, 14px) scale(0.96);
+    transition:
+      opacity 180ms var(--dst-ease),
+      transform 220ms var(--dst-ease);
+  }
+  .mb-dst[data-has-selection] .mb-dst__pill {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate(-50%, 0) scale(1);
+  }
+  .mb-dst__pill-count {
+    font-size: 12px;
+    font-weight: 620;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-dst__pill-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .mb-dst__pill-btn {
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 0;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: opacity 140ms ease, background-color 140ms ease;
+  }
+  .mb-dst__pill-btn--ghost {
+    background: color-mix(in srgb, var(--bg) 14%, transparent);
+    color: var(--bg);
+  }
+  .mb-dst__pill-btn--solid {
+    background: var(--bg);
+    color: var(--ink);
+  }
+  .mb-dst__foot {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+    padding-top: 13px;
+    border-top: 1px solid var(--line);
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .mb-dst__keys {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+  }
+  .mb-dst__keys kbd {
+    display: inline-block;
+    min-width: 18px;
+    padding: 1px 5px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--surface-subtle, var(--bg));
+    color: var(--ink);
+    font: inherit;
+    line-height: 14px;
+    text-align: center;
+  }
+  .mb-dst__mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.04em;
+    opacity: 0.85;
+  }
+  .mb-dst__vh {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  @media (pointer: coarse) {
+    .mb-dst {
+      --dst-row: 44px;
+      --dst-head: 44px;
+    }
+    .mb-dst__scroll {
+      overscroll-behavior-y: auto;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .mb-dst tbody tr:not([data-selected]):hover > * {
+      background: color-mix(in srgb, var(--ink) 4%, transparent);
+    }
+    .mb-dst tbody tr:not([data-selected]):hover > :first-child {
+      border-start-start-radius: 10px;
+      border-end-start-radius: 10px;
+    }
+    .mb-dst tbody tr:not([data-selected]):hover > :last-child {
+      border-start-end-radius: 10px;
+      border-end-end-radius: 10px;
+    }
+    .mb-dst__box-cell:hover input:not(:checked, :indeterminate) {
+      border-color: var(--ink);
+    }
+    .mb-dst__pill-btn--ghost:hover {
+      background: color-mix(in srgb, var(--bg) 24%, transparent);
+    }
+    .mb-dst__pill-btn--solid:hover {
+      opacity: 0.9;
+    }
+  }
+  @media (hover: none) {
+    .mb-dst__keys {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .mb-dst {
+      --dst-draw: 160ms;
+      --dst-follow: 90ms;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-dst__band,
+    .mb-dst__band-cap,
+    .mb-dst__band-body,
+    .mb-dst__pill,
+    .mb-dst__box input {
+      transition: none;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-drag-select-table">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-drag-select-table"] = function mountDragSelectTable(root, opts = {}) {
+    if (!root) return { destroy() {} };
+    const scroller = root.querySelector("[data-scroll]");
+    const head = root.querySelector("thead");
+    const all = root.querySelector("[data-all]");
+    const count = root.querySelector("[data-count]");
+    const live = root.querySelector("[data-live]");
+    const status = root.querySelector("[data-status]");
+    const pillCount = root.querySelector("[data-pill-count]");
+    const clearBtn = root.querySelector("[data-clear-btn]");
+    const exportBtn = root.querySelector("[data-export-btn]");
+    const instructions = root.querySelector("[data-instructions]");
+    const tableElement = root.querySelector("table");
+    const band = root.querySelector("[data-band]");
+    const bandTop = root.querySelector("[data-band-top]");
+    const bandBody = root.querySelector("[data-band-body]");
+    const bandBottom = root.querySelector("[data-band-bottom]");
+    if (!scroller || !head || !all || !count || !tableElement || !band || !bandTop || !bandBody || !bandBottom) {
+      return { destroy() {} };
+    }
+
+    // Verbatim upstream microinteractions.dev DragSelectTable constants.
+    const EDGE = 48;
+    const MAX_SCROLL = 14;
+    const FRAME = 1000 / 60;
+    const BAND_WIDTH = 28;
+    const BAND_INSET = 6;
+
+    const drawMs = typeof opts.draw_ms === "number" ? opts.draw_ms : 160;
+    const followMs = typeof opts.follow_ms === "number" ? opts.follow_ms : 90;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    if (!reduced.matches) {
+      root.style.setProperty("--dst-draw", `${drawMs}ms`);
+      root.style.setProperty("--dst-follow", `${followMs}ms`);
+    }
+
+    if (instructions) {
+      instructions.id ||= `mb-dst-help-${Math.random().toString(36).slice(2, 8)}`;
+      tableElement.setAttribute("aria-describedby", instructions.id);
+    }
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    const rows = Array.from(root.querySelectorAll("tbody tr"));
+    const boxes = rows.map((row) => row.querySelector("input"));
+    const total = rows.length;
+
+    let drag = null;
+    let pendingRowDrag = null;
+    let keyRange = null;
+    let anchor = -1;
+    let suppressClick = false;
+    let committing = false;
+    let announceTimer = 0;
+
+    const states = () => boxes.map((box) => box.checked);
+
+    const set = (index, checked) => {
+      const box = boxes[index];
+      if (box.checked === checked) return;
+      box.checked = checked;
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+
+    const announce = () => {
+      clearTimeout(announceTimer);
+      announceTimer = window.setTimeout(() => {
+        const selected = boxes.filter((box) => box.checked).length;
+        if (live) live.textContent = selected ? `已选 ${selected} 项` : "已清空选择";
+      }, 220);
+    };
+
+    const commit = (before) => {
+      committing = true;
+      boxes.forEach((box, index) => {
+        if (box.checked !== before[index]) box.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      committing = false;
+      announce();
+    };
+
+    const sync = () => {
+      let selected = 0;
+      rows.forEach((row, index) => {
+        const on = boxes[index].checked;
+        if (on) selected++;
+        const up = index > 0 && boxes[index - 1].checked;
+        const down = index < total - 1 && boxes[index + 1].checked;
+        row.toggleAttribute("data-selected", on);
+        row.dataset.edge = on ? [up ? "" : "top", down ? "" : "bottom"].join(" ").trim() : "";
+      });
+      all.checked = total > 0 && selected === total;
+      all.indeterminate = selected > 0 && selected < total;
+      all.disabled = total === 0;
+      count.textContent = `${selected} / ${total}`;
+      if (pillCount) pillCount.textContent = `已选 ${selected} 项`;
+      root.toggleAttribute("data-has-selection", selected > 0);
+    };
+
+    const applyRange = (range, current) => {
+      range.last = current;
+      const lo = Math.min(range.anchor, current);
+      const hi = Math.max(range.anchor, current);
+      boxes.forEach((_, index) => set(index, index >= lo && index <= hi ? range.mode : range.snapshot[index]));
+      sync();
+    };
+
+    const rowAt = (y) => {
+      for (let index = 0; index < total; index++) {
+        if (y < rows[index].getBoundingClientRect().bottom) return index;
+      }
+      return total - 1;
+    };
+
+    const placeBand = () => {
+      if (!drag) return;
+      const lo = Math.min(drag.range.anchor, drag.range.last);
+      const hi = Math.max(drag.range.anchor, drag.range.last);
+      const frame = scroller.getBoundingClientRect();
+      const first = rows[lo].getBoundingClientRect();
+      const last = rows[hi].getBoundingClientRect();
+      const cell = rows[lo].cells[0].getBoundingClientRect();
+      const cap = BAND_WIDTH / 2;
+      const top = first.top - frame.top + scroller.scrollTop + BAND_INSET;
+      const height = last.bottom - first.top - BAND_INSET * 2;
+      band.style.transform = `translateX(${cell.left - frame.left + (cell.width - BAND_WIDTH) / 2}px)`;
+      bandTop.style.transform = `translateY(${top}px)`;
+      bandBody.style.transform = `translateY(${top + cap}px) scaleY(${Math.max(0, height - cap * 2)})`;
+      bandBottom.style.transform = `translateY(${top + height - cap}px)`;
+    };
+
+    const paint = (current) => {
+      if (!drag || current === drag.range.last) return;
+      applyRange(drag.range, current);
+      if (drag.shown) {
+        placeBand();
+        return;
+      }
+      if (current === drag.range.anchor) return;
+      drag.shown = true;
+      band.dataset.instant = "";
+      placeBand();
+      void band.offsetWidth;
+      delete band.dataset.instant;
+      band.dataset.shown = "";
+    };
+
+    const autoscroll = (now) => {
+      if (!drag) return;
+      const elapsed = drag.time ? Math.min(32, now - drag.time) : FRAME;
+      drag.time = now;
+      const frame = scroller.getBoundingClientRect();
+      const top = frame.top + head.offsetHeight;
+      let depth = 0;
+      if (drag.y < drag.startY - drag.slop && drag.y < top + EDGE) {
+        depth = -Math.min(1, (top + EDGE - drag.y) / EDGE);
+      } else if (drag.y > drag.startY + drag.slop && drag.y > frame.bottom - EDGE) {
+        depth = Math.min(1, (drag.y - (frame.bottom - EDGE)) / EDGE);
+      }
+      if (depth) {
+        scroller.scrollTop += Math.sign(depth) * Math.max(1, ((depth * depth * MAX_SCROLL) * elapsed) / FRAME);
+      }
+      drag.frame = requestAnimationFrame(autoscroll);
+    };
+
+    const focusBox = (index) => {
+      boxes[index].dataset.pointerFocus = "";
+      boxes[index].focus({ preventScroll: true });
+    };
+
+    const begin = (index, id, y, pointerType) => {
+      suppressClick = true;
+      anchor = index;
+      const mode = !boxes[index].checked;
+      drag = {
+        id,
+        range: { anchor: index, last: index, mode, snapshot: states() },
+        y,
+        startY: y,
+        slop: pointerType === "touch" ? 10 : 2,
+        frame: 0,
+        time: 0,
+        shown: false,
+      };
+      set(index, mode);
+      sync();
+      root.dataset.dragging = "";
+      band.dataset.mode = mode ? "check" : "clear";
+      focusBox(index);
+      try { scroller.setPointerCapture(id); } catch {}
+      drag.frame = requestAnimationFrame(autoscroll);
+    };
+
+    const end = (keep) => {
+      pendingRowDrag = null;
+      if (!drag) return;
+      const { frame, id, range } = drag;
+      drag = null;
+      cancelAnimationFrame(frame);
+      if (!keep) range.snapshot.forEach((checked, index) => set(index, checked));
+      if (scroller.hasPointerCapture(id)) scroller.releasePointerCapture(id);
+      delete root.dataset.dragging;
+      delete band.dataset.shown;
+      sync();
+      if (keep) commit(range.snapshot);
+      else announce();
+    };
+
+    const extend = (index) => {
+      const before = states();
+      const mode = !boxes[index].checked;
+      if (anchor < 0) anchor = index;
+      for (let i = Math.min(anchor, index); i <= Math.max(anchor, index); i++) set(i, mode);
+      sync();
+      commit(before);
+      focusBox(index);
+    };
+
+    const toggle = (index) => {
+      const before = states();
+      set(index, !boxes[index].checked);
+      anchor = index;
+      sync();
+      commit(before);
+      focusBox(index);
+    };
+
+    const clearSelection = () => {
+      const before = states();
+      if (!before.some(Boolean)) return;
+      boxes.forEach((_, index) => set(index, false));
+      anchor = -1;
+      keyRange = null;
+      sync();
+      commit(before);
+      if (status) status.textContent = "已清空选择";
+    };
+
+    scroller.addEventListener(
+      "pointerdown",
+      (event) => {
+        suppressClick = false;
+        delete root.dataset.keyboard;
+        if (drag || event.button !== 0 || !event.isPrimary) return;
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+        const cell = event.target.closest("td, th");
+        const index = rows.indexOf(cell?.parentElement);
+        if (!cell || index < 0) return;
+        keyRange = null;
+        if (!cell.hasAttribute("data-box-cell")) {
+          if (event.pointerType === "mouse") {
+            if (event.shiftKey) {
+              event.preventDefault();
+            } else {
+              // Allow desktop click-drag across rows to launch the selection band seamlessly.
+              pendingRowDrag = { index, id: event.pointerId, startY: event.clientY };
+            }
+          }
+          return;
+        }
+        if (event.pointerType === "mouse") event.preventDefault();
+        if (event.shiftKey) {
+          suppressClick = true;
+          extend(index);
+          return;
+        }
+        begin(index, event.pointerId, event.clientY, event.pointerType);
+      },
+      { signal },
+    );
+
+    scroller.addEventListener(
+      "pointermove",
+      (event) => {
+        if (pendingRowDrag && event.pointerId === pendingRowDrag.id && !drag) {
+          if (Math.abs(event.clientY - pendingRowDrag.startY) >= 6) {
+            const { index, id, startY } = pendingRowDrag;
+            pendingRowDrag = null;
+            window.getSelection?.()?.removeAllRanges();
+            begin(index, id, startY, "mouse");
+            drag.y = event.clientY;
+            paint(rowAt(event.clientY));
+          }
+          return;
+        }
+        if (!drag || event.pointerId !== drag.id) return;
+        drag.y = event.clientY;
+        paint(rowAt(event.clientY));
+      },
+      { signal },
+    );
+
+    scroller.addEventListener(
+      "scroll",
+      () => {
+        if (drag) paint(rowAt(drag.y));
+      },
+      { signal },
+    );
+
+    scroller.addEventListener("pointercancel", (event) => {
+      if (pendingRowDrag?.id === event.pointerId) pendingRowDrag = null;
+      if (drag?.id === event.pointerId) end(false);
+    }, { signal });
+    scroller.addEventListener("pointerup", (event) => {
+      if (pendingRowDrag?.id === event.pointerId) pendingRowDrag = null;
+      if (drag?.id === event.pointerId) end(true);
+    }, { signal });
+    scroller.addEventListener("lostpointercapture", (event) => {
+      if (drag?.id === event.pointerId) end(false);
+    }, { signal });
+    scroller.addEventListener("contextmenu", (event) => drag && event.preventDefault(), { signal });
+
+    root.addEventListener(
+      "click",
+      (event) => {
+        if (!suppressClick || event.detail === 0) return;
+        suppressClick = false;
+        event.preventDefault();
+      },
+      { capture: true, signal },
+    );
+
+    window.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key !== "Escape") return;
+        if (drag) {
+          event.preventDefault();
+          event.stopPropagation();
+          end(false);
+        } else if (boxes.some((box) => box.checked)) {
+          event.preventDefault();
+          clearSelection();
+        }
+      },
+      { capture: true, signal },
+    );
+    window.addEventListener("blur", () => end(false), { signal });
+    window.addEventListener("pageshow", sync, { signal });
+
+    root.addEventListener(
+      "keydown",
+      (event) => {
+        root.dataset.keyboard = "";
+        const target = event.target;
+        delete target.dataset.pointerFocus;
+        const index = boxes.indexOf(target);
+        if (index < 0 || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+        event.preventDefault();
+        const next = index + (event.key === "ArrowDown" ? 1 : -1);
+        if (next < 0 || next >= total) return;
+        if (event.shiftKey) {
+          if (keyRange?.last !== index) {
+            keyRange = { anchor: index, last: index, mode: boxes[index].checked, snapshot: states() };
+          }
+          const before = states();
+          applyRange(keyRange, next);
+          anchor = keyRange.anchor;
+          commit(before);
+        } else {
+          keyRange = null;
+        }
+        boxes[next].focus();
+      },
+      { signal },
+    );
+
+    root.addEventListener("focusout", (event) => delete event.target.dataset.pointerFocus, { signal });
+
+    root.addEventListener(
+      "change",
+      (event) => {
+        if (committing) return;
+        keyRange = null;
+        const target = event.target;
+        if (target === all) {
+          const before = states();
+          boxes.forEach((_, index) => set(index, all.checked));
+          sync();
+          commit(before);
+          return;
+        }
+        const index = boxes.indexOf(target);
+        if (index < 0) return;
+        anchor = index;
+        sync();
+        announce();
+      },
+      { signal },
+    );
+
+    root.addEventListener(
+      "click",
+      (event) => {
+        if (event.defaultPrevented || event.detail === 0) return;
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+        const cell = event.target.closest("td, th");
+        const index = rows.indexOf(cell?.parentElement);
+        if (!cell || index < 0 || cell.hasAttribute("data-box-cell")) return;
+        if (event.shiftKey) extend(index);
+        else if (document.getSelection()?.isCollapsed) toggle(index);
+      },
+      { signal },
+    );
+
+    if (clearBtn) clearBtn.addEventListener("click", clearSelection, { signal });
+    if (exportBtn) {
+      exportBtn.addEventListener(
+        "click",
+        () => {
+          const selected = boxes.filter((box) => box.checked).length;
+          if (status) status.textContent = `已打包 ${selected} 项动效清单`;
+          if (live) live.textContent = `已打包 ${selected} 项动效清单`;
+        },
+        { signal },
+      );
+    }
+
+    sync();
+
+    return {
+      destroy() {
+        end(false);
+        controller.abort();
+        clearTimeout(announceTimer);
+        delete root.dataset.dragging;
+        delete root.dataset.keyboard;
+        root.removeAttribute("data-has-selection");
+      },
+    };
+  };
+</script>

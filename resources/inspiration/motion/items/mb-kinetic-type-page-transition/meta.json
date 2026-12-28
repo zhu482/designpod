@@ -1,0 +1,133 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-kinetic-type-page-transition",
+  "name": "动态大字穿屏转场目录",
+  "name_en": "Kinetic Type Page Transition",
+  "category": "transitions",
+  "tags": [
+    "kinetic-typography",
+    "page-transition",
+    "editorial-index",
+    "curtain-unreveal",
+    "matrix-sweep",
+    "动态字效",
+    "转场动画",
+    "目录列表",
+    "详情切换",
+    "画册排版"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "reveal-payoff",
+    "focus-on-detail"
+  ],
+  "energy_role": "signature",
+  "feel": "fluid",
+  "footprint": "full-viewport",
+  "mediums": [
+    "web",
+    "slides"
+  ],
+  "drivers": [
+    "click",
+    "timeline"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "navigate",
+    "reveal",
+    "showcase"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "quality_score": 9.2,
+  "risk_tier": "safe",
+  "summary": "画册级项目索引列表。点击任意项目行或随进度 t 推进时，列表行交替退场，背景超大动态文字矩阵按上游 KineticTypePageTransition 节奏执行缩放旋转（1→2.65×、-90°）与逐行横扫桥接，随后详情页以双层反向平移幕布显影主图与阶梯排版文案，并支持丝滑逆向返回列表。",
+  "use_when": [
+    "设计作品集、建筑事务所或品牌案例库从目录页进入详情页的标志性转场",
+    "需要用强视觉字效桥接两屏内容、避免生硬切页的专题展示",
+    "希望兼具交互点击预览与确定性进度时间轴的画册级首屏"
+  ],
+  "avoid_when": [
+    "高频工具操作后台或追求零延迟极简切换的数据表格页",
+    "文字极度密集且不适合大面积背景字效覆盖的阅读器页面"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏下项目缩略图与标题紧凑排布，详情页转为上下堆叠阅读结构并保留横扫字效桥接",
+    "reduced_motion": "跳过矩阵旋转横扫与位移遮罩，直接以干净的明度切换完成目录与详情页往返"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部眉题标签"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": false,
+      "desc": "索引页主标题"
+    },
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "第 1 个项目主摄影图"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "第 2 个项目主摄影图"
+    },
+    {
+      "key": "photo_3",
+      "type": "image",
+      "required": true,
+      "desc": "第 3 个项目主摄影图"
+    }
+  ],
+  "params": {
+    "line_stagger": {
+      "default": 0.04,
+      "range": [0.02, 0.08],
+      "desc": "背景动态字效矩阵每行的错峰扫入间隔（对应上游 0.04s）"
+    },
+    "matrix_scale": {
+      "default": 2.65,
+      "range": [1.8, 3.2],
+      "desc": "桥接转场峰值时的字效矩阵放大倍率（对应上游 2.7×）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "codrops/KineticTypePageTransition",
+    "license": "MIT"
+  }
+}

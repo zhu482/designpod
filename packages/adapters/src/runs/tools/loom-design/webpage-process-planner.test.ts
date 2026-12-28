@@ -268,7 +268,7 @@ describe("webpage-process-planner", () => {
     expect(causalRes.promptBlock).toContain("突出真实尺寸对照");
   });
 
-  it("forwards attached referenceImages to the planner model and parses heroImageSlot + reference DESIGN.md", async () => {
+  it("forwards attached referenceImages to the planner model and parses reference DESIGN.md", async () => {
     let seenImagesCount = 0;
     const mockRun = vi.fn(async function* (req: { readonly currentTurnImages?: unknown[] }) {
       seenImagesCount = req.currentTurnImages?.length ?? 0;
@@ -291,13 +291,6 @@ describe("webpage-process-planner", () => {
               copyHook: "心率与睡眠",
             },
           ],
-          heroImageSlot: {
-            prompt:
-              "Minimalist studio wellness side profile portrait on pale #FAF9FC background, zero text",
-            aspectRatio: "3:4",
-            bgHex: "#FAF9FC",
-            treatment: "borderless-feathered",
-          },
           designSpecMarkdown:
             "# Visual Fidelity DESIGN.md\n- Canvas: #FAF9FC\n- Do NOT invent bottom CRUD table.",
         }),
@@ -325,29 +318,20 @@ describe("webpage-process-planner", () => {
     });
 
     expect(seenImagesCount).toBe(1);
-    expect(res.heroImageSlot).toEqual({
-      prompt:
-        "Minimalist studio wellness side profile portrait on pale #FAF9FC background, zero text",
-      aspectRatio: "3:4",
-      bgHex: "#FAF9FC",
-      treatment: "borderless-feathered",
-    });
     expect(res.designSpecMarkdown).toContain("Do NOT invent bottom CRUD table");
   });
 
-  it("skips duplicate inner blueprint planner when main agent already provided a structured design_brief", () => {
+  it("skips duplicate inner blueprint planner when main agent already provided any non-empty design_brief", () => {
     expect(
       shouldSkipWebpageProcessPlanner({
         prompt: "做一个独立咖啡品牌官网首页",
-        designBrief:
-          "1. 平台与形态：1440px 响应式品牌官网；2. 视觉锚点：暖纸白底 #F8F5F0 + 墨黑字 #181614 + 唯一焦糖强调色；3. 编号区块：顶栏导航 → 满幅手冲主视觉首屏 → 产地风味档案 → 线下烘焙馆预约 → 页脚；4. 交互：风味筛选 Tab 与预约抽屉。",
+        designBrief: "暖纸白底手冲咖啡官网，突出产地档案与烘焙馆预约。",
       }),
     ).toBe(true);
     expect(
       shouldSkipWebpageProcessPlanner({
         prompt: "做一个独立咖啡品牌官网首页",
-        designBrief:
-          "1. 平台与形态：1440px 响应式品牌官网；2. 视觉锚点：暖纸白底 #F8F5F0 + 墨黑字 #181614 + 唯一焦糖强调色；3. 编号区块：顶栏导航 → 满幅手冲主视觉首屏 → 产地风味档案 → 线下烘焙馆预约 → 页脚；4. 交互：风味筛选 Tab 与预约抽屉。",
+        designBrief: "暖纸白底手冲咖啡官网，突出产地档案与烘焙馆预约。",
         requirePlanForPause: true,
       }),
     ).toBe(false);

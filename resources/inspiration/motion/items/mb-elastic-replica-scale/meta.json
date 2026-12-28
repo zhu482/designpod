@@ -1,0 +1,111 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-elastic-replica-scale",
+  "name": "弹性副本扩容与九宫裂变",
+  "name_en": "Elastic Replica Fissure & 3x3 Scale-Out",
+  "category": "media-showcase",
+  "tags": [
+    "autoscaling",
+    "replicas",
+    "cluster",
+    "accordion",
+    "fissure",
+    "elastic",
+    "cloud",
+    "弹性扩容",
+    "硬件展开",
+    "纵横裂变",
+    "九宫阵列",
+    "磁吸回弹"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "prove-contrast",
+    "reveal-payoff"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "section",
+    "card"
+  ],
+  "intents": [
+    "compare",
+    "morph",
+    "showcase",
+    "callout"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "smooth",
+  "quality_score": 9.7,
+  "risk_tier": "safe",
+  "summary": "4.8 秒无缝循环弹性扩容编排：单卡先纵向逐阶展开 3 排单色硬件槽位模块并回弹收拢；随后中心卡冲量触发上下垂直裂变与左右水平裂变，四角对角展开构成完整 3×3 九宫服务阵列并停留展示，最终磁吸聚合回单卡并完成吸收回弹。",
+  "use_when": [
+    "云计算、AI 推理平台与 SaaS 基础设施展示按需弹性扩缩容卖点",
+    "用连续物理编排（纵向升配 → 横纵裂变 → 磁吸聚合）直观诠释弹性集群概念",
+    "需要高完成度签名级无间断循环动效支撑官网功能区或发布演示"
+  ],
+  "avoid_when": [
+    "纯静态品牌介绍或不含并发/容量调度概念的展示区块",
+    "需要逐项交互查看复杂监控指标的大规模拓扑面板"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "通过 ResizeObserver 等比缩放虚拟舞台，保持单卡硬件展开与 3×3 裂变节奏及两侧柔和渐隐裁切",
+    "reduced_motion": "禁用连续循环位移，静态呈现清晰的 3×3 集群阵列"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "nodes",
+      "type": "list",
+      "required": true,
+      "desc": "中心服务卡与 8 张裂变副本卡（compute-core 节点、单色节点图标、在线状态）及底部 3 排硬件模块"
+    }
+  ],
+  "params": {
+    "cycle_ms": {
+      "default": 4800,
+      "range": [
+        2400,
+        6000
+      ],
+      "desc": "单轮完整弹性扩容循环时长（毫秒）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "original",
+    "license": "MIT"
+  }
+}

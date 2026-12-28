@@ -8,6 +8,7 @@
  * & 2.2s cloud screenshot calls on the critical path.
  */
 
+import type { AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import type {
   DesignSystemAsset,
   DesignSystemDepth,
@@ -32,6 +33,7 @@ import {
   retrieveTopAppReferenceAsync,
   retrieveWebDesignReferenceAsync,
 } from "@designpod/studio-engine/web-design";
+import { selectDesignSystemByVibe } from "../loom-pipeline/design-system-vibe-selector.js";
 
 export interface ResolvedL1DesignSystemPayload {
   readonly id?: string | undefined;
@@ -61,6 +63,12 @@ export interface ResolveL1WebpageEntryInput {
   readonly referenceStrategy?: ReferenceStrategy | undefined;
   /** Optional ID already announced to user during sync pre-check so background honors it. */
   readonly preferredAutoMatchedId?: string | undefined;
+  readonly runtime?: AgentRuntime | undefined;
+  readonly runModel?: AgentRunModel | undefined;
+  readonly botId?: string | undefined;
+  readonly userId?: string | undefined;
+  readonly traceId?: string | undefined;
+  readonly signal?: AbortSignal | undefined;
   readonly requirePlanForPause?: boolean | undefined;
   readonly hasUserModifiedUpstreamProcess?: boolean | undefined;
   readonly hasActiveUpstreamProcessNodes?: boolean | undefined;
@@ -74,7 +82,7 @@ export interface L1WebpageEntryResolution {
   /** Top-1 curated 8-9pt App UI reference auto-matched by L2 when `route.shouldAutoMatchAppRef` is true. */
   readonly autoMatchedAppRef?: ResolvedAppReference | undefined;
   readonly preResolvedRef?: WebDesignReferenceResolution | undefined;
-  /** True when the resolved spec is Route A (`depth: "full"`) and must NOT load cover screenshots. */
+  /** Always false now: even `depth: "full"` specs attach their 1 local hero cover (`f_00`) for visual fidelity. */
   readonly skipCoverReference: boolean;
   readonly elapsedMs: number;
 }
@@ -182,7 +190,7 @@ export async function resolveL1WebpageEntry(
   let designSystemAsset = input.explicitDesignSystemAsset;
   let autoMatchedDesignSystem: { readonly id: string; readonly name: string } | undefined;
 
-  // Normalize depth/granularity on any explicitly provided asset so Route A lock never leaks.
+  // Normalize depth/granularity on any explicitly provided asset while preserving its cover reference flag.
   if (designSystemAsset && designSystem) {
     const normalized = buildDesignSystemPayloadFromAsset(
       designSystemAsset,
@@ -191,9 +199,7 @@ export async function resolveL1WebpageEntry(
     designSystem = {
       ...normalized,
       ...(designSystem.hasCoverReference !== undefined
-        ? {
-            hasCoverReference: normalized.depth === "full" ? false : designSystem.hasCoverReference,
-          }
+        ? { hasCoverReference: designSystem.hasCoverReference }
         : {}),
     };
   }
@@ -216,8 +222,8 @@ export async function resolveL1WebpageEntry(
     resolvedDesignSystemDepth: designSystem?.depth,
   });
 
-  // Case 4 (Open-text Website): fast L2 structured retrieval via authenticated cloud search + local library,
-  // zero extra 2-6s LLM hop, zero hijacking of App UI / edits / explicit specs / user images.
+  // Case 4 (Open-text Website): 3-step Vibe-First selector (Vibe Spark -> 3-lane full-depth diverse
+  // recall -> 2x3 visual contact-sheet judge) with zero hijacking of App UI / edits / explicit specs.
   if (initialRoute.shouldAutoMatchWebsiteSpec && !designSystem && input.dsStore) {
     try {
       let pickedId = input.preferredAutoMatchedId;
@@ -240,10 +246,11 @@ export async function resolveL1WebpageEntry(
               includeCounts: false,
             });
             if (marketRes.items.length > 0) {
-              const personal = listed.assets.filter((item) => !item.isPreset);
-              const seen = new Set(personal.map((item) => item.id));
+              // Merge market hits WITH the full local/mirror pool instead of replacing it,
+              // so all 270+ full-depth v6 diverse styles stay reachable across the 3 vibe lanes.
+              const seen = new Set(listed.assets.map((item) => item.id));
               candidatePool = [
-                ...personal,
+                ...listed.assets,
                 ...marketRes.items.filter((item) => !seen.has(item.id)),
               ];
             }
@@ -251,16 +258,24 @@ export async function resolveL1WebpageEntry(
             // Fall back cleanly to local pool when cloud is offline
           }
         }
-        const searchRes = searchDesignSystemCatalog(candidatePool, {
-          query: fullQuery,
+        const dsStoreRef = input.dsStore;
+        const vibeSelection = await selectDesignSystemByVibe({
+          title: input.title,
+          prompt: input.prompt,
+          allAssets: candidatePool,
           scope,
           granularity: initialRoute.granularity,
-          minRelevanceScore: L2_QUERY_MIN_RELEVANCE_SCORE,
+          resolveCoverFilePath: (url) => dsStoreRef.resolveLocalMediaPath(url),
+          runtime: input.runtime,
+          runModel: input.runModel,
+          botId: input.botId,
+          spaceId: input.spaceId,
+          userId: input.userId,
+          traceId: input.traceId,
+          signal: input.signal,
           limit: 6,
         });
-        // Do NOT force-pick an unrelated #1 full-depth spec on 0 hits:
-        // leaving `designSystem` unset lets downstream fetch real cloud `web` visual references instead.
-        pickedId = searchRes.items[0]?.id;
+        pickedId = vibeSelection.selected?.item.id;
       }
       if (pickedId) {
         const autoAsset = await input.dsStore.getWithMirror(pickedId);
@@ -337,7 +352,7 @@ export async function resolveL1WebpageEntry(
     ...(autoMatchedDesignSystem ? { autoMatchedDesignSystem } : {}),
     ...(autoMatchedAppRef ? { autoMatchedAppRef } : {}),
     preResolvedRef,
-    skipCoverReference: resolvedDepth === "full",
+    skipCoverReference: false,
     elapsedMs: Date.now() - startedAt,
   };
 }

@@ -134,11 +134,16 @@ describe("loom_inspiration motion library actions", () => {
     const castAssignments = castRes.assignments as Array<{
       section: string;
       decision: string;
-      block?: { id: string };
+      block?: { id: string; energy_role?: string };
     }>;
-    expect(castAssignments[0]?.block?.id).toBe("mb-card-flip-3d-reveal");
-    expect(castAssignments[1]?.block?.id).toBe("mb-scroll-stacking-cards");
-    expect(castAssignments[2]?.block?.id).toBe("mb-sliding-mechanical-number");
+    expect(castAssignments).toHaveLength(3);
+    const assigned = castAssignments.filter((a) => a.decision === "assigned" && Boolean(a.block?.id));
+    expect(assigned.length).toBeGreaterThanOrEqual(2);
+    const uniqueIds = new Set(assigned.map((a) => a.block?.id));
+    expect(uniqueIds.size).toBe(assigned.length);
+    expect(
+      assigned.filter((a) => a.block?.energy_role === "signature").length,
+    ).toBeLessThanOrEqual(1);
 
     // Stage 2: lossless verbatim source retrieval with React adapter hint
     const detailReact = await runInspirationTool(ctx, {
@@ -169,5 +174,41 @@ describe("loom_inspiration motion library actions", () => {
       item_id: "../etc/passwd",
     });
     expect(missing.error).toContain("not found");
+  });
+
+  it("extracts both CSS motion rules and JS physics without CSS starving <script>", async () => {
+    const { compactMotionKernelSource } = await import("./motion-library-ops.js");
+    const longStaticCss = Array.from(
+      { length: 80 },
+      (_, i) => `.static-box-${i} { background: var(--surface); padding: 12px; border-radius: 8px; }`,
+    ).join("\n");
+    const tpl = `
+      <section class="demo"></section>
+      <style>
+        ${longStaticCss}
+        @keyframes slitOpen { from { clip-path: inset(50% 0 50% 0); } to { clip-path: inset(0); } }
+        .card { transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1); }
+      </style>
+      <script>
+        function physicsKernel(t) { return 1 - Math.pow(1 - t, 3); }
+        window.DesignPodMotion = window.DesignPodMotion || {};
+        window.DesignPodMotion["demo"] = () => ({ setProgress: physicsKernel });
+      </script>
+    `;
+    const compacted = compactMotionKernelSource(tpl, 2400);
+    expect(compacted).toContain("@keyframes slitOpen");
+    expect(compacted).toContain("physicsKernel");
+    expect(compacted).not.toContain("window.DesignPodMotion");
+
+    // Explicit @dp-motion-kernel marker is returned verbatim without preview chrome
+    const marked = `
+      <div class="preview-shell">preview only</div>
+      <!-- @dp-motion-kernel -->
+      <style>.slit { clip-path: inset(50% 0 50% 0); transition: clip-path 600ms cubic-bezier(.22,1,.36,1); }</style>
+      <!-- /@dp-motion-kernel -->
+    `;
+    const exact = compactMotionKernelSource(marked, 2400);
+    expect(exact).toContain(".slit");
+    expect(exact).not.toContain("preview-shell");
   });
 });

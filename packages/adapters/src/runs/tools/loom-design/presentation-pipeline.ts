@@ -12,7 +12,7 @@
  *     - Tier-1 0ms personal real-photo/logo direct-fill + non-blocking per-slide AI image promises
  */
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import type { WebInspirationItem } from "@designpod/canvas-contracts/inspiration";
@@ -64,7 +64,7 @@ import {
 } from "./deck-design-synthesis.js";
 import { buildSlideDatavizSearchQuery } from "./deck-svg-precision.js";
 import type { GeneratedImageSurfaceReport } from "./image-surface-probe.js";
-import { extractVerifiedCutoutPng, inspectGeneratedImageSurface } from "./image-surface-probe.js";
+import { inspectGeneratedImageSurface } from "./image-surface-probe.js";
 import type { CanonicalDeckAesthetic, SlideOutline, SlideOutlineSlide } from "./slide-outline.js";
 import {
   formatDeckBlueprintMarkdown,
@@ -1188,11 +1188,11 @@ export async function preparePresentationDeckContext(
           projectId: host.projectId,
         });
         earlyLaunchedTasks.push({ spec, taskId: task.taskId });
-        const done = await host.mediaService.waitForTask(task.taskId, 0);
+        const done = await host.mediaService.waitForTask(task.taskId, 45_000);
         if (done.status !== "done" || !done.file?.name) return;
 
-        let activeRelPath = done.file.name;
-        let url = encodeWorkspaceFileUrl(host.agentId, activeRelPath);
+        const activeRelPath = done.file.name;
+        const url = encodeWorkspaceFileUrl(host.agentId, activeRelPath);
         if (heroSlideNum !== undefined && slideNum === heroSlideNum) {
           heroGeneratedRelPath = activeRelPath;
         }
@@ -1201,23 +1201,8 @@ export async function preparePresentationDeckContext(
           try {
             const imgFile = path.join(input.workspacePath, activeRelPath);
             if (existsSync(imgFile)) {
-              let activeBytes: Buffer = readFileSync(imgFile);
-              let report = await inspectGeneratedImageSurface(activeBytes, spec.bgHex);
-              const wantsCutout = spec.treatment === "cutout" || spec.treatment === "layered-depth";
-              if (wantsCutout && !report.hasRealAlpha && !report.hasCheckerboardArtifact) {
-                const mattedPng = await extractVerifiedCutoutPng(activeBytes, report).catch(
-                  () => null,
-                );
-                if (mattedPng) {
-                  const ext = path.extname(activeRelPath);
-                  const cutoutRelPath = `${activeRelPath.slice(0, activeRelPath.length - ext.length)}-cutout.png`;
-                  writeFileSync(path.join(input.workspacePath, cutoutRelPath), mattedPng);
-                  activeRelPath = cutoutRelPath;
-                  activeBytes = mattedPng;
-                  url = encodeWorkspaceFileUrl(host.agentId, activeRelPath);
-                  report = await inspectGeneratedImageSurface(activeBytes, spec.bgHex);
-                }
-              }
+              const activeBytes: Buffer = readFileSync(imgFile);
+              const report = await inspectGeneratedImageSurface(activeBytes, spec.bgHex);
               resolvedImageInspectionsBySlide.set(slideNum, report);
               if (allowVision) {
                 const detectedMime = detectImageMimeType(activeBytes) ?? "image/png";

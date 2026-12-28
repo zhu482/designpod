@@ -1660,6 +1660,43 @@ function LoomArtifactPreview({
   const iframeOpaque = Boolean(fit && (frameLoaded || !hideFrameBehindThumb));
   const hideStaticUnderLiveFrame = live && frameLoaded;
 
+  const [documentHidden, setDocumentHidden] = React.useState(
+    () => typeof document !== "undefined" && document.hidden,
+  );
+  React.useEffect(() => {
+    if (typeof document === "undefined") return;
+    const onVisibilityChange = () => setDocumentHidden(document.hidden);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, []);
+
+  // Freeze rAF loops and `<video>` inside any mounted fallback/background iframe via `dp:lifecycle`
+  // while keeping active/interactive cards at full 60fps.
+  const shouldSuspendLiveIframe = !live || documentHidden || (!active && !allowPointerEvents);
+  React.useEffect(() => {
+    if (!live || !frameLoaded) return;
+    const win = frameRef.current?.contentWindow;
+    if (!win) return;
+    try {
+      win.postMessage({ type: shouldSuspendLiveIframe ? "dp:suspend" : "dp:resume" }, "*");
+    } catch {
+      /* ignore cross-origin or detached iframe */
+    }
+  }, [live, frameLoaded, shouldSuspendLiveIframe]);
+
+  React.useEffect(
+    () => () => {
+      const win = frameRef.current?.contentWindow;
+      if (!win) return;
+      try {
+        win.postMessage({ type: "dp:suspend" }, "*");
+      } catch {
+        /* ignore detached iframe */
+      }
+    },
+    [],
+  );
+
   return (
     <div
       ref={containerRef}

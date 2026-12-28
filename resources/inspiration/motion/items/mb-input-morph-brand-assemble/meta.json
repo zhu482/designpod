@@ -1,0 +1,136 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-input-morph-brand-assemble",
+  "name": "输入框收缩拼装品牌标志",
+  "name_en": "Input Morph Brand Assemble",
+  "category": "transitions",
+  "tags": [
+    "input-morph",
+    "assemble",
+    "construction-grid",
+    "brand-lockup",
+    "outro",
+    "spring-morph",
+    "dashed-guide",
+    "cta-reveal",
+    "输入框变形",
+    "构造线拼装",
+    "品牌收尾",
+    "片尾交互"
+  ],
+  "content_shape": "headline-only",
+  "narrative_jobs": [
+    "reveal-payoff",
+    "unpack-steps"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "morph",
+    "reveal"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.4,
+  "risk_tier": "safe",
+  "summary": "交互式提示输入框逐字键入意图后点击发送，文字加速右上飞出、主墨色从发送键圆形灌满胶囊，随后 x/y/w/h/r 五量由同一弹簧收束为品牌竖笔；三块几何图元按错峰从上方落入预画虚线构造槽位拼成完整标志，无缝切换为单一轮廓后左移让位，展开品牌字标、口号与 CTA 按钮。",
+  "use_when": [
+    "AI 产品、聊天或搜索工具的片尾收束与品牌宣言",
+    "需要证明“用户每天输入的那个框本身就是品牌符号”",
+    "偏好瑞士网格构造感与精准几何落位节奏的发布页"
+  ],
+  "avoid_when": [
+    "品牌标志无法拆解为 3–4 个简洁几何块",
+    "移动端超小卡片内或已有复杂多重网格背景的区域"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏自动缩放输入框宽度与拼装标志比例，保持五量收束、虚线槽位与完整字标居中",
+    "reduced_motion": "跳过打字、灌色与坠落拼装，直接稳定呈现最终的品牌标志、字标、口号与 CTA 按钮"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "prompt",
+      "type": "text",
+      "required": false,
+      "desc": "输入框中逐字键入的短句意图"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": true,
+      "desc": "拼装完成后展开的品牌字标"
+    },
+    {
+      "key": "subtitle",
+      "type": "text",
+      "required": false,
+      "desc": "品牌字标下方的简洁口号"
+    },
+    {
+      "key": "cta",
+      "type": "text",
+      "required": false,
+      "desc": "收尾行动按钮文案"
+    }
+  ],
+  "params": {
+    "morph_damping": {
+      "default": 15,
+      "range": [
+        10,
+        22
+      ],
+      "desc": "输入框收束为竖笔的弹簧阻尼"
+    },
+    "drop_stagger": {
+      "default": 14,
+      "range": [
+        8,
+        22
+      ],
+      "desc": "三块几何图元落位的错峰帧数"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:ui-to-brand-morph#input-morph-assemble",
+    "license": "Apache-2.0"
+  }
+}

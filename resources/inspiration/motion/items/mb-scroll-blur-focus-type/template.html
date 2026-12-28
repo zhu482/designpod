@@ -1,0 +1,425 @@
+<!-- MOTION BLOCK: mb-scroll-blur-focus-type | MIT adapted from codrops/ScrollBlurTypography (effect-1/3/4) | Per-character optical blur + subtle scale/skew + opacity converging into razor-sharp focus via wheel, scrub slider, autoplay, or setProgress(t) -->
+<section class="mb-sblur" data-motion-id="mb-scroll-blur-focus-type" tabindex="0" aria-label="浅景深光学模糊对焦文字">
+  <div class="mb-sblur__frame">
+    <header class="mb-sblur__head">
+      <span class="mb-sblur__eyebrow" data-slot="eyebrow">OPTICS · DEPTH OF FIELD</span>
+      <span class="mb-sblur__lens" data-role="lens">f/1.4 · 12.0px</span>
+    </header>
+
+    <div class="mb-sblur__stage" data-role="stage">
+      <p class="mb-sblur__line mb-sblur__line--lg" data-blur-line data-slot="line_1">Clarity emerges</p>
+      <p class="mb-sblur__line mb-sblur__line--xl" data-blur-line data-slot="line_2">from quiet restraint</p>
+      <p class="mb-sblur__line mb-sblur__line--md" data-blur-line data-slot="line_3">光影收拢之时，秩序自会显影。</p>
+    </div>
+
+    <footer class="mb-sblur__foot">
+      <div class="mb-sblur__scrubber">
+        <span class="mb-sblur__mark" aria-hidden="true">BLUR</span>
+        <div class="mb-sblur__rail" data-role="rail" role="slider" aria-label="对焦进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+          <div class="mb-sblur__fill" data-role="fill"></div>
+          <div class="mb-sblur__thumb" data-role="thumb"></div>
+        </div>
+        <span class="mb-sblur__mark" aria-hidden="true">SHARP</span>
+      </div>
+      <p class="mb-sblur__hint">滚轮微调焦距或拖动滑轨，也可交由自动巡航演示。</p>
+    </footer>
+  </div>
+</section>
+<style data-motion-block="mb-scroll-blur-focus-type">
+  .mb-sblur {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    color: var(--ink);
+    outline: none;
+  }
+  .mb-sblur:focus-visible .mb-sblur__frame {
+    box-shadow: 0 0 0 2px var(--accent, var(--ink)), var(--shadow-card);
+  }
+  .mb-sblur__frame {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    padding: clamp(22px, 3.8vh, 36px) clamp(24px, 4.8vw, 56px) clamp(20px, 3.2vh, 28px);
+    border-radius: 26px;
+    border: 1px solid var(--line);
+    background:
+      radial-gradient(ellipse 68% 58% at 50% 46%, color-mix(in srgb, var(--surface) 96%, transparent), transparent 76%),
+      radial-gradient(ellipse 56% 42% at 14% 92%, color-mix(in srgb, var(--accent-soft, var(--surface)) 16%, transparent), transparent 70%),
+      var(--surface-subtle, var(--bg));
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: clamp(16px, 2.8vh, 28px);
+    overflow: hidden;
+  }
+  .mb-sblur__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    z-index: 2;
+  }
+  .mb-sblur__eyebrow {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.13em;
+    color: var(--muted);
+  }
+  .mb-sblur__lens {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .mb-sblur__stage {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    gap: clamp(10px, 2.2vh, 22px);
+    user-select: none;
+    -webkit-user-select: none;
+    min-height: 0;
+  }
+  .mb-sblur__line {
+    margin: 0;
+    line-height: 1.08;
+    letter-spacing: -0.04em;
+    color: var(--ink);
+  }
+  .mb-sblur__line--lg {
+    font-size: clamp(32px, 5.4vw, 62px);
+    font-weight: 680;
+  }
+  .mb-sblur__line--xl {
+    font-size: clamp(36px, 6.6vw, 76px);
+    font-weight: 840;
+    letter-spacing: -0.05em;
+  }
+  .mb-sblur__line--md {
+    margin-top: clamp(4px, 1vh, 10px);
+    font-size: clamp(16px, 2.2vw, 24px);
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    color: var(--muted);
+  }
+  .mb-sblur__word {
+    display: inline-block;
+    white-space: nowrap;
+  }
+  .mb-sblur__char {
+    display: inline-block;
+    will-change: filter, transform, opacity;
+    transform-origin: center 65%;
+  }
+  .mb-sblur__foot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding-top: 14px;
+    border-top: 1px solid color-mix(in srgb, var(--line) 86%, transparent);
+    z-index: 2;
+  }
+  .mb-sblur__scrubber {
+    width: 100%;
+    max-width: 460px;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 12px;
+  }
+  .mb-sblur__mark {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-sblur__rail {
+    position: relative;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    cursor: ew-resize;
+    touch-action: none;
+    outline: none;
+  }
+  .mb-sblur__rail::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 2px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 16%, transparent);
+  }
+  .mb-sblur__rail:focus-visible .mb-sblur__thumb {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, var(--ink)) 35%, transparent);
+  }
+  .mb-sblur__fill {
+    position: relative;
+    width: 100%;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--ink);
+    transform-origin: left center;
+    transform: scaleX(0);
+    pointer-events: none;
+  }
+  .mb-sblur__thumb {
+    position: absolute;
+    left: 0;
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    background: var(--ink);
+    border: 2px solid var(--surface);
+    box-shadow: var(--shadow-card);
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+  .mb-sblur__hint {
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+  }
+  @media (max-width: 620px) {
+    .mb-sblur__frame {
+      padding: 18px 16px;
+      border-radius: 20px;
+    }
+    .mb-sblur__hint {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-sblur__char {
+      filter: none !important;
+      transform: none !important;
+      opacity: 1 !important;
+    }
+    .mb-sblur__fill {
+      transform: scaleX(1) !important;
+    }
+    .mb-sblur__thumb {
+      left: 100% !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-scroll-blur-focus-type">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-scroll-blur-focus-type"] = function mountScrollBlurFocusType(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const lineEls = Array.from(root.querySelectorAll("[data-blur-line]"));
+    const lensEl = root.querySelector('[data-role="lens"]');
+    const rail = root.querySelector('[data-role="rail"]');
+    const fillEl = root.querySelector('[data-role="fill"]');
+    const thumbEl = root.querySelector('[data-role="thumb"]');
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const easeOutSine = (x) => Math.sin((x * Math.PI) / 2);
+
+    const maxBlurCfg = typeof opts.max_blur_px === "number" ? clamp(opts.max_blur_px, 4, 20) : 12;
+    const spread = typeof opts.spread === "number" ? clamp(opts.spread, 0.2, 0.7) : 0.42;
+
+    // Split text into word groups & character spans (preserving spaces & CJK glyphs cleanly)
+    const chars = [];
+    lineEls.forEach((el, lineIdx) => {
+      const raw = (el.textContent || "").trim();
+      el.textContent = "";
+      el.setAttribute("aria-label", raw);
+
+      const isCJK = /[\u4e00-\u9fff]/.test(raw);
+      if (isCJK) {
+        Array.from(raw).forEach((ch) => {
+          const span = document.createElement("span");
+          span.className = "mb-sblur__char";
+          span.setAttribute("aria-hidden", "true");
+          span.textContent = ch === " " ? "\u00a0" : ch;
+          el.appendChild(span);
+          chars.push({ el: span, lineIdx });
+        });
+      } else {
+        const words = raw.split(/\s+/);
+        words.forEach((word, wIdx) => {
+          const wordWrap = document.createElement("span");
+          wordWrap.className = "mb-sblur__word";
+          Array.from(word).forEach((ch) => {
+            const span = document.createElement("span");
+            span.className = "mb-sblur__char";
+            span.setAttribute("aria-hidden", "true");
+            span.textContent = ch;
+            wordWrap.appendChild(span);
+            chars.push({ el: span, lineIdx });
+          });
+          el.appendChild(wordWrap);
+          if (wIdx < words.length - 1) {
+            el.appendChild(document.createTextNode(" "));
+          }
+        });
+      }
+    });
+
+    const total = Math.max(1, chars.length);
+
+    function render(progress) {
+      const p = clamp(progress, 0, 1);
+      const compact = window.innerWidth < 620;
+      const peakBlur = compact ? Math.min(maxBlurCfg, 9) : maxBlurCfg;
+
+      if (fillEl) fillEl.style.transform = `scaleX(${p.toFixed(4)})`;
+      if (thumbEl) thumbEl.style.left = `${(p * 100).toFixed(2)}%`;
+      if (rail) rail.setAttribute("aria-valuenow", String(Math.round(p * 100)));
+
+      const fStop = (1.4 + p * 6.6).toFixed(1);
+      const avgBlur = ((1 - p) * peakBlur).toFixed(1);
+      if (lensEl) {
+        lensEl.textContent = p >= 0.96 ? `f/8.0 · SHARP` : `f/${fStop} · ${avgBlur}px`;
+      }
+
+      if (reduced) return;
+
+      chars.forEach((item, idx) => {
+        const order = idx / Math.max(1, total - 1);
+        const start = order * (1 - spread);
+        const local = clamp((p - start) / spread, 0, 1);
+        const eased = easeOutSine(local);
+        const inv = 1 - eased;
+
+        // Combine Codrops ScrollBlurTypography effects 1, 3, and 4 (blur + subtle scale stretch + gentle skew)
+        const blurPx = inv * peakBlur;
+        const scaleX = 1 + inv * (item.lineIdx === 1 ? 0.14 : 0.08);
+        const scaleY = 1 - inv * 0.14;
+        const skewX = inv * -9;
+        const shiftY = inv * 8;
+        const opacity = 0.14 + eased * 0.86;
+
+        item.el.style.filter = blurPx < 0.08 ? "none" : `blur(${blurPx.toFixed(2)}px)`;
+        item.el.style.opacity = opacity.toFixed(3);
+        item.el.style.transform = `translate3d(0, ${shiftY.toFixed(2)}px, 0) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)}) skewX(${skewX.toFixed(2)}deg)`;
+      });
+    }
+
+    let currentP = 0.18;
+    let targetP = 0.18;
+    let phase = 0;
+    let autoMode = true;
+    let externalLocked = false;
+    let dragging = false;
+    let rafId = 0;
+    let lastTs = performance.now();
+
+    function tick(now) {
+      const dt = Math.min(Math.max((now - lastTs) / 1000, 0), 0.05);
+      lastTs = now;
+
+      if (!externalLocked && !document.hidden) {
+        if (autoMode && !dragging) {
+          phase += dt * 0.72;
+          // Smooth breathing optical sweep peaking cleanly at razor-sharp focus
+          const wave = 0.5 - 0.5 * Math.cos(phase);
+          targetP = Math.pow(wave, 0.82);
+        }
+        currentP += (targetP - currentP) * (1 - Math.exp(-9 * dt));
+        render(currentP);
+      }
+
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      autoMode = false;
+      const p = clamp(t, 0, 1);
+      currentP = p;
+      targetP = p;
+      render(p);
+    }
+
+    function scrubFromClientX(clientX) {
+      if (!rail) return;
+      const r = rail.getBoundingClientRect();
+      const next = clamp((clientX - r.left) / Math.max(1, r.width), 0, 1);
+      externalLocked = false;
+      autoMode = false;
+      targetP = next;
+    }
+
+    const onWheel = (e) => {
+      e.preventDefault();
+      externalLocked = false;
+      autoMode = false;
+      targetP = clamp(targetP + e.deltaY * 0.0018, 0, 1);
+    };
+
+    const onPointerDown = (e) => {
+      dragging = true;
+      rail?.setPointerCapture?.(e.pointerId);
+      scrubFromClientX(e.clientX);
+    };
+    const onPointerMove = (e) => {
+      if (!dragging) return;
+      scrubFromClientX(e.clientX);
+    };
+    const onPointerUp = () => {
+      dragging = false;
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+        e.preventDefault();
+        externalLocked = false;
+        autoMode = false;
+        targetP = clamp(targetP + 0.1, 0, 1);
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+        e.preventDefault();
+        externalLocked = false;
+        autoMode = false;
+        targetP = clamp(targetP - 0.1, 0, 1);
+      }
+    };
+
+    root.addEventListener("wheel", onWheel, { passive: false });
+    rail?.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
+    root.addEventListener("keydown", onKeyDown);
+
+    render(reduced ? 1 : currentP);
+    if (!reduced) rafId = requestAnimationFrame(tick);
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        cancelAnimationFrame(rafId);
+        root.removeEventListener("wheel", onWheel);
+        rail?.removeEventListener("pointerdown", onPointerDown);
+        window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("pointerup", onPointerUp);
+        window.removeEventListener("pointercancel", onPointerUp);
+        root.removeEventListener("keydown", onKeyDown);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

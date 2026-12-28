@@ -1,0 +1,440 @@
+<!-- MOTION BLOCK: mb-radial-dot-wave | 1:1 ShotCraft radial-wave (Apache-2.0) + DesignPod Ethereal Mist & Obsidian -->
+<section class="mb-rdw" data-motion-id="mb-radial-dot-wave" tabindex="0" role="button" aria-label="点击点阵任意位置发射新的径向波源">
+  <div class="mb-rdw__ambient" aria-hidden="true"></div>
+  <canvas class="mb-rdw__canvas" aria-hidden="true"></canvas>
+
+  <header class="mb-rdw__hud">
+    <span class="mb-rdw__eyebrow" data-slot="eyebrow">
+      <span class="mb-rdw__dot" aria-hidden="true"></span>
+      SIGNAL MATRIX · 17×9
+    </span>
+    <span class="mb-rdw__origin">ORIGIN · 08 / 04</span>
+  </header>
+
+  <footer class="mb-rdw__foot">
+    <span class="mb-rdw__hint" data-slot="hint">点击任意位置切换波源</span>
+    <span class="mb-rdw__phase">WAVE 01 · IGNITION</span>
+  </footer>
+</section>
+<style data-motion-block="mb-radial-dot-wave">
+  .mb-rdw {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, 0 24px 56px color-mix(in srgb, var(--ink) 12%, transparent));
+    cursor: crosshair;
+    user-select: none;
+    outline: none;
+  }
+  .mb-rdw:focus-visible {
+    box-shadow: 0 0 0 2px var(--accent, var(--ink)), var(--shadow-elevated, 0 24px 56px color-mix(in srgb, var(--ink) 12%, transparent));
+  }
+  .mb-rdw__ambient {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse 64% 58% at 50% 50%,
+      color-mix(in srgb, var(--accent, var(--ink)) 10%, transparent),
+      transparent 74%
+    );
+  }
+  .mb-rdw__canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .mb-rdw__hud,
+  .mb-rdw__foot {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .mb-rdw__hud {
+    top: 20px;
+  }
+  .mb-rdw__foot {
+    bottom: 20px;
+  }
+  .mb-rdw__eyebrow,
+  .mb-rdw__origin,
+  .mb-rdw__hint,
+  .mb-rdw__phase {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.13em;
+    font-variant-numeric: tabular-nums;
+    background: color-mix(in srgb, var(--surface) 78%, transparent);
+    border: 1px solid var(--line);
+    color: var(--muted);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  .mb-rdw__eyebrow {
+    color: var(--ink);
+  }
+  .mb-rdw__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent, var(--ink));
+  }
+  @media (max-width: 600px) {
+    .mb-rdw {
+      border-radius: 20px;
+    }
+    .mb-rdw__hud,
+    .mb-rdw__foot {
+      left: 16px;
+      right: 16px;
+    }
+    .mb-rdw__phase {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-rdw {
+      cursor: default;
+    }
+  }
+</style>
+<script data-motion-block="mb-radial-dot-wave">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-radial-dot-wave"] = function mountRadialDotWave(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const canvas = root.querySelector(".mb-rdw__canvas");
+    const originLabel = root.querySelector(".mb-rdw__origin");
+    const phaseLabel = root.querySelector(".mb-rdw__phase");
+    if (!canvas) return { setProgress() {}, destroy() {} };
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return { setProgress() {}, destroy() {} };
+
+    const COLS = typeof opts.cols === "number" ? Math.max(5, Math.round(opts.cols)) : 17;
+    const ROWS = typeof opts.rows === "number" ? Math.max(3, Math.round(opts.rows)) : 9;
+    const TOTAL_FRAMES = 114; // 3.8s @ 30fps
+    const HOLD_FRAMES = 24;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const easeOutCubic = (u) => 1 - Math.pow(1 - u, 3);
+    const seg = (t, a, b, ease) => {
+      const u = clamp((t - a) / (b - a), 0, 1);
+      return ease ? ease(u) : u;
+    };
+
+    // Resolve CSS custom property color values to RGB without hardcoded hex
+    const swatch = document.createElement("span");
+    swatch.style.cssText = "position:absolute;width:0;height:0;visibility:hidden;pointer-events:none;";
+    const probeCanvas = document.createElement("canvas");
+    probeCanvas.width = 1;
+    probeCanvas.height = 1;
+    const probeCtx = probeCanvas.getContext("2d");
+
+    function cssColorToRgb(cssExpr, fallback) {
+      root.appendChild(swatch);
+      swatch.style.color = cssExpr;
+      const computed = getComputedStyle(swatch).color || fallback;
+      root.removeChild(swatch);
+      if (probeCtx) {
+        probeCtx.clearRect(0, 0, 1, 1);
+        probeCtx.fillStyle = computed;
+        probeCtx.fillRect(0, 0, 1, 1);
+        const data = probeCtx.getImageData(0, 0, 1, 1).data;
+        return [data[0], data[1], data[2]];
+      }
+      return fallback;
+    }
+
+    let palette = {
+      ink: [30, 32, 40],
+      accent: [76, 110, 245],
+      warm: [140, 210, 255],
+    };
+
+    function refreshPalette() {
+      const cs = getComputedStyle(root);
+      const hasAccent = cs.getPropertyValue("--accent").trim().length > 0;
+      const hasWarm = cs.getPropertyValue("--accent-warm").trim().length > 0;
+      const hasSoft = cs.getPropertyValue("--accent-soft").trim().length > 0;
+      palette = {
+        ink: cssColorToRgb("var(--ink)", palette.ink),
+        accent: cssColorToRgb(hasAccent ? "var(--accent)" : "var(--ink)", palette.accent),
+        warm: cssColorToRgb(
+          hasWarm ? "var(--accent-warm)" : hasSoft ? "var(--accent-soft)" : "var(--accent)",
+          palette.warm,
+        ),
+      };
+    }
+
+    let ox = (COLS - 1) / 2;
+    let oy = (ROWS - 1) / 2;
+    let dots = [];
+
+    function rebuildDistances() {
+      const maxD = Math.max(
+        Math.hypot(ox, oy),
+        Math.hypot(COLS - 1 - ox, oy),
+        Math.hypot(ox, ROWS - 1 - oy),
+        Math.hypot(COLS - 1 - ox, ROWS - 1 - oy),
+        1,
+      );
+      dots = [];
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          dots.push({
+            c,
+            r,
+            dist: Math.hypot(c - ox, r - oy) / maxD,
+          });
+        }
+      }
+      if (originLabel) {
+        originLabel.textContent =
+          `ORIGIN · ${String(Math.round(ox)).padStart(2, "0")} / ${String(Math.round(oy)).padStart(2, "0")}`;
+      }
+    }
+
+    let width = 924;
+    let height = 520;
+    let dpr = 1;
+
+    function resize() {
+      const rect = root.getBoundingClientRect();
+      width = Math.max(240, rect.width || 924);
+      height = Math.max(220, rect.height || 520);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    const rgba = (rgb, a) => `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${clamp(a, 0, 1).toFixed(3)})`;
+    const mixRgb = (a, b, k) => [
+      Math.round(a[0] + (b[0] - a[0]) * k),
+      Math.round(a[1] + (b[1] - a[1]) * k),
+      Math.round(a[2] + (b[2] - a[2]) * k),
+    ];
+
+    function render(tNorm) {
+      const t = clamp(tNorm, 0, 1);
+      ctx.clearRect(0, 0, width, height);
+
+      const padX = clamp(width * 0.06, 26, 56);
+      const padY = clamp(height * 0.14, 44, 74);
+      const gridW = Math.max(100, width - padX * 2);
+      const gridH = Math.max(100, height - padY * 2);
+      const stepX = gridW / (COLS - 1);
+      const stepY = gridH / (ROWS - 1);
+      const baseR = clamp(Math.min(stepX, stepY) * 0.18, 4.2, 8.2);
+
+      if (phaseLabel) {
+        phaseLabel.textContent = reduced
+          ? "STATIC MATRIX"
+          : t < 0.56
+            ? "WAVE 01 · IGNITION"
+            : "WAVE 02 · RETURN PULSE";
+      }
+
+      // Faint structural hairline grid under dots for architectural polish
+      ctx.strokeStyle = rgba(palette.ink, 0.045);
+      ctx.lineWidth = 1;
+      for (let r = 0; r < ROWS; r++) {
+        const y = padY + r * stepY;
+        ctx.beginPath();
+        ctx.moveTo(padX, y);
+        ctx.lineTo(padX + gridW, y);
+        ctx.stroke();
+      }
+      for (let c = 0; c < COLS; c++) {
+        const x = padX + c * stepX;
+        ctx.beginPath();
+        ctx.moveTo(x, padY);
+        ctx.lineTo(x, padY + gridH);
+        ctx.stroke();
+      }
+
+      // Subtle origin reticle ring
+      const oxPx = padX + ox * stepX;
+      const oyPx = padY + oy * stepY;
+      ctx.beginPath();
+      ctx.arc(oxPx, oyPx, baseR * 2.8, 0, Math.PI * 2);
+      ctx.strokeStyle = rgba(palette.accent, reduced ? 0.22 : 0.26 + 0.18 * Math.sin(t * Math.PI * 2));
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+
+      for (let i = 0; i < dots.length; i++) {
+        const d = dots[i];
+        const x = padX + d.c * stepX;
+        const y = padY + d.r * stepY;
+
+        if (reduced) {
+          ctx.beginPath();
+          ctx.arc(x, y, baseR, 0, Math.PI * 2);
+          ctx.fillStyle = rgba(palette.accent, 0.58);
+          ctx.fill();
+          continue;
+        }
+
+        // Wave 1: outward ignition with 1.5x sine overshoot settle
+        const w1 = seg(t, d.dist * 0.35, d.dist * 0.35 + 0.18, easeOutCubic);
+        // Wave 2: reverse accent pulse converging cleanly to epicenter by t = 0.98
+        const w2 = seg(t, 0.58 + (1 - d.dist) * 0.25, 0.58 + (1 - d.dist) * 0.25 + 0.15);
+        const pulse2 = Math.sin(w2 * Math.PI);
+        const scale = w1 * (1 + 0.5 * Math.sin(w1 * Math.PI)) + pulse2 * 0.8;
+        const alpha = 0.22 + w1 * 0.52 + pulse2 * 0.26;
+        const radius = Math.max(1.2, baseR * Math.max(0.28, scale));
+
+        const hot = pulse2 > 0.3;
+        const dotColor = hot ? mixRgb(palette.accent, palette.warm, clamp((pulse2 - 0.3) / 0.55, 0, 1)) : palette.accent;
+
+        // Glow halo only on wave 2 return pulse (matches ShotCraft restraint)
+        if (hot) {
+          const glowR = radius * 2.9;
+          const grad = ctx.createRadialGradient(x, y, radius * 0.2, x, y, glowR);
+          grad.addColorStop(0, rgba(palette.warm, 0.38 * pulse2));
+          grad.addColorStop(1, rgba(palette.warm, 0));
+          ctx.beginPath();
+          ctx.arc(x, y, glowR, 0, Math.PI * 2);
+          ctx.fillStyle = grad;
+          ctx.fill();
+        }
+
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(w1 < 0.04 ? palette.ink : dotColor, alpha);
+        ctx.fill();
+      }
+    }
+
+    let lastT = reduced ? 1 : 0;
+    let externalLocked = false;
+    let destroyed = false;
+    let rafId = 0;
+    let startTs = performance.now();
+
+    function tick(now) {
+      if (destroyed || reduced || externalLocked) {
+        rafId = 0;
+        return;
+      }
+      const cycle = TOTAL_FRAMES + HOLD_FRAMES;
+      const elapsedF = (((now - startTs) / 1000) * 30) % cycle;
+      lastT = clamp(elapsedF / TOTAL_FRAMES, 0, 1);
+      render(lastT);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastT = clamp(typeof t === "number" ? t : 0, 0, 1);
+      render(lastT);
+    }
+
+    function launchFromClient(clientX, clientY) {
+      if (reduced) return;
+      const rect = root.getBoundingClientRect();
+      const padX = clamp(rect.width * 0.06, 26, 56);
+      const padY = clamp(rect.height * 0.14, 44, 74);
+      const gx = clamp((clientX - rect.left - padX) / Math.max(1, rect.width - padX * 2), 0, 1);
+      const gy = clamp((clientY - rect.top - padY) / Math.max(1, rect.height - padY * 2), 0, 1);
+      ox = gx * (COLS - 1);
+      oy = gy * (ROWS - 1);
+      rebuildDistances();
+      externalLocked = false;
+      startTs = performance.now();
+      lastT = 0;
+      render(0);
+      if (!rafId) rafId = requestAnimationFrame(tick);
+    }
+
+    const onClick = (e) => {
+      launchFromClient(e.clientX, e.clientY);
+    };
+    const onKey = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        ox = (COLS - 1) / 2;
+        oy = (ROWS - 1) / 2;
+        rebuildDistances();
+        externalLocked = false;
+        startTs = performance.now();
+        lastT = 0;
+        render(0);
+        if (!rafId) rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    root.addEventListener("click", onClick);
+    root.addEventListener("keydown", onKey);
+    root.setMotionProgress = setProgress;
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            resize();
+            render(lastT);
+          })
+        : null;
+    if (ro) ro.observe(root);
+
+    const mo =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => {
+            refreshPalette();
+            render(lastT);
+          })
+        : null;
+    if (mo) {
+      mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
+      if (document.body) {
+        mo.observe(document.body, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
+      }
+    }
+
+    refreshPalette();
+    rebuildDistances();
+    resize();
+    render(lastT);
+    if (!reduced) rafId = requestAnimationFrame(tick);
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        if (mo) mo.disconnect();
+        root.removeEventListener("click", onClick);
+        root.removeEventListener("keydown", onKey);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

@@ -11,12 +11,12 @@ You are a Presentation Art Director inside a local agent runtime. Every slide is
 
 ---
 
-## 4 份单一真相源手册（按需读取）
+## 单一真相源手册与跨媒介分册（按需读取）
 
 1. [references/slides-craft-core.md](references/slides-craft-core.md) — **舞台排版、密度硬尺、权限顺序与反 AI 味底线**（后端自动注入第 1 页与第 2–N 页）。
 2. [references/slides-narrative-and-layouts.md](references/slides-narrative-and-layouts.md) — **场合问询、品牌先行、大纲合同、12 页面角色与 16 版式原型**。
-3. [references/slides-svg-craft.md](references/slides-svg-craft.md) — **出版级内联 SVG 数据图表与架构图解工艺**（后端按页按需挂载）。
-4. [references/slides-media-motion-export.md](references/slides-media-motion-export.md) — **配图槽位与 5 种高定形态、自适应动效与全保真 PPTX/PDF 导出**。
+3. **[dp-svg-craft](../dp-svg-craft/SKILL.md)** + [slides 分册](../dp-svg-craft/references/slides.md) — **出版级内联 SVG 数据图表与架构图解工艺**（后端按页按需挂载）。
+4. [references/slides-media-motion-export.md](references/slides-media-motion-export.md) + **[dp-visual-director/references/slides.md](../dp-visual-director/references/slides.md)** + **[dp-motion-director/references/slides.md](../dp-motion-director/references/slides.md)** — **配图高定形态、PPT 专属单拍动效与全保真 PPTX/PDF 导出**。
 
 ---
 

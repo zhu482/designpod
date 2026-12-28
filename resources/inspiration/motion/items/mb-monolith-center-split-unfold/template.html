@@ -1,0 +1,597 @@
+<!--
+  DesignPod Motion Block: mb-monolith-center-split-unfold
+  Source physics: CurveStudio Act 05 (120Hz exponential damping 1 - exp(-dt * 7.8))
+  - Tension hold (0.00-0.12): 1px vertical silver center seam illuminates via expoOut (scaleY 0->1)
+  - Heavy quintInOut left/right obsidian monolith shutters part symmetrically (inner border-radius 0->20px)
+  - Luminous ceramic/surface editorial core unfolds (scale 0.91->1.0 via subtle overshoot settle, zero bounce)
+  - 2 masked headline lines + 3 staggered monochrome KPI columns (0.00 ms / 120 Hz / 6 幕)
+  - Calm forward movie playback (8.8s) + instant damped wheel scrub (2.4s idle resume)
+  - Deterministic setProgress(t): t=0.50 delivers the iconic mid-split framing (dark shutters flanking both edges, center statement & KPIs crystal clear)
+-->
+<section
+  class="dp-mb mb-split"
+  data-motion-id="mb-monolith-center-split-unfold"
+  data-full-bleed="true"
+  style="position: relative; width: 100%; height: 100vh; min-height: 314px; overflow: hidden;"
+  aria-label="中缝裂变分屏展开转场"
+>
+  <style>
+    .mb-split {
+      --split-core-bg: var(--surface);
+      --split-core-ink: var(--ink);
+      --split-core-muted: var(--muted);
+      --split-core-rule: color-mix(in srgb, var(--ink) 14%, transparent);
+
+      --split-shutter-bg: color-mix(in srgb, var(--ink) 96%, var(--bg));
+      --split-shutter-ink: var(--surface);
+      --split-shutter-eyebrow: color-mix(in srgb, var(--surface) 56%, transparent);
+      --split-shutter-edge: color-mix(in srgb, var(--surface) 14%, transparent);
+      --split-shutter-shadow: 0 0 64px rgba(0, 0, 0, 0.28);
+
+      --split-seam-dim: color-mix(in srgb, var(--surface) 10%, transparent);
+      --split-seam-bright: color-mix(in srgb, var(--surface) 82%, transparent);
+
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      min-height: 314px;
+      overflow: hidden;
+      background: var(--split-core-bg);
+      color: var(--split-core-ink);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Inter", system-ui, sans-serif;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    html[data-preview-theme="obsidian"] .mb-split,
+    html[data-theme="obsidian"] .mb-split,
+    [data-theme="obsidian"] .mb-split {
+      --split-core-bg: color-mix(in srgb, var(--ink) 94%, var(--bg));
+      --split-core-ink: var(--bg);
+      --split-core-muted: color-mix(in srgb, var(--bg) 60%, transparent);
+      --split-core-rule: color-mix(in srgb, var(--bg) 16%, transparent);
+
+      --split-shutter-bg: var(--bg);
+      --split-shutter-ink: var(--ink);
+      --split-shutter-eyebrow: color-mix(in srgb, var(--ink) 52%, transparent);
+      --split-shutter-edge: color-mix(in srgb, var(--ink) 16%, transparent);
+      --split-shutter-shadow: 0 0 72px rgba(0, 0, 0, 0.56);
+
+      --split-seam-dim: color-mix(in srgb, var(--ink) 12%, transparent);
+      --split-seam-bright: color-mix(in srgb, var(--ink) 86%, transparent);
+    }
+
+    .mb-split__scene {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--split-core-bg);
+      will-change: opacity;
+    }
+
+    .mb-split__core {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(24px, 6vh, 64px) clamp(20px, 4vw, 64px);
+      will-change: transform, opacity;
+      opacity: 0;
+      z-index: 1;
+    }
+
+    .mb-split__core-inner {
+      width: min(560px, 56vw);
+      max-width: 100%;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .mb-split__mask {
+      display: block;
+      overflow: hidden;
+      line-height: 1.15;
+    }
+
+    .mb-split__mask > span {
+      display: block;
+      will-change: transform, opacity;
+    }
+
+    .mb-split__eyebrow {
+      font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+      font-size: clamp(8.5px, 1.0vw, 11px);
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--split-core-muted);
+      white-space: nowrap;
+    }
+
+    .mb-split__title {
+      margin: clamp(10px, 2.2vh, 20px) 0 0;
+      font-size: clamp(21px, 3.85vw, 52px);
+      font-weight: 600;
+      letter-spacing: -0.04em;
+      line-height: 1.16;
+      color: var(--split-core-ink);
+    }
+
+    .mb-split__rule {
+      width: 100%;
+      max-width: min(460px, 52vw);
+      height: 1px;
+      background: var(--split-core-rule);
+      margin: clamp(18px, 4.2vh, 40px) 0 clamp(16px, 3.6vh, 34px);
+      transform-origin: center center;
+      transform: scaleX(0);
+      will-change: transform;
+    }
+
+    .mb-split__kpis {
+      width: 100%;
+      max-width: min(460px, 52vw);
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(8px, 1.8vw, 24px);
+    }
+
+    .mb-split__kpi {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: clamp(4px, 0.8vh, 8px);
+      opacity: 0;
+      will-change: transform, opacity;
+    }
+
+    .mb-split__kpi-val {
+      font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+      font-size: clamp(14px, 2.2vw, 32px);
+      font-weight: 500;
+      letter-spacing: -0.04em;
+      color: var(--split-core-ink);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mb-split__kpi-label {
+      font-size: clamp(9.5px, 1.05vw, 13px);
+      color: var(--split-core-muted);
+      white-space: nowrap;
+    }
+
+    .mb-split__shutter {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 50.2%;
+      background: var(--split-shutter-bg);
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      z-index: 3;
+      will-change: transform, border-radius;
+      box-shadow: var(--split-shutter-shadow);
+    }
+
+    .mb-split__shutter--left {
+      left: 0;
+      justify-content: flex-end;
+      padding-right: clamp(18px, 3.8vw, 56px);
+      border-right: 1px solid var(--split-shutter-edge);
+    }
+
+    .mb-split__shutter--right {
+      right: 0;
+      justify-content: flex-start;
+      padding-left: clamp(18px, 3.8vw, 56px);
+      border-left: 1px solid var(--split-shutter-edge);
+    }
+
+    .mb-split__shutter-copy {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(8px, 1.6vh, 14px);
+    }
+
+    .mb-split__shutter-copy--left {
+      align-items: flex-end;
+      text-align: right;
+    }
+
+    .mb-split__shutter-copy--right {
+      align-items: flex-start;
+      text-align: left;
+    }
+
+    .mb-split__shutter-eyebrow {
+      font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+      font-size: clamp(8px, 0.95vw, 11px);
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--split-shutter-eyebrow);
+      white-space: nowrap;
+    }
+
+    .mb-split__shutter-word {
+      font-size: clamp(26px, 5.2vw, 82px);
+      font-weight: 600;
+      letter-spacing: -0.04em;
+      line-height: 1;
+      color: var(--split-shutter-ink);
+      white-space: nowrap;
+    }
+
+    .mb-split__seam {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: linear-gradient(
+        to bottom,
+        var(--split-seam-dim) 0%,
+        var(--split-seam-bright) 50%,
+        var(--split-seam-dim) 100%
+      );
+      transform-origin: center center;
+      transform: translateX(-50%) scaleY(0);
+      z-index: 5;
+      pointer-events: none;
+      will-change: transform, opacity;
+    }
+
+    @media (max-width: 640px) {
+      .mb-split__core-inner {
+        width: min(330px, 58vw);
+      }
+      .mb-split__kpis,
+      .mb-split__rule {
+        max-width: min(320px, 56vw);
+      }
+      .mb-split__shutter--left {
+        padding-right: 16px;
+      }
+      .mb-split__shutter--right {
+        padding-left: 16px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mb-split__scene {
+        opacity: 1 !important;
+      }
+      .mb-split__core {
+        opacity: 1 !important;
+        transform: scale(1) !important;
+      }
+      .mb-split__mask > span {
+        transform: none !important;
+      }
+      .mb-split__rule {
+        transform: scaleX(1) !important;
+      }
+      .mb-split__kpi {
+        opacity: 1 !important;
+        transform: none !important;
+      }
+      .mb-split__shutter--left {
+        transform: translate3d(-60%, 0, 0) !important;
+        border-radius: 0 14px 14px 0 !important;
+      }
+      .mb-split__shutter--right {
+        transform: translate3d(60%, 0, 0) !important;
+        border-radius: 14px 0 0 14px !important;
+      }
+      .mb-split__seam {
+        opacity: 0 !important;
+      }
+    }
+  </style>
+
+  <div class="mb-split__scene" data-role="scene">
+    <!-- Pure ceramic editorial core revealed beneath monolith shutters -->
+    <div class="mb-split__core" data-role="core">
+      <div class="mb-split__core-inner">
+        <span class="mb-split__mask">
+          <span class="mb-split__eyebrow" data-role="eyebrow">05 · MONOLITH SPLIT</span>
+        </span>
+        <h2 class="mb-split__title">
+          <span class="mb-split__mask">
+            <span data-role="head1">动效不是装饰</span>
+          </span>
+          <span class="mb-split__mask">
+            <span data-role="head2">而是信息的空间语法</span>
+          </span>
+        </h2>
+        <div class="mb-split__rule" data-role="rule" aria-hidden="true"></div>
+        <div class="mb-split__kpis">
+          <div class="mb-split__kpi" data-kpi="0">
+            <div class="mb-split__kpi-val">0.00 ms</div>
+            <div class="mb-split__kpi-label">主线程阻塞</div>
+          </div>
+          <div class="mb-split__kpi" data-kpi="1">
+            <div class="mb-split__kpi-val">120 Hz</div>
+            <div class="mb-split__kpi-label">同步合成采样</div>
+          </div>
+          <div class="mb-split__kpi" data-kpi="2">
+            <div class="mb-split__kpi-val">6 幕</div>
+            <div class="mb-split__kpi-label">独立物理曲线</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Left Obsidian Monolith Shutter -->
+    <div class="mb-split__shutter mb-split__shutter--left" data-role="left" aria-hidden="true">
+      <div class="mb-split__shutter-copy mb-split__shutter-copy--left">
+        <span class="mb-split__shutter-eyebrow">TENSION · 01</span>
+        <span class="mb-split__shutter-word">打破静止</span>
+      </div>
+    </div>
+
+    <!-- Right Obsidian Monolith Shutter -->
+    <div class="mb-split__shutter mb-split__shutter--right" data-role="right" aria-hidden="true">
+      <div class="mb-split__shutter-copy mb-split__shutter-copy--right">
+        <span class="mb-split__shutter-eyebrow">ORDER · 02</span>
+        <span class="mb-split__shutter-word">建立秩序</span>
+      </div>
+    </div>
+
+    <!-- Whisper-thin 1px vertical silver seam -->
+    <div class="mb-split__seam" data-role="seam" aria-hidden="true"></div>
+  </div>
+</section>
+
+<script>
+  (function () {
+    const BLOCK_ID = "mb-monolith-center-split-unfold";
+
+    const clamp = (v, min = 0, max = 1) => (v < min ? min : v > max ? max : v);
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const mapRange = (p, inStart, inEnd) =>
+      inEnd === inStart ? 0 : clamp((p - inStart) / (inEnd - inStart));
+
+    const expoOut = (t) => {
+      const x = clamp(t);
+      return x >= 1 ? 1 : 1 - Math.pow(2, -10 * x);
+    };
+
+    const quartOut = (t) => {
+      const x = clamp(t);
+      return 1 - Math.pow(1 - x, 4);
+    };
+
+    const quintInOut = (t) => {
+      const x = clamp(t);
+      return x < 0.5 ? 16 * Math.pow(x, 5) : 1 - Math.pow(-2 * x + 2, 5) / 2;
+    };
+
+    // Peak overshoot ≈ 1.012 — subtle tactile settle with zero rubbery bounce
+    const backOutSubtle = (t) => {
+      const x = clamp(t);
+      const c1 = 0.58;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+    };
+
+    function mount(root, opts) {
+      if (!root) return null;
+      if (root.__dpMounted && root.__dpApi) return root.__dpApi;
+
+      const scene = root.querySelector('[data-role="scene"]');
+      const leftEl = root.querySelector('[data-role="left"]');
+      const rightEl = root.querySelector('[data-role="right"]');
+      const seamEl = root.querySelector('[data-role="seam"]');
+      const coreEl = root.querySelector('[data-role="core"]');
+      const eyeEl = root.querySelector('[data-role="eyebrow"]');
+      const head1El = root.querySelector('[data-role="head1"]');
+      const head2El = root.querySelector('[data-role="head2"]');
+      const ruleEl = root.querySelector('[data-role="rule"]');
+      const kpis = [0, 1, 2].map((i) => root.querySelector(`[data-kpi="${i}"]`));
+
+      const reduced =
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      const CYCLE_MS = 8800;
+      const IDLE_RESUME_MS = 2400;
+      const HERO_P = 0.5;
+
+      function render(p, sceneOpacity = 1) {
+        const clampedP = clamp(p);
+        if (scene) scene.style.opacity = clamp(sceneOpacity).toFixed(3);
+
+        // Tension hold (0.00-0.12): 1px vertical silver seam illuminates
+        const seamDrawT = expoOut(mapRange(clampedP, 0.0, 0.12));
+        // Heavy quintInOut parting across 0.12..0.86 so t=0.50 hits iconic mid-split framing (~±61% / 19.5% dark monolith flanks!)
+        const partT = quintInOut(mapRange(clampedP, 0.12, 0.86));
+        const coreT = quartOut(mapRange(clampedP, 0.18, 0.48));
+        const eyeT = expoOut(mapRange(clampedP, 0.18, 0.40));
+        const head1T = expoOut(mapRange(clampedP, 0.22, 0.44));
+        const head2T = expoOut(mapRange(clampedP, 0.26, 0.48));
+        const ruleT = expoOut(mapRange(clampedP, 0.28, 0.48));
+
+        if (seamEl) {
+          seamEl.style.transform = `translateX(-50%) scaleY(${seamDrawT.toFixed(4)})`;
+          seamEl.style.opacity = (1 - mapRange(partT, 0.0, 0.18)).toFixed(3);
+        }
+        const innerRadius = lerp(0, 20, Math.min(1, partT * 1.15));
+        if (leftEl) {
+          leftEl.style.transform = `translate3d(${lerp(0, -108, partT).toFixed(3)}%, 0, 0)`;
+          leftEl.style.borderRadius = `0 ${innerRadius.toFixed(2)}px ${innerRadius.toFixed(2)}px 0`;
+        }
+        if (rightEl) {
+          rightEl.style.transform = `translate3d(${lerp(0, 108, partT).toFixed(3)}%, 0, 0)`;
+          rightEl.style.borderRadius = `${innerRadius.toFixed(2)}px 0 0 ${innerRadius.toFixed(2)}px`;
+        }
+        if (coreEl) {
+          const coreSc = lerp(0.91, 1.0, backOutSubtle(mapRange(clampedP, 0.18, 0.72)));
+          coreEl.style.transform = `scale(${coreSc.toFixed(4)})`;
+          coreEl.style.opacity = coreT.toFixed(3);
+        }
+        if (eyeEl) {
+          eyeEl.style.transform = `translate3d(0, ${lerp(105, 0, eyeT).toFixed(2)}%, 0)`;
+        }
+        if (head1El) {
+          head1El.style.transform = `translate3d(0, ${lerp(108, 0, head1T).toFixed(2)}%, 0)`;
+        }
+        if (head2El) {
+          head2El.style.transform = `translate3d(0, ${lerp(108, 0, head2T).toFixed(2)}%, 0)`;
+        }
+        if (ruleEl) {
+          ruleEl.style.transform = `scaleX(${ruleT.toFixed(4)})`;
+        }
+        for (let idx = 0; idx < 3; idx++) {
+          const kt = expoOut(mapRange(clampedP, 0.30 + idx * 0.04, 0.50 + idx * 0.04));
+          const el = kpis[idx];
+          if (el) {
+            el.style.opacity = kt.toFixed(3);
+            el.style.transform = `translate3d(0, ${lerp(24, 0, kt).toFixed(2)}px, 0)`;
+          }
+        }
+      }
+
+      let playing = false;
+      let destroyed = false;
+      let rafId = 0;
+      let lastTs = 0;
+      let autoU = 0;
+      let manualMode = false;
+      let targetP = HERO_P;
+      let smoothP = HERO_P;
+      let idleTimer = 0;
+
+      function tick(now) {
+        if (destroyed) return;
+        const dt = lastTs ? Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000)) : 0.016;
+        lastTs = now;
+
+        let sceneOpacity = 1;
+
+        if (!manualMode && playing && !reduced) {
+          autoU = (autoU + (dt * 1000) / CYCLE_MS) % 1;
+          // Calm forward movie cycle: 0..0.90 unfolds smoothly with final poise, 0.90..0.95 soft fade, 0.95..1.00 quiet return to closed seam
+          if (autoU < 0.90) {
+            targetP = autoU / 0.90;
+            sceneOpacity = 1;
+          } else if (autoU < 0.95) {
+            targetP = 1;
+            sceneOpacity = 1 - quartOut((autoU - 0.90) / 0.05);
+          } else {
+            targetP = 0;
+            smoothP = 0;
+            sceneOpacity = quartOut((autoU - 0.95) / 0.05);
+          }
+        }
+
+        // True 120Hz frame-rate-independent exponential damping (exact CurveStudio λ = 7.8)
+        const alpha = 1 - Math.exp(-dt * 7.8);
+        smoothP += (targetP - smoothP) * alpha;
+        if (Math.abs(targetP - smoothP) < 0.00012) {
+          smoothP = targetP;
+        }
+
+        render(smoothP, sceneOpacity);
+
+        if ((playing && !reduced) || (manualMode && Math.abs(targetP - smoothP) >= 0.00012)) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+        }
+      }
+
+      function ensureRaf() {
+        if (!rafId && !destroyed) {
+          lastTs = 0;
+          rafId = requestAnimationFrame(tick);
+        }
+      }
+
+      function onWheel(ev) {
+        ev.preventDefault();
+        manualMode = true;
+        clearTimeout(idleTimer);
+        const delta = (ev.deltaY || ev.deltaX) / 960;
+        targetP = clamp(targetP + delta, 0, 1);
+        autoU = targetP * 0.90;
+        ensureRaf();
+        idleTimer = setTimeout(() => {
+          manualMode = false;
+          if (playing && !reduced) ensureRaf();
+        }, IDLE_RESUME_MS);
+      }
+
+      root.addEventListener("wheel", onWheel, { passive: false });
+
+      // Initial dramatic mid-split framing
+      render(HERO_P, 1);
+      autoU = HERO_P * 0.90;
+
+      const api = {
+        ownsLoop: true,
+        setProgress(t) {
+          const val = clamp(Number(t) || 0, 0, 1);
+          manualMode = false;
+          targetP = val;
+          smoothP = val;
+          autoU = val * 0.90;
+          render(val, 1);
+        },
+        play() {
+          playing = true;
+          manualMode = false;
+          if (!reduced) ensureRaf();
+        },
+        pause() {
+          playing = false;
+          manualMode = false;
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        },
+        replay() {
+          manualMode = false;
+          autoU = 0;
+          targetP = 0;
+          smoothP = 0;
+          render(0, 1);
+          playing = true;
+          if (!reduced) ensureRaf();
+        },
+        destroy() {
+          destroyed = true;
+          playing = false;
+          manualMode = false;
+          clearTimeout(idleTimer);
+          if (rafId) cancelAnimationFrame(rafId);
+          root.removeEventListener("wheel", onWheel);
+          if (window.__MOTION_DEMO__ === api) delete window.__MOTION_DEMO__;
+          delete root.__dpMounted;
+          delete root.__dpApi;
+        },
+      };
+
+      root.__dpMounted = true;
+      root.__dpApi = api;
+      root.setMotionProgress = api.setProgress;
+      window.__MOTION_DEMO__ = api;
+
+      if (!opts || opts.autoplay !== false) {
+        api.play();
+      }
+      return api;
+    }
+
+    window.__DP_MOTION_BLOCK__ = { mount };
+    window.DesignPodMotion = window.DesignPodMotion || {};
+    window.DesignPodMotion[BLOCK_ID] = mount;
+  })();
+</script>

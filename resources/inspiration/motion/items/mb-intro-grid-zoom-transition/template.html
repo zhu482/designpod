@@ -1,0 +1,518 @@
+<!-- MOTION BLOCK: mb-intro-grid-zoom-transition | MIT adapted from codrops/IntroGridMotionTransition -->
+<section class="mb-igrid" data-motion-id="mb-intro-grid-zoom-transition">
+  <header class="mb-igrid__head">
+    <span class="mb-igrid__eyebrow" data-slot="eyebrow">
+      <span class="mb-igrid__dot" aria-hidden="true"></span>
+      INTRO GRID · 九宫格焦点推进
+    </span>
+    <span class="mb-igrid__state">MATRIX 3×3</span>
+  </header>
+
+  <div class="mb-igrid__stage" role="region" aria-label="九宫格中心推进展台">
+    <div class="mb-igrid__matrix">
+      <!-- Row 0 -->
+      <div class="mb-igrid__row" data-row="0">
+        <div class="mb-igrid__cell" data-cell="0"><img data-slot="photo_1" alt="极简工作台自然光影" /></div>
+        <div class="mb-igrid__cell" data-cell="1"><img data-slot="photo_2" alt="现代建筑玻璃棱镜光影" /></div>
+        <div class="mb-igrid__cell" data-cell="2"><img data-slot="photo_3" alt="参数曲面雕塑光影" /></div>
+      </div>
+      <!-- Row 1 (center focal cell index 4 naturally receives photo_1 studio hero) -->
+      <div class="mb-igrid__row" data-row="1">
+        <div class="mb-igrid__cell" data-cell="3"><img data-slot="photo_4" alt="雾紫极简雪坡留白" /></div>
+        <div class="mb-igrid__cell mb-igrid__cell--center" data-cell="4" role="button" tabindex="0" aria-label="推进中心焦点画面">
+          <img data-slot="photo_1" alt="中心焦点极简工作台" />
+          <span class="mb-igrid__center-ring" aria-hidden="true"></span>
+        </div>
+        <div class="mb-igrid__cell" data-cell="5"><img data-slot="photo_2" alt="几何折光立面细节" /></div>
+      </div>
+      <!-- Row 2 -->
+      <div class="mb-igrid__row" data-row="2">
+        <div class="mb-igrid__cell" data-cell="6"><img data-slot="photo_3" alt="曲面张力结构近景" /></div>
+        <div class="mb-igrid__cell" data-cell="7"><img data-slot="photo_4" alt="清冷天际线静谧坡面" /></div>
+        <div class="mb-igrid__cell" data-cell="8"><img data-slot="photo_1" alt="器物空间光影延展" /></div>
+      </div>
+    </div>
+
+    <div class="mb-igrid__veil" aria-hidden="true"></div>
+
+    <div class="mb-igrid__copy">
+      <span class="mb-igrid__kicker">FOCUS · 01 / 09</span>
+      <h2 class="mb-igrid__title" data-slot="headline">从全局秩序走入唯一焦点</h2>
+      <p class="mb-igrid__sub">滚动或点击中心图块，四周 8 帧径向退场，核心画面无缝推满舞台。</p>
+    </div>
+
+    <div class="mb-igrid__progress" aria-hidden="true">
+      <div class="mb-igrid__pbar"></div>
+    </div>
+  </div>
+
+  <footer class="mb-igrid__controls">
+    <span class="mb-igrid__hint">滚轮微调或点击中心画格</span>
+    <button type="button" class="mb-igrid__btn" aria-pressed="false">
+      <span class="mb-igrid__btn-label">进入焦点</span>
+      <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" />
+      </svg>
+    </button>
+  </footer>
+</section>
+<style data-motion-block="mb-intro-grid-zoom-transition">
+  .mb-igrid {
+    --ig-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    padding: 8px 4px;
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .mb-igrid__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex: 0 0 auto;
+  }
+  .mb-igrid__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .mb-igrid__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+  }
+  .mb-igrid__state {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 620;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-igrid__stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 260px;
+    width: 100%;
+    border-radius: 22px;
+    overflow: hidden;
+    background: var(--surface-subtle, var(--surface));
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, var(--shadow-card));
+  }
+  .mb-igrid__matrix {
+    position: absolute;
+    inset: 0;
+    padding: 16px;
+    display: grid;
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .mb-igrid__row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    min-height: 0;
+    will-change: transform;
+  }
+  .mb-igrid__cell {
+    position: relative;
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card);
+    transform-origin: center center;
+    will-change: transform, opacity, filter;
+  }
+  .mb-igrid__cell img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    will-change: transform, filter;
+  }
+  .mb-igrid__cell--center {
+    z-index: 4;
+    cursor: pointer;
+    border-color: color-mix(in srgb, var(--ink) 26%, transparent);
+    box-shadow: var(--shadow-elevated, var(--shadow-card));
+  }
+  .mb-igrid__cell--center:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  .mb-igrid__center-ring {
+    position: absolute;
+    inset: 6px;
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--surface) 62%, transparent);
+    pointer-events: none;
+    will-change: opacity;
+  }
+  .mb-igrid__veil {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bg) 18%, transparent) 0%,
+      transparent 36%,
+      color-mix(in srgb, var(--ink) 70%, transparent) 100%
+    );
+    will-change: opacity;
+  }
+  .mb-igrid__copy {
+    position: absolute;
+    left: clamp(20px, 3vw, 34px);
+    right: clamp(20px, 3vw, 34px);
+    bottom: clamp(20px, 3.2vh, 30px);
+    z-index: 6;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-igrid__kicker {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    color: color-mix(in srgb, var(--surface) 84%, transparent);
+  }
+  .mb-igrid__title {
+    margin: 0;
+    font-size: clamp(22px, 3.4vw, 34px);
+    font-weight: 760;
+    letter-spacing: -0.03em;
+    line-height: 1.12;
+    color: var(--surface);
+  }
+  .mb-igrid__sub {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.48;
+    color: color-mix(in srgb, var(--surface) 82%, transparent);
+    max-width: 52ch;
+    text-wrap: balance;
+  }
+  .mb-igrid__progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: color-mix(in srgb, var(--ink) 10%, transparent);
+    z-index: 7;
+  }
+  .mb-igrid__pbar {
+    height: 100%;
+    width: 100%;
+    background: var(--accent-warm, var(--ink));
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
+  }
+  .mb-igrid__controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex: 0 0 auto;
+  }
+  .mb-igrid__hint {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .mb-igrid__btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 15px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 620;
+    cursor: pointer;
+    transition: background-color 240ms var(--ig-ease), color 240ms var(--ig-ease), transform 240ms var(--ig-ease);
+  }
+  .mb-igrid__btn:hover {
+    background: var(--ink);
+    color: var(--bg);
+    transform: translateY(-1px);
+  }
+  .mb-igrid__btn:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  [data-preview-theme="obsidian"] .mb-igrid__veil {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bg) 24%, transparent) 0%,
+      transparent 38%,
+      color-mix(in srgb, var(--bg) 82%, transparent) 100%
+    );
+  }
+  [data-preview-theme="obsidian"] .mb-igrid__title {
+    color: var(--ink);
+  }
+  [data-preview-theme="obsidian"] .mb-igrid__kicker,
+  [data-preview-theme="obsidian"] .mb-igrid__sub {
+    color: color-mix(in srgb, var(--ink) 80%, transparent);
+  }
+  @media (max-width: 680px) {
+    .mb-igrid__matrix { padding: 10px; gap: 8px; }
+    .mb-igrid__row { gap: 8px; }
+    .mb-igrid__sub { display: none; }
+    .mb-igrid__hint { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-igrid__row,
+    .mb-igrid__cell,
+    .mb-igrid__cell img,
+    .mb-igrid__copy,
+    .mb-igrid__btn {
+      transition: none !important;
+      transform: none !important;
+      filter: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-intro-grid-zoom-transition">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-intro-grid-zoom-transition"] = function mountIntroGridZoomTransition(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const stage = root.querySelector(".mb-igrid__stage");
+    const rows = Array.from(root.querySelectorAll(".mb-igrid__row"));
+    const cells = Array.from(root.querySelectorAll(".mb-igrid__cell"));
+    const centerCell = root.querySelector(".mb-igrid__cell--center");
+    const centerImg = centerCell ? centerCell.querySelector("img") : null;
+    const centerRing = root.querySelector(".mb-igrid__center-ring");
+    const veil = root.querySelector(".mb-igrid__veil");
+    const copy = root.querySelector(".mb-igrid__copy");
+    const stateLabel = root.querySelector(".mb-igrid__state");
+    const btn = root.querySelector(".mb-igrid__btn");
+    const btnLabel = root.querySelector(".mb-igrid__btn-label");
+    const pbar = root.querySelector(".mb-igrid__pbar");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const durationMs = typeof opts.transition_ms === "number" ? opts.transition_ms : 960;
+    const parallaxPx = typeof opts.row_parallax_px === "number" ? opts.row_parallax_px : 28;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const easeInOutQuart = (t) => (t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2);
+    const easeOutExpo = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -9 * t));
+
+    // Radial push vectors relative to center cell (row, col)
+    const VECTORS = [
+      [-1.05, -0.95], [0, -1.15], [1.05, -0.95],
+      [-1.18, 0],     [0, 0],     [1.18, 0],
+      [-1.05, 0.95],  [0, 1.15],  [1.05, 0.95],
+    ];
+
+    let zoomT = 0;
+    let pointerNormX = 0;
+    const rowLag = [0, 0, 0];
+    const rowRates = [0.06, 0.11, 0.075];
+    let manualLocked = false;
+    let animRaf = 0;
+    let parallaxRaf = 0;
+
+    function computeFullScale() {
+      if (!stage || !centerCell) return 3.35;
+      const sr = stage.getBoundingClientRect();
+      const cw = centerCell.offsetWidth || 1;
+      const ch = centerCell.offsetHeight || 1;
+      const neededX = sr.width / cw;
+      const neededY = sr.height / ch;
+      return Math.max(neededX, neededY, 3.0) + 0.06;
+    }
+
+    function applyFrame(rawU) {
+      const u = clamp(rawU, 0, 1);
+      zoomT = u;
+      const e = reduced ? (u >= 0.5 ? 1 : 0) : easeInOutQuart(u);
+      const targetScale = computeFullScale();
+
+      if (reduced) {
+        cells.forEach((cell, i) => {
+          cell.style.opacity = i === 4 ? "1" : (e > 0.5 ? "0" : "1");
+          cell.style.transform = i === 4 && e > 0.5 ? `scale(${targetScale.toFixed(3)})` : "none";
+        });
+        if (veil) veil.style.opacity = e > 0.5 ? "1" : "0";
+        if (copy) copy.style.opacity = e > 0.5 ? "1" : "0";
+        if (stateLabel) stateLabel.textContent = e > 0.5 ? "HERO FOCUS" : "MATRIX 3×3";
+        if (btnLabel) btnLabel.textContent = e > 0.5 ? "退回九宫" : "进入焦点";
+        if (pbar) pbar.style.transform = `scaleX(${u.toFixed(3)})`;
+        return;
+      }
+
+      // Row parallax dampens cleanly to 0 as matrix zooms into hero focus
+      const parallaxGain = 1 - clamp(e * 1.4, 0, 1);
+      rows.forEach((row, r) => {
+        const shift = rowLag[r] * parallaxPx * parallaxGain * (r === 1 ? 0.55 : r === 0 ? 1 : -0.85);
+        row.style.transform = `translate3d(${shift.toFixed(2)}px, 0, 0)`;
+      });
+
+      const sr = stage ? stage.getBoundingClientRect() : { width: 900, height: 420 };
+      cells.forEach((cell, i) => {
+        const [vx, vy] = VECTORS[i] || [0, 0];
+        if (i === 4) {
+          const s = 1 + (targetScale - 1) * e;
+          const radius = 14 / s;
+          cell.style.transform = `scale(${s.toFixed(4)})`;
+          cell.style.borderRadius = `${radius.toFixed(2)}px`;
+          if (centerImg) {
+            const innerScale = 1.18 - 0.18 * easeOutExpo(e);
+            centerImg.style.transform = `scale(${innerScale.toFixed(4)})`;
+          }
+          if (centerRing) {
+            centerRing.style.opacity = clamp(1 - e * 2.8, 0, 1).toFixed(3);
+          }
+          return;
+        }
+        const tx = vx * e * sr.width * 0.42;
+        const ty = vy * e * sr.height * 0.42;
+        const s = 1 - e * 0.18;
+        const bright = 1 - e * 0.45;
+        cell.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${s.toFixed(3)})`;
+        cell.style.opacity = clamp(1 - e * 1.38, 0, 1).toFixed(3);
+        cell.style.filter = `brightness(${bright.toFixed(3)})`;
+      });
+
+      if (veil) veil.style.opacity = clamp((e - 0.25) / 0.65, 0, 1).toFixed(3);
+      if (copy) {
+        const cp = easeOutExpo(clamp((e - 0.42) / 0.56, 0, 1));
+        copy.style.opacity = cp.toFixed(3);
+        copy.style.transform = `translate3d(0, ${((1 - cp) * 26).toFixed(1)}px, 0)`;
+      }
+      if (stateLabel) stateLabel.textContent = e > 0.55 ? "HERO FOCUS" : "MATRIX 3×3";
+      if (btnLabel) btnLabel.textContent = e > 0.5 ? "退回九宫" : "进入焦点";
+      if (btn) btn.setAttribute("aria-pressed", e > 0.5 ? "true" : "false");
+      if (pbar) pbar.style.transform = `scaleX(${u.toFixed(4)})`;
+    }
+
+    function animateTo(target) {
+      manualLocked = true;
+      if (animRaf) cancelAnimationFrame(animRaf);
+      const from = zoomT;
+      const to = clamp(target, 0, 1);
+      if (reduced) {
+        applyFrame(to);
+        return;
+      }
+      const start = performance.now();
+      const step = (now) => {
+        const raw = clamp((now - start) / durationMs, 0, 1);
+        applyFrame(from + (to - from) * raw);
+        if (raw < 1) {
+          animRaf = requestAnimationFrame(step);
+        } else {
+          animRaf = 0;
+        }
+      };
+      animRaf = requestAnimationFrame(step);
+    }
+
+    function tickParallax() {
+      let dirty = false;
+      for (let i = 0; i < 3; i++) {
+        const next = rowLag[i] + (pointerNormX - rowLag[i]) * rowRates[i];
+        if (Math.abs(next - rowLag[i]) > 0.001) {
+          rowLag[i] = next;
+          dirty = true;
+        }
+      }
+      if (dirty && zoomT < 0.85 && !reduced) {
+        applyFrame(zoomT);
+      }
+      parallaxRaf = requestAnimationFrame(tickParallax);
+    }
+
+    function setProgress(t) {
+      if (manualLocked) return;
+      const p = clamp(t, 0, 1);
+      // Slight gentle row drift paired with deterministic progress t
+      if (zoomT < 0.9 && !reduced) {
+        const wave = Math.sin(p * Math.PI * 2);
+        rowLag[0] = wave * 0.42;
+        rowLag[1] = -wave * 0.18;
+        rowLag[2] = wave * 0.36;
+      }
+      const mapped = clamp((p - 0.1) / 0.8, 0, 1);
+      applyFrame(mapped);
+    }
+
+    const listeners = [];
+    const on = (el, ev, fn, opt) => {
+      el.addEventListener(ev, fn, opt);
+      listeners.push([el, ev, fn, opt]);
+    };
+
+    if (centerCell) {
+      on(centerCell, "click", () => animateTo(zoomT < 0.5 ? 1 : 0));
+      on(centerCell, "keydown", (ev) => {
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          animateTo(zoomT < 0.5 ? 1 : 0);
+        }
+      });
+    }
+    if (btn) {
+      on(btn, "click", () => animateTo(zoomT < 0.5 ? 1 : 0));
+    }
+    if (stage) {
+      on(stage, "pointermove", (ev) => {
+        const sr = stage.getBoundingClientRect();
+        pointerNormX = ((ev.clientX - sr.left) / Math.max(1, sr.width)) * 2 - 1;
+      });
+      on(stage, "pointerleave", () => {
+        pointerNormX = 0;
+      });
+      on(stage, "wheel", (ev) => {
+        if (Math.abs(ev.deltaY) < 4) return;
+        manualLocked = true;
+        if (animRaf) {
+          cancelAnimationFrame(animRaf);
+          animRaf = 0;
+        }
+        const next = clamp(zoomT + ev.deltaY * 0.0022, 0, 1);
+        applyFrame(next);
+        if (next > 0.01 && next < 0.99) ev.preventDefault();
+      }, { passive: false });
+    }
+
+    applyFrame(0);
+    if (!reduced) {
+      parallaxRaf = requestAnimationFrame(tickParallax);
+    }
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        if (animRaf) cancelAnimationFrame(animRaf);
+        if (parallaxRaf) cancelAnimationFrame(parallaxRaf);
+        listeners.forEach(([el, ev, fn, opt]) => el.removeEventListener(ev, fn, opt));
+      },
+    };
+  };
+</script>

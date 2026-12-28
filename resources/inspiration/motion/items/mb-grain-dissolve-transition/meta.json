@@ -1,0 +1,130 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-grain-dissolve-transition",
+  "name": "胶片颗粒砂化凝聚转场",
+  "name_en": "Organic Grain Dissolve Transition",
+  "category": "transitions",
+  "tags": [
+    "grain-dissolve",
+    "stipple-particles",
+    "canvas-2d",
+    "condense",
+    "selection-marquee",
+    "outro",
+    "颗粒砂化",
+    "胶片噪点",
+    "粒子凝聚",
+    "落版转场"
+  ],
+  "content_shape": "single-hero-media",
+  "narrative_jobs": [
+    "reveal-payoff",
+    "establish-atmosphere"
+  ],
+  "energy_role": "signature",
+  "feel": "smooth",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "section",
+    "hero",
+    "full-bleed"
+  ],
+  "intents": [
+    "reveal",
+    "morph",
+    "showcase"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "quality_score": 9.4,
+  "risk_tier": "safe",
+  "summary": "以高分 DPR Canvas 2D 忠实复刻 ShotCraft 砂化凝聚转场：前幕标题与摄影画幅先受沸腾颗粒扰动解体，伴随 45° 斜纹选区框与四角像素手柄展开；选区框在凝聚前撤场，海量确定性砂粒按 inQuart 曲线加速回吸，于一次性横向光痕闪耀中压实凝聚为后幕画幅与落版主标。",
+  "use_when": [
+    "发布会片尾“XX. Now Live”式信息浓缩与品牌落版宣告",
+    "两幕美学画幅之间需要有机胶片颗粒质感的物理转场",
+    "希望避免廉价渐变淡入，强化“解体→提取→凝聚”的叙事拍点"
+  ],
+  "avoid_when": [
+    "需要零颗粒、绝对硬边工业感的功能切换",
+    "高频率连续点击的工具面板内部状态更新"
+  ],
+  "runtime": {
+    "engine": "canvas-2d",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "画布按 DPR 与容器宽度自适应降采样粒子密度，保持流畅 60fps 与居中排版",
+    "reduced_motion": "禁用颗粒爆散与沸腾抖动，直接以清晰画幅与落版主标呈现终态"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部眉题文案"
+    },
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "砂化解体前的主画幅摄影图"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "粒子凝聚后的落版摄影图"
+    }
+  ],
+  "params": {
+    "duration_ms": {
+      "default": 3600,
+      "range": [
+        1800,
+        6000
+      ],
+      "desc": "单次砂化到凝聚完整周期时长（毫秒）"
+    },
+    "particle_count": {
+      "default": 280,
+      "range": [
+        120,
+        520
+      ],
+      "desc": "游离砂粒与胶片颗粒数量"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:grain-dissolve",
+    "license": "Apache-2.0"
+  }
+}

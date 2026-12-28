@@ -1,0 +1,135 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-attention-bounce-icon",
+  "name": "焦点图标递增弹跳唤起",
+  "name_en": "Attention Bounce Icon Performance",
+  "category": "interactions",
+  "tags": [
+    "bounce",
+    "squash-stretch",
+    "dock",
+    "icon",
+    "notification",
+    "rack-focus",
+    "camera-zoom",
+    "弹跳",
+    "挤压拉伸",
+    "求关注",
+    "通知弹出"
+  ],
+  "content_shape": "nav-links-or-icons",
+  "narrative_jobs": [
+    "reward-interaction",
+    "focus-on-detail"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video",
+    "app"
+  ],
+  "drivers": [
+    "timeline"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "card"
+  ],
+  "intents": [
+    "feedback",
+    "reveal",
+    "showcase"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.2,
+  "risk_tier": "safe",
+  "summary": "Dock 栏焦点图标按真实抛体规律原地递增连跳 4 次（时长 ∝ √高度），配合落地压扁、玻璃涟漪、邻居失焦虚化与镜头轻推，落定同帧弹出角标与新功能时间线面板。",
+  "use_when": [
+    "新功能上线预告、桌面端应用唤起与通知能力展示",
+    "需要把“用户注意力被某个入口吸引”演进叙事的产品演示段落",
+    "高质感浅/深色产品片中作为节奏承接的半屏级特写镜头"
+  ],
+  "avoid_when": [
+    "常规页面右上角需要长期克制安静的小型铃铛徽标",
+    "同时让多个图标争相弹跳导致视觉焦点冲突"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "等比收窄 Dock 图标间距与面板宽度，完整保留四跳挤压与角标展开",
+    "reduced_motion": "直接呈现图标落定态、未读角标与展开的功能时间线面板"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "kicker",
+      "type": "text",
+      "required": false,
+      "desc": "弹出面板顶部小标（如 NEW IN DESIGNPOD）"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": true,
+      "desc": "弹出面板主标题"
+    },
+    {
+      "key": "row_1_title",
+      "type": "text",
+      "required": false,
+      "desc": "时间线第一行标题"
+    },
+    {
+      "key": "row_2_title",
+      "type": "text",
+      "required": false,
+      "desc": "时间线第二行标题"
+    },
+    {
+      "key": "row_3_title",
+      "type": "text",
+      "required": false,
+      "desc": "时间线第三行标题"
+    }
+  ],
+  "params": {
+    "peak_zoom": {
+      "default": 0.08,
+      "range": [
+        0.02,
+        0.14
+      ],
+      "desc": "最高跳峰值时镜头向焦点图标推进的缩放增量"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:icon-performance-moves",
+    "license": "Apache-2.0"
+  }
+}

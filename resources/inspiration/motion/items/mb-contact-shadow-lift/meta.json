@@ -1,0 +1,125 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-contact-shadow-lift",
+  "name": "接触阴影离面抬升",
+  "name_en": "Contact Shadow Lift",
+  "category": "camera-spatial",
+  "tags": [
+    "contact-shadow",
+    "lift",
+    "2.5d",
+    "perspective",
+    "card-selection",
+    "spring",
+    "离面抬升",
+    "接触阴影",
+    "物理投影",
+    "斜俯拍"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "focus-on-detail",
+    "reward-interaction"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "pointer",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "card"
+  ],
+  "intents": [
+    "showcase",
+    "feedback",
+    "callout"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "三张竖版配方卡平躺于斜俯拍点阵桌面，按“扫—扫—选”逐张沿法线 translateZ 抬离桌面；卡本体不带外阴影，桌面 z=0 上的接触核与环境影独立扩散、变虚并向背光侧偏移以证明离面高度，点名卡落回带微压卡壳，末张弹簧悬停并亮起强调色内框与对勾。",
+  "use_when": [
+    "三选一或方案卡片逐张点名强调，需要真实纸片离桌的物理重量感",
+    "2.5D 斜俯拍产品展示台与微交互悬浮回弹演示",
+    "单页需要一次克制聚焦，每次只抬起一张主角卡片"
+  ],
+  "avoid_when": [
+    "同时抬起多张卡片导致视觉焦点分散",
+    "把外阴影直接挂在卡片 box-shadow 上破坏影子留在桌面的错觉"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏降低透视倾角并紧凑卡片间距，保留双层桌面独立阴影与点击抬起选定",
+    "reduced_motion": "平面静止展示三张卡片，末张直接呈现选定强调色边框与对勾"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部等宽眉标"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": false,
+      "desc": "顶部主标题（逐词揭示）"
+    }
+  ],
+  "params": {
+    "lift_z": {
+      "default": 66,
+      "range": [
+        36,
+        96
+      ],
+      "desc": "卡片沿斜俯拍桌面法线抬升的距离（px）"
+    },
+    "lift_scale": {
+      "default": 1.05,
+      "range": [
+        1.02,
+        1.1
+      ],
+      "desc": "卡片抬离桌面时的微幅放大倍率"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:contact-shadow-lift",
+    "license": "Apache-2.0"
+  }
+}

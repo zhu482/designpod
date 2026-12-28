@@ -1,0 +1,156 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-scroll-layout-formations",
+  "name": "空间散落聚合阵列演进",
+  "name_en": "Spatial Scatter-to-Formation Grid",
+  "category": "camera-spatial",
+  "tags": [
+    "formation",
+    "scatter-assemble",
+    "perspective-3d",
+    "stagger-depth",
+    "arch-layout",
+    "空间聚合",
+    "散落成阵",
+    "透视景深",
+    "滚轮叙事"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "establish-atmosphere",
+    "organize-items"
+  ],
+  "energy_role": "signature",
+  "footprint": "full-viewport",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "scroll",
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "full-bleed",
+    "section"
+  ],
+  "intents": [
+    "scroll-story",
+    "reveal",
+    "showcase"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "feel": "heavy",
+  "quality_score": 9.2,
+  "risk_tier": "safe",
+  "summary": "四张空间摄影卡片随滚动进度 t∈[0,1]，由四周 3D 散落漂浮态带景深错峰收束为建筑弧形展阵，并最终齐平落定为精密四列秩序阵列，同步浮现居中主题标题。",
+  "use_when": [
+    "品牌首页或视觉发布页从混沌灵感收敛为精密秩序的叙事高潮",
+    "需要凸显 3D 透视张力与错峰收束节奏的摄影展墙",
+    "宣传片或演示文稿章节开篇的空间阵型演进"
+  ],
+  "avoid_when": [
+    "要求首帧完全静止无透视倾斜的严肃合规说明页",
+    "缺少多张协调色调摄影素材的纯文字模块"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "收窄 X/Z 轴散落半径并切换为双行整齐收束阵型，避免横向裁切",
+    "reduced_motion": "跳过散落飞入与 3D 倾斜，直接呈现齐平秩序阵型与清晰标题"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部眉题胶囊文案"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": true,
+      "desc": "阵型聚合后的主题主标题"
+    },
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "阵型第 1 张空间摄影素材"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "阵型第 2 张空间摄影素材"
+    },
+    {
+      "key": "photo_3",
+      "type": "image",
+      "required": true,
+      "desc": "阵型第 3 张空间摄影素材"
+    },
+    {
+      "key": "photo_4",
+      "type": "image",
+      "required": true,
+      "desc": "阵型第 4 张空间摄影素材"
+    }
+  ],
+  "params": {
+    "perspective_px": {
+      "default": 1200,
+      "range": [
+        800,
+        2200
+      ],
+      "desc": "3D 透视视距（px）"
+    },
+    "scatter_spread": {
+      "default": 1.0,
+      "range": [
+        0.4,
+        1.5
+      ],
+      "desc": "初始散落半径倍率"
+    },
+    "depth_z_px": {
+      "default": 320,
+      "range": [
+        100,
+        560
+      ],
+      "desc": "散落态 Z 轴最大纵深偏移（px）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "codrops/OnScrollLayoutFormations",
+    "license": "MIT"
+  }
+}

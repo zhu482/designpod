@@ -1615,40 +1615,48 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
 
   const stopFilePrewarm =
     !process.env.VITEST && process.env.NODE_ENV !== "test"
-      ? canvasStore.onFileWritten(({ agentId: key, path: relPath, mtimeMs }) => {
-          if (!/\.html?$/i.test(relPath) || relPath.startsWith(".loom/")) return;
-          const timerKey = `${key}::${relPath}`;
-          const prev = thumbnailPrewarmTimers.get(timerKey);
-          if (prev) clearTimeout(prev);
-          const timer = setTimeout(() => {
-            thumbnailPrewarmTimers.delete(timerKey);
-            void (async () => {
-              try {
-                const absPath = await canvasStore.resolveSafeFilePath(key, relPath);
-                const info = await stat(absPath);
-                if (!info.isFile()) return;
-                const latestMtime = info.mtimeMs || mtimeMs;
-                const isPresentation = isPresentationRelPath(relPath);
-                const mode = isPresentation ? "presentation" : "canvas";
-                const viewportWidth = isPresentation ? 1280 : 1440;
-                const variant = isPresentation ? "presentation" : "canvas-1440";
-                await renderAndCacheHtmlThumbnail({
-                  key,
-                  relPath,
-                  absPath,
-                  mtimeMs: latestMtime,
-                  mode,
-                  viewportWidth,
-                  variant,
-                  priority: "low",
-                });
-              } catch {
-                // Best-effort background prewarm; on-demand request handles retries cleanly.
-              }
-            })();
-          }, 300);
-          thumbnailPrewarmTimers.set(timerKey, timer);
-        })
+      ? canvasStore.onFileWritten(
+          ({ agentId: key, path: relPath, mtimeMs, skipThumbnailPrewarm }) => {
+            if (
+              skipThumbnailPrewarm ||
+              !/\.html?$/i.test(relPath) ||
+              relPath.startsWith(".loom/")
+            ) {
+              return;
+            }
+            const timerKey = `${key}::${relPath}`;
+            const prev = thumbnailPrewarmTimers.get(timerKey);
+            if (prev) clearTimeout(prev);
+            const timer = setTimeout(() => {
+              thumbnailPrewarmTimers.delete(timerKey);
+              void (async () => {
+                try {
+                  const absPath = await canvasStore.resolveSafeFilePath(key, relPath);
+                  const info = await stat(absPath);
+                  if (!info.isFile()) return;
+                  const latestMtime = info.mtimeMs || mtimeMs;
+                  const isPresentation = isPresentationRelPath(relPath);
+                  const mode = isPresentation ? "presentation" : "canvas";
+                  const viewportWidth = isPresentation ? 1280 : 1440;
+                  const variant = isPresentation ? "presentation" : "canvas-1440";
+                  await renderAndCacheHtmlThumbnail({
+                    key,
+                    relPath,
+                    absPath,
+                    mtimeMs: latestMtime,
+                    mode,
+                    viewportWidth,
+                    variant,
+                    priority: "low",
+                  });
+                } catch {
+                  // Best-effort background prewarm; on-demand request handles retries cleanly.
+                }
+              })();
+            }, 300);
+            thumbnailPrewarmTimers.set(timerKey, timer);
+          },
+        )
       : () => undefined;
 
   app.get("/api/loom/agents/:agentId/files", async (c) => {
@@ -2779,6 +2787,9 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     try {
       const locale = resolveRequestLocale(c.req.raw.headers);
       const job = await cliManager.startAction(providerId, action as LoomCliActionKind, locale);
+      if (action === "login") {
+        clearWarmAcpPool();
+      }
       return c.json(job, 202);
     } catch (error) {
       return jsonError(c, error, 400);
@@ -2794,6 +2805,28 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     const job = cliManager.getJob(c.req.param("jobId"));
     if (!job) return c.json({ ok: false, error: "CLI job not found" }, 404);
     return c.json(job);
+  });
+
+  app.post("/api/loom/cli-providers/jobs/:jobId/input", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    if (!(await canManageLocalCli(actor))) {
+      return c.json(
+        { ok: false, error: "Only deployment owner can manage local CLI runtimes" },
+        403,
+      );
+    }
+    const body = await c.req.json().catch(() => null);
+    const input = isPlainObject(body) && typeof body.input === "string" ? body.input : "";
+    try {
+      const locale = resolveRequestLocale(c.req.raw.headers);
+      const job = cliManager.submitJobInput(c.req.param("jobId"), input, locale);
+      if (!job) return c.json({ ok: false, error: "CLI job not found" }, 404);
+      clearWarmAcpPool();
+      return c.json(job);
+    } catch (error) {
+      return jsonError(c, error, 400);
+    }
   });
 
   app.post("/api/loom/cli-providers/jobs/:jobId/cancel", async (c) => {
@@ -4899,6 +4932,135 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     } catch (error) {
       return jsonError(c, error, 404);
     }
+  });
+
+  app.get("/api/loom/inspiration/motion/search", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    try {
+      const q = c.req.query("q")?.trim() || undefined;
+      const category = c.req.query("category")?.trim() || undefined;
+      const contentShape = c.req.query("contentShape")?.trim() || undefined;
+      const narrativeJob = c.req.query("narrativeJob")?.trim() || undefined;
+      const energyRole = c.req.query("energyRole")?.trim() || undefined;
+      const footprint = c.req.query("footprint")?.trim() || undefined;
+      const feel = c.req.query("feel")?.trim() || undefined;
+      const driver = c.req.query("driver")?.trim() || undefined;
+      const limitRaw = c.req.query("limit");
+      const limit = limitRaw
+        ? Math.min(500, Math.max(1, Number.parseInt(limitRaw, 10) || 200))
+        : 200;
+      const result = inspirationService.searchMotion({
+        q,
+        category,
+        contentShape,
+        narrativeJob,
+        energyRole,
+        footprint,
+        feel,
+        driver,
+        minScore: 0,
+        limit,
+      });
+      const facets = inspirationService.getMotionFacets();
+      return c.json({
+        ok: true,
+        total: result.total,
+        items: result.items,
+        facets,
+        ...(result.relaxedFilters?.length ? { relaxedFilters: result.relaxedFilters } : {}),
+      });
+    } catch (error) {
+      return jsonError(c, error, 400);
+    }
+  });
+
+  app.get("/api/loom/inspiration/motion/item/:id", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const id = decodeURIComponent(c.req.param("id"));
+    const target = c.req.query("target")?.trim() || undefined;
+    try {
+      const detail = inspirationService.getMotionItem(id, target ? { target } : undefined);
+      if (!detail) {
+        return c.json({ ok: false, error: "Motion inspiration item not found" }, 404);
+      }
+      return c.json({ ok: true, ...detail });
+    } catch (error) {
+      return jsonError(c, error, 400);
+    }
+  });
+
+  app.get("/api/loom/inspiration/motion/preview/:id", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const id = decodeURIComponent(c.req.param("id"));
+    const themeRaw = c.req.query("theme")?.trim();
+    const theme =
+      themeRaw === "obsidian" || themeRaw === "editorial" || themeRaw === "paper"
+        ? themeRaw
+        : "paper";
+    const mode = c.req.query("mode") === "inspect" ? "inspect" : "card";
+    const autoplay = c.req.query("autoplay") !== "0";
+    try {
+      const html = inspirationService.getMotionPreviewHtml(id, {
+        theme,
+        mode,
+        autoplay,
+        assetBaseUrl: "/api/loom/inspiration/motion/assets",
+      });
+      if (!html) {
+        return c.json({ ok: false, error: "Motion preview unavailable" }, 404);
+      }
+      return new Response(html, {
+        status: 200,
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "private, no-cache",
+          "x-content-type-options": "nosniff",
+          "content-security-policy":
+            "sandbox allow-scripts allow-same-origin; frame-ancestors 'self'",
+        },
+      });
+    } catch (error) {
+      return jsonError(c, error, 400);
+    }
+  });
+
+  app.get("/api/loom/inspiration/motion/assets/:filename", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const filename = decodeURIComponent(c.req.param("filename"));
+    const resolved = inspirationService.getMotionPreviewAsset(filename);
+    if (!resolved) {
+      return c.json({ ok: false, error: "Motion preview asset unavailable" }, 404);
+    }
+    return new Response(new Uint8Array(resolved.body), {
+      status: 200,
+      headers: {
+        "Content-Type": resolved.contentType,
+        "Cache-Control": "public, max-age=31536000, immutable",
+      },
+    });
+  });
+
+  app.get("/api/loom/inspiration/motion/poster/:id", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const id = decodeURIComponent(c.req.param("id"));
+    const themeRaw = c.req.query("theme")?.trim();
+    const theme = themeRaw === "obsidian" ? "obsidian" : "paper";
+    const resolved = inspirationService.getMotionPosterAsset(id, theme);
+    if (!resolved) {
+      return c.json({ ok: false, error: "Motion poster unavailable" }, 404);
+    }
+    return new Response(new Uint8Array(resolved.body), {
+      status: 200,
+      headers: {
+        "Content-Type": resolved.contentType,
+        "Cache-Control": "public, max-age=86400",
+      },
+    });
   });
 
   app.get("/api/loom/marketplace/icon/:filename", async (c) => {

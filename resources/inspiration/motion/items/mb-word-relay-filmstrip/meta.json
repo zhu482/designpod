@@ -1,0 +1,131 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-word-relay-filmstrip",
+  "name": "双栏胶片步进动词接力",
+  "name_en": "Word Relay Filmstrip Lockstep",
+  "category": "typography",
+  "tags": [
+    "word-relay",
+    "filmstrip",
+    "editorial",
+    "verb-swap",
+    "stepped-scroll",
+    "depth-of-field",
+    "动词接力",
+    "胶片步进",
+    "图文对位",
+    "多能力展示"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "unpack-steps",
+    "focus-on-detail"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "reveal",
+    "showcase",
+    "navigate"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "左列黑白深浅相间的摄影页面卡仅在切词窗口内步进滚动一格（焦点卡锐利全亮、邻卡缩放压暗虚化），与右列“恒定名词 + 斜体衬线动词”原位先出后进接力精确锁定，水平引线随换词收放，支持点击步进切换与进度 t 驱动。",
+  "use_when": [
+    "“一个品牌 × 多种核心能力”的枚举展示（如 frames / builds / ships）",
+    "作品集、产品场景或案例流需要强编辑部对位感的图文联动",
+    "需要“咔哒”步进机械感而非无休止匀速滚动的展示段"
+  ],
+  "avoid_when": [
+    "每张证据卡高度不一致或明暗对比缺乏交替层次",
+    "同时需要展示超过 5 个长短句动词导致读者来不及对焦"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏改为上下堆叠排版，保留胶片焦点景深与点击步进换词",
+    "reduced_motion": "取消滚动与逐字位移模糊，点击直接切换当前焦点卡与对应动词"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm"
+  ],
+  "slots": [
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "胶片第 1 张卡片摄影主图"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "胶片第 2 张卡片摄影主图"
+    },
+    {
+      "key": "photo_3",
+      "type": "image",
+      "required": true,
+      "desc": "胶片第 3 张卡片摄影主图"
+    },
+    {
+      "key": "photo_4",
+      "type": "image",
+      "required": false,
+      "desc": "胶片第 4 张邻接预览卡摄影主图"
+    },
+    {
+      "key": "anchor_noun",
+      "type": "text",
+      "required": true,
+      "desc": "右侧第一行保持恒定的主体名词"
+    }
+  ],
+  "params": {
+    "step_frames": {
+      "default": 18,
+      "range": [
+        12,
+        28
+      ],
+      "desc": "每次切词时胶片步进一格的持续帧数"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:word-relay-filmstrip",
+    "license": "Apache-2.0"
+  }
+}

@@ -1,0 +1,487 @@
+<!-- MOTION BLOCK: mb-pull-back-isolation | ShotCraft PullBackIsolation (Apache-2.0) | Tight hero close-up → cubic ease-out pull-back → distance-ranked sibling extinction → calm illuminated isolation -->
+<section
+  class="mb-pbi"
+  data-motion-id="mb-pull-back-isolation"
+  aria-label="拉远孤立情绪收束镜头"
+>
+  <div class="mb-pbi__field" aria-hidden="true"></div>
+  <div class="mb-pbi__chamber" aria-hidden="true"></div>
+
+  <!-- Quiet architectural framing matte that widens as camera pulls back -->
+  <div class="mb-pbi__matte" aria-hidden="true">
+    <span class="mb-pbi__corner mb-pbi__corner--tl"></span>
+    <span class="mb-pbi__corner mb-pbi__corner--tr"></span>
+    <span class="mb-pbi__corner mb-pbi__corner--bl"></span>
+    <span class="mb-pbi__corner mb-pbi__corner--br"></span>
+  </div>
+
+  <!-- Camera zoom container centered on hero frame -->
+  <div class="mb-pbi__cam">
+    <!-- 8 architectural sibling frames laid out radially (extinguished nearest → farthest) -->
+    <div class="mb-pbi__sib" data-dx="-350" data-dy="-188" data-w="206" data-h="132" aria-hidden="true">
+      <span class="mb-pbi__sib-idx">02</span>
+      <span class="mb-pbi__sib-bar"></span>
+      <span class="mb-pbi__sib-line"></span>
+    </div>
+    <div class="mb-pbi__sib" data-dx="6" data-dy="-216" data-w="240" data-h="116" aria-hidden="true">
+      <span class="mb-pbi__sib-idx">03</span>
+      <span class="mb-pbi__sib-bar mb-pbi__sib-bar--wide"></span>
+      <span class="mb-pbi__sib-line"></span>
+    </div>
+    <div class="mb-pbi__sib" data-dx="354" data-dy="-182" data-w="214" data-h="138" aria-hidden="true">
+      <span class="mb-pbi__sib-idx">04</span>
+      <span class="mb-pbi__sib-bar"></span>
+      <span class="mb-pbi__sib-line"></span>
+    </div>
+    <div class="mb-pbi__sib" data-dx="-376" data-dy="6" data-w="194" data-h="128" aria-hidden="true">
+      <span class="mb-pbi__sib-idx">05</span>
+      <span class="mb-pbi__sib-bar mb-pbi__sib-bar--short"></span>
+      <span class="mb-pbi__sib-line"></span>
+    </div>
+    <div class="mb-pbi__sib" data-dx="384" data-dy="16" data-w="208" data-h="134" aria-hidden="true">
+      <span class="mb-pbi__sib-idx">06</span>
+      <span class="mb-pbi__sib-bar"></span>
+      <span class="mb-pbi__sib-line"></span>
+    </div>
+    <div class="mb-pbi__sib" data-dx="-342" data-dy="198" data-w="224" data-h="130" aria-hidden="true">
+      <span class="mb-pbi__sib-idx">07</span>
+      <span class="mb-pbi__sib-bar mb-pbi__sib-bar--wide"></span>
+      <span class="mb-pbi__sib-line"></span>
+    </div>
+    <div class="mb-pbi__sib" data-dx="18" data-dy="218" data-w="248" data-h="118" aria-hidden="true">
+      <span class="mb-pbi__sib-idx">08</span>
+      <span class="mb-pbi__sib-bar mb-pbi__sib-bar--short"></span>
+      <span class="mb-pbi__sib-line"></span>
+    </div>
+    <div class="mb-pbi__sib" data-dx="360" data-dy="192" data-w="212" data-h="132" aria-hidden="true">
+      <span class="mb-pbi__sib-idx">09</span>
+      <span class="mb-pbi__sib-bar"></span>
+      <span class="mb-pbi__sib-line"></span>
+    </div>
+
+    <!-- Illuminated hero frame -->
+    <article class="mb-pbi__hero">
+      <div class="mb-pbi__hero-head">
+        <span class="mb-pbi__hero-dot" aria-hidden="true"></span>
+        <span class="mb-pbi__hero-label" data-slot="label">Isolated Study</span>
+        <span class="mb-pbi__hero-badge" data-slot="metric">99.9%</span>
+      </div>
+      <div class="mb-pbi__hero-media">
+        <img class="mb-pbi__img" data-slot="photo_1" alt="唯一留存的核心聚焦画面" />
+      </div>
+      <div class="mb-pbi__hero-foot">
+        <span>01 / 09</span>
+        <span>Silence holds the frame</span>
+      </div>
+    </article>
+  </div>
+
+  <!-- Quiet closing caption revealed after pull-back settles -->
+  <p class="mb-pbi__caption" data-slot="caption">When the noise fades, one frame remains.</p>
+
+  <footer class="mb-pbi__hud" aria-hidden="true">
+    <span class="mb-pbi__hud-label">PULL-BACK · 1.85× → 0.68×</span>
+    <span class="mb-pbi__track"><i class="mb-pbi__track-fill"></i></span>
+  </footer>
+</section>
+<style data-motion-block="mb-pull-back-isolation">
+  .mb-pbi {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, 0 26px 64px color-mix(in srgb, var(--ink) 12%, transparent));
+    cursor: pointer;
+    user-select: none;
+  }
+  .mb-pbi__field {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 68% 58% at 50% 34%, color-mix(in srgb, var(--surface) 88%, transparent), transparent 72%),
+      var(--bg);
+  }
+  .mb-pbi__chamber {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    background:
+      radial-gradient(ellipse 46% 42% at 50% 50%, color-mix(in srgb, var(--accent) 16%, transparent) 0%, transparent 66%),
+      radial-gradient(ellipse 92% 84% at 50% 50%, transparent 32%, color-mix(in srgb, var(--ink) 16%, var(--bg)) 100%);
+    will-change: opacity;
+  }
+  .mb-pbi__matte {
+    position: absolute;
+    inset: 28px 34px;
+    pointer-events: none;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-pbi__corner {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    border-color: color-mix(in srgb, var(--ink) 28%, transparent);
+    border-style: solid;
+    border-width: 0;
+  }
+  .mb-pbi__corner--tl { left: 0; top: 0; border-left-width: 1px; border-top-width: 1px; }
+  .mb-pbi__corner--tr { right: 0; top: 0; border-right-width: 1px; border-top-width: 1px; }
+  .mb-pbi__corner--bl { left: 0; bottom: 0; border-left-width: 1px; border-bottom-width: 1px; }
+  .mb-pbi__corner--br { right: 0; bottom: 0; border-right-width: 1px; border-bottom-width: 1px; }
+
+  .mb-pbi__cam {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0;
+    height: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+
+  .mb-pbi__sib {
+    position: absolute;
+    border-radius: 14px;
+    background: var(--surface-subtle, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+    box-shadow: var(--shadow-card, 0 12px 28px color-mix(in srgb, var(--ink) 8%, transparent));
+    padding: 14px 16px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    will-change: transform, opacity;
+  }
+  .mb-pbi__sib-idx {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+  }
+  .mb-pbi__sib-bar {
+    display: block;
+    width: 58%;
+    height: 36%;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+  }
+  .mb-pbi__sib-bar--wide { width: 78%; }
+  .mb-pbi__sib-bar--short { width: 42%; }
+  .mb-pbi__sib-line {
+    display: block;
+    width: 66%;
+    height: 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+
+  .mb-pbi__hero {
+    position: absolute;
+    left: -196px;
+    top: -138px;
+    width: 392px;
+    height: 276px;
+    border-radius: 18px;
+    background: var(--surface);
+    border: 1px solid color-mix(in srgb, var(--line) 96%, transparent);
+    padding: 16px 18px 14px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    z-index: 3;
+    will-change: box-shadow;
+  }
+  .mb-pbi__hero-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .mb-pbi__hero-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+  .mb-pbi__hero-label {
+    font-size: 12px;
+    font-weight: 660;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .mb-pbi__hero-badge {
+    margin-left: auto;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+  .mb-pbi__hero-media {
+    position: relative;
+    flex: 1;
+    border-radius: 11px;
+    overflow: hidden;
+    background: var(--surface-subtle, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  }
+  .mb-pbi__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .mb-pbi__hero-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+
+  .mb-pbi__caption {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 52px;
+    margin: 0;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 520;
+    letter-spacing: 0.02em;
+    color: var(--muted);
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+  .mb-pbi__hud {
+    position: absolute;
+    left: 28px;
+    right: 28px;
+    bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .mb-pbi__hud-label {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 78%, transparent);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .mb-pbi__track {
+    width: 86px;
+    height: 2px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--ink) 16%, transparent);
+  }
+  .mb-pbi__track-fill {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--accent);
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
+  }
+
+  @media (max-width: 680px) {
+    .mb-pbi__hero {
+      left: -150px;
+      top: -112px;
+      width: 300px;
+      height: 224px;
+    }
+    .mb-pbi__caption {
+      bottom: 54px;
+      font-size: 12px;
+      padding: 0 20px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-pbi__cam {
+      transform: scale(0.86) !important;
+    }
+    .mb-pbi__sib {
+      opacity: 0.18 !important;
+      filter: none !important;
+      transform: none !important;
+    }
+    .mb-pbi__chamber,
+    .mb-pbi__matte,
+    .mb-pbi__caption {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    .mb-pbi__track {
+      display: none;
+    }
+  }
+</style>
+<script data-motion-block="mb-pull-back-isolation">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-pull-back-isolation"] = function mountPullBackIsolation(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const cam = root.querySelector(".mb-pbi__cam");
+    const chamber = root.querySelector(".mb-pbi__chamber");
+    const matte = root.querySelector(".mb-pbi__matte");
+    const hero = root.querySelector(".mb-pbi__hero");
+    const caption = root.querySelector(".mb-pbi__caption");
+    const trackFill = root.querySelector(".mb-pbi__track-fill");
+    const sibEls = Array.from(root.querySelectorAll(".mb-pbi__sib"));
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+    const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+    const easeInOutQuad = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+    const ramp = (f, start, dur, fn) => fn(clamp((f - start) / dur, 0, 1));
+
+    const startScale = typeof opts.start_scale === "number" ? clamp(opts.start_scale, 1.35, 2.3) : 1.85;
+    const endScale = typeof opts.end_scale === "number" ? clamp(opts.end_scale, 0.52, 0.84) : 0.68;
+
+    // Parse siblings & rank by Euclidean distance from hero center (nearest extinguishes first)
+    const sibs = sibEls.map((el) => {
+      const dx = Number(el.dataset.dx || 0);
+      const dy = Number(el.dataset.dy || 0);
+      const w = Number(el.dataset.w || 200);
+      const h = Number(el.dataset.h || 128);
+      el.style.width = `${w}px`;
+      el.style.height = `${h}px`;
+      el.style.left = `${dx - w / 2}px`;
+      el.style.top = `${dy - h / 2}px`;
+      return { el, dist: Math.hypot(dx, dy) };
+    });
+
+    const ranked = sibs.map((_, i) => i).sort((a, b) => sibs[a].dist - sibs[b].dist);
+    const fadeStart = [];
+    ranked.forEach((idx, rank) => {
+      fadeStart[idx] = 28 + rank * 8;
+    });
+
+    const TOTAL = 150;
+    const FADE_DUR = 16;
+
+    function render(t) {
+      if (reduced) return;
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      const f = p * TOTAL;
+      const compact = (root.getBoundingClientRect().width || 924) <= 680;
+      const scStart = compact ? startScale * 0.88 : startScale;
+      const scEnd = compact ? endScale * 1.06 : endScale;
+
+      // Camera pull-back: 0–110f easeOutCubic, 110–150f calm hold
+      const scale = mix(scStart, scEnd, ramp(f, 0, 110, easeOutCubic));
+      if (cam) {
+        cam.style.transform = `scale(${scale.toFixed(4)})`;
+      }
+
+      // Siblings extinguish nearest → farthest: opacity leads (easeOut), blur & sink follow
+      sibs.forEach((s, i) => {
+        const k = clamp((f - fadeStart[i]) / FADE_DUR, 0, 1);
+        const op = 1 - easeOutCubic(k);
+        const dk = k * k;
+        s.el.style.opacity = op.toFixed(3);
+        s.el.style.transform = `scale(${mix(1, 0.96, k).toFixed(4)})`;
+        s.el.style.filter = k > 0.01 ? `blur(${(k * 4).toFixed(2)}px) brightness(${mix(1, 0.72, dk).toFixed(3)})` : "none";
+      });
+
+      // Surrounding quiet atmospheric chamber & matte framing lines fade in (60–110f)
+      const bgT = ramp(f, 58, 52, easeInOutQuad);
+      const glow = ramp(f, 56, 44, easeInOutQuad);
+
+      if (chamber) {
+        chamber.style.opacity = bgT.toFixed(3);
+      }
+      if (matte) {
+        matte.style.opacity = bgT.toFixed(3);
+        matte.style.transform = `scale(${mix(1.06, 1.0, bgT).toFixed(4)})`;
+      }
+      if (hero) {
+        const breath = f > 110 ? Math.sin(((f - 110) / 40) * Math.PI * 2) * 0.04 : 0;
+        const g = clamp(glow + breath, 0, 1);
+        hero.style.boxShadow =
+          `0 24px 64px color-mix(in srgb, var(--ink) ${mix(10, 20, g).toFixed(1)}%, transparent), ` +
+          `0 0 ${(48 * g).toFixed(1)}px color-mix(in srgb, var(--accent) ${(g * 28).toFixed(1)}%, transparent), ` +
+          `0 0 ${(110 * g).toFixed(1)}px color-mix(in srgb, var(--accent-soft, var(--accent)) ${(g * 20).toFixed(1)}%, transparent)`;
+      }
+      if (caption) {
+        const capP = ramp(f, 98, 28, easeOutCubic);
+        caption.style.opacity = capP.toFixed(3);
+        caption.style.transform = `translate3d(0, ${((1 - capP) * 10).toFixed(1)}px, 0)`;
+      }
+      if (trackFill) {
+        trackFill.style.transform = `scaleX(${p.toFixed(4)})`;
+      }
+    }
+
+    let externalLocked = false;
+    let rafId = 0;
+    let startTs = performance.now();
+    const LOOP_MS = 5800;
+
+    function setProgress(t) {
+      externalLocked = true;
+      render(t);
+    }
+
+    const onClick = () => {
+      if (reduced) return;
+      externalLocked = false;
+      startTs = performance.now();
+    };
+    root.addEventListener("click", onClick);
+
+    render(0);
+
+    if (!reduced) {
+      const tick = (now) => {
+        if (!externalLocked && !document.hidden) {
+          const elapsed = (now - startTs) % LOOP_MS;
+          const t = clamp(elapsed / (LOOP_MS * 0.86), 0, 1);
+          render(t);
+        }
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        cancelAnimationFrame(rafId);
+        root.removeEventListener("click", onClick);
+      },
+    };
+  };
+</script>

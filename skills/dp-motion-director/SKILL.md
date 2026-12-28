@@ -1,56 +1,36 @@
 ---
 name: dp-motion-director
-description: DesignPod 跨媒介动效总导演技能：先调灵感库动效积木（search_motion → get_motion 无损取源码），再用「底线锁死 + 创意松绑」的导演逻辑编排情绪起伏、唯一招牌高光与物理手感，按需路由到 4 本专项手册；100% 继承当前 DESIGN.md 配色与字体绝不改色。（动效导演/动效库/节奏编排/卷轴/分层/物理手感/粒子/Shader/3D）
+description: DesignPod 跨媒介动效总导演技能（薄共用内功 + 分品类招式册）：先在统一设计规范下定主骨架、情绪弧线与物理动词，再调灵感库动效积木（plan_motion_cast / search_motion → get_motion 无损取源码）挑选改造，并按当前媒介只挂载对应分册；100% 继承当前 DESIGN.md 配色与字体绝不改色。（动效导演/动效库/节奏编排/卷轴/分层/物理手感/粒子/Shader/3D）
 ---
 
-# DesignPod Motion Director — 网页动效总导演
+# DesignPod Motion Director — 跨媒介动效总导演
 
-> **核心理念：底线锁死，创意松绑。**
+> **核心理念：底线锁死，创意松绑；先定方向，再查积木；按媒介分层，绝不串味。**
 > 下方 4 条底线绝不妥协；底线之上的结构、弧线、节奏与招牌创意全是参考坐标系，鼓励按具体题材组合、变体甚至破格发明——只要逻辑自洽、不落入默认 AI 模板。
 
 ---
 
 ## 不可妥协的 4 条硬底线（The Floor）
 
-1. **视觉边界绝不越权**：只管怎么动，不私自换皮。所有光效、阴影、遮罩、粒子、Shader 与模糊边缘 100% 绑定当前激活的 `DESIGN.md` 语义变量（`var(--bg)` / `var(--surface)` / `var(--ink)` / `var(--accent)` / `currentColor`），严禁自带紫蓝极光或改动字体与圆角。
-2. **物理自洽、告别 AI 套路**：全站遵循同一套物理气质（同一缓动与速度家族），严禁上屏机械硬切、下屏突然 Q 弹；严禁给每个区块机械重复同款 `fade-up` 淡入上移。
-3. **可打断、可倒滚、真流畅**：所有交互动画中途可无缝转向（绝不跳帧或锁死点击）；所有滚动联动必须支持慢滚、快甩、倒滚与中段刷新严丝合缝。
+1. **视觉边界绝不越权**：只管怎么动，不私自换皮。所有光效、阴影、遮罩、粒子、Shader 与模糊边缘 100% 绑定当前激活的 `DESIGN.md` 语义变量（`var(--bg)` / `var(--surface)` / `var(--ink)` / `var(--accent)` / `currentColor`），严禁自带紫蓝极光或改动字体与圆角；**严禁手绘大尺寸写实/人物/场景插画 `<svg>`**（写实画面交给视觉导演，硬件剖面/架构拓扑/出版级数据图表交给 `dp-svg-craft` 精密矢量导演并通过 `data-loom-svg-slot` 与 `<g id="part-...">` 分组联动驱动）。
+2. **物理自洽、告别 AI 套路（融入 Emil Kowalski 交互纪律）**：全站遵循同一套物理气质（同一缓动与速度家族），严禁上屏机械硬切、下屏突然 Q 弹；严禁给每个区块机械重复同款 `fade-up` 淡入上移；**严禁 `scale(0)` 凭空蹦出**（弹窗/浮层从 `0.95` 或触发点自然展开）；常规交互反馈 `<300ms` 干脆利落。
+3. **可打断、可倒滚、真流畅，且单块升级零破坏**：所有交互动画中途可无缝转向（绝不跳帧或锁死点击）；所有滚动联动必须支持慢滚、快甩、倒滚与中段刷新严丝合缝；在 Stage ③ 单块升级网页高潮区块（`data-loom-motion-tier="signature"`）时，从 169 动效模板库提取物理核并彻底剥壳，**严格原样保留区块内已有的 `data-loom-img-slot` / `data-loom-svg-slot` 占位标记**，样式作用域锁在目标 `#sectionId` 下绝不污染静止呼吸幕。
 4. **静态底盘、触屏与离屏兜底**：无 JS/WebGL 时核心标题、视觉与主操作依然完整可读；移动端 `:hover` 隔离在 `@media (hover: hover)` 且有触屏版交互；`prefers-reduced-motion: reduce` 保留清晰状态切换；离屏与后台标签页自动暂停 `rAF` 与 WebGL。
 
 ---
 
-## Step 0 · 动效积木库优先接口（两段式无损调用）& 任务规模伸缩
+## 按媒介与任务规模快速分流（拒绝串味与官僚填表）
 
-### A. 优先检索 DesignPod 动效积木库（`loom_inspiration`）
-凡需招牌动效、跨屏转场、数据动态标注或微交互，**先查库再手写**。动效本身不锁死视觉风格与使用端（换 `DESIGN.md` 变量即换皮，改触发即跨网页/PPT/视频），请按**内容形态 + 叙事动作 + 能量档位 + 物理手感**调用：
-1. **整页/多段任务首选 · 导演一次配角**：调 `loom_inspiration({ action: "plan_motion_cast", sections: [{ name, content_shape?, narrative_job?, q?, available_assets?, preferred_energy? }], preferred_feel?, max_signatures?: 1, diversify?: true })`。
-   - 引擎自动按节奏预算控死整页音量（默认最多 1 个 `signature` 高潮 + 1~2 个 `choreographed` 主叙事 + 若干同手感 `micro` 微交互，绝不重复同款积木），并保证全站物理手感统一。
-2. **单块精准查库**：调 `loom_inspiration({ action: "search_motion", content_shape?, narrative_job?, energy_role?, feel?, footprint?, q?, available_assets?, supports_progress_t?, diversify? })`（查看全部维度可调 `action: "get_motion_facets"`）。
-   - **5 个本质查询维度（告别瞎猜「文字动效/开头动效」）**：
-     - `content_shape`（手里有什么料）：`headline-only` / `before-after-pair` / `feature-to-metric-pair` / `multi-item-cards` / `single-hero-media` / `single-kpi-number` / `nav-links-or-icons` / `action-button` / `sortable-list` / `logo-or-gallery-strip` / `metric-series` / `overlay-sheet`；
-     - `narrative_job`（想让观众懂什么）：`prove-contrast` / `reveal-payoff` / `unpack-steps` / `focus-on-detail` / `elevate-number` / `reward-interaction` / `establish-atmosphere` / `organize-items`；
-     - `energy_role`（音量档位）：`signature`（招牌高潮）/ `choreographed`（主叙事）/ `micro`（克制微动效）；
-     - `feel`（物理手感）：`crisp` / `heavy` / `smooth` / `fluid` / `light`；
-     - `footprint`（空间占位）：`full-viewport` / `section-block` / `card-unit` / `inline-control`。
-   - **唯一硬门槛 `available_assets`**：务必如实传入已有素材（如 `["single-image"]`、`["dual-aligned-image"]`、`["data-series"]` 或 `[]`），工具会自动过滤掉缺素材的积木（`requires_assets: ["none"]` 永远兼容）；其余维度支持软降级兜底，不会因条件偏严查出空结果。
-3. **第二段 · 无损拉源码**：对选角命中的积木调 `loom_inspiration({ action: "get_motion", item_id, target?: "html" | "react" | "vue" })` 拿完整 `meta` 与逐字无损的 `templateHtml`。
-4. **无损装配铁律**：
-   - **保真核心引擎**：原样保留 `templateHtml` 里的物理弹簧、滚动进度、SVG 滤镜与 `prefers-reduced-motion` 兜底，严禁自行“简化重写”；
-   - **只改槽位、参数与驱动**：按 `meta.slots` 填入当前项目真实文案/图片/数据，按 `meta.params` 微调阻尼/角度/半径；网页默认走滚动/点击/指针驱动，PPT 与 `loom_clip(action: "render_code_video")` 视频逐帧渲染时优先复用 `setProgress(t ∈ [0, 1])` 或按需改写触发；
-   - **100% 吃当前 `DESIGN.md`**：将 `meta.tokens_contract` 绑定到当前页面/PPT 的语义 CSS 变量（`--bg` / `--surface` / `--ink` / `--muted` / `--accent` / `--line`），严禁硬编码色值。
-5. **未命中或需定制创意**：进入下方导演流程，**按需只读命中的 1～2 本参考手册**。
-
-### B. 按任务规模自动伸缩（拒绝官僚填表）
-- **完整官网 / 品牌发布页 / 作品集**：完整走 Step 1 → Step 4（心中或简短锁定主骨架、情绪起伏与招牌高光，不写冗长公文）。
-- **单屏 Hero / 局部区块 / 组件动效**：只需锁定「物理动词 + 这块的核心动作」，直接查对应手册开工。
-- **用户已指定具体创意或参考**：尊重用户方向，直接用导演原则打磨它的节奏、曲线与兜底，不强行推翻。
-- **文档中心 / 后台管理 / 法律条款 / 纯表单**：直接判定为 `micro-only`（仅瞬时按压、焦点与状态切换，禁用一切卷轴与氛围特效）。
+- **演示文稿（PPT 1280×720）**：只挂 [references/slides.md](references/slides.md)（`.loom-slide.is-active` 一拍落定与导出安全红线），完全剥离网页滚轮与 WebGL 重场景。
+- **软件 / 应用工作台 / 文档中心 / 后台管理**：只挂 [references/app.md](references/app.md)（`micro-only` 120–240ms 瞬时状态反馈，禁用一切卷轴与氛围特效）。
+- **完整官网 / 品牌发布页 / 作品集**：完整走 Step 1（先在大设计规范下定方向）→ Step 2（查动效积木库挑选改造）→ Step 3（节奏与单屏主次）→ Step 4（按需只挂 1–2 本网页手册 `01`–`04`）。
+- **单屏 Hero / 局部区块 / 用户已指定创意**：锁定「物理动词 + 这块的核心动作」即可直接选积木或查对应手册开工，不强行推翻用户方向。
 
 ---
 
-## Step 1 · 创意坐标系（参考原型，允许主次组合与破格发明）
+## Step 1 · 先在大设计规范下定创意坐标系（先定方向，再查库）
 
-动工前摒弃“高级、现代、酷炫”这类空词，用 **3 个具体维度** 定出本页的气质：
+动工前摒弃“高级、现代、酷炫”这类空词，在当前 `DESIGN.md` 与业务架构下先用 **3 个具体维度** 定出本页的动效气质：
 
 ### 1. 主导骨架参考（Primary Spine）
 > *配色决定页面长什么样，骨架决定页面「是什么」。允许整页定 1 条主骨架并局部混入辅助结构（例如“电影一镜开场 → 策展画廊选色 → 双栏对照测性能”），也可按题材发明全新结构——只需同时写下 **2 条「本页绝不碰的俗套」** 防止滑回默认模板。*
@@ -80,37 +60,45 @@ description: DesignPod 跨媒介动效总导演技能：先调灵感库动效积
 
 ---
 
-## Step 2 · 节奏起伏与招牌高光（有峰必有谷）
+## Step 2 · 带着已定方向查动效积木库（克制选角 + 取核脱壳）
 
-1. **情绪与景别先于手法**：先想清每一屏让用户感受到什么情绪变化，并刻意错开景别尺度（`远景定场 → 中景推进 → 微距特写 → 拉远留白`），彻底打破“每屏一样大”的模板感；相邻两屏情绪重复则先合并精简，手法尽量错开。
-2. **有峰必有谷（给高潮留对比）**：
-   - 常规营销/叙事长页，建议让 **30%～50% 的区块保持安静克制**，把视觉能量集中在 **1 个招牌高光**（超长旗舰页最多 1 主 + 1 次）；
-   - 全屏 3D / 连续探索型网站，则用 **镜头停顿、景深拉远、降速留白** 来制造呼吸感，不生搬硬套静态白底比例。
-3. **把招牌高光想透再写代码**：至少明确 5 件事——**怎么触发 / A→B 怎么紧扣物理动词 / 3 秒内用户凭什么一眼知道能互动 / 手机触屏怎么玩 / 弱动效或失败时怎么优雅降级**。
+方向定好后，优先按已确定的**内容形态 + 叙事动作 + 能量档位 + 物理手感**检索 DesignPod 动效积木库（`loom_inspiration`，现已内置 **169 个**双主题真机验真积木），但严守**「少而狠 · 取核脱壳」**铁律——动效库是**物理引擎素材库**，不是拿来每屏贴一个独立 Demo 白盒的模板拼盘：
+1. **整页/多段任务首选 · 导演一次配角**：调 `loom_inspiration({ action: "plan_motion_cast", sections: [{ name, content_shape?, narrative_job?, q?, available_assets?, preferred_energy? }], preferred_feel?, max_signatures?: 2, max_choreographed?: 1, max_micro?: 2, diversify?: true })`。
+   - 引擎代码级硬控克制节奏：**最多 1～2 个 `signature` 高潮 + 最多 1 个 `choreographed` 主叙事 + 最多 2 个同手感 `micro` 微交互**，禁止相邻两屏连续上重型交互舞台，并在 4 屏以上的页面强制保留 **≥40% `keep-static` 安静排版呼吸屏**（严禁给 `keep-static` 板块私自加戏）。
+2. **单块精准查库**：调 `loom_inspiration({ action: "search_motion", content_shape?, narrative_job?, energy_role?, feel?, footprint?, q?, available_assets?, supports_progress_t?, diversify? })`（查看全部维度可调 `action: "get_motion_facets"`）。
+   - **5 个本质查询维度**：
+     - `content_shape`：`headline-only` / `before-after-pair` / `feature-to-metric-pair` / `multi-item-cards` / `single-hero-media` / `single-kpi-number` / `nav-links-or-icons` / `action-button` / `sortable-list` / `logo-or-gallery-strip` / `metric-series` / `overlay-sheet`；
+     - `narrative_job`：`prove-contrast` / `reveal-payoff` / `unpack-steps` / `focus-on-detail` / `elevate-number` / `reward-interaction` / `establish-atmosphere` / `organize-items`；
+     - `energy_role`：`signature` / `choreographed` / `micro`；
+     - `feel`：`crisp` / `heavy` / `smooth` / `fluid` / `light`；
+     - `footprint`：`full-viewport` / `section-block` / `card-unit` / `inline-control`。
+   - **唯一硬门槛 `available_assets`**：务必如实传入已有素材（如 `["single-image"]`、`["dual-aligned-image"]`、`["data-series"]` 或 `[]`），工具会自动过滤缺素材的积木。
+3. **取核脱壳 · 一体融入宿主版式（严禁照搬预览盒）**：对 `decision: "assigned"` 的积木调 `loom_inspiration({ action: "get_motion", item_id, target?: "html" | "react" | "vue" })` 取回源码后，**只抽取其物理内核**（弹簧参数、贝塞尔曲线、高 DPI `<canvas>` 渲染算法、滚动/指针交互状态机与 `prefers-reduced-motion` 兜底），**必须彻底剥离预览外壳**：
+   - **必删**：原模板的 `960×600` 固定演示白盒、多余圆角边框、演示眉标（如 `SPATIAL GALLERY · 3D RING`）、参数标尺/脚注（如 `BEZIER 300ms` / `45° DETENTS` / `AUTO SCAN` / `FPS`）与独立“点击重播”控件；
+   - **重构融入**：直接按宿主页面当前 `DESIGN.md` 的网格、留白、字号比例和真实业务内容重新长出 DOM 结构，可自由改触发方式（滚轮 ↔ 点击 ↔ 视口入场 ↔ PPT/视频 `setProgress(t)`），让用户感觉动效是**天生为这个品牌长出来的**，绝不拼出“一屏一个 Demo 框”；
+   - **单块物理隔离升级（Stage ③ 协同原则）**：动效导演直接看着已写好的真实网页高潮区块（`<section data-loom-motion-tier="signature">`）与 `:root` 配色做单块剥壳升级，**严禁碰静止呼吸幕，严禁丢弃区块内的图片槽（`data-loom-img-slot`）或矢量槽（`data-loom-svg-slot`）**，所有新增样式锁在 `#sectionId` 作用域内并带防坏回滚闸门。
+4. **未命中或需定制创意**：按需挂载 Step 4 中命中的 1～2 本专项手册。
 
 ---
 
-## Step 3 · 单屏编排秩序与角色分化
+## Step 3 · 节奏起伏、招牌高光与单屏秩序
 
-- **单屏三层主次（一屏只演一出戏）**：`Anchor（唯一主角大动作）→ Support（2～4 个配角顺着方向错峰跟进，在前一层 30%～50% 时叠入）→ Detail（编号/细线/微标签最后快收）`。
-- **按角色分化，绝不按区块套模板**：
-  - **演示机制 > 纯装饰**：能把产品原理、结构拆解或前后变化演出来的动效优先给足预算。
-  - **正在被阅读的正文保持稳定**：段落文字不乱加视差漂移，不藏成 `opacity: 0` 等滚到才憋出来。
-  - **活的 ≠ 吵的（Alive, not busy）**：挑 2～3 类主要互动角色（主 CTA、作品卡、导航项），用全站同一个「物理动词」回应悬停与聚焦——绝不只改文字颜色，也绝不把磁吸 + 翻字 + 光标圆点 + 霓虹边全堆一块。
-- **单主渲染器协同**：整页明确 1 套主滚动/渲染驱动（CSS/WAAPI、GSAP+Lenis、Canvas 2D 或 Three.js/WebGL），避免多套独立 `rAF` 或滚动劫持互相打架。
+1. **情绪与景别先于手法**：先想清每一屏的情绪变化并错开景别尺度（`远景定场 → 中景推进 → 微距特写 → 拉远留白`），相邻两屏情绪重复先合并精简。
+2. **有峰必有谷**：常规叙事页让 **30%～50% 区块安静克制**，能量聚焦在 **1 个招牌高光**（超长旗舰页最多 1 主 + 1 次）；全屏 3D 站用镜头停顿与景深拉远制造呼吸感。招牌高光动工前明确：触发方式、物理动词、3 秒可发现性、手机触屏版与弱动效降级。
+3. **单屏三层主次**：`Anchor（唯一主角大动作）→ Support（2～4 个配角在前一层 30%～50% 时叠入）→ Detail（编号/细线/微标签快收）`。演示机制优先于纯装饰；正在被阅读的正文保持稳定不漂移；**单主渲染器协同**（整页明确 1 套主滚动/渲染驱动，杜绝多套 `rAF` 互殴）。
 
 ---
 
-## Step 4 · 按需路由到 4 本专项手册（用哪本才读哪本）
+## Step 4 · 按需路由到分册与专项手册（只挂当前需要的 1–2 本）
 
-定好节奏与招牌高光后，**只打开当前页面真正需要的 1～2 本手册**拿精确参数与实战技法：
-
-| 专项手册 | 解决什么问题 | 何时必读 |
+| 专项手册 / 媒介分册 | 解决什么问题 | 何时必读 |
 | :--- | :--- | :--- |
-| **[01-physics-and-rhythm.md](references/01-physics-and-rhythm.md)** | 速度感、重量感、物理曲线与弹簧、5 类触发驱动、视线连贯与中途可打断、垃圾 AI 动效黑名单、60fps 合成底线 | **几乎每页必读**（定全站缓动、时长标尺、手感与反垃圾动效） |
-| **[02-scroll-and-layering.md](references/02-scroll-and-layering.md)** | 何时绑滚动决策、景别分镜与 2.5D 摄影机调度、卷轴钉屏、纯函数竖滚横移、透明抠图跨幕交接、多层 Z 轴景深、渐进虚化、遮罩揭幕与动态排版 | 涉及卷轴叙事、2.5D 运镜分层、横移画卷或文字/遮罩揭幕时读 |
-| **[03-optics-fx-and-3d.md](references/03-optics-fx-and-3d.md)** | 3 档防土决策：第 1 档光学材质与真图增强（探照灯边、双真图透视、抠图重打光、液态玻璃、颗粒）→ 第 2 档真图 GPU 表面 Shader → 第 3 档真 3D 摄影机路径与粒子严控闸门 | 招牌高光涉及光学材质、真图表面 Shader、或过门槛启用真 3D 摄影机/粒子时读 |
-| **[04-tech-stack-map.md](references/04-tech-stack-map.md)** | CSS/WAAPI、GSAP+Lenis、SVG、Canvas 2D、Three.js/WebGL 职责分工、防冲突同步规范与单文件 HTML 零报错起手式 | 选定技术组合与搭建单文件工程底座前读 |
+| **[slides.md](references/slides.md)** | 1280×720 演示文稿 `.is-active` 一拍三层错峰、PPTX/PDF 导出安全与 `data-loom-audit="1"` 立即落定 | **做 PPT 时唯一挂载**（不读网页卷轴/3D 手册） |
+| **[app.md](references/app.md)** | 软件/应用界面 `micro-only` 120–240ms 瞬时状态反馈与交互打断纪律 | **做软件/应用 UI 时唯一挂载** |
+| **[01-physics-and-rhythm.md](references/01-physics-and-rhythm.md)** | 速度感、重量感、物理曲线与弹簧、5 类触发驱动、中途可打断、垃圾 AI 动效黑名单、60fps 合成底线 | **网页几乎必读**（定全站缓动与手感） |
+| **[02-scroll-and-layering.md](references/02-scroll-and-layering.md)** | 何时绑滚动决策、2.5D 摄影机调度、卷轴钉屏、横移画卷、透明抠图跨幕交接、多层景深与动态排版 | 网页涉及卷轴叙事、2.5D 运镜或遮罩揭幕时读 |
+| **[03-optics-fx-and-3d.md](references/03-optics-fx-and-3d.md)** | 3 档防土决策：光学材质与真图增强 → 真图 GPU 表面 Shader → 严控闸门的真 3D 摄影机与粒子 | 网页招牌高光涉及光学材质、Shader 或真 3D 时读 |
+| **[04-tech-stack-map.md](references/04-tech-stack-map.md)** | CSS/WAAPI、GSAP+Lenis、SVG、Canvas 2D、Three.js/WebGL 职责分工与单文件零报错起手式 | 网页搭建复合技术底座前读 |
 
 ---
 

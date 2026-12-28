@@ -21,7 +21,7 @@
 - **流式实时声明槽位**：`<img data-loom-image-prompt="主体、材质、光线、景别描述（画内零文字零水印）" data-loom-treatment="..." data-loom-aspect="16:9|4:3|1:1" data-loom-safe-zone="left-50|right-50|edge-frame|..." data-loom-bg-hex="#..." alt="..." style="width:100%;height:100%;object-fit:cover|contain;display:block;" />`
 
 整套至少混用 **2–3 种**形态，拒绝清一色 1px 矩形方框：
-1. **`cutout`（透明抠图悬浮）**：加 `data-loom-cutout="true"`，`object-fit: contain`，去外框配克制 `drop-shadow`（或按像素实测融底）。
+1. **`cutout`（透明前景悬浮）**：加 `data-loom-cutout="true"`，`object-fit: contain`，去外框并由生图模型原生透明底或同底四边羽化融底，底部用独立静态 `radial-gradient` 接触影落地（禁在动效层叠加耗性能的 `filter: drop-shadow`）。
 2. **`layered-depth`（前后分层叠压）**：底景 `z:1` → 可编辑巨型标题 `z:2` → 前景透明抠图主体 `z:3`（`pointer-events:none; object-fit:contain`）轻压字缘。
 3. **`seamless-bleed`（同底融边出血）**：加 `data-loom-bg-hex` + `data-loom-safe-zone`，贴死画布对应边并用平滑 `mask-image` 羽化融进底色，零边框硬切口。
 4. **`editorial-shape`（建筑感非矩形画幅）**：拱门、胶囊、切角 `clip-path` 或半屏纯出血。

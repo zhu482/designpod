@@ -312,6 +312,7 @@ export interface MotionCastPlanInput {
   readonly preferredFeel?: string | undefined;
   readonly maxSignatures?: number | undefined;
   readonly maxChoreographed?: number | undefined;
+  readonly maxMicro?: number | undefined;
   readonly supportsProgressT?: boolean | undefined;
   readonly diversify?: boolean | undefined;
   readonly seed?: number | undefined;
@@ -325,7 +326,11 @@ export interface MotionCastPlanResult {
     readonly choreographedUsed: number;
     readonly maxChoreographed: number;
     readonly microUsed: number;
+    readonly maxMicro: number;
+    readonly quietCount: number;
+    readonly totalSections: number;
   };
+  readonly pacingRule: string;
   readonly assignments: readonly MotionCastAssignment[];
 }
 
@@ -334,6 +339,7 @@ export interface MotionItemDetail {
   readonly templateHtml: string;
   readonly requestedTarget: MotionTarget;
   readonly adapterHint?: string | undefined;
+  readonly adaptationContract: string;
   readonly hasDemo: boolean;
   readonly origin: "bundled" | "overlay";
 }
@@ -802,7 +808,7 @@ export class MotionLibraryService {
   readonly #bundledDir: string | null;
   readonly #overlayDir: string | null;
   #cachedItems: Map<string, LoadedCatalogItem> | null = null;
-  #cachedOverlayMtimeMs: number | null = null;
+  #cachedCatalogSignature: string | null = null;
 
   constructor(
     options: {
@@ -818,26 +824,26 @@ export class MotionLibraryService {
     this.#overlayDir = options.overlayDir ?? null;
   }
 
-  private overlaySignature(): number | null {
-    if (!this.#overlayDir || !fs.existsSync(this.#overlayDir)) return null;
+  private dirSignature(dir: string | null): number | null {
+    if (!dir || !fs.existsSync(dir)) return null;
     try {
-      const indexPath = path.join(this.#overlayDir, "index.json");
+      const indexPath = path.join(dir, "index.json");
       if (fs.existsSync(indexPath)) {
         return fs.statSync(indexPath).mtimeMs;
       }
-      const itemsPath = path.join(this.#overlayDir, "items");
+      const itemsPath = path.join(dir, "items");
       if (fs.existsSync(itemsPath)) {
         return fs.statSync(itemsPath).mtimeMs;
       }
-      return fs.statSync(this.#overlayDir).mtimeMs;
+      return fs.statSync(dir).mtimeMs;
     } catch {
       return null;
     }
   }
 
   private loadCatalog(): Map<string, LoadedCatalogItem> {
-    const overlayMtime = this.overlaySignature();
-    if (this.#cachedItems && this.#cachedOverlayMtimeMs === overlayMtime) {
+    const signature = `${this.dirSignature(this.#bundledDir) ?? "none"}|${this.dirSignature(this.#overlayDir) ?? "none"}`;
+    if (this.#cachedItems && this.#cachedCatalogSignature === signature) {
       return this.#cachedItems;
     }
 
@@ -854,13 +860,13 @@ export class MotionLibraryService {
     }
 
     this.#cachedItems = byId;
-    this.#cachedOverlayMtimeMs = overlayMtime;
+    this.#cachedCatalogSignature = signature;
     return byId;
   }
 
   invalidateCache(): void {
     this.#cachedItems = null;
-    this.#cachedOverlayMtimeMs = null;
+    this.#cachedCatalogSignature = null;
   }
 
   getFacets(): MotionFacetsResponse {
@@ -1039,7 +1045,7 @@ export class MotionLibraryService {
         : DEFAULT_MIN_QUALITY_SCORE;
     const limit =
       typeof input.limit === "number" && Number.isFinite(input.limit)
-        ? Math.max(1, Math.min(50, Math.round(input.limit)))
+        ? Math.max(1, Math.min(500, Math.round(input.limit)))
         : 12;
 
     const allEntries = [...this.loadCatalog().values()].map((c) => c.entry);
@@ -1184,7 +1190,13 @@ export class MotionLibraryService {
 
   planCast(input: MotionCastPlanInput): MotionCastPlanResult {
     const maxSignatures = Math.max(0, Math.min(3, Math.round(input.maxSignatures ?? 1)));
-    const maxChoreographed = Math.max(0, Math.min(5, Math.round(input.maxChoreographed ?? 2)));
+    const maxChoreographed = Math.max(0, Math.min(4, Math.round(input.maxChoreographed ?? 1)));
+    const maxMicro = Math.max(0, Math.min(6, Math.round(input.maxMicro ?? 2)));
+    const totalSections = input.sections.length;
+    // Enforce 35%-50% calm editorial breathing sections on multi-section pages (4+ sections)
+    const maxAssignedTotal =
+      totalSections >= 4 ? Math.max(2, Math.floor(totalSections * 0.6)) : totalSections;
+
     const rawFeel = input.preferredFeel?.trim() || undefined;
     let lockedFeel: MotionFeel | null = null;
     if (rawFeel) {
@@ -1199,10 +1211,25 @@ export class MotionLibraryService {
     let signaturesUsed = 0;
     let choreographedUsed = 0;
     let microUsed = 0;
+    let assignedTotal = 0;
+    let quietCount = 0;
+    let prevWasHeavy = false;
     const usedIds = new Set<string>();
     const assignments: MotionCastAssignment[] = [];
 
     for (const sec of input.sections) {
+      if (assignedTotal >= maxAssignedTotal) {
+        quietCount += 1;
+        prevWasHeavy = false;
+        assignments.push({
+          section: sec.name,
+          decision: "keep-static",
+          reason:
+            "已达到整页克制动效上限（至少保留 40% 安静排版呼吸屏），本区块保持纯静谧版式以衬托主高潮",
+        });
+        continue;
+      }
+
       const requestedEnergy =
         sec.preferredEnergy && isMotionEnergyRole(sec.preferredEnergy)
           ? sec.preferredEnergy
@@ -1221,27 +1248,35 @@ export class MotionLibraryService {
           : {}),
         ...(input.diversify ? { diversify: true } : {}),
         ...(typeof input.seed === "number" ? { seed: input.seed } : {}),
-        limit: 12,
+        limit: 16,
       });
 
       let chosen: MotionSearchItem | undefined;
       for (const cand of res.items) {
         if (usedIds.has(cand.id)) continue;
         const role = cand.energy_role ?? "choreographed";
+        const isHeavy = role === "signature" || role === "choreographed";
         if (role === "signature" && signaturesUsed >= maxSignatures) continue;
         if (role === "choreographed" && choreographedUsed >= maxChoreographed) continue;
+        if (role === "micro" && microUsed >= maxMicro) continue;
+        // Never stack two heavy interactive stages back-to-back
+        if (prevWasHeavy && isHeavy) continue;
         chosen = cand;
         break;
       }
 
       if (!chosen) {
+        const blockedByPrevHeavy = prevWasHeavy;
+        quietCount += 1;
+        prevWasHeavy = false;
         assignments.push({
           section: sec.name,
           decision: "keep-static",
-          reason:
-            signaturesUsed >= maxSignatures && choreographedUsed >= maxChoreographed
+          reason: blockedByPrevHeavy
+            ? "上一屏已安排重型主舞台，本屏强制静谧留白，避免连续高能轰炸"
+            : signaturesUsed >= maxSignatures && choreographedUsed >= maxChoreographed
               ? "整页高潮与主叙事预算已满，本区块保持静态呼吸留白以衬托高光"
-              : "未找到满足当前素材条件的未重复动效，建议本区块保持克制静态或纯 CSS 状态切换",
+              : "未找到满足当前素材与节奏预算的未重复动效，本区块保持克制静态排版",
         });
         continue;
       }
@@ -1251,12 +1286,14 @@ export class MotionLibraryService {
       if (role === "signature") signaturesUsed += 1;
       else if (role === "choreographed") choreographedUsed += 1;
       else microUsed += 1;
+      assignedTotal += 1;
+      prevWasHeavy = role === "signature" || role === "choreographed";
       if (!lockedFeel) lockedFeel = chosen.feel;
 
       assignments.push({
         section: sec.name,
         decision: "assigned",
-        reason: `匹配 ${chosen.content_shape ?? chosen.category}（${role} · ${chosen.feel} 手感）`,
+        reason: `匹配 ${chosen.content_shape ?? chosen.category}（${role} · ${chosen.feel} 手感；装配时必须取核脱壳，不可照搬预览白盒外框）`,
         block: chosen,
       });
     }
@@ -1269,7 +1306,12 @@ export class MotionLibraryService {
         choreographedUsed,
         maxChoreographed,
         microUsed,
+        maxMicro,
+        quietCount,
+        totalSections,
       },
+      pacingRule:
+        "Restrained cast enforced: at most 1 signature + 1 choreographed + 2 micro, zero consecutive heavy stages, and >=40% quiet breathing sections on 4+ section pages. De-shell every assigned block into the host DESIGN.md layout.",
       assignments,
     };
   }
@@ -1320,11 +1362,15 @@ export class MotionLibraryService {
       path.resolve(loaded.itemDir, demoRel).startsWith(dirPrefix) &&
       fs.existsSync(path.resolve(loaded.itemDir, demoRel));
 
+    const adaptationContract =
+      "DE-SHELL BEFORE INTEGRATING (Extract Physics Kernel Only): Reuse ONLY the core spring/easing math, canvas/scroll/pointer physics, and prefers-reduced-motion fallback from templateHtml. NEVER copy-paste the standalone 960x600 preview card frame, outer demo box, demo header/eyebrows, parameter badges (e.g. BEZIER, DETENTS, AUTO SCAN, FPS), or replay buttons into a real page. Re-author HTML/CSS natively inside the host page's own DESIGN.md grid, whitespace, and typography.";
+
     return {
       meta,
       templateHtml,
       requestedTarget,
       ...(adapterHint ? { adapterHint } : {}),
+      adaptationContract,
       hasDemo,
       origin: loaded.entry.origin,
     };

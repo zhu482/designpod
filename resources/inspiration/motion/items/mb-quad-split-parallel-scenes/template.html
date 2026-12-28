@@ -1,0 +1,786 @@
+<!-- MOTION BLOCK: mb-quad-split-parallel-scenes | ShotCraft Apache-2.0 (quad-split-parallel-scenes) | 2x2 parallel micro-scenes with intentional 3-6f beat offset -->
+<section
+  class="mb-qsps"
+  data-motion-id="mb-quad-split-parallel-scenes"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播四宫格错拍并行蒙太奇动效"
+>
+  <div class="mb-qsps__grid">
+    <!-- TL: Live browser preview + typing prompt (light surface) -->
+    <div class="mb-qsps__quad mb-qsps__quad--tl">
+      <div class="mb-qsps__browser">
+        <div class="mb-qsps__tabs">
+          <div class="mb-qsps__lights" aria-hidden="true"><i></i><i></i><i></i></div>
+          <span class="mb-qsps__tab" data-tab="0">Recipes</span>
+          <span class="mb-qsps__tab" data-tab="1">Gallery</span>
+          <span class="mb-qsps__tab" data-tab="2">Docs</span>
+          <span class="mb-qsps__tab is-active" data-tab="3">Promo</span>
+        </div>
+        <div class="mb-qsps__urlbar">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <rect x="5" y="10" width="14" height="10" rx="2" />
+            <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+          </svg>
+          <span class="mb-qsps__url-text"></span>
+          <span class="mb-qsps__caret mb-qsps__caret--tl" aria-hidden="true"></span>
+        </div>
+        <div class="mb-qsps__page">
+          <div class="mb-qsps__loadbar"></div>
+          <div class="mb-qsps__page-brand">
+            <span class="mb-qsps__brand-dot" aria-hidden="true"></span>
+            <span>DESIGNPOD</span>
+          </div>
+          <div class="mb-qsps__page-mask">
+            <div class="mb-qsps__page-title" data-slot="headline">Launch film.</div>
+          </div>
+          <div class="mb-qsps__page-sub">Beat-locked motion preview.</div>
+        </div>
+      </div>
+      <span class="mb-qsps__corner">01 · WEB</span>
+    </div>
+
+    <!-- TR: Terminal render + whip zoom metric card (dark inverted ink) -->
+    <div class="mb-qsps__quad mb-qsps__quad--tr">
+      <div class="mb-qsps__term">
+        <div class="mb-qsps__term-line mb-qsps__term-cmd">
+          <span class="mb-qsps__prompt">$ </span>
+          <span class="mb-qsps__cmd-text" data-slot="command"></span>
+          <span class="mb-qsps__caret mb-qsps__caret--tr" aria-hidden="true"></span>
+        </div>
+        <div class="mb-qsps__term-line mb-qsps__term-out" data-out="0">
+          <span class="mb-qsps__ok">✓</span> bundle&nbsp;&nbsp;&nbsp;1.8s
+        </div>
+        <div class="mb-qsps__term-line mb-qsps__term-out" data-out="1">
+          <span class="mb-qsps__ok">✓</span> frames&nbsp;&nbsp;&nbsp;900/900
+        </div>
+        <div class="mb-qsps__term-line mb-qsps__term-ready">
+          <span class="mb-qsps__live-dot" aria-hidden="true"></span>
+          <span>promo.mp4</span>
+          <span class="mb-qsps__ready-word">ready</span>
+        </div>
+      </div>
+      <span class="mb-qsps__corner mb-qsps__corner--inv">02 · RENDER</span>
+    </div>
+
+    <!-- BL: Photo slot poster + 3-word beat slam (accent warm stage) -->
+    <div class="mb-qsps__quad mb-qsps__quad--bl">
+      <div class="mb-qsps__photo-backdrop" aria-hidden="true"></div>
+      <img class="mb-qsps__photo" data-slot="photo_1" alt="" />
+      <div class="mb-qsps__photo-scrim" aria-hidden="true"></div>
+      <div class="mb-qsps__slam-stack">
+        <div class="mb-qsps__slam" data-slam="0">Prompt.</div>
+        <div class="mb-qsps__slam" data-slam="1">Render.</div>
+        <div class="mb-qsps__slam is-last" data-slam="2">Ship.</div>
+      </div>
+      <span class="mb-qsps__corner mb-qsps__corner--accent">03 · VISUAL</span>
+    </div>
+
+    <!-- BR: Interactive approve -> publish -> live toast (subtle tinted card) -->
+    <div class="mb-qsps__quad mb-qsps__quad--br">
+      <div class="mb-qsps__card">
+        <div class="mb-qsps__card-head">
+          <span class="mb-qsps__card-title">Launch film · cut 3</span>
+          <span class="mb-qsps__avatars" aria-hidden="true"><i>M</i><i>J</i><i>R</i></span>
+        </div>
+        <div class="mb-qsps__card-meta">12 shots · 2 reviewers</div>
+        <div class="mb-qsps__actions">
+          <div class="mb-qsps__btn mb-qsps__btn--approve">Approve</div>
+          <div class="mb-qsps__btn mb-qsps__btn--publish">Publish</div>
+        </div>
+      </div>
+
+      <div class="mb-qsps__toast" aria-live="polite">
+        <span class="mb-qsps__toast-dot" aria-hidden="true"></span>
+        <span>Live · <strong class="mb-qsps__views">0</strong> views</span>
+      </div>
+
+      <svg class="mb-qsps__cursor" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <path d="M5 3.2 19 12l-6.4 1.3L9.4 19.6z" fill="currentColor" stroke="var(--surface)" stroke-width="1.8" stroke-linejoin="round" />
+      </svg>
+
+      <span class="mb-qsps__corner">04 · REVIEW</span>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-quad-split-parallel-scenes">
+  .mb-qsps {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    background: color-mix(in srgb, var(--ink) 88%, var(--bg));
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+  }
+  .mb-qsps:focus-visible {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-qsps__grid {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 8px;
+    box-sizing: border-box;
+  }
+  .mb-qsps__quad {
+    position: relative;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--surface) 28%, transparent);
+  }
+  /* Checkerboard tonal polarity */
+  .mb-qsps__quad--tl {
+    background: radial-gradient(ellipse 90% 90% at 24% 18%, var(--surface), color-mix(in srgb, var(--surface-subtle, var(--bg)) 86%, var(--surface)) 72%);
+    color: var(--ink);
+  }
+  .mb-qsps__quad--tr {
+    background: radial-gradient(ellipse 84% 90% at 72% 12%, color-mix(in srgb, var(--accent-warm, var(--accent)) 18%, var(--ink)), color-mix(in srgb, var(--ink) 96%, var(--bg)) 68%);
+    color: var(--surface);
+  }
+  .mb-qsps__quad--bl {
+    background: linear-gradient(148deg, color-mix(in srgb, var(--accent-warm, var(--accent)) 84%, var(--surface)), var(--accent-warm, var(--accent)) 48%, color-mix(in srgb, var(--accent-warm, var(--accent)) 78%, var(--ink)));
+    color: var(--surface);
+  }
+  .mb-qsps__quad--br {
+    background: radial-gradient(ellipse 90% 90% at 76% 18%, var(--surface-subtle, var(--bg)), color-mix(in srgb, var(--ink) 10%, var(--bg)) 86%);
+    color: var(--ink);
+  }
+  .mb-qsps__corner {
+    position: absolute;
+    left: 16px;
+    top: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    color: var(--muted);
+    opacity: 0.85;
+    z-index: 4;
+    pointer-events: none;
+  }
+  .mb-qsps__corner--inv {
+    color: color-mix(in srgb, var(--surface) 64%, transparent);
+  }
+  .mb-qsps__corner--accent {
+    color: color-mix(in srgb, var(--ink) 78%, transparent);
+  }
+  /* TL: Browser preview */
+  .mb-qsps__browser {
+    position: absolute;
+    left: 44px;
+    right: 26px;
+    top: 44px;
+    bottom: -14px;
+    border-radius: 14px 14px 0 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 18px 36px color-mix(in srgb, var(--ink) 16%, transparent));
+    overflow: hidden;
+    transform-origin: 50% 90%;
+    will-change: transform;
+  }
+  .mb-qsps__tabs {
+    display: flex;
+    align-items: flex-end;
+    gap: 5px;
+    height: 30px;
+    padding: 0 10px;
+    background: var(--surface-subtle, color-mix(in srgb, var(--ink) 6%, var(--bg)));
+  }
+  .mb-qsps__lights {
+    display: flex;
+    gap: 4px;
+    align-self: center;
+    margin-right: 6px;
+  }
+  .mb-qsps__lights i {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 22%, transparent);
+  }
+  .mb-qsps__tab {
+    padding: 4px 9px 5px;
+    border-radius: 7px 7px 0 0;
+    font-size: 10.5px;
+    font-weight: 560;
+    color: var(--muted);
+    background: color-mix(in srgb, var(--ink) 5%, transparent);
+    transform-origin: 50% 100%;
+    will-change: transform, opacity;
+  }
+  .mb-qsps__tab.is-active {
+    background: var(--surface);
+    color: var(--ink);
+    font-weight: 680;
+  }
+  .mb-qsps__urlbar {
+    margin: 9px 12px;
+    height: 30px;
+    border-radius: 999px;
+    background: var(--surface-subtle, color-mix(in srgb, var(--ink) 5%, var(--bg)));
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    gap: 7px;
+    color: var(--muted);
+  }
+  .mb-qsps__url-text {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 13px;
+    font-weight: 560;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .mb-qsps__caret {
+    display: inline-block;
+    width: 2px;
+    height: 15px;
+    background: var(--accent-warm, var(--accent));
+    margin-left: -4px;
+  }
+  .mb-qsps__caret--tr {
+    width: 8px;
+    height: 16px;
+    margin-left: 2px;
+    vertical-align: -3px;
+    background: var(--surface);
+  }
+  .mb-qsps__page {
+    padding: 4px 18px;
+  }
+  .mb-qsps__loadbar {
+    height: 3px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+    width: 0;
+    margin-bottom: 10px;
+  }
+  .mb-qsps__page-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    opacity: 0;
+  }
+  .mb-qsps__brand-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 2px;
+    background: var(--accent-warm, var(--accent));
+  }
+  .mb-qsps__page-mask {
+    overflow: hidden;
+    margin-top: 4px;
+  }
+  .mb-qsps__page-title {
+    font-size: clamp(28px, 4vw, 38px);
+    font-weight: 850;
+    letter-spacing: -0.04em;
+    line-height: 1.02;
+    color: var(--ink);
+    will-change: transform;
+  }
+  .mb-qsps__page-sub {
+    margin-top: 5px;
+    font-size: 12px;
+    color: var(--muted);
+    opacity: 0;
+  }
+  /* TR: Terminal render whip-zoom */
+  .mb-qsps__term {
+    position: absolute;
+    left: 34px;
+    right: 24px;
+    top: 56px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    transform-origin: 0% 82%;
+    will-change: transform, filter;
+  }
+  .mb-qsps__term-line {
+    white-space: nowrap;
+    line-height: 1.65;
+  }
+  .mb-qsps__term-cmd {
+    font-size: 15px;
+    font-weight: 560;
+    color: var(--surface);
+  }
+  .mb-qsps__prompt {
+    color: var(--accent-warm, var(--accent));
+    font-weight: 700;
+  }
+  .mb-qsps__term-out {
+    margin-top: 8px;
+    font-size: 13.5px;
+    color: color-mix(in srgb, var(--surface) 76%, transparent);
+    will-change: opacity, transform;
+  }
+  .mb-qsps__ok {
+    color: var(--accent-soft, var(--accent));
+    font-weight: 700;
+    margin-right: 4px;
+  }
+  .mb-qsps__term-ready {
+    margin-top: 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 17px;
+    font-weight: 760;
+    color: var(--surface);
+    will-change: opacity;
+  }
+  .mb-qsps__live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+    box-shadow: 0 0 12px var(--accent-warm, var(--accent));
+  }
+  .mb-qsps__ready-word {
+    color: var(--accent-soft, var(--accent));
+  }
+  /* BL: Photo slot + 3-word slam */
+  .mb-qsps__photo-backdrop {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--surface) 22%, transparent) 1px, transparent 1.5px);
+    background-size: 14px 14px;
+    opacity: 0.5;
+  }
+  .mb-qsps__photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    z-index: 1;
+  }
+  .mb-qsps__photo:not([src]),
+  .mb-qsps__photo[src=""] {
+    opacity: 0;
+  }
+  .mb-qsps__photo-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent-warm, var(--accent)) 42%, transparent), transparent 72%);
+    pointer-events: none;
+  }
+  .mb-qsps__slam-stack {
+    position: absolute;
+    left: 28px;
+    top: 38px;
+    z-index: 3;
+    pointer-events: none;
+  }
+  .mb-qsps__slam {
+    font-size: clamp(38px, 5.4vw, 56px);
+    font-weight: 880;
+    letter-spacing: -0.045em;
+    line-height: 0.96;
+    color: var(--ink);
+    transform-origin: 0% 100%;
+    will-change: transform, opacity;
+  }
+  .mb-qsps__slam.is-last {
+    color: var(--surface);
+  }
+  /* BR: Approval card + live toast + cursor */
+  .mb-qsps__card {
+    position: absolute;
+    left: 44px;
+    right: 44px;
+    top: 56px;
+    padding: 18px 20px;
+    border-radius: 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 18px 34px color-mix(in srgb, var(--ink) 16%, transparent));
+    will-change: transform, opacity;
+  }
+  .mb-qsps__card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .mb-qsps__card-title {
+    font-size: 16px;
+    font-weight: 760;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .mb-qsps__avatars {
+    display: flex;
+  }
+  .mb-qsps__avatars i {
+    font-style: normal;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    margin-left: -6px;
+    border: 2px solid var(--surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-weight: 750;
+    color: var(--surface);
+    background: var(--accent);
+  }
+  .mb-qsps__avatars i:nth-child(2) { background: var(--ink); }
+  .mb-qsps__avatars i:nth-child(3) { background: var(--accent-warm, var(--accent)); }
+  .mb-qsps__card-meta {
+    margin-top: 3px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .mb-qsps__actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .mb-qsps__btn {
+    flex: 1;
+    height: 36px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 680;
+    will-change: transform, background, color, border-color;
+  }
+  .mb-qsps__btn--approve {
+    border: 1.5px solid var(--line);
+    color: var(--ink);
+    background: transparent;
+  }
+  .mb-qsps__btn--approve.is-on {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--accent);
+  }
+  .mb-qsps__btn--publish {
+    background: var(--ink);
+    color: var(--surface);
+  }
+  .mb-qsps__btn--publish.is-on {
+    background: var(--accent-warm, var(--accent));
+    color: var(--surface);
+  }
+  .mb-qsps__toast {
+    position: absolute;
+    right: 22px;
+    bottom: 18px;
+    padding: 9px 14px;
+    border-radius: 12px;
+    background: var(--ink);
+    color: var(--surface);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 640;
+    font-variant-numeric: tabular-nums;
+    box-shadow: var(--shadow-elevated, 0 14px 28px color-mix(in srgb, var(--ink) 28%, transparent));
+    will-change: transform, opacity;
+  }
+  .mb-qsps__toast-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+    box-shadow: 0 0 8px var(--accent-warm, var(--accent));
+  }
+  .mb-qsps__cursor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    color: var(--ink);
+    pointer-events: none;
+    z-index: 6;
+    transform-origin: 4px 3px;
+    filter: drop-shadow(0 3px 6px color-mix(in srgb, var(--ink) 32%, transparent));
+    will-change: transform, opacity;
+  }
+  @media (max-width: 660px) {
+    .mb-qsps__browser { left: 16px; right: 14px; top: 36px; }
+    .mb-qsps__card { left: 16px; right: 16px; top: 44px; padding: 14px; }
+    .mb-qsps__term { left: 18px; top: 48px; }
+    .mb-qsps__slam-stack { left: 16px; top: 36px; }
+    .mb-qsps__tab:nth-child(2),
+    .mb-qsps__tab:nth-child(3) { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-qsps__term,
+    .mb-qsps__browser,
+    .mb-qsps__page-title,
+    .mb-qsps__card,
+    .mb-qsps__slam,
+    .mb-qsps__toast,
+    .mb-qsps__tab {
+      transform: none !important;
+      filter: none !important;
+      opacity: 1 !important;
+    }
+    .mb-qsps__cursor,
+    .mb-qsps__caret,
+    .mb-qsps__loadbar {
+      display: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-quad-split-parallel-scenes">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-quad-split-parallel-scenes"] = function mountQuadSplitParallelScenes(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const browser = root.querySelector(".mb-qsps__browser");
+    const tabs = Array.from(root.querySelectorAll(".mb-qsps__tab"));
+    const urlText = root.querySelector(".mb-qsps__url-text");
+    const caretTL = root.querySelector(".mb-qsps__caret--tl");
+    const loadbar = root.querySelector(".mb-qsps__loadbar");
+    const pageBrand = root.querySelector(".mb-qsps__page-brand");
+    const pageTitle = root.querySelector(".mb-qsps__page-title");
+    const pageSub = root.querySelector(".mb-qsps__page-sub");
+
+    const term = root.querySelector(".mb-qsps__term");
+    const termCmdLine = root.querySelector(".mb-qsps__term-cmd");
+    const cmdText = root.querySelector(".mb-qsps__cmd-text");
+    const caretTR = root.querySelector(".mb-qsps__caret--tr");
+    const outs = [0, 1].map((i) => root.querySelector(`[data-out="${i}"]`));
+    const termReady = root.querySelector(".mb-qsps__term-ready");
+
+    const slams = [0, 1, 2].map((i) => root.querySelector(`[data-slam="${i}"]`));
+
+    const quadBR = root.querySelector(".mb-qsps__quad--br");
+    const card = root.querySelector(".mb-qsps__card");
+    const btnApprove = root.querySelector(".mb-qsps__btn--approve");
+    const btnPublish = root.querySelector(".mb-qsps__btn--publish");
+    const toast = root.querySelector(".mb-qsps__toast");
+    const viewsEl = root.querySelector(".mb-qsps__views");
+    const cursor = root.querySelector(".mb-qsps__cursor");
+
+    const URL_STR = "localhost:3000/promo";
+    const CMD_STR = (cmdText.textContent || cmdText.getAttribute("data-default") || "npx remotion render").trim();
+    const TOTAL_FRAMES = 90;
+    const WHIP_AT = clamp(typeof opts.whip_frame === "number" ? opts.whip_frame : 37, 28, 52);
+    const ZOOM_PEAK = clamp(typeof opts.zoom_peak === "number" ? opts.zoom_peak : 1.85, 1.3, 2.1);
+
+    function clamp(v, a, b) {
+      return Math.max(a, Math.min(b, v));
+    }
+    const mix = (a, b, t) => a + (b - a) * t;
+    const easeOut = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+    const easeSnappy = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 4);
+    const easeSwift = (t) => {
+      const x = clamp(t, 0, 1);
+      return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+    };
+    const easeSmooth = (t) => {
+      const x = clamp(t, 0, 1);
+      return x * x * (3 - 2 * x);
+    };
+    const easeExit = (t) => Math.pow(clamp(t, 0, 1), 2.3);
+    const easeOvershoot = (t) => {
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      const x = clamp(t, 0, 1) - 1;
+      return 1 + c3 * x * x * x + c1 * x * x;
+    };
+    const ramp = (f, a, dur, fn) => fn(clamp((f - a) / Math.max(0.001, dur), 0, 1));
+    const blink = (f, period, phase = 0) => (Math.floor((f + phase) / (period / 2)) % 2 === 0 ? 1 : 0);
+    const typed = (s, f, a, b) => s.slice(0, Math.floor(ramp(f, a, b - a, (t) => t) * s.length));
+    const qBez = (ax, ay, bx, by, cx, cy, t) => {
+      const u = 1 - t;
+      return [u * u * ax + 2 * u * t * bx + t * t * cx, u * u * ay + 2 * u * t * by + t * t * cy];
+    };
+
+    function applyFrame(f) {
+      // ===== TL: Browser (tabs 6/11/16/21, typing 0-40, load 44) =====
+      const push = mix(1, 1.1, Math.pow(Math.min(1, f / TOTAL_FRAMES), 2));
+      browser.style.transform = `scale(${push.toFixed(4)})`;
+      tabs.forEach((tab, i) => {
+        const k = ramp(f, 6 + i * 5, 9, easeOvershoot);
+        tab.style.opacity = k > 0 ? "1" : "0";
+        tab.style.transform = `scale(${Math.max(0, k).toFixed(3)})`;
+      });
+      urlText.textContent = typed(URL_STR, f, 0, 40);
+      caretTL.style.opacity = f < 44 ? String(blink(f, 16, 0)) : "0";
+      const load = ramp(f, 44, 14, easeSnappy);
+      loadbar.style.width = `${(load * 100).toFixed(1)}%`;
+      loadbar.style.opacity = (1 - ramp(f, 56, 6, (t) => t)).toFixed(3);
+      pageBrand.style.opacity = load.toFixed(3);
+      pageTitle.style.transform = `translateY(${((1 - load) * 112).toFixed(1)}%)`;
+      pageSub.style.opacity = ramp(f, 50, 10, easeOut).toFixed(3);
+
+      // ===== TR: Terminal (typing 0-24, outs 27/33, whip zoom 37-47) =====
+      cmdText.textContent = typed(CMD_STR, f, 0, 24);
+      caretTR.style.opacity = f < 27 ? String(blink(f, 14, 5)) : "0";
+      const zip = ramp(f, WHIP_AT, 10, easeSmooth);
+      const zoom = mix(1, ZOOM_PEAK, zip);
+      const blur = 5 * Math.sin(Math.PI * zip);
+      const oldOp = 1 - 0.92 * zip;
+      term.style.transform = `translateY(${(-18 * zip).toFixed(1)}px) scale(${zoom.toFixed(4)})`;
+      term.style.filter = blur > 0.25 ? `blur(${blur.toFixed(2)}px)` : "";
+      termCmdLine.style.opacity = oldOp.toFixed(3);
+      outs.forEach((el, i) => {
+        const at = i === 0 ? 27 : 33;
+        const p = ramp(f, at, 5, easeOut);
+        el.style.opacity = (p * oldOp).toFixed(3);
+        el.style.transform = `translateX(${((1 - p) * -12).toFixed(1)}px)`;
+      });
+      termReady.style.opacity = ramp(f, WHIP_AT, 5, easeOut).toFixed(3);
+
+      // ===== BL: 3-word slam (14 / 30 / 49) =====
+      const slamBeats = [14, 30, 49];
+      slams.forEach((el, i) => {
+        const s = clamp((f - slamBeats[i]) / 8, 0, 1);
+        if (s <= 0) {
+          el.style.opacity = "0";
+          return;
+        }
+        const y = (1 - easeOvershoot(s)) * -36;
+        el.style.opacity = Math.min(1, s * 3).toFixed(3);
+        el.style.transform = `translateY(${y.toFixed(1)}px) scale(${mix(1.14, 1, easeSnappy(s)).toFixed(3)})`;
+      });
+
+      // ===== BR: Card slide 4-14, cursor 14-25 click 25, approve 27-33, glide 38-50 click 52, toast 56 =====
+      const slide = ramp(f, 4, 10, easeSnappy);
+      card.style.opacity = slide.toFixed(3);
+      card.style.transform = `translateX(${((1 - slide) * -32).toFixed(1)}px)`;
+
+      const press = (at) => Math.sin(Math.PI * clamp((f - at) / 5, 0, 1));
+      const approved = ramp(f, 27, 6, easeSnappy) > 0.5;
+      const published = f >= 54;
+      btnApprove.classList.toggle("is-on", approved);
+      btnApprove.textContent = approved ? "Approved ✓" : "Approve";
+      btnApprove.style.transform = `scale(${(1 - 0.06 * press(25)).toFixed(3)})`;
+      btnPublish.classList.toggle("is-on", published);
+      btnPublish.textContent = published ? "Published" : "Publish";
+      btnPublish.style.opacity = mix(0.45, 1, approved ? 1 : 0).toFixed(2);
+      btnPublish.style.transform = `scale(${(1 - 0.06 * press(52)).toFixed(3)})`;
+
+      const tP = ramp(f, 56, 10, easeOvershoot);
+      toast.style.opacity = Math.min(1, tP * 2).toFixed(3);
+      toast.style.transform = `translateY(${((1 - tP) * 24).toFixed(1)}px) scale(${mix(0.86, 1, Math.max(0, tP)).toFixed(3)})`;
+      viewsEl.textContent = Math.round(3214 * ramp(f, 56, 30, easeSnappy)).toLocaleString("en-US");
+
+      // Cursor flight relative to actual button positions inside quad BR
+      const brRect = quadBR.getBoundingClientRect();
+      const aRect = btnApprove.getBoundingClientRect();
+      const pRect = btnPublish.getBoundingClientRect();
+      const ax = aRect.left - brRect.left + aRect.width * 0.52;
+      const ay = aRect.top - brRect.top + aRect.height * 0.54;
+      const px = pRect.left - brRect.left + pRect.width * 0.52;
+      const py = pRect.top - brRect.top + pRect.height * 0.54;
+      const sx = brRect.width * 0.88;
+      const sy = brRect.height * 0.84;
+
+      const m1 = ramp(f, 14, 11, easeSwift);
+      const m2 = ramp(f, 38, 12, easeSwift);
+      const [cx, cy] =
+        m2 > 0
+          ? qBez(ax, ay, (ax + px) * 0.5, Math.min(ay, py) - 24, px, py, m2)
+          : qBez(sx, sy, brRect.width * 0.62, brRect.height * 0.9, ax, ay, m1);
+
+      const cOp = f >= 10 && f < 76 ? ramp(f, 10, 4, easeOut) * (1 - ramp(f, 68, 8, easeExit)) : 0;
+      cursor.style.opacity = cOp.toFixed(3);
+      cursor.style.transform = `translate(${(cx - 4).toFixed(1)}px, ${(cy - 3).toFixed(1)}px) scale(${(1 - 0.18 * Math.max(press(25), press(52))).toFixed(3)})`;
+    }
+
+    let destroyed = false;
+    let rafId = 0;
+    let externalLocked = false;
+    let lastT = reduced ? 1 : 0;
+    let startTs = performance.now();
+    const PLAY_MS = 3000;
+    const LOOP_MS = 4200;
+
+    function tickLoop(now) {
+      if (destroyed || externalLocked) {
+        rafId = 0;
+        return;
+      }
+      const elapsed = (now - startTs) % LOOP_MS;
+      const t = Math.min(1, elapsed / PLAY_MS);
+      lastT = t;
+      applyFrame(t * TOTAL_FRAMES);
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastT = clamp(typeof t === "number" ? t : 0, 0, 1);
+      applyFrame(lastT * TOTAL_FRAMES);
+    }
+
+    function replay() {
+      if (reduced) return;
+      externalLocked = false;
+      startTs = performance.now();
+      lastT = 0;
+      applyFrame(0);
+      if (!rafId) rafId = requestAnimationFrame(tickLoop);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        replay();
+      }
+    };
+
+    root.addEventListener("click", replay);
+    root.addEventListener("keydown", onKeyDown);
+    root.setMotionProgress = setProgress;
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => applyFrame(lastT * TOTAL_FRAMES))
+        : null;
+    if (ro) ro.observe(root);
+
+    applyFrame(lastT * TOTAL_FRAMES);
+    if (!reduced) rafId = requestAnimationFrame(tickLoop);
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", replay);
+        root.removeEventListener("keydown", onKeyDown);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

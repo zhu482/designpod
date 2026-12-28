@@ -1,0 +1,792 @@
+<!-- MOTION BLOCK: mb-beat-step-theme-cycle | ShotCraft Apache-2.0 (beat-step-list-theme-cycle) | Three-channel metronome: row step, clipping lens pill, and ambient stage hue locked to one beat clock -->
+<section
+  class="mb-bstc"
+  data-motion-id="mb-beat-step-theme-cycle"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播三通道节拍器换肤词轮动效"
+>
+  <div class="mb-bstc__glow" aria-hidden="true"></div>
+  <div class="mb-bstc__keylight" aria-hidden="true"></div>
+
+  <div class="mb-bstc__stage">
+    <div class="mb-bstc__row" aria-live="polite">
+      <div class="mb-bstc__lead" data-slot="lead">Make it</div>
+
+      <div class="mb-bstc__wheel-anchor">
+        <!-- Outer word list: uniform muted sans with depth attenuation -->
+        <div class="mb-bstc__outer-list" aria-hidden="true"></div>
+
+        <!-- Fixed center lens pill: clipped duplicate with live theme ink & typographic voice -->
+        <div class="mb-bstc__pill" aria-hidden="true">
+          <div class="mb-bstc__inner-list"></div>
+          <div class="mb-bstc__pill-sheen"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top & bottom feathers strictly synced to live ambient background -->
+  <div class="mb-bstc__fade mb-bstc__fade--top" aria-hidden="true"></div>
+  <div class="mb-bstc__fade mb-bstc__fade--bottom" aria-hidden="true"></div>
+
+  <header class="mb-bstc__topbar">
+    <div class="mb-bstc__brand">
+      <span class="mb-bstc__brand-mark" aria-hidden="true"></span>
+      <span>DESIGNPOD</span>
+    </div>
+    <div class="mb-bstc__counter" aria-label="当前主题序号">
+      <span class="mb-bstc__counter-lbl">THEME</span>
+      <span class="mb-bstc__odometer">
+        <span class="mb-bstc__odo-strip">
+          <span>01</span><span>02</span><span>03</span><span>04</span><span>05</span>
+        </span>
+      </span>
+      <span class="mb-bstc__counter-tot">/ 05</span>
+    </div>
+  </header>
+
+  <footer class="mb-bstc__footer">
+    <div class="mb-bstc__swatches" aria-hidden="true">
+      <span class="mb-bstc__dot" data-dot="0"></span>
+      <span class="mb-bstc__dot" data-dot="1"></span>
+      <span class="mb-bstc__dot" data-dot="2"></span>
+      <span class="mb-bstc__dot" data-dot="3"></span>
+      <span class="mb-bstc__dot" data-dot="4"></span>
+      <span class="mb-bstc__theme-name">Studio</span>
+    </div>
+    <div class="mb-bstc__tagline" data-slot="tagline"></div>
+  </footer>
+</section>
+<style data-motion-block="mb-beat-step-theme-cycle">
+  .mb-bstc {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+  }
+  .mb-bstc:focus-visible {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-bstc__glow {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    will-change: background;
+  }
+  .mb-bstc__keylight {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse 56% 54% at 16% 0%,
+      color-mix(in srgb, var(--surface) 44%, transparent) 0%,
+      transparent 72%
+    );
+    opacity: 0.45;
+  }
+  .mb-bstc__stage {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: 54% 48%;
+    will-change: transform;
+  }
+  .mb-bstc__row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    transform: translateY(-6px);
+  }
+  .mb-bstc__lead {
+    width: 248px;
+    text-align: right;
+    font-size: clamp(42px, 6.2vw, 66px);
+    font-weight: 300;
+    letter-spacing: -0.04em;
+    line-height: 1.05;
+    color: var(--ink);
+    white-space: nowrap;
+    will-change: opacity, filter, transform;
+  }
+  .mb-bstc__wheel-anchor {
+    position: relative;
+    width: 380px;
+    height: 82px;
+    flex: 0 0 auto;
+  }
+  .mb-bstc__outer-list {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    pointer-events: none;
+    will-change: transform, filter;
+  }
+  .mb-bstc__word-row {
+    height: 88px;
+    display: flex;
+    align-items: center;
+    padding-left: 30px;
+    font-size: clamp(42px, 6.2vw, 66px);
+    line-height: 1;
+    letter-spacing: -0.036em;
+    white-space: nowrap;
+    transform-origin: 0% 50%;
+    font-weight: 700;
+  }
+  .mb-bstc__pill {
+    position: absolute;
+    left: 0;
+    top: 2px;
+    height: 78px;
+    width: 260px;
+    border-radius: 999px;
+    overflow: hidden;
+    transform-origin: 0% 50%;
+    will-change: transform, width, opacity, background, box-shadow;
+  }
+  .mb-bstc__inner-list {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    will-change: transform, filter;
+  }
+  .mb-bstc__pill-sheen {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 46%;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--surface) 44%, transparent),
+      transparent
+    );
+  }
+  .mb-bstc__fade {
+    position: absolute;
+    left: 0;
+    right: 0;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .mb-bstc__fade--top {
+    top: 0;
+    height: 138px;
+  }
+  .mb-bstc__fade--bottom {
+    bottom: 0;
+    height: 152px;
+  }
+  .mb-bstc__topbar {
+    position: absolute;
+    left: 34px;
+    right: 34px;
+    top: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 4;
+    pointer-events: none;
+    will-change: opacity;
+  }
+  .mb-bstc__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--ink);
+  }
+  .mb-bstc__brand-mark {
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+    background: var(--accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  .mb-bstc__counter {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-bstc__counter-lbl {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-bstc__odometer {
+    display: inline-block;
+    height: 20px;
+    overflow: hidden;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink);
+    vertical-align: -2px;
+  }
+  .mb-bstc__odo-strip {
+    display: block;
+    will-change: transform;
+  }
+  .mb-bstc__odo-strip span {
+    display: block;
+    height: 20px;
+    line-height: 20px;
+  }
+  .mb-bstc__counter-tot {
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .mb-bstc__footer {
+    position: absolute;
+    left: 34px;
+    right: 34px;
+    bottom: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    z-index: 4;
+    pointer-events: none;
+  }
+  .mb-bstc__swatches {
+    display: inline-flex;
+    align-items: center;
+    gap: 11px;
+  }
+  .mb-bstc__dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    will-change: transform, opacity, box-shadow;
+  }
+  .mb-bstc__theme-name {
+    margin-left: 6px;
+    font-size: 14px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .mb-bstc__tagline {
+    display: inline-flex;
+    gap: 0.28em;
+    font-size: 18px;
+    font-weight: 560;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .mb-bstc__tag-word {
+    display: inline-block;
+    will-change: transform, opacity;
+  }
+  /* Distinct typographic voice per theme beat */
+  .mb-bstc__voice-0 {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+    font-weight: 760;
+    letter-spacing: -0.036em;
+  }
+  .mb-bstc__voice-1 {
+    font-family: "Arial Rounded MT Bold", "SF Pro Rounded", -apple-system, sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+  .mb-bstc__voice-2 {
+    font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+    font-weight: 600;
+    font-style: italic;
+    letter-spacing: -0.02em;
+  }
+  .mb-bstc__voice-3 {
+    font-family: Futura, "Avenir Next", -apple-system, sans-serif;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    font-size: clamp(36px, 5.2vw, 56px);
+  }
+  .mb-bstc__voice-4 {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+    font-weight: 820;
+    letter-spacing: -0.04em;
+  }
+  .mb-bstc__measure {
+    position: absolute;
+    visibility: hidden;
+    pointer-events: none;
+    white-space: nowrap;
+    top: -9999px;
+    left: -9999px;
+  }
+  @media (max-width: 680px) {
+    .mb-bstc__row {
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .mb-bstc__lead {
+      width: auto;
+      text-align: center;
+    }
+    .mb-bstc__wheel-anchor {
+      width: 290px;
+    }
+    .mb-bstc__tagline {
+      display: none;
+    }
+    .mb-bstc__topbar,
+    .mb-bstc__footer {
+      left: 20px;
+      right: 20px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-bstc__stage,
+    .mb-bstc__outer-list,
+    .mb-bstc__inner-list,
+    .mb-bstc__pill,
+    .mb-bstc__odo-strip,
+    .mb-bstc__dot,
+    .mb-bstc__tag-word {
+      filter: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-beat-step-theme-cycle">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-beat-step-theme-cycle"] = function mountBeatStepThemeCycle(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const stageEl = root.querySelector(".mb-bstc__stage");
+    const glowEl = root.querySelector(".mb-bstc__glow");
+    const leadEl = root.querySelector(".mb-bstc__lead");
+    const outerList = root.querySelector(".mb-bstc__outer-list");
+    const innerList = root.querySelector(".mb-bstc__inner-list");
+    const pillEl = root.querySelector(".mb-bstc__pill");
+    const fadeTop = root.querySelector(".mb-bstc__fade--top");
+    const fadeBottom = root.querySelector(".mb-bstc__fade--bottom");
+    const topbar = root.querySelector(".mb-bstc__topbar");
+    const odoStrip = root.querySelector(".mb-bstc__odo-strip");
+    const dots = Array.from(root.querySelectorAll(".mb-bstc__dot"));
+    const themeNameEl = root.querySelector(".mb-bstc__theme-name");
+    const taglineEl = root.querySelector(".mb-bstc__tagline");
+    const anchorEl = root.querySelector(".mb-bstc__wheel-anchor");
+
+    const WORDS = ["minimal", "clean", "modern", "playful", "expressive", "bold", "yours.", "timeless", "quiet"];
+    const THEME_META = [
+      { name: "Bone", hueShift: 0, satMul: 0.25, voice: 0 },
+      { name: "Ember", hueShift: -140, satMul: 1.05, voice: 1 },
+      { name: "Iris", hueShift: 42, satMul: 0.96, voice: 2 },
+      { name: "Mint", hueShift: 158, satMul: 0.88, voice: 3 },
+      { name: "Solar", hueShift: -82, satMul: 1.08, voice: 4 },
+    ];
+    const START_IDX = 2;
+    const ROW_H = 88;
+    const PILL_H = 78;
+    const PAD_L = 30;
+    const PAD_R = 36;
+
+    const BEAT_LEN = clamp(typeof opts.beat_frames === "number" ? opts.beat_frames : 18, 12, 26);
+    const JUMP = clamp(typeof opts.jump_frames === "number" ? opts.jump_frames : 6, 4, 10);
+    const FIRST_BEAT = 30;
+    const N_BEATS = 4;
+    const LAST = FIRST_BEAT + (N_BEATS - 1) * BEAT_LEN;
+    const TOTAL_FRAMES = FIRST_BEAT + N_BEATS * BEAT_LEN + 38; // 140f @ 30fps
+
+    function clamp(v, a, b) {
+      return Math.max(a, Math.min(b, v));
+    }
+    const mix = (a, b, t) => a + (b - a) * t;
+    const snap = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3.2);
+    const easeOut = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+    const easeSnappy = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 4);
+    const easeSmooth = (t) => t * t * (3 - 2 * t);
+    const easeOvershoot = (t) => {
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      const x = clamp(t, 0, 1) - 1;
+      return 1 + c3 * x * x * x + c1 * x * x;
+    };
+    const ramp = (f, a, dur, fn) => fn(clamp((f - a) / Math.max(0.001, dur), 0, 1));
+    const lerpArr = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+    const rgbCss = (c, a = 1) =>
+      a >= 1
+        ? `rgb(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])})`
+        : `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${clamp(a, 0, 1).toFixed(3)})`;
+    const lighten = (c, k) => c.map((v) => Math.round(v + (255 - v) * k));
+    const darken = (c, k) => c.map((v) => Math.round(v * (1 - k)));
+
+    // Build synced outer + inner word lists
+    const outerSpans = [];
+    outerList.innerHTML = "";
+    innerList.innerHTML = "";
+    WORDS.forEach((word, i) => {
+      const oRow = document.createElement("div");
+      oRow.className = "mb-bstc__word-row";
+      const oSpan = document.createElement("span");
+      oSpan.textContent = word;
+      oSpan.style.display = "inline-block";
+      oSpan.style.transformOrigin = "0% 50%";
+      oRow.appendChild(oSpan);
+      outerList.appendChild(oRow);
+      outerSpans.push(oSpan);
+
+      const iRow = document.createElement("div");
+      iRow.className = "mb-bstc__word-row";
+      const k = i - START_IDX;
+      const meta = k >= 0 && k < THEME_META.length ? THEME_META[k] : null;
+      const iSpan = document.createElement("span");
+      iSpan.className = meta ? `mb-bstc__voice-${meta.voice}` : "mb-bstc__voice-0";
+      iSpan.textContent = word;
+      iSpan.style.display = "inline-block";
+      iRow.appendChild(iSpan);
+      innerList.appendChild(iRow);
+    });
+
+    // Build tagline words
+    const tagText = (taglineEl.textContent || "").trim() || "Your product, in motion.";
+    taglineEl.textContent = "";
+    const tagWords = tagText.split(/\s+/).map((w) => {
+      const sp = document.createElement("span");
+      sp.className = "mb-bstc__tag-word";
+      sp.textContent = w;
+      taglineEl.appendChild(sp);
+      return sp;
+    });
+
+    // Color probe & HSL helper (zero hardcoded hex, fully derived from active tokens)
+    const probe = document.createElement("span");
+    probe.style.cssText = "position:absolute;width:0;height:0;visibility:hidden;pointer-events:none;";
+    root.appendChild(probe);
+
+    function parseRgb(str) {
+      const m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(str || "");
+      return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [120, 120, 140];
+    }
+    function rgbToHsl(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      let h = 0, s = 0, l = (max + min) / 2;
+      if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+        else if (max === g) h = (b - r) / d + 2;
+        else h = (r - g) / d + 4;
+        h /= 6;
+      }
+      return [h * 360, s, l];
+    }
+    function hslToRgb(h, s, l) {
+      h = (((h % 360) + 360) % 360) / 360;
+      const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+      const p = 2 * l - q;
+      const hue2 = (t) => {
+        if (t < 0) t += 1;
+        if (t > 1) t -= 1;
+        if (t < 1 / 6) return p + (q - p) * 6 * t;
+        if (t < 1 / 2) return q;
+        if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+        return p;
+      };
+      return [Math.round(hue2(h + 1 / 3) * 255), Math.round(hue2(h) * 255), Math.round(hue2(h - 1 / 3) * 255)];
+    }
+
+    let palette = [];
+    let isDark = true;
+    let wordWidths = [205, 195, 275, 192, 182];
+
+    function refreshPalette() {
+      const read = (expr) => {
+        probe.style.color = "";
+        probe.style.color = expr;
+        return parseRgb(getComputedStyle(probe).color);
+      };
+      const bg = read("var(--bg)");
+      const ink = read("var(--ink)");
+      const accent = read("var(--accent)");
+      const warm = read("var(--accent-warm, var(--accent))");
+      const lum = (0.2126 * bg[0] + 0.7152 * bg[1] + 0.0722 * bg[2]) / 255;
+      isDark = lum < 0.45;
+      const [ah, as] = rgbToHsl(accent[0], accent[1], accent[2]);
+      const baseHue = as < 0.08 ? rgbToHsl(warm[0], warm[1], warm[2])[0] : ah;
+      const [bh, , bl] = rgbToHsl(bg[0], bg[1], bg[2]);
+
+      palette = THEME_META.map((m, i) => {
+        if (i === 0) {
+          return {
+            name: m.name,
+            pill: isDark ? lerpArr(ink, bg, 0.08) : ink,
+            bg: bg,
+            ink: isDark ? bg : read("var(--surface)"),
+          };
+        }
+        const hue = (baseHue + m.hueShift + 360) % 360;
+        const sat = clamp((as < 0.1 ? 0.74 : as) * m.satMul, 0.56, 0.88);
+        const pillCol = isDark ? hslToRgb(hue, sat, 0.64) : hslToRgb(hue, sat, 0.46);
+        const bgCol = isDark
+          ? hslToRgb((hue + 215) % 360, 0.28, clamp(bl + 0.02, 0.055, 0.1))
+          : hslToRgb(hue, 0.26, clamp(bl - 0.025, 0.91, 0.96));
+        const pillInk = isDark ? hslToRgb(hue, 0.48, 0.08) : read("var(--surface)");
+        return { name: m.name, pill: pillCol, bg: bgCol, ink: pillInk };
+      });
+
+      // Set inner text colors once per palette refresh
+      const innerSpans = innerList.querySelectorAll(".mb-bstc__word-row > span");
+      innerSpans.forEach((sp, idx) => {
+        const k = idx - START_IDX;
+        const p = k >= 0 && k < palette.length ? palette[k] : palette[0];
+        sp.style.color = rgbCss(p.ink);
+      });
+    }
+
+    function measureWidths() {
+      const meas = document.createElement("span");
+      meas.className = "mb-bstc__measure";
+      root.appendChild(meas);
+      wordWidths = THEME_META.map((m, k) => {
+        meas.className = `mb-bstc__measure mb-bstc__voice-${m.voice}`;
+        meas.style.fontSize = getComputedStyle(outerSpans[START_IDX]).fontSize;
+        meas.textContent = WORDS[START_IDX + k];
+        return Math.ceil(meas.getBoundingClientRect().width);
+      });
+      root.removeChild(meas);
+      if (anchorEl) {
+        const maxW = Math.max(...wordWidths) + PAD_L + PAD_R;
+        anchorEl.style.width = `${Math.min(maxW, Math.max(240, root.clientWidth * 0.56))}px`;
+      }
+    }
+
+    function clock(frame) {
+      const raw = (frame - FIRST_BEAT) / BEAT_LEN;
+      const beat = Math.min(N_BEATS, Math.max(0, Math.floor(raw) + 1));
+      const beatStart = FIRST_BEAT + (beat - 1) * BEAT_LEN;
+      const tInBeat = beat === 0 ? 1 : snap((frame - beatStart) / JUMP);
+      const step = beat === 0 ? 0 : beat - 1 + tInBeat;
+      const sinceBeat = beat === 0 ? 99 : frame - beatStart;
+      return { beat, tInBeat, step, sinceBeat };
+    }
+
+    function applyFrame(f) {
+      if (!palette.length) return;
+      const { beat, tInBeat, step, sinceBeat } = clock(f);
+      const prev = palette[Math.max(0, beat - 1)];
+      const now = palette[beat];
+      const mixT = beat === 0 ? 1 : tInBeat;
+
+      const listY = -step * ROW_H;
+      const vy = f > 0.5 ? (-clock(f + 0.5).step + clock(f - 0.5).step) * ROW_H : 0;
+      const blurPx = reduced ? 0 : Math.min(6, Math.abs(vy) * 0.14);
+
+      const pillCol = lerpArr(prev.pill, now.pill, mixT);
+      const bgCol = lerpArr(prev.bg, now.bg, mixT);
+      const bgStr = rgbCss(bgCol);
+      const pillW = mix(wordWidths[Math.max(0, beat - 1)], wordWidths[beat], mixT) + PAD_L + PAD_R;
+
+      const open = reduced ? 1 : ramp(f, 2, 16, easeSnappy);
+      const listIn = reduced ? 1 : ramp(f, 4, 18, easeOut);
+      const leadIn = reduced ? 1 : ramp(f, 2, 16, easeOut);
+      const hit = reduced || beat === 0 ? 0 : Math.exp(-sinceBeat / 3.2);
+
+      // Squash & stretch locked to the 6f jump
+      let sy = 1, sx = 1;
+      if (!reduced && beat > 0) {
+        if (tInBeat < 0.6) {
+          const p = tInBeat / 0.6;
+          sy = mix(1.14, 0.96, p);
+          sx = mix(0.97, 1.01, p);
+        } else {
+          const p = (tInBeat - 0.6) / 0.4;
+          sy = mix(0.96, 1, p);
+          sx = mix(1.01, 1, p);
+        }
+      }
+
+      const cam = reduced ? 1 : mix(1, 1.03, ramp(f, 0, TOTAL_FRAMES, easeSmooth));
+      root.style.background = bgStr;
+      stageEl.style.transform = `scale(${cam.toFixed(4)})`;
+
+      glowEl.style.background = `radial-gradient(ellipse 58% 66% at 58% 49%, ${rgbCss(pillCol, (isDark ? 0.24 : 0.18) + 0.08 * hit)} 0%, ${rgbCss(pillCol, 0.06)} 46%, transparent 76%)`;
+
+      fadeTop.style.background = `linear-gradient(${bgStr} 28%, ${rgbCss(bgCol, 0)})`;
+      fadeBottom.style.background = `linear-gradient(${rgbCss(bgCol, 0)}, ${bgStr} 66%)`;
+
+      leadEl.style.opacity = leadIn.toFixed(3);
+      leadEl.style.filter = leadIn < 0.99 ? `blur(${((1 - leadIn) * 8).toFixed(2)}px)` : "";
+      leadEl.style.transform = `translateY(${((1 - leadIn) * 14).toFixed(2)}px)`;
+
+      // Sync outer list + center pill clipped inner list
+      const outerBaseY = PILL_H / 2 + 2 - ROW_H / 2 - START_IDX * ROW_H;
+      outerList.style.transform = `translateY(${(outerBaseY + listY + (1 - listIn) * 24).toFixed(2)}px)`;
+      outerList.style.filter = blurPx > 0.3 ? `blur(${blurPx.toFixed(2)}px)` : "";
+
+      const listPos = START_IDX + step;
+      outerSpans.forEach((sp, i) => {
+        const d = Math.abs(i - listPos);
+        const op = Math.max(0, (isDark ? 0.44 : 0.36) - 0.14 * Math.max(0, d - 1)) * listIn;
+        const sc = 1 - Math.min(0.14, 0.05 * Math.max(0, d - 0.5));
+        const rBlur = reduced ? 0 : Math.max(0, d - 1.2) * 2.2 + (1 - listIn) * 6;
+        sp.style.color = rgbCss(isDark ? [255, 255, 255] : [18, 22, 32], op);
+        sp.style.transform = `scale(${sc.toFixed(4)})`;
+        sp.style.filter = rBlur > 0.3 ? `blur(${rBlur.toFixed(2)}px)` : "";
+      });
+
+      const innerBaseY = PILL_H / 2 - ROW_H / 2 - START_IDX * ROW_H;
+      innerList.style.transform = `translateY(${(innerBaseY + listY).toFixed(2)}px)`;
+      innerList.style.filter = blurPx > 0.3 ? `blur(${blurPx.toFixed(2)}px)` : "";
+
+      pillEl.style.width = `${pillW.toFixed(1)}px`;
+      pillEl.style.opacity = Math.min(1, open * 2.5).toFixed(3);
+      pillEl.style.transform = `scale(${(sx * mix(0.55, 1, open)).toFixed(4)}, ${sy.toFixed(4)})`;
+      pillEl.style.background = `linear-gradient(180deg, ${rgbCss(lighten(pillCol, 0.15 + 0.07 * hit))} 0%, ${rgbCss(lighten(pillCol, 0.03 * hit))} 52%, ${rgbCss(darken(pillCol, 0.1))} 100%)`;
+      pillEl.style.boxShadow = [
+        "inset 0 1px 0 rgba(255,255,255,0.46)",
+        "inset 0 -2px 6px rgba(0,0,0,0.12)",
+        `0 18px 46px -14px ${rgbCss(pillCol, (isDark ? 0.5 : 0.38) + 0.2 * hit)}`,
+        `0 0 ${(20 + 28 * hit).toFixed(1)}px ${rgbCss(pillCol, 0.18 + 0.18 * hit)}`,
+      ].join(", ");
+
+      topbar.style.opacity = reduced ? "1" : ramp(f, 0, 12, easeOut).toFixed(3);
+      const odoStep = beat === 0 ? 0 : beat - 1 + tInBeat;
+      odoStrip.style.transform = `translateY(${(-odoStep * 20).toFixed(2)}px)`;
+
+      // Swatches echo integer beat
+      dots.forEach((dot, k) => {
+        const cur = k === beat;
+        const pop =
+          !reduced && cur && beat > 0
+            ? tInBeat < 0.6
+              ? mix(0.72, 1.14, tInBeat / 0.6)
+              : mix(1.14, 1, (tInBeat - 0.6) / 0.4)
+            : 1;
+        const appear = reduced ? 1 : ramp(f, 6 + k * 2, 12, easeOvershoot);
+        dot.style.background = rgbCss(palette[k].pill);
+        dot.style.opacity = cur ? "1" : k < beat ? "0.62" : "0.34";
+        dot.style.transform = `scale(${((cur ? 1 : 0.64) * pop * appear).toFixed(4)})`;
+        dot.style.boxShadow = cur
+          ? `0 0 0 3px ${bgStr}, 0 0 0 4.5px ${rgbCss(isDark ? [255, 255, 255] : [20, 24, 34], 0.85)}, 0 0 18px ${rgbCss(palette[k].pill, 0.55)}`
+          : "none";
+      });
+      themeNameEl.textContent = now.name;
+
+      // Tagline words rise after final beat
+      tagWords.forEach((sp, i) => {
+        const p = reduced ? 1 : ramp(f, LAST + 6 + i * 3, 14, easeSnappy);
+        sp.style.opacity = p.toFixed(3);
+        sp.style.transform = `translateY(${((1 - p) * 16).toFixed(2)}px)`;
+      });
+    }
+
+    let destroyed = false;
+    let rafId = 0;
+    let externalLocked = false;
+    let lastT = reduced ? 1 : 0;
+    let startTs = performance.now();
+    const PLAY_MS = 4667;
+    const LOOP_MS = 5400;
+
+    function tickLoop(now) {
+      if (destroyed || externalLocked) {
+        rafId = 0;
+        return;
+      }
+      const elapsed = (now - startTs) % LOOP_MS;
+      const t = Math.min(1, elapsed / PLAY_MS);
+      lastT = t;
+      applyFrame(t * TOTAL_FRAMES);
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastT = clamp(typeof t === "number" ? t : 0, 0, 1);
+      applyFrame(lastT * TOTAL_FRAMES);
+    }
+
+    function replay() {
+      if (reduced) return;
+      externalLocked = false;
+      startTs = performance.now();
+      lastT = 0;
+      applyFrame(0);
+      if (!rafId) rafId = requestAnimationFrame(tickLoop);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        replay();
+      }
+    };
+
+    root.addEventListener("click", replay);
+    root.addEventListener("keydown", onKeyDown);
+    root.setMotionProgress = setProgress;
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            measureWidths();
+            applyFrame(lastT * TOTAL_FRAMES);
+          })
+        : null;
+    if (ro) ro.observe(root);
+
+    const mo =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => {
+            refreshPalette();
+            applyFrame(lastT * TOTAL_FRAMES);
+          })
+        : null;
+    if (mo) mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+
+    refreshPalette();
+    measureWidths();
+    applyFrame(lastT * TOTAL_FRAMES);
+    if (!reduced) rafId = requestAnimationFrame(tickLoop);
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        if (mo) mo.disconnect();
+        if (probe.parentNode) probe.parentNode.removeChild(probe);
+        root.removeEventListener("click", replay);
+        root.removeEventListener("keydown", onKeyDown);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

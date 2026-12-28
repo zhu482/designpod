@@ -1,0 +1,113 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-isometric-layer-explode-3d",
+  "name": "3D 轴测光学板材分层拆解",
+  "name_en": "Isometric 3D Glass Layer Decomposition",
+  "category": "camera-spatial",
+  "tags": [
+    "isometric",
+    "3d",
+    "explode",
+    "layers",
+    "glass-plates",
+    "bezier-curve",
+    "leader-lines",
+    "axis-tilt",
+    "3D分层",
+    "轴测拆解",
+    "玻璃板材"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "unpack-steps",
+    "focus-on-detail",
+    "reveal-payoff"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "scroll",
+    "timeline"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "showcase",
+    "callout",
+    "scroll-story"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.8,
+  "risk_tier": "safe",
+  "summary": "三层单色光学板材（12 列网格基座、Canvas 高分屏阻尼物理曲线层、120Hz 黑曜合成表层）沿 power3InOut 倾斜至 54°/-20° 轴测视角，并滞后以 quartOut 沿 Z 轴剥离，右侧三条极细水平引线与标注按 expoOut 错峰滑出。",
+  "use_when": [
+    "架构分层、渲染管线或设计系统规范的精密 3D 展示",
+    "无外部图片素材仍需极强工业美学与空间纵深感的章节",
+    "需要同时支持自动循环展示与滚轮逐帧检视三层结构"
+  ],
+  "avoid_when": [
+    "超过 5 层且每层含长段文本说明的文档型页面",
+    "需要用户在平面上直接编辑表单字段的操作界面"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "根据舞台宽高动态等比缩放板材尺寸、Z 轴层间距与右侧标注宽度，在 960×600 与 560×350 下零遮挡、零裁切",
+    "reduced_motion": "直接呈现三层完全剥离且三条标注全部显现的 3D 轴测静态定妆帧"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--line"
+  ],
+  "slots": [
+    {
+      "key": "headline",
+      "type": "text",
+      "required": true,
+      "desc": "左上角章节主标题"
+    },
+    {
+      "key": "layers",
+      "type": "list",
+      "required": true,
+      "desc": "3 组光学板材编号、名称与右侧引线说明文案"
+    }
+  ],
+  "params": {
+    "cycle_ms": {
+      "default": 9200,
+      "range": [
+        5200,
+        16000
+      ],
+      "desc": "单向倾角展开、景深呼吸停顿与柔和淡出复位周期（毫秒）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "original",
+    "license": "MIT",
+    "reference": "DesignPod CurveStudio Act 03 (Isometric 3D Stack)"
+  }
+}

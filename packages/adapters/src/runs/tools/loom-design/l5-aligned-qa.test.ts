@@ -1,10 +1,18 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import type { AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import {
+  auditAiSlopSignals,
+  auditAppUiStaticSignals,
   auditWebpageRuntimePerfSignals,
+  injectCanvasLifecycleShim,
   optimizeGeneratedWebpageRuntimeHtml,
 } from "@designpod/studio-engine/web-design";
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { evaluateL5RepairRegressionGuard } from "./artifact-visual-loop.js";
+import { seedCanvasThumbnailCacheFromAuditShot } from "./artifact-audit-runner.js";
+import { evaluateL5RepairRegressionGuard, HARD_PERF_GATE_CODES } from "./artifact-visual-loop.js";
 import { buildVisualRepairPrompt, evaluateRenderedArtifactVisually } from "./visual-evaluator.js";
 
 const STUB_MODEL: AgentRunModel = {
@@ -218,5 +226,200 @@ describe("L5 Triple Anti-Regression Guard", () => {
         afterBlockingCount: 0,
       }),
     ).toEqual({ accepted: true });
+  });
+
+  it("still detects dropped authored scripts when the injected dp:lifecycle shim is present", () => {
+    const withShim = injectCanvasLifecycleShim(baseHtml);
+    const authoredScriptStripped = withShim.replace(
+      /<script>\s*window\.addEventListener\("scroll"[\s\S]*?<\/script>/,
+      "",
+    );
+    expect(
+      evaluateL5RepairRegressionGuard({
+        beforeHtml: withShim,
+        afterHtml: authoredScriptStripped,
+        embeddedAssetUrls: ["/api/loom/files/a/hero.jpg", "/api/loom/files/a/loop.mp4"],
+        beforeBlockingCount: 1,
+        afterBlockingCount: 0,
+      }),
+    ).toEqual({ accepted: false, reason: "dropped-native-scripts" });
+  });
+});
+
+describe("Wave 2 lifecycle shim, SVG slot exemption, perf gates & thumbnail cache seeding", () => {
+  it("injects dp:lifecycle shim idempotently without blinding perf or app-interaction static audits", () => {
+    const laggyStaticApp = `<!DOCTYPE html><html data-ui-surface="software-app"><head><title>App</title></head><body>
+      <main>${"<p>Content block for realistic length.</p>".repeat(45)}</main>
+      <script>
+        function loop() { requestAnimationFrame(loop); }
+        requestAnimationFrame(loop);
+      </script>
+    </body></html>`;
+    const once = optimizeGeneratedWebpageRuntimeHtml(laggyStaticApp);
+    const twice = optimizeGeneratedWebpageRuntimeHtml(once);
+    expect(once).toBe(twice);
+    expect((once.match(/data-loom-lifecycle-shim="1"/g) ?? []).length).toBe(1);
+    expect(once).toContain("dp:suspend");
+    expect(once).toContain("dp:resume");
+
+    const perfCodes = new Set(auditWebpageRuntimePerfSignals(once).map((i) => i.code));
+    expect(perfCodes.has("perf-unpaused-raf-loop")).toBe(true);
+    expect(HARD_PERF_GATE_CODES.has("perf-unpaused-raf-loop")).toBe(true);
+    expect(HARD_PERF_GATE_CODES.has("perf-layout-thrash-anim")).toBe(true);
+    expect(HARD_PERF_GATE_CODES.has("perf-bloated-dom")).toBe(true);
+
+    const appCodes = new Set(auditAppUiStaticSignals(once, { isAppUi: true }).map((i) => i.code));
+    expect(appCodes.has("app-dead-interaction")).toBe(true);
+  });
+
+  it("exempts explicit data-loom-svg-slot engineered SVG from slop-large-inline-svg while still flagging unmarked hand-drawn SVG", () => {
+    const shapes = Array.from({ length: 12 }, (_, idx) => `<path d="M${idx} 0 L${idx} 40" />`).join(
+      "",
+    );
+    const unmarkedHtml = `<!DOCTYPE html><html><body><svg width="420" height="280">${shapes}</svg></body></html>`;
+    const slottedHtml = `<!DOCTYPE html><html><body><svg data-loom-svg-slot="arch-diagram" width="420" height="280">${shapes}</svg></body></html>`;
+
+    expect(auditAiSlopSignals(unmarkedHtml).some((i) => i.code === "slop-large-inline-svg")).toBe(
+      true,
+    );
+    expect(auditAiSlopSignals(slottedHtml).some((i) => i.code === "slop-large-inline-svg")).toBe(
+      false,
+    );
+  });
+
+  it("adds isolated single-block header and root CSS vars summary in buildVisualRepairPrompt", () => {
+    const prompt = buildVisualRepairPrompt({
+      html: '<section id="pricing"><h2>Pricing</h2></section>',
+      format: "webpage",
+      blockingIssues: [],
+      isolatedSliceLabel: "<section#pricing>",
+      headCssSummary: ":root { --ink: #111; --surface: #faf8f5; }",
+    });
+    expect(prompt).toContain("原地单块隔离修补模式");
+    expect(prompt).toContain("<section#pricing>");
+    expect(prompt).toContain("--surface: #faf8f5");
+  });
+
+  it("seeds hero + canvas-1440 JPEG thumbnails from desktop audit PNG and skips narrow mobile shots", async () => {
+    const tmpDir = await mkdtemp(path.join(os.tmpdir(), "loom-thumb-seed-"));
+    try {
+      const htmlPath = path.join(tmpDir, "outputs", "page.html");
+      const desktopShot = path.join(tmpDir, "desktop.png");
+      const mobileShot = path.join(tmpDir, "mobile.png");
+      await writeFile(
+        desktopShot,
+        await sharp({
+          create: {
+            width: 1440,
+            height: 1800,
+            channels: 3,
+            background: { r: 245, g: 243, b: 238 },
+          },
+        })
+          .png()
+          .toBuffer(),
+      );
+      await writeFile(
+        mobileShot,
+        await sharp({
+          create: { width: 390, height: 844, channels: 3, background: { r: 245, g: 243, b: 238 } },
+        })
+          .png()
+          .toBuffer(),
+      );
+      await import("node:fs/promises").then((fs) =>
+        fs.mkdir(path.dirname(htmlPath), { recursive: true }),
+      );
+      await writeFile(htmlPath, "<!DOCTYPE html><html><body>ok</body></html>", "utf8");
+
+      const written: Array<{ variant: string | undefined; bytes: number; mtimeMs: number }> = [];
+      const mockStore = {
+        resolveSafeFilePath: async () => htmlPath,
+        writeThumbnail: async (
+          _agentId: string,
+          _relPath: string,
+          mtimeMs: number,
+          jpegBytes: Buffer,
+          variant?: string,
+        ) => {
+          written.push({ variant, bytes: jpegBytes.byteLength, mtimeMs });
+          return `${variant ?? "hero"}.jpg`;
+        },
+      };
+
+      const seededDesktop = await seedCanvasThumbnailCacheFromAuditShot({
+        canvasStore: mockStore,
+        agentId: "s::b",
+        relPath: "outputs/page.html",
+        format: "webpage",
+        anchorScreenshotPath: desktopShot,
+      });
+      expect(seededDesktop).toBe(true);
+      expect(written.map((w) => w.variant).sort()).toEqual(["canvas-1440", undefined]);
+      expect(written.every((w) => w.bytes > 500 && w.mtimeMs > 0)).toBe(true);
+
+      written.length = 0;
+      const skippedStaleMtime = await seedCanvasThumbnailCacheFromAuditShot({
+        canvasStore: mockStore,
+        agentId: "s::b",
+        relPath: "outputs/page.html",
+        format: "webpage",
+        anchorScreenshotPath: desktopShot,
+        expectedMtimeMs: 12345,
+      });
+      expect(skippedStaleMtime).toBe(false);
+      expect(written).toEqual([]);
+
+      const skippedMobile = await seedCanvasThumbnailCacheFromAuditShot({
+        canvasStore: mockStore,
+        agentId: "s::b",
+        relPath: "outputs/page.html",
+        format: "webpage",
+        anchorScreenshotPath: mobileShot,
+      });
+      expect(skippedMobile).toBe(false);
+      expect(written).toEqual([]);
+    } finally {
+      await rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("preserves <img ...> inside <script> strings, ignores commented <head>, and skips loading=lazy on deck slides", () => {
+    const htmlWithCommentAndScript = `<!DOCTYPE html>
+<!-- <head> comment should be ignored -->
+<html><head><title>Safe</title></head><body>
+  <script>const tpl = "<img src='a.png'>"; const headStr = "<head>";</script>
+  <img src="/real-hero.jpg" alt="Real hero" />
+  <img src="/below.jpg" alt="Below" />
+</body></html>`;
+    const opt = optimizeGeneratedWebpageRuntimeHtml(htmlWithCommentAndScript);
+    expect(opt).toContain(`const tpl = "<img src='a.png'>";`);
+    expect(opt).toContain(
+      '<img src="/real-hero.jpg" alt="Real hero" decoding="async" fetchpriority="high" />',
+    );
+    expect(opt).toContain('<img src="/below.jpg" alt="Below" decoding="async" loading="lazy" />');
+    // Shim must be injected after the REAL <head>, never inside the HTML comment
+    expect(opt.indexOf("data-loom-lifecycle-shim")).toBeGreaterThan(opt.indexOf("<head><title>"));
+
+    const deckHtml = `<!DOCTYPE html><html><head></head><body>
+      <section data-loom-slide="1"><img src="/s1.jpg" /></section>
+      <section data-loom-slide="2"><img src="/s2.jpg" /></section>
+    </body></html>`;
+    const optDeck = optimizeGeneratedWebpageRuntimeHtml(deckHtml);
+    expect(optDeck).toContain('<img src="/s2.jpg" decoding="async" />');
+    expect(optDeck).not.toContain('loading="lazy"');
+  });
+
+  it("avoids false positives on double-rAF commits and commented @keyframes while still flagging recursive unpaused rAF", () => {
+    const cleanModernHtml = `<!DOCTYPE html><html><head><style>
+      @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } /* end */ }
+      .hero { width: 100%; height: 100vh; padding: 48px; }
+    </style></head><body>
+      <script>
+        requestAnimationFrame(() => requestAnimationFrame(() => { document.body.classList.add("ready"); }));
+        window.addEventListener("scroll", () => {}, { passive: true });
+      </script>
+    </body></html>`;
+    expect(auditWebpageRuntimePerfSignals(cleanModernHtml)).toEqual([]);
   });
 });

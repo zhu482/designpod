@@ -1,0 +1,756 @@
+<!-- MOTION BLOCK: mb-rapid-hover-directory-menu | Codrops RapidImageHoverMenu MIT pointer inertia & shutter-wipe preview -->
+<section class="mb-rhm" data-motion-id="mb-rapid-hover-directory-menu">
+  <div class="mb-rhm__stage">
+    <header class="mb-rhm__head">
+      <div class="mb-rhm__hgroup">
+        <span class="mb-rhm__eyebrow" data-slot="eyebrow">AGENCY DIRECTORY · 2026</span>
+        <h2 class="mb-rhm__title" data-slot="headline">精选事务所名录</h2>
+      </div>
+      <span class="mb-rhm__count" aria-live="polite">
+        <span data-rhm-active>01</span>
+        <span class="mb-rhm__sep">/</span>
+        <span>06</span>
+      </span>
+    </header>
+
+    <!-- Floating photography preview card driven by lerp inertia, velocity tilt & shutter-wipe -->
+    <div class="mb-rhm__preview" aria-hidden="true">
+      <div class="mb-rhm__frame is-shown" data-frame="0">
+        <div class="mb-rhm__frame-inner">
+          <img class="mb-rhm__frame-img" data-slot="photo_1" alt="Monolith Studio 作品预览" />
+        </div>
+      </div>
+      <div class="mb-rhm__frame" data-frame="1">
+        <div class="mb-rhm__frame-inner">
+          <img class="mb-rhm__frame-img" data-slot="photo_2" alt="Atelier Vera 作品预览" />
+        </div>
+      </div>
+      <div class="mb-rhm__frame" data-frame="2">
+        <div class="mb-rhm__frame-inner">
+          <img class="mb-rhm__frame-img" data-slot="photo_3" alt="Form and Light 作品预览" />
+        </div>
+      </div>
+      <div class="mb-rhm__frame" data-frame="3">
+        <div class="mb-rhm__frame-inner">
+          <img class="mb-rhm__frame-img" data-slot="photo_4" alt="Kinetic Press 作品预览" />
+        </div>
+      </div>
+      <div class="mb-rhm__frame" data-frame="4" data-mirror="1">
+        <div class="mb-rhm__frame-inner"></div>
+      </div>
+      <div class="mb-rhm__frame" data-frame="5" data-mirror="3">
+        <div class="mb-rhm__frame-inner"></div>
+      </div>
+    </div>
+
+    <!-- Custom trailing dot cursor (CSS only, <=24px) -->
+    <span class="mb-rhm__cursor" aria-hidden="true"></span>
+
+    <!-- High-cadence luxury directory rows -->
+    <nav class="mb-rhm__menu" aria-label="设计事务所名录">
+      <a class="mb-rhm__item is-active" href="#monolith" data-index="0">
+        <span class="mb-rhm__num">01</span>
+        <span class="mb-rhm__text">
+          <span class="mb-rhm__text-inner">Monolith Studio</span>
+        </span>
+        <span class="mb-rhm__sub">建筑视觉 · 东京</span>
+      </a>
+      <a class="mb-rhm__item" href="#vera" data-index="1">
+        <span class="mb-rhm__num">02</span>
+        <span class="mb-rhm__text">
+          <span class="mb-rhm__text-inner">Atelier Vera</span>
+        </span>
+        <span class="mb-rhm__sub">品牌画册 · 米兰</span>
+      </a>
+      <a class="mb-rhm__item" href="#form-light" data-index="2">
+        <span class="mb-rhm__num">03</span>
+        <span class="mb-rhm__text">
+          <span class="mb-rhm__text-inner">Form &amp; Light</span>
+        </span>
+        <span class="mb-rhm__sub">器物摄影 · 哥本哈根</span>
+      </a>
+      <a class="mb-rhm__item" href="#kinetic" data-index="3">
+        <span class="mb-rhm__num">04</span>
+        <span class="mb-rhm__text">
+          <span class="mb-rhm__text-inner">Kinetic Press</span>
+        </span>
+        <span class="mb-rhm__sub">动态刊物 · 伦敦</span>
+      </a>
+      <a class="mb-rhm__item" href="#silence" data-index="4">
+        <span class="mb-rhm__num">05</span>
+        <span class="mb-rhm__text">
+          <span class="mb-rhm__text-inner">Silence Lab</span>
+        </span>
+        <span class="mb-rhm__sub">空间展陈 · 苏黎世</span>
+      </a>
+      <a class="mb-rhm__item" href="#nocturne" data-index="5">
+        <span class="mb-rhm__num">06</span>
+        <span class="mb-rhm__text">
+          <span class="mb-rhm__text-inner">Nocturne Archive</span>
+        </span>
+        <span class="mb-rhm__sub">影像目录 · 巴黎</span>
+      </a>
+    </nav>
+  </div>
+</section>
+<style data-motion-block="mb-rapid-hover-directory-menu">
+  .mb-rhm {
+    --rhm-ease: cubic-bezier(0.16, 1, 0.3, 1);
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    padding: 8px;
+    color: var(--ink);
+    box-sizing: border-box;
+  }
+  .mb-rhm__stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 22px;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card);
+    padding: clamp(18px, 3vh, 26px) clamp(22px, 3.2vw, 38px);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-sizing: border-box;
+    user-select: none;
+  }
+  .mb-rhm__head {
+    position: relative;
+    z-index: 4;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .mb-rhm__hgroup {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .mb-rhm__eyebrow {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .mb-rhm__title {
+    margin: 0;
+    font-size: clamp(15px, 1.8vw, 18px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .mb-rhm__count {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0.1em;
+    color: var(--ink);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .mb-rhm__sep {
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  /* High-cadence agency directory */
+  .mb-rhm__menu {
+    position: relative;
+    z-index: 3;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .mb-rhm__item {
+    position: relative;
+    flex: 1 1 0;
+    display: flex;
+    align-items: center;
+    gap: clamp(14px, 2.2vw, 26px);
+    padding: 0 8px 0 18px;
+    text-decoration: none;
+    color: inherit;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+    outline: none;
+    cursor: pointer;
+    transition: border-color 220ms var(--rhm-ease);
+  }
+  .mb-rhm__item:last-child {
+    border-bottom: 0;
+  }
+  .mb-rhm__item:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--ink);
+    border-radius: 8px;
+  }
+  .mb-rhm__num {
+    position: relative;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--ink);
+    padding-left: 10px;
+    border-left: 2px solid var(--accent-warm, var(--ink));
+    opacity: 0;
+    transform: translateX(-10px);
+    transition: opacity 240ms var(--rhm-ease), transform 280ms var(--rhm-ease);
+    width: 34px;
+    flex: 0 0 auto;
+  }
+  .mb-rhm__item.is-active .mb-rhm__num {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  .mb-rhm__text {
+    display: block;
+    overflow: hidden;
+    flex: 0 1 auto;
+  }
+  .mb-rhm__text-inner {
+    display: block;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(22px, 3.2vw, 38px);
+    font-weight: 400;
+    letter-spacing: -0.025em;
+    line-height: 1.08;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--ink);
+    opacity: 0.34;
+    transform: translateX(0);
+    transition: opacity 240ms var(--rhm-ease), color 220ms var(--rhm-ease), transform 320ms var(--rhm-ease);
+  }
+  .mb-rhm__menu:not(.has-active) .mb-rhm__item .mb-rhm__text-inner {
+    opacity: 0.88;
+  }
+  .mb-rhm__item.is-active .mb-rhm__text-inner {
+    opacity: 1;
+    color: var(--accent-warm, var(--ink));
+    transform: translateX(6px);
+    text-shadow: 0 1px 14px color-mix(in srgb, var(--surface) 64%, transparent);
+  }
+  .mb-rhm__sub {
+    position: relative;
+    margin-left: auto;
+    padding-left: 28px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateX(-12px);
+    transition: opacity 240ms var(--rhm-ease), transform 300ms var(--rhm-ease);
+  }
+  .mb-rhm__sub::before {
+    content: "";
+    position: absolute;
+    left: 10px;
+    top: 12%;
+    width: 1px;
+    height: 76%;
+    background: var(--ink);
+    transform-origin: 0 100%;
+    transform: rotate(22.5deg) scaleY(0);
+    transition: transform 280ms var(--rhm-ease);
+  }
+  .mb-rhm__item.is-active .mb-rhm__sub {
+    opacity: 1;
+    transform: translateX(0);
+    color: var(--ink);
+  }
+  .mb-rhm__item.is-active .mb-rhm__sub::before {
+    transform: rotate(22.5deg) scaleY(1);
+  }
+
+  /* Floating editorial preview card behind active typography */
+  .mb-rhm__preview {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: clamp(168px, 23vw, 224px);
+    height: clamp(220px, 31vw, 290px);
+    z-index: 2;
+    pointer-events: none;
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--surface-subtle);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated);
+    transform-origin: center center;
+    opacity: 0;
+    will-change: transform, filter, opacity;
+  }
+  .mb-rhm__frame {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .mb-rhm__frame.is-shown {
+    opacity: 1;
+  }
+  .mb-rhm__frame-inner {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    will-change: transform;
+  }
+  .mb-rhm__frame-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    transform: scale(1.06);
+    will-change: transform;
+  }
+
+  /* Subtle trailing cursor indicator (pure CSS dot) */
+  .mb-rhm__cursor {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    border: 1.5px solid var(--ink);
+    background: color-mix(in srgb, var(--ink) 12%, transparent);
+    pointer-events: none;
+    z-index: 5;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+
+  [data-preview-theme="obsidian"] .mb-rhm__stage {
+    background: var(--surface);
+  }
+  @media (max-width: 720px) {
+    .mb-rhm__item { padding-left: 8px; gap: 10px; }
+    .mb-rhm__num { width: 28px; }
+    .mb-rhm__text-inner { font-size: clamp(17px, 4.4vw, 24px); }
+    .mb-rhm__sub { display: none; }
+    .mb-rhm__cursor { display: none; }
+    .mb-rhm__preview {
+      width: 132px;
+      height: 176px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-rhm__num,
+    .mb-rhm__text-inner,
+    .mb-rhm__sub,
+    .mb-rhm__sub::before,
+    .mb-rhm__preview,
+    .mb-rhm__frame-inner,
+    .mb-rhm__frame-img,
+    .mb-rhm__cursor {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-rapid-hover-directory-menu">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-rapid-hover-directory-menu"] = function mountRapidHoverDirectoryMenu(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const stage = root.querySelector(".mb-rhm__stage");
+    const menu = root.querySelector(".mb-rhm__menu");
+    const items = Array.from(root.querySelectorAll(".mb-rhm__item"));
+    const preview = root.querySelector(".mb-rhm__preview");
+    const frames = Array.from(root.querySelectorAll(".mb-rhm__frame"));
+    const frameInners = frames.map((f) => f.querySelector(".mb-rhm__frame-inner"));
+    const cursorEl = root.querySelector(".mb-rhm__cursor");
+    const activeCountEl = root.querySelector("[data-rhm-active]");
+    const baseImgs = [0, 1, 2, 3].map((i) =>
+      frames[i] ? frames[i].querySelector("img") : null,
+    );
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const inertiaAmt = typeof opts.inertia_amt === "number" ? opts.inertia_amt : 0.11;
+    const maxTilt = typeof opts.max_tilt_deg === "number" ? opts.max_tilt_deg : 14;
+    const brightBoost = typeof opts.brightness_boost === "number" ? opts.brightness_boost : 0.42;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const clamp01 = (v) => clamp(v, 0, 1);
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const mapRange = (x, a, b, c, d) => ((x - a) * (d - c)) / (b - a) + c;
+    const easeOutSine = (t) => Math.sin((clamp01(t) * Math.PI) / 2);
+
+    // Hydrate mirror frames 4 and 5 from base photo_2 & photo_4
+    function syncMirrors() {
+      frames.forEach((frame) => {
+        const srcIdx = frame.dataset.mirror;
+        if (srcIdx === undefined) return;
+        const base = baseImgs[Number(srcIdx)];
+        const src = base ? base.getAttribute("src") || "" : "";
+        const inner = frame.querySelector(".mb-rhm__frame-inner");
+        if (!inner) return;
+        let im = inner.querySelector("img");
+        if (src) {
+          if (!im) {
+            im = document.createElement("img");
+            im.className = "mb-rhm__frame-img";
+            im.setAttribute("alt", "");
+            inner.appendChild(im);
+          }
+          if (im.getAttribute("src") !== src) im.setAttribute("src", src);
+        }
+      });
+    }
+
+    const mo =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => syncMirrors())
+        : null;
+    if (mo) {
+      baseImgs.forEach((im) => {
+        if (im) mo.observe(im, { attributes: true, attributeFilter: ["src"] });
+      });
+    }
+    syncMirrors();
+
+    const getFrameImg = (idx) => (frames[idx] ? frames[idx].querySelector("img") : null);
+
+    let activeIdx = 0;
+    let prevIdx = -1;
+    let wipeProgress = 1;
+    let wipeDir = 1; // +1 entering from right/bottom, -1 entering from left/top
+    let wipeStart = 0;
+    let previewVisible = true;
+    let externalLocked = false;
+    let pointerInside = false;
+    let liveRaf = 0;
+    let autoRaf = 0;
+    let autoStart = 0;
+    let destroyed = false;
+
+    const anim = {
+      tx: 0,
+      ty: 0,
+      curTx: 0,
+      curTy: 0,
+      rot: 0,
+      curRot: 0,
+      bright: 1,
+      curBright: 1,
+      cx: 0,
+      cy: 0,
+      curCx: 0,
+      curCy: 0,
+      lastX: 0,
+      lastY: 0,
+    };
+
+    function getStageSize() {
+      const r = stage.getBoundingClientRect();
+      return { w: r.width || 900, h: r.height || 500 };
+    }
+
+    function setActiveRow(idx, dirSign) {
+      if (idx === activeIdx && prevIdx === -1) return;
+      if (idx !== activeIdx) {
+        prevIdx = activeIdx;
+        activeIdx = idx;
+        wipeDir = dirSign >= 0 ? 1 : -1;
+        wipeProgress = reduced ? 1 : 0;
+        wipeStart = performance.now();
+      }
+      if (menu) menu.classList.toggle("has-active", idx >= 0);
+      items.forEach((el, i) => el.classList.toggle("is-active", i === idx));
+      if (activeCountEl) {
+        activeCountEl.textContent = idx >= 0 ? `0${idx + 1}` : "—";
+      }
+    }
+
+    function renderFrames() {
+      const e = reduced ? 1 : easeOutSine(wipeProgress);
+      frames.forEach((frame, i) => {
+        const inner = frameInners[i];
+        const im = getFrameImg(i);
+        if (i === activeIdx) {
+          frame.style.opacity = "1";
+          frame.style.zIndex = "3";
+          if (inner) {
+            inner.style.transform = reduced
+              ? "none"
+              : `translate3d(${(wipeDir * (1 - e) * 100).toFixed(2)}%, 0, 0)`;
+          }
+          if (im) {
+            im.style.transform = reduced
+              ? "none"
+              : `translate3d(${(-wipeDir * (1 - e) * 100).toFixed(2)}%, 0, 0) scale(${lerp(1.16, 1.04, e).toFixed(4)})`;
+          }
+        } else if (i === prevIdx && wipeProgress < 0.99 && !reduced) {
+          frame.style.opacity = "1";
+          frame.style.zIndex = "2";
+          if (inner) {
+            inner.style.transform = `translate3d(${(-wipeDir * e * 100).toFixed(2)}%, 0, 0)`;
+          }
+          if (im) {
+            im.style.transform = `translate3d(${(wipeDir * e * 100).toFixed(2)}%, 0, 0) scale(1.06)`;
+          }
+        } else {
+          frame.style.opacity = "0";
+          frame.style.zIndex = "1";
+          if (inner) inner.style.transform = "translate3d(0, 0, 0)";
+          if (im) im.style.transform = "scale(1.06)";
+        }
+      });
+    }
+
+    function flushPreview() {
+      const { w, h } = getStageSize();
+      const pw = preview.offsetWidth || 210;
+      const ph = preview.offsetHeight || 274;
+      const x = anim.curTx - pw / 2;
+      const y = anim.curTy - ph / 2;
+
+      preview.style.opacity = previewVisible ? "1" : "0";
+      if (reduced) {
+        preview.style.transform = `translate3d(${clamp(w * 0.68 - pw / 2, 16, w - pw - 16).toFixed(1)}px, ${clamp(h * 0.52 - ph / 2, 48, h - ph - 16).toFixed(1)}px, 0)`;
+        preview.style.filter = "none";
+      } else {
+        preview.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) rotate(${anim.curRot.toFixed(2)}deg)`;
+        preview.style.filter = `brightness(${anim.curBright.toFixed(3)})`;
+      }
+
+      if (cursorEl) {
+        cursorEl.style.opacity = pointerInside && !reduced ? "1" : "0";
+        cursorEl.style.transform = `translate3d(${(anim.curCx - 11).toFixed(1)}px, ${(anim.curCy - 11).toFixed(1)}px, 0)`;
+      }
+      renderFrames();
+    }
+
+    function stopAuto() {
+      if (autoRaf) {
+        cancelAnimationFrame(autoRaf);
+        autoRaf = 0;
+      }
+    }
+    function stopLive() {
+      if (liveRaf) {
+        cancelAnimationFrame(liveRaf);
+        liveRaf = 0;
+      }
+    }
+
+    function startLiveLoop() {
+      if (liveRaf || reduced) return;
+      const tick = (now) => {
+        if (destroyed || (!pointerInside && wipeProgress >= 1)) {
+          liveRaf = 0;
+          return;
+        }
+        const dx = anim.tx - anim.lastX;
+        const dy = anim.ty - anim.lastY;
+        const dist = Math.min(80, Math.hypot(dx, dy));
+        anim.lastX = anim.tx;
+        anim.lastY = anim.ty;
+
+        anim.rot = clamp(
+          mapRange(dx, -55, 55, -maxTilt, maxTilt) + mapRange(dy, -55, 55, -3, 3),
+          -maxTilt - 2,
+          maxTilt + 2,
+        );
+        anim.bright = 1 + (dist / 80) * brightBoost;
+
+        anim.curTx = lerp(anim.curTx, anim.tx, inertiaAmt);
+        anim.curTy = lerp(anim.curTy, anim.ty, inertiaAmt);
+        anim.curRot = lerp(anim.curRot, anim.rot, inertiaAmt * 1.1);
+        anim.curBright = lerp(anim.curBright, anim.bright, 0.14);
+        anim.curCx = lerp(anim.curCx, anim.cx, 0.24);
+        anim.curCy = lerp(anim.curCy, anim.cy, 0.24);
+
+        if (wipeProgress < 1) {
+          wipeProgress = clamp01((now - wipeStart) / 240);
+        }
+        flushPreview();
+        liveRaf = requestAnimationFrame(tick);
+      };
+      liveRaf = requestAnimationFrame(tick);
+    }
+
+    // Smooth deterministic sweep across all 6 agency rows for setProgress(t) / auto-preview
+    function applyTimeline(t) {
+      syncMirrors();
+      const p = clamp01(t);
+      const { w, h } = getStageSize();
+      const n = items.length;
+      const scaled = p * n;
+      const idx = Math.min(n - 1, Math.floor(scaled));
+      const local = clamp01(scaled - idx);
+
+      // Gentle S-curve horizontal path & steady downward cadence across directory rows
+      const rowEl = items[idx];
+      const stageRect = stage.getBoundingClientRect();
+      const rowRect = rowEl ? rowEl.getBoundingClientRect() : null;
+      const targetY = rowRect
+        ? rowRect.top - stageRect.top + rowRect.height * 0.5
+        : lerp(96, h - 56, p);
+      const targetX = w * 0.68 + Math.sin(p * Math.PI * 3.2) * (w * 0.085);
+
+      const dIdx = idx !== activeIdx;
+      if (dIdx) {
+        prevIdx = activeIdx;
+        activeIdx = idx;
+        wipeDir = idx % 2 === 0 ? 1 : -1;
+      }
+
+      // Analytic velocity for smooth directional tilt & brief optical shutter flash
+      const isFirstSlide = idx === 0 && p < 1 / n;
+      wipeProgress = reduced || isFirstSlide ? 1 : clamp01(local / 0.34);
+
+      if (menu) menu.classList.add("has-active");
+      items.forEach((el, i) => el.classList.toggle("is-active", i === idx));
+      if (activeCountEl) activeCountEl.textContent = `0${idx + 1}`;
+
+      previewVisible = true;
+      pointerInside = false;
+      anim.curTx = targetX;
+      anim.curTy = targetY;
+
+      const vx = Math.cos(p * Math.PI * 3.2) * Math.PI * 3.2;
+      const flash = isFirstSlide ? 0 : Math.max(0, 1 - local / 0.28);
+      anim.curRot = reduced ? 0 : clamp(vx * 0.62 + (idx % 2 === 0 ? 3.5 : -3.5) * flash, -maxTilt, maxTilt);
+      anim.curBright = reduced ? 1 : 1 + flash * (brightBoost * 0.72);
+      flushPreview();
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      stopAuto();
+      stopLive();
+      applyTimeline(typeof t === "number" ? t : 0);
+    }
+
+    const AUTO_DURATION = 6600;
+    function tickAuto(now) {
+      if (destroyed || externalLocked) return;
+      if (!autoStart) autoStart = now;
+      applyTimeline(((now - autoStart) % AUTO_DURATION) / AUTO_DURATION);
+      autoRaf = requestAnimationFrame(tickAuto);
+    }
+
+    const listeners = [];
+    const on = (el, ev, fn) => {
+      if (!el) return;
+      el.addEventListener(ev, fn);
+      listeners.push([el, ev, fn]);
+    };
+
+    on(stage, "pointermove", (e) => {
+      externalLocked = true;
+      stopAuto();
+      const r = stage.getBoundingClientRect();
+      const mx = e.clientX - r.left;
+      const my = e.clientY - r.top;
+      if (!pointerInside) {
+        pointerInside = true;
+        previewVisible = true;
+        anim.curTx = mx;
+        anim.curTy = my;
+        anim.lastX = mx;
+        anim.lastY = my;
+        anim.curCx = mx;
+        anim.curCy = my;
+      }
+      anim.tx = mx;
+      anim.ty = my;
+      anim.cx = mx;
+      anim.cy = my;
+      if (reduced) {
+        flushPreview();
+      } else {
+        startLiveLoop();
+      }
+    });
+
+    on(stage, "pointerleave", () => {
+      pointerInside = false;
+      flushPreview();
+    });
+
+    items.forEach((el, i) => {
+      on(el, "pointerenter", () => {
+        externalLocked = true;
+        stopAuto();
+        syncMirrors();
+        const dir = i >= activeIdx ? 1 : -1;
+        setActiveRow(i, dir);
+        previewVisible = true;
+        if (reduced) {
+          flushPreview();
+        } else {
+          startLiveLoop();
+        }
+      });
+      on(el, "click", (e) => {
+        e.preventDefault();
+        externalLocked = true;
+        stopAuto();
+        syncMirrors();
+        const dir = i >= activeIdx ? 1 : -1;
+        setActiveRow(i, dir);
+        previewVisible = true;
+        const { w } = getStageSize();
+        const sr = stage.getBoundingClientRect();
+        const rr = el.getBoundingClientRect();
+        anim.tx = w * 0.68;
+        anim.ty = rr.top - sr.top + rr.height * 0.5;
+        if (reduced) flushPreview();
+        else startLiveLoop();
+      });
+      on(el, "focus", () => {
+        externalLocked = true;
+        stopAuto();
+        syncMirrors();
+        setActiveRow(i, 1);
+        previewVisible = true;
+        flushPreview();
+      });
+    });
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => flushPreview())
+        : null;
+    if (ro && stage) ro.observe(stage);
+
+    root.setMotionProgress = setProgress;
+    applyTimeline(0);
+    if (!reduced) {
+      autoRaf = requestAnimationFrame(tickAuto);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        stopAuto();
+        stopLive();
+        if (mo) mo.disconnect();
+        if (ro) ro.disconnect();
+        listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

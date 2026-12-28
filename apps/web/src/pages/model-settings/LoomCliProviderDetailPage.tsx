@@ -1,4 +1,3 @@
-import { useLingui } from "@lingui/react/macro";
 import type {
   LoomCliActionKind,
   LoomCliEnvVarInput,
@@ -17,6 +16,7 @@ import {
   Switch,
   toast,
 } from "@designpod/ui-web";
+import { useLingui } from "@lingui/react/macro";
 import {
   CircleAlert as AlertCircle,
   ArrowUpCircle,
@@ -85,6 +85,8 @@ export function LoomCliProviderDetailPage({
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [startingAction, setStartingAction] = useState<LoomCliActionKind | null>(null);
   const [job, setJob] = useState<LoomCliJobRecord | null>(null);
+  const [authCodeInput, setAuthCodeInput] = useState("");
+  const [submittingInput, setSubmittingInput] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
 
@@ -146,7 +148,14 @@ export function LoomCliProviderDetailPage({
           if (cancelled) return;
           setJob(nextJob);
           if (nextJob.status !== "running") {
+            setAuthCodeInput("");
             void load(false);
+            if (nextJob.status === "succeeded") {
+              toast.success(
+                nextJob.action === "login" ? t`Sign-in complete` : t`CLI task completed`,
+              );
+              onChanged?.();
+            }
           }
         })
         .catch(() => undefined);
@@ -155,21 +164,42 @@ export function LoomCliProviderDetailPage({
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [job, load]);
+  }, [job, load, onChanged, t]);
 
   const handleAction = async (action: LoomCliActionKind) => {
     setStartingAction(action);
+    setAuthCodeInput("");
     setError(null);
     try {
       const started = await loomCliProvidersApi.startAction(providerId, action);
       setJob(started);
       if (started.status !== "running") {
         await load(false);
+        if (started.status === "succeeded") {
+          onChanged?.();
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : t`Failed to start CLI task`);
     } finally {
       setStartingAction(null);
+    }
+  };
+
+  const handleSubmitAuthCode = async () => {
+    if (job?.status !== "running") return;
+    const trimmed = authCodeInput.trim();
+    if (!trimmed) return;
+    setSubmittingInput(true);
+    setError(null);
+    try {
+      const updated = await loomCliProvidersApi.submitJobInput(job.jobId, trimmed);
+      setJob(updated);
+      setAuthCodeInput("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t`Failed to submit authorization code`);
+    } finally {
+      setSubmittingInput(false);
     }
   };
 
@@ -470,35 +500,78 @@ export function LoomCliProviderDetailPage({
               ) : null}
             </div>
 
-            {job.verificationUrl || job.deviceCode ? (
-              <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-card px-3 py-2 text-body-sm">
-                {job.verificationUrl ? (
-                  <a
-                    href={job.verificationUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    data-testid="loom-cli-auth-url"
-                    className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-2"
-                  >
-                    <span>{t`Open authorization page`}</span>
-                    <ExternalLink className="size-3.5" />
-                  </a>
-                ) : null}
-                {job.deviceCode ? (
-                  <button
-                    type="button"
-                    data-testid="loom-cli-device-code"
-                    onClick={() => {
-                      void navigator.clipboard?.writeText(job.deviceCode ?? "");
-                      setCopiedCode(true);
-                      window.setTimeout(() => setCopiedCode(false), 1500);
+            {job.verificationUrl || job.deviceCode || job.awaitingInput ? (
+              <div className="mt-2.5 flex flex-col gap-2.5 rounded-xl border border-border/60 bg-card px-3 py-2.5 text-body-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  {job.verificationUrl ? (
+                    <a
+                      href={job.verificationUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      data-testid="loom-cli-auth-url"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-label font-medium text-primary-foreground hover:opacity-90"
+                    >
+                      <span>
+                        {job.awaitingInput
+                          ? t`1. Open authorization page`
+                          : t`Open authorization page`}
+                      </span>
+                      <ExternalLink className="size-3.5" />
+                    </a>
+                  ) : null}
+                  {job.deviceCode ? (
+                    <button
+                      type="button"
+                      data-testid="loom-cli-device-code"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(job.deviceCode ?? "");
+                        setCopiedCode(true);
+                        window.setTimeout(() => setCopiedCode(false), 1500);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 font-mono text-label font-medium text-primary-foreground"
+                    >
+                      <span>{t`Code: ${job.deviceCode}`}</span>
+                      <Copy className="size-3" />
+                      {copiedCode ? <span>{t`Copied`}</span> : null}
+                    </button>
+                  ) : null}
+                </div>
+
+                {job.status === "running" && job.awaitingInput ? (
+                  <form
+                    data-testid="loom-cli-auth-code-form"
+                    className="flex flex-col gap-2 border-t border-border/50 pt-2.5"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void handleSubmitAuthCode();
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 font-mono text-label font-medium text-primary-foreground"
                   >
-                    <span>{t`Code: ${job.deviceCode}`}</span>
-                    <Copy className="size-3" />
-                    {copiedCode ? <span>{t`Copied`}</span> : null}
-                  </button>
+                    <label className="text-label text-muted-foreground" htmlFor="cli-auth-code">
+                      {t`2. Paste the authorization code shown after signing in`}
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        id="cli-auth-code"
+                        type="text"
+                        value={authCodeInput}
+                        onChange={(event) => setAuthCodeInput(event.target.value)}
+                        placeholder={t`Paste authorization code (e.g. 4/0Abc…) or callback URL`}
+                        disabled={submittingInput}
+                        data-testid="loom-cli-auth-code-input"
+                        className="h-9 min-w-[220px] flex-1 rounded-lg border border-input bg-background px-3 font-mono text-label text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/30"
+                      />
+                      <Button
+                        type="submit"
+                        size="sm"
+                        disabled={submittingInput || !authCodeInput.trim()}
+                        data-testid="loom-cli-auth-code-submit"
+                        className="rounded-full px-4"
+                      >
+                        {submittingInput ? <Spinner className="size-3.5" /> : null}
+                        <span>{t`Complete sign-in`}</span>
+                      </Button>
+                    </div>
+                  </form>
                 ) : null}
               </div>
             ) : null}
@@ -566,7 +639,8 @@ export function LoomCliProviderDetailPage({
         <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-border/50 pt-3 text-label text-muted-foreground">
           <span className="inline-flex items-center gap-1">
             <Terminal className="size-3" />
-            {t`Install:`} <code className="font-mono text-foreground">{provider.installCommand}</code>
+            {t`Install:`}{" "}
+            <code className="font-mono text-foreground">{provider.installCommand}</code>
           </span>
           <span className="inline-flex items-center gap-1">
             {t`Login:`} <code className="font-mono text-foreground">{provider.loginCommand}</code>

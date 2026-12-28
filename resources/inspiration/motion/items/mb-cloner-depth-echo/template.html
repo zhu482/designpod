@@ -1,0 +1,751 @@
+<!-- MOTION BLOCK: mb-cloner-depth-echo | Adapted from Vincentwei1021/video-shotcraft:cloner-depth-echo (Apache-2.0) -->
+<section class="mb-cloner" data-motion-id="mb-cloner-depth-echo" aria-label="克隆纵队回声合体">
+  <header class="mb-cloner__chrome">
+    <div class="mb-cloner__brand">
+      <span class="mb-cloner__dot" aria-hidden="true"></span>
+      <span>CLONER · DEPTH ECHO</span>
+    </div>
+    <span class="mb-cloner__spec">1 HERO + 7 ECHOES</span>
+  </header>
+
+  <div class="mb-cloner__layout">
+    <div class="mb-cloner__copy">
+      <h2 class="mb-cloner__title" data-role="title">
+        <span class="mb-cloner__line">
+          <span class="mb-cloner__word-mask"><span class="mb-cloner__word">One</span></span>
+          <span class="mb-cloner__word-mask"><span class="mb-cloner__word">prompt.</span></span>
+        </span>
+        <span class="mb-cloner__line">
+          <span class="mb-cloner__word-mask"><span class="mb-cloner__word">Eight</span></span>
+          <span class="mb-cloner__word-mask"><span class="mb-cloner__word is-accent">shots.</span></span>
+        </span>
+      </h2>
+
+      <div class="mb-cloner__counter-wrap" data-role="counterWrap">
+        <div class="mb-cloner__counter" data-role="counter">
+          <span class="mb-cloner__times">×</span>
+          <span class="mb-cloner__digit-slot">
+            <span class="mb-cloner__digit" data-role="digitPrev">1</span>
+            <span class="mb-cloner__digit" data-role="digitCurr">1</span>
+          </span>
+        </div>
+        <div class="mb-cloner__caption" data-role="caption">
+          <span class="mb-cloner__rule" aria-hidden="true"></span>
+          <span data-role="captionText">shot rendered</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="mb-cloner__viewport" data-role="viewport">
+      <div class="mb-cloner__dolly" data-role="dolly">
+        <div class="mb-cloner__floor-glow" data-role="floorGlow" aria-hidden="true"></div>
+        <div class="mb-cloner__space" data-role="space">
+          <!-- Back-to-front clone column (idx 7..1) so occlusion is exact and all photo slots exist statically -->
+          <div class="mb-cloner__clones" data-role="clones" aria-hidden="true">
+            <div class="mb-cloner__card mb-cloner__card--echo" data-clone-idx="7">
+              <div class="mb-cloner__card-head">
+                <div class="mb-cloner__card-title"><span class="mb-cloner__mark"></span><span>launch-film</span></div>
+                <span class="mb-cloner__badge">S08</span>
+              </div>
+              <div class="mb-cloner__media"><img class="mb-cloner__img" data-slot="photo_4" alt="" draggable="false" /></div>
+            </div>
+            <div class="mb-cloner__card mb-cloner__card--echo" data-clone-idx="6">
+              <div class="mb-cloner__card-head">
+                <div class="mb-cloner__card-title"><span class="mb-cloner__mark"></span><span>launch-film</span></div>
+                <span class="mb-cloner__badge">S07</span>
+              </div>
+              <div class="mb-cloner__media"><img class="mb-cloner__img" data-slot="photo_3" alt="" draggable="false" /></div>
+            </div>
+            <div class="mb-cloner__card mb-cloner__card--echo" data-clone-idx="5">
+              <div class="mb-cloner__card-head">
+                <div class="mb-cloner__card-title"><span class="mb-cloner__mark"></span><span>launch-film</span></div>
+                <span class="mb-cloner__badge">S06</span>
+              </div>
+              <div class="mb-cloner__media"><img class="mb-cloner__img" data-slot="photo_2" alt="" draggable="false" /></div>
+            </div>
+            <div class="mb-cloner__card mb-cloner__card--echo" data-clone-idx="4">
+              <div class="mb-cloner__card-head">
+                <div class="mb-cloner__card-title"><span class="mb-cloner__mark"></span><span>launch-film</span></div>
+                <span class="mb-cloner__badge">S05</span>
+              </div>
+              <div class="mb-cloner__media"><img class="mb-cloner__img" data-slot="photo_1" alt="" draggable="false" /></div>
+            </div>
+            <div class="mb-cloner__card mb-cloner__card--echo" data-clone-idx="3">
+              <div class="mb-cloner__card-head">
+                <div class="mb-cloner__card-title"><span class="mb-cloner__mark"></span><span>launch-film</span></div>
+                <span class="mb-cloner__badge">S04</span>
+              </div>
+              <div class="mb-cloner__media"><img class="mb-cloner__img" data-slot="photo_4" alt="" draggable="false" /></div>
+            </div>
+            <div class="mb-cloner__card mb-cloner__card--echo" data-clone-idx="2">
+              <div class="mb-cloner__card-head">
+                <div class="mb-cloner__card-title"><span class="mb-cloner__mark"></span><span>launch-film</span></div>
+                <span class="mb-cloner__badge">S03</span>
+              </div>
+              <div class="mb-cloner__media"><img class="mb-cloner__img" data-slot="photo_3" alt="" draggable="false" /></div>
+            </div>
+            <div class="mb-cloner__card mb-cloner__card--echo" data-clone-idx="1">
+              <div class="mb-cloner__card-head">
+                <div class="mb-cloner__card-title"><span class="mb-cloner__mark"></span><span>launch-film</span></div>
+                <span class="mb-cloner__badge">S02</span>
+              </div>
+              <div class="mb-cloner__media"><img class="mb-cloner__img" data-slot="photo_2" alt="" draggable="false" /></div>
+            </div>
+          </div>
+
+          <!-- Hero instance card (z = 0 plane) -->
+          <article class="mb-cloner__card mb-cloner__card--hero" data-role="hero">
+            <div class="mb-cloner__card-head">
+              <div class="mb-cloner__card-title">
+                <span class="mb-cloner__mark" aria-hidden="true"></span>
+                <span>launch-film</span>
+              </div>
+              <span class="mb-cloner__badge">S01</span>
+            </div>
+
+            <div class="mb-cloner__hero-main">
+              <div class="mb-cloner__fps">
+                <span class="mb-cloner__fps-num">30</span>
+                <span class="mb-cloner__fps-unit">fps</span>
+                <span class="mb-cloner__fps-tag">1080P</span>
+              </div>
+              <div class="mb-cloner__media">
+                <img class="mb-cloner__img" data-slot="photo_1" alt="主镜头渲染预览" draggable="false" />
+              </div>
+            </div>
+
+            <div class="mb-cloner__slots" data-role="slots">
+              <span class="mb-cloner__slot is-on">S01</span>
+              <span class="mb-cloner__slot">S02</span>
+              <span class="mb-cloner__slot">S03</span>
+              <span class="mb-cloner__slot">S04</span>
+              <span class="mb-cloner__slot">S05</span>
+              <span class="mb-cloner__slot">S06</span>
+              <span class="mb-cloner__slot">S07</span>
+              <span class="mb-cloner__slot">S08</span>
+            </div>
+
+            <div class="mb-cloner__rim" data-role="rim" aria-hidden="true"></div>
+          </article>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-cloner-depth-echo">
+  .mb-cloner {
+    --cl-persp: 960px;
+    --cl-w: clamp(248px, 38vw, 336px);
+    --cl-h: clamp(166px, 24vw, 214px);
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    padding: 22px 28px 26px;
+    border-radius: 26px;
+    border: 1px solid var(--line);
+    background:
+      radial-gradient(ellipse 62% 58% at 68% 48%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 70%),
+      radial-gradient(ellipse 52% 48% at 14% 90%, color-mix(in srgb, var(--accent-soft, var(--surface-subtle)) 60%, transparent), transparent 72%),
+      linear-gradient(180deg, var(--surface-subtle, var(--bg)) 0%, var(--bg) 100%);
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    box-shadow: var(--shadow-card);
+  }
+  .mb-cloner__chrome {
+    position: relative;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+  }
+  .mb-cloner__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .mb-cloner__dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+  .mb-cloner__layout {
+    position: relative;
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(220px, 0.92fr) minmax(300px, 1.28fr);
+    align-items: stretch;
+    gap: 12px;
+    min-height: 0;
+  }
+  .mb-cloner__copy {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 28px 0 18px 8px;
+    pointer-events: none;
+  }
+  .mb-cloner__title {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: clamp(32px, 4.9vw, 52px);
+    font-weight: 780;
+    line-height: 0.96;
+    letter-spacing: -0.04em;
+    color: var(--ink);
+  }
+  .mb-cloner__line {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.22em;
+  }
+  .mb-cloner__word-mask {
+    display: inline-block;
+    overflow: hidden;
+    padding-bottom: 0.08em;
+    margin-bottom: -0.08em;
+  }
+  .mb-cloner__word {
+    display: inline-block;
+    will-change: transform, opacity;
+  }
+  .mb-cloner__word.is-accent {
+    color: var(--accent);
+  }
+  .mb-cloner__counter-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    will-change: transform, opacity;
+  }
+  .mb-cloner__counter {
+    display: inline-flex;
+    align-items: flex-start;
+    transform-origin: 0% 70%;
+    line-height: 0.88;
+    will-change: transform;
+  }
+  .mb-cloner__times {
+    font-size: clamp(46px, 7.2vw, 72px);
+    font-weight: 500;
+    color: color-mix(in srgb, var(--accent) 62%, var(--muted));
+    margin-top: 0.2em;
+    margin-right: 4px;
+  }
+  .mb-cloner__digit-slot {
+    position: relative;
+    display: inline-block;
+    width: clamp(56px, 8.6vw, 86px);
+    height: clamp(78px, 12vw, 114px);
+  }
+  .mb-cloner__digit {
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-size: clamp(76px, 12vw, 118px);
+    font-weight: 800;
+    letter-spacing: -0.05em;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+    text-shadow: 0 0 28px color-mix(in srgb, var(--accent) 26%, transparent);
+    will-change: transform, opacity, filter;
+  }
+  .mb-cloner__caption {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  .mb-cloner__rule {
+    width: 24px;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+  .mb-cloner__viewport {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 260px;
+  }
+  .mb-cloner__dolly {
+    position: absolute;
+    inset: 0;
+    transform-origin: 64% 58%;
+    will-change: transform;
+  }
+  .mb-cloner__floor-glow {
+    position: absolute;
+    right: 0;
+    bottom: 24px;
+    width: calc(var(--cl-w) + 90px);
+    height: 110px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse 55% 50% at 50% 45%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 72%);
+    pointer-events: none;
+    will-change: opacity;
+  }
+  .mb-cloner__space {
+    position: absolute;
+    inset: 0;
+    perspective: var(--cl-persp);
+    perspective-origin: 18% 14%;
+  }
+  .mb-cloner__clones {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+  }
+  .mb-cloner__card {
+    position: absolute;
+    right: 16px;
+    bottom: clamp(46px, 11vh, 88px);
+    width: var(--cl-w);
+    height: var(--cl-h);
+    border-radius: 18px;
+    padding: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: linear-gradient(162deg, var(--surface) 0%, var(--surface-subtle, var(--bg)) 100%);
+    border: 1px solid var(--line);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--surface) 92%, transparent),
+      var(--shadow-elevated);
+    will-change: transform, opacity, filter;
+  }
+  .mb-cloner__card--echo {
+    background: linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--surface) calc(var(--echo-fill, 0.35) * 100%), transparent) 0%,
+      color-mix(in srgb, var(--surface-subtle, var(--bg)) calc(var(--echo-fill, 0.25) * 100%), transparent) 100%
+    );
+    border: 1.5px solid color-mix(in srgb, var(--accent) 72%, transparent);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 14%, transparent);
+    pointer-events: none;
+  }
+  .mb-cloner__card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .mb-cloner__card-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12.5px;
+    font-weight: 650;
+    color: var(--ink);
+  }
+  .mb-cloner__mark {
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    background: linear-gradient(135deg, var(--accent) 55%, var(--accent-warm, var(--ink)) 55%);
+  }
+  .mb-cloner__badge {
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .mb-cloner__card--echo .mb-cloner__badge {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--accent);
+    border: 1px solid color-mix(in srgb, var(--accent) 52%, transparent);
+  }
+  .mb-cloner__hero-main {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    margin: 8px 0;
+    flex: 1;
+    min-height: 0;
+  }
+  .mb-cloner__fps {
+    display: flex;
+    flex-direction: column;
+    line-height: 0.92;
+  }
+  .mb-cloner__fps-num {
+    font-size: clamp(38px, 5vw, 52px);
+    font-weight: 800;
+    letter-spacing: -0.05em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .mb-cloner__fps-unit {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .mb-cloner__fps-tag {
+    margin-top: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-cloner__media {
+    position: relative;
+    height: 100%;
+    min-height: 74px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+    background:
+      radial-gradient(circle at 75% 22%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 62%),
+      linear-gradient(150deg, color-mix(in srgb, var(--accent-soft, var(--surface-subtle)) 90%, var(--surface)), var(--surface-subtle, var(--bg)));
+  }
+  .mb-cloner__card--echo .mb-cloner__media {
+    flex: 1;
+    margin-top: 10px;
+    opacity: 0.72;
+  }
+  .mb-cloner__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+  }
+  .mb-cloner__img:not([src]) {
+    opacity: 0;
+  }
+  .mb-cloner__slots {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .mb-cloner__slot {
+    height: 22px;
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 8px;
+    font-weight: 700;
+    background: color-mix(in srgb, var(--accent) calc(6% + var(--lit, 0) * 86%), transparent);
+    color: color-mix(in srgb, var(--bg) calc(var(--lit, 0) * 100%), var(--muted));
+    border: 1px solid color-mix(in srgb, var(--accent) calc(18% + var(--lit, 0) * 60%), var(--line));
+  }
+  .mb-cloner__slot.is-on {
+    --lit: 1;
+  }
+  .mb-cloner__rim {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    border: 2px solid color-mix(in srgb, var(--accent) 90%, transparent);
+    box-shadow:
+      0 0 36px color-mix(in srgb, var(--accent) 44%, transparent),
+      inset 0 0 28px color-mix(in srgb, var(--accent) 18%, transparent);
+    opacity: 0;
+    will-change: opacity;
+  }
+  @media (max-width: 720px) {
+    .mb-cloner {
+      padding: 16px 16px 18px;
+      border-radius: 20px;
+      --cl-w: 248px;
+      --cl-h: 158px;
+    }
+    .mb-cloner__layout {
+      grid-template-columns: 1fr;
+    }
+    .mb-cloner__copy {
+      flex-direction: row;
+      align-items: flex-end;
+      padding: 12px 0 0;
+    }
+    .mb-cloner__card {
+      right: 50%;
+      bottom: 24px;
+      transform: translateX(50%);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-cloner__word,
+    .mb-cloner__counter-wrap,
+    .mb-cloner__counter,
+    .mb-cloner__digit,
+    .mb-cloner__dolly,
+    .mb-cloner__card--hero {
+      transform: none !important;
+      opacity: 1 !important;
+      filter: none !important;
+    }
+    .mb-cloner__clones,
+    .mb-cloner__rim {
+      display: none;
+    }
+    .mb-cloner__slot {
+      --lit: 1;
+    }
+  }
+</style>
+<script data-motion-block="mb-cloner-depth-echo">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-cloner-depth-echo"] = function mountClonerDepthEcho(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const clonesHost = root.querySelector('[data-role="clones"]');
+    const heroEl = root.querySelector('[data-role="hero"]');
+    const dollyEl = root.querySelector('[data-role="dolly"]');
+    const floorGlow = root.querySelector('[data-role="floorGlow"]');
+    const rimEl = root.querySelector('[data-role="rim"]');
+    const counterWrap = root.querySelector('[data-role="counterWrap"]');
+    const counterEl = root.querySelector('[data-role="counter"]');
+    const digitPrev = root.querySelector('[data-role="digitPrev"]');
+    const digitCurr = root.querySelector('[data-role="digitCurr"]');
+    const captionText = root.querySelector('[data-role="captionText"]');
+    const words = Array.from(root.querySelectorAll(".mb-cloner__word"));
+    const slotEls = Array.from(root.querySelectorAll(".mb-cloner__slot"));
+    if (!heroEl || !clonesHost) return { setProgress() {}, destroy() {} };
+
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const TOTAL_FRAMES = 138; // 4.6s @ 30fps (exact upstream duration)
+    const FPS = 30;
+    const N = typeof opts.clone_count === "number" ? Math.max(4, Math.min(8, Math.round(opts.clone_count))) : 7;
+    const GAP_Z = typeof opts.gap_z_px === "number" ? opts.gap_z_px : 112;
+    const PERSP = typeof opts.perspective_px === "number" ? opts.perspective_px : 960;
+    const SPREAD = 24;
+    const EACH = 2.2;
+    const MERGE = 76;
+    const MERGE_DUR = 10;
+    const LAND = MERGE + MERGE_DUR;
+
+    root.style.setProperty("--cl-persp", `${PERSP}px`);
+
+    // Bind static back-to-front clone cards (so host hydration works both pre- and post-mount)
+    const cloneNodes = Array.from(clonesHost.querySelectorAll("[data-clone-idx]"))
+      .map((node) => ({ idx: Number(node.getAttribute("data-clone-idx")), node }))
+      .filter(({ idx, node }) => {
+        const active = idx >= 1 && idx <= N;
+        node.style.display = active ? "" : "none";
+        if (active) {
+          const ratio = idx / N;
+          node.style.setProperty("--echo-fill", (0.55 + (0.06 - 0.55) * ratio).toFixed(3));
+        }
+        return active;
+      })
+      .sort((a, b) => b.idx - a.idx);
+
+    const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 8; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp01(u - x / dx);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    const EASE = {
+      snappy: bezier(0.16, 1, 0.3, 1),
+      out: bezier(0.22, 1, 0.36, 1),
+      smooth: bezier(0.65, 0, 0.35, 1),
+      swift: bezier(0.4, 0, 0.2, 1),
+      exit: bezier(0.7, 0, 0.84, 0),
+      overshoot: bezier(0.34, 1.45, 0.64, 1),
+    };
+    const ramp = (f, start, dur, ease = EASE.snappy) => ease(clamp01((f - start) / Math.max(1e-6, dur)));
+
+    function springAt(f, start, damping, stiffness, mass = 0.9) {
+      const dt = (f - start) / 30;
+      if (dt <= 0) return 0;
+      const w0 = Math.sqrt(stiffness / mass);
+      const zeta = damping / (2 * Math.sqrt(stiffness * mass));
+      if (zeta < 1) {
+        const wd = w0 * Math.sqrt(1 - zeta * zeta);
+        const env = Math.exp(-zeta * w0 * dt);
+        return 1 - env * (Math.cos(wd * dt) + (zeta / Math.sqrt(1 - zeta * zeta)) * Math.sin(wd * dt));
+      }
+      const env = Math.exp(-w0 * dt);
+      return 1 - env * (1 + w0 * dt);
+    }
+
+    const spreadOf = (f, idx) => (f < SPREAD + (idx - 1) * EACH ? 0 : springAt(f, SPREAD + (idx - 1) * EACH, 15, 150, 0.9));
+    const mergeOf = (f) => ramp(f, MERGE, MERGE_DUR, EASE.exit);
+    const depthOf = (f, idx) => spreadOf(f, idx) * (1 - mergeOf(f));
+
+    let externalDriven = false;
+    let rafId = 0;
+    let startTs = performance.now();
+
+    function renderFrame(f) {
+      if (reduced) {
+        if (digitPrev) digitPrev.style.opacity = "0";
+        if (digitCurr) digitCurr.textContent = String(N + 1);
+        if (captionText) captionText.textContent = "shots rendered · one prompt";
+        return;
+      }
+
+      const enter = ramp(f, 0, 16, EASE.snappy);
+      const press = ramp(f, 16, 8, EASE.swift) * (1 - ramp(f, SPREAD, 10, EASE.overshoot));
+      const popT = clamp01((f - LAND) / 16);
+      const pop = f >= LAND ? Math.sin(popT * Math.PI) * Math.pow(1 - popT, 0.6) : 0;
+      const heroScale = (1 - 0.04 * press) * (1 + 0.06 * pop) * mix(0.94, 1, enter);
+      const rimFlash = f >= LAND ? Math.max(0, 1 - (f - LAND) / 14) : 0;
+      const lit = ramp(f, LAND - 1, 5, EASE.snappy);
+
+      const dolly = 1 + 0.02 * ramp(f, 40, 40, EASE.smooth) + 0.006 * ramp(f, 100, 38, EASE.smooth);
+      const drift = 8 * ramp(f, 40, 40, EASE.smooth) * (1 - mergeOf(f));
+      if (dollyEl) dollyEl.style.transform = `scale(${dolly.toFixed(4)})`;
+      if (floorGlow) floorGlow.style.opacity = clamp01(enter * (0.7 + 0.3 * rimFlash)).toFixed(3);
+
+      // Mobile centered alignment check
+      const isNarrow = (root.getBoundingClientRect().width || 924) <= 720;
+      const baseTx = isNarrow ? "translateX(50%) " : "";
+
+      // Render echoes
+      cloneNodes.forEach(({ idx, node }) => {
+        const d = depthOf(f, idx);
+        const sp = spreadOf(f, idx);
+        const op = (1 - (idx / N) * 0.72) * clamp01(sp * 2.5) * (1 - mergeOf(f) * 0.4);
+        if (op <= 0.005 || d <= 0.002) {
+          node.style.opacity = "0";
+          return;
+        }
+        const z = -GAP_Z * idx * d;
+        const dx = ((isNarrow ? -12 : -28) * idx - drift * idx * 0.35) * d;
+        const dy = (isNarrow ? -14 : -3) * idx * d;
+        const vel = Math.abs(depthOf(f + 0.5, idx) - depthOf(f - 0.5, idx)) * GAP_Z * idx;
+        const blur = Math.min(8, vel * 0.05) + (idx / N) * 1.4;
+        const born = clamp01(1 - (f - (SPREAD + (idx - 1) * EACH)) / 8);
+
+        node.style.opacity = op.toFixed(3);
+        node.style.transform = `${baseTx}translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, ${z.toFixed(2)}px)`;
+        node.style.filter =
+          `blur(${blur.toFixed(2)}px)` +
+          (born > 0.02 ? ` drop-shadow(0 0 ${(10 * born).toFixed(1)}px color-mix(in srgb, var(--accent) 65%, transparent))` : "");
+      });
+
+      // Render hero card
+      const heroBlur = enter < 0.99 ? `blur(${((1 - enter) * 6).toFixed(2)}px)` : "none";
+      heroEl.style.opacity = clamp01(enter * 1.4).toFixed(3);
+      heroEl.style.transform = `${baseTx}translate3d(0px, ${((1 - enter) * 26).toFixed(2)}px, 0px) scale(${heroScale.toFixed(4)})`;
+      heroEl.style.filter = heroBlur;
+      if (rimEl) rimEl.style.opacity = clamp01(0.28 * press + 0.92 * rimFlash).toFixed(3);
+
+      // Light up shot slots on merge
+      slotEls.forEach((slot, i) => {
+        slot.style.setProperty("--lit", i === 0 ? "1" : lit.toFixed(3));
+      });
+
+      // Rolling counter (×1 → ×8)
+      let count = 1;
+      let lastTick = -99;
+      for (let idx = 1; idx <= N; idx++) {
+        const f0 = SPREAD + (idx - 1) * EACH + 2;
+        if (f >= f0) {
+          count++;
+          lastTick = f0;
+        }
+      }
+      const tickRoll = ramp(f - lastTick, 0, 5, EASE.snappy);
+      const punch = f >= LAND ? Math.sin(clamp01((f - LAND) / 12) * Math.PI) : 0;
+      const labelIn = ramp(f, 6, 16, EASE.out);
+      if (counterWrap) {
+        counterWrap.style.opacity = labelIn.toFixed(3);
+        counterWrap.style.transform = `translateY(${((1 - labelIn) * 14).toFixed(2)}px)`;
+      }
+      if (counterEl) {
+        counterEl.style.transform = `scale(${(1 + 0.06 * punch).toFixed(4)})`;
+      }
+      if (digitPrev && digitCurr) {
+        const spd = tickRoll < 1 && count > 1 ? 1 - tickRoll : 0;
+        const blurCss = spd > 0.05 ? `blur(${(spd * 4).toFixed(2)}px)` : "none";
+        digitPrev.textContent = String(Math.max(1, count - 1));
+        digitPrev.style.opacity = count > 1 ? clamp01(1 - tickRoll * 1.6).toFixed(3) : "0";
+        digitPrev.style.transform = `translateY(${(-tickRoll * 45).toFixed(2)}%)`;
+        digitPrev.style.filter = blurCss;
+
+        digitCurr.textContent = String(count);
+        digitCurr.style.opacity = count === 1 ? "1" : clamp01(tickRoll * 1.6).toFixed(3);
+        digitCurr.style.transform = count === 1 ? "none" : `translateY(${((1 - tickRoll) * 45).toFixed(2)}%)`;
+        digitCurr.style.filter = blurCss;
+      }
+      if (captionText) {
+        captionText.textContent = count === 1 ? "shot rendered" : "shots rendered · one prompt";
+      }
+
+      // Post-merge headline word reveal
+      words.forEach((word, wi) => {
+        const start = wi < 2 ? 92 + wi * 4 : 98 + (wi - 2) * 4;
+        const p = ramp(f, start, 16, EASE.snappy);
+        word.style.opacity = clamp01(p * 1.4).toFixed(3);
+        word.style.transform = `translateY(${((1 - p) * 105).toFixed(2)}%)`;
+      });
+    }
+
+    function setProgress(t) {
+      externalDriven = true;
+      renderFrame(clamp01(t) * TOTAL_FRAMES);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    function loop(now) {
+      if (externalDriven || reduced) {
+        rafId = 0;
+        return;
+      }
+      const cycleSec = 5.6;
+      const elapsedSec = ((now - startTs) / 1000) % cycleSec;
+      renderFrame(Math.min(TOTAL_FRAMES, elapsedSec * FPS));
+      rafId = requestAnimationFrame(loop);
+    }
+
+    renderFrame(reduced ? TOTAL_FRAMES : 0);
+    if (!reduced && opts.autoplay !== false) {
+      rafId = requestAnimationFrame(loop);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+      },
+    };
+  };
+</script>

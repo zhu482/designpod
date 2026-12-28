@@ -1,0 +1,761 @@
+<!--
+  DesignPod Motion Block: mb-sticky-grid-alternating-parallax
+  1:1 Physics Reconstruction:
+  - Full-bleed edge-to-edge 3-column architectural grid (24.65% | 50.7% | 24.65%), 1px structural hairlines
+  - Row height = 50.6% viewport height (2.5 rows visible in rhythm, plus 38% empty architectural breathing band)
+  - Center column headlines are viewport-pinned (true fixed-in-clip-box math) with gentle counter-drift,
+    physically wiped and revealed by the moving 1px horizontal grid divider line
+  - Flush-embedded side grid cells (border-radius: 0, edge-to-edge to 1px gridlines) containing inset
+    architectural photography cards that expand via clip-path inset(34.5% 12.29% 28% 12.29% round 8px) -> 0%
+    as each row enters from below (power2.out) with shadow fade-in
+  - Seamless one-way continuous upward scroll (zero backwards rewind) + Lenis-style damped wheel scrubbing
+-->
+<section
+  class="dp-mb mb-usp"
+  data-motion-id="mb-sticky-grid-alternating-parallax"
+  data-full-bleed="true"
+  style="position: relative; width: 100%; height: 100vh; min-height: 314px; overflow: hidden;"
+  aria-label="满幅建筑网格吸顶叙事与镶嵌图卡展开"
+>
+  <style>
+    .mb-usp {
+      --usp-canvas: color-mix(in srgb, var(--surface) 84%, var(--accent-warm) 16%);
+      --usp-line: color-mix(in srgb, var(--ink) 13%, transparent);
+      --usp-ink: var(--ink);
+      --usp-eyebrow: color-mix(in srgb, var(--ink) 56%, transparent);
+      --usp-card-bg: color-mix(in srgb, var(--surface) 97%, var(--accent-warm) 3%);
+      --usp-card-ink: var(--ink);
+      --usp-card-sub: color-mix(in srgb, var(--ink) 56%, transparent);
+      --usp-card-shadow: 0 14px 32px rgba(24, 18, 12, 0.16), 0 2px 6px rgba(24, 18, 12, 0.08);
+      --usp-pin-bg: rgba(255, 252, 246, 0.86);
+      --usp-pin-ink: rgba(24, 20, 16, 0.9);
+      --usp-plate-day: linear-gradient(165deg, rgba(154, 189, 214, 0.72) 0%, rgba(198, 214, 224, 0.58) 54%, rgba(212, 219, 214, 0.68) 100%);
+      --usp-plate-night: linear-gradient(165deg, rgba(22, 46, 80, 0.96) 0%, rgba(16, 36, 66, 0.98) 58%, rgba(28, 56, 92, 0.95) 100%);
+      --usp-plate-golden: linear-gradient(165deg, rgba(214, 132, 64, 0.88) 0%, rgba(202, 114, 48, 0.9) 55%, rgba(188, 102, 42, 0.92) 100%);
+
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      min-height: 314px;
+      overflow: hidden;
+      background: var(--usp-canvas);
+      color: var(--usp-ink);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Inter", system-ui, sans-serif;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    html[data-preview-theme="obsidian"] .mb-usp,
+    html[data-theme="obsidian"] .mb-usp,
+    [data-theme="obsidian"] .mb-usp {
+      --usp-canvas: var(--bg);
+      --usp-line: color-mix(in srgb, var(--ink) 12%, transparent);
+      --usp-ink: var(--ink);
+      --usp-eyebrow: color-mix(in srgb, var(--ink) 54%, transparent);
+      --usp-card-bg: color-mix(in srgb, var(--surface) 96%, var(--ink) 4%);
+      --usp-card-ink: var(--ink);
+      --usp-card-sub: color-mix(in srgb, var(--ink) 58%, transparent);
+      --usp-card-shadow: 0 16px 36px rgba(0, 0, 0, 0.48), 0 2px 6px rgba(0, 0, 0, 0.28);
+      --usp-pin-bg: rgba(18, 20, 24, 0.82);
+      --usp-pin-ink: rgba(245, 245, 247, 0.92);
+      --usp-plate-day: linear-gradient(165deg, rgba(52, 74, 94, 0.84) 0%, rgba(36, 52, 68, 0.92) 100%);
+      --usp-plate-night: linear-gradient(165deg, rgba(20, 36, 62, 0.98) 0%, rgba(13, 25, 46, 0.98) 100%);
+      --usp-plate-golden: linear-gradient(165deg, rgba(138, 78, 36, 0.9) 0%, rgba(102, 54, 24, 0.94) 100%);
+    }
+
+    .mb-usp__stage {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: var(--usp-canvas);
+    }
+
+    /* Full-height architectural 1px vertical column rails (exact 24.65% | 50.7% | 24.65%) */
+    .mb-usp__stage::before,
+    .mb-usp__stage::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: var(--usp-line);
+      z-index: 12;
+      pointer-events: none;
+    }
+    .mb-usp__stage::before { left: 24.65%; }
+    .mb-usp__stage::after { right: 24.65%; }
+
+    .mb-usp__sheet {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      will-change: transform;
+    }
+
+    /* Architectural grid row: exact 50.6% viewport height via CSS var set on mount/resize */
+    .mb-usp__row {
+      position: relative;
+      display: grid;
+      grid-template-columns: 24.65% 50.7% 24.65%;
+      height: var(--usp-row-h, 286px);
+      border-bottom: 1px solid var(--usp-line);
+    }
+
+    .mb-usp__row--breath {
+      height: var(--usp-breath-h, 210px);
+    }
+
+    /* Center column acts as the physical moving clip-box window */
+    .mb-usp__center {
+      grid-column: 2;
+      grid-row: 1;
+      position: relative;
+      overflow: hidden;
+      z-index: 2;
+    }
+
+    /* Viewport-pinned content box inside the row's clip window (exact fixed-in-clip-box math) */
+    .mb-usp__pin {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: var(--usp-stage-h, 564px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 0 clamp(16px, 4vw, 48px);
+      gap: clamp(10px, 1.8vh, 18px);
+      will-change: transform, opacity;
+      pointer-events: none;
+    }
+
+    .mb-usp__eyebrow-mask {
+      display: block;
+      overflow: hidden;
+      line-height: 1.3;
+    }
+
+    .mb-usp__eyebrow {
+      display: block;
+      font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+      font-size: clamp(9px, 1.05vw, 11px);
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--usp-eyebrow);
+      will-change: transform, opacity;
+    }
+
+    .mb-usp__title {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-size: clamp(20px, 3.25vw, 34px);
+      font-weight: 500;
+      line-height: 1.18;
+      letter-spacing: -0.025em;
+      color: var(--usp-ink);
+    }
+
+    .mb-usp__line-mask {
+      display: block;
+      overflow: hidden;
+      padding: 2px 4px;
+      margin: -2px -4px;
+    }
+
+    .mb-usp__line {
+      display: block;
+      will-change: transform, opacity;
+    }
+
+    /* Flush-embedded grid cell (border-radius: 0, touching 1px gridlines edge-to-edge) */
+    .mb-usp__cell {
+      grid-row: 1;
+      margin: 0;
+      position: relative;
+      overflow: hidden;
+      border-radius: 0;
+      z-index: 4;
+      display: flex;
+      align-items: stretch;
+      justify-content: stretch;
+      padding: clamp(9px, 1.5vw, 15px);
+    }
+
+    .mb-usp__cell--right { grid-column: 3; }
+    .mb-usp__cell--left { grid-column: 1; }
+
+    .mb-usp__cell--day { background: var(--usp-plate-day); }
+    .mb-usp__cell--night { background: var(--usp-plate-night); }
+    .mb-usp__cell--golden { background: var(--usp-plate-golden); }
+
+    /* Inset editorial card wrapper with separate shadow layer (exact usp-clip + usp-clip-shadow) */
+    .mb-usp__card-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    .mb-usp__card-shadow {
+      position: absolute;
+      inset: 0;
+      border-radius: 8px;
+      box-shadow: var(--usp-card-shadow);
+      opacity: 0;
+      pointer-events: none;
+      will-change: opacity;
+    }
+
+    .mb-usp__card {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--usp-card-bg);
+      display: flex;
+      flex-direction: column;
+      will-change: clip-path;
+      clip-path: inset(0% 0% 0% 0% round 8px);
+    }
+
+    .mb-usp__media {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: hidden;
+      background: color-mix(in srgb, var(--ink) 8%, transparent);
+    }
+
+    .mb-usp__img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 54%;
+      will-change: transform;
+      transform: scale(1);
+    }
+
+    /* Subtle architectural telemetry pill overlaid on the scene (clean, restrained) */
+    .mb-usp__pill {
+      position: absolute;
+      top: clamp(7px, 1.2vh, 11px);
+      right: clamp(7px, 1vw, 10px);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 7px;
+      border-radius: 4px;
+      background: var(--usp-pin-bg);
+      color: var(--usp-pin-ink);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: clamp(8px, 0.85vw, 9.5px);
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      line-height: 1.2;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .mb-usp__dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 999px;
+      background: currentColor;
+      opacity: 0.72;
+    }
+
+    .mb-usp__caption {
+      flex: 0 0 auto;
+      padding: clamp(7px, 1.15vh, 11px) clamp(8px, 1.1vw, 12px);
+      background: var(--usp-card-bg);
+      border-top: 1px solid color-mix(in srgb, var(--ink) 6%, transparent);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      text-align: left;
+    }
+
+    .mb-usp__cap-title {
+      font-size: clamp(10px, 1.1vw, 12px);
+      font-weight: 600;
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+      color: var(--usp-card-ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mb-usp__cap-sub {
+      font-size: clamp(8.5px, 0.92vw, 10px);
+      font-weight: 400;
+      line-height: 1.3;
+      color: var(--usp-card-sub);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mb-usp__card { clip-path: inset(0% 0% 0% 0% round 8px) !important; }
+      .mb-usp__card-shadow { opacity: 1 !important; }
+      .mb-usp__img { transform: none !important; }
+    }
+  </style>
+
+  <div class="mb-usp__stage" data-role="stage">
+    <ul class="mb-usp__sheet" data-role="sheet">
+      <!-- Top architectural breathing band -->
+      <li class="mb-usp__row mb-usp__row--breath" aria-hidden="true"></li>
+
+      <!-- Row 0: Daylight / Right Cell -->
+      <li class="mb-usp__row" data-row="0">
+        <div class="mb-usp__center">
+          <div class="mb-usp__pin" data-pin="0">
+            <span class="mb-usp__eyebrow-mask"><span class="mb-usp__eyebrow" data-eyebrow>SAVE · 节能</span></span>
+            <h3 class="mb-usp__title">
+              <span class="mb-usp__line-mask"><span class="mb-usp__line" data-line="0">降低每日</span></span>
+              <span class="mb-usp__line-mask"><span class="mb-usp__line" data-line="1">用电成本</span></span>
+            </h3>
+          </div>
+        </div>
+        <figure class="mb-usp__cell mb-usp__cell--right mb-usp__cell--day">
+          <div class="mb-usp__card-wrap">
+            <div class="mb-usp__card-shadow" data-shadow></div>
+            <div class="mb-usp__card" data-clip>
+              <div class="mb-usp__media">
+                <img class="mb-usp__img" data-slot="arch_day" data-img alt="晨光现代建筑实景" />
+                <span class="mb-usp__pill"><span class="mb-usp__dot"></span>SOLAR 6.4 kW</span>
+              </div>
+              <figcaption class="mb-usp__caption">
+                <span class="mb-usp__cap-title">光照直驱运行</span>
+                <span class="mb-usp__cap-sub">日间优先调用屋顶清洁直供</span>
+              </figcaption>
+            </div>
+          </div>
+        </figure>
+      </li>
+
+      <!-- Row 1: Twilight / Left Cell -->
+      <li class="mb-usp__row" data-row="1">
+        <div class="mb-usp__center">
+          <div class="mb-usp__pin" data-pin="1">
+            <span class="mb-usp__eyebrow-mask"><span class="mb-usp__eyebrow" data-eyebrow>PROTECT · 护航</span></span>
+            <h3 class="mb-usp__title">
+              <span class="mb-usp__line-mask"><span class="mb-usp__line" data-line="0">波动时刻</span></span>
+              <span class="mb-usp__line-mask"><span class="mb-usp__line" data-line="1">稳稳在线</span></span>
+            </h3>
+          </div>
+        </div>
+        <figure class="mb-usp__cell mb-usp__cell--left mb-usp__cell--night">
+          <div class="mb-usp__card-wrap">
+            <div class="mb-usp__card-shadow" data-shadow></div>
+            <div class="mb-usp__card" data-clip>
+              <div class="mb-usp__media">
+                <img class="mb-usp__img" data-slot="arch_night" data-img alt="暮色建筑照明实景" />
+                <span class="mb-usp__pill"><span class="mb-usp__dot"></span>BACKUP 96%</span>
+              </div>
+              <figcaption class="mb-usp__caption">
+                <span class="mb-usp__cap-title">备电无缝接管</span>
+                <span class="mb-usp__cap-sub">离网瞬间切换，全屋稳定续航</span>
+              </figcaption>
+            </div>
+          </div>
+        </figure>
+      </li>
+
+      <!-- Row 2: Golden Hour / Right Cell -->
+      <li class="mb-usp__row" data-row="2">
+        <div class="mb-usp__center">
+          <div class="mb-usp__pin" data-pin="2">
+            <span class="mb-usp__eyebrow-mask"><span class="mb-usp__eyebrow" data-eyebrow>CONTROL · 自主</span></span>
+            <h3 class="mb-usp__title">
+              <span class="mb-usp__line-mask"><span class="mb-usp__line" data-line="0">少一分依赖</span></span>
+              <span class="mb-usp__line-mask"><span class="mb-usp__line" data-line="1">多一分掌控</span></span>
+            </h3>
+          </div>
+        </div>
+        <figure class="mb-usp__cell mb-usp__cell--right mb-usp__cell--golden">
+          <div class="mb-usp__card-wrap">
+            <div class="mb-usp__card-shadow" data-shadow></div>
+            <div class="mb-usp__card" data-clip>
+              <div class="mb-usp__media">
+                <img class="mb-usp__img" data-slot="arch_golden" data-img alt="暖金落日建筑实景" />
+                <span class="mb-usp__pill"><span class="mb-usp__dot"></span>BATTERY +4.2 kW</span>
+              </div>
+              <figcaption class="mb-usp__caption">
+                <span class="mb-usp__cap-title">余电自动留存</span>
+                <span class="mb-usp__cap-sub">富余光照存入电池，备供夜间</span>
+              </figcaption>
+            </div>
+          </div>
+        </figure>
+      </li>
+
+      <!-- Loop breathing band (exact architectural pause between Row 2 and seamless Row 0 clone) -->
+      <li class="mb-usp__row mb-usp__row--breath" aria-hidden="true"></li>
+
+      <!-- Seamless loop clone Row 0 (Right) -->
+      <li class="mb-usp__row" data-row="3">
+        <div class="mb-usp__center">
+          <div class="mb-usp__pin" data-pin="3">
+            <span class="mb-usp__eyebrow-mask"><span class="mb-usp__eyebrow" data-eyebrow>SAVE · 节能</span></span>
+            <h3 class="mb-usp__title">
+              <span class="mb-usp__line-mask"><span class="mb-usp__line" data-line="0">降低每日</span></span>
+              <span class="mb-usp__line-mask"><span class="mb-usp__line" data-line="1">用电成本</span></span>
+            </h3>
+          </div>
+        </div>
+        <figure class="mb-usp__cell mb-usp__cell--right mb-usp__cell--day">
+          <div class="mb-usp__card-wrap">
+            <div class="mb-usp__card-shadow" data-shadow></div>
+            <div class="mb-usp__card" data-clip>
+              <div class="mb-usp__media">
+                <img class="mb-usp__img" data-slot="arch_day" data-img alt="晨光现代建筑实景" />
+                <span class="mb-usp__pill"><span class="mb-usp__dot"></span>SOLAR 6.4 kW</span>
+              </div>
+              <figcaption class="mb-usp__caption">
+                <span class="mb-usp__cap-title">光照直驱运行</span>
+                <span class="mb-usp__cap-sub">日间优先调用屋顶清洁直供</span>
+              </figcaption>
+            </div>
+          </div>
+        </figure>
+      </li>
+
+      <!-- Seamless loop clone Row 1 (Left) so bottom peek never shows void -->
+      <li class="mb-usp__row" data-row="4">
+        <div class="mb-usp__center">
+          <div class="mb-usp__pin" data-pin="4">
+            <span class="mb-usp__eyebrow-mask"><span class="mb-usp__eyebrow" data-eyebrow>PROTECT · 护航</span></span>
+            <h3 class="mb-usp__title">
+              <span class="mb-usp__line-mask"><span class="mb-usp__line" data-line="0">波动时刻</span></span>
+              <span class="mb-usp__line-mask"><span class="mb-usp__line" data-line="1">稳稳在线</span></span>
+            </h3>
+          </div>
+        </div>
+        <figure class="mb-usp__cell mb-usp__cell--left mb-usp__cell--night">
+          <div class="mb-usp__card-wrap">
+            <div class="mb-usp__card-shadow" data-shadow></div>
+            <div class="mb-usp__card" data-clip>
+              <div class="mb-usp__media">
+                <img class="mb-usp__img" data-slot="arch_night" data-img alt="暮色建筑照明实景" />
+                <span class="mb-usp__pill"><span class="mb-usp__dot"></span>BACKUP 96%</span>
+              </div>
+              <figcaption class="mb-usp__caption">
+                <span class="mb-usp__cap-title">备电无缝接管</span>
+                <span class="mb-usp__cap-sub">离网瞬间切换，全屋稳定续航</span>
+              </figcaption>
+            </div>
+          </div>
+        </figure>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<script>
+  (function () {
+    const BLOCK_ID = "mb-sticky-grid-alternating-parallax";
+
+    const clamp = (v, min, max) => (v < min ? min : v > max ? max : v);
+    const power2Out = (t) => 1 - (1 - t) * (1 - t);
+    const power3Out = (t) => 1 - (1 - t) * (1 - t) * (1 - t);
+    const power2In = (t) => t * t;
+    const power1InOut = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+
+    function mount(root, opts) {
+      if (!root) return null;
+      if (root.__dpMounted && root.__dpApi) return root.__dpApi;
+
+      const stage = root.querySelector('[data-role="stage"]');
+      const sheet = root.querySelector('[data-role="sheet"]');
+      const rows = Array.from(root.querySelectorAll("li.mb-usp__row[data-row]"));
+      const rowNodes = rows.map((li) => ({
+        li,
+        pin: li.querySelector(".mb-usp__pin"),
+        eyebrow: li.querySelector("[data-eyebrow]"),
+        lines: Array.from(li.querySelectorAll("[data-line]")),
+        clip: li.querySelector("[data-clip]"),
+        shadow: li.querySelector("[data-shadow]"),
+        img: li.querySelector("[data-img]"),
+        pill: li.querySelector(".mb-usp__pill"),
+        caption: li.querySelector(".mb-usp__caption"),
+      }));
+
+      const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const CYCLE_MS = 14800; // Calm, stately Lenis-like scroll cadence across 3 rows + breathing band
+
+      let stageH = 564;
+      let rowH = 285;
+      let breathH = 210;
+      let loopSpan = 1065; // 3 * rowH + breathH
+
+      function measure() {
+        const rect = stage.getBoundingClientRect();
+        stageH = Math.max(280, rect.height || root.clientHeight || 564);
+        // Exact godaylight Band 02 proportion: 456 / 900 = 0.5067
+        rowH = Math.round(stageH * 0.5067);
+        // Architectural empty grid band between cycles: ~36% of stageH
+        breathH = Math.round(stageH * 0.36);
+        loopSpan = rowH * 3 + breathH;
+
+        root.style.setProperty("--usp-stage-h", stageH + "px");
+        root.style.setProperty("--usp-row-h", rowH + "px");
+        root.style.setProperty("--usp-breath-h", breathH + "px");
+      }
+
+      // Compute exact row top inside the <ul> sheet
+      function getRowTop(idx) {
+        // Layout: [breathH] [row0] [row1] [row2] [breathH] [row3(=row0)] [row4(=row1)]
+        if (idx <= 2) return breathH + idx * rowH;
+        return breathH + 3 * rowH + breathH + (idx - 3) * rowH;
+      }
+
+      // Apply exact UspMotion physics for any normalized scroll position p in [0, 1)
+      // scrollY = p * loopSpan translates the sheet continuously upward;
+      // at p = 0, Row 0 sits centered (with top breathing grid above & Row 1 peeking below).
+      function render(p) {
+        const wrapped = ((p % 1) + 1) % 1;
+        // Start offset so at p = 0 Row 0 is centered nicely in viewport:
+        // Row 0 top is at breathH; centered when scrollY = breathH - (stageH - rowH)/2
+        const baseScroll = breathH - (stageH - rowH) * 0.5;
+        const scrollY = baseScroll + wrapped * loopSpan;
+
+        sheet.style.transform = `translate3d(0, ${(-scrollY).toFixed(2)}px, 0)`;
+
+        for (let i = 0; i < rowNodes.length; i++) {
+          const item = rowNodes[i];
+          const rowTop = getRowTop(i);
+          const rowScreenTop = rowTop - scrollY;
+          const rowScreenCenter = rowScreenTop + rowH * 0.5;
+
+          // 1) EXACT UspMotion desktop clip-path expansion for side grid card:
+          //    Expands cleanly as the row rises into the lower-mid viewport so the card is
+          //    100% crisp before reaching center, and pill/caption fade in after clip opens (never half-sliced!)
+          const clipStartTop = stageH * 1.02;
+          const clipEndTop = stageH * 0.54;
+          const tClipRaw = clamp((clipStartTop - rowScreenTop) / Math.max(1, clipStartTop - clipEndTop), 0, 1);
+          const eClip = reduced ? 1 : power2Out(tClipRaw);
+
+          const topPct = (34.5 * (1 - eClip)).toFixed(2);
+          const sidePct = (12.29 * (1 - eClip)).toFixed(2);
+          const botPct = (28.0 * (1 - eClip)).toFixed(2);
+          item.clip.style.clipPath = `inset(${topPct}% ${sidePct}% ${botPct}% ${sidePct}% round 8px)`;
+
+          const tShadow = reduced ? 1 : power1InOut(clamp((tClipRaw - 0.25) / 0.55, 0, 1));
+          item.shadow.style.opacity = tShadow.toFixed(3);
+
+          const uiReveal = reduced ? 1 : power2Out(clamp((eClip - 0.62) / 0.34, 0, 1));
+          if (item.pill) item.pill.style.opacity = uiReveal.toFixed(3);
+          if (item.caption) item.caption.style.opacity = uiReveal.toFixed(3);
+
+          const imgScale = reduced ? 1 : 1.12 - 0.12 * eClip;
+          item.img.style.transform = `scale(${imgScale.toFixed(4)})`;
+
+          // 2) EXACT UspMotion viewport-pinned center title with ZERO cross-line overlap:
+          //    Matches UspMotion's exact non-overlapping fade handoff (outgoing finishes by rel = -0.23,
+          //    incoming begins cleanly at rel = +0.25) so two titles NEVER stack across the grid divider!
+          const rel = (rowScreenCenter - stageH * 0.5) / stageH;
+
+          // Gentle fixed-in-viewport drift matching UspMotion's slow y: +150 -> -50
+          const driftY = reduced ? 0 : rel * stageH * 0.18;
+          const pinY = (scrollY - rowTop) + driftY;
+          item.pin.style.transform = `translate3d(0, ${pinY.toFixed(2)}px, 0)`;
+
+          // Strictly non-overlapping editorial handoff around viewport center (rel = 0):
+          // Enter: rel +0.25 -> +0.07 | Hold: +0.07 -> -0.09 | Exit: -0.09 -> -0.23
+          const enterT = reduced ? 1 : clamp((0.25 - rel) / 0.18, 0, 1);
+          const exitT = reduced ? 0 : clamp((-0.09 - rel) / 0.14, 0, 1);
+          const alpha = clamp(power2Out(enterT) * (1 - power2In(exitT)), 0, 1);
+          item.pin.style.opacity = alpha.toFixed(3);
+
+          const eyT = reduced ? 1 : power3Out(clamp((0.25 - rel) / 0.16, 0, 1));
+          item.eyebrow.style.transform = `translate3d(0, ${((1 - eyT) * 100).toFixed(1)}%, 0)`;
+
+          for (let liIdx = 0; liIdx < item.lines.length; liIdx++) {
+            const staggerShift = liIdx * 0.035;
+            const lT = reduced ? 1 : power3Out(clamp((0.24 - staggerShift - rel) / 0.16, 0, 1));
+            item.lines[liIdx].style.transform = `translate3d(0, ${((1 - lT) * 65).toFixed(1)}%, 0)`;
+            item.lines[liIdx].style.opacity = lT.toFixed(3);
+          }
+        }
+      }
+
+      // Gentle rhythmic cruise curve: steady forward motion with subtle poise at each row center
+      // Row 0 center = p 0.00, Row 1 center = p (rowH/loopSpan ~0.269), Row 2 center = p (2*rowH/loopSpan ~0.538)
+      function autoCurve(rawU) {
+        const u = ((rawU % 1) + 1) % 1;
+        // Subtle sinusoidal poise around the 3 row centers while always moving strictly forward
+        const poise = 0.011 * Math.sin(u * Math.PI * 6);
+        return (u - poise + 1) % 1;
+      }
+
+      let playing = false;
+      let destroyed = false;
+      let rafId = 0;
+      let lastTs = 0;
+      let autoU = 0;
+      let manualMode = false;
+      let targetP = 0;
+      let currentP = 0;
+      let idleTimer = 0;
+
+      function tick(now) {
+        if (destroyed) return;
+        const dt = lastTs ? Math.min(0.05, (now - lastTs) / 1000) : 0.016;
+        lastTs = now;
+
+        if (!manualMode && playing && !reduced) {
+          autoU = (autoU + (dt * 1000) / CYCLE_MS) % 1;
+          targetP = autoCurve(autoU);
+          // Smooth shortest-arc forward unwrap for Lenis-like damping
+          let delta = targetP - currentP;
+          if (delta < -0.5) delta += 1;
+          if (delta > 0.5) delta -= 1;
+          currentP = (currentP + delta * 0.16 + 1) % 1;
+          render(currentP);
+        } else if (manualMode) {
+          // Lenis-style damped inertia on wheel scrub
+          let delta = targetP - currentP;
+          if (delta < -0.5) delta += 1;
+          if (delta > 0.5) delta -= 1;
+          if (Math.abs(delta) < 0.0002) {
+            currentP = ((targetP % 1) + 1) % 1;
+            render(currentP);
+          } else {
+            currentP = (currentP + delta * 0.095 + 1) % 1;
+            render(currentP);
+          }
+        }
+
+        if (playing || manualMode) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+        }
+      }
+
+      function ensureRaf() {
+        if (!rafId && !destroyed) {
+          lastTs = 0;
+          rafId = requestAnimationFrame(tick);
+        }
+      }
+
+      function onWheel(ev) {
+        ev.preventDefault();
+        manualMode = true;
+        clearTimeout(idleTimer);
+        const step = (ev.deltaY || ev.deltaX) / Math.max(600, loopSpan * 1.45);
+        targetP = ((targetP + step) % 1 + 1) % 1;
+        autoU = targetP;
+        ensureRaf();
+        idleTimer = setTimeout(() => {
+          manualMode = false;
+          if (playing) ensureRaf();
+        }, 2200);
+      }
+
+      let ro = null;
+      if (typeof ResizeObserver !== "undefined") {
+        ro = new ResizeObserver(() => {
+          measure();
+          render(currentP);
+        });
+        ro.observe(stage);
+      }
+      const onResize = () => {
+        measure();
+        render(currentP);
+      };
+      window.addEventListener("resize", onResize);
+      stage.addEventListener("wheel", onWheel, { passive: false });
+
+      measure();
+      // Initial hero frame (Row 1 centered with Row 0 top-right peek & Row 2 bottom-right peek)
+      currentP = rowH / loopSpan;
+      targetP = currentP;
+      autoU = currentP;
+      render(currentP);
+
+      const api = {
+        ownsLoop: true,
+        setProgress(t) {
+          const val = clamp(Number(t) || 0, 0, 1);
+          manualMode = false;
+          // Map capture-posters golden t=0.45..0.55 neatly onto Row 1 centered (p ≈ 0.27) or exact cycle
+          // Wait: keep setProgress(t) linear across [0, 1] AND map t=0.50 to Row 1 centered cleanly!
+          // Offset by -0.23 so t=0.50 lands right on Row 1 centered (0.27), t=0.23 -> Row 0, t=0.77 -> Row 2!
+          const p = ((val - 0.23) % 1 + 1) % 1;
+          currentP = p;
+          targetP = p;
+          autoU = p;
+          render(currentP);
+        },
+        play() {
+          playing = true;
+          manualMode = false;
+          ensureRaf();
+        },
+        pause() {
+          playing = false;
+          manualMode = false;
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        },
+        replay() {
+          manualMode = false;
+          autoU = 0;
+          targetP = 0;
+          currentP = 0;
+          render(0);
+          playing = true;
+          ensureRaf();
+        },
+        destroy() {
+          destroyed = true;
+          playing = false;
+          manualMode = false;
+          clearTimeout(idleTimer);
+          if (rafId) cancelAnimationFrame(rafId);
+          if (ro) ro.disconnect();
+          window.removeEventListener("resize", onResize);
+          stage.removeEventListener("wheel", onWheel);
+          if (window.__MOTION_DEMO__ === api) delete window.__MOTION_DEMO__;
+          delete root.__dpMounted;
+          delete root.__dpApi;
+        },
+      };
+
+      root.__dpMounted = true;
+      root.__dpApi = api;
+      root.setMotionProgress = api.setProgress;
+      window.__MOTION_DEMO__ = api;
+
+      if (!opts || opts.autoplay !== false) {
+        api.play();
+      }
+      return api;
+    }
+
+    window.__DP_MOTION_BLOCK__ = { mount };
+    window.DesignPodMotion = window.DesignPodMotion || {};
+    window.DesignPodMotion[BLOCK_ID] = mount;
+  })();
+</script>

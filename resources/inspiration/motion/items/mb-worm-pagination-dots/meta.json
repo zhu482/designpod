@@ -1,0 +1,129 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-worm-pagination-dots",
+  "name": "弹性蠕虫分页指示器",
+  "name_en": "Elastic Worm Pagination Dots",
+  "category": "interactions",
+  "tags": [
+    "pagination",
+    "worm-dots",
+    "carousel",
+    "elastic",
+    "scrub",
+    "step-indicator",
+    "分页指示器",
+    "蠕虫拉伸",
+    "轮播导航",
+    "弹性微交互"
+  ],
+  "content_shape": "nav-links-or-icons",
+  "narrative_jobs": [
+    "unpack-steps",
+    "reward-interaction"
+  ],
+  "energy_role": "micro",
+  "footprint": "inline-control",
+  "mediums": [
+    "web",
+    "app",
+    "slides"
+  ],
+  "drivers": [
+    "pointer",
+    "click",
+    "scroll",
+    "timeline"
+  ],
+  "placements": [
+    "control",
+    "nav",
+    "card"
+  ],
+  "intents": [
+    "navigate",
+    "feedback",
+    "scroll-story"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "fluid",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "弹性蠕虫分页点阵：切换步骤或横向拖拽时前缘先伸展跨点、后缘在 0.5 进度后跟随收拢（smoothstep + cubic-bezier(0.23,1,0.32,1)），支持直接拖拽擦除、悬停光环、键盘切页、上/下步按钮与 setProgress(t) 确定性预览。",
+  "use_when": [
+    "多步流程卡片、新手引导、轮播章节或 PPT 页码指示",
+    "需要一眼感知当前位置与滑动阻尼的触控/桌面双友好分页控件",
+    "支持手动拖动和时间轴 scrub 预览的连续弹性指示器"
+  ],
+  "avoid_when": [
+    "超过 10 个以上的长列表分页（圆点过密会失去辨识度）",
+    "没有横向步骤切换语义的静态单卡"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "完整支持手指横划卡片、点按/拖动指示点阵与 44px 触控热区",
+    "reduced_motion": "关闭弹性滑动补间，切换步骤时瞬时落位并保留焦点外框"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
+  "slots": [
+    {
+      "key": "title",
+      "type": "text",
+      "required": false,
+      "desc": "分页卡片顶部标题"
+    },
+    {
+      "key": "slides",
+      "type": "list",
+      "required": true,
+      "desc": "步骤/幻灯片内容卡片列表"
+    }
+  ],
+  "params": {
+    "trail_start": {
+      "default": 0.5,
+      "range": [
+        0.25,
+        0.75
+      ],
+      "desc": "后缘开始收拢的分段进度阈值（默认 0.5，中点恰好跨满两颗点）"
+    },
+    "travel_ms": {
+      "default": 280,
+      "range": [
+        160,
+        520
+      ],
+      "desc": "点击切换的基础滑行耗时（毫秒）"
+    },
+    "snap_ms": {
+      "default": 180,
+      "range": [
+        100,
+        360
+      ],
+      "desc": "拖拽松手回弹吸附耗时（毫秒）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "juandinella/microinteractions.dev:WormDots",
+    "license": "MIT"
+  }
+}

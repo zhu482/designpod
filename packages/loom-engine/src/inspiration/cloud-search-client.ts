@@ -375,6 +375,9 @@ export class CloudAestheticSearchClient {
       ...(input.skeleton ? { skeleton: input.skeleton } : {}),
       ...(input.hasText ? { has_text: input.hasText } : {}),
       ...(input.angle ? { angle: input.angle } : {}),
+      ...(input.subjectMode && input.subjectMode !== "all"
+        ? { subject_mode: input.subjectMode }
+        : {}),
       ...(input.excludeWords?.length ? { exclude_words: input.excludeWords } : {}),
       ...(input.colors?.length ? { colors: input.colors } : {}),
       ...(input.sort ? { sort: input.sort } : {}),

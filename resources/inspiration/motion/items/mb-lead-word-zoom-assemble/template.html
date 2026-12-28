@@ -1,0 +1,434 @@
+<!-- MOTION BLOCK: mb-lead-word-zoom-assemble | 1:1 ShotCraft lead-word-zoom-assemble (Apache-2.0) + DesignPod Ethereal Mist & Obsidian -->
+<section
+  class="mb-leadzoom"
+  data-motion-id="mb-lead-word-zoom-assemble"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播首词推近锚定基线组句动效"
+>
+  <div class="mb-leadzoom__backdrop" aria-hidden="true">
+    <div class="mb-leadzoom__mesh"></div>
+    <div class="mb-leadzoom__dots"></div>
+    <div class="mb-leadzoom__axis"></div>
+  </div>
+
+  <div class="mb-leadzoom__stage">
+    <div class="mb-leadzoom__eyebrow" data-slot="eyebrow">INTRODUCING · RELEASE 4.0</div>
+
+    <div class="mb-leadzoom__line-wrap">
+      <h2 class="mb-leadzoom__line">
+        <span class="mb-leadzoom__word mb-leadzoom__word--lead" data-slot="lead_word">Introducing</span>
+        <span class="mb-leadzoom__trailing" data-slot="trailing_words">
+          <span class="mb-leadzoom__word mb-leadzoom__word--accent">DesignPod</span>
+          <span class="mb-leadzoom__word">Studio</span>
+        </span>
+        <span class="mb-leadzoom__ruler" aria-hidden="true"></span>
+      </h2>
+    </div>
+
+    <p class="mb-leadzoom__sub" data-slot="subtitle">
+      One shot card, one motion recipe. Copy, tune, ship.
+    </p>
+  </div>
+
+  <footer class="mb-leadzoom__meta">
+    <span class="mb-leadzoom__tag">
+      <span class="mb-leadzoom__dot" aria-hidden="true"></span>
+      BASELINE ANCHOR · 2.3X
+    </span>
+    <span class="mb-leadzoom__cue">点击画面重播</span>
+  </footer>
+</section>
+<style data-motion-block="mb-lead-word-zoom-assemble">
+  .mb-leadzoom {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 24px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+  }
+  .mb-leadzoom:focus-visible {
+    box-shadow: 0 0 0 2px var(--ink), var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-leadzoom__backdrop {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .mb-leadzoom__mesh {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 56% 52% at 24% 22%, color-mix(in srgb, var(--accent) 16%, transparent) 0%, transparent 72%),
+      radial-gradient(ellipse 50% 46% at 82% 84%, color-mix(in srgb, var(--accent-warm, var(--accent-soft, var(--accent))) 14%, transparent) 0%, transparent 72%),
+      radial-gradient(ellipse 68% 58% at 50% 46%, color-mix(in srgb, var(--surface) 76%, transparent) 0%, transparent 70%);
+  }
+  .mb-leadzoom__dots {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 11%, transparent) 1px, transparent 1.3px);
+    background-size: 28px 28px;
+    -webkit-mask-image: radial-gradient(ellipse 70% 62% at 50% 50%, rgba(0, 0, 0, 0.72), transparent 86%);
+    mask-image: radial-gradient(ellipse 70% 62% at 50% 50%, rgba(0, 0, 0, 0.72), transparent 86%);
+  }
+  .mb-leadzoom__axis {
+    position: absolute;
+    left: 8%;
+    right: 8%;
+    top: 52%;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--ink) 10%, transparent) 22%,
+      color-mix(in srgb, var(--ink) 10%, transparent) 78%,
+      transparent
+    );
+    opacity: 0;
+    will-change: opacity;
+  }
+  .mb-leadzoom__stage {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0 28px 30px;
+  }
+  .mb-leadzoom__eyebrow {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    color: var(--muted);
+    margin-bottom: 18px;
+    opacity: 0;
+    transform: translateY(8px);
+    will-change: opacity, transform;
+  }
+  .mb-leadzoom__line-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    will-change: transform;
+  }
+  .mb-leadzoom__line {
+    position: relative;
+    display: inline-block;
+    margin: 0;
+    font-size: clamp(32px, 5.8vw, 56px);
+    font-weight: 680;
+    letter-spacing: -0.035em;
+    line-height: 1.1;
+    white-space: nowrap;
+    color: var(--ink);
+    text-rendering: geometricPrecision;
+    will-change: transform, filter, opacity;
+  }
+  .mb-leadzoom__trailing {
+    display: inline;
+  }
+  .mb-leadzoom__word {
+    display: inline-block;
+    will-change: transform, opacity;
+  }
+  .mb-leadzoom__word--accent {
+    color: var(--accent);
+  }
+  .mb-leadzoom__ruler {
+    display: inline-block;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+  }
+  .mb-leadzoom__sub {
+    margin: 18px 0 0;
+    text-align: center;
+    font-size: clamp(14.5px, 1.9vw, 18.5px);
+    font-weight: 440;
+    letter-spacing: -0.01em;
+    color: var(--muted);
+    max-width: 44ch;
+    opacity: 0;
+    transform: translateY(14px);
+    will-change: opacity, transform;
+  }
+  .mb-leadzoom__meta {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .mb-leadzoom__tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-leadzoom__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+  .mb-leadzoom__cue {
+    font-size: 11.5px;
+    color: var(--muted);
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+    border: 1px solid var(--line);
+  }
+  @media (max-width: 620px) {
+    .mb-leadzoom {
+      border-radius: 20px;
+      min-height: 320px;
+    }
+    .mb-leadzoom__line {
+      font-size: clamp(24px, 6.4vw, 34px);
+    }
+    .mb-leadzoom__meta {
+      left: 16px;
+      right: 16px;
+      bottom: 14px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-leadzoom__line,
+    .mb-leadzoom__line-wrap,
+    .mb-leadzoom__word,
+    .mb-leadzoom__eyebrow,
+    .mb-leadzoom__sub {
+      opacity: 1 !important;
+      transform: none !important;
+      filter: none !important;
+    }
+    .mb-leadzoom__axis {
+      opacity: 0.6 !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-lead-word-zoom-assemble">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-lead-word-zoom-assemble"] = function mountLeadWordZoomAssemble(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const lineWrap = root.querySelector(".mb-leadzoom__line-wrap");
+    const lineEl = root.querySelector(".mb-leadzoom__line");
+    const leadEl = root.querySelector(".mb-leadzoom__word--lead");
+    const rulerEl = root.querySelector(".mb-leadzoom__ruler");
+    const trailingWords = Array.from(root.querySelectorAll(".mb-leadzoom__trailing .mb-leadzoom__word"));
+    const eyebrowEl = root.querySelector(".mb-leadzoom__eyebrow");
+    const subEl = root.querySelector(".mb-leadzoom__sub");
+    const axisEl = root.querySelector(".mb-leadzoom__axis");
+
+    const TOTAL_FRAMES = 96;
+    const BASE_INITIAL_SCALE = typeof opts.initial_scale === "number" ? opts.initial_scale : 2.3;
+    const PUSH_SCALE = typeof opts.push_scale === "number" ? opts.push_scale : 1.06;
+    const INTRO_DUR = 6;
+    const HOLD_DUR = 14;
+    const RECEDE_DUR = 14;
+    const ASSEMBLE_DUR = 26;
+    const WORD_DELAY = 6;
+    const WORD_STAGGER = 5;
+    const WORD_DUR = 14;
+    const WORD_FADE = 2;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp(u - x / dx, 0, 1);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    // Exact ShotCraft easing triad
+    const PUSH_EASE = bezier(0.25, 1, 0.5, 1);
+    const ZOOM_EASE = bezier(0.5, 0, 0.05, 1);
+    const WORD_EASE = bezier(0.22, 1.12, 0.36, 1);
+    const LIFT_EASE = bezier(0.16, 1, 0.3, 1);
+
+    const interp = (f, a, b, from, to, easeFn) =>
+      mix(from, to, easeFn(clamp((f - a) / Math.max(0.001, b - a), 0, 1)));
+
+    let metrics = { lineWidth: 540, leadRatio: 0.2, baseline: 48, fontSize: 54, initScale: BASE_INITIAL_SCALE };
+    function measure() {
+      if (!lineEl || !leadEl) return;
+      const prevTransform = lineEl.style.transform;
+      lineEl.style.transform = "none";
+      lineEl.style.transformOrigin = "0 0";
+      const lineW = lineEl.offsetWidth || 540;
+      const leadRatio = (leadEl.offsetLeft + leadEl.offsetWidth / 2) / lineW;
+      const baseline = rulerEl ? rulerEl.offsetTop : lineEl.offsetHeight * 0.8;
+      const fs = parseFloat(getComputedStyle(lineEl).fontSize) || 54;
+      const stageW = root.getBoundingClientRect().width || 924;
+      const narrow = stageW < 620;
+      // Fit oversized lead word confidently inside card without clipping awkwardly
+      const maxFitScale = Math.max(1.55, Math.min(BASE_INITIAL_SCALE, (stageW * 0.86) / Math.max(80, leadEl.offsetWidth)));
+      const initScale = narrow ? Math.min(1.9, maxFitScale) : maxFitScale;
+      lineEl.style.transformOrigin = `${(leadRatio * 100).toFixed(3)}% ${baseline.toFixed(2)}px`;
+      lineEl.style.transform = prevTransform;
+      metrics = { lineWidth: lineW, leadRatio, baseline, fontSize: fs, initScale };
+    }
+
+    // Two-stage summed scale eliminates velocity discontinuity between hold-push and recede
+    function scaleAt(f) {
+      const s0 = metrics.initScale;
+      const peak = s0 * PUSH_SCALE;
+      return (
+        interp(f, 0, HOLD_DUR, s0, peak, PUSH_EASE) +
+        interp(f, HOLD_DUR, HOLD_DUR + RECEDE_DUR, 0, 1 - peak, ZOOM_EASE)
+      );
+    }
+
+    function applyFrame(f) {
+      if (reduced) return;
+
+      const zoomStart = HOLD_DUR;
+      const slideDist = metrics.lineWidth * (0.5 - metrics.leadRatio);
+      const sc = scaleAt(f);
+      const tx = interp(f, zoomStart, zoomStart + ASSEMBLE_DUR, slideDist, 0, ZOOM_EASE);
+
+      // Intro blur (8px->0 scaled) + velocity-coupled recede motion blur
+      const introBlur = interp(f, 0, INTRO_DUR, 8 / metrics.initScale, 0, LIFT_EASE);
+      const vel = Math.abs(scaleAt(f + 0.5) - scaleAt(f - 0.5));
+      const totalBlur = Math.min(3.4, vel * 9) + introBlur;
+
+      if (lineEl) {
+        lineEl.style.transformOrigin = `${(metrics.leadRatio * 100).toFixed(3)}% ${metrics.baseline.toFixed(2)}px`;
+        lineEl.style.transform = `translateX(${tx.toFixed(2)}px) scale(${sc.toFixed(4)})`;
+        lineEl.style.filter = totalBlur > 0.08 ? `blur(${totalBlur.toFixed(2)}px)` : "none";
+      }
+
+      if (leadEl) {
+        leadEl.style.opacity = interp(f, 0, INTRO_DUR, 0, 1, LIFT_EASE).toFixed(3);
+      }
+
+      // Trailing words push tightly into their slots from +0.5em right with snappy 2f opacity + micro-overshoot
+      trailingWords.forEach((word, i) => {
+        const pushStart = zoomStart + WORD_DELAY + i * WORD_STAGGER;
+        const op = interp(f, pushStart, pushStart + WORD_FADE, 0, 1, (x) => x);
+        const shift = interp(f, pushStart, pushStart + WORD_DUR, 0.5 * metrics.fontSize, 0, WORD_EASE);
+        word.style.opacity = op.toFixed(3);
+        word.style.transform = `translateX(${shift.toFixed(2)}px)`;
+      });
+
+      // Lockup lifts gracefully in same window as eyebrow + subtitle glide into place
+      const lift = interp(f, 38, 56, 0, 1, LIFT_EASE);
+      if (lineWrap) {
+        lineWrap.style.transform = `translateY(${(-lift * 10).toFixed(2)}px)`;
+      }
+      if (eyebrowEl) {
+        eyebrowEl.style.opacity = lift.toFixed(3);
+        eyebrowEl.style.transform = `translateY(${((1 - lift) * 10).toFixed(2)}px)`;
+      }
+      if (subEl) {
+        subEl.style.opacity = lift.toFixed(3);
+        subEl.style.transform = `translateY(${((1 - lift) * 14).toFixed(2)}px)`;
+      }
+      if (axisEl) {
+        axisEl.style.opacity = (0.7 * interp(f, 18, 42, 0, 1, LIFT_EASE)).toFixed(3);
+      }
+    }
+
+    let lastFrame = reduced ? TOTAL_FRAMES : 0;
+    let manualLock = false;
+    let replayRaf = 0;
+    let replayStartTs = 0;
+
+    function tickReplay(now) {
+      const elapsedF = ((now - replayStartTs) / 1000) * 30;
+      lastFrame = Math.min(TOTAL_FRAMES, elapsedF);
+      applyFrame(lastFrame);
+      if (elapsedF < TOTAL_FRAMES) {
+        replayRaf = requestAnimationFrame(tickReplay);
+      } else {
+        replayRaf = 0;
+        manualLock = false;
+      }
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      manualLock = true;
+      if (replayRaf) cancelAnimationFrame(replayRaf);
+      replayStartTs = performance.now();
+      lastFrame = 0;
+      applyFrame(0);
+      replayRaf = requestAnimationFrame(tickReplay);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          measure();
+          applyFrame(lastFrame);
+        })
+      : null;
+    if (ro) ro.observe(root);
+
+    measure();
+    applyFrame(lastFrame);
+
+    function setProgress(t) {
+      if (manualLock) return;
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastFrame = p * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        if (replayRaf) cancelAnimationFrame(replayRaf);
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+      },
+    };
+  };
+</script>

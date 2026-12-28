@@ -52,6 +52,8 @@ export interface ResolvedDesignPacket {
   readonly designBriefText?: string;
   readonly existingAssets: readonly StagedExistingAsset[];
   readonly referenceImages: readonly AgentInputImage[];
+  /** True ONLY when the user explicitly supplied reference images (uploads, canvas focus, or explicit args) — never auto-recalled library assets. */
+  readonly hasExplicitUserReferenceImages: boolean;
   readonly hydratedInspirationRefs: readonly HydratedInspirationReference[];
   readonly personalStyleRefTitles?: readonly string[];
   readonly promptBlock?: string;
@@ -337,6 +339,7 @@ export async function resolveDesignPacketForArtifact(input: {
 
   const existingAssets: StagedExistingAsset[] = [];
   const referenceImages: AgentInputImage[] = [];
+  let hasExplicitUserReferenceImages = false;
   const seenImageKeys = new Set<string>();
 
   // 1. Stage existing_assets into real workspace URLs so HTML/PPT can embed them directly (0s wait)
@@ -375,6 +378,9 @@ export async function resolveDesignPacketForArtifact(input: {
               },
               MAX_REFERENCE_IMAGES,
             );
+            if (!slot.startsWith("auto-library-")) {
+              hasExplicitUserReferenceImages = true;
+            }
           }
         }
       } catch {
@@ -403,6 +409,9 @@ export async function resolveDesignPacketForArtifact(input: {
           { name: path.basename(absPath), mimeType: mime, data: new Uint8Array(bytes) },
           MAX_REFERENCE_IMAGES,
         );
+        if (!slot.startsWith("auto-library-")) {
+          hasExplicitUserReferenceImages = true;
+        }
       }
     } catch {
       // Non-blocking: skip unreadable workspace path.
@@ -471,6 +480,9 @@ export async function resolveDesignPacketForArtifact(input: {
           { name: path.basename(absPath), mimeType: mime, data: new Uint8Array(bytes) },
           MAX_REFERENCE_IMAGES,
         );
+        if (!slot.startsWith("auto-library-")) {
+          hasExplicitUserReferenceImages = true;
+        }
       }
     } catch {
       // Skip invalid reference path.
@@ -596,6 +608,10 @@ export async function resolveDesignPacketForArtifact(input: {
     for (const img of input.turnReferenceImages) {
       appendUniqueImage(referenceImages, seenImageKeys, img, MAX_REFERENCE_IMAGES);
     }
+    hasExplicitUserReferenceImages = true;
+  }
+  if (explicitRefStrings.length > 0 && referenceImages.length > 0) {
+    hasExplicitUserReferenceImages = true;
   }
 
   // 4b. Auto-recall modality-matched Personal Library style references (never embedded as `<img src>`).
@@ -688,6 +704,7 @@ export async function resolveDesignPacketForArtifact(input: {
     ...(designBriefText ? { designBriefText } : {}),
     existingAssets,
     referenceImages,
+    hasExplicitUserReferenceImages,
     hydratedInspirationRefs,
     ...(personalStyleRefTitles.length > 0 ? { personalStyleRefTitles } : {}),
     ...(blockLines.length > 0 ? { promptBlock: blockLines.join("\n\n") } : {}),

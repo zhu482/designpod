@@ -1,0 +1,817 @@
+<!-- MOTION BLOCK: mb-path-trace-draw-on | ShotCraft Apache-2.0 (draw-svg-trace) + DesignPod Ethereal Mist & Obsidian | STRICTLY high-DPI Canvas continuous contour draw-on, staggered hairlines, glowing nib & hand-drawn marker underline (zero SVG > 32px) -->
+<section
+  class="mb-ptd"
+  data-motion-id="mb-path-trace-draw-on"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播建筑线稿轮廓描边生长与填色揭示动效"
+>
+  <div class="mb-ptd__dots" aria-hidden="true"></div>
+
+  <div class="mb-ptd__stage">
+    <!-- Card fill & editorial content layer (revealed on contour closure) -->
+    <article class="mb-ptd__card">
+      <div class="mb-ptd__card-bg" aria-hidden="true"></div>
+      <div class="mb-ptd__card-border" aria-hidden="true"></div>
+
+      <div class="mb-ptd__content">
+        <header class="mb-ptd__row" data-reveal="0">
+          <span class="mb-ptd__eyebrow">
+            <span class="mb-ptd__accent-dot" aria-hidden="true"></span>
+            <span data-slot="eyebrow">LAUNCH FILM · RENDER</span>
+          </span>
+          <span class="mb-ptd__ver">v3 · 1080p60</span>
+        </header>
+
+        <div class="mb-ptd__main">
+          <div class="mb-ptd__left">
+            <div class="mb-ptd__kicker" data-reveal="1" data-slot="kicker">Cuts on the beat</div>
+            <div class="mb-ptd__metric-wrap" data-reveal="2">
+              <div class="mb-ptd__metric" data-slot="metric">100%</div>
+            </div>
+            <p class="mb-ptd__caption" data-reveal="3" data-slot="caption">
+              Every contour lands cleanly, then hands off to live surface fill and telemetry.
+            </p>
+          </div>
+
+          <div class="mb-ptd__right">
+            <div class="mb-ptd__chart-label" data-reveal="3">ENERGY · PER SHOT</div>
+            <div class="mb-ptd__bars" aria-hidden="true"></div>
+            <div class="mb-ptd__axis" data-reveal="4" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <footer class="mb-ptd__sig" data-reveal="5">
+          <span class="mb-ptd__sig-mark" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4" />
+              <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+            </svg>
+          </span>
+          <span class="mb-ptd__sig-name">DesignPod</span>
+          <span class="mb-ptd__sig-meta">studio · traced 2m ago</span>
+        </footer>
+      </div>
+    </article>
+
+    <!-- High-DPI Canvas renders registration crop marks, rounded contour draw-on, staggered hairlines, glowing pen tip & curved marker underline -->
+    <canvas class="mb-ptd__canvas" aria-hidden="true"></canvas>
+  </div>
+
+  <footer class="mb-ptd__meta">
+    <span class="mb-ptd__tag">PATH TRACE · CANVAS ARC-LENGTH · FILL REVEAL</span>
+    <span class="mb-ptd__cue">点击画面重播</span>
+  </footer>
+</section>
+<style data-motion-block="mb-path-trace-draw-on">
+  .mb-ptd {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 16px 40px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+  }
+  .mb-ptd:focus-visible {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      var(--shadow-card, 0 16px 40px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-ptd__dots {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 16%, transparent) 1.25px, transparent 1.5px);
+    background-size: 32px 32px;
+    background-position: 16px 12px;
+    -webkit-mask-image: radial-gradient(ellipse 68% 68% at 50% 50%, color-mix(in srgb, var(--ink) 82%, transparent) 24%, transparent 92%);
+    mask-image: radial-gradient(ellipse 68% 68% at 50% 50%, color-mix(in srgb, var(--ink) 82%, transparent) 24%, transparent 92%);
+  }
+  .mb-ptd__stage {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: center center;
+    will-change: transform;
+  }
+  .mb-ptd__card {
+    position: relative;
+    width: min(638px, calc(100% - 96px));
+    height: min(358px, calc(100% - 116px));
+    border-radius: 22px;
+    box-sizing: border-box;
+  }
+  .mb-ptd__card-bg {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(
+      180deg,
+      var(--surface) 0%,
+      color-mix(in srgb, var(--surface-subtle, var(--bg)) 68%, var(--surface)) 100%
+    );
+    will-change: opacity, box-shadow;
+  }
+  .mb-ptd__card-border {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    border: 1.5px solid color-mix(in srgb, var(--ink) 15%, transparent);
+    pointer-events: none;
+    will-change: opacity;
+  }
+  .mb-ptd__content {
+    position: relative;
+    z-index: 1;
+    height: 100%;
+    padding: clamp(22px, 3.2vw, 30px) clamp(24px, 3.8vw, 34px) clamp(18px, 2.6vw, 24px);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .mb-ptd__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    will-change: transform, opacity, filter;
+  }
+  .mb-ptd__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-ptd__accent-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+  .mb-ptd__ver {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 560;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    opacity: 0.8;
+  }
+  .mb-ptd__main {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: clamp(18px, 3vw, 32px);
+    align-items: center;
+    margin: 6px 0;
+  }
+  .mb-ptd__left {
+    min-width: 0;
+  }
+  .mb-ptd__kicker {
+    font-size: clamp(20px, 2.7vw, 28px);
+    font-weight: 640;
+    letter-spacing: -0.028em;
+    line-height: 1.1;
+    color: var(--muted);
+    will-change: transform, opacity, filter;
+  }
+  .mb-ptd__metric-wrap {
+    position: relative;
+    display: inline-block;
+    margin-top: 4px;
+    will-change: transform, opacity, filter;
+  }
+  .mb-ptd__metric {
+    font-size: clamp(56px, 8vw, 88px);
+    font-weight: 800;
+    line-height: 0.92;
+    letter-spacing: -0.055em;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-ptd__caption {
+    margin: 22px 0 0;
+    font-size: 13px;
+    line-height: 1.48;
+    color: var(--muted);
+    max-width: 290px;
+    will-change: transform, opacity, filter;
+  }
+  .mb-ptd__right {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+  .mb-ptd__chart-label {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 650;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    margin-bottom: 10px;
+    will-change: transform, opacity, filter;
+  }
+  .mb-ptd__bars {
+    height: 138px;
+    display: flex;
+    align-items: flex-end;
+    gap: 5px;
+  }
+  .mb-ptd__bar {
+    flex: 1;
+    height: 0%;
+    border-radius: 5px 5px 3px 3px;
+    background: color-mix(in srgb, var(--ink) 12%, transparent);
+    will-change: height, opacity;
+  }
+  .mb-ptd__bar.is-hot {
+    background: linear-gradient(180deg, var(--accent-warm, var(--accent)) 0%, var(--accent) 100%);
+  }
+  .mb-ptd__axis {
+    display: flex;
+    gap: 5px;
+    margin-top: 7px;
+    will-change: transform, opacity, filter;
+  }
+  .mb-ptd__axis span {
+    flex: 1;
+    text-align: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .mb-ptd__axis span.is-hot {
+    color: var(--accent);
+  }
+  .mb-ptd__sig {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    will-change: transform, opacity, filter;
+  }
+  .mb-ptd__sig-mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--bg);
+    background: var(--ink);
+    flex-shrink: 0;
+  }
+  .mb-ptd__sig-name {
+    font-size: 13px;
+    font-weight: 680;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .mb-ptd__sig-meta {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .mb-ptd__canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 3;
+    pointer-events: none;
+  }
+  .mb-ptd__meta {
+    position: absolute;
+    left: 28px;
+    right: 28px;
+    bottom: 14px;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .mb-ptd__tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-ptd__cue {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    border: 1px solid var(--line);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-ptd__stage,
+    .mb-ptd__card-bg,
+    .mb-ptd__card-border,
+    .mb-ptd__row,
+    .mb-ptd__kicker,
+    .mb-ptd__metric-wrap,
+    .mb-ptd__caption,
+    .mb-ptd__chart-label,
+    .mb-ptd__axis,
+    .mb-ptd__sig {
+      opacity: 1 !important;
+      transform: none !important;
+      filter: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-path-trace-draw-on">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-path-trace-draw-on"] = function mountPathTraceDrawOn(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const stageEl = root.querySelector(".mb-ptd__stage");
+    const cardEl = root.querySelector(".mb-ptd__card");
+    const cardBg = root.querySelector(".mb-ptd__card-bg");
+    const cardBorder = root.querySelector(".mb-ptd__card-border");
+    const metricWrap = root.querySelector(".mb-ptd__metric-wrap");
+    const canvas = root.querySelector(".mb-ptd__canvas");
+    const ctx = canvas ? canvas.getContext("2d") : null;
+    const barsEl = root.querySelector(".mb-ptd__bars");
+    const axisEl = root.querySelector(".mb-ptd__axis");
+    const revealEls = Array.from(root.querySelectorAll("[data-reveal]"));
+
+    const BAR_VALS = [34, 40, 37, 48, 45, 54, 58, 56, 66, 74, 82, 96];
+    const BAR_LABELS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"];
+    const barNodes = [];
+    if (barsEl) {
+      barsEl.innerHTML = "";
+      BAR_VALS.forEach((_, i) => {
+        const b = document.createElement("div");
+        b.className = i >= 9 ? "mb-ptd__bar is-hot" : "mb-ptd__bar";
+        barsEl.appendChild(b);
+        barNodes.push(b);
+      });
+    }
+    if (axisEl) {
+      axisEl.innerHTML = "";
+      BAR_LABELS.forEach((lbl, i) => {
+        const s = document.createElement("span");
+        s.textContent = lbl;
+        if (i >= 9) s.className = "is-hot";
+        axisEl.appendChild(s);
+      });
+    }
+
+    const durationSec = Math.max(3, Math.min(8, typeof opts.duration_sec === "number" ? opts.duration_sec : 5.0));
+    const showGuides = opts.show_guides === undefined ? true : Boolean(opts.show_guides);
+    const RUN_MS = durationSec * 1000;
+    const LOOP_MS = RUN_MS + 800;
+    const TAU = Math.PI * 2;
+    const RX = 22;
+
+    const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    const lerp = (t, a, b) => a + (b - a) * t;
+    const outCubic = (t) => 1 - Math.pow(1 - t, 3);
+    const outQuart = (t) => 1 - Math.pow(1 - t, 4);
+    const inOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const inOutSine = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
+    const seg = (t, t0, t1, fn = (x) => x) => fn(clamp01((t - t0) / Math.max(0.0001, t1 - t0)));
+
+    // Exact arc-length parameterization of a rounded rectangle clockwise from top-left tangent point
+    function rrPoint(u, x, y, w, h, r) {
+      const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+      const sx = w - 2 * rr;
+      const sy = h - 2 * rr;
+      const arc = (Math.PI * rr) / 2;
+      const total = 2 * sx + 2 * sy + 4 * arc;
+      let s = clamp01(u) * total;
+
+      if (s <= sx) return [x + rr + s, y];
+      s -= sx;
+      if (s <= arc) {
+        const a = (s / arc) * (Math.PI / 2);
+        return [x + w - rr + rr * Math.sin(a), y + rr - rr * Math.cos(a)];
+      }
+      s -= arc;
+      if (s <= sy) return [x + w, y + rr + s];
+      s -= sy;
+      if (s <= arc) {
+        const a = (s / arc) * (Math.PI / 2);
+        return [x + w - rr + rr * Math.cos(a), y + h - rr + rr * Math.sin(a)];
+      }
+      s -= arc;
+      if (s <= sx) return [x + w - rr - s, y + h];
+      s -= sx;
+      if (s <= arc) {
+        const a = (s / arc) * (Math.PI / 2);
+        return [x + rr - rr * Math.sin(a), y + h - rr + rr * Math.cos(a)];
+      }
+      s -= arc;
+      if (s <= sy) return [x, y + h - rr - s];
+      s -= sy;
+      const a = Math.min(1, s / Math.max(0.0001, arc)) * (Math.PI / 2);
+      return [x + rr - rr * Math.cos(a), y + rr - rr * Math.sin(a)];
+    }
+
+    function strokeRRSegment(u0, u1, x, y, w, h, r, samples) {
+      const a = clamp01(u0);
+      const b = clamp01(u1);
+      if (b <= a) return;
+      const steps = Math.max(2, Math.ceil((b - a) * samples));
+      ctx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const u = lerp(i / steps, a, b);
+        const [px, py] = rrPoint(u, x, y, w, h, r);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+
+    // Hand-drawn curved underline cubic bezier in normalized [0..1] width
+    function ulPoint(u, bx, by, bw) {
+      const v = 1 - u;
+      const p0 = { x: bx, y: by + 2 };
+      const p1 = { x: bx + bw * 0.28, y: by - 4 };
+      const p2 = { x: bx + bw * 0.68, y: by + 5 };
+      const p3 = { x: bx + bw, y: by - 1 };
+      return {
+        x: v * v * v * p0.x + 3 * v * v * u * p1.x + 3 * v * u * u * p2.x + u * u * u * p3.x,
+        y: v * v * v * p0.y + 3 * v * v * u * p1.y + 3 * v * u * u * p2.y + u * u * u * p3.y,
+      };
+    }
+
+    const probe = document.createElement("span");
+    probe.style.cssText = "position:absolute;width:0;height:0;visibility:hidden;pointer-events:none;";
+    root.appendChild(probe);
+
+    function parseRgb(str, fallback) {
+      const m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(str || "");
+      return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : fallback;
+    }
+
+    function readPalette() {
+      const getCol = (expr, fallback) => {
+        probe.style.color = "";
+        probe.style.color = expr;
+        return parseRgb(getComputedStyle(probe).color, fallback);
+      };
+      const bg = getCol("var(--bg)", [245, 246, 248]);
+      const lum = (0.2126 * bg[0] + 0.7152 * bg[1] + 0.0722 * bg[2]) / 255;
+      const ink = getCol("var(--ink)", [20, 22, 26]);
+      const muted = getCol("var(--muted)", [110, 114, 122]);
+      const accent = getCol("var(--accent)", [224, 72, 54]);
+      return { isDark: lum < 0.45, bg, ink, muted, accent };
+    }
+
+    const rgba = (c, a) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${clamp01(a).toFixed(3)})`;
+
+    let viewW = 924;
+    let viewH = 520;
+    let dpr = 1;
+    let cBox = { x: 143, y: 81, w: 638, h: 358 };
+    let mBox = { x: 180, y: 240, w: 180, h: 12 };
+
+    function measure() {
+      const rr = root.getBoundingClientRect();
+      viewW = Math.max(280, rr.width || 924);
+      viewH = Math.max(280, rr.height || 520);
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (canvas) {
+        canvas.width = Math.round(viewW * dpr);
+        canvas.height = Math.round(viewH * dpr);
+      }
+      if (cardEl && stageEl) {
+        const sr = stageEl.getBoundingClientRect();
+        const cr = cardEl.getBoundingClientRect();
+        cBox = {
+          x: cr.left - sr.left,
+          y: cr.top - sr.top,
+          w: cr.width,
+          h: cr.height,
+        };
+      }
+      if (metricWrap && stageEl) {
+        const sr = stageEl.getBoundingClientRect();
+        const mr = metricWrap.getBoundingClientRect();
+        mBox = {
+          x: mr.left - sr.left + 4,
+          y: mr.bottom - sr.top + 8,
+          w: Math.max(96, mr.width - 8),
+        };
+      }
+    }
+
+    function applyProgress(t) {
+      const tt = reduced ? 1 : clamp01(t);
+      const pal = readPalette();
+
+      // Timeline matching ShotCraft DrawSvgTrace beats:
+      // 0.00–0.11  Crop/registration marks snap out from corners
+      // 0.08–0.42  Contour perimeter draw-on (inOutCubic) + staggered hairlines + pen tip
+      // 0.42–0.50  Closure flash (bolder + deeper ink/accent), crop marks pop outward & fade
+      // 0.42–0.62  Card surface fills & lifts, content blurs in, 12 energy bars rise
+      // 0.48–0.56  Trace stroke hands off cleanly to real card hairline border
+      // 0.58–0.74  Curved hand-drawn marker underline draws beneath hero metric "100%"
+      // 0.74–1.00  Serene hold with subtle 0.9% camera push
+      const p = seg(tt, 0.08, 0.42, inOutCubic);
+      const flash =
+        tt < 0.42
+          ? 0
+          : tt < 0.44
+            ? seg(tt, 0.42, 0.44, (x) => x)
+            : 1 - seg(tt, 0.44, 0.5, outCubic);
+      const traceOp = 1 - seg(tt, 0.48, 0.56, (x) => x);
+      const borderOp = 1 - traceOp;
+      const fillOp = seg(tt, 0.42, 0.52, outCubic);
+      const lift = seg(tt, 0.42, 0.62, outCubic);
+      const marksPop = seg(tt, 0.42, 0.52, outCubic);
+      const marksOp = 1 - seg(tt, 0.44, 0.55, outCubic);
+      const ulP = seg(tt, 0.58, 0.74, outCubic);
+      const push = 1 + 0.009 * seg(tt, 0.5, 1.0, inOutSine);
+
+      if (stageEl) stageEl.style.transform = `scale(${push.toFixed(5)})`;
+
+      if (cardBg) {
+        cardBg.style.opacity = String(fillOp);
+        const shadowBlur = (10 + lift * 36).toFixed(1);
+        const shadowY = (4 + lift * 18).toFixed(1);
+        const shadowA = pal.isDark ? 0.52 : 0.1;
+        cardBg.style.boxShadow = `inset 0 1px 0 ${rgba([255, 255, 255], pal.isDark ? 0.08 : 0.85)}, 0 ${shadowY}px ${shadowBlur}px -8px ${rgba(pal.isDark ? [0, 0, 0] : pal.ink, shadowA * (0.3 + 0.7 * lift))}`;
+      }
+      if (cardBorder) {
+        cardBorder.style.opacity = String(borderOp);
+      }
+
+      // Staggered editorial content reveal after closure
+      revealEls.forEach((el) => {
+        const k = Number(el.dataset.reveal || 0);
+        const rp = seg(tt, 0.44 + k * 0.025, 0.56 + k * 0.025, outCubic);
+        el.style.opacity = String(rp);
+        el.style.transform = `translateY(${((1 - rp) * 10).toFixed(2)}px)`;
+        el.style.filter = rp < 0.99 ? `blur(${((1 - rp) * 4).toFixed(2)}px)` : "none";
+      });
+
+      // 12 staggered energy bars growing up from baseline
+      barNodes.forEach((bar, i) => {
+        const bp = seg(tt, 0.47 + i * 0.012, 0.59 + i * 0.012, outQuart);
+        bar.style.height = `${(BAR_VALS[i] * bp).toFixed(2)}%`;
+        bar.style.opacity = String(i >= 9 ? 0.65 + (i - 9) * 0.175 : 1);
+      });
+
+      // ── High-DPI Canvas pass ──
+      if (ctx) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, viewW, viewH);
+
+        const { x, y, w, h } = cBox;
+
+        // 1. Corner crop/registration marks
+        if (marksOp > 0.005) {
+          const corners = [
+            [x, y, -1, -1],
+            [x + w, y, 1, -1],
+            [x + w, y + h, 1, 1],
+            [x, y + h, -1, 1],
+          ];
+          const off = 14 + 14 * marksPop;
+          ctx.lineCap = "round";
+          corners.forEach(([cx, cy, sx, sy], k) => {
+            const mt = seg(tt, k * 0.018, k * 0.018 + 0.1, outQuart);
+            const len = 28 * mt;
+            const ox = cx + sx * off;
+            const oy = cy + sy * off;
+            ctx.strokeStyle = rgba(pal.muted, 0.85 * mt * marksOp);
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(ox, oy);
+            ctx.lineTo(ox - sx * len, oy);
+            ctx.moveTo(ox, oy);
+            ctx.lineTo(ox, oy - sy * len);
+            ctx.stroke();
+
+            ctx.fillStyle = rgba(pal.accent, mt * marksOp);
+            ctx.beginPath();
+            ctx.arc(ox, oy, 2.2, 0, TAU);
+            ctx.fill();
+          });
+        }
+
+        // 2. Staggered secondary architectural construction hairlines
+        if (showGuides && traceOp > 0.005) {
+          const gOuter = seg(tt, 0.11, 0.44, inOutCubic);
+          const gInner = seg(tt, 0.14, 0.45, inOutCubic);
+          ctx.save();
+          ctx.lineCap = "round";
+          ctx.lineWidth = 0.9;
+          ctx.setLineDash([4, 6]);
+          ctx.strokeStyle = rgba(pal.muted, (pal.isDark ? 0.34 : 0.28) * traceOp);
+          strokeRRSegment(0, gOuter, x - 9, y - 9, w + 18, h + 18, RX + 6, 160);
+          ctx.setLineDash([]);
+          ctx.strokeStyle = rgba(pal.accent, (pal.isDark ? 0.38 : 0.3) * traceOp);
+          strokeRRSegment(0, gInner, x + 8, y + 8, w - 16, h - 16, Math.max(8, RX - 6), 160);
+          ctx.restore();
+        }
+
+        // 3. Main rounded contour draw-on + tapered calligraphic nib + glowing leading pen tip
+        if (traceOp > 0.005 && p > 0.001) {
+          ctx.save();
+          ctx.globalAlpha = traceOp;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+
+          const baseW = 3.2 + flash * 2.8;
+          const strokeCol = flash > 0.45 ? (pal.isDark ? pal.accent : [0, 0, 0]) : pal.ink;
+          ctx.strokeStyle = rgba(strokeCol, 1);
+          ctx.lineWidth = baseW;
+          strokeRRSegment(0, p, x, y, w, h, RX, 220);
+
+          const penOp = p < 0.02 ? p / 0.02 : p > 0.97 ? clamp01((0.995 - p) / 0.025) : 1;
+          if (penOp > 0.01) {
+            const nibs = [
+              { len: 0.045, w: 3.8 },
+              { len: 0.026, w: 4.8 },
+              { len: 0.012, w: 6.0 },
+            ];
+            nibs.forEach((nib) => {
+              ctx.strokeStyle = rgba(pal.ink, penOp);
+              ctx.lineWidth = nib.w;
+              strokeRRSegment(p - nib.len, p, x, y, w, h, RX, 32);
+            });
+
+            const [nx, ny] = rrPoint(p, x, y, w, h, RX);
+            // Glowing leading pen tip halo
+            const haloR = pal.isDark ? 20 : 14;
+            const hg = ctx.createRadialGradient(nx, ny, 0, nx, ny, haloR);
+            hg.addColorStop(0, rgba(pal.accent, (pal.isDark ? 0.72 : 0.42) * penOp));
+            hg.addColorStop(0.5, rgba(pal.accent, (pal.isDark ? 0.24 : 0.14) * penOp));
+            hg.addColorStop(1, rgba(pal.accent, 0));
+            ctx.fillStyle = hg;
+            ctx.beginPath();
+            ctx.arc(nx, ny, haloR, 0, TAU);
+            ctx.fill();
+
+            // Pen tip drop shadow + solid nib + specular pinpoint
+            ctx.fillStyle = rgba(pal.ink, 0.22 * penOp);
+            ctx.beginPath();
+            ctx.arc(nx + 1, ny + 2.5, 5.8, 0, TAU);
+            ctx.fill();
+
+            ctx.fillStyle = rgba(pal.isDark ? [255, 255, 255] : pal.ink, penOp);
+            ctx.beginPath();
+            ctx.arc(nx, ny, 4.4, 0, TAU);
+            ctx.fill();
+
+            ctx.fillStyle = rgba(pal.accent, penOp);
+            ctx.beginPath();
+            ctx.arc(nx, ny, 2.0, 0, TAU);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // 4. Signature curved hand-drawn marker underline under hero metric "100%"
+        if (ulP > 0.002) {
+          const steps = 40;
+          const drawn = Math.max(2, Math.ceil(ulP * steps));
+          ctx.save();
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          ctx.strokeStyle = rgba(pal.accent, 0.92);
+          ctx.lineWidth = 6.5;
+          ctx.beginPath();
+          for (let i = 0; i <= drawn; i++) {
+            const u = Math.min(ulP, i / steps);
+            const pt = ulPoint(u, mBox.x, mBox.y, mBox.w);
+            if (i === 0) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
+          }
+          ctx.stroke();
+
+          const uPenOp = ulP < 0.04 ? ulP / 0.04 : ulP > 0.92 ? clamp01((0.99 - ulP) / 0.07) : 1;
+          if (uPenOp > 0.01) {
+            const tip = ulPoint(ulP, mBox.x, mBox.y, mBox.w);
+            const tg = ctx.createRadialGradient(tip.x, tip.y, 0, tip.x, tip.y, 16);
+            tg.addColorStop(0, rgba(pal.accent, 0.65 * uPenOp));
+            tg.addColorStop(1, rgba(pal.accent, 0));
+            ctx.fillStyle = tg;
+            ctx.beginPath();
+            ctx.arc(tip.x, tip.y, 16, 0, TAU);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+    }
+
+    let destroyed = false;
+    let rafId = 0;
+    let externalLocked = false;
+    let lastT = reduced ? 1 : 0;
+    let startTs = performance.now();
+
+    function tickLoop(now) {
+      if (destroyed || externalLocked) {
+        rafId = 0;
+        return;
+      }
+      const elapsed = (now - startTs) % LOOP_MS;
+      lastT = Math.min(1, elapsed / RUN_MS);
+      applyProgress(lastT);
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function startAuto() {
+      if (reduced || rafId) return;
+      startTs = performance.now();
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastT = clamp01(typeof t === "number" ? t : 0);
+      applyProgress(lastT);
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      externalLocked = false;
+      startTs = performance.now();
+      lastT = 0;
+      applyProgress(0);
+      if (!rafId) rafId = requestAnimationFrame(tickLoop);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+    root.setMotionProgress = setProgress;
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            measure();
+            applyProgress(lastT);
+          })
+        : null;
+    if (ro) ro.observe(root);
+
+    const mo =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => applyProgress(lastT))
+        : null;
+    if (mo) {
+      const cfg = { attributes: true, attributeFilter: ["class", "style", "data-theme"] };
+      mo.observe(document.documentElement, cfg);
+      if (document.body) mo.observe(document.body, cfg);
+      mo.observe(root, cfg);
+    }
+
+    measure();
+    applyProgress(lastT);
+    if (!reduced) startAuto();
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        if (mo) mo.disconnect();
+        if (probe.parentNode) probe.parentNode.removeChild(probe);
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

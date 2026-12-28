@@ -1,0 +1,130 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-flash-cut-strobe",
+  "name": "推进流白曝光闪切转场",
+  "name_en": "Flash-Cut Exposure Strobe",
+  "category": "transitions",
+  "tags": [
+    "flash-cut",
+    "strobe",
+    "push-to-white",
+    "exposure-cut",
+    "optical-push",
+    "editorial",
+    "流白闪切",
+    "曝光转场",
+    "推进硬切",
+    "快门光晕"
+  ],
+  "content_shape": "single-hero-media",
+  "narrative_jobs": [
+    "reveal-payoff",
+    "focus-on-detail"
+  ],
+  "energy_role": "signature",
+  "feel": "crisp",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "section",
+    "hero",
+    "full-bleed"
+  ],
+  "intents": [
+    "reveal",
+    "showcase",
+    "morph"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "quality_score": 9.2,
+  "risk_tier": "safe",
+  "summary": "复刻 ShotCraft 镜头交棒 A 式（推进流白）：前幕摄影以 ease-in 曲线高速光学推进，切点前后跨骑一层 2 帧洁净径向流白曝光峰（+3.2 EV）精准遮盖硬切，后幕画幅从 1.14× 经 expo-out 干脆回落锁平并升起标题，附带底部快门曝光包络标尺。",
+  "use_when": [
+    "能量相近的页面→页面、空间→细节高冲击无缝交棒",
+    "发布会与产品片中需要干净快门感而非慢速淡入的剪辑点",
+    "时尚摄影、工业设计或建筑画册的章节高光切换"
+  ],
+  "avoid_when": [
+    "同一屏幕内连续高频闪烁（可能影响光敏舒适度）",
+    "需要长时间静谧阅读或弱对比度背景装饰"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏维持全幅裁切比例，精简顶部曝光刻度文案以免拥挤",
+    "reduced_motion": "彻底禁用闪白脉冲与推进缩放，直接以干净无闪烁硬切切换前后画幅"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部眉题文案"
+    },
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "推进切出前的第 1 幕摄影图"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "流白波峰后落定的第 2 幕摄影图"
+    }
+  ],
+  "params": {
+    "duration_ms": {
+      "default": 3600,
+      "range": [
+        1800,
+        5600
+      ],
+      "desc": "完整推进→闪切→定格周期时长（毫秒）"
+    },
+    "flash_peak": {
+      "default": 0.94,
+      "range": [
+        0.6,
+        1.0
+      ],
+      "desc": "流白曝光波峰最大不透明度"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:flash-cut",
+    "license": "Apache-2.0"
+  }
+}

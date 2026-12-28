@@ -1,0 +1,156 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-sticky-depth-sections",
+  "name": "堆叠景深叙事章节屏",
+  "name_en": "Sticky Depth Narrative Chapters",
+  "category": "transitions",
+  "tags": [
+    "sticky-sections",
+    "depth-recede",
+    "narrative-chapters",
+    "scroll-story",
+    "card-stack",
+    "章节堆叠",
+    "景深退场",
+    "叙事转场",
+    "滚轮交互"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "unpack-steps",
+    "establish-atmosphere"
+  ],
+  "energy_role": "signature",
+  "footprint": "full-viewport",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "scroll",
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "full-bleed",
+    "section",
+    "hero"
+  ],
+  "intents": [
+    "scroll-story",
+    "reveal",
+    "navigate"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "feel": "heavy",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "四章全幅粘性叙事舞台。新章节由下方顺滑覆压而上，前序章节同步缩退至 0.90×、圆角收紧并伴随轻度压暗与柔焦后撤，支持滚轮驱动、侧栏点选、自动巡检与确定性 progress t。",
+  "use_when": [
+    "产品发布会长页的分章故事线与核心卖点递进",
+    "品牌画册或年度回顾的沉浸式章节翻页体验",
+    "宣传片或 Keynote 演示的多幕景深衔接"
+  ],
+  "avoid_when": [
+    "用户需要同时对比多个章节全部细节的文档页",
+    "缺乏高清主图支撑的纯表单或纯表格界面"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "保留上下滑动覆压景深节奏，侧栏进度改为底部精简指示条",
+    "reduced_motion": "禁用退场缩放、柔焦与滑入位移，点击进度条干脆切换当前章节"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部章节系列标识"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": false,
+      "desc": "首章主标题文案"
+    },
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "第 1 章主视觉摄影图"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "第 2 章主视觉摄影图"
+    },
+    {
+      "key": "photo_3",
+      "type": "image",
+      "required": true,
+      "desc": "第 3 章主视觉摄影图"
+    },
+    {
+      "key": "photo_4",
+      "type": "image",
+      "required": true,
+      "desc": "第 4 章主视觉摄影图"
+    }
+  ],
+  "params": {
+    "recede_scale": {
+      "default": 0.9,
+      "range": [
+        0.78,
+        0.96
+      ],
+      "desc": "退场章节的最远景深缩放比例"
+    },
+    "recede_blur_px": {
+      "default": 4,
+      "range": [
+        0,
+        10
+      ],
+      "desc": "退场章节的最大柔焦半径（px）"
+    },
+    "recede_dim": {
+      "default": 0.56,
+      "range": [
+        0.35,
+        0.85
+      ],
+      "desc": "退场章节的最小亮度比例"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "codrops/StickySections",
+    "license": "MIT"
+  }
+}

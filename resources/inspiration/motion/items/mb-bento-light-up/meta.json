@@ -1,0 +1,122 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-bento-light-up",
+  "name": "宽窄便当墙彗星流光逐格点亮",
+  "name_en": "Bento Wall Comet Light-Up",
+  "category": "media-showcase",
+  "tags": [
+    "bento",
+    "light-up",
+    "comet-border",
+    "canvas",
+    "stagger",
+    "zero-translation",
+    "便当墙",
+    "流光描边",
+    "逐格点亮",
+    "原位显形"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "unpack-steps",
+    "establish-atmosphere"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "reveal",
+    "showcase"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "smooth",
+  "quality_score": 9.2,
+  "risk_tier": "safe",
+  "summary": "两行宽窄互补（1.25 / 0.875 / 0.875 ↔ 0.875 / 0.875 / 1.25）的 3×2 便当墙原位待命，按均匀节拍逐格激活：高分 Canvas 沿圆角周长跑一圈彗星流光并退火成细边，过半接力触发卡片内容轻微过冲上浮与暖光脉冲，全亮后整体缓推 1.04× 静止收尾。",
+  "use_when": [
+    "产品核心能力总览墙需要沉稳庄重的原位点亮亮相",
+    "多模块工作台按阅读顺序依次通电激活的视觉叙事",
+    "与飞入位移型卡片墙形成对比，保留版式从第一帧起就完整成立"
+  ],
+  "avoid_when": [
+    "同时叠加水平/斜向飞入位移破坏原位显形节奏",
+    "同一页面已存在另一组强描边扫光整墙动效"
+  ],
+  "runtime": {
+    "engine": "canvas-2d",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏自动折叠为双列紧凑网格，保留 Canvas 彗星周长描边与接力点亮节奏",
+    "reduced_motion": "关闭流光彗星、上浮过冲与整体推镜，直接以常亮完整网格呈现"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "左上品牌眉标文字"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": false,
+      "desc": "便当墙上方主标题"
+    }
+  ],
+  "params": {
+    "stagger_frames": {
+      "default": 12,
+      "range": [
+        6,
+        20
+      ],
+      "desc": "相邻格子依次激活的帧间隔（30fps）"
+    },
+    "tail_ratio": {
+      "default": 0.22,
+      "range": [
+        0.1,
+        0.4
+      ],
+      "desc": "彗星流光拖尾占单个圆角矩形周长的比例"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:bento-light-up",
+    "license": "Apache-2.0"
+  }
+}

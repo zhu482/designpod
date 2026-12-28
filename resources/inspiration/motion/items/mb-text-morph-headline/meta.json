@@ -1,0 +1,132 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-text-morph-headline",
+  "name": "共享字符弹簧变形标题",
+  "name_en": "Shared-Character Spring Text Morph",
+  "category": "typography",
+  "tags": [
+    "text-morph",
+    "flip",
+    "shared-layout",
+    "spring-physics",
+    "character-glide",
+    "button-morph",
+    "文字变形",
+    "共享字符",
+    "弹簧滑移",
+    "标题切换"
+  ],
+  "content_shape": "headline-only",
+  "narrative_jobs": [
+    "reveal-payoff",
+    "reward-interaction"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "control"
+  ],
+  "intents": [
+    "morph",
+    "reveal",
+    "feedback"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.4,
+  "risk_tier": "safe",
+  "summary": "复刻 motion-primitives TextMorph 共享字符 ID 匹配算法与轻快阻尼弹簧（stiffness 280, damping 18, mass 0.3）：新旧短语间同名字符平滑 FLIP 滑移至新坐标，离场字符压缩淡出，入场字符轻盈升起；同步联动底部 Continue ↔ Confirm 变形胶囊按钮。",
+  "use_when": [
+    "状态文案切换（如继续→确认、草稿→已发布）需要自然连贯的字形过渡",
+    "主标题多组短句轮换，希望突出设计精度的克制炫技",
+    "按钮、标签或页眉中需要零突兀跳闪的实时文本形态变化"
+  ],
+  "avoid_when": [
+    "两段文本几乎没有共同字符或语种差异过大（会导致大量字符同时进退场）",
+    "超过 40 个字符的长句或密集表单标签切换"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "自适应字号缩放并保留点击切换与共享字符滑移",
+    "reduced_motion": "禁用字符位移与缩放弹簧，直接清晰交叉淡入新短语"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "phrases",
+      "type": "list",
+      "required": false,
+      "desc": "用于共享字符变形轮换的短语列表"
+    },
+    {
+      "key": "button_label",
+      "type": "text",
+      "required": false,
+      "desc": "底部联动胶囊按钮初始文案"
+    }
+  ],
+  "params": {
+    "stiffness": {
+      "default": 280,
+      "range": [
+        120,
+        480
+      ],
+      "desc": "弹簧刚度（复刻 upstream 默认 280）"
+    },
+    "damping": {
+      "default": 18,
+      "range": [
+        10,
+        36
+      ],
+      "desc": "弹簧阻尼（复刻 upstream 默认 18）"
+    },
+    "mass": {
+      "default": 0.3,
+      "range": [
+        0.15,
+        1.0
+      ],
+      "desc": "弹簧质量（复刻 upstream 默认 0.3）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "ibelick/motion-primitives:text-morph",
+    "license": "MIT"
+  }
+}

@@ -1,0 +1,145 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-brace-expand-headline",
+  "name": "花括号拉幕弹性揭示标题",
+  "name_en": "Brace Expand Curtain Headline Reveal",
+  "category": "typography",
+  "tags": [
+    "brace-expand",
+    "headline",
+    "curtain-reveal",
+    "overshoot-spring",
+    "developer",
+    "keynote",
+    "花括号",
+    "拉幕揭示",
+    "章节开场",
+    "核心主张"
+  ],
+  "content_shape": "headline-only",
+  "narrative_jobs": [
+    "reveal-payoff",
+    "elevate-number"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "reveal",
+    "callout"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.2,
+  "risk_tier": "safe",
+  "summary": "开场闪烁光标在 6f 硬切为紧贴的 0.4× 花括号，14f 由单次过冲弹簧（damping 14 / stiffness 130，峰值约 9%）向两侧弹开并同步放大，标题裁切宽度严格绑定括号内缘如拉幕揭示，落定后字距松弛并浮现眉题与副标；支持点击重播与进度 t 驱动。",
+  "use_when": [
+    "发布会、PPT 或技术产品页的核心主张与章节大标题开场",
+    "需要极简克制、只靠一对符号完成视觉揭晓的一拍",
+    "短句品牌词或关键量化结论需要干脆利落的机械弹开手感"
+  ],
+  "avoid_when": [
+    "超过两行或字数过长的段落标题（居中拉幕仅适合单行短句）",
+    "同屏已叠加多个强过冲弹性动效造成节奏失焦"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏自动缩放标题字号与括号半距，保留完整拉幕裁切与点击重播",
+    "reduced_motion": "跳过光标与弹簧过冲，直接稳定呈现展开后的完整标题、眉题与副标"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部等宽注释眉题"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": true,
+      "desc": "居中单行核心主张或关键短句"
+    },
+    {
+      "key": "subtitle",
+      "type": "text",
+      "required": false,
+      "desc": "底部逐词浮现的副标说明"
+    },
+    {
+      "key": "brace_open",
+      "type": "text",
+      "required": false,
+      "desc": "左侧括号符号（默认 {，可换为 [）"
+    },
+    {
+      "key": "brace_close",
+      "type": "text",
+      "required": false,
+      "desc": "右侧括号符号（默认 }，可换为 ]）"
+    }
+  ],
+  "params": {
+    "damping": {
+      "default": 14,
+      "range": [
+        10,
+        22
+      ],
+      "desc": "括号弹开弹簧阻尼（越小过冲越强）"
+    },
+    "stiffness": {
+      "default": 130,
+      "range": [
+        90,
+        220
+      ],
+      "desc": "括号弹开弹簧刚度"
+    },
+    "start_scale": {
+      "default": 0.4,
+      "range": [
+        0.3,
+        0.8
+      ],
+      "desc": "括号硬切出现时的初始缩放比例"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:brace-expand",
+    "license": "Apache-2.0"
+  }
+}

@@ -1,0 +1,628 @@
+<!-- MOTION BLOCK: mb-layered-depth-wipe | MIT adapted from codrops/LayersAnimation -->
+<section class="mb-lwipe" data-motion-id="mb-layered-depth-wipe">
+  <header class="mb-lwipe__head">
+    <span class="mb-lwipe__eyebrow" data-slot="eyebrow">
+      <span class="mb-lwipe__dot" aria-hidden="true"></span>
+      LAYERED WIPE · 错峰幕帘纵深
+    </span>
+    <span class="mb-lwipe__counter" aria-live="polite">
+      <b class="mb-lwipe__cur">01</b>
+      <span class="mb-lwipe__slash">/</span>
+      <span>04</span>
+    </span>
+  </header>
+
+  <div class="mb-lwipe__stage" role="region" aria-label="多层错峰幕帘展台">
+    <!-- Hidden declarative photo pool for exact photo_1..photo_4 hydration -->
+    <div class="mb-lwipe__pool" aria-hidden="true">
+      <img data-pool="0" data-slot="photo_1" alt="极简工作台自然光影" />
+      <img data-pool="1" data-slot="photo_2" alt="现代建筑玻璃棱镜光影" />
+      <img data-pool="2" data-slot="photo_3" alt="参数曲面雕塑光影" />
+      <img data-pool="3" data-slot="photo_4" alt="雾紫极简雪坡留白" />
+    </div>
+
+    <!-- Base outgoing photography layer -->
+    <div class="mb-lwipe__scene mb-lwipe__scene--out">
+      <div class="mb-lwipe__img mb-lwipe__out-img" role="img" aria-label="当前幕摄影"></div>
+      <div class="mb-lwipe__veil" aria-hidden="true"></div>
+    </div>
+
+    <!-- 3 staggered architectural curtains sweeping upward in rapid offset -->
+    <div class="mb-lwipe__curtain mb-lwipe__curtain--surface" aria-hidden="true">
+      <span class="mb-lwipe__curtain-edge"></span>
+    </div>
+    <div class="mb-lwipe__curtain mb-lwipe__curtain--accent" aria-hidden="true">
+      <span class="mb-lwipe__curtain-edge"></span>
+    </div>
+    <div class="mb-lwipe__curtain mb-lwipe__curtain--obsidian" aria-hidden="true">
+      <span class="mb-lwipe__curtain-edge"></span>
+    </div>
+
+    <!-- Incoming photography curtain -->
+    <div class="mb-lwipe__scene mb-lwipe__scene--in" aria-hidden="true">
+      <div class="mb-lwipe__img mb-lwipe__in-img"></div>
+      <div class="mb-lwipe__veil"></div>
+    </div>
+
+    <!-- Editorial masked caption pair -->
+    <div class="mb-lwipe__caption">
+      <div class="mb-lwipe__mask">
+        <span class="mb-lwipe__kicker">01 · STUDIO DESK</span>
+      </div>
+      <div class="mb-lwipe__mask">
+        <h2 class="mb-lwipe__title">三层幕帘错峰上卷</h2>
+      </div>
+      <div class="mb-lwipe__mask">
+        <p class="mb-lwipe__sub">雾面基底、淡紫光纱与墨色帷幕逐级错开，托出下一帧全幅画面。</p>
+      </div>
+    </div>
+
+    <!-- Layer timing indicator chips -->
+    <div class="mb-lwipe__bands" aria-hidden="true">
+      <span class="mb-lwipe__band mb-lwipe__band--1"></span>
+      <span class="mb-lwipe__band mb-lwipe__band--2"></span>
+      <span class="mb-lwipe__band mb-lwipe__band--3"></span>
+      <span class="mb-lwipe__band mb-lwipe__band--4"></span>
+    </div>
+
+    <div class="mb-lwipe__progress" aria-hidden="true">
+      <div class="mb-lwipe__pbar"></div>
+    </div>
+  </div>
+
+  <footer class="mb-lwipe__controls">
+    <div class="mb-lwipe__pills" role="tablist" aria-label="选择幕次">
+      <button type="button" class="mb-lwipe__pill is-active" role="tab" aria-selected="true" data-scene="0">
+        <span>01</span><span>工作台</span>
+      </button>
+      <button type="button" class="mb-lwipe__pill" role="tab" aria-selected="false" data-scene="1">
+        <span>02</span><span>光棱镜</span>
+      </button>
+      <button type="button" class="mb-lwipe__pill" role="tab" aria-selected="false" data-scene="2">
+        <span>03</span><span>曲面场</span>
+      </button>
+      <button type="button" class="mb-lwipe__pill" role="tab" aria-selected="false" data-scene="3">
+        <span>04</span><span>雪坡</span>
+      </button>
+    </div>
+    <button type="button" class="mb-lwipe__next">
+      <span>切换下一幕</span>
+      <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M8 13V3M4 7l4-4 4 4" />
+      </svg>
+    </button>
+  </footer>
+</section>
+<style data-motion-block="mb-layered-depth-wipe">
+  .mb-lwipe {
+    --lw-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    padding: 8px 4px;
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .mb-lwipe__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex: 0 0 auto;
+  }
+  .mb-lwipe__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .mb-lwipe__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-soft, var(--accent));
+  }
+  .mb-lwipe__counter {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-lwipe__cur { color: var(--ink); font-weight: 700; }
+  .mb-lwipe__slash { margin: 0 3px; opacity: 0.45; }
+  .mb-lwipe__stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 260px;
+    width: 100%;
+    border-radius: 22px;
+    overflow: hidden;
+    background: var(--surface-subtle, var(--surface));
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, var(--shadow-card));
+    cursor: pointer;
+  }
+  .mb-lwipe__pool {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .mb-lwipe__scene {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  .mb-lwipe__scene--in {
+    z-index: 6;
+    clip-path: inset(100% 0% 0% 0%);
+    will-change: clip-path;
+  }
+  .mb-lwipe__img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    will-change: transform, filter;
+  }
+  .mb-lwipe__veil {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ink) 8%, transparent) 0%,
+      transparent 38%,
+      color-mix(in srgb, var(--ink) 68%, transparent) 100%
+    );
+  }
+  .mb-lwipe__curtain {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    clip-path: inset(100% 0% 0% 0%);
+    will-change: clip-path, opacity;
+  }
+  .mb-lwipe__curtain--surface {
+    z-index: 3;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--surface) 88%, transparent) 0%,
+      color-mix(in srgb, var(--surface-subtle) 64%, transparent) 100%
+    );
+  }
+  .mb-lwipe__curtain--accent {
+    z-index: 4;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--accent-soft, var(--surface-subtle)) 88%, transparent) 0%,
+      color-mix(in srgb, var(--accent-warm, var(--accent-soft)) 56%, transparent) 100%
+    );
+  }
+  .mb-lwipe__curtain--obsidian {
+    z-index: 5;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ink) 86%, var(--bg)) 0%,
+      color-mix(in srgb, var(--ink) 56%, transparent) 100%
+    );
+  }
+  .mb-lwipe__curtain-edge {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 1px;
+    background: color-mix(in srgb, var(--surface) 58%, transparent);
+    opacity: 0.7;
+  }
+  .mb-lwipe__caption {
+    position: absolute;
+    left: clamp(20px, 3vw, 34px);
+    right: clamp(20px, 3vw, 34px);
+    bottom: clamp(22px, 3.6vh, 34px);
+    z-index: 8;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    pointer-events: none;
+  }
+  .mb-lwipe__mask {
+    overflow: hidden;
+  }
+  .mb-lwipe__kicker,
+  .mb-lwipe__title,
+  .mb-lwipe__sub {
+    display: block;
+    margin: 0;
+    color: var(--surface);
+    will-change: transform, opacity;
+  }
+  .mb-lwipe__kicker {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    opacity: 0.86;
+  }
+  .mb-lwipe__title {
+    font-size: clamp(22px, 3.4vw, 34px);
+    font-weight: 760;
+    letter-spacing: -0.03em;
+    line-height: 1.12;
+  }
+  .mb-lwipe__sub {
+    font-size: 12.5px;
+    line-height: 1.48;
+    opacity: 0.82;
+    max-width: 44ch;
+  }
+  .mb-lwipe__bands {
+    position: absolute;
+    right: clamp(16px, 2.4vw, 24px);
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 9;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    pointer-events: none;
+  }
+  .mb-lwipe__band {
+    width: 3px;
+    height: 18px;
+    border-radius: 999px;
+    transform-origin: bottom center;
+    transform: scaleY(0.25);
+    opacity: 0.65;
+    will-change: transform, opacity;
+  }
+  .mb-lwipe__band--1 { background: var(--surface); }
+  .mb-lwipe__band--2 { background: var(--accent-soft, var(--surface)); }
+  .mb-lwipe__band--3 { background: var(--accent-warm, var(--ink)); }
+  .mb-lwipe__band--4 { background: var(--ink); }
+  .mb-lwipe__progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: color-mix(in srgb, var(--surface) 22%, transparent);
+    z-index: 9;
+  }
+  .mb-lwipe__pbar {
+    height: 100%;
+    width: 100%;
+    background: var(--accent-warm, var(--surface));
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
+  }
+  .mb-lwipe__controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex: 0 0 auto;
+  }
+  .mb-lwipe__pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .mb-lwipe__pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 560;
+    cursor: pointer;
+    transition: background-color 240ms var(--lw-ease), color 240ms var(--lw-ease);
+  }
+  .mb-lwipe__pill span:first-child {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    opacity: 0.72;
+  }
+  .mb-lwipe__pill.is-active {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .mb-lwipe__pill:focus-visible,
+  .mb-lwipe__next:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  .mb-lwipe__next {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 15px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 620;
+    cursor: pointer;
+    transition: background-color 240ms var(--lw-ease), color 240ms var(--lw-ease), transform 240ms var(--lw-ease);
+  }
+  .mb-lwipe__next:hover {
+    background: var(--ink);
+    color: var(--bg);
+    transform: translateY(-1px);
+  }
+  [data-preview-theme="obsidian"] .mb-lwipe__curtain--obsidian {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--surface-subtle) 92%, var(--bg)) 0%,
+      var(--bg) 100%
+    );
+  }
+  [data-preview-theme="obsidian"] .mb-lwipe__kicker,
+  [data-preview-theme="obsidian"] .mb-lwipe__title,
+  [data-preview-theme="obsidian"] .mb-lwipe__sub {
+    color: var(--ink);
+  }
+  [data-preview-theme="obsidian"] .mb-lwipe__veil {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bg) 22%, transparent) 0%,
+      transparent 40%,
+      color-mix(in srgb, var(--bg) 82%, transparent) 100%
+    );
+  }
+  @media (max-width: 680px) {
+    .mb-lwipe__sub { display: none; }
+    .mb-lwipe__pill span:last-child { display: none; }
+    .mb-lwipe__pill { padding: 5px 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-lwipe__curtain,
+    .mb-lwipe__bands {
+      display: none !important;
+    }
+    .mb-lwipe__scene--in,
+    .mb-lwipe__img,
+    .mb-lwipe__kicker,
+    .mb-lwipe__title,
+    .mb-lwipe__sub,
+    .mb-lwipe__pill,
+    .mb-lwipe__next {
+      transition: none !important;
+      transform: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-layered-depth-wipe">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-layered-depth-wipe"] = function mountLayeredDepthWipe(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const stage = root.querySelector(".mb-lwipe__stage");
+    const poolImgs = Array.from(root.querySelectorAll(".mb-lwipe__pool img"));
+    const outImg = root.querySelector(".mb-lwipe__out-img");
+    const inScene = root.querySelector(".mb-lwipe__scene--in");
+    const inImg = root.querySelector(".mb-lwipe__in-img");
+    const curtains = Array.from(root.querySelectorAll(".mb-lwipe__curtain"));
+    const bands = Array.from(root.querySelectorAll(".mb-lwipe__band"));
+    const kickerEl = root.querySelector(".mb-lwipe__kicker");
+    const titleEl = root.querySelector(".mb-lwipe__title");
+    const subEl = root.querySelector(".mb-lwipe__sub");
+    const curEl = root.querySelector(".mb-lwipe__cur");
+    const pbar = root.querySelector(".mb-lwipe__pbar");
+    const pills = Array.from(root.querySelectorAll(".mb-lwipe__pill"));
+    const nextBtn = root.querySelector(".mb-lwipe__next");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const durationMs = typeof opts.transition_ms === "number" ? opts.transition_ms : 1180;
+    const staggerRatio = typeof opts.stagger_ratio === "number" ? opts.stagger_ratio : 0.085;
+
+    const SCENES = [
+      { kicker: "01 · STUDIO DESK", title: "三层幕帘错峰上卷", sub: "雾面基底、淡紫光纱与墨色帷幕逐级错开，托出下一帧全幅画面。" },
+      { kicker: "02 · OPTICAL PRISM", title: "光棱折射建筑秩序", sub: "每层幕帘按固定时间差推进，画面切换自带纵深缓冲节奏。" },
+      { kicker: "03 · PARAMETRIC FORM", title: "连续曲面承接视线", sub: "新影像切入时伴随 1.08× 光学回落，视觉重心自然落稳。" },
+      { kicker: "04 · MIST HORIZON", title: "冷雾留白安静收束", sub: "点击任意幕次或舞台区域，即可重放整套错峰幕帘编排。" },
+    ];
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const easeOutExpo = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -9 * t));
+
+    function getSrc(idx) {
+      const img = poolImgs[idx % poolImgs.length];
+      return img ? img.getAttribute("src") || img.currentSrc || "" : "";
+    }
+
+    function setBg(el, src) {
+      if (el && src && el.dataset.bgSrc !== src) {
+        el.dataset.bgSrc = src;
+        el.style.backgroundImage = `url("${src.replace(/"/g, '\\"')}")`;
+      }
+    }
+
+    function applyMeta(idx) {
+      const sc = SCENES[idx % SCENES.length];
+      if (kickerEl) kickerEl.textContent = sc.kicker;
+      if (titleEl) titleEl.textContent = sc.title;
+      if (subEl) subEl.textContent = sc.sub;
+      if (curEl) curEl.textContent = `0${idx + 1}`;
+      pills.forEach((pill, i) => {
+        const active = i === idx;
+        pill.classList.toggle("is-active", active);
+        pill.setAttribute("aria-selected", active ? "true" : "false");
+      });
+    }
+
+    function renderWipe(fromIdx, toIdx, rawU) {
+      const u = clamp(rawU, 0, 1);
+      const fromSrc = getSrc(fromIdx);
+      const toSrc = getSrc(toIdx);
+
+      if (reduced) {
+        setBg(outImg, u >= 0.5 ? toSrc : fromSrc);
+        applyMeta(u >= 0.5 ? toIdx : fromIdx);
+        if (pbar) pbar.style.transform = `scaleX(${u.toFixed(3)})`;
+        return;
+      }
+
+      setBg(outImg, fromSrc);
+      setBg(inImg, toSrc);
+
+      const span = 1 - staggerRatio * 3;
+      const p0 = easeInOutCubic(clamp(u / span, 0, 1));
+      const p1 = easeInOutCubic(clamp((u - staggerRatio) / span, 0, 1));
+      const p2 = easeInOutCubic(clamp((u - staggerRatio * 2) / span, 0, 1));
+      const p3 = easeInOutCubic(clamp((u - staggerRatio * 3) / span, 0, 1));
+      const layers = [p0, p1, p2];
+
+      curtains.forEach((curtain, i) => {
+        const lp = layers[i] ?? 0;
+        const topPct = (1 - lp) * 100;
+        // Trailing bottom edge tracks the incoming photo so all 3 translucent ribbons frame the cut cleanly
+        const trailP = i === 2 ? p3 : (layers[i + 1] ?? p3);
+        const botPct = clamp((trailP - 0.04) * 100, 0, 99);
+        const bandH = Math.max(0, 100 - topPct - botPct);
+        curtain.style.clipPath = `inset(${topPct.toFixed(2)}% 0% ${botPct.toFixed(2)}% 0%)`;
+        curtain.style.opacity = (lp > 0.001 && bandH > 0.4 ? 1 : 0).toFixed(3);
+      });
+
+      if (outImg) {
+        outImg.style.transform = `translate3d(0, ${(-p0 * 4.5).toFixed(2)}%, 0) scale(${(1 + p0 * 0.05).toFixed(4)})`;
+        outImg.style.filter = `brightness(${(1 - p0 * 0.24).toFixed(3)})`;
+      }
+
+      if (inScene) {
+        const inTop = (1 - p3) * 100;
+        inScene.style.clipPath = `inset(${inTop.toFixed(2)}% 0% 0% 0%)`;
+      }
+      if (inImg) {
+        const scale = 1.08 - 0.08 * easeOutExpo(p3);
+        const bright = 0.56 + 0.44 * easeOutExpo(p3);
+        inImg.style.transform = `translate3d(0, ${((1 - p3) * 4).toFixed(2)}%, 0) scale(${scale.toFixed(4)})`;
+        inImg.style.filter = `brightness(${bright.toFixed(3)})`;
+      }
+
+      const bandVals = [p0, p1, p2, p3];
+      bands.forEach((band, i) => {
+        const v = bandVals[i] ?? 0;
+        band.style.transform = `scaleY(${(0.22 + v * 0.78).toFixed(3)})`;
+        band.style.opacity = (0.35 + v * 0.65).toFixed(3);
+      });
+
+      // Masked editorial caption stays gracefully legible across the wipe
+      const showNext = u >= 0.46;
+      applyMeta(showNext ? toIdx : fromIdx);
+      const capP = showNext
+        ? easeOutExpo(clamp((u - 0.46) / 0.36, 0, 1))
+        : 1 - easeOutExpo(clamp((u - 0.24) / 0.22, 0, 1));
+      [kickerEl, titleEl, subEl].forEach((el, idx) => {
+        if (!el) return;
+        const lag = showNext ? clamp(capP - idx * 0.05, 0, 1) : capP;
+        const dir = showNext ? 1 : -1;
+        el.style.transform = `translateY(${((1 - lag) * 78 * dir).toFixed(2)}%)`;
+        el.style.opacity = (0.35 + 0.65 * lag).toFixed(3);
+      });
+
+      if (pbar) pbar.style.transform = `scaleX(${u.toFixed(4)})`;
+    }
+
+    let currentScene = 0;
+    let manualLocked = false;
+    let rafId = 0;
+
+    function playTo(targetIdx) {
+      const nextIdx = (targetIdx + SCENES.length) % SCENES.length;
+      if (nextIdx === currentScene && !manualLocked) return;
+      const fromIdx = currentScene;
+      currentScene = nextIdx;
+      manualLocked = true;
+      if (rafId) cancelAnimationFrame(rafId);
+
+      if (reduced) {
+        renderWipe(fromIdx, nextIdx, 1);
+        return;
+      }
+
+      const start = performance.now();
+      const step = (now) => {
+        const u = clamp((now - start) / durationMs, 0, 1);
+        renderWipe(fromIdx, nextIdx, u);
+        if (u < 1) {
+          rafId = requestAnimationFrame(step);
+        } else {
+          setBg(outImg, getSrc(nextIdx));
+          if (outImg) {
+            outImg.style.transform = "none";
+            outImg.style.filter = "none";
+          }
+          if (inScene) inScene.style.clipPath = "inset(100% 0% 0% 0%)";
+          curtains.forEach((c) => {
+            c.style.clipPath = "inset(100% 0% 0% 0%)";
+            c.style.opacity = "0";
+          });
+          rafId = 0;
+        }
+      };
+      rafId = requestAnimationFrame(step);
+    }
+
+    function setProgress(t) {
+      if (manualLocked) return;
+      const p = clamp(t, 0, 1);
+      // Single lush wipe across [0..1] so mid-sweep frames showcase all 3 offset curtains
+      currentScene = 0;
+      renderWipe(0, 1, p);
+    }
+
+    const listeners = [];
+    const on = (el, ev, fn) => {
+      el.addEventListener(ev, fn);
+      listeners.push([el, ev, fn]);
+    };
+
+    pills.forEach((pill, i) => {
+      on(pill, "click", () => playTo(i));
+    });
+    if (nextBtn) {
+      on(nextBtn, "click", () => playTo(currentScene + 1));
+    }
+    if (stage) {
+      on(stage, "click", () => playTo(currentScene + 1));
+    }
+
+    renderWipe(0, 1, 0);
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+      },
+    };
+  };
+</script>

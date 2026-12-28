@@ -1,0 +1,129 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-station-metric-board",
+  "name": "建筑感真 3D 翻牌遥测墙",
+  "name_en": "Architectural 3D Split-Flap Telemetry Board",
+  "category": "data-callouts",
+  "tags": [
+    "split-flap",
+    "3d-hinge",
+    "departure-board",
+    "telemetry",
+    "metrics",
+    "swiss-grid",
+    "live-data",
+    "翻牌屏",
+    "机械翻页",
+    "实时数据",
+    "建筑感网格"
+  ],
+  "content_shape": "metric-series",
+  "narrative_jobs": [
+    "elevate-number",
+    "establish-atmosphere"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "callout",
+    "showcase",
+    "scroll-story"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.9,
+  "risk_tier": "safe",
+  "summary": "28×7 全出血建筑感真 3D 机械翻牌墙（上下各 1 行、左右各 2 列带 2px 铰链的空翻牌矩阵包裹核心指标）：每个字格配备堆叠卡片底托（ghost-flap）与 perspective: 200px 四层 3D 铰链结构，支持 300ms/150ms 双速翻页与真实数据接入 API（data-rows / setData / updateValue）。",
+  "use_when": [
+    "官网或发布页的核心规模指标展示（用户、服务、部署、请求与日志实时吞吐）",
+    "需要接入真实业务数字并呈现机械级多位数级联翻牌过渡",
+    "搭配浅雾与黑曜石双主题的科技产品、云基础设施与数据平台主视觉模块"
+  ],
+  "avoid_when": [
+    "只有单一静态 KPI 数字且不需要行列对比与机械翻动节奏",
+    "面向儿童或手绘轻松风格的营销插画页面"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "ResizeObserver 动态等比缩放 28×7 网格字格、圆角与铰链，适配 560px–1200px 零滚动条",
+    "reduced_motion": "禁用 3D 翻页旋转与高光闪烁，直接呈现清晰静态最新数值"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card"
+  ],
+  "slots": [
+    {
+      "key": "headline",
+      "type": "text",
+      "required": false,
+      "desc": "顶部主标题（如 242.4M+ 每月稳定交付）"
+    },
+    {
+      "key": "subline",
+      "type": "text",
+      "required": false,
+      "desc": "副标题补充说明（如 覆盖用户、服务与实时请求吞吐）"
+    },
+    {
+      "key": "rows",
+      "type": "data",
+      "required": true,
+      "desc": "指标行数据（支持根元素 data-rows JSON 数组 '[{\"label\":\"USERS\",\"value\":5327563},...]'、opts.rows 或运行时 inst.setData(rowsArray) / inst.updateValue(rowIndexOrLabel, nextNumber) 实时触发多位数机械翻牌）"
+    }
+  ],
+  "params": {
+    "flip_duration_ms": {
+      "default": 300,
+      "range": [
+        200,
+        420
+      ],
+      "desc": "常规单格 3D 机械翻页完整时长（毫秒）"
+    },
+    "flip_duration_fast_ms": {
+      "default": 150,
+      "range": [
+        100,
+        240
+      ],
+      "desc": "高频底层行快速级联翻页时长（毫秒）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "original",
+    "license": "MIT",
+    "reference": "original Solari architectural split-flap matrix v3"
+  }
+}

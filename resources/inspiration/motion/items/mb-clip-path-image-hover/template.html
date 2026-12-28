@@ -1,0 +1,647 @@
+<!-- MOTION BLOCK: mb-clip-path-image-hover | MIT adapted from codrops/ClipHoverEffect | chamfer/inset clip-path morph + inner photo counter-scale + sliding editorial captions | hover, auto-preview & setMotionProgress(t) -->
+<section class="mb-cph" data-motion-id="mb-clip-path-image-hover">
+  <header class="mb-cph__head">
+    <div class="mb-cph__hgroup">
+      <span class="mb-cph__eyebrow" data-slot="eyebrow">
+        <i class="mb-cph__dot" aria-hidden="true"></i>
+        CLIP GEOMETRY · 01–04
+      </span>
+      <h2 class="mb-cph__title" data-slot="headline">几何切面悬停显影展卡</h2>
+    </div>
+    <div class="mb-cph__readout" aria-live="polite">
+      <span class="mb-cph__ridx">01</span>
+      <span class="mb-cph__rlabel">悬停展开几何画框</span>
+    </div>
+  </header>
+
+  <div class="mb-cph__grid" role="list">
+    <article class="mb-cph__card" role="listitem" tabindex="0" data-index="0" data-shape="chamfer-tr" aria-label="01 器物与自然光">
+      <div class="mb-cph__clip">
+        <img class="mb-cph__img" data-slot="photo_1" alt="极简工作台自然光影" />
+        <div class="mb-cph__scrim" aria-hidden="true"></div>
+        <div class="mb-cph__corner" aria-hidden="true"></div>
+        <div class="mb-cph__top">
+          <span class="mb-cph__num">01</span>
+          <span class="mb-cph__badge">CHAMFER</span>
+        </div>
+        <div class="mb-cph__caption">
+          <span class="mb-cph__kicker">STUDIO OBJECT</span>
+          <h3 class="mb-cph__name">器物与自然光</h3>
+          <p class="mb-cph__meta">斜面裁切展平 · 1.26× 回落</p>
+        </div>
+      </div>
+      <div class="mb-cph__rule" aria-hidden="true"></div>
+    </article>
+
+    <article class="mb-cph__card" role="listitem" tabindex="0" data-index="1" data-shape="inset-frame" aria-label="02 玻璃棱镜折射">
+      <div class="mb-cph__clip">
+        <img class="mb-cph__img" data-slot="photo_2" alt="现代建筑玻璃棱镜光影" />
+        <div class="mb-cph__scrim" aria-hidden="true"></div>
+        <div class="mb-cph__corner" aria-hidden="true"></div>
+        <div class="mb-cph__top">
+          <span class="mb-cph__num">02</span>
+          <span class="mb-cph__badge">INSET</span>
+        </div>
+        <div class="mb-cph__caption">
+          <span class="mb-cph__kicker">OPTICAL FACADE</span>
+          <h3 class="mb-cph__name">玻璃棱镜折射</h3>
+          <p class="mb-cph__meta">四边内收扩开 · 视差轻移</p>
+        </div>
+      </div>
+      <div class="mb-cph__rule" aria-hidden="true"></div>
+    </article>
+
+    <article class="mb-cph__card" role="listitem" tabindex="0" data-index="2" data-shape="chamfer-diag" aria-label="03 参数曲面张力">
+      <div class="mb-cph__clip">
+        <img class="mb-cph__img" data-slot="photo_3" alt="参数曲面雕塑光影" />
+        <div class="mb-cph__scrim" aria-hidden="true"></div>
+        <div class="mb-cph__corner" aria-hidden="true"></div>
+        <div class="mb-cph__top">
+          <span class="mb-cph__num">03</span>
+          <span class="mb-cph__badge">OCTAGON</span>
+        </div>
+        <div class="mb-cph__caption">
+          <span class="mb-cph__kicker">SCULPTED FORM</span>
+          <h3 class="mb-cph__name">参数曲面张力</h3>
+          <p class="mb-cph__meta">对角切面归位 · 景深收敛</p>
+        </div>
+      </div>
+      <div class="mb-cph__rule" aria-hidden="true"></div>
+    </article>
+
+    <article class="mb-cph__card" role="listitem" tabindex="0" data-index="3" data-shape="slant-cut" aria-label="04 雾紫雪坡留白">
+      <div class="mb-cph__clip">
+        <img class="mb-cph__img" data-slot="photo_4" alt="雾紫极简雪坡留白" />
+        <div class="mb-cph__scrim" aria-hidden="true"></div>
+        <div class="mb-cph__corner" aria-hidden="true"></div>
+        <div class="mb-cph__top">
+          <span class="mb-cph__num">04</span>
+          <span class="mb-cph__badge">BEVEL</span>
+        </div>
+        <div class="mb-cph__caption">
+          <span class="mb-cph__kicker">QUIET HORIZON</span>
+          <h3 class="mb-cph__name">雾紫雪坡留白</h3>
+          <p class="mb-cph__meta">斜切画幅释放 · 字幕聚焦</p>
+        </div>
+      </div>
+      <div class="mb-cph__rule" aria-hidden="true"></div>
+    </article>
+  </div>
+
+  <footer class="mb-cph__foot" aria-hidden="true">
+    <span class="mb-cph__hint">CLIP-PATH MORPH · COUNTER-SCALE</span>
+    <span class="mb-cph__track"><i class="mb-cph__fill"></i></span>
+  </footer>
+</section>
+<style data-motion-block="mb-clip-path-image-hover">
+  .mb-cph {
+    --cph-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --cph-dim: 0.48;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    padding: clamp(16px, 2.6vh, 26px) clamp(16px, 2.6vw, 28px);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 14px;
+    background: var(--bg);
+    color: var(--ink);
+    border-radius: 22px;
+    border: 1px solid color-mix(in srgb, var(--line) 88%, transparent);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+  .mb-cph__head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+    flex: none;
+  }
+  .mb-cph__hgroup { display: flex; flex-direction: column; gap: 5px; }
+  .mb-cph__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .mb-cph__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+  }
+  .mb-cph__title {
+    margin: 0;
+    font-size: clamp(20px, 2.6vw, 28px);
+    font-weight: 740;
+    letter-spacing: -0.03em;
+    line-height: 1.12;
+  }
+  .mb-cph__readout {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .mb-cph__ridx {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .mb-cph__grid {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    align-items: stretch;
+  }
+  .mb-cph__card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    min-height: 0;
+    cursor: pointer;
+    outline: none;
+    transition: opacity 420ms var(--cph-ease), transform 520ms var(--cph-ease);
+    will-change: opacity, transform;
+  }
+  .mb-cph__card.is-dimmed {
+    opacity: var(--cph-dim);
+    transform: translateY(3px) scale(0.985);
+  }
+  .mb-cph__card.is-active {
+    opacity: 1;
+    transform: translateY(-3px);
+    z-index: 2;
+  }
+  .mb-cph__card:focus-visible .mb-cph__clip {
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink);
+  }
+  .mb-cph__clip {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    border-radius: 16px;
+    overflow: hidden;
+    background: linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--surface-subtle, var(--surface)) 92%, var(--accent-soft, var(--ink))),
+      var(--surface-subtle, var(--surface))
+    );
+    border: 1px solid color-mix(in srgb, var(--line) 94%, transparent);
+    box-shadow: var(--shadow-card);
+    clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%);
+    transition: clip-path 680ms var(--cph-ease), box-shadow 520ms var(--cph-ease), border-color 420ms var(--cph-ease);
+    will-change: clip-path, box-shadow;
+  }
+  .mb-cph__card[data-shape="chamfer-tr"] .mb-cph__clip {
+    clip-path: polygon(0% 0%, 82% 0%, 100% 14%, 100% 100%, 0% 100%);
+  }
+  .mb-cph__card[data-shape="inset-frame"] .mb-cph__clip {
+    clip-path: polygon(5% 4%, 95% 4%, 95% 96%, 5% 96%);
+  }
+  .mb-cph__card[data-shape="chamfer-diag"] .mb-cph__clip {
+    clip-path: polygon(14% 0%, 100% 0%, 100% 86%, 86% 100%, 0% 100%, 0% 14%);
+  }
+  .mb-cph__card[data-shape="slant-cut"] .mb-cph__clip {
+    clip-path: polygon(0% 6%, 100% 0%, 100% 94%, 0% 100%);
+  }
+  .mb-cph__card.is-active .mb-cph__clip {
+    clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%);
+    border-color: color-mix(in srgb, var(--ink) 28%, transparent);
+    box-shadow: var(--shadow-elevated, var(--shadow-card));
+  }
+  .mb-cph__img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    color: transparent;
+    transform: scale(1.26) translate3d(0, 0, 0);
+    filter: saturate(0.76) contrast(0.96);
+    transition: transform 760ms var(--cph-ease), filter 560ms var(--cph-ease);
+    will-change: transform, filter;
+  }
+  .mb-cph__card.is-active .mb-cph__img {
+    transform: scale(1.0) translate3d(0, 0, 0);
+    filter: saturate(1.05) contrast(1.02);
+  }
+  .mb-cph__scrim {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ink) 20%, transparent) 0%,
+      transparent 34%,
+      color-mix(in srgb, var(--ink) 64%, transparent) 100%
+    );
+    opacity: 0.72;
+    transition: opacity 480ms var(--cph-ease);
+  }
+  .mb-cph__card.is-active .mb-cph__scrim { opacity: 0.94; }
+  .mb-cph__corner {
+    position: absolute;
+    inset: 10px;
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--surface) 28%, transparent);
+    opacity: 0;
+    transform: scale(1.04);
+    transition: opacity 460ms var(--cph-ease), transform 560ms var(--cph-ease);
+    pointer-events: none;
+  }
+  .mb-cph__card.is-active .mb-cph__corner {
+    opacity: 1;
+    transform: scale(1);
+  }
+  .mb-cph__top {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .mb-cph__num,
+  .mb-cph__badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    padding: 3px 8px;
+    border-radius: 999px;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  .mb-cph__badge {
+    opacity: 0.65;
+    transform: translateY(-4px);
+    transition: opacity 420ms var(--cph-ease), transform 500ms var(--cph-ease);
+  }
+  .mb-cph__card.is-active .mb-cph__badge {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .mb-cph__caption {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    pointer-events: none;
+  }
+  .mb-cph__kicker {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    color: color-mix(in srgb, var(--surface) 86%, transparent);
+    transform: translateY(10px);
+    opacity: 0.45;
+    transition: transform 520ms var(--cph-ease), opacity 460ms var(--cph-ease);
+  }
+  .mb-cph__name {
+    margin: 0;
+    font-size: clamp(14px, 1.55vw, 17px);
+    font-weight: 720;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    color: var(--surface);
+    transform: translateY(8px);
+    opacity: 0.88;
+    transition: transform 560ms var(--cph-ease), opacity 480ms var(--cph-ease);
+  }
+  .mb-cph__meta {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.35;
+    color: color-mix(in srgb, var(--surface) 82%, transparent);
+    transform: translateY(14px);
+    opacity: 0;
+    transition: transform 620ms var(--cph-ease), opacity 500ms var(--cph-ease);
+  }
+  .mb-cph__card.is-active .mb-cph__kicker,
+  .mb-cph__card.is-active .mb-cph__name,
+  .mb-cph__card.is-active .mb-cph__meta {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  .mb-cph__rule {
+    position: relative;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--line);
+    overflow: hidden;
+    flex: none;
+  }
+  .mb-cph__rule::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--accent, var(--ink));
+    transform-origin: left center;
+    transform: scaleX(0);
+    transition: transform 640ms var(--cph-ease);
+  }
+  .mb-cph__card.is-active .mb-cph__rule::after {
+    transform: scaleX(1);
+  }
+  .mb-cph__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex: none;
+  }
+  .mb-cph__hint {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-cph__track {
+    width: 110px;
+    height: 2px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+  .mb-cph__fill {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--accent, var(--ink));
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
+  }
+  [data-preview-theme="obsidian"] .mb-cph__scrim {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bg) 30%, transparent) 0%,
+      transparent 36%,
+      color-mix(in srgb, var(--bg) 82%, transparent) 100%
+    );
+  }
+  [data-preview-theme="obsidian"] .mb-cph__kicker,
+  [data-preview-theme="obsidian"] .mb-cph__name,
+  [data-preview-theme="obsidian"] .mb-cph__meta {
+    color: var(--ink);
+  }
+  [data-preview-theme="obsidian"] .mb-cph__corner {
+    border-color: color-mix(in srgb, var(--ink) 26%, transparent);
+  }
+  @media (max-width: 720px) {
+    .mb-cph { height: auto; min-height: 460px; }
+    .mb-cph__head { flex-direction: column; align-items: flex-start; }
+    .mb-cph__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .mb-cph__clip { aspect-ratio: 4 / 4.4; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-cph__card,
+    .mb-cph__clip,
+    .mb-cph__img,
+    .mb-cph__scrim,
+    .mb-cph__corner,
+    .mb-cph__badge,
+    .mb-cph__kicker,
+    .mb-cph__name,
+    .mb-cph__meta,
+    .mb-cph__rule::after {
+      transition: none !important;
+    }
+    .mb-cph__clip {
+      clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%) !important;
+    }
+    .mb-cph__img,
+    .mb-cph__card.is-dimmed,
+    .mb-cph__card.is-active,
+    .mb-cph__kicker,
+    .mb-cph__name,
+    .mb-cph__meta {
+      transform: none !important;
+      opacity: 1 !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-clip-path-image-hover">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-clip-path-image-hover"] = function mountClipPathImageHover(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const cards = Array.from(root.querySelectorAll(".mb-cph__card"));
+    const readoutIdx = root.querySelector(".mb-cph__ridx");
+    const readoutLabel = root.querySelector(".mb-cph__rlabel");
+    const fill = root.querySelector(".mb-cph__fill");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const easeOut = (x) => 1 - Math.pow(1 - x, 3);
+
+    const chamfer = typeof opts.chamfer_pct === "number" ? clamp(opts.chamfer_pct, 4, 22) : 14;
+    const counterScale = typeof opts.counter_scale === "number" ? clamp(opts.counter_scale, 1.08, 1.42) : 1.26;
+    const dimOpacity = typeof opts.dim_opacity === "number" ? clamp(opts.dim_opacity, 0.25, 0.8) : 0.48;
+    root.style.setProperty("--cph-dim", String(dimOpacity));
+
+    const SHAPES = {
+      "chamfer-tr": (k) => {
+        const x = 100 - chamfer * 1.25 * k;
+        const y = chamfer * k;
+        return `polygon(0% 0%, ${x.toFixed(2)}% 0%, 100% ${y.toFixed(2)}%, 100% 100%, 0% 100%)`;
+      },
+      "inset-frame": (k) => {
+        const ix = (chamfer * 0.42 * k).toFixed(2);
+        const iy = (chamfer * 0.34 * k).toFixed(2);
+        return `polygon(${ix}% ${iy}%, ${(100 - Number(ix)).toFixed(2)}% ${iy}%, ${(100 - Number(ix)).toFixed(2)}% ${(100 - Number(iy)).toFixed(2)}%, ${ix}% ${(100 - Number(iy)).toFixed(2)}%)`;
+      },
+      "chamfer-diag": (k) => {
+        const c = (chamfer * k).toFixed(2);
+        const r = (100 - chamfer * k).toFixed(2);
+        return `polygon(${c}% 0%, 100% 0%, 100% ${r}%, ${r}% 100%, 0% 100%, 0% ${c}%)`;
+      },
+      "slant-cut": (k) => {
+        const s = (chamfer * 0.48 * k).toFixed(2);
+        const b = (100 - chamfer * 0.48 * k).toFixed(2);
+        return `polygon(0% ${s}%, 100% 0%, 100% ${b}%, 0% 100%)`;
+      },
+    };
+
+    const LABELS = [
+      "器物与自然光 · 斜角展平",
+      "玻璃棱镜折射 · 内收扩开",
+      "参数曲面张力 · 对角归位",
+      "雾紫雪坡留白 · 斜切释放",
+    ];
+
+    let externalLocked = false;
+    let manualLocked = false;
+    let activeIdx = -1;
+    let autoRaf = 0;
+    let autoStart = performance.now();
+
+    function clearInline() {
+      cards.forEach((card) => {
+        const clip = card.querySelector(".mb-cph__clip");
+        const img = card.querySelector(".mb-cph__img");
+        const kicker = card.querySelector(".mb-cph__kicker");
+        const name = card.querySelector(".mb-cph__name");
+        const meta = card.querySelector(".mb-cph__meta");
+        if (clip) clip.style.clipPath = "";
+        if (img) img.style.transform = "";
+        if (kicker) { kicker.style.transform = ""; kicker.style.opacity = ""; }
+        if (name) { name.style.transform = ""; name.style.opacity = ""; }
+        if (meta) { meta.style.transform = ""; meta.style.opacity = ""; }
+      });
+    }
+
+    function applyState(index) {
+      activeIdx = index;
+      cards.forEach((card, i) => {
+        card.classList.toggle("is-active", i === index);
+        card.classList.toggle("is-dimmed", index >= 0 && i !== index);
+      });
+      if (readoutIdx) readoutIdx.textContent = index >= 0 ? `0${index + 1}` : "00";
+      if (readoutLabel) readoutLabel.textContent = index >= 0 ? LABELS[index] || "已展开" : "悬停展开几何画框";
+    }
+
+    function render(t) {
+      const p = clamp(t, 0, 1);
+      if (fill) fill.style.transform = `scaleX(${p.toFixed(4)})`;
+      if (reduced) {
+        applyState(Math.min(cards.length - 1, Math.floor(p * cards.length)));
+        return;
+      }
+      const scaled = p * cards.length;
+      const idx = Math.min(cards.length - 1, Math.floor(scaled));
+      const local = clamp(scaled - idx, 0, 1);
+      // Smooth enter (0..0.48), crisp hold (0.48..0.82), graceful ease-out (0.82..1)
+      const openAmt = local < 0.48
+        ? easeOut(local / 0.48)
+        : local > 0.82
+          ? 1 - easeOut((local - 0.82) / 0.18) * 0.45
+          : 1;
+      applyState(idx);
+
+      cards.forEach((card, i) => {
+        const clip = card.querySelector(".mb-cph__clip");
+        const img = card.querySelector(".mb-cph__img");
+        const kicker = card.querySelector(".mb-cph__kicker");
+        const name = card.querySelector(".mb-cph__name");
+        const meta = card.querySelector(".mb-cph__meta");
+        const shapeFn = SHAPES[card.dataset.shape] || SHAPES["chamfer-tr"];
+        const focus = i === idx ? openAmt : 0;
+        const k = 1 - focus;
+
+        if (clip) clip.style.clipPath = shapeFn(k);
+        if (img) {
+          const sc = counterScale - (counterScale - 1) * focus;
+          const shiftY = (1 - focus) * 2.5 * (i % 2 === 0 ? -1 : 1);
+          img.style.transform = `scale(${sc.toFixed(4)}) translate3d(0, ${shiftY.toFixed(2)}%, 0)`;
+        }
+        if (kicker) {
+          kicker.style.transform = `translateY(${((1 - focus) * 10).toFixed(2)}px)`;
+          kicker.style.opacity = (0.45 + 0.55 * focus).toFixed(3);
+        }
+        if (name) {
+          name.style.transform = `translateY(${((1 - focus) * 8).toFixed(2)}px)`;
+          name.style.opacity = (0.82 + 0.18 * focus).toFixed(3);
+        }
+        if (meta) {
+          meta.style.transform = `translateY(${((1 - focus) * 14).toFixed(2)}px)`;
+          meta.style.opacity = focus.toFixed(3);
+        }
+      });
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      manualLocked = false;
+      render(t);
+    }
+
+    // Dual-surface contract: expose direct hook on root element
+    root.setMotionProgress = (t) => setProgress(t);
+
+    const listeners = [];
+    const on = (el, ev, fn) => {
+      el.addEventListener(ev, fn);
+      listeners.push([el, ev, fn]);
+    };
+
+    const grid = root.querySelector(".mb-cph__grid");
+    if (grid) {
+      on(grid, "pointerleave", () => {
+        manualLocked = false;
+        clearInline();
+        applyState(-1);
+        autoStart = performance.now();
+      });
+    }
+
+    cards.forEach((card, i) => {
+      on(card, "pointerenter", () => {
+        manualLocked = true;
+        clearInline();
+        applyState(i);
+        if (fill) fill.style.transform = `scaleX(${((i + 1) / cards.length).toFixed(4)})`;
+      });
+      on(card, "focus", () => {
+        manualLocked = true;
+        clearInline();
+        applyState(i);
+      });
+      on(card, "click", () => {
+        manualLocked = true;
+        clearInline();
+        applyState(activeIdx === i ? -1 : i);
+      });
+    });
+
+    render(0.14);
+
+    if (!reduced && opts.autoplay !== false) {
+      const tick = (now) => {
+        if (!externalLocked && !manualLocked && !document.hidden) {
+          const t = ((now - autoStart) / 9600) % 1;
+          render(t);
+        }
+        autoRaf = requestAnimationFrame(tick);
+      };
+      autoRaf = requestAnimationFrame(tick);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        cancelAnimationFrame(autoRaf);
+        listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+      },
+    };
+  };
+</script>

@@ -1,0 +1,656 @@
+<!-- MOTION BLOCK: mb-multiplane-parallax-glide | ShotCraft MultiplaneReal (Apache-2.0) | 3-plane optical depth glide (0.35x / 0.7x / 1.4x) + 0x fixed frame typography + hero lift & focus ring -->
+<section
+  class="mb-mpg"
+  data-motion-id="mb-multiplane-parallax-glide"
+  aria-label="三层光学视差滑轨巡览"
+>
+  <div class="mb-mpg__keylight" aria-hidden="true"></div>
+
+  <!-- 0.35x Far plane: blurred desaturated gallery wall + atmospheric mist -->
+  <div class="mb-mpg__far" aria-hidden="true">
+    <div class="mb-mpg__far-tile mb-mpg__far-tile--a">
+      <img class="mb-mpg__far-img" data-slot="photo_2" alt="" />
+    </div>
+    <div class="mb-mpg__far-tile mb-mpg__far-tile--b">
+      <img class="mb-mpg__far-img" data-slot="photo_3" alt="" />
+    </div>
+    <div class="mb-mpg__far-tile mb-mpg__far-tile--c">
+      <img class="mb-mpg__far-img" data-slot="photo_1" alt="" />
+    </div>
+    <div class="mb-mpg__far-tile mb-mpg__far-tile--d">
+      <img class="mb-mpg__far-img" data-slot="photo_2" alt="" />
+    </div>
+  </div>
+  <div class="mb-mpg__mist" aria-hidden="true"></div>
+  <div class="mb-mpg__tabletop" aria-hidden="true"></div>
+
+  <!-- 0.7x Mid plane: sharp primary reading layer -->
+  <div class="mb-mpg__mid">
+    <article class="mb-mpg__card" data-idx="0">
+      <div class="mb-mpg__media">
+        <img class="mb-mpg__img" data-slot="photo_3" alt="画廊作品 01" />
+      </div>
+      <div class="mb-mpg__card-meta">
+        <span class="mb-mpg__card-idx">01</span>
+        <span class="mb-mpg__card-name">Field Notes</span>
+      </div>
+    </article>
+
+    <article class="mb-mpg__card" data-idx="1">
+      <div class="mb-mpg__media">
+        <img class="mb-mpg__img" data-slot="photo_2" alt="画廊作品 02" />
+      </div>
+      <div class="mb-mpg__card-meta">
+        <span class="mb-mpg__card-idx">02</span>
+        <span class="mb-mpg__card-name">Optic Study</span>
+      </div>
+    </article>
+
+    <article class="mb-mpg__card mb-mpg__card--hero" data-idx="2">
+      <span class="mb-mpg__focus-badge" aria-hidden="true">
+        <span class="mb-mpg__focus-dot"></span>
+        In focus
+      </span>
+      <div class="mb-mpg__media">
+        <img class="mb-mpg__img" data-slot="photo_1" alt="聚焦主角作品 03" />
+      </div>
+      <div class="mb-mpg__card-meta">
+        <span class="mb-mpg__card-idx">03</span>
+        <span class="mb-mpg__card-name">Flagship Frame</span>
+      </div>
+    </article>
+
+    <article class="mb-mpg__card" data-idx="3">
+      <div class="mb-mpg__media">
+        <img class="mb-mpg__img" data-slot="photo_3" alt="画廊作品 04" />
+      </div>
+      <div class="mb-mpg__card-meta">
+        <span class="mb-mpg__card-idx">04</span>
+        <span class="mb-mpg__card-name">Quiet Surface</span>
+      </div>
+    </article>
+
+    <article class="mb-mpg__card" data-idx="4">
+      <div class="mb-mpg__media">
+        <img class="mb-mpg__img" data-slot="photo_2" alt="画廊作品 05" />
+      </div>
+      <div class="mb-mpg__card-meta">
+        <span class="mb-mpg__card-idx">05</span>
+        <span class="mb-mpg__card-name">Light Study</span>
+      </div>
+    </article>
+  </div>
+
+  <!-- 1.4x Foreground plane: oversized blurred tag pills -->
+  <div class="mb-mpg__fg" aria-hidden="true">
+    <span class="mb-mpg__pill mb-mpg__pill--accent" data-x="360" data-y="430">Calibration</span>
+    <span class="mb-mpg__pill mb-mpg__pill--ink" data-x="620" data-y="138">Routing</span>
+    <span class="mb-mpg__pill mb-mpg__pill--surface" data-x="1120" data-y="438">EdgeAI</span>
+    <span class="mb-mpg__pill mb-mpg__pill--ink" data-x="1660" data-y="130">Benchmark</span>
+    <span class="mb-mpg__pill mb-mpg__pill--accent" data-x="1760" data-y="424">Optics</span>
+  </div>
+
+  <!-- 0x Fixed frame typography -->
+  <header class="mb-mpg__header">
+    <div class="mb-mpg__head-left">
+      <div class="mb-mpg__eyebrow">
+        <span class="mb-mpg__eyebrow-rule" aria-hidden="true"></span>
+        <span data-slot="eyebrow">2.5D CAMERA MOVES</span>
+      </div>
+      <h2 class="mb-mpg__title" data-slot="headline"></h2>
+    </div>
+    <p class="mb-mpg__sub" data-slot="subcopy">Stratified planes gliding past a fixed editorial frame.</p>
+  </header>
+
+  <footer class="mb-mpg__footer" aria-hidden="true">
+    <span class="mb-mpg__ratio">0.35× · 0.7× · 1.4×</span>
+    <span class="mb-mpg__track"><i class="mb-mpg__track-fill"></i></span>
+  </footer>
+</section>
+<style data-motion-block="mb-multiplane-parallax-glide">
+  .mb-mpg {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, 0 24px 60px color-mix(in srgb, var(--ink) 12%, transparent));
+    cursor: pointer;
+    user-select: none;
+  }
+  .mb-mpg__keylight {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 68% 58% at 28% 4%, color-mix(in srgb, var(--surface) 90%, transparent), transparent 68%),
+      radial-gradient(ellipse 56% 48% at 86% 96%, color-mix(in srgb, var(--accent-soft, var(--accent)) 22%, transparent), transparent 72%);
+  }
+  .mb-mpg__far {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    will-change: transform;
+  }
+  .mb-mpg__far-tile {
+    position: absolute;
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--surface-subtle, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+    filter: blur(4px) saturate(0.62);
+    opacity: 0.42;
+  }
+  .mb-mpg__far-tile--a { left: 40px; top: 88px; width: 320px; height: 220px; }
+  .mb-mpg__far-tile--b { left: 400px; top: 150px; width: 290px; height: 210px; }
+  .mb-mpg__far-tile--c { left: 730px; top: 72px; width: 340px; height: 240px; }
+  .mb-mpg__far-tile--d { left: 1090px; top: 140px; width: 310px; height: 220px; }
+  .mb-mpg__far-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .mb-mpg__mist {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bg) 90%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 68%, transparent) 46%,
+      color-mix(in srgb, var(--bg) 56%, transparent) 100%
+    );
+  }
+  .mb-mpg__tabletop {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 36%;
+    pointer-events: none;
+    border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ink) 0%, transparent) 0%,
+      color-mix(in srgb, var(--ink) 4.5%, transparent) 42%,
+      color-mix(in srgb, var(--ink) 2%, transparent) 100%
+    );
+  }
+  .mb-mpg__mid {
+    position: absolute;
+    left: 0;
+    top: 44%;
+    height: 216px;
+    will-change: transform;
+  }
+  .mb-mpg__card {
+    position: absolute;
+    top: 0;
+    width: 280px;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    overflow: visible;
+    box-shadow: var(--shadow-card, 0 12px 30px color-mix(in srgb, var(--ink) 10%, transparent));
+    will-change: transform, box-shadow;
+  }
+  .mb-mpg__card--hero {
+    z-index: 3;
+  }
+  .mb-mpg__media {
+    width: 100%;
+    height: 176px;
+    border-radius: 13px 13px 0 0;
+    overflow: hidden;
+    background: var(--surface-subtle, var(--surface));
+  }
+  .mb-mpg__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .mb-mpg__card-meta {
+    height: 38px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    letter-spacing: 0.02em;
+    border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+    border-radius: 0 0 13px 13px;
+    background: var(--surface);
+  }
+  .mb-mpg__card-idx {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .mb-mpg__card-name {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .mb-mpg__focus-badge {
+    position: absolute;
+    left: 2px;
+    top: -32px;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    background: var(--accent);
+    color: var(--bg);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 32%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+  .mb-mpg__focus-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--bg);
+  }
+  .mb-mpg__fg {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+    will-change: transform;
+  }
+  .mb-mpg__pill {
+    position: absolute;
+    height: 54px;
+    padding: 0 26px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    font-size: 24px;
+    font-weight: 680;
+    letter-spacing: -0.02em;
+    filter: blur(5px);
+    opacity: 0.82;
+    box-shadow: 0 18px 34px color-mix(in srgb, var(--ink) 18%, transparent);
+  }
+  .mb-mpg__pill--accent {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .mb-mpg__pill--ink {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .mb-mpg__pill--surface {
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+  }
+  .mb-mpg__header {
+    position: absolute;
+    left: 34px;
+    right: 34px;
+    top: 30px;
+    z-index: 6;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    pointer-events: none;
+  }
+  .mb-mpg__head-left {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .mb-mpg__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    will-change: letter-spacing, opacity;
+  }
+  .mb-mpg__eyebrow-rule {
+    width: 18px;
+    height: 1.5px;
+    background: var(--accent);
+  }
+  .mb-mpg__title {
+    margin: 0;
+    font-size: clamp(30px, 4.4vw, 48px);
+    font-weight: 760;
+    letter-spacing: -0.04em;
+    line-height: 1.02;
+    color: var(--ink);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.24em;
+  }
+  .mb-mpg__word {
+    display: inline-block;
+    overflow: hidden;
+    vertical-align: top;
+    padding-bottom: 0.08em;
+  }
+  .mb-mpg__word-inner {
+    display: inline-block;
+    will-change: transform, opacity;
+  }
+  .mb-mpg__sub {
+    margin: 0 0 6px;
+    max-width: 24ch;
+    text-align: right;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--muted);
+    will-change: transform, opacity;
+  }
+  .mb-mpg__footer {
+    position: absolute;
+    left: 34px;
+    right: 34px;
+    bottom: 18px;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .mb-mpg__ratio {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 78%, transparent);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .mb-mpg__track {
+    width: 86px;
+    height: 2px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--ink) 16%, transparent);
+  }
+  .mb-mpg__track-fill {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--accent);
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
+  }
+  @media (max-width: 680px) {
+    .mb-mpg__header {
+      left: 20px;
+      right: 20px;
+      top: 20px;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+    }
+    .mb-mpg__sub {
+      text-align: left;
+      max-width: 34ch;
+    }
+    .mb-mpg__card {
+      width: 224px;
+    }
+    .mb-mpg__media {
+      height: 140px;
+    }
+    .mb-mpg__pill {
+      display: none;
+    }
+    .mb-mpg__footer {
+      left: 20px;
+      right: 20px;
+      bottom: 14px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-mpg__far,
+    .mb-mpg__mid,
+    .mb-mpg__fg,
+    .mb-mpg__card,
+    .mb-mpg__word-inner,
+    .mb-mpg__sub,
+    .mb-mpg__focus-badge {
+      transform: none !important;
+      opacity: 1 !important;
+      transition: none !important;
+    }
+    .mb-mpg__fg,
+    .mb-mpg__track {
+      display: none;
+    }
+  }
+</style>
+<script data-motion-block="mb-multiplane-parallax-glide">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-multiplane-parallax-glide"] = function mountMultiplaneParallaxGlide(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const farLayer = root.querySelector(".mb-mpg__far");
+    const midLayer = root.querySelector(".mb-mpg__mid");
+    const fgLayer = root.querySelector(".mb-mpg__fg");
+    const cards = Array.from(root.querySelectorAll(".mb-mpg__card"));
+    const heroCard = root.querySelector(".mb-mpg__card--hero");
+    const focusBadge = root.querySelector(".mb-mpg__focus-badge");
+    const fgPills = Array.from(root.querySelectorAll(".mb-mpg__pill"));
+    const eyebrow = root.querySelector(".mb-mpg__eyebrow");
+    const titleEl = root.querySelector(".mb-mpg__title");
+    const subEl = root.querySelector(".mb-mpg__sub");
+    const trackFill = root.querySelector(".mb-mpg__track-fill");
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+    const spread = typeof opts.parallax_spread === "number" ? clamp(opts.parallax_spread, 0.5, 1.5) : 1.0;
+
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp(u - x / dx, 0, 1);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    const easeDrive = bezier(0.45, 0, 0.18, 1);
+    const easeOut = bezier(0.22, 1, 0.36, 1);
+    const easeSnappy = bezier(0.2, 0.9, 0.25, 1);
+    const easeSmooth = bezier(0.42, 0, 0.58, 1);
+    const ramp = (f, start, dur, fn) => fn(clamp((f - start) / dur, 0, 1));
+
+    // Word-by-word title rise
+    const headlineText = (titleEl && titleEl.textContent.trim()) || "Your page, in depth.";
+    const wordInners = [];
+    if (titleEl) {
+      titleEl.textContent = "";
+      headlineText.split(/\s+/).forEach((word) => {
+        const outer = document.createElement("span");
+        outer.className = "mb-mpg__word";
+        const inner = document.createElement("span");
+        inner.className = "mb-mpg__word-inner";
+        inner.textContent = word;
+        outer.appendChild(inner);
+        titleEl.appendChild(outer);
+        wordInners.push(inner);
+      });
+    }
+
+    const HERO_IDX = 2;
+    const TOTAL_FRAMES = 165;
+    let geom = { w: 924, cardW: 280, gap: 318, rowX: 112, driveTotal: 700 };
+
+    function layout() {
+      const rect = root.getBoundingClientRect();
+      const w = Math.max(300, rect.width || 924);
+      const narrow = w <= 680;
+      const cardW = narrow ? 224 : 280;
+      const gap = narrow ? 250 : 318;
+      const rowX = narrow ? 48 : 112;
+      const heroCenterWorld = rowX + HERO_IDX * gap + cardW / 2;
+      const midEnd = w / 2 - heroCenterWorld;
+      const driveTotal = -midEnd / 0.7;
+
+      geom = { w, cardW, gap, rowX, driveTotal };
+
+      cards.forEach((card, i) => {
+        card.style.left = `${(rowX + i * gap).toFixed(1)}px`;
+        const staggerY = i === HERO_IDX ? 0 : (i % 2 === 0 ? 12 : -8);
+        card.dataset.baseY = String(staggerY);
+      });
+
+      fgPills.forEach((pill) => {
+        const px = Number(pill.dataset.x || 0);
+        const py = Number(pill.dataset.y || 0);
+        pill.style.left = `${px}px`;
+        pill.style.top = `${py}px`;
+      });
+    }
+
+    function render(t) {
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      const f = reduced ? TOTAL_FRAMES : p * TOTAL_FRAMES;
+
+      const driveBase = geom.driveTotal * ramp(f, 6, 130, easeDrive) + 8 * ramp(f, 136, 29, easeSmooth);
+      const drive = driveBase * spread;
+      const lift = ramp(f, 122, 22, easeOut);
+      const ring = ramp(f, 128, 16, easeSnappy);
+      const kick = ramp(f, 4, 20, easeSnappy);
+      const sub = ramp(f, 26, 18, easeOut);
+
+      // Anchor card row so hero lands at exact center even if spread != 1
+      const midShift = reduced ? geom.w / 2 - (geom.rowX + HERO_IDX * geom.gap + geom.cardW / 2) : -drive * 0.7 + (spread - 1) * geom.driveTotal * 0.7;
+      if (farLayer) {
+        farLayer.style.transform = `translate3d(${(reduced ? -120 : -drive * 0.35).toFixed(2)}px, 0, 0)`;
+      }
+      if (midLayer) {
+        midLayer.style.transform = `translate3d(${midShift.toFixed(2)}px, 0, 0)`;
+      }
+      if (fgLayer) {
+        fgLayer.style.transform = `translate3d(${(reduced ? -900 : -drive * 1.4).toFixed(2)}px, 0, 0)`;
+      }
+
+      cards.forEach((card, i) => {
+        const baseY = Number(card.dataset.baseY || 0);
+        if (i === HERO_IDX) {
+          const y = baseY - 12 * lift;
+          const sc = 1 + 0.042 * lift;
+          card.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) scale(${sc.toFixed(4)})`;
+          card.style.boxShadow =
+            `0 0 0 ${(2 * ring).toFixed(2)}px color-mix(in srgb, var(--accent) 92%, transparent), ` +
+            `0 ${Math.round(mix(12, 28, lift))}px ${Math.round(mix(30, 56, lift))}px color-mix(in srgb, var(--ink) ${mix(0.11, 0.22, lift).toFixed(3)}, transparent)`;
+        } else {
+          const dim = 1 - 0.14 * lift;
+          card.style.transform = `translate3d(0, ${baseY.toFixed(2)}px, 0) scale(${mix(1, 0.98, lift).toFixed(4)})`;
+          card.style.opacity = dim.toFixed(3);
+        }
+      });
+
+      if (focusBadge) {
+        focusBadge.style.opacity = ring.toFixed(3);
+        focusBadge.style.transform = `translate3d(0, ${((1 - ring) * 10).toFixed(2)}px, 0)`;
+      }
+      if (eyebrow) {
+        eyebrow.style.opacity = kick.toFixed(3);
+        eyebrow.style.letterSpacing = `${mix(0.38, 0.16, kick).toFixed(3)}em`;
+      }
+      wordInners.forEach((inner, i) => {
+        const wp = ramp(f, 8 + i * 4, 20, easeOut);
+        inner.style.opacity = Math.min(1, wp * 1.4).toFixed(3);
+        inner.style.transform = `translate3d(0, ${((1 - wp) * 110).toFixed(1)}%, 0)`;
+      });
+      if (subEl) {
+        subEl.style.opacity = sub.toFixed(3);
+        subEl.style.transform = `translate3d(0, ${((1 - sub) * 12).toFixed(1)}px, 0)`;
+      }
+      if (trackFill) {
+        trackFill.style.transform = `scaleX(${p.toFixed(4)})`;
+      }
+    }
+
+    let externalLocked = false;
+    let rafId = 0;
+    let startTs = performance.now();
+    const LOOP_MS = 6200;
+
+    function setProgress(t) {
+      externalLocked = true;
+      render(t);
+    }
+
+    const onClick = () => {
+      if (reduced) return;
+      externalLocked = false;
+      startTs = performance.now();
+    };
+    root.addEventListener("click", onClick);
+
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          layout();
+          render(externalLocked ? 0.88 : ((performance.now() - startTs) % LOOP_MS) / LOOP_MS);
+        })
+      : null;
+    if (ro) ro.observe(root);
+
+    layout();
+    render(reduced ? 1 : 0);
+
+    if (!reduced) {
+      const tick = (now) => {
+        if (!externalLocked && !document.hidden) {
+          const elapsed = (now - startTs) % LOOP_MS;
+          const t = clamp(elapsed / (LOOP_MS * 0.86), 0, 1);
+          render(t);
+        }
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", onClick);
+      },
+    };
+  };
+</script>

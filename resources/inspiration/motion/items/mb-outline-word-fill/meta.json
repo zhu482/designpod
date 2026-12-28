@@ -1,0 +1,151 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-outline-word-fill",
+  "name": "空心字收缩锁定瞬时点亮",
+  "name_en": "Outline Word Contract & Hard-Cut Fill",
+  "category": "typography",
+  "tags": [
+    "outline",
+    "stroke-to-fill",
+    "orbital-ring",
+    "hard-cut",
+    "hud",
+    "impact",
+    "空心字",
+    "瞬时点亮",
+    "制图环"
+  ],
+  "content_shape": "headline-only",
+  "narrative_jobs": [
+    "reveal-payoff",
+    "elevate-number"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "reveal",
+    "callout",
+    "showcase"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "heavy",
+  "quality_score": 9.4,
+  "risk_tier": "safe",
+  "summary": "静态无衬线空心词从 3.2× 在 11f 内急缓收缩落位，高分辨率 Canvas 2D 绘制的虚线主环与反向 72 格刻度内环从 2.6× 慢收瞄准并伴随两侧水平虚线与前后对比读数内伸；描边预热后于第 54 帧一帧硬切点亮为实心字，主环刹停锁死并放出单次冲击环与瞬时辉光。",
+  "use_when": [
+    "单词式核心利益点、速度或效率主张的重锤落版一拍",
+    "需要制图瞄准感 + 硬切点亮高冲击反差的 Keynote 与宣传片节点",
+    "配合 BEFORE/AFTER 极简对比数值呈现产品跃迁"
+  ],
+  "avoid_when": [
+    "超长多词短语或中文长句（圆环瞄准结构仅适合单个短词）",
+    "需要温和舒缓氛围的阅读型说明卡片"
+  ],
+  "runtime": {
+    "engine": "canvas-2d",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "等比收小圆环半径与字号，窄屏自动隐藏两侧远端读数防止拥挤",
+    "reduced_motion": "直接呈现已点亮锁定的实心主词、静止刻度环与全部对比读数"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--shadow-card"
+  ],
+  "slots": [
+    {
+      "key": "word",
+      "type": "text",
+      "required": true,
+      "desc": "居中核心短词（建议 4~8 字符）"
+    },
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "圆环内上方的品牌或章节落款"
+    },
+    {
+      "key": "subtitle",
+      "type": "text",
+      "required": false,
+      "desc": "圆环内下方的精炼副标题"
+    },
+    {
+      "key": "before_label",
+      "type": "text",
+      "required": false,
+      "desc": "左侧对比标签"
+    },
+    {
+      "key": "before_value",
+      "type": "text",
+      "required": false,
+      "desc": "左侧旧方案数值"
+    },
+    {
+      "key": "after_label",
+      "type": "text",
+      "required": false,
+      "desc": "右侧对比标签"
+    },
+    {
+      "key": "after_value",
+      "type": "text",
+      "required": false,
+      "desc": "右侧新方案数值（点亮时同步着色）"
+    }
+  ],
+  "params": {
+    "pop_frame": {
+      "default": 54,
+      "range": [
+        40,
+        72
+      ],
+      "desc": "空心硬切为实心点亮的帧号（@30fps）"
+    },
+    "start_scale": {
+      "default": 3.2,
+      "range": [
+        2.0,
+        3.8
+      ],
+      "desc": "空心词急缩的起始缩放倍率"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:outline-word-fill",
+    "license": "Apache-2.0"
+  }
+}

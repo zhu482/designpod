@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  unlinkSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { AgentInputImage } from "@designpod/adapter-kit";
@@ -193,7 +202,14 @@ export async function runArtifactAudit(input: {
   const previewDir = input.workspacePath
     ? path.join(input.workspacePath, ".loom", "artifact-previews")
     : undefined;
-  const key = input.cardKey.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 64) || "card";
+  // Preserve distinguishing suffixes (e.g. `-after` / `-recheck`) even for long cardIds and
+  // tag each audit run with a short nonce so failed screenshots never reuse a stale PNG.
+  const cleanCardKey = input.cardKey.replace(/[^a-zA-Z0-9._-]/g, "_") || "card";
+  const suffixMatch = /-(after|recheck)$/.exec(cleanCardKey);
+  const baseKey = suffixMatch
+    ? cleanCardKey.slice(0, -suffixMatch[0].length).slice(0, 44)
+    : cleanCardKey.slice(0, 48);
+  const key = `${baseKey}${suffixMatch?.[0] ?? ""}-${randomBytes(3).toString("hex")}`;
   const baseDir = input.workspacePath ? { baseDir: input.workspacePath } : {};
   if (previewDir) mkdirSync(previewDir, { recursive: true });
 
@@ -214,10 +230,11 @@ export async function runArtifactAudit(input: {
       const screenshots = report.screenshots
         .map((shot) => loadPng(shot.path, `slide-${String(shot.slide).padStart(2, "0")}.png`))
         .filter((img): img is AgentInputImage => Boolean(img));
+      const coverShot = report.screenshots.find((shot) => shot.slide === 1)?.path;
       return {
         issues: [...report.issues, ...outlineIssues],
         screenshots,
-        primaryShotPath: previewDir ? report.screenshots[0]?.path : undefined,
+        primaryShotPath: previewDir ? coverShot : undefined,
       };
     } finally {
       if (tempShotDir) {
@@ -228,6 +245,20 @@ export async function runArtifactAudit(input: {
 
   const primary = previewDir ? path.join(previewDir, `${key}-desktop.png`) : undefined;
   const secondary = previewDir ? path.join(previewDir, `${key}-mobile.png`) : undefined;
+  if (primary && existsSync(primary)) {
+    try {
+      unlinkSync(primary);
+    } catch {
+      // Ignore cleanup errors
+    }
+  }
+  if (secondary && existsSync(secondary)) {
+    try {
+      unlinkSync(secondary);
+    } catch {
+      // Ignore cleanup errors
+    }
+  }
   const audit = await auditRenderedWebpageHtml(input.html, {
     desktopScreenshotPath: primary,
     mobileScreenshotPath: secondary,
@@ -237,9 +268,9 @@ export async function runArtifactAudit(input: {
   });
   const rawDesktop = input.isMobileApp
     ? undefined
-    : loadPng(audit.desktopScreenshotPath ?? primary, "rendered-primary.png");
+    : loadPng(audit.desktopScreenshotPath, "rendered-primary.png");
   const rawMobile = loadPng(
-    audit.mobileScreenshotPath ?? audit.tabletScreenshotPath ?? secondary,
+    audit.mobileScreenshotPath ?? audit.tabletScreenshotPath,
     input.isMobileApp ? "rendered-primary.png" : "rendered-secondary.png",
   );
   const screenshots = await sliceRenderedWebpageScreenshotsForVision({
@@ -250,7 +281,107 @@ export async function runArtifactAudit(input: {
     issues: audit.issues,
     screenshots,
     primaryShotPath: input.isMobileApp
-      ? (audit.mobileScreenshotPath ?? secondary ?? audit.desktopScreenshotPath ?? primary)
-      : (audit.desktopScreenshotPath ?? primary),
+      ? (audit.mobileScreenshotPath ?? audit.desktopScreenshotPath)
+      : audit.desktopScreenshotPath,
   };
+}
+
+export interface CanvasThumbnailSeedStore {
+  resolveSafeFilePath(agentId: string, relPath: string): Promise<string>;
+  writeThumbnail(
+    agentId: string,
+    relPath: string,
+    mtimeMs: number,
+    jpegBytes: Buffer,
+    variant?: string,
+  ): Promise<string>;
+}
+
+/**
+ * Single-capture thumbnail cache seeder: converts the audit PNG already captured during L5
+ * verification into compressed JPEG cache entries (`hero` + `canvas-1440` for webpages, or
+ * `presentation` for slide decks) keyed by the saved HTML file's real on-disk `mtimeMs`,
+ * eliminating a duplicate headless Chromium render when the canvas loads the card.
+ */
+export async function seedCanvasThumbnailCacheFromAuditShot(input: {
+  readonly canvasStore: CanvasThumbnailSeedStore;
+  readonly agentId: string;
+  readonly relPath: string;
+  readonly format: "webpage" | "presentation";
+  readonly anchorScreenshotPath?: string | undefined;
+  /** Exact `mtimeMs` returned when the audited HTML was persisted; skips seeding if a concurrent writer (e.g. late-media backfill) updated the file in the meantime. */
+  readonly expectedMtimeMs?: number | undefined;
+}): Promise<boolean> {
+  if (!input.anchorScreenshotPath || !existsSync(input.anchorScreenshotPath)) return false;
+  try {
+    const absHtmlPath = await input.canvasStore.resolveSafeFilePath(input.agentId, input.relPath);
+    if (!existsSync(absHtmlPath)) return false;
+    const mtimeMs = statSync(absHtmlPath).mtimeMs;
+    if (
+      typeof input.expectedMtimeMs === "number" &&
+      Math.floor(mtimeMs) !== Math.floor(input.expectedMtimeMs)
+    ) {
+      return false;
+    }
+    const pngBytes = readFileSync(input.anchorScreenshotPath);
+    if (pngBytes.byteLength === 0) return false;
+
+    const loaded = await import("sharp");
+    const sharpMod = loaded.default;
+    const meta = await sharpMod(pngBytes, {
+      limitInputPixels: 120_000_000,
+      animated: false,
+    }).metadata();
+    const width = meta.width ?? 0;
+    const height = meta.height ?? 0;
+    if (width <= 0 || height <= 0) return false;
+
+    if (input.format === "presentation") {
+      const jpegBuf = await sharpMod(pngBytes, {
+        limitInputPixels: 120_000_000,
+        animated: false,
+      })
+        .resize({ width: Math.min(1280, width), withoutEnlargement: true })
+        .jpeg({ quality: 80 })
+        .toBuffer();
+      await input.canvasStore.writeThumbnail(
+        input.agentId,
+        input.relPath,
+        mtimeMs,
+        jpegBuf,
+        "presentation",
+      );
+      return true;
+    }
+
+    // Never seed desktop 1440px webpage cache entries from a narrow mobile screenshot.
+    if (width < 1000) return false;
+
+    const heroHeight = Math.min(height, 900);
+    const canvasHeight = Math.min(height, 12_000);
+    const [heroBuf, canvasBuf] = await Promise.all([
+      sharpMod(pngBytes, { limitInputPixels: 120_000_000, animated: false })
+        .extract({ left: 0, top: 0, width, height: heroHeight })
+        .jpeg({ quality: 80 })
+        .toBuffer(),
+      sharpMod(pngBytes, { limitInputPixels: 120_000_000, animated: false })
+        .extract({ left: 0, top: 0, width, height: canvasHeight })
+        .jpeg({ quality: 78 })
+        .toBuffer(),
+    ]);
+
+    await Promise.all([
+      input.canvasStore.writeThumbnail(input.agentId, input.relPath, mtimeMs, heroBuf, undefined),
+      input.canvasStore.writeThumbnail(
+        input.agentId,
+        input.relPath,
+        mtimeMs,
+        canvasBuf,
+        "canvas-1440",
+      ),
+    ]);
+    return true;
+  } catch {
+    return false;
+  }
 }

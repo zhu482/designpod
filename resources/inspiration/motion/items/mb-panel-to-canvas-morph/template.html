@@ -1,0 +1,974 @@
+<!-- MOTION BLOCK: mb-panel-to-canvas-morph | ShotCraft Apache-2.0 panel-to-canvas-materialize (cross-container row->card Bezier arc morph) -->
+<section class="mb-p2c" data-motion-id="mb-panel-to-canvas-morph" aria-label="侧栏列表跨容器弧线变形成卡演示">
+  <div class="mb-p2c__dots" aria-hidden="true"></div>
+
+  <div class="mb-p2c__camera" data-p2c-camera>
+    <div class="mb-p2c__stage" data-p2c-stage>
+      <!-- Left Board Header -->
+      <header class="mb-p2c__board-head">
+        <div class="mb-p2c__brand-row">
+          <span class="mb-p2c__brand-dot" aria-hidden="true"></span>
+          <span class="mb-p2c__brand-name">DESIGNPOD</span>
+          <span class="mb-p2c__brand-sep">· STORYBOARD</span>
+        </div>
+        <div class="mb-p2c__title-row">
+          <h3 class="mb-p2c__title" data-slot="board_title">发布片分镜</h3>
+          <div class="mb-p2c__pin-wrap">
+            <span class="mb-p2c__pin-count" data-p2c-pin-count>已钉住 <strong>0</strong> 张卡片</span>
+          </div>
+          <button class="mb-p2c__replay" type="button" data-p2c-replay aria-label="重播上板动画">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M13 8a5 5 0 1 1-1.5-3.6L13 6" />
+              <path d="M13 2.8V6H9.8" />
+            </svg>
+            <span>重播</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Subtle Landing Guides -->
+      <div class="mb-p2c__guides" aria-hidden="true">
+        <div class="mb-p2c__guide" style="left: 28px; top: 122px; transform: rotate(-2.5deg);"></div>
+        <div class="mb-p2c__guide" style="left: 266px; top: 146px; transform: rotate(1.8deg);"></div>
+        <div class="mb-p2c__guide" style="left: 132px; top: 306px; transform: rotate(-1.2deg);"></div>
+      </div>
+
+      <!-- Right Sidebar Panel -->
+      <aside class="mb-p2c__panel" data-p2c-panel aria-label="候选镜头面板">
+        <div class="mb-p2c__panel-head">
+          <div class="mb-p2c__panel-title-row">
+            <span class="mb-p2c__panel-title" data-slot="panel_title">镜头配方</span>
+            <span class="mb-p2c__panel-meta">5 条推荐</span>
+          </div>
+          <p class="mb-p2c__panel-sub">挑选本条短片要钉上画布的镜头。</p>
+        </div>
+
+        <div class="mb-p2c__rows" data-p2c-rows data-slot="items"></div>
+
+        <button class="mb-p2c__cta" type="button" data-p2c-cta>
+          <span class="mb-p2c__cta-label">添加到画布</span>
+          <span class="mb-p2c__cta-badge" data-p2c-cta-badge>0</span>
+        </button>
+      </aside>
+
+      <!-- Flying / Landed Morphed Cards Layer -->
+      <div class="mb-p2c__fly-layer" data-p2c-fly-layer aria-hidden="true"></div>
+
+      <!-- Minimal Animated Pointer -->
+      <svg class="mb-p2c__cursor" data-p2c-cursor width="22" height="24" viewBox="0 0 20 22" fill="none" aria-hidden="true">
+        <path
+          d="M2 1 L2 17 L6.5 13.2 L9.4 20 L12.4 18.7 L9.5 12 L15 11.6 Z"
+          fill="var(--ink)"
+          stroke="var(--bg)"
+          stroke-width="1.4"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </div>
+  </div>
+</section>
+
+<style data-motion-block="mb-panel-to-canvas-morph">
+  .mb-p2c {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    border-radius: 24px;
+    overflow: hidden;
+    box-sizing: border-box;
+    color: var(--ink);
+    background:
+      radial-gradient(ellipse 60% 58% at 24% 12%, color-mix(in srgb, var(--accent-soft, var(--accent)) 10%, transparent), transparent 72%),
+      radial-gradient(ellipse 52% 48% at 88% 92%, color-mix(in srgb, var(--accent-warm, var(--accent)) 8%, transparent), transparent 70%),
+      var(--bg);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, 0 24px 60px color-mix(in srgb, var(--ink) 12%, transparent));
+    user-select: none;
+  }
+
+  .mb-p2c__dots {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(color-mix(in srgb, var(--ink) 13%, transparent) 1.15px, transparent 1.35px);
+    background-size: 24px 24px;
+    background-position: 10px 12px;
+    -webkit-mask-image: radial-gradient(ellipse 56% 74% at 32% 56%, var(--ink) 28%, transparent 100%);
+    mask-image: radial-gradient(ellipse 56% 74% at 32% 56%, var(--ink) 28%, transparent 100%);
+    opacity: 0.72;
+  }
+
+  .mb-p2c__camera {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: 48% 52%;
+    will-change: transform;
+  }
+
+  .mb-p2c__stage {
+    position: relative;
+    width: 868px;
+    height: 484px;
+    flex-shrink: 0;
+    transform-origin: center center;
+  }
+
+  .mb-p2c__board-head {
+    position: absolute;
+    left: 28px;
+    top: 22px;
+    z-index: 2;
+  }
+
+  .mb-p2c__brand-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+
+  .mb-p2c__brand-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+
+  .mb-p2c__brand-name {
+    color: var(--ink);
+  }
+
+  .mb-p2c__brand-sep {
+    color: var(--accent);
+  }
+
+  .mb-p2c__title-row {
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .mb-p2c__title {
+    margin: 0;
+    font-size: 32px;
+    font-weight: 760;
+    letter-spacing: -0.035em;
+    line-height: 1.05;
+    color: var(--ink);
+    will-change: transform, opacity;
+  }
+
+  .mb-p2c__pin-wrap {
+    overflow: hidden;
+    height: 24px;
+    display: flex;
+    align-items: center;
+  }
+
+  .mb-p2c__pin-count {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--muted);
+    white-space: nowrap;
+    will-change: transform, opacity;
+  }
+
+  .mb-p2c__pin-count strong {
+    color: var(--accent);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mb-p2c__replay {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color 150ms ease, border-color 150ms ease, transform 130ms ease;
+  }
+
+  .mb-p2c__replay:hover {
+    color: var(--ink);
+    border-color: color-mix(in srgb, var(--ink) 28%, transparent);
+  }
+
+  .mb-p2c__replay:active {
+    transform: scale(0.95);
+  }
+
+  .mb-p2c__guides {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .mb-p2c__guide {
+    position: absolute;
+    width: 222px;
+    height: 142px;
+    border-radius: 16px;
+    border: 1px dashed color-mix(in srgb, var(--ink) 12%, transparent);
+    background: color-mix(in srgb, var(--surface) 22%, transparent);
+  }
+
+  .mb-p2c__panel {
+    position: absolute;
+    right: 18px;
+    top: 20px;
+    width: 312px;
+    height: 448px;
+    box-sizing: border-box;
+    border-radius: 20px;
+    padding: 20px 16px 14px;
+    display: flex;
+    flex-direction: column;
+    background: color-mix(in srgb, var(--surface) 96%, var(--bg));
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 18px 42px color-mix(in srgb, var(--ink) 10%, transparent));
+    will-change: transform, opacity;
+  }
+
+  .mb-p2c__panel-head {
+    height: 58px;
+    box-sizing: border-box;
+    padding: 0 4px 12px;
+  }
+
+  .mb-p2c__panel-title-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  .mb-p2c__panel-title {
+    font-size: 19px;
+    font-weight: 720;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+  }
+
+  .mb-p2c__panel-meta {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .mb-p2c__panel-sub {
+    margin: 4px 0 0;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+
+  .mb-p2c__rows {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .mb-p2c__row-slot {
+    position: relative;
+    height: 54px;
+    flex-shrink: 0;
+    will-change: transform, opacity;
+  }
+
+  .mb-p2c__ghost {
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    border: 1.5px dashed color-mix(in srgb, var(--accent) 46%, transparent);
+    background: color-mix(in srgb, var(--accent) 6%, transparent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--accent);
+    opacity: 0;
+  }
+
+  .mb-p2c__row-box {
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    overflow: hidden;
+    box-sizing: border-box;
+    border: 1px solid var(--line);
+    background: var(--surface-subtle, color-mix(in srgb, var(--ink) 4%, var(--surface)));
+    cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
+
+  .mb-p2c__row-box.is-checked {
+    background: var(--surface);
+    border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+    box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+
+  .mb-p2c__row-inner {
+    width: 100%;
+    height: 54px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .mb-p2c__check {
+    width: 19px;
+    height: 19px;
+    border-radius: 6px;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    border: 1.5px solid color-mix(in srgb, var(--ink) 24%, transparent);
+    background: var(--surface);
+    display: grid;
+    place-items: center;
+    will-change: transform;
+  }
+
+  .mb-p2c__check.is-checked {
+    border-color: var(--accent);
+    background: var(--accent);
+    box-shadow: 0 3px 8px -2px color-mix(in srgb, var(--accent) 60%, transparent);
+  }
+
+  .mb-p2c__row-label {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mb-p2c__avatar {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--bg);
+    background: var(--ink);
+  }
+
+  .mb-p2c__avatar.is-accent {
+    background: var(--accent);
+  }
+
+  .mb-p2c__avatar.is-warm {
+    background: color-mix(in srgb, var(--accent-warm, var(--accent)) 85%, var(--ink));
+  }
+
+  .mb-p2c__cta {
+    margin-top: 10px;
+    height: 44px;
+    width: 100%;
+    border: 0;
+    border-radius: 12px;
+    background: var(--ink);
+    color: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    font-size: 13.5px;
+    font-weight: 640;
+    cursor: pointer;
+    box-shadow: 0 10px 20px -8px color-mix(in srgb, var(--ink) 38%, transparent);
+    will-change: transform, opacity;
+  }
+
+  .mb-p2c__cta-badge {
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    background: var(--accent);
+    color: var(--bg);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    will-change: transform;
+  }
+
+  .mb-p2c__fly-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 6;
+  }
+
+  .mb-p2c__morph-card {
+    position: absolute;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--surface);
+    border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+    transform-origin: 50% 100%;
+    will-change: left, top, width, height, transform, border-radius;
+  }
+
+  .mb-p2c__card-accent {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 3.5px;
+    background: var(--accent);
+  }
+
+  .mb-p2c__morph-row-face {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 280px;
+    height: 54px;
+  }
+
+  .mb-p2c__morph-card-face {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 222px;
+    height: 142px;
+    padding: 15px 16px 14px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mb-p2c__card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .mb-p2c__tag {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+  }
+
+  .mb-p2c__card-dur {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    color: var(--muted);
+  }
+
+  .mb-p2c__card-title {
+    margin-top: 9px;
+    font-size: 16px;
+    font-weight: 730;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    color: var(--ink);
+  }
+
+  .mb-p2c__card-quote {
+    margin: 5px 0 0;
+    font-size: 11px;
+    line-height: 1.38;
+    color: var(--muted);
+  }
+
+  .mb-p2c__card-foot {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .mb-p2c__card-author {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .mb-p2c__cursor {
+    position: absolute;
+    z-index: 12;
+    pointer-events: none;
+    transform-origin: 4px 2px;
+    filter: drop-shadow(0 3px 5px color-mix(in srgb, var(--ink) 28%, transparent));
+    will-change: left, top, transform, opacity;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mb-p2c__replay,
+    .mb-p2c__row-box,
+    .mb-p2c__camera,
+    .mb-p2c__panel,
+    .mb-p2c__morph-card {
+      transition: none !important;
+      will-change: auto;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-panel-to-canvas-morph">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-panel-to-canvas-morph"] = function mountPanelToCanvasMorph(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const camera = root.querySelector("[data-p2c-camera]");
+    const stage = root.querySelector("[data-p2c-stage]");
+    const titleEl = root.querySelector(".mb-p2c__title");
+    const pinCountEl = root.querySelector("[data-p2c-pin-count]");
+    const panel = root.querySelector("[data-p2c-panel]");
+    const rowsWrap = root.querySelector("[data-p2c-rows]");
+    const flyLayer = root.querySelector("[data-p2c-fly-layer]");
+    const cta = root.querySelector("[data-p2c-cta]");
+    const ctaBadge = root.querySelector("[data-p2c-cta-badge]");
+    const cursor = root.querySelector("[data-p2c-cursor]");
+    const replayBtn = root.querySelector("[data-p2c-replay]");
+
+    if (!stage || !rowsWrap || !flyLayer || !cta) {
+      return { setProgress() {}, destroy() {} };
+    }
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const FPS = 30;
+    const TOTAL_FRAMES = 150;
+    const DURATION_MS = typeof opts.duration_ms === "number" ? opts.duration_ms : 5200;
+
+    // Logical stage coordinates (868 x 484)
+    const PANEL_X = 538; // 868 - 18 - 312
+    const ROW_X = PANEL_X + 16;
+    const ROW_W = 280;
+    const ROW_H = 54;
+    const ROW_STEP = 62;
+    const ROWS_TOP = 98; // 20 + 20 + 58
+
+    const CARD_W = 222;
+    const CARD_H = 142;
+    const TARGETS = [
+      { x: 28, y: 122, rot: -2.5 },
+      { x: 266, y: 146, rot: 1.8 },
+      { x: 132, y: 306, rot: -1.2 },
+    ];
+
+    const ITEMS = [
+      { title: "急推镜头切入", tag: "CAMERA", who: "林", avCls: "is-accent", author: "林知夏", quote: "“卡在鼓点落下的那一帧。”", dur: "24f" },
+      { title: "文字遮罩开场", tag: "OPENING", who: "周", avCls: "", author: "周明远", quote: "“大字作为窗口揭示画面。”", dur: "36f" },
+      { title: "光标弧线导览", tag: "INTERACT", who: "陈", avCls: "is-warm", author: "陈思羽", quote: "“读起来像真实屏幕录屏。”", dur: "96f" },
+      { title: "数据坐标爆轴", tag: "DATA", who: "陆", avCls: "is-accent", author: "陆嘉言", quote: "切换时重绘坐标轴并停顿。", dur: "72f" },
+      { title: "胶片颗粒收尾", tag: "OUTRO", who: "林", avCls: "", author: "林知夏", quote: "“柔和颗粒淡出品牌落版。”", dur: "48f" },
+    ];
+
+    const SLOTS = [0, 2, 3];
+    const CHECK_AT = [14, 24, 34];
+    const PRESS = 52;
+    const LIFT_AT = [56, 62, 68];
+    const LIFT = 4;
+
+    const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+    const mix = (a, b, t) => a + (b - a) * t;
+    const easeOut = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+    const easeSnappy = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3.6);
+    const easeSmooth = (t) => {
+      const c = clamp(t, 0, 1);
+      return c * c * (3 - 2 * c);
+    };
+    const easeSwift = (t) => {
+      const c = clamp(t, 0, 1);
+      return c < 0.5 ? 2.6 * c * c * c : 1 - Math.pow(-2 * c + 2, 2.5) / 2;
+    };
+    const ramp = (f, start, dur, ease = easeOut) => ease(clamp((f - start) / dur, 0, 1));
+
+    function springAt(f, start, damping = 17, stiffness = 95, mass = 0.9) {
+      if (f <= start) return 0;
+      const t = (f - start) / FPS;
+      const w0 = Math.sqrt(stiffness / mass);
+      const zeta = damping / (2 * Math.sqrt(stiffness * mass));
+      if (zeta < 1) {
+        const wd = w0 * Math.sqrt(1 - zeta * zeta);
+        const env = Math.exp(-zeta * w0 * t);
+        return 1 - env * (Math.cos(wd * t) + (zeta * w0 / wd) * Math.sin(wd * t));
+      }
+      return 1 - Math.exp(-w0 * t) * (1 + w0 * t);
+    }
+
+    function createCheckSvg() {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("width", "12");
+      svg.setAttribute("height", "12");
+      svg.setAttribute("viewBox", "0 0 18 18");
+      svg.setAttribute("fill", "none");
+      const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      p.setAttribute("d", "M3.5 9.5 L7.3 13 L14.5 5");
+      p.setAttribute("stroke", "var(--bg)");
+      p.setAttribute("stroke-width", "2.6");
+      p.setAttribute("stroke-linecap", "round");
+      p.setAttribute("stroke-linejoin", "round");
+      p.setAttribute("pathLength", "1");
+      p.setAttribute("stroke-dasharray", "1");
+      p.setAttribute("stroke-dashoffset", "1");
+      svg.appendChild(p);
+      return { svg, path: p };
+    }
+
+    function buildRowInner(item, includeCheck) {
+      const inner = document.createElement("div");
+      inner.className = "mb-p2c__row-inner";
+      const chk = document.createElement("span");
+      chk.className = "mb-p2c__check";
+      const checkSvg = createCheckSvg();
+      chk.appendChild(checkSvg.svg);
+      const label = document.createElement("span");
+      label.className = "mb-p2c__row-label";
+      label.textContent = item.title;
+      const av = document.createElement("span");
+      av.className = `mb-p2c__avatar ${item.avCls}`.trim();
+      av.textContent = item.who;
+      inner.append(chk, label, av);
+      return { inner, chk, checkSvg, av };
+    }
+
+    // Build panel rows
+    const rowRefs = ITEMS.map((item, slot) => {
+      const slotEl = document.createElement("div");
+      slotEl.className = "mb-p2c__row-slot";
+
+      const ghost = document.createElement("div");
+      ghost.className = "mb-p2c__ghost";
+      const gSvg = createCheckSvg();
+      gSvg.path.setAttribute("stroke", "var(--accent)");
+      gSvg.path.setAttribute("stroke-dashoffset", "0");
+      ghost.append(gSvg.svg, document.createTextNode("已在画布"));
+
+      const box = document.createElement("div");
+      box.className = "mb-p2c__row-box";
+      box.setAttribute("role", "button");
+      box.setAttribute("tabindex", "0");
+      box.setAttribute("aria-label", `选择 ${item.title}`);
+      const innerRef = buildRowInner(item, true);
+      box.appendChild(innerRef.inner);
+
+      slotEl.append(ghost, box);
+      rowsWrap.appendChild(slotEl);
+      return { slot, slotEl, ghost, box, ...innerRef };
+    });
+
+    // Build flying morph cards (one per slot in SLOTS)
+    const flyRefs = SLOTS.map((slot, k) => {
+      const item = ITEMS[slot];
+      const card = document.createElement("div");
+      card.className = "mb-p2c__morph-card";
+      card.style.display = "none";
+
+      const accentBar = document.createElement("div");
+      accentBar.className = "mb-p2c__card-accent";
+
+      const rowFaceWrap = document.createElement("div");
+      rowFaceWrap.className = "mb-p2c__morph-row-face";
+      const rInner = buildRowInner(item, true);
+      rInner.chk.classList.add("is-checked");
+      rInner.checkSvg.path.setAttribute("stroke-dashoffset", "0");
+      rowFaceWrap.appendChild(rInner.inner);
+
+      const cardFace = document.createElement("div");
+      cardFace.className = "mb-p2c__morph-card-face";
+      const top = document.createElement("div");
+      top.className = "mb-p2c__card-top";
+      const tag = document.createElement("span");
+      tag.className = "mb-p2c__tag";
+      tag.textContent = item.tag;
+      const dur = document.createElement("span");
+      dur.className = "mb-p2c__card-dur";
+      dur.textContent = item.dur;
+      top.append(tag, dur);
+
+      const title = document.createElement("div");
+      title.className = "mb-p2c__card-title";
+      title.textContent = item.title;
+
+      const quote = document.createElement("p");
+      quote.className = "mb-p2c__card-quote";
+      quote.textContent = item.quote;
+
+      const foot = document.createElement("div");
+      foot.className = "mb-p2c__card-foot";
+      const av = document.createElement("span");
+      av.className = `mb-p2c__avatar ${item.avCls}`.trim();
+      av.style.width = "20px";
+      av.style.height = "20px";
+      av.style.fontSize = "8.5px";
+      av.textContent = item.who;
+      const author = document.createElement("span");
+      author.className = "mb-p2c__card-author";
+      author.textContent = item.author;
+      foot.append(av, author);
+
+      cardFace.append(top, title, quote, foot);
+      card.append(accentBar, rowFaceWrap, cardFace);
+      flyLayer.appendChild(card);
+      return { slot, k, card, accentBar, rowFaceWrap, cardFace };
+    });
+
+    function flyGeom(f, k) {
+      const slot = SLOTS[k];
+      const u = springAt(f, LIFT_AT[k] + LIFT, 17, 95, 0.9);
+      const us = springAt(f - 3, LIFT_AT[k] + LIFT, 17, 95, 0.9); // size lags 3f
+      const t = TARGETS[k];
+      const sx = ROW_X + ROW_W / 2;
+      const sy = ROWS_TOP + slot * ROW_STEP + ROW_H / 2;
+      const ex = t.x + CARD_W / 2;
+      const ey = t.y + CARD_H / 2;
+      const cx = (sx + ex) / 2;
+      const cy = Math.min(sy, ey) - 108;
+      const q = clamp(u, 0, 1);
+      const bx = (1 - q) * (1 - q) * sx + 2 * (1 - q) * q * cx + q * q * ex + (u - q) * (ex - cx) * 0.6;
+      const by = (1 - q) * (1 - q) * sy + 2 * (1 - q) * q * cy + q * q * ey + (u - q) * (ey - cy) * 0.6;
+      const w = mix(ROW_W, CARD_W, clamp(us, 0, 1.08));
+      const h = mix(ROW_H, CARD_H, clamp(us, 0, 1.08));
+      return { u, us: clamp(us, 0, 1.1), cx: bx, cy: by, w, h, rot: t.rot * u, arc: Math.sin(Math.PI * q) };
+    }
+
+    function fitStage() {
+      const w = root.clientWidth || 868;
+      const h = root.clientHeight || 484;
+      const s = Math.min(1, w / 892, h / 500);
+      stage.style.transform = `scale(${s.toFixed(4)})`;
+    }
+
+    function applyFrame(frame) {
+      const f = clamp(frame, 0, TOTAL_FRAMES);
+      const panelIn = reduced ? 1 : ramp(f, 0, 18, easeSnappy);
+      const camP = reduced ? 1 : ramp(f, LIFT_AT[0], 92, easeSmooth);
+      camera.style.transform = `scale(${(1 + 0.022 * camP).toFixed(4)})`;
+
+      const titleIn = reduced ? 1 : ramp(f, 2, 16, easeSnappy);
+      titleEl.style.opacity = titleIn.toFixed(3);
+      titleEl.style.transform = `translateY(${((1 - titleIn) * 14).toFixed(2)}px)`;
+
+      panel.style.opacity = panelIn.toFixed(3);
+      panel.style.transform = `translateX(${((1 - panelIn) * 76).toFixed(2)}px)`;
+
+      const checkedCount = CHECK_AT.filter((c) => f >= c).length;
+      const btnPress = f < PRESS ? 0 : ramp(f, PRESS, 3, easeOut) * (1 - ramp(f, PRESS + 3, 9, easeOut));
+      const btnReady = ramp(f, CHECK_AT[0], 8, easeOut);
+      cta.style.opacity = (0.42 + 0.58 * btnReady).toFixed(3);
+      cta.style.transform = `scale(${(1 - 0.04 * btnPress).toFixed(4)})`;
+      ctaBadge.textContent = String(checkedCount);
+      const pulseDist = Math.min(...CHECK_AT.map((c) => Math.abs(f - c - 2)));
+      const badgePop = 1 + 0.14 * Math.max(0, 1 - pulseDist / 4);
+      ctaBadge.style.transform = `scale(${badgePop.toFixed(3)})`;
+
+      const doneCount = [0, 1, 2].filter((k) => f >= LIFT_AT[k] + LIFT + 28).length;
+      const pinIn = reduced ? 1 : ramp(f, LIFT_AT[0] + LIFT + 24, 14, easeSnappy);
+      pinCountEl.innerHTML = `已钉住 <strong>${doneCount}</strong> 张卡片`;
+      pinCountEl.style.opacity = pinIn.toFixed(3);
+      pinCountEl.style.transform = `translateY(${((1 - pinIn) * 100).toFixed(1)}%)`;
+
+      // Rows & dashed ghosts
+      rowRefs.forEach((ref) => {
+        const k = SLOTS.indexOf(ref.slot);
+        const inP = reduced ? 1 : ramp(f, 5 + ref.slot * 2.5, 15, easeSnappy);
+        ref.slotEl.style.opacity = inP.toFixed(3);
+        ref.slotEl.style.transform = `translateX(${((1 - panelIn) * 76 + (1 - inP) * 20).toFixed(2)}px)`;
+
+        const isChecked = k >= 0 && f >= CHECK_AT[k];
+        const gone = k >= 0 && f >= LIFT_AT[k] + LIFT;
+        const ghostOp = k >= 0 ? ramp(f, LIFT_AT[k] + LIFT + 4, 10, easeOut) : 0;
+
+        ref.ghost.style.opacity = ghostOp.toFixed(3);
+        ref.box.style.display = gone ? "none" : "block";
+        ref.box.classList.toggle("is-checked", isChecked);
+        ref.chk.classList.toggle("is-checked", isChecked);
+        if (isChecked) {
+          const pop = springAt(f, CHECK_AT[k], 11, 300, 1);
+          const draw = ramp(f, CHECK_AT[k] + 1, 7, easeOut);
+          ref.chk.style.transform = `scale(${(0.75 + 0.25 * pop).toFixed(3)})`;
+          ref.checkSvg.path.setAttribute("stroke-dashoffset", (1 - draw).toFixed(3));
+        } else {
+          ref.chk.style.transform = "scale(1)";
+          ref.checkSvg.path.setAttribute("stroke-dashoffset", "1");
+        }
+      });
+
+      // Flying / landed morphed cards
+      flyRefs.forEach(({ slot, k, card, accentBar, rowFaceWrap, cardFace }) => {
+        const liftStart = LIFT_AT[k];
+        if (f < liftStart) {
+          card.style.display = "none";
+          return;
+        }
+        card.style.display = "block";
+        const pre = ramp(f, liftStart, LIFT, easeOut);
+        const flying = f >= liftStart + LIFT;
+        const g = flyGeom(f, k);
+        const landF = liftStart + LIFT + 22;
+        const squash = 1 - 0.03 * Math.sin(Math.PI * clamp((f - landF) / 6, 0, 1));
+        const rowOp = 1 - ramp(g.us, 0.08, 0.32, (t) => t);
+        const cardOp = ramp(g.us, 0.5, 0.3, (t) => t);
+        const w = flying ? g.w : ROW_W * (1 + 0.02 * pre);
+        const h = flying ? g.h : ROW_H * (1 + 0.02 * pre);
+        const cx = flying ? g.cx : ROW_X + ROW_W / 2;
+        const cy = flying ? g.cy : ROWS_TOP + slot * ROW_STEP + ROW_H / 2;
+        const radius = mix(12, 16, clamp(g.us, 0, 1));
+        const elev = flying ? 8 + 26 * g.arc : 6 + 8 * pre;
+
+        card.style.left = `${(cx - w / 2).toFixed(2)}px`;
+        card.style.top = `${(cy - h / 2).toFixed(2)}px`;
+        card.style.width = `${w.toFixed(2)}px`;
+        card.style.height = `${h.toFixed(2)}px`;
+        card.style.borderRadius = `${radius.toFixed(2)}px`;
+        card.style.transform = `rotate(${(flying ? g.rot : 0).toFixed(3)}deg) scaleY(${squash.toFixed(4)})`;
+        card.style.boxShadow = `0 ${elev.toFixed(1)}px ${(elev * 2.1).toFixed(1)}px -6px color-mix(in srgb, var(--ink) ${(12 + 12 * g.arc).toFixed(0)}%, transparent)`;
+
+        accentBar.style.opacity = cardOp.toFixed(3);
+        rowFaceWrap.style.opacity = clamp(rowOp, 0, 1).toFixed(3);
+        cardFace.style.opacity = clamp(cardOp, 0, 1).toFixed(3);
+      });
+
+      // Cursor path
+      const cb = (slot) => ({ x: ROW_X + 20, y: ROWS_TOP + slot * ROW_STEP + ROW_H / 2 });
+      const btnPt = { x: PANEL_X + 200, y: 422 };
+      const keys = [
+        { f: 4, x: 420, y: 360 },
+        { f: CHECK_AT[0] - 1, ...cb(SLOTS[0]) },
+        { f: CHECK_AT[1] - 1, ...cb(SLOTS[1]) },
+        { f: CHECK_AT[2] - 1, ...cb(SLOTS[2]) },
+        { f: PRESS - 2, ...btnPt },
+      ];
+      let kx = keys[0].x;
+      let ky = keys[0].y;
+      for (let i = 1; i < keys.length; i++) {
+        const a = keys[i - 1];
+        const b = keys[i];
+        if (f >= a.f) {
+          const p = ramp(f, a.f + 1, b.f - a.f - 1, easeSwift);
+          kx = mix(a.x, b.x, p);
+          ky = mix(a.y, b.y, p) - Math.sin(Math.PI * p) * 14;
+        }
+      }
+      const clicks = [...CHECK_AT, PRESS];
+      let cPress = 1;
+      for (const c of clicks) {
+        if (f >= c - 1 && f < c + 6) {
+          cPress = Math.min(cPress, 1 - 0.16 * Math.sin((Math.PI * (f - c + 1)) / 7));
+        }
+      }
+      const cShow = reduced ? 0 : ramp(f, 3, 8, easeOut) * (1 - ramp(f, PRESS + 24, 10, easeOut));
+      cursor.style.left = `${kx.toFixed(2)}px`;
+      cursor.style.top = `${ky.toFixed(2)}px`;
+      cursor.style.transform = `scale(${cPress.toFixed(3)})`;
+      cursor.style.opacity = cShow.toFixed(3);
+    }
+
+    let mode = reduced ? "external" : "auto";
+    let currentFrame = reduced ? TOTAL_FRAMES : 0;
+    let startTs = performance.now();
+    let rafId = 0;
+    let destroyed = false;
+
+    function stopRaf() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function tick(ts) {
+      if (destroyed || mode !== "auto") return;
+      const elapsed = ts - startTs;
+      const cycle = elapsed % (DURATION_MS + 1100);
+      currentFrame = cycle >= DURATION_MS ? TOTAL_FRAMES : (cycle / DURATION_MS) * TOTAL_FRAMES;
+      applyFrame(currentFrame);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function replay() {
+      stopRaf();
+      if (reduced) {
+        applyFrame(TOTAL_FRAMES);
+        return;
+      }
+      mode = "auto";
+      startTs = performance.now();
+      currentFrame = 0;
+      applyFrame(0);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    const onCtaClick = () => replay();
+    const onRowClick = () => replay();
+
+    if (replayBtn) replayBtn.addEventListener("click", replay);
+    cta.addEventListener("click", onCtaClick);
+    rowRefs.forEach((r) => r.box.addEventListener("click", onRowClick));
+
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(fitStage) : null;
+    if (ro) ro.observe(root);
+    fitStage();
+
+    function setProgress(t) {
+      stopRaf();
+      mode = "external";
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      currentFrame = p * TOTAL_FRAMES;
+      applyFrame(currentFrame);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    if (reduced) {
+      applyFrame(TOTAL_FRAMES);
+    } else {
+      applyFrame(0);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        stopRaf();
+        if (ro) ro.disconnect();
+        if (replayBtn) replayBtn.removeEventListener("click", replay);
+        cta.removeEventListener("click", onCtaClick);
+        rowRefs.forEach((r) => r.box.removeEventListener("click", onRowClick));
+      },
+    };
+  };
+</script>

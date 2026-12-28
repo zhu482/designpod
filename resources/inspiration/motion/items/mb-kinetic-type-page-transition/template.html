@@ -1,0 +1,831 @@
+<!-- MOTION BLOCK: mb-kinetic-type-page-transition | Codrops KineticTypePageTransition MIT 1:1 kinetic matrix bridge & curtain unreveal -->
+<section class="mb-ktpt" data-motion-id="mb-kinetic-type-page-transition" aria-label="动态大字穿屏转场目录">
+  <div class="mb-ktpt__type" aria-hidden="true">
+    <div class="mb-ktpt__tline">KINETIC KINETIC KINETIC</div>
+    <div class="mb-ktpt__tline">ATELIER ATELIER ATELIER</div>
+    <div class="mb-ktpt__tline">MONOGRAPH MONOGRAPH MONOGRAPH</div>
+    <div class="mb-ktpt__tline">SOLSTICE SOLSTICE SOLSTICE</div>
+    <div class="mb-ktpt__tline">ARCHIVE ARCHIVE ARCHIVE</div>
+    <div class="mb-ktpt__tline">PAVILION PAVILION PAVILION</div>
+    <div class="mb-ktpt__tline">FORMWORK FORMWORK FORMWORK</div>
+    <div class="mb-ktpt__tline">KINETIC KINETIC KINETIC</div>
+    <div class="mb-ktpt__tline">ATELIER ATELIER ATELIER</div>
+  </div>
+
+  <header class="mb-ktpt__frame">
+    <div class="mb-ktpt__hgroup">
+      <span class="mb-ktpt__eyebrow" data-slot="eyebrow">
+        <span class="mb-ktpt__dot" aria-hidden="true"></span>
+        SELECTED INDEX · 01–03
+      </span>
+      <h2 class="mb-ktpt__title" data-slot="headline">空间与材质研究档案</h2>
+    </div>
+    <span class="mb-ktpt__pill" aria-live="polite">点击任意行进入详情</span>
+  </header>
+
+  <div class="mb-ktpt__index" role="list">
+    <button type="button" class="mb-ktpt__row" role="listitem" data-index="0" style="--offset-x: 0%;">
+      <span class="mb-ktpt__row-num">01</span>
+      <span class="mb-ktpt__row-body">
+        <span class="mb-ktpt__row-title">晨光器物志</span>
+        <span class="mb-ktpt__row-desc">自然漫射光下的桌面材质比例与触感研究</span>
+      </span>
+      <span class="mb-ktpt__row-tag">STUDIO · 2025</span>
+      <span class="mb-ktpt__row-thumb">
+        <img class="mb-ktpt__img" data-slot="photo_1" alt="晨光器物志研究影像" />
+      </span>
+    </button>
+
+    <button type="button" class="mb-ktpt__row" role="listitem" data-index="1" style="--offset-x: 2.5%;">
+      <span class="mb-ktpt__row-num">02</span>
+      <span class="mb-ktpt__row-body">
+        <span class="mb-ktpt__row-title">玻璃折光中庭</span>
+        <span class="mb-ktpt__row-desc">双层幕墙对日照角度与垂直动线的空间重塑</span>
+      </span>
+      <span class="mb-ktpt__row-tag">ARCHITECTURE · 2025</span>
+      <span class="mb-ktpt__row-thumb">
+        <img class="mb-ktpt__img" data-slot="photo_2" alt="玻璃折光中庭建筑摄影" />
+      </span>
+    </button>
+
+    <button type="button" class="mb-ktpt__row" role="listitem" data-index="2" style="--offset-x: 5%;">
+      <span class="mb-ktpt__row-num">03</span>
+      <span class="mb-ktpt__row-body">
+        <span class="mb-ktpt__row-title">连续曲面雕塑</span>
+        <span class="mb-ktpt__row-desc">极小曲面在清水混凝土与金属表皮上的张力实验</span>
+      </span>
+      <span class="mb-ktpt__row-tag">SCULPTURE · 2024</span>
+      <span class="mb-ktpt__row-thumb">
+        <img class="mb-ktpt__img" data-slot="photo_3" alt="连续曲面雕塑摄影" />
+      </span>
+    </button>
+  </div>
+
+  <article class="mb-ktpt__detail" aria-hidden="true">
+    <div class="mb-ktpt__detail-top">
+      <button type="button" class="mb-ktpt__back" aria-label="返回项目列表">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 12H5M11 6l-6 6 6 6" />
+        </svg>
+        <span>返回目录</span>
+      </button>
+      <span class="mb-ktpt__detail-tag">STUDIO · 2025</span>
+    </div>
+
+    <div class="mb-ktpt__detail-grid">
+      <div class="mb-ktpt__detail-copy">
+        <span class="mb-ktpt__detail-num">01</span>
+        <h3 class="mb-ktpt__detail-title">晨光器物志</h3>
+        <p class="mb-ktpt__detail-intro">以清晨斜射光线作为唯一光源，重新丈量陶土、木纹与阳极氧化金属之间的明度落差。</p>
+        <p class="mb-ktpt__detail-desc">当多余装饰被逐层抽离，留白与阴影便成为空间真正的主角。本组档案记录了不同时段的光影切片，呈现克制而有呼吸感的视觉节奏。</p>
+      </div>
+
+      <div class="mb-ktpt__detail-media">
+        <div class="mb-ktpt__detail-img-wrap">
+          <div class="mb-ktpt__detail-img" role="img" aria-label="项目详情大图"></div>
+          <div class="mb-ktpt__detail-veil" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+  </article>
+</section>
+
+<style data-motion-block="mb-kinetic-type-page-transition">
+  .mb-ktpt {
+    --kt-ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    --kt-ease-io: cubic-bezier(0.45, 0, 0.55, 1);
+    --kt-line-rest: 0.055;
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    padding: clamp(20px, 3vh, 28px) clamp(20px, 3vw, 34px);
+    overflow: hidden;
+    border-radius: 22px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card);
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  /* Oversized background kinetic typography matrix */
+  .mb-ktpt__type {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 1200px;
+    height: 1200px;
+    margin-left: -600px;
+    margin-top: -600px;
+    display: grid;
+    align-content: center;
+    justify-content: center;
+    text-align: center;
+    pointer-events: none;
+    user-select: none;
+    z-index: 4;
+    transform-origin: center center;
+    will-change: transform;
+  }
+
+  .mb-ktpt__tline {
+    white-space: nowrap;
+    font-size: clamp(64px, 10.5vw, 102px);
+    line-height: 0.78;
+    font-weight: 850;
+    letter-spacing: -0.04em;
+    text-transform: uppercase;
+    color: var(--ink);
+    opacity: var(--kt-line-rest);
+    will-change: transform, opacity;
+  }
+
+  .mb-ktpt__frame {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+    will-change: opacity, transform;
+  }
+
+  .mb-ktpt__hgroup {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .mb-ktpt__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .mb-ktpt__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+  }
+
+  .mb-ktpt__title {
+    margin: 0;
+    font-size: clamp(22px, 2.8vw, 30px);
+    font-weight: 740;
+    letter-spacing: -0.03em;
+    line-height: 1.12;
+  }
+
+  .mb-ktpt__pill {
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .mb-ktpt__index {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 10px;
+    padding-top: 10px;
+  }
+
+  .mb-ktpt__row {
+    appearance: none;
+    width: calc(100% - var(--offset-x, 0%));
+    margin-left: var(--offset-x, 0%);
+    padding: 12px 16px;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 88%, var(--bg));
+    color: var(--ink);
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto 148px;
+    align-items: center;
+    gap: 16px;
+    text-align: left;
+    cursor: pointer;
+    will-change: transform, opacity;
+    transition: border-color 360ms var(--kt-ease-expo), box-shadow 420ms var(--kt-ease-expo), background-color 360ms var(--kt-ease-expo);
+  }
+
+  .mb-ktpt__row:hover,
+  .mb-ktpt__row:focus-visible,
+  .mb-ktpt__row.is-focused {
+    outline: none;
+    border-color: color-mix(in srgb, var(--ink) 28%, transparent);
+    background: var(--surface);
+    box-shadow: var(--shadow-elevated, var(--shadow-card));
+  }
+
+  .mb-ktpt__row:focus-visible {
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink), var(--shadow-card);
+  }
+
+  .mb-ktpt__row-num {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent-warm, var(--muted));
+    letter-spacing: 0.06em;
+    transition: transform 520ms var(--kt-ease-expo);
+  }
+
+  .mb-ktpt__row-body {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .mb-ktpt__row-title {
+    font-size: clamp(18px, 2.2vw, 23px);
+    font-weight: 720;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    transition: transform 560ms var(--kt-ease-expo);
+  }
+
+  .mb-ktpt__row-desc {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: transform 620ms var(--kt-ease-expo);
+  }
+
+  .mb-ktpt__row-tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .mb-ktpt__row-thumb {
+    position: relative;
+    width: 148px;
+    aspect-ratio: 16 / 10;
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+  }
+
+  .mb-ktpt__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 720ms var(--kt-ease-expo);
+  }
+
+  .mb-ktpt__row:hover .mb-ktpt__img,
+  .mb-ktpt__row.is-focused .mb-ktpt__img {
+    transform: scale(1.06);
+  }
+
+  .mb-ktpt__row:hover .mb-ktpt__row-title,
+  .mb-ktpt__row.is-focused .mb-ktpt__row-title {
+    transform: translateY(-2px);
+  }
+
+  .mb-ktpt__row:hover .mb-ktpt__row-desc,
+  .mb-ktpt__row.is-focused .mb-ktpt__row-desc {
+    transform: translateY(2px);
+  }
+
+  /* Full detail view layered over stage */
+  .mb-ktpt__detail {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    padding: clamp(22px, 3.2vh, 30px) clamp(22px, 3.2vw, 36px);
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  .mb-ktpt__detail.is-open {
+    pointer-events: auto;
+    opacity: 1;
+  }
+
+  .mb-ktpt__detail-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .mb-ktpt__back {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px 7px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-subtle, var(--bg));
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 620;
+    cursor: pointer;
+    will-change: transform, opacity;
+    transition: background-color 280ms var(--kt-ease-expo), border-color 280ms var(--kt-ease-expo), transform 280ms var(--kt-ease-expo);
+  }
+
+  .mb-ktpt__back:hover,
+  .mb-ktpt__back:focus-visible {
+    outline: none;
+    border-color: color-mix(in srgb, var(--ink) 32%, transparent);
+    background: var(--bg);
+    transform: translateX(-2px);
+  }
+
+  .mb-ktpt__detail-tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+
+  .mb-ktpt__detail-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: clamp(20px, 3vw, 34px);
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .mb-ktpt__detail-copy {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .mb-ktpt__detail-num {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--accent-warm, var(--accent));
+    will-change: transform, opacity;
+  }
+
+  .mb-ktpt__detail-title {
+    margin: 0;
+    font-size: clamp(30px, 4.2vw, 44px);
+    font-weight: 780;
+    letter-spacing: -0.04em;
+    line-height: 1.04;
+    will-change: transform, opacity;
+  }
+
+  .mb-ktpt__detail-intro {
+    margin: 4px 0 0;
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--ink);
+    will-change: transform, opacity;
+  }
+
+  .mb-ktpt__detail-desc {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.65;
+    color: var(--muted);
+    will-change: transform, opacity;
+  }
+
+  .mb-ktpt__detail-media {
+    position: relative;
+    overflow: hidden;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: var(--surface-subtle, var(--bg));
+    box-shadow: var(--shadow-elevated, var(--shadow-card));
+  }
+
+  .mb-ktpt__detail-img-wrap {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    will-change: transform;
+  }
+
+  .mb-ktpt__detail-img {
+    width: 100%;
+    height: 100%;
+    background-size: cover;
+    background-position: 50% 45%;
+    background-repeat: no-repeat;
+    will-change: transform;
+  }
+
+  .mb-ktpt__detail-veil {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(180deg, transparent 58%, color-mix(in srgb, var(--ink) 18%, transparent) 100%);
+  }
+
+  [data-preview-theme="obsidian"] .mb-ktpt__row {
+    background: color-mix(in srgb, var(--surface) 78%, var(--bg));
+  }
+
+  [data-preview-theme="obsidian"] .mb-ktpt__detail-veil {
+    background: linear-gradient(180deg, transparent 52%, color-mix(in srgb, var(--bg) 38%, transparent) 100%);
+  }
+
+  @media (max-width: 720px) {
+    .mb-ktpt {
+      height: auto;
+      min-height: 480px;
+    }
+    .mb-ktpt__row {
+      width: 100%;
+      margin-left: 0;
+      grid-template-columns: 28px minmax(0, 1fr) 96px;
+      gap: 10px;
+    }
+    .mb-ktpt__row-tag {
+      display: none;
+    }
+    .mb-ktpt__row-thumb {
+      width: 96px;
+    }
+    .mb-ktpt__detail-grid {
+      grid-template-columns: 1fr;
+    }
+    .mb-ktpt__detail-media {
+      min-height: 190px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mb-ktpt__row,
+    .mb-ktpt__row-num,
+    .mb-ktpt__row-title,
+    .mb-ktpt__row-desc,
+    .mb-ktpt__img,
+    .mb-ktpt__back {
+      transition: none !important;
+      animation: none !important;
+    }
+    .mb-ktpt__type {
+      display: none !important;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-kinetic-type-page-transition">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-kinetic-type-page-transition"] = function mountKineticTypePageTransition(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const matrix = root.querySelector(".mb-ktpt__type");
+    const lines = Array.from(root.querySelectorAll(".mb-ktpt__tline"));
+    const frame = root.querySelector(".mb-ktpt__frame");
+    const indexWrap = root.querySelector(".mb-ktpt__index");
+    const rows = Array.from(root.querySelectorAll(".mb-ktpt__row"));
+    const rowImgs = rows.map((row) => row.querySelector(".mb-ktpt__img"));
+    const detail = root.querySelector(".mb-ktpt__detail");
+    const backBtn = root.querySelector(".mb-ktpt__back");
+    const detailTag = root.querySelector(".mb-ktpt__detail-tag");
+    const detailNum = root.querySelector(".mb-ktpt__detail-num");
+    const detailTitle = root.querySelector(".mb-ktpt__detail-title");
+    const detailIntro = root.querySelector(".mb-ktpt__detail-intro");
+    const detailDesc = root.querySelector(".mb-ktpt__detail-desc");
+    const detailImgWrap = root.querySelector(".mb-ktpt__detail-img-wrap");
+    const detailImg = root.querySelector(".mb-ktpt__detail-img");
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const matrixScaleMax = typeof opts.matrix_scale === "number" ? opts.matrix_scale : 2.65;
+    const lineStagger = typeof opts.line_stagger === "number" ? opts.line_stagger : 0.04;
+    const REST_OPACITY = 0.055;
+
+    const PROJECTS = [
+      {
+        num: "01",
+        tag: "STUDIO · 2025",
+        title: "晨光器物志",
+        intro: "以清晨斜射光线作为唯一光源，重新丈量陶土、木纹与阳极氧化金属之间的明度落差。",
+        desc: "当多余装饰被逐层抽离，留白与阴影便成为空间真正的主角。本组档案记录了不同时段的光影切片，呈现克制而有呼吸感的视觉节奏。",
+      },
+      {
+        num: "02",
+        tag: "ARCHITECTURE · 2025",
+        title: "玻璃折光中庭",
+        intro: "双层玻璃幕墙在午后将直射光拆解为柔和折射面，让垂直交通空间具备雕塑般的秩序。",
+        desc: "通过精确控制窗棂间距与室内反射率，中庭在四季更替间呈现出完全不同的冷暖呼吸，将结构理性转化为可感知的情绪张力。",
+      },
+      {
+        num: "03",
+        tag: "SCULPTURE · 2024",
+        title: "连续曲面雕塑",
+        intro: "借由极小曲面参数逻辑构建连续张力表皮，在硬朗建筑外壳内开辟柔韧的视觉缓冲。",
+        desc: "曲面边缘没有生硬折角，视线顺着高光带滑移至暗面收口，呈现出如同流动纸张般的轻盈体量感与沉静力量。",
+      },
+    ];
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+    const easeInOutPower2 = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+    const easeInOutPower1 = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
+    const easeInPower1 = (t) => t * t;
+    const easeInPower4 = (t) => t * t * t * t;
+    const easeOutExpo = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+    const easeOutBack = (t) => {
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    };
+
+    let activeProject = 0;
+    let isOpen = false;
+    let isAnimating = false;
+    let manualLocked = false;
+    let rafId = 0;
+    const listeners = [];
+    const observers = [];
+
+    function syncDetailCopy(idx) {
+      const p = PROJECTS[idx] || PROJECTS[0];
+      activeProject = idx;
+      if (detailNum) detailNum.textContent = p.num;
+      if (detailTag) detailTag.textContent = p.tag;
+      if (detailTitle) detailTitle.textContent = p.title;
+      if (detailIntro) detailIntro.textContent = p.intro;
+      if (detailDesc) detailDesc.textContent = p.desc;
+      syncDetailPhoto(idx);
+    }
+
+    function syncDetailPhoto(idx) {
+      const imgEl = rowImgs[idx];
+      if (!imgEl || !detailImg) return;
+      const src = imgEl.getAttribute("src") || imgEl.currentSrc || "";
+      if (src) {
+        detailImg.style.backgroundImage = `url("${src}")`;
+      }
+    }
+
+    // Watch src hydration so detail background updates as soon as host fills data-slot images
+    rowImgs.forEach((imgEl, i) => {
+      if (!imgEl || typeof MutationObserver === "undefined") return;
+      const obs = new MutationObserver(() => {
+        if (i === activeProject) syncDetailPhoto(i);
+      });
+      obs.observe(imgEl, { attributes: true, attributeFilter: ["src"] });
+      observers.push(obs);
+    });
+
+    const detailNodes = [detailNum, detailTitle, detailIntro, detailDesc].filter(Boolean);
+
+    function applyForwardState(e, focusIdx) {
+      // e in [0, 1]: full forward transition mirroring upstream index.js + typeTransition.js
+      if (reduced) {
+        const showDetail = e >= 0.5;
+        indexWrap.style.opacity = showDetail ? "0" : "1";
+        indexWrap.style.pointerEvents = showDetail ? "none" : "auto";
+        frame.style.opacity = showDetail ? "0" : "1";
+        detail.classList.toggle("is-open", showDetail);
+        detail.setAttribute("aria-hidden", showDetail ? "false" : "true");
+        detailNodes.forEach((el) => {
+          el.style.opacity = "1";
+          el.style.transform = "none";
+        });
+        detailImgWrap.style.transform = "none";
+        detailImg.style.transform = "none";
+        backBtn.style.opacity = showDetail ? "1" : "0";
+        return;
+      }
+
+      // 1. Index rows exit alternating y (+25% / -25%), power2.inOut
+      const rowExit = easeInOutPower2(seg(e, 0.0, 0.3));
+      const frameExit = easeOutExpo(seg(e, 0.0, 0.28));
+      frame.style.opacity = (1 - frameExit).toFixed(3);
+      frame.style.transform = `translateY(${(-frameExit * 10).toFixed(2)}px)`;
+      rows.forEach((row, i) => {
+        row.classList.toggle("is-focused", i === focusIdx && e < 0.08);
+        const dir = i % 2 ? 1 : -1;
+        row.style.opacity = (1 - rowExit).toFixed(3);
+        row.style.transform = `translate3d(0, ${(dir * rowExit * 34).toFixed(2)}%, 0)`;
+      });
+      indexWrap.style.pointerEvents = e > 0.25 ? "none" : "auto";
+
+      // 2. Kinetic matrix zoom (1 -> 2.65) & rotate (0 -> -90deg), power2.inOut
+      const matT = easeInOutPower2(seg(e, 0.1, 0.62));
+      const scale = 1 + (matrixScaleMax - 1) * matT;
+      const rot = -90 * matT;
+      matrix.style.transform = `scale(${scale.toFixed(4)}) rotate(${rot.toFixed(2)}deg)`;
+
+      // Lines sweep +20% then -185%, staggered 0.04
+      lines.forEach((line, i) => {
+        const delay = i * (lineStagger * 0.55);
+        const p1 = seg(e, 0.1 + delay, 0.44 + delay);
+        const p2 = seg(e, 0.44 + delay, 0.88 + delay);
+        const x = p2 > 0 ? 20 - 205 * easeInPower1(p2) : 20 * easeInOutPower1(p1);
+        const opIn = easeInPower1(seg(e, 0.1, 0.4));
+        const opOut = easeInPower1(seg(e, 0.4, 0.88));
+        const op = opOut > 0 ? 0.92 * (1 - opOut) : REST_OPACITY + (0.92 - REST_OPACITY) * opIn;
+        line.style.transform = `translate3d(${x.toFixed(2)}%, 0, 0)`;
+        line.style.opacity = clamp(op, 0, 1).toFixed(3);
+      });
+
+      // 3. Detail article opens at ~0.64 with counter-translate curtain unreveal
+      const openT = seg(e, 0.62, 1.0);
+      const showDetail = openT > 0.001;
+      detail.classList.toggle("is-open", openT > 0.12);
+      detail.setAttribute("aria-hidden", showDetail ? "false" : "true");
+      detail.style.opacity = showDetail ? "1" : "0";
+      backBtn.style.opacity = easeOutExpo(openT).toFixed(3);
+      backBtn.style.transform = `translateX(${((1 - easeOutExpo(openT)) * 12).toFixed(2)}px)`;
+
+      // Counter-translate curtain: outer 100% -> 0%, inner -100% -> 0%
+      const curtain = easeOutExpo(openT);
+      detailImgWrap.style.transform = `translate3d(0, ${((1 - curtain) * 100).toFixed(2)}%, 0)`;
+      detailImg.style.transform = `translate3d(0, ${(-(1 - curtain) * 100).toFixed(2)}%, 0)`;
+
+      // Staggered typography entrance (0.04 per node)
+      detailNodes.forEach((node, i) => {
+        const local = easeOutExpo(seg(e, 0.62 + i * 0.035, 0.92 + i * 0.035));
+        node.style.opacity = local.toFixed(3);
+        node.style.transform = `translate3d(0, ${((1 - local) * 44).toFixed(2)}%, 0)`;
+      });
+    }
+
+    function applyReverseState(r) {
+      // r in [0, 1]: exact reverse mirroring upstream closeItem() + typeT.out()
+      if (reduced) {
+        applyForwardState(1 - r, activeProject);
+        return;
+      }
+
+      // 1. Article exits with power4.in, staggered -0.04
+      const backOut = easeInPower4(seg(r, 0.0, 0.34));
+      backBtn.style.opacity = (1 - backOut).toFixed(3);
+      detailImgWrap.style.transform = `translate3d(0, ${(backOut * 100).toFixed(2)}%, 0)`;
+      detailImg.style.transform = `translate3d(0, ${(-backOut * 100).toFixed(2)}%, 0)`;
+      detailNodes.forEach((node, i) => {
+        const revIdx = detailNodes.length - 1 - i;
+        const local = easeInPower4(seg(r, revIdx * 0.03, 0.3 + revIdx * 0.03));
+        node.style.opacity = (1 - local).toFixed(3);
+        node.style.transform = `translate3d(0, ${(local * 44).toFixed(2)}%, 0)`;
+      });
+      detail.classList.toggle("is-open", r < 0.25);
+      detail.style.opacity = r < 0.36 ? "1" : "0";
+      detail.setAttribute("aria-hidden", r < 0.36 ? "false" : "true");
+
+      // 2. Kinetic lines sweep back from -185% -> 0% with back.out easing
+      const matBack = easeInOutPower2(seg(r, 0.42, 0.92));
+      const scale = matrixScaleMax - (matrixScaleMax - 1) * matBack;
+      const rot = -90 * (1 - matBack);
+      matrix.style.transform = `scale(${scale.toFixed(4)}) rotate(${rot.toFixed(2)}deg)`;
+
+      lines.forEach((line, i) => {
+        const revIdx = lines.length - 1 - i;
+        const delay = revIdx * (lineStagger * 0.45);
+        const lineT = seg(r, 0.14 + delay, 0.8 + delay);
+        const x = -185 * (1 - easeOutBack(lineT));
+        const opIn = easeInPower1(seg(r, 0.14, 0.42));
+        const opOut = easeInPower1(seg(r, 0.42, 0.92));
+        const op = opOut > 0 ? 0.92 - (0.92 - REST_OPACITY) * opOut : 0.92 * opIn;
+        line.style.transform = `translate3d(${x.toFixed(2)}%, 0, 0)`;
+        line.style.opacity = clamp(op, 0, 1).toFixed(3);
+      });
+
+      // 3. Index rows & frame smoothly glide back in
+      const showT = easeOutExpo(seg(r, 0.62, 1.0));
+      frame.style.opacity = showT.toFixed(3);
+      frame.style.transform = `translateY(${((1 - showT) * -10).toFixed(2)}px)`;
+      rows.forEach((row, i) => {
+        row.classList.remove("is-focused");
+        const dir = i % 2 ? 1 : -1;
+        row.style.opacity = showT.toFixed(3);
+        row.style.transform = `translate3d(0, ${(dir * (1 - showT) * 28).toFixed(2)}%, 0)`;
+      });
+      indexWrap.style.pointerEvents = r > 0.72 ? "auto" : "none";
+    }
+
+    function setProgress(t) {
+      if (manualLocked) return;
+      const p = clamp(t, 0, 1);
+      syncDetailCopy(0);
+      if (p < 0.12) {
+        applyForwardState(0, 0);
+        rows.forEach((row, i) => row.classList.toggle("is-focused", i === 0 && p > 0.04));
+      } else if (p < 0.52) {
+        applyForwardState(seg(p, 0.12, 0.52), 0);
+      } else if (p < 0.68) {
+        applyForwardState(1, 0);
+      } else if (p < 0.94) {
+        applyReverseState(seg(p, 0.68, 0.94));
+      } else {
+        applyReverseState(1);
+      }
+    }
+
+    function runInteractive(durationMs, onStep, onDone) {
+      cancelAnimationFrame(rafId);
+      isAnimating = true;
+      const start = performance.now();
+      const tick = (now) => {
+        const u = clamp((now - start) / durationMs, 0, 1);
+        onStep(u);
+        if (u < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          isAnimating = false;
+          if (onDone) onDone();
+        }
+      };
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function openProject(idx) {
+      if (isAnimating || isOpen) return;
+      manualLocked = true;
+      syncDetailCopy(idx);
+      runInteractive(
+        reduced ? 160 : 1450,
+        (u) => applyForwardState(u, idx),
+        () => {
+          isOpen = true;
+        },
+      );
+    }
+
+    function closeProject() {
+      if (isAnimating || !isOpen) return;
+      manualLocked = true;
+      runInteractive(
+        reduced ? 160 : 1350,
+        (u) => applyReverseState(u),
+        () => {
+          isOpen = false;
+          manualLocked = false;
+        },
+      );
+    }
+
+    const on = (el, ev, fn) => {
+      if (!el) return;
+      el.addEventListener(ev, fn);
+      listeners.push([el, ev, fn]);
+    };
+
+    rows.forEach((row, i) => {
+      on(row, "click", () => openProject(i));
+    });
+    on(backBtn, "click", closeProject);
+    on(root, "keydown", (ev) => {
+      if (ev.key === "Escape" && isOpen) closeProject();
+    });
+
+    root.setMotionProgress = setProgress;
+    syncDetailCopy(0);
+    setProgress(0);
+
+    return {
+      setProgress,
+      destroy() {
+        cancelAnimationFrame(rafId);
+        listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+        observers.forEach((obs) => obs.disconnect());
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

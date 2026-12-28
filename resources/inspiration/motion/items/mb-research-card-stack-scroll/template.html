@@ -1,0 +1,532 @@
+<!-- MOTION BLOCK: mb-research-card-stack-scroll | ShotCraft research-card-stack-scroll (Apache-2.0) + DesignPod Mist & Obsidian -->
+<section
+  class="mb-rstack"
+  data-motion-id="mb-research-card-stack-scroll"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播研究文献卡片叠压滚流动效"
+>
+  <div class="mb-rstack__grid" aria-hidden="true"></div>
+  <div class="mb-rstack__vignette" aria-hidden="true"></div>
+
+  <header class="mb-rstack__hud">
+    <span class="mb-rstack__eyebrow" data-slot="eyebrow">
+      <span class="mb-rstack__dot" aria-hidden="true"></span>
+      RESEARCH STREAM · PER 12F
+    </span>
+    <span class="mb-rstack__counter">
+      <strong class="mb-rstack__idx">01</strong>
+      <span class="mb-rstack__sep">/</span>
+      <span class="mb-rstack__total">13</span>
+    </span>
+  </header>
+
+  <div class="mb-rstack__viewport">
+    <div class="mb-rstack__plane" data-slot="cards"></div>
+  </div>
+
+  <footer class="mb-rstack__foot">
+    <span class="mb-rstack__spec">AXIS 9:30 · SQUASH 0.97</span>
+    <span class="mb-rstack__cue">点击画面重播</span>
+  </footer>
+</section>
+<style data-motion-block="mb-research-card-stack-scroll">
+  .mb-rstack {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 320px;
+    margin: 0 auto;
+    border-radius: 24px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    color: var(--ink);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", sans-serif;
+  }
+  .mb-rstack:focus-visible {
+    box-shadow: 0 0 0 2px var(--accent, var(--ink)), var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-rstack__grid {
+    position: absolute;
+    inset: -48px 0;
+    pointer-events: none;
+    background-image: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--ink) 6%, transparent) 1px,
+      transparent 1px
+    );
+    background-size: 100% 28px;
+    will-change: transform;
+  }
+  .mb-rstack__vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 68% 60% at 50% 42%, transparent 45%, color-mix(in srgb, var(--bg) 82%, transparent) 100%),
+      linear-gradient(180deg, color-mix(in srgb, var(--bg) 72%, transparent) 0%, transparent 18%, transparent 78%, color-mix(in srgb, var(--bg) 88%, transparent) 100%);
+  }
+  .mb-rstack__hud {
+    position: absolute;
+    top: 18px;
+    left: 22px;
+    right: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+    z-index: 40;
+  }
+  .mb-rstack__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+  }
+  .mb-rstack__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+    box-shadow: 0 0 8px color-mix(in srgb, var(--accent-warm, var(--accent)) 55%, transparent);
+  }
+  .mb-rstack__counter {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-rstack__idx {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .mb-rstack__viewport {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .mb-rstack__plane {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    width: 0;
+    height: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+  .mb-rstack__card {
+    position: absolute;
+    left: -176px;
+    top: -58px;
+    width: 352px;
+    height: 116px;
+    border-radius: 14px;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: color-mix(in srgb, var(--surface) 95%, var(--surface-subtle, var(--bg)));
+    border: 1px solid color-mix(in srgb, var(--ink) 12%, var(--line));
+    box-shadow: var(--shadow-elevated, 0 18px 42px color-mix(in srgb, var(--ink) 14%, transparent));
+    transform-origin: center center;
+    will-change: transform, opacity, filter;
+  }
+  .mb-rstack__card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--bg);
+    opacity: var(--veil, 0);
+    pointer-events: none;
+  }
+  .mb-rstack__bar {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3.5px;
+    background: color-mix(in srgb, var(--ink) 16%, transparent);
+  }
+  .mb-rstack__card.is-accent .mb-rstack__bar {
+    background: var(--accent-warm, var(--accent));
+  }
+  .mb-rstack__head {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    top: 13px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .mb-rstack__title {
+    margin: 0;
+    font-size: 11.5px;
+    font-weight: 650;
+    line-height: 1.32;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+  .mb-rstack__num {
+    flex-shrink: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: var(--surface-subtle, color-mix(in srgb, var(--ink) 5%, transparent));
+    border: 1px solid var(--line);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-rstack__body {
+    position: absolute;
+    left: 16px;
+    right: 18px;
+    top: 51px;
+    will-change: opacity;
+  }
+  .mb-rstack__author {
+    font-size: 9px;
+    font-weight: 550;
+    letter-spacing: 0.02em;
+    color: var(--accent-warm, var(--accent));
+    margin-bottom: 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mb-rstack__skel {
+    height: 4.5px;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--ink) 14%, transparent);
+    margin-top: 5.5px;
+  }
+  .mb-rstack__skel:first-of-type {
+    margin-top: 0;
+  }
+  .mb-rstack__foot {
+    position: absolute;
+    left: 22px;
+    right: 22px;
+    bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+    z-index: 40;
+  }
+  .mb-rstack__spec {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-rstack__cue {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 78%, transparent);
+    border: 1px solid var(--line);
+  }
+  @media (max-width: 620px) {
+    .mb-rstack {
+      border-radius: 18px;
+      min-height: 280px;
+    }
+    .mb-rstack__hud,
+    .mb-rstack__foot {
+      left: 14px;
+      right: 14px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-rstack__grid {
+      transform: none !important;
+    }
+    .mb-rstack__card {
+      filter: none !important;
+      --veil: 0 !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-research-card-stack-scroll">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-research-card-stack-scroll"] = function mountResearchCardStack(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const gridEl = root.querySelector(".mb-rstack__grid");
+    const planeEl = root.querySelector(".mb-rstack__plane");
+    const idxEl = root.querySelector(".mb-rstack__idx");
+    const totalEl = root.querySelector(".mb-rstack__total");
+
+    const TOTAL_FRAMES = 144;
+    const PER = typeof opts.beat_frames === "number" ? Math.max(6, opts.beat_frames) : 12;
+    const GAP = typeof opts.stack_gap === "number" ? opts.stack_gap : 30;
+    const XOFF = typeof opts.axis_x === "number" ? opts.axis_x : 9;
+    const LOGICAL_W = 470;
+    const LOGICAL_H = 268;
+    const GRID_STEP = 28;
+
+    const PAPERS = [
+      "Sparse Attention Mechanisms for Long-Context Reasoning",
+      "Retrieval Drift in Multi-Hop Agent Pipelines",
+      "Latent Caching Reduces Tool-Call Latency by 41%",
+      "On the Calibration of Preference Reward Models",
+      "Grid-Aligned Motion Priors for UI Animation",
+      "Cheap Verifiers Beat Expensive Samplers",
+      "Structured Decoding Without Grammar Loss",
+      "Depth-Ordered Compositing for Live Interfaces",
+      "Token-Budget Routing in Agent Fleets",
+      "Contrastive Layouts for Document Understanding",
+      "Fast Approximate Re-Ranking at Query Time",
+      "Signal Propagation in Deep Residual Agents",
+      "A Note on Deterministic Replay of Motion",
+    ];
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const outCubic = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+    const detRand = (n) => {
+      const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+      return s - Math.floor(s);
+    };
+
+    if (totalEl) totalEl.textContent = String(PAPERS.length).padStart(2, "0");
+
+    const cards = [];
+    if (planeEl) {
+      planeEl.textContent = "";
+      PAPERS.forEach((title, i) => {
+        const card = document.createElement("article");
+        card.className = "mb-rstack__card" + (i % 4 === 1 ? " is-accent" : "");
+        card.style.zIndex = String(i + 1);
+
+        const bar = document.createElement("div");
+        bar.className = "mb-rstack__bar";
+
+        const head = document.createElement("div");
+        head.className = "mb-rstack__head";
+
+        const h = document.createElement("h3");
+        h.className = "mb-rstack__title";
+        h.textContent = title;
+
+        const num = document.createElement("span");
+        num.className = "mb-rstack__num";
+        num.textContent = "#" + String(i + 1).padStart(2, "0");
+
+        head.appendChild(h);
+        head.appendChild(num);
+
+        const body = document.createElement("div");
+        body.className = "mb-rstack__body";
+
+        const author = document.createElement("div");
+        author.className = "mb-rstack__author";
+        author.textContent = `A. Author, B. Writer, C. Reader · preprint:24${10 + i}.0${i % 9}${i % 7}`;
+        body.appendChild(author);
+
+        for (let k = 0; k < 4; k++) {
+          const line = document.createElement("div");
+          line.className = "mb-rstack__skel";
+          const w = 100 - k * 11 - detRand(i * 5 + k) * 12;
+          line.style.width = `${w.toFixed(1)}%`;
+          body.appendChild(line);
+        }
+
+        card.appendChild(bar);
+        card.appendChild(head);
+        card.appendChild(body);
+        planeEl.appendChild(card);
+        cards.push({ el: card, bodyEl: body });
+      });
+    }
+
+    let stageScale = 1.6;
+    function measure() {
+      const rect = root.getBoundingClientRect();
+      const w = Math.max(300, rect.width || 924);
+      const h = Math.max(240, rect.height || 520);
+      stageScale = Math.min(w / LOGICAL_W, h / LOGICAL_H);
+      if (planeEl) {
+        planeEl.style.transform = `scale(${stageScale.toFixed(4)})`;
+      }
+    }
+
+    function applyFrame(fRaw) {
+      const f = clamp(fRaw, 0, TOTAL_FRAMES);
+      const focus = clamp(Math.floor(f / PER), 0, cards.length - 1);
+
+      if (idxEl) idxEl.textContent = String(focus + 1).padStart(2, "0");
+
+      if (gridEl && !reduced) {
+        const gShift = ((f / PER) * GAP * stageScale) % GRID_STEP;
+        gridEl.style.transform = `translate3d(0, ${gShift.toFixed(2)}px, 0)`;
+      }
+
+      cards.forEach(({ el, bodyEl }, i) => {
+        if (reduced) {
+          const delta = focus - i;
+          if (delta < 0 || delta > 3) {
+            el.style.opacity = "0";
+            return;
+          }
+          el.style.opacity = String(1 - delta * 0.24);
+          el.style.transform = `translate3d(${(delta * XOFF).toFixed(1)}px, ${(delta * GAP).toFixed(1)}px, 0)`;
+          bodyEl.style.opacity = delta === 0 ? "1" : "0";
+          return;
+        }
+
+        const e = f - i * PER;
+        if (e < -6) {
+          el.style.opacity = "0";
+          el.style.transform = "translate3d(48px, 42px, 0) scale(0.94)";
+          bodyEl.style.opacity = "0";
+          return;
+        }
+
+        const p = outCubic(clamp((e + 6) / 6, 0, 1));
+        const drift = (Math.max(0, e) / PER) * GAP;
+        const squash = e >= 0 && e < 1.6 ? 0.97 : 1;
+        const enterX = lerp(52, 0, p);
+        const enterY = lerp(42, 0, p);
+        const x = enterX + (Math.max(0, e) / PER) * XOFF;
+        const y = enterY + drift - 14;
+        const sc = lerp(0.94, 1, p);
+        const depth = Math.min(1, drift / (GAP * 3));
+        const opacity =
+          Math.min(1, (e + 6) / 2) *
+          (1 - Math.max(0, (drift - GAP * 3.2) / (GAP * 1.6)));
+
+        el.style.opacity = clamp(opacity, 0, 1).toFixed(3);
+        el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${sc.toFixed(4)}, ${(sc * squash).toFixed(4)})`;
+        el.style.setProperty("--veil", (depth * 0.36).toFixed(3));
+        const blurPx = depth * 3.8;
+        const bright = 1 - depth * 0.22;
+        el.style.filter = blurPx > 0.08
+          ? `blur(${blurPx.toFixed(2)}px) brightness(${bright.toFixed(3)})`
+          : "none";
+
+        bodyEl.style.opacity = i === focus ? "1" : "0";
+      });
+    }
+
+    let lastFrame = reduced ? TOTAL_FRAMES * 0.65 : 0;
+    let hostDriven = false;
+    let autoRaf = 0;
+    let autoStartTs = 0;
+    let replayRaf = 0;
+    let replayStartTs = 0;
+
+    function stopAuto() {
+      if (autoRaf) {
+        cancelAnimationFrame(autoRaf);
+        autoRaf = 0;
+      }
+    }
+
+    function stopReplay() {
+      if (replayRaf) {
+        cancelAnimationFrame(replayRaf);
+        replayRaf = 0;
+      }
+    }
+
+    function tickAuto(now) {
+      if (hostDriven || reduced) return;
+      const elapsedSec = (now - autoStartTs) / 1000;
+      const loopDur = TOTAL_FRAMES / 30 + 0.9;
+      const tSec = elapsedSec % loopDur;
+      const f = Math.min(TOTAL_FRAMES, tSec * 30);
+      lastFrame = f;
+      applyFrame(f);
+      autoRaf = requestAnimationFrame(tickAuto);
+    }
+
+    function tickReplay(now) {
+      const elapsedF = ((now - replayStartTs) / 1000) * 30;
+      lastFrame = Math.min(TOTAL_FRAMES, elapsedF);
+      applyFrame(lastFrame);
+      if (elapsedF < TOTAL_FRAMES) {
+        replayRaf = requestAnimationFrame(tickReplay);
+      } else {
+        replayRaf = 0;
+      }
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      stopAuto();
+      stopReplay();
+      replayStartTs = performance.now();
+      lastFrame = 0;
+      applyFrame(0);
+      replayRaf = requestAnimationFrame(tickReplay);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          measure();
+          applyFrame(lastFrame);
+        })
+      : null;
+    if (ro) ro.observe(root);
+
+    measure();
+    applyFrame(lastFrame);
+
+    if (!reduced && opts.autoplay !== false) {
+      autoStartTs = performance.now() - 1800;
+      autoRaf = requestAnimationFrame(tickAuto);
+    }
+
+    function setProgress(t) {
+      hostDriven = true;
+      stopAuto();
+      stopReplay();
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastFrame = p * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        stopAuto();
+        stopReplay();
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+        if (root.setMotionProgress === setProgress) {
+          delete root.setMotionProgress;
+        }
+      },
+    };
+  };
+</script>

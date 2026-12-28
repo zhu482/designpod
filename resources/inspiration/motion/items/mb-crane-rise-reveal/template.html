@@ -1,0 +1,908 @@
+<!-- MOTION BLOCK: mb-crane-rise-reveal | Apache-2.0 adapted from Vincentwei1021/video-shotcraft:opening/crane-rise-reveal | 3.0x close-up hold + bezier(0.2,0,0.25,1) crane pull-back + line-crossing sweeps + status flip | auto-preview & setProgress(t ∈ [0,1]) -->
+<section class="mb-crane" data-motion-id="mb-crane-rise-reveal" aria-label="升降臂拉升全景揭示">
+  <div class="mb-crane__stage">
+    <div class="mb-crane__dots" aria-hidden="true"></div>
+    <div class="mb-crane__cam">
+      <div class="mb-crane__world">
+        <div class="mb-crane__win">
+          <!-- Top Bar -->
+          <div class="mb-crane__bar">
+            <div class="mb-crane__brand">
+              <span class="mb-crane__mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="8" height="8" rx="2"></rect>
+                  <rect x="13" y="3" width="8" height="8" rx="2" opacity="0.45"></rect>
+                  <rect x="3" y="13" width="8" height="8" rx="2" opacity="0.45"></rect>
+                  <rect x="13" y="13" width="8" height="8" rx="2"></rect>
+                </svg>
+              </span>
+              <span class="mb-crane__brand-name">designpod</span>
+            </div>
+            <nav class="mb-crane__tabs" aria-hidden="true">
+              <span>Shots</span>
+              <span class="is-active">Render queue</span>
+              <span>Timeline</span>
+              <span>Workbench</span>
+              <span>Gallery</span>
+            </nav>
+            <div class="mb-crane__bar-right" aria-hidden="true">
+              <span class="mb-crane__search">Search shots… <em>⌘K</em></span>
+              <span class="mb-crane__avatar"></span>
+            </div>
+          </div>
+
+          <!-- Header & Live KPI -->
+          <header class="mb-crane__head">
+            <div class="mb-crane__head-left">
+              <span class="mb-crane__eyebrow" data-slot="eyebrow">LIVE · RENDER FARM</span>
+              <h2 class="mb-crane__title" data-slot="headline">Render queue</h2>
+              <p class="mb-crane__sub" data-slot="subcopy">Updated live · 1080p · 60 fps · 4 render workers</p>
+            </div>
+            <div class="mb-crane__kpi">
+              <span class="mb-crane__kpi-val" data-kpi>0</span>
+              <span class="mb-crane__kpi-lbl">frames rendered today <b>▲ 12.4%</b></span>
+            </div>
+          </header>
+
+          <!-- Column Header -->
+          <div class="mb-crane__thead" aria-hidden="true">
+            <span>SHOT</span>
+            <span>CUT</span>
+            <span>RECIPE CARD</span>
+            <span>ETA</span>
+            <span>STATUS</span>
+            <span>PROGRESS</span>
+            <span class="is-right">FRAMES</span>
+          </div>
+
+          <!-- Render Queue Rows (built deterministically from upstream table structure) -->
+          <div class="mb-crane__rows" data-rows></div>
+          <div class="mb-crane__sweeps" data-sweeps aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mb-crane__vig" aria-hidden="true"></div>
+    <div class="mb-crane__chrome" aria-hidden="true">
+      <span class="mb-crane__chrome-tag">CRANE PULL-BACK</span>
+      <span class="mb-crane__chrome-bar"><i data-prog></i></span>
+      <span class="mb-crane__chrome-scale" data-scale>3.00×</span>
+    </div>
+  </div>
+</section>
+
+<style data-motion-block="mb-crane-rise-reveal">
+  .mb-crane {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    color: var(--ink);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    user-select: none;
+    cursor: pointer;
+  }
+  .mb-crane__stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 20px;
+    background:
+      radial-gradient(ellipse 78% 60% at 50% 4%, color-mix(in srgb, var(--surface) 88%, transparent), transparent 68%),
+      radial-gradient(ellipse 56% 48% at 86% 96%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 72%),
+      var(--bg);
+    border: 1px solid color-mix(in srgb, var(--line) 94%, transparent);
+    box-shadow: var(--shadow-card, 0 18px 46px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-crane__dots {
+    position: absolute;
+    inset: -32%;
+    background-image: radial-gradient(color-mix(in srgb, var(--ink) 16%, transparent) 1.15px, transparent 1.15px);
+    background-size: 32px 32px;
+    transform-origin: 50% 50%;
+    pointer-events: none;
+    will-change: transform;
+  }
+  .mb-crane__cam {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .mb-crane__world {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1280px;
+    height: 720px;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+  .mb-crane__win {
+    position: absolute;
+    left: 64px;
+    top: 52px;
+    width: 1152px;
+    height: 616px;
+    border-radius: 20px;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid color-mix(in srgb, var(--line) 98%, transparent);
+    box-shadow: var(--shadow-elevated, 0 28px 68px color-mix(in srgb, var(--ink) 14%, transparent));
+    will-change: box-shadow;
+  }
+  .mb-crane__bar {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 50px;
+    padding: 0 32px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+    background: color-mix(in srgb, var(--surface) 92%, var(--bg));
+  }
+  .mb-crane__brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .mb-crane__mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .mb-crane__brand-name {
+    font-size: 14.5px;
+    font-weight: 760;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .mb-crane__tabs {
+    margin-left: 38px;
+    display: flex;
+    height: 100%;
+    gap: 24px;
+    align-items: center;
+    font-size: 12.5px;
+    font-weight: 550;
+    color: var(--muted);
+  }
+  .mb-crane__tabs span {
+    position: relative;
+    height: 100%;
+    display: inline-flex;
+    align-items: center;
+  }
+  .mb-crane__tabs span.is-active {
+    color: var(--ink);
+    font-weight: 680;
+  }
+  .mb-crane__tabs span.is-active::after {
+    content: "";
+    position: absolute;
+    left: -2px;
+    right: -2px;
+    bottom: 0;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--ink);
+  }
+  .mb-crane__bar-right {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .mb-crane__search {
+    height: 26px;
+    width: 176px;
+    padding: 0 10px;
+    border-radius: 8px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: var(--muted);
+    background: var(--surface-subtle, color-mix(in srgb, var(--ink) 4%, var(--surface)));
+    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+  }
+  .mb-crane__search em {
+    font-style: normal;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 650;
+  }
+  .mb-crane__avatar {
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 42%, var(--surface)), var(--accent));
+    border: 1.5px solid var(--surface);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--accent) 26%, transparent);
+  }
+  .mb-crane__head {
+    position: absolute;
+    left: 32px;
+    right: 32px;
+    top: 72px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    will-change: opacity;
+  }
+  .mb-crane__eyebrow {
+    display: block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    color: var(--accent);
+  }
+  .mb-crane__title {
+    margin: 6px 0 0;
+    font-size: 40px;
+    font-weight: 760;
+    letter-spacing: -0.04em;
+    line-height: 1.02;
+    color: var(--ink);
+  }
+  .mb-crane__sub {
+    margin: 8px 0 0;
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: -0.01em;
+  }
+  .mb-crane__kpi {
+    text-align: right;
+  }
+  .mb-crane__kpi-val {
+    display: block;
+    font-size: 62px;
+    font-weight: 760;
+    letter-spacing: -0.048em;
+    line-height: 0.94;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .mb-crane__kpi-lbl {
+    display: block;
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .mb-crane__kpi-lbl b {
+    margin-left: 8px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .mb-crane__thead {
+    position: absolute;
+    left: 32px;
+    right: 32px;
+    top: 170px;
+    height: 22px;
+    display: grid;
+    grid-template-columns: 112px 258px 186px 96px 142px 214px 80px;
+    align-items: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 94%, transparent);
+  }
+  .mb-crane__thead .is-right {
+    text-align: right;
+  }
+  .mb-crane__rows,
+  .mb-crane__sweeps {
+    position: absolute;
+    left: 0;
+    top: 194px;
+    width: 100%;
+    height: 400px;
+  }
+  .mb-crane__sweeps {
+    pointer-events: none;
+  }
+  .mb-crane__row {
+    position: absolute;
+    left: 32px;
+    right: 32px;
+    height: 40px;
+    display: grid;
+    grid-template-columns: 112px 258px 186px 96px 142px 214px 80px;
+    align-items: center;
+    font-size: 13.5px;
+    font-variant-numeric: tabular-nums;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 66%, transparent);
+    will-change: opacity;
+  }
+  .mb-crane__row.is-last {
+    border-bottom: 0;
+  }
+  .mb-crane__row.is-tracked {
+    left: 10px;
+    right: 10px;
+    padding: 0 22px;
+    border-radius: 10px;
+    border-bottom: 0;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--accent) 12%, transparent) 0%,
+      color-mix(in srgb, var(--accent) 5%, transparent) 62%,
+      color-mix(in srgb, var(--accent) 2%, transparent) 100%
+    );
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+  .mb-crane__pulse-dot {
+    position: absolute;
+    left: 9px;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    margin-top: -3.5px;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+  .mb-crane__pulse-ring {
+    position: absolute;
+    left: 9px;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    margin-top: -3.5px;
+    border-radius: 999px;
+    border: 1.5px solid var(--accent);
+    transform-origin: 50% 50%;
+    will-change: transform, opacity;
+  }
+  .mb-crane__id {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--muted);
+  }
+  .mb-crane__row.is-tracked .mb-crane__id {
+    color: var(--accent);
+    font-weight: 760;
+  }
+  .mb-crane__route {
+    font-size: 14px;
+    font-weight: 640;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .mb-crane__route i {
+    font-style: normal;
+    color: var(--muted);
+    margin: 0 7px;
+    font-weight: 400;
+  }
+  .mb-crane__card-name,
+  .mb-crane__eta {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .mb-crane__pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 22px;
+    width: fit-content;
+    padding: 0 9px 0 7px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 650;
+    transform-origin: 0% 50%;
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+    color: var(--muted);
+  }
+  .mb-crane__pill-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: currentColor;
+  }
+  .mb-crane__pill.is-rendering {
+    background: color-mix(in srgb, var(--accent) 13%, transparent);
+    color: var(--accent);
+  }
+  .mb-crane__pill.is-review {
+    background: color-mix(in srgb, var(--accent-warm, var(--accent)) 16%, transparent);
+    color: var(--accent-warm, var(--ink));
+  }
+  .mb-crane__pill.is-rendered {
+    background: color-mix(in srgb, var(--accent-soft, var(--accent)) 36%, var(--surface));
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  .mb-crane__pill svg {
+    display: none;
+  }
+  .mb-crane__pill.is-rendered .mb-crane__pill-dot {
+    display: none;
+  }
+  .mb-crane__pill.is-rendered svg {
+    display: block;
+    color: var(--accent);
+  }
+  .mb-crane__pbar {
+    width: 178px;
+    height: 5px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+  }
+  .mb-crane__pbar-fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 32%, transparent);
+    transform-origin: left center;
+  }
+  .mb-crane__row.is-tracked .mb-crane__pbar-fill {
+    background: var(--accent);
+  }
+  .mb-crane__row.is-done .mb-crane__pbar-fill {
+    background: var(--ink);
+  }
+  .mb-crane__frames {
+    text-align: right;
+    font-size: 13px;
+    font-weight: 560;
+    color: var(--muted);
+  }
+  .mb-crane__frames small {
+    font-size: 11px;
+    opacity: 0.72;
+    margin-left: 2px;
+  }
+  .mb-crane__sweep {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    height: 36px;
+    border-radius: 10px;
+    opacity: 0;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent);
+    will-change: opacity, background;
+  }
+  .mb-crane__vig {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse 72% 68% at 44% 58%, transparent 50%, color-mix(in srgb, var(--ink) 16%, transparent) 100%);
+    will-change: opacity;
+  }
+  .mb-crane__chrome {
+    position: absolute;
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 88%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 650;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .mb-crane__chrome-bar {
+    width: 68px;
+    height: 2px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+  .mb-crane__chrome-bar i {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--accent);
+    transform-origin: left center;
+    transform: scaleX(0);
+  }
+  .mb-crane__chrome-scale {
+    min-width: 34px;
+    text-align: right;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-crane__world,
+    .mb-crane__dots,
+    .mb-crane__vig,
+    .mb-crane__row,
+    .mb-crane__sweep,
+    .mb-crane__chrome {
+      will-change: auto;
+    }
+    .mb-crane__vig,
+    .mb-crane__chrome,
+    .mb-crane__pulse-ring {
+      display: none;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-crane-rise-reveal">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-crane-rise-reveal"] = function mountCraneRiseReveal(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const stage = root.querySelector(".mb-crane__stage");
+    const dots = root.querySelector(".mb-crane__dots");
+    const world = root.querySelector(".mb-crane__world");
+    const win = root.querySelector(".mb-crane__win");
+    const head = root.querySelector(".mb-crane__head");
+    const kpiEl = root.querySelector("[data-kpi]");
+    const rowsBox = root.querySelector("[data-rows]");
+    const sweepsBox = root.querySelector("[data-sweeps]");
+    const vig = root.querySelector(".mb-crane__vig");
+    const progFill = root.querySelector("[data-prog]");
+    const scaleReadout = root.querySelector("[data-scale]");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function cubicBezier(p1x, p1y, p2x, p2y) {
+      return (x) => {
+        if (x <= 0) return 0;
+        if (x >= 1) return 1;
+        let lo = 0;
+        let hi = 1;
+        for (let i = 0; i < 16; i++) {
+          const mid = (lo + hi) * 0.5;
+          const bx = 3 * (1 - mid) * (1 - mid) * mid * p1x + 3 * (1 - mid) * mid * mid * p2x + mid * mid * mid;
+          if (bx < x) lo = mid;
+          else hi = mid;
+        }
+        const t = (lo + hi) * 0.5;
+        return 3 * (1 - t) * (1 - t) * t * p1y + 3 * (1 - t) * t * t * p2y + t * t * t;
+      };
+    }
+
+    const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+    const easeSmooth = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const easeSnappy = cubicBezier(0.16, 1, 0.3, 1);
+    const easeSwift = cubicBezier(0.32, 0, 0.16, 1);
+    const craneEase = cubicBezier(0.2, 0, 0.25, 1); // Exact ShotCraft crane curve
+
+    function ramp(f, start, dur, ease) {
+      const u = clamp((f - start) / dur, 0, 1);
+      return ease ? ease(u) : u;
+    }
+
+    function springAt(f, start, damping, stiffness) {
+      if (f <= start) return 0;
+      const t = (f - start) / 30;
+      const w0 = Math.sqrt(stiffness);
+      const zeta = damping / (2 * w0);
+      if (zeta < 1) {
+        const wd = w0 * Math.sqrt(1 - zeta * zeta);
+        return 1 - Math.exp(-zeta * w0 * t) * (Math.cos(wd * t) + ((zeta * w0) / wd) * Math.sin(wd * t));
+      }
+      return 1 - Math.exp(-w0 * t) * (1 + w0 * t);
+    }
+
+    const TOTAL = 165;
+    const HOLD = 24;
+    const MOVE_END = 126;
+    const FLIP = 134;
+    const VW = 1280;
+    const VH = 720;
+    const WX = 64;
+    const WY = 52;
+    const WH = 616;
+    const ROW0 = WY + 194;
+    const ROW_H = 40;
+    const S0 = typeof opts.start_scale === "number" ? clamp(opts.start_scale, 2.0, 3.6) : 3.0;
+    const BREATH = 0.015;
+    const TRACK = typeof opts.focus_row === "number" ? clamp(Math.round(opts.focus_row), 4, 9) : 7;
+
+    const DATA = [
+      { id: "SH-0401", from: "Cold open", to: "Logo", card: "brand-ink-open", eta: "09:40", status: "rendered", prog: 1.0, frames: "104" },
+      { id: "SH-0402", from: "Logo", to: "Hero", card: "text-as-mask", eta: "10:15", status: "rendering", prog: 0.72, frames: "96" },
+      { id: "SH-0403", from: "Hero", to: "Dashboard", card: "crash-zoom-punch", eta: "11:05", status: "review", prog: 0.48, frames: "120" },
+      { id: "SH-0404", from: "Dashboard", to: "Search", card: "cursor-flyover", eta: "11:30", status: "rendering", prog: 0.61, frames: "150" },
+      { id: "SH-0405", from: "Search", to: "Detail", card: "type-and-filter", eta: "12:10", status: "queued", prog: 0.14, frames: "73" },
+      { id: "SH-0406", from: "Detail", to: "Chart", card: "timeline-travel", eta: "12:45", status: "rendering", prog: 0.83, frames: "180" },
+      { id: "SH-0407", from: "Chart", to: "Team", card: "spotlight-hero-card", eta: "13:55", status: "review", prog: 0.42, frames: "140" },
+      { id: "SH-0408", from: "Team", to: "Launch", card: "crane-rise-reveal", eta: "14:20", status: "rendering", prog: 0.91, frames: "165" },
+      { id: "SH-0409", from: "Launch", to: "Outro", card: "exploded-view", eta: "14:50", status: "queued", prog: 0.22, frames: "90" },
+      { id: "SH-0410", from: "Outro", to: "Lockup", card: "spatial-3d-deck", eta: "15:30", status: "rendering", prog: 0.66, frames: "120" },
+    ];
+
+    const STATUS_LABEL = {
+      rendering: "Rendering",
+      review: "In review",
+      rendered: "Rendered",
+      queued: "Queued",
+    };
+
+    const rowEls = [];
+    const sweepEls = [];
+    let trackedPill = null;
+    let trackedPillText = null;
+    let trackedCheckPath = null;
+    let trackedBarFill = null;
+    let trackedRing = null;
+
+    DATA.forEach((r, i) => {
+      const el = document.createElement("div");
+      const isTracked = i === TRACK;
+      el.className = "mb-crane__row" + (isTracked ? " is-tracked" : "") + (i === DATA.length - 1 ? " is-last" : "") + (r.status === "rendered" ? " is-done" : "");
+      el.style.top = `${i * ROW_H}px`;
+
+      const statusClass =
+        r.status === "rendering" ? "is-rendering" : r.status === "review" ? "is-review" : r.status === "rendered" ? "is-rendered" : "";
+
+      el.innerHTML =
+        (isTracked ? `<span class="mb-crane__pulse-ring" aria-hidden="true"></span><span class="mb-crane__pulse-dot" aria-hidden="true"></span>` : "") +
+        `<span class="mb-crane__id">${r.id}</span>` +
+        `<span class="mb-crane__route">${r.from}<i>→</i>${r.to}</span>` +
+        `<span class="mb-crane__card-name">${r.card}</span>` +
+        `<span class="mb-crane__eta">${r.eta}</span>` +
+        `<span class="mb-crane__pill ${statusClass}">` +
+        `<span class="mb-crane__pill-dot"></span>` +
+        `<svg viewBox="0 0 14 14" width="12" height="12" aria-hidden="true"><path d="M2.5 7.4 L5.6 10.2 L11.5 3.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="16" stroke-dashoffset="16"></path></svg>` +
+        `<span class="mb-crane__pill-text">${STATUS_LABEL[r.status]}</span>` +
+        `</span>` +
+        `<span class="mb-crane__pbar"><i class="mb-crane__pbar-fill" style="transform:scaleX(${r.prog})"></i></span>` +
+        `<span class="mb-crane__frames">${r.frames}<small>f</small></span>`;
+
+      rowsBox.appendChild(el);
+      rowEls.push(el);
+
+      if (isTracked) {
+        trackedPill = el.querySelector(".mb-crane__pill");
+        trackedPillText = el.querySelector(".mb-crane__pill-text");
+        trackedCheckPath = el.querySelector("svg path");
+        trackedBarFill = el.querySelector(".mb-crane__pbar-fill");
+        trackedRing = el.querySelector(".mb-crane__pulse-ring");
+      }
+
+      const sw = document.createElement("div");
+      sw.className = "mb-crane__sweep";
+      sw.style.top = `${i * ROW_H + 2}px`;
+      sweepsBox.appendChild(sw);
+      sweepEls.push(sw);
+    });
+
+    // Camera pure function (exact upstream formula)
+    const rowTop = (i) => ROW0 + i * ROW_H;
+    const F0X = 296;
+    const F1 = { x: VW * 0.5, y: VH * 0.5 };
+    const trackCenterY = rowTop(TRACK) + ROW_H * 0.5;
+
+    function camAt(f) {
+      const breath = ramp(f, 0, HOLD, easeSmooth);
+      const e = craneEase(clamp((f - HOLD) / (MOVE_END - HOLD), 0, 1));
+      const s0 = S0 * (1 + BREATH * breath);
+      const s = mix(s0, 1, e);
+      // Keep bottom edge above window bottom corner while focusing tracked row cleanly
+      const maxFy0 = WY + WH - 16 - (VH * 0.5) / s0;
+      const fy0 = Math.min(maxFy0, trackCenterY);
+      const fx = mix(F0X, F1.x, e);
+      const fy = mix(fy0, F1.y, e);
+      return {
+        s,
+        e,
+        tx: VW * 0.5 - fx * s,
+        ty: VH * 0.5 - fy * s,
+        visTop: fy - (VH * 0.5) / s,
+      };
+    }
+
+    // Precompute exact line-crossing sweep trigger frame for each row
+    const ROW_TRIG = DATA.map((_, i) => {
+      if (camAt(HOLD).visTop <= rowTop(i)) return -1;
+      for (let f = HOLD; f <= MOVE_END; f++) {
+        if (camAt(f).visTop <= rowTop(i) + 2) return f;
+      }
+      return MOVE_END;
+    });
+
+    let HEAD_TRIG = MOVE_END;
+    for (let f = HOLD; f <= MOVE_END; f++) {
+      if (camAt(f).visTop <= WY + 110) {
+        HEAD_TRIG = f;
+        break;
+      }
+    }
+
+    let stageScale = 1;
+    let stageOffX = 0;
+    let stageOffY = 0;
+    let lastFrame = 0;
+
+    function measure() {
+      const r = stage.getBoundingClientRect();
+      const sw = Math.max(1, r.width);
+      const sh = Math.max(1, r.height);
+      stageScale = Math.min(sw / VW, sh / VH);
+      stageOffX = (sw - VW * stageScale) * 0.5;
+      stageOffY = (sh - VH * stageScale) * 0.5;
+    }
+
+    function renderFrame(rawF) {
+      const f = reduced ? TOTAL : clamp(rawF, 0, TOTAL);
+      lastFrame = f;
+      const cam = camAt(f);
+
+      const wx = stageOffX + cam.tx * stageScale;
+      const wy = stageOffY + cam.ty * stageScale;
+      const ws = cam.s * stageScale;
+      world.style.transform = `translate3d(${wx.toFixed(2)}px, ${wy.toFixed(2)}px, 0) scale(${ws.toFixed(5)})`;
+
+      // Concentric background dot parallax (k = 0.35)
+      const k = 0.35;
+      const dp = 1 + (cam.s - 1) * k;
+      const px = (cam.tx + VW * 0.5 * cam.s - VW * 0.5) * k * stageScale;
+      const py = (cam.ty + VH * 0.5 * cam.s - VH * 0.5) * k * stageScale;
+      dots.style.transform = `translate3d(${(px * 0.5).toFixed(2)}px, ${(py * 0.5).toFixed(2)}px, 0) scale(${dp.toFixed(4)})`;
+
+      // Dynamic elevation shadow
+      const elev = mix(6, 30, ramp(f, HOLD + 28, MOVE_END - HOLD - 18, easeSwift));
+      win.style.boxShadow =
+        `0 ${elev.toFixed(1)}px ${(elev * 2.1).toFixed(1)}px -${(elev * 0.45).toFixed(1)}px color-mix(in srgb, var(--ink) ${(10 + elev * 0.25).toFixed(1)}%, transparent), ` +
+        `0 ${(elev * 0.28).toFixed(1)}px ${(elev * 0.7).toFixed(1)}px color-mix(in srgb, var(--ink) 6%, transparent)`;
+
+      // KPI expo-out counter synced with crane pull-back
+      const kpi = Math.round(48210 * (reduced ? 1 : ramp(f, HOLD + 6, MOVE_END - HOLD + 4, easeSnappy)));
+      kpiEl.textContent = kpi.toLocaleString("en-US");
+      const headOn = ramp(f, HEAD_TRIG - 8, 20, easeOut);
+      head.style.opacity = (0.35 + 0.65 * headOn).toFixed(3);
+
+      // Focus dim during close-up hold
+      const nonTrackFocus = reduced ? 1 : mix(0.36, 1, ramp(f, HOLD - 2, 28, easeOut));
+      rowEls.forEach((el, i) => {
+        if (i !== TRACK) {
+          el.style.opacity = nonTrackFocus.toFixed(3);
+        } else {
+          el.style.opacity = "1";
+        }
+      });
+
+      // Breathing tracking ring
+      if (trackedRing && !reduced) {
+        const beat = 0.5 + 0.5 * Math.sin(f / 5.5);
+        trackedRing.style.transform = `scale(${(1 + beat * 1.9).toFixed(3)})`;
+        trackedRing.style.opacity = ((1 - beat) * 0.58).toFixed(3);
+      }
+
+      // Line-crossing sweeps
+      sweepEls.forEach((sw, i) => {
+        const trig = ROW_TRIG[i];
+        if (reduced || trig < 0 || i === TRACK) {
+          sw.style.opacity = "0";
+          return;
+        }
+        const p = ramp(f, trig, 20, easeOut);
+        const op = Math.min(1, ramp(f, trig, 3, null)) * (1 - ramp(f, trig + 6, 18, easeOut));
+        if (op <= 0.005) {
+          sw.style.opacity = "0";
+          return;
+        }
+        const headPct = mix(-20, 110, p);
+        sw.style.opacity = op.toFixed(3);
+        sw.style.background = `linear-gradient(90deg, color-mix(in srgb, var(--accent) 4%, transparent) 0%, color-mix(in srgb, var(--accent) 18%, transparent) ${headPct.toFixed(1)}%, transparent ${(headPct + 24).toFixed(1)}%)`;
+      });
+
+      // Aftermath status flip on tracked row
+      const flipped = f >= FLIP + 2;
+      const sp = springAt(f, FLIP, 16, 190);
+      const pillPop = f >= FLIP ? 0.86 + 0.14 * sp : 1;
+      const check = ramp(f, FLIP + 4, 10, easeOut);
+      const barProg = mix(DATA[TRACK].prog, 1, ramp(f, FLIP - 4, 16, easeOut));
+
+      if (trackedPill) {
+        trackedPill.classList.toggle("is-rendered", flipped);
+        trackedPill.classList.toggle("is-rendering", !flipped);
+        trackedPill.style.transform = `scale(${pillPop.toFixed(4)})`;
+      }
+      if (trackedPillText) {
+        trackedPillText.textContent = flipped ? "Rendered" : "Rendering";
+      }
+      if (trackedCheckPath) {
+        trackedCheckPath.setAttribute("stroke-dashoffset", (16 * (1 - check)).toFixed(2));
+      }
+      if (trackedBarFill) {
+        trackedBarFill.style.transform = `scaleX(${barProg.toFixed(4)})`;
+      }
+      if (rowEls[TRACK]) {
+        rowEls[TRACK].classList.toggle("is-done", flipped);
+      }
+
+      // Vignette relaxes as camera lifts out
+      vig.style.opacity = (1 - ramp(f, HOLD, 60, easeSwift)).toFixed(3);
+      if (progFill) progFill.style.transform = `scaleX(${(f / TOTAL).toFixed(4)})`;
+      if (scaleReadout) scaleReadout.textContent = `${cam.s.toFixed(2)}×`;
+    }
+
+    let externalLocked = false;
+    let rafId = 0;
+    let startTs = performance.now();
+    const LOOP_MS = 6400; // 5.5s playback + 0.9s crisp poster hold
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      measure();
+      renderFrame(clamp(typeof t === "number" ? t : 0, 0, 1) * TOTAL);
+    }
+
+    function replay() {
+      if (reduced) return;
+      externalLocked = false;
+      startTs = performance.now();
+      if (!rafId) rafId = requestAnimationFrame(tick);
+    }
+
+    function tick(now) {
+      if (externalLocked || reduced) {
+        rafId = 0;
+        return;
+      }
+      const elapsed = (now - startTs) % LOOP_MS;
+      const playMs = 5500;
+      const f = elapsed <= playMs ? (elapsed / playMs) * TOTAL : TOTAL;
+      renderFrame(f);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    const onClick = () => replay();
+    root.addEventListener("click", onClick);
+
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => {
+      measure();
+      renderFrame(lastFrame);
+    }) : null;
+    if (ro) ro.observe(stage);
+
+    measure();
+    renderFrame(reduced ? TOTAL : 0);
+
+    if (!reduced && opts.auto !== false) {
+      rafId = requestAnimationFrame(tick);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", onClick);
+      },
+    };
+  };
+</script>

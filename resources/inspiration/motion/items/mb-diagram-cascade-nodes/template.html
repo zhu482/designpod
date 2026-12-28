@@ -1,0 +1,962 @@
+<!-- MOTION BLOCK: mb-diagram-cascade-nodes | ShotCraft Apache-2.0 diagram-cascade-build (high-DPI canvas rounded-orthogonal connectors + comet heads + topological node cascade) -->
+<section class="mb-dcn" data-motion-id="mb-diagram-cascade-nodes" aria-label="指令级联拓扑节点生成画布演示">
+  <div class="mb-dcn__glow" data-dcn-glow aria-hidden="true"></div>
+  <div class="mb-dcn__dots" aria-hidden="true"></div>
+
+  <button class="mb-dcn__replay" type="button" data-dcn-replay aria-label="重新生成拓扑图">
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M13 8a5 5 0 1 1-1.5-3.6L13 6" />
+      <path d="M13 2.8V6H9.8" />
+    </svg>
+    <span>重新生成</span>
+  </button>
+
+  <div class="mb-dcn__viewport">
+    <div class="mb-dcn__stage" data-dcn-stage>
+      <!-- Prompt bar -->
+      <div class="mb-dcn__prompt-shell" data-dcn-prompt-shell>
+        <div class="mb-dcn__prompt-flow" data-dcn-prompt-flow aria-hidden="true"></div>
+        <div class="mb-dcn__prompt-inner">
+          <span class="mb-dcn__spark" data-dcn-spark aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2.5l2.1 6.4 6.4 2.1-6.4 2.1L12 19.5l-2.1-6.4L3.5 11l6.4-2.1z" fill="currentColor" />
+              <path d="M19 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" fill="currentColor" opacity="0.62" />
+            </svg>
+          </span>
+          <span class="mb-dcn__prompt-text" data-slot="prompt">
+            <span data-dcn-typed></span><span class="mb-dcn__caret" data-dcn-caret aria-hidden="true"></span>
+          </span>
+          <div class="mb-dcn__prompt-right">
+            <span class="mb-dcn__done-badge" data-dcn-done>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" fill="color-mix(in srgb, var(--accent) 18%, transparent)" />
+                <path d="M7.5 12.3l3 3 6-6.3" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span>7 个节点 · 6 条连线</span>
+            </span>
+            <button class="mb-dcn__submit" type="button" data-dcn-submit aria-label="生成架构图">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 19V5M6 11l6-6 6 6" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tree container (breathing origin = visual centroid) -->
+      <div class="mb-dcn__tree" data-dcn-tree>
+        <canvas class="mb-dcn__canvas" data-dcn-canvas aria-hidden="true"></canvas>
+        <div class="mb-dcn__nodes" data-dcn-nodes data-slot="nodes"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style data-motion-block="mb-diagram-cascade-nodes">
+  .mb-dcn {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    border-radius: 24px;
+    overflow: hidden;
+    box-sizing: border-box;
+    color: var(--ink);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, 0 24px 60px color-mix(in srgb, var(--ink) 12%, transparent));
+    user-select: none;
+  }
+
+  .mb-dcn__glow {
+    position: absolute;
+    left: 10%;
+    right: 10%;
+    top: 26%;
+    height: 68%;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 46% 48% at 34% 52%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 72%),
+      radial-gradient(ellipse 42% 44% at 68% 58%, color-mix(in srgb, var(--accent-warm, var(--accent-soft, var(--accent))) 14%, transparent), transparent 70%);
+    opacity: 0;
+    will-change: opacity;
+  }
+
+  .mb-dcn__dots {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(color-mix(in srgb, var(--ink) 13%, transparent) 1.1px, transparent 1.35px);
+    background-size: 24px 24px;
+    background-position: 0 10px;
+    -webkit-mask-image: radial-gradient(ellipse 68% 68% at 50% 56%, var(--ink) 26%, transparent 100%);
+    mask-image: radial-gradient(ellipse 68% 68% at 50% 56%, var(--ink) 26%, transparent 100%);
+    opacity: 0.72;
+  }
+
+  .mb-dcn__replay {
+    position: absolute;
+    right: 14px;
+    top: 12px;
+    z-index: 10;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    transition: color 150ms ease, border-color 150ms ease, transform 130ms ease;
+  }
+
+  .mb-dcn__replay:hover {
+    color: var(--ink);
+    border-color: color-mix(in srgb, var(--ink) 28%, transparent);
+  }
+
+  .mb-dcn__replay:active {
+    transform: scale(0.95);
+  }
+
+  .mb-dcn__viewport {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .mb-dcn__stage {
+    position: relative;
+    width: 860px;
+    height: 480px;
+    flex-shrink: 0;
+    transform-origin: 50% 14%;
+    will-change: transform;
+  }
+
+  .mb-dcn__prompt-shell {
+    position: absolute;
+    left: 160px;
+    top: 30px;
+    width: 540px;
+    height: 52px;
+    border-radius: 999px;
+    padding: 1.5px;
+    box-sizing: border-box;
+    background: color-mix(in srgb, var(--accent) 20%, var(--line));
+    z-index: 5;
+    will-change: transform, opacity, box-shadow;
+  }
+
+  .mb-dcn__prompt-flow {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: linear-gradient(
+      90deg,
+      var(--accent),
+      var(--accent-warm, var(--accent-soft, var(--accent))),
+      var(--accent),
+      var(--accent-warm, var(--accent-soft, var(--accent))),
+      var(--accent)
+    );
+    background-size: 300% 100%;
+    opacity: 0;
+    will-change: background-position, opacity;
+  }
+
+  .mb-dcn__prompt-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    box-sizing: border-box;
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    padding: 0 8px 0 16px;
+    gap: 10px;
+  }
+
+  .mb-dcn__spark {
+    display: grid;
+    place-items: center;
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+
+  .mb-dcn__prompt-text {
+    flex: 1;
+    min-width: 0;
+    font-size: 14.5px;
+    font-weight: 560;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .mb-dcn__caret {
+    display: inline-block;
+    width: 2px;
+    height: 16px;
+    margin-left: 2px;
+    vertical-align: -3px;
+    border-radius: 2px;
+    background: var(--accent);
+  }
+
+  .mb-dcn__prompt-right {
+    position: relative;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-shrink: 0;
+  }
+
+  .mb-dcn__done-badge {
+    position: absolute;
+    right: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+
+  .mb-dcn__submit {
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    border: 0;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    background: var(--surface-subtle, color-mix(in srgb, var(--ink) 8%, var(--surface)));
+    color: var(--muted);
+    will-change: transform, opacity;
+  }
+
+  .mb-dcn__submit.is-ready {
+    background: var(--accent);
+    color: var(--bg);
+    box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--accent) 62%, transparent);
+  }
+
+  .mb-dcn__tree {
+    position: absolute;
+    inset: 0;
+    transform-origin: 430px 282px;
+    will-change: transform;
+  }
+
+  .mb-dcn__canvas {
+    position: absolute;
+    inset: 0;
+    width: 860px;
+    height: 480px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .mb-dcn__nodes {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+  }
+
+  .mb-dcn__node {
+    position: absolute;
+    width: 174px;
+    height: 82px;
+    border-radius: 14px;
+    box-sizing: border-box;
+    padding: 0;
+    border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+    background: color-mix(in srgb, var(--surface) 95%, transparent);
+    box-shadow: var(--shadow-card, 0 12px 28px color-mix(in srgb, var(--ink) 10%, transparent));
+    transform-origin: 50% 0%;
+    cursor: pointer;
+    text-align: left;
+    overflow: hidden;
+    color: var(--ink);
+    transition: border-color 180ms ease, opacity 200ms ease, box-shadow 180ms ease;
+    will-change: transform, opacity;
+  }
+
+  .mb-dcn__node.is-root {
+    border: 1.5px solid var(--accent);
+    box-shadow:
+      0 14px 32px -8px color-mix(in srgb, var(--accent) 26%, transparent),
+      var(--shadow-card, 0 12px 28px color-mix(in srgb, var(--ink) 10%, transparent));
+  }
+
+  .mb-dcn__node.is-dimmed {
+    opacity: 0.34 !important;
+  }
+
+  .mb-dcn__node.is-lit {
+    border-color: var(--accent);
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent),
+      var(--shadow-card, 0 12px 28px color-mix(in srgb, var(--ink) 10%, transparent));
+  }
+
+  .mb-dcn__node-head {
+    height: 32px;
+    padding: 0 11px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    border-bottom: 1px solid var(--line);
+    will-change: transform, opacity;
+  }
+
+  .mb-dcn__node-head svg {
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  .mb-dcn__node.is-root .mb-dcn__node-head svg {
+    color: var(--accent);
+  }
+
+  .mb-dcn__node-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+
+  .mb-dcn__fields {
+    padding: 7px 11px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .mb-dcn__field {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 1.3;
+    will-change: transform, opacity;
+  }
+
+  .mb-dcn__field-name {
+    color: color-mix(in srgb, var(--ink) 80%, var(--muted));
+  }
+
+  .mb-dcn__key-badge {
+    padding: 0.5px 4px;
+    border-radius: 4px;
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+
+  .mb-dcn__key-badge.is-fk {
+    color: var(--accent-warm, var(--accent));
+    background: color-mix(in srgb, var(--accent-warm, var(--accent)) 15%, transparent);
+  }
+
+  .mb-dcn__field-type {
+    margin-left: auto;
+    color: var(--muted);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mb-dcn__replay,
+    .mb-dcn__node,
+    .mb-dcn__stage,
+    .mb-dcn__tree,
+    .mb-dcn__prompt-shell,
+    .mb-dcn__prompt-flow {
+      transition: none !important;
+      will-change: auto;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-diagram-cascade-nodes">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-diagram-cascade-nodes"] = function mountDiagramCascadeNodes(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const stage = root.querySelector("[data-dcn-stage]");
+    const glowEl = root.querySelector("[data-dcn-glow]");
+    const promptShell = root.querySelector("[data-dcn-prompt-shell]");
+    const promptFlow = root.querySelector("[data-dcn-prompt-flow]");
+    const typedEl = root.querySelector("[data-dcn-typed]");
+    const caretEl = root.querySelector("[data-dcn-caret]");
+    const submitBtn = root.querySelector("[data-dcn-submit]");
+    const doneEl = root.querySelector("[data-dcn-done]");
+    const treeEl = root.querySelector("[data-dcn-tree]");
+    const canvas = root.querySelector("[data-dcn-canvas]");
+    const nodesWrap = root.querySelector("[data-dcn-nodes]");
+    const replayBtn = root.querySelector("[data-dcn-replay]");
+
+    if (!stage || !canvas || !nodesWrap) return { setProgress() {}, destroy() {} };
+    const ctx = canvas.getContext("2d");
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const FPS = 30;
+    const TOTAL_FRAMES = 180;
+    const DURATION_MS = typeof opts.duration_ms === "number" ? opts.duration_ms : 6000;
+    const LEAD = typeof opts.lead_frames === "number" ? opts.lead_frames : 10;
+    const EDGE_DUR = 16;
+
+    const STAGE_W = 860;
+    const STAGE_H = 480;
+    const NODE_W = 174;
+    const NODE_H = 82;
+    const PROMPT_BOTTOM = 82;
+
+    const PROMPT = "Map the data model for DesignPod";
+    const TYPE_START = 8;
+    const CHAR_T = [];
+    {
+      let t = TYPE_START;
+      for (let i = 0; i < PROMPT.length; i++) {
+        t += PROMPT[i] === " " ? 1.65 : 0.92 + 0.24 * Math.abs(Math.sin(i * 2.17));
+        CHAR_T.push(t);
+      }
+    }
+    const TYPE_END = CHAR_T[CHAR_T.length - 1];
+    const SUBMIT = Math.round(TYPE_END) + 4; // ~48f
+    const ROOT_DRIP = SUBMIT + 6;
+    const CASCADE_START = SUBMIT + 14;
+    const LEVEL_GAP = 22;
+    const SIBLING_STAGGER = 5;
+
+    const NODES = [
+      { id: 0, x: 430, y: 170, level: 0, parent: -1, name: "Project", fields: [["id", "uuid", "PK"], ["title", "text", ""]] },
+      { id: 1, x: 222, y: 292, level: 1, parent: 0, name: "Storyboard", fields: [["id", "uuid", "PK"], ["proj_id", "uuid", "FK"]] },
+      { id: 2, x: 638, y: 292, level: 1, parent: 0, name: "RenderJob", fields: [["id", "uuid", "PK"], ["proj_id", "uuid", "FK"]] },
+      { id: 3, x: 118, y: 414, level: 2, parent: 1, name: "Shot", fields: [["board_id", "uuid", "FK"], ["frames", "int", ""]] },
+      { id: 4, x: 326, y: 414, level: 2, parent: 1, name: "Recipe", fields: [["shot_id", "uuid", "FK"], ["move", "enum", ""]] },
+      { id: 5, x: 534, y: 414, level: 2, parent: 2, name: "Output", fields: [["job_id", "uuid", "FK"], ["codec", "text", ""]] },
+      { id: 6, x: 742, y: 414, level: 2, parent: 2, name: "Preset", fields: [["id", "uuid", "PK"], ["fps", "int", ""]] },
+    ];
+
+    const nodeStart = (n) => {
+      if (n.level === 0) return CASCADE_START;
+      const sib = NODES.filter((m) => m.level === n.level && m.id < n.id).length;
+      return CASCADE_START + n.level * LEVEL_GAP + sib * SIBLING_STAGGER;
+    };
+    const LAST = nodeStart(NODES[NODES.length - 1]);
+    const DONE = LAST + 12;
+    const BREATHE = DONE + 10;
+
+    const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+    const mix = (a, b, t) => a + (b - a) * t;
+    const easeOut = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+    const easeSnappy = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3.5);
+    const easeSmooth = (t) => {
+      const c = clamp(t, 0, 1);
+      return c * c * (3 - 2 * c);
+    };
+    const easeOvershoot = (t) => {
+      const c = clamp(t, 0, 1);
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(c - 1, 3) + c1 * Math.pow(c - 1, 2);
+    };
+    const ramp = (f, start, dur, ease = easeOut) => ease(clamp((f - start) / dur, 0, 1));
+
+    function springAt(f, start, damping = 14, stiffness = 190, mass = 1) {
+      if (f <= start) return 0;
+      const t = (f - start) / FPS;
+      const w0 = Math.sqrt(stiffness / mass);
+      const zeta = damping / (2 * Math.sqrt(stiffness * mass));
+      if (zeta < 1) {
+        const wd = w0 * Math.sqrt(1 - zeta * zeta);
+        const env = Math.exp(-zeta * w0 * t);
+        return 1 - env * (Math.cos(wd * t) + (zeta * w0 / wd) * Math.sin(wd * t));
+      }
+      return 1 - Math.exp(-w0 * t) * (1 + w0 * t);
+    }
+
+    // Build rounded orthogonal geometry with exact arc-length sampler for comet heads
+    function buildEdgeGeom(p, c) {
+      const x1 = p.x;
+      const y1 = p.y + NODE_H / 2 + 5;
+      const x2 = c.x;
+      const y2 = c.y - NODE_H / 2 - 5;
+      const my = (y1 + y2) / 2;
+      const dir = Math.sign(x2 - x1) || 1;
+      const r = Math.min(14, Math.abs(x2 - x1) / 2);
+      const s1 = Math.max(0, my - r - y1);
+      const a = (Math.PI * r) / 2;
+      const h = Math.max(0, Math.abs(x2 - x1) - 2 * r);
+      const s3 = Math.max(0, y2 - (my + r));
+      const len = s1 + a + h + a + s3;
+
+      function pointAt(dist) {
+        let u = clamp(dist, 0, len);
+        if (u <= s1) return { x: x1, y: y1 + u };
+        u -= s1;
+        if (u <= a) {
+          const th = r > 0 ? u / r : 0;
+          return { x: x1 + dir * r * (1 - Math.cos(th)), y: my - r + r * Math.sin(th) };
+        }
+        u -= a;
+        if (u <= h) return { x: x1 + dir * (r + u), y: my };
+        u -= h;
+        if (u <= a) {
+          const th = r > 0 ? u / r : 0;
+          return { x: x2 - dir * r + dir * r * Math.sin(th), y: my + r - r * Math.cos(th) };
+        }
+        u -= a;
+        return { x: x2, y: my + r + Math.min(u, s3) };
+      }
+
+      return { x1, y1, x2, y2, len, pointAt };
+    }
+
+    const EDGES = NODES.filter((n) => n.parent >= 0).map((n) => ({
+      parent: NODES[n.parent],
+      child: n,
+      geom: buildEdgeGeom(NODES[n.parent], n),
+    }));
+
+    // Read resolved CSS tokens for canvas drawing (works in paper & obsidian)
+    let palette = { bg: "", surface: "", ink: "", accent: "", accentWarm: "" };
+    function readPalette() {
+      const cs = getComputedStyle(root);
+      const resolve = (name, fallback) => cs.getPropertyValue(name).trim() || fallback;
+      palette = {
+        bg: resolve("--bg", "rgb(255,255,255)"),
+        surface: resolve("--surface", "rgb(248,248,250)"),
+        ink: resolve("--ink", "rgb(20,20,24)"),
+        accent: resolve("--accent", "rgb(112,92,255)"),
+        accentWarm: resolve("--accent-warm", "") || resolve("--accent-soft", "") || resolve("--accent", "rgb(214,104,176)"),
+      };
+    }
+
+    // Build node DOM
+    const nodeRefs = NODES.map((n) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = n.level === 0 ? "mb-dcn__node is-root" : "mb-dcn__node";
+      btn.style.left = `${(n.x - NODE_W / 2).toFixed(1)}px`;
+      btn.style.top = `${(n.y - NODE_H / 2).toFixed(1)}px`;
+      btn.dataset.nodeId = String(n.id);
+
+      const head = document.createElement("div");
+      head.className = "mb-dcn__node-head";
+      head.innerHTML = `<svg width="13" height="13" viewBox="0 0 18 18" fill="none" aria-hidden="true"><rect x="2" y="3" width="14" height="12" rx="2.5" stroke="currentColor" stroke-width="1.6"/><path d="M2 7.5h14M7 7.5V15" stroke="currentColor" stroke-width="1.6"/></svg>`;
+      const title = document.createElement("span");
+      title.className = "mb-dcn__node-title";
+      title.textContent = n.name;
+      head.appendChild(title);
+
+      const fieldsWrap = document.createElement("div");
+      fieldsWrap.className = "mb-dcn__fields";
+      const fieldEls = n.fields.map(([name, ty, badge]) => {
+        const row = document.createElement("div");
+        row.className = "mb-dcn__field";
+        const nm = document.createElement("span");
+        nm.className = "mb-dcn__field-name";
+        nm.textContent = name;
+        row.appendChild(nm);
+        if (badge) {
+          const b = document.createElement("span");
+          b.className = badge === "FK" ? "mb-dcn__key-badge is-fk" : "mb-dcn__key-badge";
+          b.textContent = badge;
+          row.appendChild(b);
+        }
+        const tp = document.createElement("span");
+        tp.className = "mb-dcn__field-type";
+        tp.textContent = ty;
+        row.appendChild(tp);
+        fieldsWrap.appendChild(row);
+        return row;
+      });
+
+      btn.append(head, fieldsWrap);
+      nodesWrap.appendChild(btn);
+      return { node: n, btn, head, fieldEls };
+    });
+
+    // Selected lineage highlighting
+    let selectedNodeId = null;
+    function getLineageSet(nodeId) {
+      if (nodeId === null) return null;
+      const set = new Set([nodeId]);
+      // ancestors
+      let cur = NODES[nodeId];
+      while (cur && cur.parent >= 0) {
+        set.add(cur.parent);
+        cur = NODES[cur.parent];
+      }
+      // descendants
+      const queue = [nodeId];
+      while (queue.length > 0) {
+        const pid = queue.shift();
+        NODES.forEach((n) => {
+          if (n.parent === pid && !set.has(n.id)) {
+            set.add(n.id);
+            queue.push(n.id);
+          }
+        });
+      }
+      return set;
+    }
+
+    function updateLineageUI() {
+      const litSet = getLineageSet(selectedNodeId);
+      nodeRefs.forEach(({ node, btn }) => {
+        if (!litSet) {
+          btn.classList.remove("is-dimmed", "is-lit");
+        } else {
+          btn.classList.toggle("is-lit", litSet.has(node.id));
+          btn.classList.toggle("is-dimmed", !litSet.has(node.id));
+        }
+      });
+    }
+
+    function setupCanvas() {
+      const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+      canvas.width = Math.round(STAGE_W * dpr);
+      canvas.height = Math.round(STAGE_H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function drawComet(x, y, radius, alpha) {
+      if (alpha <= 0.01) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      grad.addColorStop(0, palette.bg);
+      grad.addColorStop(0.32, palette.accentWarm);
+      grad.addColorStop(1, "transparent");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawPort(x, y, r, strokeColor) {
+      if (r <= 0.2) return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = palette.bg;
+      ctx.fill();
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = strokeColor;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawCanvas(f) {
+      ctx.clearRect(0, 0, STAGE_W, STAGE_H);
+      const litSet = getLineageSet(selectedNodeId);
+
+      // Drip line: prompt bottom -> root top port
+      const drip = reduced ? 1 : ramp(f, ROOT_DRIP, 8, easeOut);
+      const dripY1 = PROMPT_BOTTOM + 3;
+      const dripY2 = NODES[0].y - NODE_H / 2 - 5;
+      if (drip > 0) {
+        const yEnd = mix(dripY1, dripY2, drip);
+        ctx.save();
+        ctx.strokeStyle = palette.accent;
+        ctx.lineWidth = 2;
+        ctx.lineCap = "round";
+        ctx.setLineDash([2, 5]);
+        ctx.globalAlpha = litSet ? 0.72 : 0.9;
+        ctx.beginPath();
+        ctx.moveTo(430, dripY1);
+        ctx.lineTo(430, yEnd);
+        ctx.stroke();
+        ctx.restore();
+        if (!reduced && drip < 1) {
+          drawComet(430, yEnd, 11, 0.95);
+        }
+      }
+
+      // Root top port
+      const rootPort = reduced ? 1 : ramp(f, ROOT_DRIP + 4, 8, easeOvershoot);
+      drawPort(430, dripY2, 3.6 * Math.max(0, rootPort), palette.accent);
+
+      // Rounded orthogonal edges
+      EDGES.forEach(({ parent, child, geom }) => {
+        const start = nodeStart(child) - LEAD;
+        const grow = reduced ? 1 : ramp(f, start, EDGE_DUR, easeOut);
+        if (grow <= 0) return;
+
+        const isLit = !litSet || (litSet.has(parent.id) && litSet.has(child.id));
+        const edgeLen = grow * geom.len;
+        const steps = Math.max(12, Math.round(edgeLen / 5));
+
+        ctx.save();
+        ctx.beginPath();
+        const p0 = geom.pointAt(0);
+        ctx.moveTo(p0.x, p0.y);
+        for (let s = 1; s <= steps; s++) {
+          const pt = geom.pointAt((s / steps) * edgeLen);
+          ctx.lineTo(pt.x, pt.y);
+        }
+
+        // Soft halo under-stroke
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = palette.accent;
+        ctx.globalAlpha = isLit ? 0.16 : 0.04;
+        ctx.lineWidth = 6.5;
+        ctx.stroke();
+
+        // Main gradient stroke
+        const lg = ctx.createLinearGradient(0, geom.y1, 0, geom.y2);
+        lg.addColorStop(0, palette.accent);
+        lg.addColorStop(1, palette.accentWarm);
+        ctx.strokeStyle = lg;
+        ctx.globalAlpha = isLit ? 0.92 : 0.2;
+        ctx.lineWidth = isLit && litSet ? 2.4 : 1.9;
+        ctx.stroke();
+        ctx.restore();
+
+        // Comet head leading the draw
+        if (!reduced) {
+          const headOp = 1 - ramp(f, start + EDGE_DUR - 4, 8, easeOut);
+          if (headOp > 0.01) {
+            const tip = geom.pointAt(edgeLen);
+            drawComet(tip.x, tip.y, 12, headOp);
+          }
+        }
+
+        // Child top port
+        const childPort = reduced ? 1 : ramp(f, start + EDGE_DUR - 6, 10, easeOvershoot);
+        drawPort(child.x, child.y - NODE_H / 2 - 5, 3.6 * Math.max(0, childPort), palette.accentWarm);
+      });
+
+      // Parent bottom ports
+      NODES.filter((n) => n.level < 2).forEach((n) => {
+        const firstChild = NODES.find((c) => c.parent === n.id);
+        const portScale = reduced ? 1 : ramp(f, nodeStart(firstChild) - LEAD - 4, 8, easeOvershoot);
+        drawPort(n.x, n.y + NODE_H / 2 + 5, 3.6 * Math.max(0, portScale), palette.accent);
+      });
+    }
+
+    function fitViewport() {
+      const w = root.clientWidth || STAGE_W;
+      const h = root.clientHeight || STAGE_H;
+      const s = Math.min(1, w / (STAGE_W + 24), h / (STAGE_H + 16));
+      stage.parentElement.style.transform = `scale(${s.toFixed(4)})`;
+    }
+
+    function applyFrame(frame) {
+      const f = clamp(frame, 0, TOTAL_FRAMES);
+      const effectiveF = reduced ? TOTAL_FRAMES : f;
+
+      // Prompt typing
+      let typed = 0;
+      while (typed < PROMPT.length && CHAR_T[typed] <= effectiveF) typed++;
+      typedEl.textContent = PROMPT.slice(0, typed);
+      const caretOn =
+        !reduced &&
+        effectiveF < SUBMIT &&
+        (typed < PROMPT.length || Math.floor((effectiveF - TYPE_END) / 7) % 2 === 0);
+      caretEl.style.opacity = caretOn ? "1" : "0";
+
+      const confirm = ramp(effectiveF, TYPE_END, 6, easeOut);
+      const press =
+        effectiveF < SUBMIT
+          ? 0
+          : effectiveF < SUBMIT + 3
+            ? ramp(effectiveF, SUBMIT, 3, easeOut)
+            : 1 - ramp(effectiveF, SUBMIT + 3, 10, easeOut);
+      const promptIn = ramp(effectiveF, 0, 14, easeSnappy);
+      const generating = ramp(effectiveF, SUBMIT, 8, easeOut) * (1 - ramp(effectiveF, DONE, 12, easeOut));
+      const doneIn = ramp(effectiveF, DONE, 14, easeSnappy);
+      const flow = Math.max(0, effectiveF - SUBMIT) * 0.015;
+
+      promptShell.style.opacity = promptIn.toFixed(3);
+      promptShell.style.transform = `translateY(${((1 - promptIn) * -12).toFixed(2)}px)`;
+      promptShell.style.boxShadow = `0 0 ${(18 + 26 * generating).toFixed(1)}px color-mix(in srgb, var(--accent) ${(10 + 22 * generating).toFixed(0)}%, transparent), var(--shadow-card, 0 12px 30px color-mix(in srgb, var(--ink) 12%, transparent))`;
+
+      promptFlow.style.opacity = Math.max(generating, 0.55 * doneIn).toFixed(3);
+      promptFlow.style.backgroundPosition = `${(-flow * 100).toFixed(2)}% 0`;
+
+      submitBtn.classList.toggle("is-ready", confirm > 0.3);
+      submitBtn.style.opacity = ((0.45 + 0.55 * confirm) * (1 - doneIn)).toFixed(3);
+      submitBtn.style.transform = `scale(${((1 - 0.1 * press) * (1 - 0.3 * doneIn)).toFixed(3)})`;
+      doneEl.style.opacity = doneIn.toFixed(3);
+      doneEl.style.transform = `translateY(${((1 - doneIn) * 8).toFixed(2)}px)`;
+
+      // Camera crane-back from prompt close-up to full tree
+      const pull = reduced ? 1 : ramp(effectiveF, SUBMIT + 2, 68, easeSmooth);
+      const cam = mix(1.2, 1, pull);
+      const camY = mix(146, 0, pull);
+      stage.style.transform = `translateY(${camY.toFixed(2)}px) scale(${cam.toFixed(4)})`;
+
+      // Completion breathe pulse centered on tree centroid
+      const br = reduced ? 0 : ramp(effectiveF, BREATHE, 14, easeSmooth) - ramp(effectiveF, BREATHE + 14, 14, easeSmooth);
+      treeEl.style.transform = `scale(${(1 + 0.028 * br).toFixed(4)})`;
+      const glowOp = reduced ? 0.65 : ramp(effectiveF, SUBMIT, 50, easeOut) * (0.68 + 0.32 * ramp(effectiveF, BREATHE - 6, 20, easeOut));
+      glowEl.style.opacity = glowOp.toFixed(3);
+
+      // Nodes cascade from top port
+      nodeRefs.forEach(({ node, btn, head, fieldEls }) => {
+        const start = nodeStart(node);
+        if (effectiveF < start) {
+          btn.style.opacity = "0";
+          btn.style.pointerEvents = "none";
+          return;
+        }
+        btn.style.pointerEvents = "auto";
+        const pop = reduced ? 1 : springAt(effectiveF, start, 14, 190, 1);
+        const op = reduced ? 1 : ramp(effectiveF, start, 5, (t) => t);
+        btn.style.opacity = op.toFixed(3);
+        btn.style.transform = `translateY(${((1 - pop) * -10).toFixed(2)}px) scale(${(0.72 + 0.28 * pop).toFixed(4)})`;
+
+        const localT = effectiveF - start;
+        const hp = reduced ? 1 : ramp(localT, 3, 8, easeOut);
+        head.style.opacity = hp.toFixed(3);
+        head.style.transform = `translateY(${((1 - hp) * 4).toFixed(2)}px)`;
+
+        fieldEls.forEach((el, idx) => {
+          const fp = reduced ? 1 : ramp(localT, 7 + idx * 3, 8, easeOut);
+          el.style.opacity = fp.toFixed(3);
+          el.style.transform = `translateX(${((1 - fp) * -5).toFixed(2)}px)`;
+        });
+      });
+
+      drawCanvas(effectiveF);
+    }
+
+    let mode = reduced ? "external" : "auto";
+    let currentFrame = reduced ? TOTAL_FRAMES : 0;
+    let startTs = performance.now();
+    let rafId = 0;
+    let destroyed = false;
+
+    function stopRaf() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function tick(ts) {
+      if (destroyed || mode !== "auto") return;
+      const elapsed = ts - startTs;
+      const cycle = elapsed % (DURATION_MS + 1200);
+      currentFrame = cycle >= DURATION_MS ? TOTAL_FRAMES : (cycle / DURATION_MS) * TOTAL_FRAMES;
+      applyFrame(currentFrame);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function replay() {
+      selectedNodeId = null;
+      updateLineageUI();
+      stopRaf();
+      if (reduced) {
+        applyFrame(TOTAL_FRAMES);
+        return;
+      }
+      mode = "auto";
+      startTs = performance.now();
+      currentFrame = 0;
+      applyFrame(0);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    const onNodeClick = (e) => {
+      const id = Number(e.currentTarget.dataset.nodeId);
+      selectedNodeId = selectedNodeId === id ? null : id;
+      updateLineageUI();
+      if (mode === "auto" && currentFrame < DONE) {
+        stopRaf();
+        mode = "external";
+        currentFrame = TOTAL_FRAMES;
+      }
+      applyFrame(currentFrame);
+    };
+
+    const onStageBgClick = (e) => {
+      if (!e.target.closest(".mb-dcn__node") && !e.target.closest(".mb-dcn__replay")) {
+        if (selectedNodeId !== null) {
+          selectedNodeId = null;
+          updateLineageUI();
+          drawCanvas(currentFrame);
+        }
+      }
+    };
+
+    nodeRefs.forEach(({ btn }) => btn.addEventListener("click", onNodeClick));
+    if (replayBtn) replayBtn.addEventListener("click", replay);
+    if (submitBtn) submitBtn.addEventListener("click", replay);
+    root.addEventListener("click", onStageBgClick);
+
+    const mo = typeof MutationObserver !== "undefined"
+      ? new MutationObserver(() => {
+          readPalette();
+          drawCanvas(currentFrame);
+        })
+      : null;
+    if (mo) {
+      mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+    }
+
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(fitViewport) : null;
+    if (ro) ro.observe(root);
+
+    readPalette();
+    setupCanvas();
+    fitViewport();
+
+    function setProgress(t) {
+      stopRaf();
+      mode = "external";
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      currentFrame = p * TOTAL_FRAMES;
+      readPalette();
+      applyFrame(currentFrame);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    if (reduced) {
+      applyFrame(TOTAL_FRAMES);
+    } else {
+      applyFrame(0);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        stopRaf();
+        if (ro) ro.disconnect();
+        if (mo) mo.disconnect();
+        nodeRefs.forEach(({ btn }) => btn.removeEventListener("click", onNodeClick));
+        if (replayBtn) replayBtn.removeEventListener("click", replay);
+        if (submitBtn) submitBtn.removeEventListener("click", replay);
+        root.removeEventListener("click", onStageBgClick);
+      },
+    };
+  };
+</script>

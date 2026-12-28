@@ -1,0 +1,134 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-versus-slam-split",
+  "name": "斜缝对撞开屏分屏转场",
+  "name_en": "Diagonal Versus Slam Split Transition",
+  "category": "transitions",
+  "tags": [
+    "versus-slam",
+    "split-screen",
+    "diagonal-cut",
+    "impact",
+    "screen-shake",
+    "hidden-cut",
+    "对撞转场",
+    "斜切分屏",
+    "撞击震屏",
+    "新旧对比"
+  ],
+  "content_shape": "before-after-pair",
+  "narrative_jobs": [
+    "prove-contrast",
+    "reveal-payoff"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "compare",
+    "reveal",
+    "showcase"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "feel": "heavy",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "两块 78° 斜切建筑面板（photo_1 对比 photo_2）从画外以 ease-in cubic 急加速对冲，在撞击帧藏入切点并同帧触发 3 帧表面白闪、指数衰减微震屏（16px·e^-t/1.7）、VS 圆章弹簧过冲落座、冲击环与 12 道纯 CSS 放射速度线，随后弹开呈现大号数据对比与底部结论条。",
+  "use_when": [
+    "新旧方案、前后效果或双方案对峙的开屏对比镜头",
+    "需要高仪式感硬核撞击切点来确立核心结论数值",
+    "发布会或作品集中将两张高清实拍图合并为强张力斜切分屏"
+  ],
+  "avoid_when": [
+    "不存在二元对比语义的普通内容切换",
+    "同一页面已存在其他强震屏或全屏白闪转场"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏下收紧斜缝角度与字号，保留对冲撞合与双图对比布局",
+    "reduced_motion": "关闭对冲、震屏、白闪与速度线，直接呈现撞合后的分屏对比终态"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "左侧旧方案 / 对照组摄影背景图"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "右侧新方案 / 优胜组摄影背景图"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": false,
+      "desc": "撞击前建立段设问标题"
+    },
+    {
+      "key": "subtitle",
+      "type": "text",
+      "required": false,
+      "desc": "撞合后底部结论胶囊文案"
+    }
+  ],
+  "params": {
+    "seam_angle_deg": {
+      "default": 12,
+      "range": [
+        6,
+        18
+      ],
+      "desc": "斜缝相对垂直线的倾斜角（度）"
+    },
+    "shake_amp": {
+      "default": 15,
+      "range": [
+        0,
+        22
+      ],
+      "desc": "撞击帧屏幕微震初始幅度（px）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:versus-slam",
+    "license": "Apache-2.0"
+  }
+}

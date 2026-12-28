@@ -1,0 +1,909 @@
+<!-- MOTION BLOCK: mb-unit-dot-swarm-regroup | ShotCraft unit-dot-swarm-regroup-v2 (Apache-2.0) -->
+<section class="mb-swarm" data-motion-id="mb-unit-dot-swarm-regroup" aria-label="Unit Dot Swarm Regroup">
+  <div class="mb-swarm__ambient" aria-hidden="true"></div>
+
+  <!-- Header with crossfading narrative headline & synchronized KPI counter -->
+  <header class="mb-swarm__head">
+    <div class="mb-swarm__titles">
+      <div class="mb-swarm__eyebrow">
+        <span class="mb-swarm__mark" aria-hidden="true"><span class="mb-swarm__mark-dot"></span></span>
+        <strong class="mb-swarm__brand">DesignPod</strong>
+        <span data-slot="eyebrow">· Renders · Q3 2026</span>
+      </div>
+      <div class="mb-swarm__headline-slot">
+        <h2 class="mb-swarm__hl" data-hl="0">Every dot is ~90 renders</h2>
+        <h2 class="mb-swarm__hl" data-hl="1">Split by format</h2>
+        <h2 class="mb-swarm__hl" data-hl="2">Stacked ratio compare</h2>
+        <h2 class="mb-swarm__hl" data-hl="3">Total renders</h2>
+      </div>
+    </div>
+
+    <div class="mb-swarm__kpi" aria-live="polite">
+      <span class="mb-swarm__kpi-k">ACTIVE COUNT</span>
+      <strong class="mb-swarm__kpi-v">12,847</strong>
+    </div>
+  </header>
+
+  <!-- High-DPI Canvas Swarm Stage -->
+  <div class="mb-swarm__stage">
+    <canvas class="mb-swarm__canvas" aria-label="Animated 144-dot swarm regrouping across formations"></canvas>
+    <div class="mb-swarm__labels" aria-hidden="true"></div>
+  </div>
+
+  <!-- Synchronized Legend & Interactive Formation Pills -->
+  <footer class="mb-swarm__foot">
+    <div class="mb-swarm__legend">
+      <div class="mb-swarm__leg" data-group="0">
+        <span class="mb-swarm__swatch mb-swarm__swatch--0" aria-hidden="true"></span>
+        <span class="mb-swarm__leg-name">Promo</span>
+        <span class="mb-swarm__leg-val">7,210</span>
+      </div>
+      <div class="mb-swarm__leg" data-group="1">
+        <span class="mb-swarm__swatch mb-swarm__swatch--1" aria-hidden="true"></span>
+        <span class="mb-swarm__leg-name">Launch film</span>
+        <span class="mb-swarm__leg-val">4,102</span>
+      </div>
+      <div class="mb-swarm__leg" data-group="2">
+        <span class="mb-swarm__swatch mb-swarm__swatch--2" aria-hidden="true"></span>
+        <span class="mb-swarm__leg-name">Explainer</span>
+        <span class="mb-swarm__leg-val">1,535</span>
+      </div>
+    </div>
+
+    <nav class="mb-swarm__nav" aria-label="Select swarm formation">
+      <button type="button" class="mb-swarm__pill" data-act="0">Grid</button>
+      <button type="button" class="mb-swarm__pill" data-act="1">Clusters</button>
+      <button type="button" class="mb-swarm__pill" data-act="2">Compare</button>
+      <button type="button" class="mb-swarm__pill" data-act="3">Total</button>
+    </nav>
+  </footer>
+
+  <span class="mb-swarm__sr" data-slot="unit_note">Each dot ≈ 90 renders</span>
+</section>
+
+<style data-motion-block="mb-unit-dot-swarm-regroup">
+  .mb-swarm {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    user-select: none;
+  }
+  .mb-swarm__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .mb-swarm__ambient {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 66% 50% at 50% 24%, color-mix(in srgb, var(--accent-soft) 18%, transparent), transparent 72%),
+      radial-gradient(ellipse 46% 36% at 84% 78%, color-mix(in srgb, var(--accent-warm) 10%, transparent), transparent 72%);
+  }
+  .mb-swarm__head {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 24px 28px 6px;
+    flex-shrink: 0;
+  }
+  .mb-swarm__titles {
+    min-width: 0;
+    flex: 1;
+  }
+  .mb-swarm__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .mb-swarm__mark {
+    width: 19px;
+    height: 19px;
+    border-radius: 6px;
+    display: grid;
+    place-items: center;
+    background: var(--accent);
+  }
+  .mb-swarm__mark-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--bg);
+  }
+  .mb-swarm__brand {
+    text-transform: none;
+    letter-spacing: -0.02em;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+    font-size: 12.5px;
+    font-weight: 720;
+    color: var(--ink);
+  }
+  .mb-swarm__headline-slot {
+    position: relative;
+    height: 38px;
+    margin-top: 6px;
+    overflow: hidden;
+  }
+  .mb-swarm__hl {
+    position: absolute;
+    left: 0;
+    top: 0;
+    margin: 0;
+    font-size: clamp(22px, 3vw, 31px);
+    font-weight: 760;
+    line-height: 1.15;
+    letter-spacing: -0.035em;
+    color: var(--ink);
+    white-space: nowrap;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-swarm__kpi {
+    text-align: right;
+    flex-shrink: 0;
+    padding-bottom: 2px;
+  }
+  .mb-swarm__kpi-k {
+    display: block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 650;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+  }
+  .mb-swarm__kpi-v {
+    display: block;
+    margin-top: 2px;
+    font-size: clamp(24px, 3.2vw, 32px);
+    font-weight: 760;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .mb-swarm__stage {
+    position: relative;
+    flex: 1;
+    min-height: 260px;
+    z-index: 2;
+  }
+  .mb-swarm__canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .mb-swarm__labels {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .mb-swarm__lbl {
+    position: absolute;
+    width: 160px;
+    margin-left: -80px;
+    text-align: center;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-swarm__lbl-k {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .mb-swarm__lbl-v {
+    margin-top: 1px;
+    font-size: 20px;
+    font-weight: 760;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .mb-swarm__lbl-p {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-swarm__foot {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 8px 28px 18px;
+    flex-shrink: 0;
+  }
+  .mb-swarm__legend {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+  }
+  .mb-swarm__leg {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    will-change: opacity, transform;
+  }
+  .mb-swarm__swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
+  .mb-swarm__leg-name {
+    font-weight: 640;
+    color: var(--ink);
+  }
+  .mb-swarm__leg-val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-swarm__nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 86%, transparent);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    flex-shrink: 0;
+  }
+  .mb-swarm__pill {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 650;
+    padding: 5px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+  .mb-swarm__pill.is-active {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .mb-swarm__pill:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  @media (max-width: 680px) {
+    .mb-swarm {
+      border-radius: 20px;
+    }
+    .mb-swarm__head {
+      padding: 18px 18px 4px;
+    }
+    .mb-swarm__foot {
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 16px 14px;
+    }
+    .mb-swarm__legend {
+      gap: 12px;
+      justify-content: center;
+    }
+    .mb-swarm__leg-val {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-swarm__hl,
+    .mb-swarm__lbl,
+    .mb-swarm__leg {
+      transform: none !important;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-unit-dot-swarm-regroup">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-unit-dot-swarm-regroup"] = function mountUnitDotSwarmRegroup(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const stageEl = root.querySelector(".mb-swarm__stage");
+    const canvas = root.querySelector(".mb-swarm__canvas");
+    const labelsHost = root.querySelector(".mb-swarm__labels");
+    const headlineEls = Array.from(root.querySelectorAll(".mb-swarm__hl"));
+    const kpiValEl = root.querySelector(".mb-swarm__kpi-v");
+    const legendEls = Array.from(root.querySelectorAll(".mb-swarm__leg"));
+    const swatchEls = Array.from(root.querySelectorAll(".mb-swarm__swatch"));
+    const pillEls = Array.from(root.querySelectorAll(".mb-swarm__pill"));
+    const ctx = canvas ? canvas.getContext("2d") : null;
+
+    // Color probe helper so canvas always adapts to live CSS custom properties
+    const colorProbe = document.createElement("canvas");
+    colorProbe.width = 1;
+    colorProbe.height = 1;
+    const probeCtx = colorProbe.getContext("2d");
+
+    function toRgb(cssColor, fallback) {
+      if (!probeCtx || !cssColor) return fallback;
+      try {
+        probeCtx.clearRect(0, 0, 1, 1);
+        probeCtx.fillStyle = "rgba(0,0,0,0)";
+        probeCtx.fillStyle = cssColor.trim();
+        probeCtx.fillRect(0, 0, 1, 1);
+        const d = probeCtx.getImageData(0, 0, 1, 1).data;
+        if (d[3] === 0) return fallback;
+        return [d[0], d[1], d[2]];
+      } catch {
+        return fallback;
+      }
+    }
+
+    const mixRgb = (a, b, t) => [
+      a[0] + (b[0] - a[0]) * t,
+      a[1] + (b[1] - a[1]) * t,
+      a[2] + (b[2] - a[2]) * t,
+    ];
+    const rgbStr = (c, a = 1) => `rgba(${Math.round(c[0])}, ${Math.round(c[1])}, ${Math.round(c[2])}, ${a})`;
+    const luminance = (c) => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
+
+    function readPalette() {
+      const cs = getComputedStyle(root);
+      const surface = toRgb(cs.getPropertyValue("--surface"), [255, 255, 255]);
+      const ink = toRgb(cs.getPropertyValue("--ink"), [20, 21, 24]);
+      const muted = toRgb(cs.getPropertyValue("--muted"), [102, 104, 113]);
+      const accentSoft = toRgb(cs.getPropertyValue("--accent-soft"), [199, 190, 219]);
+      const accentWarm = toRgb(cs.getPropertyValue("--accent-warm"), [240, 182, 153]);
+      const dark = luminance(surface) < 0.45;
+
+      // 3 distinct tonal tiers anchored to active theme + cobalt hero accent
+      const groups = dark
+        ? [
+            [mixRgb(muted, [118, 128, 152], 0.45), mixRgb(muted, [84, 92, 114], 0.5)],       // Promo (mist slate)
+            [mixRgb(accentSoft, [104, 146, 255], 0.65), [48, 92, 232]],                      // Launch film (hero cobalt)
+            [mixRgb(accentWarm, [232, 192, 134], 0.45), mixRgb(accentWarm, [186, 138, 78], 0.55)], // Explainer (warm gold)
+          ]
+        : [
+            [[185, 195, 218], [151, 163, 192]],                                              // Promo (mist blue-gray)
+            [[91, 128, 255], [35, 72, 232]],                                                 // Launch film (hero cobalt)
+            [mixRgb(ink, [43, 53, 84], 0.65), mixRgb(ink, [18, 26, 51], 0.72)],              // Explainer (deep navy ink)
+          ];
+      const numeral = dark
+        ? [mixRgb(accentSoft, [118, 156, 255], 0.68), [52, 98, 238]]
+        : [[106, 139, 255], [35, 72, 232]];
+      return { surface, ink, muted, accentSoft, accentWarm, dark, groups, numeral };
+    }
+
+    let palette = readPalette();
+
+    // 144 crisp unit dots (exact prompt range 120-160; Promo 81 + Launch 46 + Explainer 17 = 144)
+    const GROUP_N = [81, 46, 17];
+    const GROUP_NAME = ["Promo", "Launch film", "Explainer"];
+    const GROUP_VAL = ["7,210", "4,102", "1,535"];
+    const GROUP_PCT = ["56%", "32%", "12%"];
+    const GROUP_NUM = [7210, 4102, 1535];
+    const TOTAL_NUM = 12847;
+    const N = GROUP_N[0] + GROUP_N[1] + GROUP_N[2]; // 144
+
+    const groupOf = (i) => (i < 81 ? 0 : i < 127 ? 1 : 2);
+    const idxIn = (i) => (i < 81 ? i : i < 127 ? i - 81 : i - 127);
+    const rnd = (i, salt) => {
+      const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
+      return x - Math.floor(x);
+    };
+
+    // Exact ShotCraft timeline (30fps, 192 frames)
+    const TOTAL_FRAMES = 192;
+    const M1 = 24;
+    const M2 = 62;
+    const M3 = 100;
+    const STAG = 8;
+    const STIFFNESS = typeof opts.stiffness === "number" ? opts.stiffness : 150;
+    const DAMPING = 13;
+    const MASS = 0.8;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+    const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+    const easeSnappy = (t) => 1 - Math.pow(1 - t, 4);
+    const easeExit = (t) => t * t * t;
+    const easeSmooth = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const ramp = (f, s, d, ease = (x) => x) => ease(clamp((f - s) / d, 0, 1));
+    const fmt = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+
+    function springAt(frameDelta, damping = DAMPING, stiffness = STIFFNESS, mass = MASS) {
+      const dt = frameDelta / 30;
+      if (dt <= 0) return 0;
+      const w0 = Math.sqrt(stiffness / mass);
+      const zeta = damping / (2 * Math.sqrt(stiffness * mass));
+      if (zeta < 1) {
+        const s = Math.sqrt(1 - zeta * zeta);
+        const wd = w0 * s;
+        const env = Math.exp(-zeta * w0 * dt);
+        return 1 - env * (Math.cos(wd * dt) + (zeta / s) * Math.sin(wd * dt));
+      }
+      const env = Math.exp(-w0 * dt);
+      return 1 - env * (1 + w0 * dt);
+    }
+
+    // Build single-stroke numeral "12,847" skeleton sampled at equal arc length for 144 crisp dots
+    const arc = (cx, cy, r, a0, a1, n = 48) =>
+      Array.from({ length: n + 1 }, (_, k) => {
+        const a = ((a0 + ((a1 - a0) * k) / n) * Math.PI) / 180;
+        return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+      });
+
+    const GLYPHS = [
+      { x0: 0, strokes: [[[58, 64], [112, 22], [112, 258]], [[52, 258], [172, 258]]] },
+      { x0: 228, strokes: [[...arc(100, 86, 64, 198, 378), [36, 258], [172, 258]]] },
+      { x0: 462, strokes: [[[22, 236], [4, 290]]] },
+      { x0: 540, strokes: [arc(100, 76, 53, -90, 270, 56), arc(100, 198, 62, -90, 270, 64)] },
+      { x0: 772, strokes: [[[142, 258], [142, 22], [26, 188], [118, 188]], [[164, 188], [200, 188]]] },
+      { x0: 1004, strokes: [[[26, 24], [176, 24], [84, 258]]] },
+    ];
+    const GLYPH_RAW_W = 1204;
+    const GLYPH_RAW_H = 290;
+
+    let stageW = 924;
+    let stageH = 340;
+    let dpr = 1;
+    let dotR = 5.6;
+
+    // Precomputed formation coordinates
+    let gridPts = [];
+    let clusterPts = [];
+    let barPts = [];
+    let digitPts = [];
+    let clusterCenters = [];
+    let clusterRadii = [];
+    let barCentersX = [];
+    let barBaseY = 286;
+    let barTopYs = [];
+    let barSp = 13;
+
+    // Dynamic overlay labels for clusters & bars
+    const clusterLabelEls = [];
+    const barLabelEls = [];
+    if (labelsHost) {
+      labelsHost.innerHTML = "";
+      for (let g = 0; g < 3; g++) {
+        const cl = document.createElement("div");
+        cl.className = "mb-swarm__lbl";
+        cl.innerHTML = `<div class="mb-swarm__lbl-k">${GROUP_NAME[g]}</div><div class="mb-swarm__lbl-v">${GROUP_VAL[g]}</div><div class="mb-swarm__lbl-p">${GROUP_PCT[g]} share</div>`;
+        labelsHost.appendChild(cl);
+        clusterLabelEls.push(cl);
+
+        const bl = document.createElement("div");
+        bl.className = "mb-swarm__lbl";
+        bl.innerHTML = `<div class="mb-swarm__lbl-v">${GROUP_VAL[g]}</div><div class="mb-swarm__lbl-k">${GROUP_NAME[g]} · ${GROUP_PCT[g]}</div>`;
+        labelsHost.appendChild(bl);
+        barLabelEls.push(bl);
+      }
+    }
+
+    function computeFormations() {
+      const narrow = stageW < 600;
+      dotR = narrow ? 4.3 : clamp(stageW * 0.0063, 5.2, 6.2);
+
+      // Act 0: Clean 18×8 (or 12×12) matrix grid breakdown with gentle breathing room
+      const cols = narrow ? 12 : 18;
+      const rows = Math.ceil(N / cols);
+      const gxGap = Math.min(narrow ? 24 : 36, (stageW - 92) / (cols - 1));
+      const gyGap = Math.min(narrow ? 20 : 28, (stageH - 86) / Math.max(1, rows - 1));
+      const gx0 = (stageW - (cols - 1) * gxGap) / 2;
+      const gy0 = (stageH - (rows - 1) * gyGap) / 2 - 4;
+      gridPts = Array.from({ length: N }, (_, i) => [
+        gx0 + (i % cols) * gxGap,
+        gy0 + Math.floor(i / cols) * gyGap,
+      ]);
+
+      // Act 1: 3 Vogel sunflower spiral proportional clusters
+      clusterCenters = [
+        [stageW * 0.25, stageH * 0.56],
+        [stageW * 0.54, stageH * 0.56],
+        [stageW * 0.79, stageH * 0.56],
+      ];
+      const vogel = dotR * (narrow ? 1.52 : 1.56);
+      clusterRadii = GROUP_N.map((n) => vogel * Math.sqrt(n) + dotR);
+      clusterPts = Array.from({ length: N }, (_, i) => {
+        const g = groupOf(i);
+        const k = idxIn(i) + 0.5;
+        const r = vogel * Math.sqrt(k);
+        const a = k * 2.39996 + g;
+        return [clusterCenters[g][0] + r * Math.cos(a), clusterCenters[g][1] + r * Math.sin(a)];
+      });
+
+      // Act 2: 3 stacked unit-dot columns (6 columns wide per bar)
+      const bCols = narrow ? 5 : 6;
+      barSp = dotR * (narrow ? 2.38 : 2.35);
+      barBaseY = stageH - (narrow ? 42 : 48);
+      barCentersX = [stageW * 0.25, stageW * 0.54, stageW * 0.79];
+      barPts = Array.from({ length: N }, (_, i) => {
+        const g = groupOf(i);
+        const k = idxIn(i);
+        const col = k % bCols;
+        const row = Math.floor(k / bCols);
+        return [
+          barCentersX[g] + (col - (bCols - 1) / 2) * barSp,
+          barBaseY - dotR - row * barSp,
+        ];
+      });
+      barTopYs = GROUP_N.map((n) => barBaseY - dotR - (Math.ceil(n / bCols) - 1) * barSp);
+
+      // Act 3: Equal arc-length numeral "12,847" across 144 dots
+      const targetGW = Math.min(stageW * 0.78, narrow ? 360 : 620);
+      const scale = Math.min(targetGW / GLYPH_RAW_W, (stageH * 0.62) / GLYPH_RAW_H);
+      const gw = GLYPH_RAW_W * scale;
+      const gh = GLYPH_RAW_H * scale;
+      const ox = (stageW - gw) / 2;
+      const oy = (stageH - gh) / 2 - 4;
+
+      const segs = [];
+      GLYPHS.forEach(({ x0, strokes }) => {
+        strokes.forEach((s) => {
+          for (let k = 0; k < s.length - 1; k++) {
+            const a = [ox + (x0 + s[k][0]) * scale, oy + s[k][1] * scale];
+            const b = [ox + (x0 + s[k + 1][0]) * scale, oy + s[k + 1][1] * scale];
+            segs.push({ a, b, len: Math.hypot(b[0] - a[0], b[1] - a[1]) });
+          }
+        });
+      });
+      const totalLen = segs.reduce((s, seg) => s + seg.len, 0);
+      digitPts = [];
+      let si = 0;
+      let acc = 0;
+      for (let k = 0; k < N; k++) {
+        const target = ((k + 0.5) / N) * totalLen;
+        while (si < segs.length - 1 && acc + segs[si].len < target) acc += segs[si++].len;
+        const { a, b, len } = segs[si];
+        const u = len > 0 ? (target - acc) / len : 0;
+        digitPts.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]);
+      }
+    }
+
+    function syncSwatches() {
+      swatchEls.forEach((el, g) => {
+        const c = palette.groups[g];
+        el.style.background = `linear-gradient(180deg, ${rgbStr(c[0])}, ${rgbStr(c[1])})`;
+      });
+    }
+
+    function resize() {
+      if (!stageEl || !canvas) return;
+      const rect = stageEl.getBoundingClientRect();
+      stageW = Math.max(260, rect.width || 924);
+      stageH = Math.max(220, rect.height || 340);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(stageW * dpr);
+      canvas.height = Math.round(stageH * dpr);
+      if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      computeFormations();
+    }
+
+    function stagOf(i, phase) {
+      if (phase === 0) return rnd(i, 7) * STAG;
+      if (phase === 1) {
+        const bCols = stageW < 600 ? 5 : 6;
+        const rows = Math.ceil(GROUP_N[groupOf(i)] / bCols);
+        const r = Math.floor(idxIn(i) / bCols);
+        return Math.sqrt(r / Math.max(1, rows - 1)) * STAG + rnd(i, 13) * 2;
+      }
+      const minX = stageW * 0.1;
+      const span = Math.max(1, stageW * 0.8);
+      return clamp((digitPts[i][0] - minX) / span, 0, 1) * (STAG + 4) + rnd(i, 14) * 1.4;
+    }
+
+    function popDelay(i) {
+      const p = gridPts[i];
+      const d = Math.hypot(p[0] - stageW / 2, (p[1] - stageH / 2) * 1.4) / (stageW * 0.52);
+      return easeOut(clamp(d, 0, 1)) * 10;
+    }
+
+    function posAt(i, f) {
+      const g = gridPts[i];
+      const dx = reduced ? 0 : 4.5 * Math.sin(f / 21 + rnd(i, 8) * 6.28);
+      const dy = reduced ? 0 : 3.5 * Math.cos(f / 27 + rnd(i, 9) * 6.28);
+      let x = g[0] + dx;
+      let y = g[1] + dy;
+
+      const m1 = reduced ? (f >= M1 ? 1 : 0) : springAt(f - M1 - stagOf(i, 0));
+      x = mix(x, clusterPts[i][0], m1);
+      y = mix(y, clusterPts[i][1], m1);
+
+      const m2 = reduced ? (f >= M2 ? 1 : 0) : springAt(f - M2 - stagOf(i, 1));
+      x = mix(x, barPts[i][0], m2);
+      y = mix(y, barPts[i][1], m2);
+
+      const m3 = reduced ? (f >= M3 ? 1 : 0) : springAt(f - M3 - stagOf(i, 2));
+      x = mix(x, digitPts[i][0], m3);
+      y = mix(y, digitPts[i][1], m3);
+
+      return [x, y];
+    }
+
+    function activeActOf(f) {
+      if (f >= M3) return 3;
+      if (f >= M2) return 2;
+      if (f >= M1) return 1;
+      return 0;
+    }
+
+    function applyFrame(f) {
+      const evalF = reduced ? 160 : f;
+      const act = activeActOf(evalF);
+      const heroColor = rgbStr(palette.groups[1][0]);
+
+      // Crossfading editorial headlines
+      const ranges = [
+        [0, M1 + 2],
+        [M1 + 8, M2 + 2],
+        [M2 + 8, M3 + 2],
+        [M3 + 10, TOTAL_FRAMES + 40],
+      ];
+      headlineEls.forEach((el, k) => {
+        const [inF, outF] = ranges[k];
+        const enter = k === 0 ? ramp(evalF, 0, 10, easeSnappy) : ramp(evalF, inF, 12, easeSnappy);
+        const exit = k === 3 ? 0 : ramp(evalF, outF - 8, 9, easeExit);
+        const op = Math.max(0, Math.min(enter, 1 - exit));
+        const ty = (1 - enter) * 18 - exit * 18;
+        el.style.opacity = op.toFixed(3);
+        el.style.transform = `translate3d(0, ${ty.toFixed(2)}px, 0)`;
+      });
+
+      // Active pills
+      pillEls.forEach((el, k) => el.classList.toggle("is-active", k === act));
+
+      // Synchronized KPI counter animates subtly across acts
+      if (kpiValEl) {
+        let count = TOTAL_NUM;
+        if (evalF < M1) {
+          count = Math.round(mix(0, TOTAL_NUM, ramp(evalF, 2, 18, easeOut)));
+        } else if (evalF < M2) {
+          count = Math.round(mix(TOTAL_NUM, GROUP_NUM[1], ramp(evalF, M1 + 4, 16, easeSmooth)));
+        } else if (evalF < M3) {
+          count = GROUP_NUM[1];
+        } else {
+          count = Math.round(mix(GROUP_NUM[1], TOTAL_NUM, ramp(evalF, M3 + 4, 18, easeOut)));
+        }
+        kpiValEl.textContent = fmt(count);
+        kpiValEl.style.color = act === 1 || act === 2 ? heroColor : "";
+      }
+
+      // Cluster labels
+      const clusterOp = Math.min(ramp(evalF, 36, 12, easeOut), 1 - ramp(evalF, M2 - 4, 8, easeExit));
+      clusterLabelEls.forEach((el, g) => {
+        el.style.opacity = clusterOp.toFixed(3);
+        const yRise = mix(10, 0, ramp(evalF, 36 + g * 3, 12, easeSnappy));
+        el.style.left = `${clusterCenters[g][0].toFixed(1)}px`;
+        el.style.top = `${Math.max(6, clusterCenters[g][1] - clusterRadii[g] - 58 + yRise).toFixed(1)}px`;
+        const valNode = el.querySelector(".mb-swarm__lbl-v");
+        const kNode = el.querySelector(".mb-swarm__lbl-k");
+        if (valNode) valNode.style.color = g === 1 ? heroColor : "";
+        if (kNode) kNode.style.color = g === 1 ? heroColor : "";
+      });
+
+      // Bar labels
+      const barOp = Math.min(ramp(evalF, 74, 12, easeOut), 1 - ramp(evalF, M3 - 4, 8, easeExit));
+      barLabelEls.forEach((el, g) => {
+        el.style.opacity = barOp.toFixed(3);
+        const yRise = mix(10, 0, ramp(evalF, 74 + g * 3, 12, easeSnappy));
+        el.style.left = `${barCentersX[g].toFixed(1)}px`;
+        el.style.top = `${Math.max(6, barTopYs[g] - dotR - 46 + yRise).toFixed(1)}px`;
+        const valNode = el.querySelector(".mb-swarm__lbl-v");
+        if (valNode) valNode.style.color = g === 1 ? heroColor : "";
+      });
+
+      // Bottom legend emphasizes ratio comparison
+      legendEls.forEach((el, g) => {
+        const legIn = evalF >= 116 ? ramp(evalF, 116 + g * 4, 12, easeSnappy) : 0.72;
+        el.style.opacity = (act === 1 || act === 2 ? (g === 1 ? 1 : 0.62) : legIn).toFixed(3);
+        const nameEl = el.querySelector(".mb-swarm__leg-name");
+        if (nameEl) nameEl.style.color = g === 1 ? heroColor : "";
+      });
+
+      // ── High-DPI Canvas Rendering ──
+      if (!ctx) return;
+      ctx.clearRect(0, 0, stageW, stageH);
+
+      // Gentle final push-in camera during Act 3 hold
+      const cam = reduced ? 1 : mix(1, 1.022, ramp(evalF, M3 + 22, TOTAL_FRAMES - M3 - 22, easeSmooth));
+      ctx.save();
+      ctx.translate(stageW / 2, stageH / 2);
+      ctx.scale(cam, cam);
+      ctx.translate(-stageW / 2, -stageH / 2);
+
+      // Subtle bar comparison baseline
+      const baseScale = Math.min(ramp(evalF, M2 + 4, 16, easeSnappy), 1 - ramp(evalF, M3 - 4, 8, easeExit));
+      if (baseScale > 0.01) {
+        const x0 = stageW * 0.14;
+        const bw = stageW * 0.74;
+        ctx.save();
+        ctx.fillStyle = rgbStr(palette.ink, 0.75);
+        ctx.fillRect(x0, barBaseY + 3, bw * baseScale, 2);
+
+        // Highlight halo column behind hero ratio ("Launch film")
+        ctx.fillStyle = rgbStr(palette.groups[1][0], palette.dark ? 0.09 : 0.07);
+        const colW = (stageW < 600 ? 5 : 6) * barSp + 14;
+        ctx.beginPath();
+        ctx.roundRect(
+          barCentersX[1] - colW / 2,
+          barTopYs[1] - dotR - 10,
+          colW,
+          barBaseY - (barTopYs[1] - dotR - 10) + 2,
+          12,
+        );
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Draw all 144 glossy beads with velocity-driven capsule stretch
+      for (let i = 0; i < N; i++) {
+        const p = posAt(i, evalF);
+        const q = reduced ? p : posAt(i, evalF - 1);
+        const vx = p[0] - q[0];
+        const vy = p[1] - q[1];
+        const sp = Math.hypot(vx, vy);
+        const stretch = reduced ? 0 : Math.min(sp * 0.55, dotR * 2.1);
+        const ang = sp > 0.25 ? Math.atan2(vy, vx) : 0;
+        const pop = reduced ? 1 : springAt(evalF - popDelay(i), 12, 200, 0.8);
+        if (pop <= 0.02) continue;
+
+        const g = groupOf(i);
+        const land = ramp(evalF, M3 + stagOf(i, 2) + 8, 12, easeOut);
+        const cTop = mixRgb(palette.groups[g][0], palette.numeral[0], land * 0.92);
+        const cBot = mixRgb(palette.groups[g][1], palette.numeral[1], land * 0.92);
+
+        const rx = dotR + stretch * 0.5;
+        const ry = dotR * (1 - Math.min(stretch / (dotR * 14), 0.18));
+        const w = rx * 2 * pop;
+        const h = ry * 2 * pop;
+
+        ctx.save();
+        ctx.translate(p[0], p[1]);
+        if (ang !== 0) ctx.rotate(ang);
+
+        // Soft grounded contact shadow
+        ctx.fillStyle = rgbStr(palette.dark ? [0, 0, 0] : palette.ink, palette.dark ? 0.36 : 0.14);
+        ctx.beginPath();
+        ctx.roundRect(-w / 2, -h / 2 + 1.8, w, h, h / 2);
+        ctx.fill();
+
+        // Bead body gradient
+        const grad = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+        grad.addColorStop(0, rgbStr(cTop));
+        grad.addColorStop(1, rgbStr(cBot));
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.roundRect(-w / 2, -h / 2, w, h, h / 2);
+        ctx.fill();
+
+        // Subtle specular top glint
+        ctx.strokeStyle = rgbStr([255, 255, 255], palette.dark ? 0.32 : 0.42);
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(-w * 0.24, -h * 0.26);
+        ctx.lineTo(w * 0.24, -h * 0.26);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    const ACT_FRAME = [14, 54, 92, 152];
+    let lastFrame = reduced ? 152 : 0;
+    let manualLock = false;
+    let jumpRaf = 0;
+    let jumpFrom = 0;
+    let jumpTo = 0;
+    let jumpStartTs = 0;
+
+    function tickJump(now) {
+      const t = clamp((now - jumpStartTs) / 860, 0, 1);
+      lastFrame = mix(jumpFrom, jumpTo, easeSmooth(t));
+      applyFrame(lastFrame);
+      if (t < 1) {
+        jumpRaf = requestAnimationFrame(tickJump);
+      } else {
+        jumpRaf = 0;
+      }
+    }
+
+    const listeners = [];
+    pillEls.forEach((pill) => {
+      const actIdx = Number(pill.dataset.act || 0);
+      const onClick = () => {
+        manualLock = true;
+        if (jumpRaf) cancelAnimationFrame(jumpRaf);
+        jumpTo = ACT_FRAME[clamp(actIdx, 0, 3)];
+        if (reduced) {
+          lastFrame = jumpTo;
+          applyFrame(lastFrame);
+          return;
+        }
+        jumpFrom = lastFrame;
+        jumpStartTs = performance.now();
+        jumpRaf = requestAnimationFrame(tickJump);
+      };
+      pill.addEventListener("click", onClick);
+      listeners.push([pill, "click", onClick]);
+    });
+
+    const mo = typeof MutationObserver !== "undefined"
+      ? new MutationObserver(() => {
+          palette = readPalette();
+          syncSwatches();
+          applyFrame(lastFrame);
+        })
+      : null;
+    if (mo) {
+      mo.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class", "data-theme"] });
+      mo.observe(root, { attributes: true, attributeFilter: ["style", "class", "data-theme"] });
+    }
+
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          resize();
+          applyFrame(lastFrame);
+        })
+      : null;
+    if (ro && stageEl) ro.observe(stageEl);
+
+    resize();
+    palette = readPalette();
+    syncSwatches();
+    applyFrame(lastFrame);
+
+    function setProgress(t) {
+      if (manualLock) return;
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastFrame = p * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        if (jumpRaf) cancelAnimationFrame(jumpRaf);
+        if (ro) ro.disconnect();
+        if (mo) mo.disconnect();
+        listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+      },
+    };
+  };
+</script>

@@ -1,0 +1,147 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-avatar-bracket-carousel",
+  "name": "句内对焦框头像弹簧轮换",
+  "name_en": "Headline Focus Bracket Carousel",
+  "category": "media-showcase",
+  "tags": [
+    "bracket",
+    "focus-frame",
+    "carousel",
+    "headline",
+    "spring",
+    "depth-of-field",
+    "对焦框",
+    "句内轮换",
+    "弹簧切换",
+    "景深虚化"
+  ],
+  "content_shape": "logo-or-gallery-strip",
+  "narrative_jobs": [
+    "focus-on-detail",
+    "unpack-steps"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "showcase",
+    "reveal",
+    "morph"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "“Your [photo] Studio” 句内填空排版：纯 CSS 四角对焦框开场收拢锁定槽位并静止不动，4 张摄影头像槽位随单一连续位置量垂直弹簧轮换三次，入框放大清晰并带速度微拉伸，出框按距离同步缩小淡化模糊，下方角色标签以陡峭斜率无缝换字。",
+  "use_when": [
+    "一句话表达“同一位置切换多种角色 / 摄影风格 / 工作流能力”",
+    "Hero 主标中嵌入多图视觉槽位打造紧凑记忆点",
+    "希望两侧标题纹丝不动、仅槽内焦点产生清晰节拍感"
+  ],
+  "avoid_when": [
+    "单次轮换间隔过短（<0.12）导致观众读不完角色标签",
+    "同时叠加超过 6 张槽位而不顺延切换节拍"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏等比收紧字号、槽位边长与步距，保留四角对焦框与弹簧垂直轮换",
+    "reduced_motion": "直接定格首张清晰聚焦态与完整标题，取消弹簧轮换、模糊与呼吸"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "prefix",
+      "type": "text",
+      "required": false,
+      "desc": "槽位左侧固定主词"
+    },
+    {
+      "key": "suffix",
+      "type": "text",
+      "required": false,
+      "desc": "槽位右侧固定主词"
+    },
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "第 1 张轮换摄影图槽位"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "第 2 张轮换摄影图槽位"
+    },
+    {
+      "key": "photo_3",
+      "type": "image",
+      "required": true,
+      "desc": "第 3 张轮换摄影图槽位"
+    },
+    {
+      "key": "photo_4",
+      "type": "image",
+      "required": true,
+      "desc": "第 4 张轮换摄影图槽位"
+    }
+  ],
+  "params": {
+    "spring_bounce": {
+      "default": 0.25,
+      "range": [
+        0.1,
+        0.45
+      ],
+      "desc": "每次垂直弹簧切换的回弹系数"
+    },
+    "breath_scale": {
+      "default": 0.07,
+      "range": [
+        0.02,
+        0.14
+      ],
+      "desc": "切换瞬间四角对焦框的呼吸放大比例"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:avatar-bracket-carousel",
+    "license": "Apache-2.0"
+  }
+}

@@ -1,0 +1,136 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-list-stack-press",
+  "name": "列表堆叠压弹与里程计计数",
+  "name_en": "List Stack Press & Odometer Counter",
+  "category": "data-callouts",
+  "tags": [
+    "list",
+    "stack",
+    "press",
+    "odometer",
+    "counter",
+    "feed",
+    "changelog",
+    "列表",
+    "堆叠",
+    "压弹",
+    "计数器"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "unpack-steps",
+    "elevate-number"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "section",
+    "card"
+  ],
+  "intents": [
+    "reveal",
+    "callout",
+    "showcase"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "heavy",
+  "quality_score": 9.2,
+  "risk_tier": "safe",
+  "summary": "计数器提前 6f 预备微缩亮起，5 张动态列表卡按 12f 等距节拍从底部带着交替 ±2° 倾斜与纵深模糊飞上摞起；每张新卡落地将下方已落定卡片压下 6px 并在 8f 内回弹，滞后 2–3f 刷出高亮条、收尾整摞掠过一次柔光扫光，右上角连续里程计同步滚动跳格。",
+  "use_when": [
+    "动态流、收件箱、研究雷达或更新日志等强调“持续积累”的列表展示",
+    "需要让数量增长具备物理重量感与反馈节奏的产品发布页",
+    "4–6 条简短条目配合核心累计数一起呈现"
+  ],
+  "avoid_when": [
+    "需要用户同时横向对比多列字段的密集表格",
+    "超过 10 条无分页的长列表"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏改为计数器置顶紧凑排布，保留逐条飞入压弹与高亮跟进",
+    "reduced_motion": "跳过飞入、压弹、模糊与扫光，直接呈现完整已落定列表与最终计数"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部眉题标签"
+    },
+    {
+      "key": "counter_label",
+      "type": "text",
+      "required": false,
+      "desc": "计数器上方短标题"
+    },
+    {
+      "key": "counter_sub",
+      "type": "text",
+      "required": false,
+      "desc": "计数器下方说明文字"
+    },
+    {
+      "key": "items",
+      "type": "list",
+      "required": true,
+      "desc": "5 条堆叠列表项（序号标签、标题、关键词高亮片段、时间戳）"
+    }
+  ],
+  "params": {
+    "cue_step": {
+      "default": 12,
+      "range": [
+        8,
+        18
+      ],
+      "desc": "相邻卡片起飞的间隔帧数（30fps）"
+    },
+    "press_px": {
+      "default": 6,
+      "range": [
+        2,
+        12
+      ],
+      "desc": "新卡落地时整摞被压下的最大位移（px）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:list-stack-press",
+    "license": "Apache-2.0"
+  }
+}

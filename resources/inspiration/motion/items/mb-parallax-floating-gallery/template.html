@@ -1,0 +1,349 @@
+<!-- MOTION BLOCK: mb-parallax-floating-gallery | 1:1 exponential-easing depth parallax adapted from danielpetho/fancy (MIT) -->
+<section class="mb-pfloat" data-motion-id="mb-parallax-floating-gallery" aria-label="四层视差漂浮画廊">
+  <div class="mb-pfloat__field" aria-hidden="true"></div>
+
+  <div class="mb-pfloat__layer" data-depth="0.5">
+    <figure class="mb-pfloat__card mb-pfloat__card--1">
+      <img class="mb-pfloat__img" data-slot="photo_1" alt="极简工作台自然光影" draggable="false" />
+      <span class="mb-pfloat__tag">0.5×</span>
+    </figure>
+  </div>
+
+  <div class="mb-pfloat__layer" data-depth="1.0">
+    <figure class="mb-pfloat__card mb-pfloat__card--2">
+      <img class="mb-pfloat__img" data-slot="photo_2" alt="现代建筑玻璃棱镜光影" draggable="false" />
+      <span class="mb-pfloat__tag">1.0×</span>
+    </figure>
+  </div>
+
+  <div class="mb-pfloat__layer" data-depth="1.6">
+    <figure class="mb-pfloat__card mb-pfloat__card--3">
+      <img class="mb-pfloat__img" data-slot="photo_3" alt="参数曲面雕塑光影" draggable="false" />
+      <span class="mb-pfloat__tag">1.6×</span>
+    </figure>
+  </div>
+
+  <div class="mb-pfloat__layer" data-depth="2.2">
+    <figure class="mb-pfloat__card mb-pfloat__card--4">
+      <img class="mb-pfloat__img" data-slot="photo_4" alt="雾紫极简雪坡留白" draggable="false" />
+      <span class="mb-pfloat__tag">2.2×</span>
+    </figure>
+  </div>
+
+  <div class="mb-pfloat__center">
+    <span class="mb-pfloat__eyebrow">DEPTH PARALLAX</span>
+    <h2 class="mb-pfloat__title">让画面随视线浮起来</h2>
+    <p class="mb-pfloat__sub">四张作品按不同景深速率独立漂移，随视线自然展开层次。</p>
+    <div class="mb-pfloat__meta" aria-hidden="true">
+      <span>0.5×</span>
+      <span>1.0×</span>
+      <span>1.6×</span>
+      <span>2.2×</span>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-parallax-floating-gallery">
+  .mb-pfloat {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 28px;
+    border: 1px solid var(--line);
+    background: var(--surface-subtle, var(--bg));
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    box-shadow: var(--shadow-card);
+  }
+  .mb-pfloat__field {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(circle at 22% 24%, color-mix(in srgb, var(--accent-soft, var(--ink)) 16%, transparent), transparent 46%),
+      radial-gradient(circle at 78% 76%, color-mix(in srgb, var(--surface) 75%, transparent), transparent 52%),
+      radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--surface) 58%, transparent), transparent 68%);
+    pointer-events: none;
+  }
+  .mb-pfloat__layer {
+    position: absolute;
+    will-change: transform;
+    z-index: 4;
+  }
+  .mb-pfloat__layer[data-depth="0.5"] {
+    top: 10%;
+    left: 6.5%;
+    z-index: 2;
+  }
+  .mb-pfloat__layer[data-depth="1.0"] {
+    top: 8.5%;
+    right: 6.5%;
+    z-index: 3;
+  }
+  .mb-pfloat__layer[data-depth="1.6"] {
+    bottom: 9.5%;
+    left: 8%;
+    z-index: 5;
+  }
+  .mb-pfloat__layer[data-depth="2.2"] {
+    bottom: 8.5%;
+    right: 6.5%;
+    z-index: 6;
+  }
+  .mb-pfloat__card {
+    position: relative;
+    margin: 0;
+    padding: 6px;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 260ms ease;
+    cursor: pointer;
+  }
+  .mb-pfloat__card:hover {
+    transform: scale(1.045);
+    box-shadow: var(--shadow-elevated);
+  }
+  .mb-pfloat__card--1 {
+    width: clamp(128px, 17vw, 172px);
+    aspect-ratio: 4 / 3;
+  }
+  .mb-pfloat__card--2 {
+    width: clamp(144px, 19vw, 196px);
+    aspect-ratio: 16 / 11;
+  }
+  .mb-pfloat__card--3 {
+    width: clamp(150px, 20vw, 208px);
+    aspect-ratio: 16 / 11;
+  }
+  .mb-pfloat__card--4 {
+    width: clamp(160px, 21.5vw, 224px);
+    aspect-ratio: 4 / 3;
+    box-shadow: var(--shadow-elevated);
+  }
+  .mb-pfloat__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    border-radius: 11px;
+    pointer-events: none;
+    user-select: none;
+  }
+  .mb-pfloat__tag {
+    position: absolute;
+    left: 13px;
+    bottom: 13px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(12, 13, 17, 0.62);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: rgba(248, 249, 252, 0.94);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    pointer-events: none;
+  }
+  .mb-pfloat__center {
+    position: relative;
+    z-index: 12;
+    max-width: 440px;
+    padding: 0 20px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .mb-pfloat__eyebrow {
+    padding: 4px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-pfloat__title {
+    margin: 0;
+    font-size: clamp(26px, 4.1vw, 40px);
+    font-weight: 760;
+    letter-spacing: -0.04em;
+    line-height: 1.12;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+  .mb-pfloat__sub {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: var(--muted);
+    max-width: 44ch;
+    text-wrap: balance;
+  }
+  .mb-pfloat__meta {
+    margin-top: 2px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  .mb-pfloat__meta span + span::before {
+    content: "·";
+    margin-right: 6px;
+    opacity: 0.45;
+  }
+  @media (max-width: 640px) {
+    .mb-pfloat {
+      border-radius: 22px;
+    }
+    .mb-pfloat__card--1 { width: 108px; }
+    .mb-pfloat__card--2 { width: 118px; }
+    .mb-pfloat__card--3 { width: 120px; }
+    .mb-pfloat__card--4 { width: 128px; }
+    .mb-pfloat__center { max-width: 280px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-pfloat__layer {
+      transform: none !important;
+    }
+    .mb-pfloat__card:hover {
+      transform: none;
+    }
+  }
+</style>
+<script data-motion-block="mb-parallax-floating-gallery">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-parallax-floating-gallery"] = function mountParallaxFloatingGallery(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const layerNodes = Array.from(root.querySelectorAll(".mb-pfloat__layer"));
+    if (layerNodes.length === 0) return { setProgress() {}, destroy() {} };
+
+    // Exact upstream defaults from danielpetho/fancy:parallax-floating (MIT)
+    const sensitivity = typeof opts.sensitivity === "number" ? opts.sensitivity : -1;
+    const easingFactor = typeof opts.easing_factor === "number" ? opts.easing_factor : 0.05;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const layers = layerNodes.map((element) => ({
+      element,
+      depth: Number.parseFloat(element.dataset.depth || "1") || 1,
+      x: 0,
+      y: 0,
+    }));
+
+    let hovered = false;
+    let pointerX = 0;
+    let pointerY = 0;
+    let orbitX = 0;
+    let orbitY = 0;
+    let rafId = 0;
+    let lastTs = performance.now();
+
+    function applyImmediate(srcX, srcY) {
+      for (const layer of layers) {
+        const strength = (layer.depth * sensitivity) / 20;
+        layer.x = srcX * strength;
+        layer.y = srcY * strength;
+        layer.element.style.transform = `translate3d(${layer.x.toFixed(2)}px, ${layer.y.toFixed(2)}px, 0)`;
+      }
+    }
+
+    function step(now) {
+      const dt = Math.min(Math.max((now - lastTs) / 1000, 0.001), 0.05);
+      lastTs = now;
+      if (!reduced) {
+        // Exact upstream exponential smoothing (equals easingFactor = 0.05 per 60Hz frame)
+        const alpha = 1 - Math.pow(1 - easingFactor, dt * 60);
+        const srcX = hovered ? pointerX : orbitX;
+        const srcY = hovered ? pointerY : orbitY;
+        for (const layer of layers) {
+          const strength = (layer.depth * sensitivity) / 20;
+          const targetX = srcX * strength;
+          const targetY = srcY * strength;
+          layer.x += (targetX - layer.x) * alpha;
+          layer.y += (targetY - layer.y) * alpha;
+          layer.element.style.transform = `translate3d(${layer.x.toFixed(2)}px, ${layer.y.toFixed(2)}px, 0)`;
+        }
+      }
+      rafId = requestAnimationFrame(step);
+    }
+
+    const onEnter = () => {
+      hovered = true;
+    };
+    const onMove = (e) => {
+      const rect = root.getBoundingClientRect();
+      pointerX = e.clientX - (rect.left + rect.width / 2);
+      pointerY = e.clientY - (rect.top + rect.height / 2);
+      hovered = true;
+    };
+    const onTouchMove = (e) => {
+      const touch = e.touches[0];
+      if (!touch) return;
+      const rect = root.getBoundingClientRect();
+      pointerX = touch.clientX - (rect.left + rect.width / 2);
+      pointerY = touch.clientY - (rect.top + rect.height / 2);
+      hovered = true;
+    };
+    const onLeave = () => {
+      hovered = false;
+    };
+
+    root.addEventListener("pointerenter", onEnter);
+    root.addEventListener("pointermove", onMove);
+    root.addEventListener("touchmove", onTouchMove, { passive: true });
+    root.addEventListener("pointerleave", onLeave);
+
+    let hasInitializedOrbit = false;
+    function setProgress(t) {
+      if (reduced || hovered) return;
+      const clamped = Math.max(0, Math.min(1, t));
+      const rect = root.getBoundingClientRect();
+      const rx = (rect.width || 900) * 0.36;
+      const ry = (rect.height || 520) * 0.38;
+      const theta = clamped * Math.PI * 2;
+      orbitX = Math.cos(theta) * rx;
+      orbitY = Math.sin(theta) * ry;
+      if (!hasInitializedOrbit) {
+        hasInitializedOrbit = true;
+        applyImmediate(orbitX, orbitY);
+      }
+    }
+
+    if (!reduced) {
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(step);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        root.removeEventListener("pointerenter", onEnter);
+        root.removeEventListener("pointermove", onMove);
+        root.removeEventListener("touchmove", onTouchMove);
+        root.removeEventListener("pointerleave", onLeave);
+      },
+    };
+  };
+</script>

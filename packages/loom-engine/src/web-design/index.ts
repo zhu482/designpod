@@ -54,34 +54,84 @@ export function stripHallucinatedExternalStockImages(html: string): string {
     .replace(HALLUCINATED_STOCK_BG_URL_RE, "none");
 }
 
+const DP_LIFECYCLE_SHIM_TAG =
+  '<script data-loom-lifecycle-shim="1">(function(){if(window.__dpLifecycleShim)return;if(typeof window.requestAnimationFrame!=="function"||typeof window.cancelAnimationFrame!=="function")return;var origRaf=window.requestAnimationFrame.bind(window),origCancel=window.cancelAnimationFrame.bind(window),suspended=false,seq=1,queued=new Map(),resumed=new Map(),pausedVideos=[],host=window.parent;try{window.requestAnimationFrame=function(cb){if(typeof cb!=="function")return origRaf(cb);if(!suspended)return origRaf(cb);var id=-seq++;queued.set(id,cb);return id;};window.cancelAnimationFrame=function(id){if(queued.has(id)){queued.delete(id);return;}if(resumed.has(id)){var entry=resumed.get(id);resumed.delete(id);origCancel(entry.id);return;}origCancel(id);};}catch(e){return;}window.__dpLifecycleShim=1;function setSuspended(next){if(next===suspended)return;suspended=next;if(suspended){resumed.forEach(function(entry,negId){origCancel(entry.id);queued.set(negId,entry.cb);});resumed.clear();pausedVideos=[];document.querySelectorAll("video").forEach(function(v){if(!v.paused&&!v.ended){pausedVideos.push(v);try{v.pause();}catch(e){}}});window.dispatchEvent(new CustomEvent("dp-canvas-suspend"));}else{var entries=Array.from(queued.entries());queued.clear();entries.forEach(function(pair){var negId=pair[0],cb=pair[1];try{var realId=origRaf(function(ts){resumed.delete(negId);if(suspended){queued.set(negId,cb);return;}cb(ts);});resumed.set(negId,{id:realId,cb:cb});}catch(e){}});var vids=pausedVideos.slice();pausedVideos=[];vids.forEach(function(v){if(!v.isConnected)return;try{var p=v.play();if(p&&p.catch)p.catch(function(){});}catch(e){}});window.dispatchEvent(new CustomEvent("dp-canvas-resume"));}}window.addEventListener("message",function(ev){if(!host||host===window||ev.source!==host)return;var d=ev&&ev.data;if(!d||typeof d!=="object")return;if(d.type==="dp:suspend")setSuspended(true);else if(d.type==="dp:resume")setSuspended(false);});})();</script>';
+
+const SKIP_HTML_RAW_BLOCK_RE =
+  /<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>|<textarea\b[^>]*>[\s\S]*?<\/textarea>/gi;
+
+function findFirstRealHtmlTagMatch(
+  html: string,
+  tagRe: RegExp,
+): { readonly index: number; readonly match: string } | null {
+  const masked = html.replace(SKIP_HTML_RAW_BLOCK_RE, (m) => " ".repeat(m.length));
+  const hit = tagRe.exec(masked);
+  if (!hit || hit.index === undefined) return null;
+  return { index: hit.index, match: html.slice(hit.index, hit.index + hit[0].length) };
+}
+
+/**
+ * Injects an idempotent `dp:lifecycle` suspend/resume shim into full HTML documents so the canvas
+ * host can freeze off-screen `requestAnimationFrame` loops and `<video>` playback cleanly when
+ * another card takes focus, without altering normal standalone browser behavior.
+ */
+export function injectCanvasLifecycleShim(html: string): string {
+  if (!html || /data-loom-lifecycle-shim=/i.test(html)) return html;
+  const headOpen = findFirstRealHtmlTagMatch(html, /<head\b[^>]*>/i);
+  if (headOpen) {
+    const insertAt = headOpen.index + headOpen.match.length;
+    return `${html.slice(0, insertAt)}\n${DP_LIFECYCLE_SHIM_TAG}${html.slice(insertAt)}`;
+  }
+  const headClose = findFirstRealHtmlTagMatch(html, /<\/head>/i);
+  if (headClose) {
+    return `${html.slice(0, headClose.index)}${DP_LIFECYCLE_SHIM_TAG}\n${html.slice(headClose.index)}`;
+  }
+  const bodyOpen = findFirstRealHtmlTagMatch(html, /<body\b[^>]*>/i);
+  if (bodyOpen) {
+    return `${html.slice(0, bodyOpen.index)}${DP_LIFECYCLE_SHIM_TAG}\n${html.slice(bodyOpen.index)}`;
+  }
+  return html;
+}
+
 /**
  * Deterministic <1ms runtime performance enhancer for generated HTML webpages:
  * - Marks the first hero `<img>` with `fetchpriority="high" decoding="async"` for fast LCP.
- * - Marks subsequent below-the-fold `<img>` tags with `loading="lazy" decoding="async"` so
- *   off-screen images never stall scroll frame pacing or main-thread image decoding.
+ * - Marks subsequent below-the-fold `<img>` tags with `loading="lazy" decoding="async"` on
+ *   scrolling webpages (never on fixed-frame presentation decks whose slides 2..N start hidden).
+ * - Skips `<script>`, `<style>`, `<textarea>`, and HTML comments so JS string templates stay intact.
+ * - Injects the idempotent `dp:lifecycle` suspend/resume shim into full HTML documents.
  */
 export function optimizeGeneratedWebpageRuntimeHtml(html: string): string {
-  if (!html || !/<img\b/i.test(html)) return html;
-  let imgIndex = 0;
-  return html.replace(/<img\b([^>]*)>/gi, (full, attrs: string) => {
-    const isSelfClosing = /\/\s*>$/.test(full);
-    const cleanAttrs = (isSelfClosing ? attrs.replace(/\s*\/\s*$/, "") : attrs).trimEnd();
-    const idx = imgIndex;
-    imgIndex += 1;
-    let extra = "";
-    if (!/\bdecoding\s*=/i.test(cleanAttrs)) {
-      extra += ' decoding="async"';
-    }
-    if (idx === 0) {
-      if (!/\bfetchpriority\s*=/i.test(cleanAttrs) && !/\bloading\s*=/i.test(cleanAttrs)) {
-        extra += ' fetchpriority="high"';
-      }
-    } else if (!/\bloading\s*=/i.test(cleanAttrs)) {
-      extra += ' loading="lazy"';
-    }
-    if (!extra) return full;
-    return `<img${cleanAttrs}${extra}${isSelfClosing ? " />" : ">"}`;
-  });
+  if (!html) return html;
+  let result = html;
+  const isPresentationDeck = /\b(?:data-loom-slide|loom-slide)\b/i.test(result);
+  if (/<img\b/i.test(result)) {
+    let imgIndex = 0;
+    result = result.replace(
+      /(<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>|<textarea\b[^>]*>[\s\S]*?<\/textarea>)|<img\b([^>]*)>/gi,
+      (full, skip: string | undefined, attrs: string | undefined) => {
+        if (skip !== undefined || attrs === undefined) return full;
+        const isSelfClosing = /\/\s*>$/.test(full);
+        const cleanAttrs = (isSelfClosing ? attrs.replace(/\s*\/\s*$/, "") : attrs).trimEnd();
+        const idx = imgIndex;
+        imgIndex += 1;
+        let extra = "";
+        if (!/\bdecoding\s*=/i.test(cleanAttrs)) {
+          extra += ' decoding="async"';
+        }
+        if (idx === 0) {
+          if (!/\bfetchpriority\s*=/i.test(cleanAttrs) && !/\bloading\s*=/i.test(cleanAttrs)) {
+            extra += ' fetchpriority="high"';
+          }
+        } else if (!isPresentationDeck && !/\bloading\s*=/i.test(cleanAttrs)) {
+          extra += ' loading="lazy"';
+        }
+        if (!extra) return full;
+        return `<img${cleanAttrs}${extra}${isSelfClosing ? " />" : ">"}`;
+      },
+    );
+  }
+  return injectCanvasLifecycleShim(result);
 }
 
 /**
@@ -102,6 +152,7 @@ export async function postProcessGeneratedWebpageHtml(
     allowOnlineFonts?: boolean;
     generateImage?: LoomImageGeneratorCallback;
     imageStyleAnchor?: string;
+    maxImageSlots?: number;
   },
 ): Promise<PostProcessWebpageResult> {
   const iconRes = await hydrateLoomIconsInHtml(html, {
@@ -111,6 +162,7 @@ export async function postProcessGeneratedWebpageHtml(
     generateImage: options?.generateImage,
     designSystemText: options?.designSystemText,
     styleAnchor: options?.imageStyleAnchor,
+    ...(options?.maxImageSlots !== undefined ? { maxSlots: options.maxImageSlots } : {}),
   });
   const sanitizedImagesHtml = optimizeGeneratedWebpageRuntimeHtml(
     stripHallucinatedExternalStockImages(imageRes.html),

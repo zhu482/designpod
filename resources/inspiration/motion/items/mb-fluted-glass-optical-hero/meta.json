@@ -1,0 +1,123 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-fluted-glass-optical-hero",
+  "name": "光学长虹玻璃景深定场",
+  "name_en": "Fluted Optical Glass Depth Hero",
+  "category": "surfaces-optics",
+  "tags": [
+    "fluted-glass",
+    "optical",
+    "monochrome",
+    "depth-hero",
+    "refraction",
+    "layered-exit",
+    "damping",
+    "长虹玻璃",
+    "光学折射",
+    "黑曜质感",
+    "三速退场"
+  ],
+  "content_shape": "headline-only",
+  "narrative_jobs": [
+    "establish-atmosphere",
+    "reveal-payoff"
+  ],
+  "energy_role": "signature",
+  "footprint": "full-viewport",
+  "mediums": [
+    "web",
+    "video"
+  ],
+  "drivers": [
+    "scroll",
+    "timeline"
+  ],
+  "placements": [
+    "hero",
+    "full-bleed"
+  ],
+  "intents": [
+    "reveal",
+    "showcase",
+    "scroll-story"
+  ],
+  "requires_assets": [
+    "single-image"
+  ],
+  "feel": "heavy",
+  "quality_score": 9.8,
+  "risk_tier": "safe",
+  "summary": "纯 CSS 呼吸式单色环境光场叠加 18px 垂直长虹玻璃折射肋条与羽化硬件剪影，配合 120Hz 指数阻尼（1 - exp(-dt * 7.8)）与 power3InOut/quartOut/expoOut 三速分层退场（肋条滑移、标题上浮淡出、背景缩远柔焦与回声副标题升起）。",
+  "use_when": [
+    "旗舰硬件、空间计算或极简品牌官网的沉浸式首屏定场",
+    "需要用克制的单色光学材质与分层景深建立高级感",
+    "支持自动前向影片式循环与滚轮阻尼实时擦除双模式"
+  ],
+  "avoid_when": [
+    "信息密集的功能列表页或表单操作界面",
+    "需要高饱和度多色彩情绪表达的插画风格页面"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "采用流体 clamp() 字号与百分比光场定位，在 960×600 与 560×350 下保持长虹折射纹路清晰与标题零裁切",
+    "reduced_motion": "关闭自动循环与位移动画，清晰定格在光学长虹玻璃与居中主标题的静态构图"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--line"
+  ],
+  "slots": [
+    {
+      "key": "outer",
+      "type": "image",
+      "required": true,
+      "desc": "经径向羽化叠加在长虹玻璃光场之上的单色硬件或建筑主体摄影"
+    },
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "主标题上方的等宽章节眉标"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": true,
+      "desc": "首屏双行居中大标题"
+    },
+    {
+      "key": "echo_line",
+      "type": "text",
+      "required": false,
+      "desc": "退场收尾时升起的回声短句"
+    }
+  ],
+  "params": {
+    "cycle_ms": {
+      "default": 8400,
+      "range": [
+        4800,
+        16000
+      ],
+      "desc": "单向前推进、停顿定格与柔和淡出复位周期（毫秒）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "original",
+    "license": "MIT",
+    "reference": "DesignPod CurveStudio Act 01 (Optical Fluted Glass Hero)"
+  }
+}

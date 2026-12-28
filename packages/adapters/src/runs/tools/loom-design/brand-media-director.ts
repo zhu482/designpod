@@ -303,7 +303,7 @@ export function planBrandCoherentImageSpecs(input: {
     role: "atmosphere",
     aspectRatio: "16:9",
     autoPlanned: true,
-    prompt: `Editorial hero visual photography for: ${subject}. Clean focal composition with generous calm breathing space, ${input.dna.styleAnchor}.`,
+    prompt: `Hero editorial visual for: ${subject}. Clean focal composition with generous calm breathing space, ${input.dna.styleAnchor}.`,
   };
 
   if (input.format === "presentation") {
@@ -315,7 +315,7 @@ export function planBrandCoherentImageSpecs(input: {
     role: "subject",
     aspectRatio: "4:3",
     autoPlanned: true,
-    prompt: `Close-up material & craft detail photography supporting: ${subject}. Cohesive palette and lighting matching the hero scene, ${input.dna.styleAnchor}.`,
+    prompt: `Close-up material & craft detail supporting: ${subject}. Cohesive palette and lighting matching the hero scene, ${input.dna.styleAnchor}.`,
   };
 
   return [heroSpec, featureSpec];

@@ -1,0 +1,137 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-logo-shrink-wordmark-lockup",
+  "name": "大环收束品牌标志与字标落位",
+  "name_en": "Logo Shrink Wordmark Lockup",
+  "category": "transitions",
+  "tags": [
+    "logo-lockup",
+    "shrink",
+    "wordmark",
+    "outro",
+    "shockwave",
+    "overshoot",
+    "expo-out",
+    "brand-reveal",
+    "大环收束",
+    "片尾落位",
+    "品牌定妆",
+    "字标展开"
+  ],
+  "content_shape": "headline-only",
+  "narrative_jobs": [
+    "reveal-payoff",
+    "establish-atmosphere"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "reveal",
+    "morph"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "满屏切口双弧大环边旋转（-150°）边从 5.4× 快速坍缩至 1× 并伴随能量光晕与两层缩放残影，过冲刹车（+6%）瞬间释放细冲击波并无旋交叉换为品牌几何标志，随后标志左移让位、字标字母按 expo-out 逐字滑入并对焦落定，以强调色句点与整行标语优雅收尾。",
+  "use_when": [
+    "产品片尾、发布会终镜或官网首屏的品牌定妆与收束落位",
+    "需要从强图形能量丝滑过渡到克制“图标 + 字标 + 标语”标准规范",
+    "希望在不旋转品牌标志的前提下制造高速拧紧与急停的物理冲击感"
+  ],
+  "avoid_when": [
+    "字标超过 20 个字符导致窄屏无法水平居中排布",
+    "页面已存在多个同屏强光晕或全屏冲击波转场"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏自动等比缩放图标与字标字号，实时测量整组宽度保证最终 lockup 居中",
+    "reduced_motion": "跳过大环收束、冲击波与逐字滑入，直接稳定展示完整的品牌标志、字标与标语"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--shadow-card"
+  ],
+  "slots": [
+    {
+      "key": "wordmark",
+      "type": "text",
+      "required": true,
+      "desc": "品牌字标主词（建议 5–16 字符）"
+    },
+    {
+      "key": "accent_period",
+      "type": "text",
+      "required": false,
+      "desc": "字标末尾强调色句点（默认 .）"
+    },
+    {
+      "key": "motto",
+      "type": "text",
+      "required": false,
+      "desc": "下方整行淡入的宽字距品牌短句"
+    }
+  ],
+  "params": {
+    "start_scale": {
+      "default": 5.4,
+      "range": [
+        3.2,
+        6.8
+      ],
+      "desc": "切口大环开场缩放倍率"
+    },
+    "brake_overshoot": {
+      "default": 0.06,
+      "range": [
+        0.02,
+        0.1
+      ],
+      "desc": "收束急停瞬间的过冲幅度"
+    },
+    "spin_deg": {
+      "default": 150,
+      "range": [
+        60,
+        240
+      ],
+      "desc": "收束途中双弧减速旋转角度"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:logo-shrink-wordmark-lockup",
+    "license": "Apache-2.0"
+  }
+}

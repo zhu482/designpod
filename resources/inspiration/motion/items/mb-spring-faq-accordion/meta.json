@@ -1,0 +1,108 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-spring-faq-accordion",
+  "name": "滑动面板 FAQ 手风琴",
+  "name_en": "Interruptible Sliding-Panel FAQ Accordion",
+  "category": "interactions",
+  "tags": [
+    "accordion",
+    "faq",
+    "sliding-panel",
+    "disclosure",
+    "interruptible",
+    "手风琴",
+    "折叠面板",
+    "常见问题",
+    "微交互"
+  ],
+  "mediums": [
+    "web",
+    "app"
+  ],
+  "drivers": [
+    "click"
+  ],
+  "placements": [
+    "section",
+    "card"
+  ],
+  "intents": [
+    "reveal",
+    "feedback"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "smooth",
+  "quality_score": 9.2,
+  "risk_tier": "safe",
+  "summary": "共享高亮背板在条目间丝滑推轨并同步匹配展开高度，支持半途打断无缝转向，卡片预先锁定最大高度杜绝切换抖动，配合 +/× 旋转图标与微模糊文字淡入。",
+  "use_when": [
+    "官网或定价页 FAQ 问答折叠列表",
+    "产品设置页与帮助中心分步说明展开",
+    "需要顺滑可打断动画且容器高度稳定的手风琴模块"
+  ],
+  "avoid_when": [
+    "需要同时展开多项对照阅读的对比清单",
+    "无点击交互的纯静态视频或 PPT 画面"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": false,
+    "mobile_fallback": "保留完整点击展开与 until-found 页内查找支持，窄屏自动重算高度并防溢出",
+    "reduced_motion": "背板与展开高度瞬间到位，仅保留 150ms 轻柔淡入提示内容切换"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
+  "slots": [
+    {
+      "key": "items",
+      "type": "list",
+      "required": true,
+      "desc": "FAQ 问题与答案条目列表"
+    }
+  ],
+  "params": {
+    "move_ms": {
+      "default": 300,
+      "range": [
+        180,
+        500
+      ],
+      "desc": "背板在两道问题之间滑动的时长（毫秒）"
+    },
+    "show_ms": {
+      "default": 240,
+      "range": [
+        140,
+        420
+      ],
+      "desc": "首次展开或全部收起时的背板过渡时长（毫秒）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "4:3"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "juandinella/microinteractions.dev:FaqPanel",
+    "license": "MIT"
+  },
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "unpack-steps",
+    "focus-on-detail"
+  ],
+  "energy_role": "micro",
+  "footprint": "section-block"
+}

@@ -1,0 +1,374 @@
+<!-- MOTION BLOCK: mb-underline-fill-link | 1:1 danielpetho/fancy UnderlineToBackground physics (2px -> 100% height sweep, spring damping: 30, stiffness: 300, cubic-bezier(0.22,1,0.36,1), crisp split color inversion) -->
+<div class="mb-ufl" data-motion-id="mb-underline-fill-link">
+  <article class="mb-ufl__card">
+    <div class="mb-ufl__aura" aria-hidden="true"></div>
+
+    <header class="mb-ufl__head">
+      <span class="mb-ufl__kicker" data-slot="eyebrow">EDITORIAL MANIFESTO · 02</span>
+      <span class="mb-ufl__badge">Hover or Tab</span>
+    </header>
+
+    <p class="mb-ufl__copy" data-slot="copy">
+      DesignPod keeps every interface calm by uniting
+      <a class="mb-ufl__link" href="#tokens" data-ufl-link data-note="Semantic color, spacing &amp; surface tokens">design tokens</a>,
+      tactile
+      <a class="mb-ufl__link" href="#curves" data-ufl-link data-note="Spring physics calibrated for crisp restraint">motion curves</a>,
+      and a
+      <a class="mb-ufl__link" href="#canvas" data-ufl-link data-note="One live workspace across web and desktop">shared canvas</a>
+      inside one coherent studio system.
+    </p>
+
+    <footer class="mb-ufl__foot">
+      <span class="mb-ufl__status-wrap">
+        <span class="mb-ufl__dot" aria-hidden="true"></span>
+        <span class="mb-ufl__status" data-ufl-status>Select or hover an underlined phrase</span>
+      </span>
+      <span class="mb-ufl__mono" data-ufl-telemetry>2px → 100% · k300 / c30</span>
+    </footer>
+  </article>
+</div>
+
+<style data-motion-block="mb-underline-fill-link">
+  .mb-ufl {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 28px 20px;
+    color: var(--ink);
+  }
+  .mb-ufl__card {
+    position: relative;
+    overflow: hidden;
+    width: min(640px, 100%);
+    padding: 30px 34px 24px;
+    border-radius: 24px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 16px 40px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-ufl__aura {
+    position: absolute;
+    bottom: -80px;
+    left: -30px;
+    width: 300px;
+    height: 180px;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent-soft, var(--line)) 28%, transparent) 0%,
+      color-mix(in srgb, var(--accent-warm, var(--line)) 12%, transparent) 55%,
+      transparent 78%
+    );
+    pointer-events: none;
+  }
+  .mb-ufl__head {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .mb-ufl__kicker {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-ufl__badge {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 5%, var(--surface-subtle, var(--bg)));
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+  .mb-ufl__copy {
+    position: relative;
+    margin: 0;
+    font-size: clamp(22px, 3vw, 29px);
+    font-weight: 440;
+    line-height: 1.5;
+    letter-spacing: -0.025em;
+    color: color-mix(in srgb, var(--ink) 84%, var(--muted));
+    text-wrap: balance;
+  }
+  .mb-ufl__link {
+    --ufl-p: 0;
+    --ufl-base: 2px;
+    position: relative;
+    display: inline-block;
+    padding-inline: 2px;
+    margin-inline: -2px;
+    color: var(--ink);
+    font-weight: 560;
+    text-decoration: none;
+    white-space: nowrap;
+    vertical-align: baseline;
+    cursor: pointer;
+    isolation: isolate;
+    border-radius: 2px;
+  }
+  /* Rising solid bar: starts at exact 2px hairline and sweeps vertically to 100%. */
+  .mb-ufl__bar {
+    position: absolute;
+    left: -2px;
+    right: -2px;
+    bottom: -1px;
+    height: calc(var(--ufl-base) + var(--ufl-p) * (100% + 2px - var(--ufl-base)));
+    background: var(--ink);
+    border-radius: 1px;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .mb-ufl__base {
+    position: relative;
+    z-index: 1;
+    color: var(--ink);
+  }
+  /* Crisp inverted overlay clipped to match the rising bar edge with zero muddy blend. */
+  .mb-ufl__inv {
+    position: absolute;
+    left: 2px;
+    top: 0;
+    z-index: 2;
+    color: var(--bg);
+    pointer-events: none;
+    white-space: nowrap;
+    clip-path: inset(
+      calc((1 - var(--ufl-p)) * (100% + 1px - var(--ufl-base)))
+      -2px
+      -1px
+      -2px
+    );
+  }
+  /* Pure CSS fallback curve when JS spring is idle or disabled. */
+  .mb-ufl__link:not([data-ufl-ready]):hover .mb-ufl__bar,
+  .mb-ufl__link:not([data-ufl-ready]):focus-visible .mb-ufl__bar {
+    height: calc(100% + 2px);
+    transition: height 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .mb-ufl__link:not([data-ufl-ready]):hover .mb-ufl__inv,
+  .mb-ufl__link:not([data-ufl-ready]):focus-visible .mb-ufl__inv {
+    clip-path: inset(0 -2px -1px -2px);
+    transition: clip-path 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .mb-ufl__link:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 4px;
+  }
+  .mb-ufl__foot {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 28px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .mb-ufl__status-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .mb-ufl__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--muted) 55%, transparent);
+    flex-shrink: 0;
+    transition: background-color 180ms ease, transform 180ms ease;
+  }
+  .mb-ufl[data-active="true"] .mb-ufl__dot {
+    background: var(--ink);
+    transform: scale(1.25);
+  }
+  .mb-ufl__status {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mb-ufl__mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    opacity: 0.85;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-ufl__bar,
+    .mb-ufl__inv,
+    .mb-ufl__dot {
+      transition: none !important;
+      transform: none !important;
+    }
+    .mb-ufl__link:hover,
+    .mb-ufl__link:focus-visible {
+      --ufl-p: 1;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-underline-fill-link">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-underline-fill-link"] = function mountUnderlineFillLink(root, opts = {}) {
+    if (!root) return { destroy() {} };
+
+    // Upstream danielpetho/fancy:underline-to-background spring constants.
+    const stiffness = typeof opts.stiffness === "number" ? opts.stiffness : 300;
+    const damping = typeof opts.damping === "number" ? opts.damping : 30;
+    const underlinePx = typeof opts.underline_px === "number" ? opts.underline_px : 2;
+
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    const links = Array.from(root.querySelectorAll("[data-ufl-link]"));
+    const statusEl = root.querySelector("[data-ufl-status]");
+    const telemetryEl = root.querySelector("[data-ufl-telemetry]");
+
+    if (telemetryEl) {
+      telemetryEl.textContent = `${underlinePx}px → 100% · k${stiffness} / c${damping}`;
+    }
+
+    const defaultStatus = statusEl ? statusEl.textContent : "";
+    const springs = new Map();
+    const originals = new Map();
+
+    const applyProgress = (link, p) => {
+      const clamped = Math.max(0, Math.min(1.06, p));
+      link.style.setProperty("--ufl-p", clamped.toFixed(4));
+    };
+
+    const driveSpring = (link, target) => {
+      let st = springs.get(link);
+      if (!st) {
+        st = { x: 0, v: 0, target, raf: 0, last: performance.now() };
+        springs.set(link, st);
+      }
+      st.target = target;
+
+      if (reduceMotion?.matches) {
+        if (st.raf) {
+          cancelAnimationFrame(st.raf);
+          st.raf = 0;
+        }
+        st.x = target;
+        st.v = 0;
+        applyProgress(link, target);
+        return;
+      }
+
+      if (st.raf) return;
+      st.last = performance.now();
+
+      const tick = (now) => {
+        const dt = Math.min(Math.max((now - st.last) / 1000, 0.001), 0.032);
+        st.last = now;
+        const substeps = dt > 0.016 ? 2 : 1;
+        const h = dt / substeps;
+
+        for (let s = 0; s < substeps; s++) {
+          const force = stiffness * (st.target - st.x) - damping * st.v;
+          st.v += force * h;
+          st.x += st.v * h;
+        }
+
+        if (Math.abs(st.target - st.x) < 0.001 && Math.abs(st.v) < 0.006) {
+          st.x = st.target;
+          st.v = 0;
+          st.raf = 0;
+          applyProgress(link, st.target);
+          return;
+        }
+
+        applyProgress(link, Math.max(0, st.x));
+        st.raf = requestAnimationFrame(tick);
+      };
+
+      st.raf = requestAnimationFrame(tick);
+    };
+
+    const updateFooter = (link, active) => {
+      root.dataset.active = active ? "true" : "false";
+      if (!statusEl) return;
+      statusEl.textContent = active
+        ? link.dataset.note || link.textContent.trim()
+        : defaultStatus;
+    };
+
+    links.forEach((link) => {
+      const text = link.textContent.trim();
+      originals.set(link, text);
+      link.dataset.uflReady = "true";
+      link.style.setProperty("--ufl-base", `${underlinePx}px`);
+      link.style.setProperty("--ufl-p", "0");
+
+      link.textContent = "";
+
+      const bar = document.createElement("span");
+      bar.className = "mb-ufl__bar";
+      bar.setAttribute("aria-hidden", "true");
+
+      const base = document.createElement("span");
+      base.className = "mb-ufl__base";
+      base.textContent = text;
+
+      const inv = document.createElement("span");
+      inv.className = "mb-ufl__inv";
+      inv.setAttribute("aria-hidden", "true");
+      inv.textContent = text;
+
+      link.appendChild(bar);
+      link.appendChild(base);
+      link.appendChild(inv);
+
+      const enter = () => {
+        driveSpring(link, 1);
+        updateFooter(link, true);
+      };
+      const leave = () => {
+        if (document.activeElement === link) return;
+        driveSpring(link, 0);
+        updateFooter(link, false);
+      };
+
+      link.addEventListener("pointerenter", enter, { signal });
+      link.addEventListener("pointerleave", leave, { signal });
+      link.addEventListener("focus", enter, { signal });
+      link.addEventListener("blur", () => {
+        driveSpring(link, 0);
+        updateFooter(link, false);
+      }, { signal });
+      link.addEventListener("click", (event) => {
+        event.preventDefault();
+        driveSpring(link, 1);
+        updateFooter(link, true);
+      }, { signal });
+    });
+
+    return {
+      destroy() {
+        controller.abort();
+        for (const st of springs.values()) {
+          if (st.raf) cancelAnimationFrame(st.raf);
+        }
+        springs.clear();
+        for (const [link, text] of originals.entries()) {
+          delete link.dataset.uflReady;
+          link.style.removeProperty("--ufl-p");
+          link.textContent = text;
+        }
+      },
+    };
+  };
+</script>

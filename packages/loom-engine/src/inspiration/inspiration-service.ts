@@ -65,7 +65,8 @@ import type {
   MotionSearchResult,
 } from "./motion-library-service.js";
 import { MotionLibraryService } from "./motion-library-service.js";
-import type { MotionPreviewOptions } from "./motion-preview-html.js";
+import type { MotionPreviewOptions, MotionPreviewTheme } from "./motion-preview-html.js";
+import { readMotionPosterAsset, readMotionPreviewAsset } from "./motion-preview-html.js";
 import { fetchPublicResource } from "./public-fetch.js";
 import { isNsfwText, loadSafety, saveSafety } from "./safety.js";
 import {
@@ -933,6 +934,19 @@ export class LoomInspirationService {
 
   getMotionPreviewHtml(id: string, options?: MotionPreviewOptions): string | null {
     return this.motionLibrary.getPreviewHtml(id, options);
+  }
+
+  getMotionPreviewAsset(
+    filename: string,
+  ): { readonly body: Buffer; readonly contentType: string } | null {
+    return readMotionPreviewAsset(filename);
+  }
+
+  getMotionPosterAsset(
+    id: string,
+    theme: MotionPreviewTheme = "paper",
+  ): { readonly body: Buffer; readonly contentType: string } | null {
+    return readMotionPosterAsset(id, theme);
   }
 
   async searchWebInspirationAsync(

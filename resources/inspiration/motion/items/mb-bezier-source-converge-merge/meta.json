@@ -1,0 +1,124 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-bezier-source-converge-merge",
+  "name": "多源贝塞尔曲线汇流吞并",
+  "name_en": "Bezier Source Converge Merge",
+  "category": "data-callouts",
+  "tags": [
+    "bezier",
+    "converge",
+    "merge",
+    "canvas",
+    "data-flow",
+    "arc-length",
+    "kpi-burst",
+    "多源汇流",
+    "贝塞尔曲线",
+    "吞并汇聚"
+  ],
+  "content_shape": "feature-to-metric-pair",
+  "narrative_jobs": [
+    "unpack-steps",
+    "elevate-number",
+    "reveal-payoff"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "morph",
+    "reveal",
+    "callout"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "fluid",
+  "quality_score": 9.4,
+  "risk_tier": "safe",
+  "summary": "左侧 4 个来源节点经高分 Canvas 三次贝塞尔曲线错峰接通右侧汇聚点，带彗尾的强调色数据包沿真实弧长滑行；随后 4 节点沿曲线加速缩小（44→15→0px）被吸入核心并触发脉冲涟漪与 KPI 汇总角标，最后曲线反向擦除、镜头平移居中落定字幕。",
+  "use_when": [
+    "多数据源、多素材或四合一集成统一接入的机制说明镜头",
+    "从零散输入到单一出口/核心指标的因果叙事段落",
+    "需要清晰节奏感与高完成度的 Canvas 曲线数据流演示"
+  ],
+  "avoid_when": [
+    "来源数量超过 6 条导致中部曲线过于密集重合",
+    "静态对比场景无需表达物理汇入与吞并过程"
+  ],
+  "runtime": {
+    "engine": "canvas-2d",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "等比缩放 440×240 逻辑舞台居中适配窄屏，保持曲线汇入与脉冲居中",
+    "reduced_motion": "直接呈现汇聚完成后的居中核心徽标、汇总 KPI 与清晰字幕"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "caption",
+      "type": "text",
+      "required": false,
+      "desc": "汇聚完成居中落定后的逐词加深字幕"
+    },
+    {
+      "key": "kpi_label",
+      "type": "text",
+      "required": false,
+      "desc": "汇聚吞并爆发时的统一指标短文案"
+    }
+  ],
+  "params": {
+    "packet_cycles": {
+      "default": 2,
+      "range": [
+        1,
+        4
+      ],
+      "desc": "数据包沿曲线循环滑行的整数周期数"
+    },
+    "suction_pivot": {
+      "default": 0.75,
+      "range": [
+        0.55,
+        0.88
+      ],
+      "desc": "节点从缓缩切换到快速吸入归零的行程拐点比例"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:bezier-source-converge-merge",
+    "license": "Apache-2.0"
+  }
+}

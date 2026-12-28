@@ -1,0 +1,144 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-disclosure-curtain-card",
+  "name": "毛玻璃幕布升起揭示卡片",
+  "name_en": "Disclosure Frosted Curtain Card",
+  "category": "media-showcase",
+  "tags": [
+    "disclosure",
+    "curtain",
+    "frosted-glass",
+    "blur",
+    "spring",
+    "幕布卡片",
+    "详情揭示",
+    "毛玻璃",
+    "主图虚化"
+  ],
+  "content_shape": "single-hero-media",
+  "narrative_jobs": [
+    "focus-on-detail",
+    "reveal-payoff"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "card-unit",
+  "mediums": [
+    "web",
+    "app",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "click",
+    "timeline"
+  ],
+  "placements": [
+    "card",
+    "section"
+  ],
+  "intents": [
+    "reveal",
+    "showcase"
+  ],
+  "requires_assets": [
+    "single-image"
+  ],
+  "feel": "smooth",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "摄影主图默认保持纯净无遮挡，点击卡片或底部标题栏后，毛玻璃幕布以弹簧物理（stiffness 240, damping 24）向上升起并错拍揭示详情文案与操作按钮，同时主图轻微放大并景深虚化；支持 setProgress(t) 逐帧驱动。",
+  "use_when": [
+    "建筑、产品或品牌摄影卡片需要保持静默态画面纯净",
+    "点击展开详情说明、设计参数与行动按钮的画册式陈列",
+    "视频或滚轮时间轴中从图片切换至图文讲解的镜头"
+  ],
+  "avoid_when": [
+    "必须一眼同时看全所有长段落说明的数据报表卡片",
+    "无可用摄影主图的纯文字内容块"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "移动端自动适配容器宽度，保留点击触发展开与平滑幕布升起",
+    "reduced_motion": "关闭缩放、模糊与位移动画，点击后直接切换详情幕布显隐"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "卡片背景高清摄影主图"
+    },
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部角标文案"
+    },
+    {
+      "key": "title",
+      "type": "text",
+      "required": true,
+      "desc": "底部幕布常驻标题"
+    },
+    {
+      "key": "subtitle",
+      "type": "text",
+      "required": false,
+      "desc": "展开后第一行小标题"
+    },
+    {
+      "key": "body",
+      "type": "text",
+      "required": true,
+      "desc": "展开后揭示的详细正文"
+    },
+    {
+      "key": "cta",
+      "type": "text",
+      "required": false,
+      "desc": "底部操作按钮文案"
+    }
+  ],
+  "params": {
+    "stiffness": {
+      "default": 240,
+      "range": [
+        120,
+        420
+      ],
+      "desc": "幕布展开弹簧刚度"
+    },
+    "damping": {
+      "default": 24,
+      "range": [
+        12,
+        40
+      ],
+      "desc": "幕布展开弹簧阻尼"
+    }
+  },
+  "media": {
+    "aspect_ratio": "4:5"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "ibelick/motion-primitives:disclosure",
+    "license": "MIT"
+  }
+}

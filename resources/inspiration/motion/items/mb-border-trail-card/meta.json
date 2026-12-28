@@ -1,0 +1,131 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-border-trail-card",
+  "name": "描边光轨巡航高亮卡",
+  "name_en": "Border Trail Perimeter Beam Card",
+  "category": "surfaces-optics",
+  "tags": [
+    "border-trail",
+    "offset-path",
+    "glow-border",
+    "highlight-card",
+    "ai-prompt",
+    "pro-card",
+    "描边光轨",
+    "流光边框",
+    "高亮卡片",
+    "光束巡航"
+  ],
+  "content_shape": "overlay-sheet",
+  "narrative_jobs": [
+    "focus-on-detail",
+    "establish-atmosphere"
+  ],
+  "energy_role": "micro",
+  "footprint": "card-unit",
+  "mediums": [
+    "web",
+    "slides",
+    "video",
+    "app"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "card",
+    "modal",
+    "section"
+  ],
+  "intents": [
+    "callout",
+    "showcase",
+    "feedback"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "smooth",
+  "quality_score": 9.2,
+  "risk_tier": "safe",
+  "summary": "基于原生 CSS offset-path 沿 24px 圆角矩形周界以 5s 匀速巡航，配合双层 mask-composite 仅照亮 1px 描边环带，克制凸显 AI 提示词输入框与专业版高亮卡片。",
+  "use_when": [
+    "AI 对话/提示词输入卡片、正在运行的智能体状态框",
+    "SaaS 定价页中被推荐的专业版高亮套餐卡片",
+    "需要不打扰内容阅读、仅靠光学边缘建立视觉焦点的悬浮面板"
+  ],
+  "avoid_when": [
+    "同一视口内并排放置超过 3 张同时巡航的光轨卡（容易分散注意力）"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": false,
+    "mobile_fallback": "纯 CSS GPU 合成路径动画，窄屏自适应宽度并保持 24px 圆角轨迹",
+    "reduced_motion": "停止光束巡航动画，保留静态微弱高光描边"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部角标（如 STUDIO PRO）"
+    },
+    {
+      "key": "title",
+      "type": "text",
+      "required": true,
+      "desc": "卡片主标题"
+    },
+    {
+      "key": "description",
+      "type": "text",
+      "required": false,
+      "desc": "一句核心能力说明"
+    },
+    {
+      "key": "prompt",
+      "type": "text",
+      "required": false,
+      "desc": "内置 AI 指令预览文本"
+    }
+  ],
+  "params": {
+    "duration_sec": {
+      "default": 5,
+      "range": [
+        2,
+        12
+      ],
+      "desc": "光束绕卡片完整巡航一周的时长（秒）"
+    },
+    "trail_size_px": {
+      "default": 120,
+      "range": [
+        60,
+        220
+      ],
+      "desc": "巡航光束径向尺寸（像素）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "ibelick/motion-primitives:border-trail",
+    "license": "MIT"
+  }
+}

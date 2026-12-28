@@ -1,0 +1,758 @@
+<!-- MOTION BLOCK: mb-brake-reticle-lock | ShotCraft brake-reticle-lock (Apache-2.0) -->
+<section class="mb-brl" data-motion-id="mb-brake-reticle-lock" tabindex="0" aria-label="Brake Reticle Lock">
+  <svg width="0" height="0" aria-hidden="true" class="mb-brl__defs">
+    <defs>
+      <filter id="mb-brl-blur-default" x="-5%" y="-40%" width="110%" height="180%">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="0 0" />
+      </filter>
+    </defs>
+  </svg>
+
+  <div class="mb-brl__ambient" aria-hidden="true"></div>
+
+  <!-- Scrolling spec / metric stream -->
+  <div class="mb-brl__viewport">
+    <div class="mb-brl__blur-wrap">
+      <div class="mb-brl__list"></div>
+    </div>
+  </div>
+
+  <!-- Optical lock-on pulse ring -->
+  <div class="mb-brl__pulse" aria-hidden="true"></div>
+
+  <!-- 4 precision L-corner reticle brackets -->
+  <div class="mb-brl__reticle" aria-hidden="true">
+    <span class="mb-brl__corner mb-brl__corner--tl" data-corner="0"></span>
+    <span class="mb-brl__corner mb-brl__corner--tr" data-corner="1"></span>
+    <span class="mb-brl__corner mb-brl__corner--bl" data-corner="2"></span>
+    <span class="mb-brl__corner mb-brl__corner--br" data-corner="3"></span>
+  </div>
+
+  <!-- Right-side telemetry lock-on pill -->
+  <div class="mb-brl__tag" aria-live="polite">
+    <span class="mb-brl__tag-dot" aria-hidden="true"></span>
+    <span class="mb-brl__tag-label" data-slot="lock_label">Just shipped</span>
+    <span class="mb-brl__tag-delta">Δ 0.0px</span>
+  </div>
+
+  <!-- Fixed minimal top bar -->
+  <header class="mb-brl__bar">
+    <span class="mb-brl__mark" aria-hidden="true"><span class="mb-brl__mark-core"></span></span>
+    <strong class="mb-brl__brand">DesignPod</strong>
+    <span class="mb-brl__slash" aria-hidden="true">/</span>
+    <span class="mb-brl__crumb" data-slot="breadcrumb">Changelog</span>
+    <span class="mb-brl__telem">
+      <span class="mb-brl__telem-mode">SYNC</span>
+      <span class="mb-brl__telem-val">0.0 mm/s</span>
+    </span>
+    <span class="mb-brl__avatar" aria-hidden="true">DP</span>
+  </header>
+
+  <footer class="mb-brl__foot">
+    <span class="mb-brl__foot-meta">F59 brake + reticle resonance · back.out(2.4)</span>
+    <span class="mb-brl__cue">Click to replay</span>
+  </footer>
+
+  <span class="mb-brl__sr" data-slot="target_title">Motion workbench</span>
+</section>
+
+<style data-motion-block="mb-brake-reticle-lock">
+  .mb-brl {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+    user-select: none;
+    cursor: pointer;
+    outline: none;
+  }
+  .mb-brl:focus-visible {
+    box-shadow: 0 0 0 2px var(--accent), var(--shadow-elevated);
+  }
+  .mb-brl__defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .mb-brl__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .mb-brl__ambient {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 64% 48% at 50% 24%, color-mix(in srgb, var(--accent-soft) 18%, transparent), transparent 72%),
+      radial-gradient(ellipse 46% 36% at 50% 52%, color-mix(in srgb, var(--accent-warm) 9%, transparent), transparent 68%);
+  }
+  .mb-brl__viewport {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(180deg, transparent 48px, var(--ink) 102px, var(--ink) calc(100% - 62px), transparent 100%);
+    mask-image: linear-gradient(180deg, transparent 48px, var(--ink) 102px, var(--ink) calc(100% - 62px), transparent 100%);
+  }
+  .mb-brl__blur-wrap {
+    position: absolute;
+    inset: 0;
+    will-change: filter;
+  }
+  .mb-brl__list {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: min(590px, calc(100% - 88px));
+    transform: translate3d(-50%, 0, 0);
+    will-change: transform;
+  }
+  .mb-brl__row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 64px;
+    box-sizing: border-box;
+    border-radius: 13px;
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--ink) 5%, transparent), inset 0 1px 0 color-mix(in srgb, var(--surface) 80%, transparent);
+    will-change: opacity, box-shadow;
+  }
+  .mb-brl__row--target {
+    z-index: 3;
+    background: linear-gradient(
+      180deg,
+      var(--surface) 0%,
+      color-mix(in srgb, var(--accent-soft) 13%, var(--surface)) 100%
+    );
+  }
+  .mb-brl__icon {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    font-size: 14px;
+    font-weight: 700;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface-subtle));
+    color: var(--muted);
+  }
+  .mb-brl__icon--feat {
+    background: color-mix(in srgb, var(--accent-soft) 32%, transparent);
+    color: var(--ink);
+  }
+  .mb-brl__icon--imp {
+    background: color-mix(in srgb, var(--accent-warm) 28%, transparent);
+    color: var(--ink);
+  }
+  .mb-brl__row--target .mb-brl__icon {
+    background: var(--accent);
+    color: var(--bg);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--bg) 35%, transparent);
+  }
+  .mb-brl__body {
+    flex: 1;
+    min-width: 0;
+  }
+  .mb-brl__rtitle {
+    font-size: 15px;
+    font-weight: 620;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mb-brl__row--later .mb-brl__rtitle {
+    color: var(--muted);
+  }
+  .mb-brl__row--target .mb-brl__rtitle {
+    font-size: 17.5px;
+    font-weight: 760;
+    letter-spacing: -0.028em;
+  }
+  .mb-brl__rdesc {
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mb-brl__ver {
+    flex-shrink: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-brl__date {
+    flex-shrink: 0;
+    width: 48px;
+    text-align: right;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-brl__row--target .mb-brl__date {
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .mb-brl__pulse {
+    position: absolute;
+    pointer-events: none;
+    border-radius: 18px;
+    border: 2px solid var(--accent-warm);
+    opacity: 0;
+    z-index: 4;
+    will-change: transform, opacity;
+  }
+  .mb-brl__reticle {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .mb-brl__corner {
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-brl__corner::before,
+  .mb-brl__corner::after {
+    content: "";
+    position: absolute;
+    background: var(--accent);
+    border-radius: 2px;
+    box-shadow: 0 0 10px color-mix(in srgb, var(--accent-soft) 55%, transparent);
+  }
+  .mb-brl__corner::before {
+    left: 0;
+    top: 0;
+    width: 24px;
+    height: 3.5px;
+  }
+  .mb-brl__corner::after {
+    left: 0;
+    top: 0;
+    width: 3.5px;
+    height: 24px;
+  }
+  .mb-brl__tag {
+    position: absolute;
+    z-index: 6;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--bg);
+    box-shadow: var(--shadow-elevated);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 680;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    opacity: 0;
+    transform-origin: left center;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+  .mb-brl__tag-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--accent-warm);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-warm) 35%, transparent);
+  }
+  .mb-brl__tag-delta {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    color: color-mix(in srgb, var(--bg) 68%, transparent);
+    font-variant-numeric: tabular-nums;
+    padding-left: 5px;
+    border-left: 1px solid color-mix(in srgb, var(--bg) 22%, transparent);
+  }
+  .mb-brl__bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 48px;
+    z-index: 7;
+    padding: 0 22px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    pointer-events: none;
+  }
+  .mb-brl__mark {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    display: grid;
+    place-items: center;
+    background: var(--accent);
+  }
+  .mb-brl__mark-core {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--bg);
+  }
+  .mb-brl__brand {
+    font-size: 13.5px;
+    font-weight: 720;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .mb-brl__slash {
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .mb-brl__crumb {
+    font-size: 13px;
+    font-weight: 550;
+    color: var(--muted);
+  }
+  .mb-brl__telem {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--line);
+    color: var(--muted);
+  }
+  .mb-brl__telem-mode {
+    font-weight: 750;
+    letter-spacing: 0.08em;
+    color: var(--ink);
+  }
+  .mb-brl__avatar {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 8%, var(--surface-subtle));
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 750;
+    display: grid;
+    place-items: center;
+  }
+  .mb-brl__foot {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    bottom: 14px;
+    z-index: 7;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .mb-brl__foot-meta {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+  .mb-brl__cue {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    border: 1px solid var(--line);
+  }
+  @media (max-width: 680px) {
+    .mb-brl {
+      border-radius: 20px;
+    }
+    .mb-brl__list {
+      width: calc(100% - 42px);
+    }
+    .mb-brl__row {
+      padding: 0 12px;
+      gap: 10px;
+    }
+    .mb-brl__date,
+    .mb-brl__telem,
+    .mb-brl__foot-meta {
+      display: none;
+    }
+    .mb-brl__tag {
+      transform-origin: center top;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-brl__blur-wrap {
+      filter: none !important;
+    }
+    .mb-brl__corner {
+      opacity: 1 !important;
+    }
+    .mb-brl__pulse {
+      display: none !important;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-brake-reticle-lock">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-brake-reticle-lock"] = function mountBrakeReticleLock(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const blurWrap = root.querySelector(".mb-brl__blur-wrap");
+    const listEl = root.querySelector(".mb-brl__list");
+    const pulseEl = root.querySelector(".mb-brl__pulse");
+    const cornerEls = Array.from(root.querySelectorAll(".mb-brl__corner"));
+    const tagEl = root.querySelector(".mb-brl__tag");
+    const tagDelta = root.querySelector(".mb-brl__tag-delta");
+    const telemMode = root.querySelector(".mb-brl__telem-mode");
+    const telemVal = root.querySelector(".mb-brl__telem-val");
+    const targetTitleSlot = root.querySelector('[data-slot="target_title"]');
+
+    const overshootPx = typeof opts.overshoot_px === "number" ? opts.overshoot_px : 18;
+    const blurAmount = typeof opts.blur_amount === "number" ? opts.blur_amount : 0.22;
+
+    const filterEl = root.querySelector("filter");
+    const gaussEl = root.querySelector("feGaussianBlur");
+    const uid = `mb-brl-blur-${Math.random().toString(36).slice(2, 9)}`;
+    if (filterEl) filterEl.id = uid;
+
+    // Exact ShotCraft timeline (30fps, 150 frames)
+    const TOTAL_FRAMES = 150;
+    const SCROLL_START = 12;
+    const SPRINT_END = 50;
+    const BRAKE = 59; // Resonance frame: list max brake + reticle fly-in
+    const PITCH = 82; // 64px row + 18px gap
+    const ROW_H = 64;
+    const TOTAL_ROWS = 36;
+    const TARGET_ROW = 28;
+    const RETICLE_PAD = 7;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+    const easeInSine = (t) => 1 - Math.cos((t * Math.PI) / 2);
+    const easeOutQuad = (t) => 1 - (1 - t) * (1 - t);
+    const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+    const easeOutBack = (s) => (t) => {
+      const u = t - 1;
+      return 1 + (s + 1) * u * u * u + s * u * u;
+    };
+    const backReticle = easeOutBack(2.4);
+    const backTag = easeOutBack(2.6);
+
+    const TITLES = [
+      "Crash zoom shot card", "Faster frame renders", "Audio drift on long exports", "Beat grid from any track",
+      "Dolly zoom shot card", "Real page captures", "Caption timing at 60 fps", "Gallery style filters", "Whip pans",
+      "Ink Press template", "Improved SFX ducking", "Blur seam on 4K export", "Storyboard from a prompt", "Inline shot previews",
+      "Poster frame picker", "Parallax depth layers", "Font fallback in titles", "Beat-synced flash cuts", "Film grain overlay",
+      "Lower thirds", "Faster cold render", "Mask edge on Safari", "Showcase gallery", "Light leaks", "Per-shot color looks",
+      "Offline asset cache", "Cursor path smoothing", "Timeline markers", "Motion workbench",
+      "Vertical 9:16 cuts", "Brand kit import", "Shot A/B compare", "Multi-track SFX", "Batch renders", "Review links", "Voiceover sync",
+    ];
+    const DESCS = [
+      "Rolled out to every project.", "Now 3x faster on long timelines.", "Fixed across desktop and web.", "Ships in the catalog today.",
+    ];
+    const KINDS = [
+      { cls: "feat", glyph: "✦" },
+      { cls: "imp", glyph: "↗" },
+      { cls: "fix", glyph: "✓" },
+    ];
+    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct"];
+    const targetTitle = (targetTitleSlot?.textContent || "Motion workbench").trim();
+
+    const rowEls = [];
+    if (listEl) {
+      listEl.innerHTML = "";
+      listEl.style.height = `${TOTAL_ROWS * PITCH}px`;
+      for (let i = 0; i < TOTAL_ROWS; i++) {
+        const isTarget = i === TARGET_ROW;
+        const later = i > TARGET_ROW;
+        const kind = KINDS[isTarget ? 0 : (i * 7) % 3];
+
+        const row = document.createElement("article");
+        row.className = `mb-brl__row${isTarget ? " mb-brl__row--target" : ""}${later ? " mb-brl__row--later" : ""}`;
+        row.style.top = `${i * PITCH}px`;
+
+        const icon = document.createElement("div");
+        icon.className = `mb-brl__icon mb-brl__icon--${kind.cls}`;
+        icon.textContent = kind.glyph;
+
+        const body = document.createElement("div");
+        body.className = "mb-brl__body";
+        const title = document.createElement("div");
+        title.className = "mb-brl__rtitle";
+        title.textContent = isTarget ? targetTitle : TITLES[i % TITLES.length];
+        const desc = document.createElement("div");
+        desc.className = "mb-brl__rdesc";
+        desc.textContent = isTarget
+          ? "Every shot, tuned in one place."
+          : later
+            ? "Planned for Q4."
+            : DESCS[i % DESCS.length];
+        body.appendChild(title);
+        body.appendChild(desc);
+
+        const ver = document.createElement("div");
+        ver.className = "mb-brl__ver";
+        ver.textContent = later ? "—" : `v2.${13 + i}`;
+
+        const date = document.createElement("div");
+        date.className = "mb-brl__date";
+        date.textContent = isTarget
+          ? "Today"
+          : later
+            ? "Q4"
+            : `${MONTHS[Math.min(9, Math.floor((i / TARGET_ROW) * 9))]} ${1 + ((i * 11) % 27)}`;
+
+        row.appendChild(icon);
+        row.appendChild(body);
+        row.appendChild(ver);
+        row.appendChild(date);
+        listEl.appendChild(row);
+        rowEls.push(row);
+      }
+    }
+
+    let g = { w: 924, h: 520, listX: 167, listW: 590, targetTop: 224, finalScroll: 0 };
+
+    function measure() {
+      const rect = root.getBoundingClientRect();
+      const w = Math.max(300, rect.width || 924);
+      const h = Math.max(340, rect.height || 520);
+      const narrow = w < 680;
+      const listW = narrow ? w - 42 : Math.min(590, w - 88);
+      const listX = (w - listW) / 2;
+      const targetTop = Math.round(h * 0.50 - ROW_H / 2);
+      const finalScroll = TARGET_ROW * PITCH - targetTop;
+      g = { w, h, listX, listW, targetTop, finalScroll };
+    }
+
+    // Exact 3-stage ShotCraft scroll curve: sin-in sprint -> cubic-out overshoot -> quad-out recoil
+    function scrollAt(f) {
+      if (f <= SCROLL_START) return 0;
+      const preBrake = g.finalScroll - Math.min(260, g.finalScroll * 0.22);
+      if (f <= SPRINT_END) {
+        const t = (f - SCROLL_START) / (SPRINT_END - SCROLL_START);
+        return mix(0, preBrake, easeInSine(t));
+      }
+      if (f <= BRAKE) {
+        const t = (f - SPRINT_END) / (BRAKE - SPRINT_END);
+        return mix(preBrake, g.finalScroll + overshootPx, easeOutCubic(t));
+      }
+      const t = clamp((f - BRAKE) / 4, 0, 1);
+      return mix(g.finalScroll + overshootPx, g.finalScroll, easeOutQuad(t));
+    }
+
+    const CORNERS = [
+      { ax: 0, ay: 0, fx: -310, fy: -165, sx: 1, sy: 1 },
+      { ax: 1, ay: 0, fx: 310, fy: -165, sx: -1, sy: 1 },
+      { ax: 0, ay: 1, fx: -310, fy: 165, sx: 1, sy: -1 },
+      { ax: 1, ay: 1, fx: 310, fy: 165, sx: -1, sy: -1 },
+    ];
+
+    function applyFrame(f) {
+      const evalF = reduced ? TOTAL_FRAMES : f;
+      const scroll = scrollAt(evalF);
+      const v = reduced ? 0 : scroll - scrollAt(Math.max(0, evalF - 1));
+      const blurY = reduced ? 0 : Math.min(18, Math.abs(v) * blurAmount);
+
+      if (listEl) {
+        listEl.style.transform = `translate3d(-50%, ${(-scroll).toFixed(2)}px, 0)`;
+      }
+      if (blurWrap && gaussEl) {
+        if (blurY > 0.35) {
+          gaussEl.setAttribute("stdDeviation", `0 ${blurY.toFixed(2)}`);
+          blurWrap.style.filter = `url(#${uid})`;
+        } else {
+          blurWrap.style.filter = "none";
+        }
+      }
+
+      // Highlight ramps 6f starting at BRAKE; siblings dim over 12f starting BRAKE + 2
+      const highlight = clamp((evalF - BRAKE) / 6, 0, 1);
+      const dim = easeOutCubic(clamp((evalF - (BRAKE + 2)) / 12, 0, 1));
+
+      for (let i = 0; i < rowEls.length; i++) {
+        const el = rowEls[i];
+        if (i === TARGET_ROW) {
+          el.style.opacity = "1";
+          el.style.borderColor = highlight > 0.02
+            ? `color-mix(in srgb, var(--accent) ${(22 + 56 * highlight).toFixed(0)}%, var(--line))`
+            : "var(--line)";
+          el.style.boxShadow = highlight > 0.02
+            ? `0 0 0 ${(2 * highlight).toFixed(2)}px color-mix(in srgb, var(--accent) ${(68 * highlight).toFixed(0)}%, transparent), var(--shadow-elevated)`
+            : "var(--shadow-card)";
+        } else {
+          el.style.opacity = (1 - 0.62 * dim).toFixed(3);
+        }
+      }
+
+      const rowTop = TARGET_ROW * PITCH - scroll;
+      const rx = g.listX - RETICLE_PAD;
+      const ry = rowTop - RETICLE_PAD;
+      const rw = g.listW + RETICLE_PAD * 2;
+      const rh = ROW_H + RETICLE_PAD * 2;
+
+      // Reticle brackets mount & fly in strictly on BRAKE frame (same-frame resonance!)
+      const lockRaw = clamp((evalF - BRAKE) / 9, 0, 1);
+      const lockP = evalF >= BRAKE ? backReticle(lockRaw) : 0;
+      const fly = 1 - lockP;
+      const cornerOp = evalF >= BRAKE ? Math.min(1, lockRaw * 3.2 + 0.35) : 0;
+
+      cornerEls.forEach((el, i) => {
+        const c = CORNERS[i];
+        const x = rx + c.ax * rw - 12 + c.fx * fly;
+        const y = ry + c.ay * rh - 12 + c.fy * fly;
+        el.style.opacity = cornerOp.toFixed(3);
+        el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${c.sx}, ${c.sy})`;
+      });
+
+      // Optical lock-on pulse ring expanding from target rect
+      if (pulseEl) {
+        const pt = clamp((evalF - BRAKE) / 18, 0, 1);
+        const popOp = evalF >= BRAKE && !reduced ? (1 - easeOutCubic(pt)) * 0.72 : 0;
+        pulseEl.style.left = `${rx.toFixed(1)}px`;
+        pulseEl.style.top = `${ry.toFixed(1)}px`;
+        pulseEl.style.width = `${rw.toFixed(1)}px`;
+        pulseEl.style.height = `${rh.toFixed(1)}px`;
+        pulseEl.style.opacity = popOp.toFixed(3);
+        pulseEl.style.transform = `scale(${(1 + 0.1 * easeOutCubic(pt)).toFixed(4)}, ${(1 + 0.32 * easeOutCubic(pt)).toFixed(4)})`;
+      }
+
+      // Telemetry lock-on pill pops at BRAKE + 4
+      if (tagEl) {
+        const tagRaw = clamp((evalF - (BRAKE + 4)) / 8, 0, 1);
+        const tagScale = evalF >= BRAKE + 4 ? 0.6 + 0.4 * backTag(tagRaw) : 0;
+        const tagOp = evalF >= BRAKE + 4 ? clamp((evalF - (BRAKE + 4)) / 3, 0, 1) : 0;
+        const narrow = g.w < 680;
+        const roomRight = g.w - (rx + rw);
+        if (!narrow && roomRight > 136) {
+          tagEl.style.left = `${(rx + rw + 14).toFixed(1)}px`;
+          tagEl.style.top = `${(ry + rh / 2 - 17).toFixed(1)}px`;
+          tagEl.style.transform = `scale(${tagScale.toFixed(4)})`;
+        } else {
+          tagEl.style.left = `${(rx + rw / 2).toFixed(1)}px`;
+          tagEl.style.top = `${(ry + rh + 14).toFixed(1)}px`;
+          tagEl.style.transform = `translateX(-50%) scale(${tagScale.toFixed(4)})`;
+        }
+        tagEl.style.opacity = tagOp.toFixed(3);
+      }
+
+      const deltaPx = Math.abs(scroll - g.finalScroll);
+      if (tagDelta) {
+        tagDelta.textContent = deltaPx < 0.5 ? "Δ 0.0px" : `Δ ${deltaPx.toFixed(1)}px`;
+      }
+      if (telemMode && telemVal) {
+        const locked = evalF >= BRAKE + 4;
+        const braking = evalF > SPRINT_END && evalF < BRAKE + 4;
+        telemMode.textContent = locked ? "LOCKED" : braking ? "BRAKE" : evalF > SCROLL_START ? "SPRINT" : "ARMED";
+        telemVal.textContent = `${Math.round(Math.abs(v) * 1.4)} px/f`;
+      }
+    }
+
+    let lastFrame = reduced ? TOTAL_FRAMES : 0;
+    let manualLock = false;
+    let replayRaf = 0;
+    let replayStartTs = 0;
+
+    function tickReplay(now) {
+      const elapsedF = ((now - replayStartTs) / 1000) * 30;
+      lastFrame = Math.min(TOTAL_FRAMES, elapsedF);
+      applyFrame(lastFrame);
+      if (elapsedF < TOTAL_FRAMES) {
+        replayRaf = requestAnimationFrame(tickReplay);
+      } else {
+        replayRaf = 0;
+        manualLock = false;
+      }
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      manualLock = true;
+      if (replayRaf) cancelAnimationFrame(replayRaf);
+      replayStartTs = performance.now();
+      lastFrame = 0;
+      applyFrame(0);
+      replayRaf = requestAnimationFrame(tickReplay);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          measure();
+          applyFrame(lastFrame);
+        })
+      : null;
+    if (ro) ro.observe(root);
+
+    measure();
+    applyFrame(lastFrame);
+
+    function setProgress(t) {
+      if (manualLock) return;
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastFrame = p * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        if (replayRaf) cancelAnimationFrame(replayRaf);
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+      },
+    };
+  };
+</script>

@@ -92,6 +92,10 @@ describe("normalizeRunError", () => {
       "Your model provider reached its monthly spending limit. Resets Nov 1.",
     ],
     [
+      '{"error":{"message":"{\\n  \\"error\\": {\\n    \\"code\\": 429,\\n    \\"message\\": \\"Your project has exceeded its monthly spending cap. Please go to AI Studio at https://aistudio.google.com/spend to manage your project spend cap. …',
+      "Your model provider reached its monthly spending limit.",
+    ],
+    [
       '429: {"message":"Too many requests"}',
       "Your model provider is rate limiting requests. Try again shortly.",
     ],

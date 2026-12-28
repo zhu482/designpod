@@ -1,0 +1,128 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-pinned-parallax-horizontal-rail",
+  "name": "竖滚转横向视差长卷",
+  "name_en": "Pinned Parallax Horizontal Rail",
+  "category": "camera-spatial",
+  "tags": [
+    "horizontal-scroll",
+    "parallax",
+    "gallery",
+    "rail",
+    "editorial",
+    "monochrome",
+    "optical-breathing",
+    "横向长卷",
+    "视差画廊",
+    "发丝进度条",
+    "等宽计数"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "unpack-steps",
+    "establish-atmosphere"
+  ],
+  "energy_role": "signature",
+  "footprint": "full-viewport",
+  "mediums": [
+    "web",
+    "video"
+  ],
+  "drivers": [
+    "scroll",
+    "timeline"
+  ],
+  "placements": [
+    "section",
+    "full-bleed"
+  ],
+  "intents": [
+    "scroll-story",
+    "showcase"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "feel": "smooth",
+  "quality_score": 9.6,
+  "risk_tier": "safe",
+  "summary": "整屏锁定横向编辑画廊长卷：顶部发丝级 1px scaleX 进度线与等宽 01 / 04 计数同步推进，4 张单色建筑与工业摄影卡片以单调正弦缓驻节奏横向滑过，卡片内图像做 ±44px 反向视差平移，并随滚动速度耦合克制的光学呼吸微缩（scale 1→0.985，零倾斜变形）。",
+  "use_when": [
+    "作品集、硬件工艺图集、建筑空间四幕画廊等需要横向巡览体验的章节",
+    "希望将纵向滚动转化为克制、可停驻观看的横向视差画幅节奏",
+    "追求单色高级编辑感、精确发丝进度指示与双色主题自适应"
+  ],
+  "avoid_when": [
+    "需要快速纵向扫码阅读的纯文本说明或条款列表",
+    "缺少 4 组高清摄影素材的表单或功能配置区域"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "基于 ResizeObserver 按容器真实尺寸动态计算卡片宽高与最大位移，在 960×600 与 560×350 下保持双卡居中平衡与零溢出",
+    "reduced_motion": "关闭自动巡览与速度呼吸微缩，稳定定格在 02 / 03 双卡对称居中与 50% 进度线的经典画面"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
+  "slots": [
+    {
+      "key": "outer",
+      "type": "image",
+      "required": true,
+      "desc": "第 1 张卡片（01 声学腔体）单色工业摄影"
+    },
+    {
+      "key": "arch_night",
+      "type": "image",
+      "required": true,
+      "desc": "第 2 张卡片（02 暮色亭廊）单色暮色建筑摄影"
+    },
+    {
+      "key": "hero",
+      "type": "image",
+      "required": true,
+      "desc": "第 3 张卡片（03 静物工作台）单色铝制静物摄影"
+    },
+    {
+      "key": "arch_day",
+      "type": "image",
+      "required": true,
+      "desc": "第 4 张卡片（04 晨光石苑）单色晨光建筑摄影"
+    },
+    {
+      "key": "cards",
+      "type": "list",
+      "required": true,
+      "desc": "4 张画廊卡片的序号、主标题与英文副标文案"
+    }
+  ],
+  "params": {
+    "cycle_ms": {
+      "default": 10400,
+      "range": [
+        6400,
+        22000
+      ],
+      "desc": "四卡横向视差长卷单向巡览完整周期时长（毫秒）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "original",
+    "license": "MIT",
+    "reference": "CurveStudio Act 06 pinned parallax horizontal rail"
+  }
+}

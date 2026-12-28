@@ -1,0 +1,386 @@
+<!-- MOTION BLOCK: mb-custom-label-cursor | 1:1 upstream ibelick/motion-primitives Cursor (scale 0.3->1, opacity 0->1, rAF spring stiffness 320 / damping 26) + setProgress(t) -->
+<div class="mb-ccur" data-motion-id="mb-custom-label-cursor">
+  <article class="mb-ccur__card" tabindex="0" aria-label="精选设计案例，悬停预览跟随光标">
+    <div class="mb-ccur__media">
+      <img class="mb-ccur__img" data-slot="photo_1" alt="DesignPod 精选空间设计案例摄影" />
+      <div class="mb-ccur__scrim" aria-hidden="true"></div>
+      <span class="mb-ccur__chip">CASE STUDY · 01</span>
+
+      <div class="mb-ccur__cursor" aria-hidden="true">
+        <div class="mb-ccur__pill">
+          <span class="mb-ccur__pill-dot"></span>
+          <span data-slot="cursor_label">查看案例 ↗</span>
+        </div>
+      </div>
+
+      <div class="mb-ccur__caption">
+        <div class="mb-ccur__copy">
+          <h3 class="mb-ccur__title" data-slot="title">Sculptural Light Pavilion</h3>
+          <p class="mb-ccur__sub" data-slot="subtitle">空间光学与品牌展陈 · 2026 年度精选</p>
+        </div>
+        <span class="mb-ccur__mobile-cta" aria-hidden="true">查看案例 ↗</span>
+      </div>
+    </div>
+  </article>
+</div>
+<style data-motion-block="mb-custom-label-cursor">
+  .mb-ccur {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100%;
+    padding: clamp(20px, 4vw, 34px);
+    color: var(--ink);
+  }
+  .mb-ccur__card {
+    position: relative;
+    width: min(640px, 100%);
+    padding: 10px;
+    border-radius: 28px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 20px 52px color-mix(in srgb, var(--ink) 10%, transparent));
+    outline: none;
+    transition: box-shadow 260ms ease, transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .mb-ccur__card:focus-visible {
+    box-shadow:
+      0 0 0 2px var(--accent, var(--ink)),
+      var(--shadow-elevated, 0 26px 64px color-mix(in srgb, var(--ink) 14%, transparent));
+  }
+  .mb-ccur__media {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    border-radius: 20px;
+    overflow: hidden;
+    background: linear-gradient(135deg, var(--surface-subtle, var(--bg)), var(--surface));
+    cursor: auto;
+  }
+  .mb-ccur__media.is-custom-cursor {
+    cursor: none;
+  }
+  .mb-ccur__img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    transform: scale(1);
+    transition: transform 600ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .mb-ccur__card:hover .mb-ccur__img,
+  .mb-ccur__card:focus-visible .mb-ccur__img {
+    transform: scale(1.035);
+  }
+  .mb-ccur__scrim {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      to top,
+      color-mix(in srgb, var(--ink) 62%, transparent) 0%,
+      color-mix(in srgb, var(--ink) 16%, transparent) 38%,
+      transparent 68%
+    );
+  }
+  .mb-ccur__chip {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    z-index: 3;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--surface) 78%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 92%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    pointer-events: none;
+  }
+  /* Upstream Cursor container attached to parent media frame */
+  .mb-ccur__cursor {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 6;
+    pointer-events: none;
+    transform: translate3d(50%, 50%, 0) translate(-50%, -50%);
+    will-change: transform;
+  }
+  /* Verbatim upstream morph: initial { scale: 0.3, opacity: 0 } -> animate { scale: 1, opacity: 1 }, 0.15s easeInOut */
+  .mb-ccur__pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 15px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 92%, transparent);
+    color: var(--bg);
+    border: 1px solid color-mix(in srgb, var(--bg) 22%, transparent);
+    box-shadow: 0 12px 30px color-mix(in srgb, var(--ink) 28%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    font-size: 12.5px;
+    font-weight: 620;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    transform: scale(0.3);
+    opacity: 0;
+    transition:
+      transform 150ms cubic-bezier(0.4, 0, 0.2, 1),
+      opacity 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .mb-ccur__cursor.is-visible .mb-ccur__pill {
+    transform: scale(1);
+    opacity: 1;
+  }
+  .mb-ccur__pill-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--bg);
+    opacity: 0.9;
+  }
+  .mb-ccur__caption {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 4;
+    padding: 22px 24px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    color: var(--bg);
+    pointer-events: none;
+  }
+  .mb-ccur__copy {
+    min-width: 0;
+  }
+  .mb-ccur__title {
+    margin: 0;
+    font-size: clamp(20px, 2.8vw, 26px);
+    font-weight: 740;
+    letter-spacing: -0.025em;
+    line-height: 1.18;
+  }
+  .mb-ccur__sub {
+    margin: 5px 0 0;
+    font-size: 12.5px;
+    opacity: 0.84;
+    line-height: 1.35;
+  }
+  .mb-ccur__mobile-cta {
+    display: none;
+    padding: 7px 13px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 620;
+    white-space: nowrap;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  @media (hover: none), (pointer: coarse) {
+    .mb-ccur__cursor {
+      display: none;
+    }
+    .mb-ccur__mobile-cta {
+      display: inline-flex;
+      align-items: center;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-ccur__card,
+    .mb-ccur__img,
+    .mb-ccur__pill {
+      transition: none !important;
+    }
+    .mb-ccur__card:hover .mb-ccur__img,
+    .mb-ccur__card:focus-visible .mb-ccur__img {
+      transform: none !important;
+    }
+    .mb-ccur__cursor {
+      display: none;
+    }
+    .mb-ccur__mobile-cta {
+      display: inline-flex;
+      align-items: center;
+    }
+  }
+</style>
+<script data-motion-block="mb-custom-label-cursor">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-custom-label-cursor"] = function mountCustomLabelCursor(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const card = root.querySelector(".mb-ccur__card");
+    const media = root.querySelector(".mb-ccur__media");
+    const cursorEl = root.querySelector(".mb-ccur__cursor");
+    if (!card || !media || !cursorEl) return { setProgress() {}, destroy() {} };
+
+    // Verbatim spring parameters: damping 26, stiffness 320
+    const STIFFNESS = typeof opts.stiffness === "number" ? opts.stiffness : 320;
+    const DAMPING = typeof opts.damping === "number" ? opts.damping : 26;
+    const MASS = 1;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+    let curX = 0;
+    let curY = 0;
+    let velX = 0;
+    let velY = 0;
+    let targetX = 0;
+    let targetY = 0;
+    let rafId = 0;
+    let lastTs = 0;
+    let hovering = false;
+    let manual = false;
+
+    function renderCursor(x, y) {
+      cursorEl.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) translate(-50%, -50%)`;
+    }
+
+    function ensureCentered() {
+      const rect = media.getBoundingClientRect();
+      const cx = rect.width * 0.5;
+      const cy = rect.height * 0.48;
+      curX = targetX = cx;
+      curY = targetY = cy;
+      velX = velY = 0;
+      renderCursor(curX, curY);
+    }
+
+    function stepSpring(now) {
+      const dt = lastTs ? Math.min((now - lastTs) / 1000, 0.032) : 0.016;
+      lastTs = now;
+
+      if (reduced) {
+        curX = targetX;
+        curY = targetY;
+        velX = velY = 0;
+        renderCursor(curX, curY);
+        rafId = 0;
+        lastTs = 0;
+        return;
+      }
+
+      const accX = ((targetX - curX) * STIFFNESS - velX * DAMPING) / MASS;
+      const accY = ((targetY - curY) * STIFFNESS - velY * DAMPING) / MASS;
+      velX += accX * dt;
+      velY += accY * dt;
+      curX += velX * dt;
+      curY += velY * dt;
+
+      renderCursor(curX, curY);
+
+      const distSq = (targetX - curX) ** 2 + (targetY - curY) ** 2;
+      const velSq = velX ** 2 + velY ** 2;
+      if (distSq > 0.08 || velSq > 0.5) {
+        rafId = requestAnimationFrame(stepSpring);
+      } else {
+        curX = targetX;
+        curY = targetY;
+        velX = velY = 0;
+        renderCursor(curX, curY);
+        rafId = 0;
+        lastTs = 0;
+      }
+    }
+
+    function wakeSpring() {
+      if (!rafId) {
+        lastTs = 0;
+        rafId = requestAnimationFrame(stepSpring);
+      }
+    }
+
+    function setLocalTarget(clientX, clientY, snap = false) {
+      const rect = media.getBoundingClientRect();
+      targetX = clamp(clientX - rect.left, 0, rect.width);
+      targetY = clamp(clientY - rect.top, 0, rect.height);
+      if (snap) {
+        curX = targetX;
+        curY = targetY;
+        velX = velY = 0;
+        renderCursor(curX, curY);
+      } else {
+        wakeSpring();
+      }
+    }
+
+    const onEnter = (e) => {
+      hovering = true;
+      manual = true;
+      media.classList.add("is-custom-cursor");
+      setLocalTarget(e.clientX, e.clientY, true);
+      cursorEl.classList.add("is-visible");
+    };
+
+    const onMove = (e) => {
+      if (!hovering) return;
+      setLocalTarget(e.clientX, e.clientY, false);
+    };
+
+    const onLeave = () => {
+      hovering = false;
+      media.classList.remove("is-custom-cursor");
+      cursorEl.classList.remove("is-visible");
+    };
+
+    const onFocus = () => {
+      if (hovering) return;
+      ensureCentered();
+      cursorEl.classList.add("is-visible");
+    };
+
+    const onBlur = () => {
+      if (!hovering) cursorEl.classList.remove("is-visible");
+    };
+
+    media.addEventListener("pointerenter", onEnter);
+    media.addEventListener("pointermove", onMove);
+    media.addEventListener("pointerleave", onLeave);
+    card.addEventListener("focus", onFocus);
+    card.addEventListener("blur", onBlur);
+
+    ensureCentered();
+
+    // Deterministic idle inspection path when driven externally by setProgress(t)
+    function setProgress(t) {
+      if (manual || hovering || reduced) return;
+      const p = clamp(t, 0, 1);
+      const rect = media.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const visible = p >= 0.08 && p <= 0.92;
+      cursorEl.classList.toggle("is-visible", visible);
+      // Graceful figure-8 studio inspection trajectory inside the safe frame area
+      const phase = ((p - 0.08) / 0.84) * Math.PI * 2;
+      const nx = 0.5 + 0.28 * Math.sin(clamp(phase, 0, Math.PI * 2));
+      const ny = 0.44 + 0.16 * Math.sin(clamp(phase, 0, Math.PI * 2) * 2);
+      targetX = curX = rect.width * nx;
+      targetY = curY = rect.height * ny;
+      velX = velY = 0;
+      renderCursor(curX, curY);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        media.classList.remove("is-custom-cursor");
+        media.removeEventListener("pointerenter", onEnter);
+        media.removeEventListener("pointermove", onMove);
+        media.removeEventListener("pointerleave", onLeave);
+        card.removeEventListener("focus", onFocus);
+        card.removeEventListener("blur", onBlur);
+      },
+    };
+  };
+</script>

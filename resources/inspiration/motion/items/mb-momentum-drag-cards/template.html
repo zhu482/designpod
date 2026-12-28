@@ -1,0 +1,554 @@
+<!-- MOTION BLOCK: mb-momentum-drag-cards | 1:1 momentum drag, z-stack & soft boundary bounce adapted from danielpetho/fancy (MIT) -->
+<section class="mb-mdrag" data-motion-id="mb-momentum-drag-cards" aria-label="惯性抛掷画框桌面">
+  <header class="mb-mdrag__bar">
+    <div class="mb-mdrag__meta">
+      <span class="mb-mdrag__eyebrow">MOMENTUM DECK</span>
+      <span class="mb-mdrag__hint">抓取任意画框拖动或甩出，碰边自动软弹回落</span>
+    </div>
+    <button class="mb-mdrag__reset" type="button" data-action="reset" aria-label="复位所有画框">
+      <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2.5 8a5.5 5.5 0 1 1 1.6 3.9" />
+        <path d="M2.5 4.2V8h3.8" />
+      </svg>
+      <span>复位</span>
+    </button>
+  </header>
+
+  <div class="mb-mdrag__stage" data-role="stage">
+    <figure class="mb-mdrag__card" data-card="0">
+      <div class="mb-mdrag__photo">
+        <img class="mb-mdrag__img" data-slot="photo_1" alt="极简工作台自然光影" draggable="false" />
+      </div>
+      <figcaption class="mb-mdrag__cap">
+        <span class="mb-mdrag__title">极简工作台</span>
+        <span class="mb-mdrag__num">01</span>
+      </figcaption>
+    </figure>
+
+    <figure class="mb-mdrag__card" data-card="1">
+      <div class="mb-mdrag__photo">
+        <img class="mb-mdrag__img" data-slot="photo_2" alt="现代建筑玻璃棱镜光影" draggable="false" />
+      </div>
+      <figcaption class="mb-mdrag__cap">
+        <span class="mb-mdrag__title">建筑光棱镜</span>
+        <span class="mb-mdrag__num">02</span>
+      </figcaption>
+    </figure>
+
+    <figure class="mb-mdrag__card" data-card="2">
+      <div class="mb-mdrag__photo">
+        <img class="mb-mdrag__img" data-slot="photo_3" alt="参数曲面雕塑光影" draggable="false" />
+      </div>
+      <figcaption class="mb-mdrag__cap">
+        <span class="mb-mdrag__title">参数曲面场</span>
+        <span class="mb-mdrag__num">03</span>
+      </figcaption>
+    </figure>
+
+    <figure class="mb-mdrag__card" data-card="3">
+      <div class="mb-mdrag__photo">
+        <img class="mb-mdrag__img" data-slot="photo_4" alt="雾紫极简雪坡留白" draggable="false" />
+      </div>
+      <figcaption class="mb-mdrag__cap">
+        <span class="mb-mdrag__title">雾紫雪坡</span>
+        <span class="mb-mdrag__num">04</span>
+      </figcaption>
+    </figure>
+  </div>
+</section>
+<style data-motion-block="mb-momentum-drag-cards">
+  .mb-mdrag {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 28px;
+    border: 1px solid var(--line);
+    background-color: var(--surface-subtle, var(--bg));
+    background-image: radial-gradient(color-mix(in srgb, var(--ink) 11%, transparent) 1px, transparent 1px);
+    background-size: 24px 24px;
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    box-shadow: var(--shadow-card);
+  }
+  .mb-mdrag__bar {
+    position: relative;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 22px 0;
+    pointer-events: none;
+  }
+  .mb-mdrag__meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .mb-mdrag__eyebrow {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 90%, transparent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+  }
+  .mb-mdrag__hint {
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .mb-mdrag__reset {
+    pointer-events: auto;
+    appearance: none;
+    border: 1px solid var(--line);
+    height: 32px;
+    padding: 0 13px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    background: var(--accent);
+    color: var(--bg);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    box-shadow: var(--shadow-card);
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+  }
+  .mb-mdrag__reset:hover {
+    opacity: 0.88;
+  }
+  .mb-mdrag__reset:active {
+    transform: scale(0.95);
+  }
+  .mb-mdrag__stage {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    overflow: hidden;
+    touch-action: none;
+  }
+  .mb-mdrag__card {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    margin: 0;
+    width: clamp(184px, 23.5vw, 238px);
+    padding: 9px 9px 14px;
+    border-radius: 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card);
+    cursor: grab;
+    transform-origin: center center;
+    will-change: transform;
+    touch-action: none;
+    transition: box-shadow 220ms ease;
+  }
+  .mb-mdrag__card.is-dragging {
+    cursor: grabbing;
+    box-shadow: var(--shadow-elevated);
+  }
+  .mb-mdrag__photo {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid color-mix(in srgb, var(--ink) 6%, transparent);
+  }
+  .mb-mdrag__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+    user-select: none;
+  }
+  .mb-mdrag__cap {
+    margin-top: 10px;
+    padding: 0 4px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .mb-mdrag__title {
+    font-size: 13px;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+  .mb-mdrag__num {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+  @media (max-width: 640px) {
+    .mb-mdrag {
+      border-radius: 22px;
+    }
+    .mb-mdrag__hint {
+      display: none;
+    }
+    .mb-mdrag__card {
+      width: 156px;
+      padding: 7px 7px 11px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-mdrag__card {
+      transition: box-shadow 150ms ease;
+    }
+  }
+</style>
+<script data-motion-block="mb-momentum-drag-cards">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-momentum-drag-cards"] = function mountMomentumDragCards(root, opts = {}) {
+    if (!root) return { reset() {}, destroy() {} };
+    const stage = root.querySelector('[data-role="stage"]');
+    const resetBtn = root.querySelector('[data-action="reset"]');
+    const cardEls = Array.from(root.querySelectorAll(".mb-mdrag__card"));
+    if (!stage || cardEls.length === 0) return { reset() {}, destroy() {} };
+
+    // Physics parameters mirroring danielpetho/fancy:drag-elements (MIT)
+    const dragElastic = typeof opts.drag_elastic === "number" ? opts.drag_elastic : 0.5;
+    const friction = typeof opts.friction === "number" ? opts.friction : 0.94;
+    const bounceStiffness = typeof opts.bounce_stiffness === "number" ? opts.bounce_stiffness : 200;
+    const bounceDamping = typeof opts.bounce_damping === "number" ? opts.bounce_damping : 26;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const restPresets = [
+      { rx: -0.295, ry: -0.085, rot: -4.8 },
+      { rx: -0.105, ry: 0.095, rot: 3.1 },
+      { rx: 0.105, ry: -0.092, rot: -2.4 },
+      { rx: 0.298, ry: 0.082, rot: 4.6 },
+    ];
+
+    let zOrder = cardEls.map((_, i) => i);
+    const cards = cardEls.map((el, i) => ({
+      el,
+      index: i,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      rot: restPresets[i % restPresets.length].rot,
+      restX: 0,
+      restY: 0,
+      restRot: restPresets[i % restPresets.length].rot,
+      scale: 1,
+      dragging: false,
+      returningHome: false,
+      w: 220,
+      h: 220,
+      startPtrX: 0,
+      startPtrY: 0,
+      startCardX: 0,
+      startCardY: 0,
+      samples: [],
+    }));
+
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    let stageW = 880;
+    let stageH = 460;
+    let rafId = 0;
+    let lastTs = 0;
+
+    function applyZIndices() {
+      zOrder.forEach((cardIdx, rank) => {
+        cards[cardIdx].el.style.zIndex = String(rank + 1);
+      });
+    }
+
+    function bringToFront(index) {
+      const pos = zOrder.indexOf(index);
+      if (pos === -1) return;
+      zOrder.splice(pos, 1);
+      zOrder.push(index);
+      applyZIndices();
+    }
+
+    function paintCard(c) {
+      const velTilt = c.dragging || reduced ? 0 : clamp(c.vx * 0.0045, -7, 7);
+      const tx = c.x - c.w / 2;
+      const ty = c.y - c.h / 2;
+      c.el.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) rotate(${(c.rot + velTilt).toFixed(2)}deg) scale(${c.scale.toFixed(3)})`;
+    }
+
+    function getBounds(c) {
+      const pad = 18;
+      const maxX = Math.max(24, stageW / 2 - c.w / 2 - pad);
+      const maxY = Math.max(20, stageH / 2 - c.h / 2 - pad);
+      return { minX: -maxX, maxX, minY: -maxY, maxY };
+    }
+
+    function measure(snapToRest) {
+      const rect = stage.getBoundingClientRect();
+      stageW = rect.width || 880;
+      stageH = rect.height || 460;
+      cards.forEach((c, i) => {
+        const cr = c.el.getBoundingClientRect();
+        c.w = c.el.offsetWidth || cr.width || 220;
+        c.h = c.el.offsetHeight || cr.height || 220;
+        const preset = restPresets[i % restPresets.length];
+        const b = getBounds(c);
+        c.restX = clamp(preset.rx * stageW, b.minX, b.maxX);
+        c.restY = clamp(preset.ry * stageH, b.minY, b.maxY);
+        c.restRot = preset.rot;
+        if (snapToRest) {
+          c.x = c.restX;
+          c.y = c.restY;
+          c.vx = 0;
+          c.vy = 0;
+          c.rot = c.restRot;
+          c.scale = 1;
+          c.returningHome = false;
+        } else {
+          c.x = clamp(c.x, b.minX, b.maxX);
+          c.y = clamp(c.y, b.minY, b.maxY);
+        }
+        paintCard(c);
+      });
+    }
+
+    function ensureLoop() {
+      if (rafId || reduced) return;
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(step);
+    }
+
+    function step(now) {
+      const rawDt = (now - lastTs) / 1000;
+      lastTs = now;
+      const dt = Math.min(Math.max(rawDt, 0.001), 0.032);
+      const decay = Math.pow(friction, dt * 60);
+      const subSteps = Math.max(1, Math.ceil(dt / 0.008));
+      const subDt = dt / subSteps;
+      let anyMoving = false;
+
+      for (const c of cards) {
+        if (c.dragging) {
+          c.scale += (1.038 - c.scale) * 0.25;
+          paintCard(c);
+          anyMoving = true;
+          continue;
+        }
+
+        c.scale += (1 - c.scale) * 0.18;
+
+        if (c.returningHome) {
+          for (let s = 0; s < subSteps; s++) {
+            const fx = -bounceStiffness * (c.x - c.restX) - bounceDamping * c.vx;
+            const fy = -bounceStiffness * (c.y - c.restY) - bounceDamping * c.vy;
+            c.vx += fx * subDt;
+            c.vy += fy * subDt;
+            c.x += c.vx * subDt;
+            c.y += c.vy * subDt;
+          }
+          c.rot += (c.restRot - c.rot) * 0.16;
+          if (
+            Math.abs(c.x - c.restX) < 0.35 &&
+            Math.abs(c.y - c.restY) < 0.35 &&
+            Math.hypot(c.vx, c.vy) < 4
+          ) {
+            c.x = c.restX;
+            c.y = c.restY;
+            c.vx = 0;
+            c.vy = 0;
+            c.rot = c.restRot;
+            c.scale = 1;
+            c.returningHome = false;
+          } else {
+            anyMoving = true;
+          }
+          paintCard(c);
+          continue;
+        }
+
+        const b = getBounds(c);
+        const overX = c.x < b.minX ? b.minX - c.x : c.x > b.maxX ? b.maxX - c.x : 0;
+        const overY = c.y < b.minY ? b.minY - c.y : c.y > b.maxY ? b.maxY - c.y : 0;
+
+        if (overX !== 0 || overY !== 0) {
+          // Soft container boundary spring bounce
+          for (let s = 0; s < subSteps; s++) {
+            const cx = c.x < b.minX ? b.minX - c.x : c.x > b.maxX ? b.maxX - c.x : 0;
+            const cy = c.y < b.minY ? b.minY - c.y : c.y > b.maxY ? b.maxY - c.y : 0;
+            if (cx !== 0) {
+              c.vx += (bounceStiffness * cx - bounceDamping * c.vx) * subDt;
+            } else {
+              c.vx *= Math.pow(friction, subDt * 60);
+            }
+            if (cy !== 0) {
+              c.vy += (bounceStiffness * cy - bounceDamping * c.vy) * subDt;
+            } else {
+              c.vy *= Math.pow(friction, subDt * 60);
+            }
+            c.x += c.vx * subDt;
+            c.y += c.vy * subDt;
+          }
+          anyMoving = true;
+        } else {
+          // Free inertia glide with exponential friction decay
+          c.x += c.vx * dt;
+          c.y += c.vy * dt;
+          c.vx *= decay;
+          c.vy *= decay;
+          const speed = Math.hypot(c.vx, c.vy);
+          if (speed > 3 || Math.abs(c.scale - 1) > 0.004) {
+            anyMoving = true;
+          } else {
+            c.vx = 0;
+            c.vy = 0;
+            c.scale = 1;
+          }
+        }
+        paintCard(c);
+      }
+
+      if (anyMoving) {
+        rafId = requestAnimationFrame(step);
+      } else {
+        rafId = 0;
+      }
+    }
+
+    function applyElastic(val, min, max) {
+      if (val < min) return min + (val - min) * dragElastic;
+      if (val > max) return max + (val - max) * dragElastic;
+      return val;
+    }
+
+    let activeCard = null;
+    const onPointerDownCard = (c, e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      e.preventDefault();
+      bringToFront(c.index);
+      if (reduced) return;
+
+      activeCard = c;
+      c.dragging = true;
+      c.returningHome = false;
+      c.vx = 0;
+      c.vy = 0;
+      c.startPtrX = e.clientX;
+      c.startPtrY = e.clientY;
+      c.startCardX = c.x;
+      c.startCardY = c.y;
+      c.samples = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
+      c.el.classList.add("is-dragging");
+      if (c.el.setPointerCapture && e.pointerId !== undefined) {
+        c.el.setPointerCapture(e.pointerId);
+      }
+      ensureLoop();
+    };
+
+    const onPointerMove = (e) => {
+      if (!activeCard) return;
+      const c = activeCard;
+      const now = performance.now();
+      const b = getBounds(c);
+      const rawX = c.startCardX + (e.clientX - c.startPtrX);
+      const rawY = c.startCardY + (e.clientY - c.startPtrY);
+      c.x = applyElastic(rawX, b.minX, b.maxX);
+      c.y = applyElastic(rawY, b.minY, b.maxY);
+
+      c.samples.push({ x: e.clientX, y: e.clientY, t: now });
+      const cutoff = now - 90;
+      while (c.samples.length > 2 && c.samples[0].t < cutoff) {
+        c.samples.shift();
+      }
+      paintCard(c);
+    };
+
+    const onPointerEnd = () => {
+      if (!activeCard) return;
+      const c = activeCard;
+      activeCard = null;
+      c.dragging = false;
+      c.el.classList.remove("is-dragging");
+
+      if (c.samples.length >= 2) {
+        const first = c.samples[0];
+        const last = c.samples[c.samples.length - 1];
+        const span = Math.max(12, last.t - first.t) / 1000;
+        const rawVx = (last.x - first.x) / span;
+        const rawVy = (last.y - first.y) / span;
+        c.vx = clamp(rawVx, -1800, 1800);
+        c.vy = clamp(rawVy, -1800, 1800);
+      }
+      c.samples = [];
+      ensureLoop();
+    };
+
+    const reset = () => {
+      zOrder = cardEls.map((_, i) => i);
+      applyZIndices();
+      cards.forEach((c) => {
+        c.dragging = false;
+        c.el.classList.remove("is-dragging");
+        if (reduced) {
+          c.x = c.restX;
+          c.y = c.restY;
+          c.vx = 0;
+          c.vy = 0;
+          c.rot = c.restRot;
+          c.scale = 1;
+          paintCard(c);
+        } else {
+          c.returningHome = true;
+        }
+      });
+      ensureLoop();
+    };
+
+    const downHandlers = cards.map((c) => {
+      const fn = (e) => onPointerDownCard(c, e);
+      c.el.addEventListener("pointerdown", fn);
+      return [c.el, fn];
+    });
+
+    resetBtn?.addEventListener("click", reset);
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerEnd);
+    window.addEventListener("pointercancel", onPointerEnd);
+
+    let firstMeasure = true;
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => {
+      measure(firstMeasure);
+      firstMeasure = false;
+    }) : null;
+    applyZIndices();
+    measure(true);
+    firstMeasure = false;
+    ro?.observe(stage);
+
+    return {
+      reset,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        ro?.disconnect();
+        resetBtn?.removeEventListener("click", reset);
+        window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("pointerup", onPointerEnd);
+        window.removeEventListener("pointercancel", onPointerEnd);
+        downHandlers.forEach(([el, fn]) => el.removeEventListener("pointerdown", fn));
+      },
+    };
+  };
+</script>

@@ -1,0 +1,1088 @@
+<!-- MOTION BLOCK: mb-exploded-view-layers | Apache-2.0 adapted from Vincentwei1021/video-shotcraft:camera/space-camera-moves#ExplodedView | 3/4 isometric rotateX(54°) rotateZ(-32°) + spring Z-axis explode + 3D-projected CSS callouts + reverse assemble thud & sheen | auto-preview & setProgress(t ∈ [0,1]) -->
+<section class="mb-xpld" data-motion-id="mb-exploded-view-layers" aria-label="3D 轴测爆炸分层拆解">
+  <div class="mb-xpld__stage">
+    <div class="mb-xpld__ambient" aria-hidden="true"></div>
+
+    <!-- 3D Isometric Board -->
+    <div class="mb-xpld__scene">
+      <div class="mb-xpld__board" data-board>
+        <!-- Ground Contact Shadow -->
+        <div class="mb-xpld__ground-shadow" data-gshadow aria-hidden="true"></div>
+        <!-- Base Plate Thickness -->
+        <div class="mb-xpld__base-slab" aria-hidden="true"></div>
+        <!-- Base Plate Surface with Dashed Sockets + Post-Close Sheen -->
+        <div class="mb-xpld__base">
+          <div class="mb-xpld__sockets" data-sockets aria-hidden="true"></div>
+          <div class="mb-xpld__sheen" data-sheen aria-hidden="true"></div>
+        </div>
+
+        <!-- Projected Shadows Cast on Base Plate -->
+        <div class="mb-xpld__cast-wrap" data-casts aria-hidden="true"></div>
+
+        <!-- Explodable Layers (bottom -> top) -->
+        <!-- 01: Base Navigation Plate -->
+        <div class="mb-xpld__slab" data-slab="0" aria-hidden="true"></div>
+        <div class="mb-xpld__layer mb-xpld__side" data-layer="0">
+          <div class="mb-xpld__brand">
+            <span class="mb-xpld__bmark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"></path>
+                <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"></path>
+              </svg>
+            </span>
+            <span>studio</span>
+          </div>
+          <div class="mb-xpld__snav">
+            <div class="is-on"><i></i><span>Shots</span><b>24</b></div>
+            <div><i></i><span>Storyboard</span></div>
+            <div><i></i><span>Timeline</span></div>
+            <div><i></i><span>Optics</span></div>
+            <div><i></i><span>Renders</span></div>
+            <div><i></i><span>Settings</span></div>
+          </div>
+        </div>
+
+        <!-- 02: Media Canvas Layer (photo_1 slot, NO src attribute) -->
+        <div class="mb-xpld__slab" data-slab="1" aria-hidden="true"></div>
+        <div class="mb-xpld__layer mb-xpld__media" data-layer="1">
+          <div class="mb-xpld__media-bg" aria-hidden="true"></div>
+          <img class="mb-xpld__img" data-slot="photo_1" alt="工作室主视觉影像层" />
+          <div class="mb-xpld__media-hud">
+            <span class="mb-xpld__mchip">RAW · 16:10</span>
+            <span class="mb-xpld__mmeta">Layer 02 · Media Canvas</span>
+          </div>
+        </div>
+
+        <!-- 03: Glass Telemetry HUD -->
+        <div class="mb-xpld__slab" data-slab="2" aria-hidden="true"></div>
+        <div class="mb-xpld__layer mb-xpld__hud-panel" data-layer="2">
+          <div class="mb-xpld__hud-head">
+            <span class="mb-xpld__orb" aria-hidden="true"></span>
+            <strong>Telemetry</strong>
+          </div>
+          <div class="mb-xpld__msg is-soft">Hero shot lands 6f late. Snap the cut to the downbeat?</div>
+          <div class="mb-xpld__msg">“Shifted zoom to f240 right on beat · 60fps locked.”</div>
+          <div class="mb-xpld__hud-meter" aria-hidden="true">
+            <span>SYNC</span>
+            <div><i style="width:94%"></i></div>
+            <b>98%</b>
+          </div>
+          <div class="mb-xpld__hud-actions">
+            <span class="is-primary">Approve</span>
+            <span>Edit</span>
+          </div>
+        </div>
+
+        <!-- 04: Live Metric Tiles -->
+        <div class="mb-xpld__slab" data-slab="3" aria-hidden="true"></div>
+        <div class="mb-xpld__layer mb-xpld__kpi-row" data-layer="3">
+          <div class="mb-xpld__tile">
+            <span>Avg. render time</span>
+            <div><strong>1m 42s</strong><b>−31%</b></div>
+          </div>
+          <div class="mb-xpld__tile">
+            <span>Shots rendered</span>
+            <div><strong>2,184</strong><b class="is-acc">+12%</b></div>
+          </div>
+          <div class="mb-xpld__tile">
+            <span>Cuts on the beat</span>
+            <div><strong>98.2%</strong><b class="is-acc">+0.6</b></div>
+          </div>
+        </div>
+
+        <!-- 05: Top Command Bar -->
+        <div class="mb-xpld__slab" data-slab="4" aria-hidden="true"></div>
+        <div class="mb-xpld__layer mb-xpld__topbar" data-layer="4">
+          <div class="mb-xpld__cmd">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="M20 20l-4-4"></path>
+            </svg>
+            <span>Add a shot or search recipes…</span>
+            <em>⌘K</em>
+          </div>
+          <span class="mb-xpld__avatar" aria-hidden="true"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Projected Callouts Overlay (pure CSS elbow lines, zero >32px SVG) -->
+    <div class="mb-xpld__callouts" data-callouts aria-hidden="true"></div>
+
+    <!-- Outro Poster Title -->
+    <header class="mb-xpld__outro" data-outro>
+      <span class="mb-xpld__eyebrow">ARCHITECTURE · 5 LAYERS</span>
+      <h2 class="mb-xpld__headline" data-slot="headline">Built in layers.</h2>
+      <p class="mb-xpld__subcopy" data-slot="subcopy">Every frame separated, tuned and locked in one plane.</p>
+    </header>
+  </div>
+</section>
+
+<style data-motion-block="mb-exploded-view-layers">
+  .mb-xpld {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    color: var(--ink);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    user-select: none;
+    cursor: pointer;
+  }
+  .mb-xpld__stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 20px;
+    background:
+      radial-gradient(ellipse 74% 58% at 38% 6%, color-mix(in srgb, var(--surface) 88%, transparent), transparent 68%),
+      radial-gradient(ellipse 58% 52% at 86% 92%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 72%),
+      var(--bg);
+    border: 1px solid color-mix(in srgb, var(--line) 94%, transparent);
+    box-shadow: var(--shadow-card, 0 18px 46px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-xpld__ambient {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(color-mix(in srgb, var(--ink) 9%, transparent) 1px, transparent 1px);
+    background-size: 28px 28px;
+    opacity: 0.55;
+    pointer-events: none;
+  }
+  .mb-xpld__scene {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    perspective: var(--mb-xpld-persp, 1280px);
+    perspective-origin: 50% 50%;
+    pointer-events: none;
+  }
+  .mb-xpld__board {
+    position: relative;
+    width: 740px;
+    height: 460px;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+  .mb-xpld__ground-shadow {
+    position: absolute;
+    left: -10px;
+    top: 8px;
+    width: 760px;
+    height: 480px;
+    border-radius: 26px;
+    background: color-mix(in srgb, var(--ink) 26%, transparent);
+    filter: blur(26px);
+    transform: translateZ(-22px) translate(16px, 22px);
+    will-change: opacity, filter;
+  }
+  .mb-xpld__base-slab {
+    position: absolute;
+    inset: 0;
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--ink) 14%, var(--surface-subtle, var(--bg)));
+    transform: translateZ(-8px);
+  }
+  .mb-xpld__base {
+    position: absolute;
+    inset: 0;
+    border-radius: 18px;
+    overflow: hidden;
+    background: linear-gradient(160deg, var(--surface) 0%, color-mix(in srgb, var(--surface-subtle, var(--bg)) 80%, var(--bg)) 100%);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--line) 96%, transparent);
+  }
+  .mb-xpld__socket {
+    position: absolute;
+    border: 1.5px dashed color-mix(in srgb, var(--accent) 42%, transparent);
+    background: color-mix(in srgb, var(--accent) 4%, transparent);
+    box-sizing: border-box;
+    opacity: 0;
+  }
+  .mb-xpld__sheen {
+    position: absolute;
+    top: -40%;
+    left: -45%;
+    width: 32%;
+    height: 180%;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in srgb, var(--surface) 88%, transparent) 50%,
+      transparent 100%
+    );
+    transform: rotate(22deg) translateX(0%);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .mb-xpld__cast {
+    position: absolute;
+    background: color-mix(in srgb, var(--ink) 28%, transparent);
+    transform: translateZ(0.5px);
+    opacity: 0;
+    will-change: opacity, transform, filter;
+  }
+  .mb-xpld__slab {
+    position: absolute;
+    background: color-mix(in srgb, var(--ink) 16%, var(--surface-subtle, var(--bg)));
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-xpld__layer {
+    position: absolute;
+    box-sizing: border-box;
+    overflow: hidden;
+    backface-visibility: hidden;
+    will-change: transform, box-shadow;
+  }
+
+  /* 01: Side Navigation */
+  .mb-xpld__side {
+    background: color-mix(in srgb, var(--surface) 92%, var(--bg));
+    border-right: 1px solid color-mix(in srgb, var(--line) 95%, transparent);
+    padding: 16px 12px;
+  }
+  .mb-xpld__brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 6px;
+    font-size: 14px;
+    font-weight: 760;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .mb-xpld__bmark {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .mb-xpld__snav {
+    margin-top: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .mb-xpld__snav div {
+    height: 30px;
+    padding: 0 9px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 560;
+    color: var(--muted);
+  }
+  .mb-xpld__snav div i {
+    width: 11px;
+    height: 11px;
+    border-radius: 3.5px;
+    border: 1.5px solid color-mix(in srgb, var(--ink) 28%, transparent);
+    box-sizing: border-box;
+  }
+  .mb-xpld__snav div.is-on {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .mb-xpld__snav div.is-on i {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+  }
+  .mb-xpld__snav b {
+    margin-left: auto;
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--bg);
+  }
+
+  /* 02: Media Canvas (photo_1 slot) */
+  .mb-xpld__media {
+    background: var(--surface-subtle, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--line) 96%, transparent);
+  }
+  .mb-xpld__media-bg {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 72% 62% at 24% 26%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 68%),
+      radial-gradient(ellipse 68% 60% at 84% 78%, color-mix(in srgb, var(--accent-warm, var(--accent)) 22%, transparent), transparent 72%),
+      linear-gradient(145deg, color-mix(in srgb, var(--ink) 8%, var(--surface)) 0%, var(--surface-subtle, var(--bg)) 54%, color-mix(in srgb, var(--accent) 10%, var(--bg)) 100%);
+  }
+  .mb-xpld__img {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    z-index: 1;
+    transition: opacity 260ms ease;
+  }
+  .mb-xpld__img:not([src]) {
+    opacity: 0;
+  }
+  .mb-xpld__img.is-loaded {
+    opacity: 1;
+  }
+  .mb-xpld__media-hud {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 11px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .mb-xpld__mchip {
+    padding: 4px 8px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--surface) 78%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid color-mix(in srgb, var(--line) 88%, transparent);
+  }
+  .mb-xpld__mmeta {
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--surface) 74%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid color-mix(in srgb, var(--line) 82%, transparent);
+  }
+
+  /* 03: Glass Telemetry HUD */
+  .mb-xpld__hud-panel {
+    padding: 15px 14px;
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--surface) 88%, transparent) 0%,
+      color-mix(in srgb, var(--accent) 8%, var(--surface)) 100%
+    );
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--line));
+  }
+  .mb-xpld__hud-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 740;
+    color: var(--ink);
+  }
+  .mb-xpld__orb {
+    width: 14px;
+    height: 14px;
+    border-radius: 5px;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 55%, var(--surface)), var(--accent));
+  }
+  .mb-xpld__msg {
+    margin-top: 11px;
+    padding: 9px 10px;
+    border-radius: 10px;
+    font-size: 10.5px;
+    line-height: 1.38;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+  }
+  .mb-xpld__msg.is-soft {
+    background: color-mix(in srgb, var(--ink) 5%, transparent);
+    color: var(--muted);
+    border-color: transparent;
+  }
+  .mb-xpld__hud-meter {
+    margin-top: 12px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .mb-xpld__hud-meter div {
+    flex: 1;
+    height: 4px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+  .mb-xpld__hud-meter i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    border-radius: 999px;
+  }
+  .mb-xpld__hud-meter b {
+    color: var(--ink);
+  }
+  .mb-xpld__hud-actions {
+    margin-top: auto;
+    display: flex;
+    gap: 7px;
+  }
+  .mb-xpld__hud-actions span {
+    flex: 1;
+    height: 28px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 680;
+    color: var(--muted);
+    border: 1px solid color-mix(in srgb, var(--line) 94%, transparent);
+    background: var(--surface);
+  }
+  .mb-xpld__hud-actions span.is-primary {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: transparent;
+  }
+
+  /* 04: Live Metric Tiles */
+  .mb-xpld__kpi-row {
+    display: flex;
+    gap: 12px;
+    overflow: visible;
+    background: transparent;
+  }
+  .mb-xpld__tile {
+    flex: 1;
+    border-radius: 12px;
+    padding: 16px 16px;
+    background: var(--surface);
+    border: 1px solid color-mix(in srgb, var(--line) 96%, transparent);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .mb-xpld__tile span {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .mb-xpld__tile div {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .mb-xpld__tile strong {
+    font-size: 31px;
+    font-weight: 760;
+    letter-spacing: -0.04em;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .mb-xpld__tile b {
+    font-size: 13px;
+    font-weight: 720;
+    color: var(--accent-warm, var(--accent));
+  }
+  .mb-xpld__tile b.is-acc {
+    color: var(--accent);
+  }
+
+  /* 05: Top Command Bar */
+  .mb-xpld__topbar {
+    background: var(--surface);
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 94%, transparent);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 12px;
+  }
+  .mb-xpld__cmd {
+    flex: 1;
+    height: 28px;
+    border-radius: 8px;
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    background: var(--surface-subtle, color-mix(in srgb, var(--ink) 4%, var(--surface)));
+    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+  }
+  .mb-xpld__cmd em {
+    margin-left: auto;
+    font-style: normal;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    padding: 1px 6px;
+    border-radius: 5px;
+    border: 1px solid color-mix(in srgb, var(--line) 92%, transparent);
+  }
+  .mb-xpld__avatar {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 48%, var(--surface)), var(--accent));
+  }
+
+  /* Projected Callout Overlay */
+  .mb-xpld__callouts {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 4;
+  }
+  .mb-xpld__cline-seg {
+    position: absolute;
+    height: 1.5px;
+    background: var(--accent);
+    transform-origin: 0% 50%;
+    will-change: transform, opacity;
+  }
+  .mb-xpld__cdot {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    margin-left: -4px;
+    margin-top: -4px;
+    border-radius: 999px;
+    background: var(--accent);
+    box-shadow: 0 0 0 2.5px var(--surface);
+    will-change: transform, opacity;
+  }
+  .mb-xpld__clabel {
+    position: absolute;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+  .mb-xpld__clabel.is-left {
+    text-align: right;
+  }
+  .mb-xpld__ctitle {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .mb-xpld__clabel.is-left .mb-xpld__ctitle {
+    justify-content: flex-end;
+  }
+  .mb-xpld__ctitle em {
+    font-style: normal;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .mb-xpld__ctitle strong {
+    font-size: 15px;
+    font-weight: 740;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .mb-xpld__cdesc {
+    margin-top: 2px;
+    font-size: 10.5px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  /* Outro Title */
+  .mb-xpld__outro {
+    position: absolute;
+    left: 34px;
+    top: 30px;
+    z-index: 5;
+    pointer-events: none;
+    will-change: opacity, transform;
+  }
+  .mb-xpld__eyebrow {
+    display: block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--accent);
+  }
+  .mb-xpld__headline {
+    margin: 8px 0 0;
+    font-size: clamp(28px, 4.2vw, 44px);
+    font-weight: 780;
+    letter-spacing: -0.04em;
+    line-height: 1.04;
+    color: var(--ink);
+  }
+  .mb-xpld__subcopy {
+    margin: 8px 0 0;
+    font-size: 13px;
+    color: var(--muted);
+    max-width: 28ch;
+    line-height: 1.45;
+  }
+
+  @media (max-width: 680px) {
+    .mb-xpld__callouts {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-xpld__board {
+      transform: scale(0.92) !important;
+    }
+    .mb-xpld__callouts,
+    .mb-xpld__slab,
+    .mb-xpld__cast-wrap,
+    .mb-xpld__sockets,
+    .mb-xpld__sheen {
+      display: none;
+    }
+    .mb-xpld__layer {
+      transform: none !important;
+    }
+    .mb-xpld__outro {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-exploded-view-layers">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-exploded-view-layers"] = function mountExplodedViewLayers(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const stage = root.querySelector(".mb-xpld__stage");
+    const scene = root.querySelector(".mb-xpld__scene");
+    const board = root.querySelector("[data-board]");
+    const gshadow = root.querySelector("[data-gshadow]");
+    const socketsBox = root.querySelector("[data-sockets]");
+    const castsBox = root.querySelector("[data-casts]");
+    const sheenEl = root.querySelector("[data-sheen]");
+    const calloutsBox = root.querySelector("[data-callouts]");
+    const outro = root.querySelector("[data-outro]");
+    const imgEl = root.querySelector(".mb-xpld__img");
+    const layerEls = Array.from(root.querySelectorAll("[data-layer]"));
+    const slabEls = Array.from(root.querySelectorAll("[data-slab]"));
+
+    if (imgEl) {
+      if (imgEl.complete && imgEl.naturalWidth > 0) imgEl.classList.add("is-loaded");
+      imgEl.addEventListener("load", () => imgEl.classList.add("is-loaded"));
+    }
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function cubicBezier(p1x, p1y, p2x, p2y) {
+      return (x) => {
+        if (x <= 0) return 0;
+        if (x >= 1) return 1;
+        let lo = 0;
+        let hi = 1;
+        for (let i = 0; i < 16; i++) {
+          const mid = (lo + hi) * 0.5;
+          const bx = 3 * (1 - mid) * (1 - mid) * mid * p1x + 3 * (1 - mid) * mid * mid * p2x + mid * mid * mid;
+          if (bx < x) lo = mid;
+          else hi = mid;
+        }
+        const t = (lo + hi) * 0.5;
+        return 3 * (1 - t) * (1 - t) * t * p1y + 3 * (1 - t) * t * t * p2y + t * t * t;
+      };
+    }
+
+    const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+    const easeExit = (t) => t * t * t;
+    const easeSmooth = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const easeSnappy = cubicBezier(0.16, 1, 0.3, 1);
+    const easeSwift = cubicBezier(0.32, 0, 0.16, 1);
+
+    function ramp(f, start, dur, ease) {
+      const u = clamp((f - start) / dur, 0, 1);
+      return ease ? ease(u) : u;
+    }
+
+    function springAt(f, start, damping, stiffness) {
+      if (f <= start) return 0;
+      const t = (f - start) / 30;
+      const w0 = Math.sqrt(stiffness);
+      const zeta = damping / (2 * w0);
+      if (zeta < 1) {
+        const wd = w0 * Math.sqrt(1 - zeta * zeta);
+        return 1 - Math.exp(-zeta * w0 * t) * (Math.cos(wd * t) + ((zeta * w0) / wd) * Math.sin(wd * t));
+      }
+      return 1 - Math.exp(-w0 * t) * (1 + w0 * t);
+    }
+
+    const TOTAL = 170;
+    const W = 740;
+    const H = 460;
+    const PERSP = typeof opts.perspective_px === "number" ? clamp(opts.perspective_px, 900, 2200) : 1280;
+    const SPREAD = typeof opts.layer_spread === "number" ? clamp(opts.layer_spread, 0.5, 1.4) : 1.0;
+
+    if (scene) {
+      scene.style.setProperty("--mb-xpld-persp", `${PERSP}px`);
+    }
+
+    const EXPLODE = 24;
+    const STAGGER = 5;
+    const ASSEMBLE = 108;
+    const BACK = 3;
+    const BACK_DUR = 14;
+
+    const LAYERS = [
+      { key: "side", x: 0, y: 0, w: 140, h: H, z: 54 * SPREAD, r: 16, side: "L", n: "01", t: "Navigation", d: "Every shot, one click away" },
+      { key: "media", x: 156, y: 194, w: 406, h: 252, z: 102 * SPREAD, r: 12, side: "L", n: "02", t: "Media Layer", d: "Full-res visual canvas" },
+      { key: "hud", x: 576, y: 194, w: 150, h: 252, z: 150 * SPREAD, r: 12, side: "R", n: "03", t: "Glass HUD", d: "Live telemetry overlay" },
+      { key: "kpi", x: 156, y: 62, w: 570, h: 116, z: 196 * SPREAD, r: 12, side: "R", n: "04", t: "Live Metrics", d: "Updated every second" },
+      { key: "top", x: 140, y: 0, w: 600, h: 46, z: 242 * SPREAD, r: 0, side: "R", n: "05", t: "Command Bar", d: "Add a shot in one line" },
+    ];
+    const N = LAYERS.length;
+    const CLOSE = ASSEMBLE + (N - 1) * BACK + BACK_DUR;
+
+    const socketEls = [];
+    const castEls = [];
+    const calloutRefs = [];
+
+    LAYERS.forEach((ly, i) => {
+      // Static geometry for layer + thickness slab
+      const lEl = layerEls[i];
+      const sEl = slabEls[i];
+      [lEl, sEl].forEach((el) => {
+        if (!el) return;
+        el.style.left = `${ly.x}px`;
+        el.style.top = `${ly.y}px`;
+        el.style.width = `${ly.w}px`;
+        el.style.height = `${ly.h}px`;
+        el.style.borderRadius = `${ly.r}px`;
+      });
+
+      // Dashed base socket
+      const sock = document.createElement("div");
+      sock.className = "mb-xpld__socket";
+      sock.style.left = `${ly.x + 5}px`;
+      sock.style.top = `${ly.y + 5}px`;
+      sock.style.width = `${ly.w - 10}px`;
+      sock.style.height = `${ly.h - 10}px`;
+      sock.style.borderRadius = `${Math.max(5, ly.r - 4)}px`;
+      socketsBox.appendChild(sock);
+      socketEls.push(sock);
+
+      // Projected drop shadow cast on base plate
+      const cast = document.createElement("div");
+      cast.className = "mb-xpld__cast";
+      cast.style.left = `${ly.x}px`;
+      cast.style.top = `${ly.y}px`;
+      cast.style.width = `${ly.w}px`;
+      cast.style.height = `${ly.h}px`;
+      cast.style.borderRadius = `${ly.r}px`;
+      castsBox.appendChild(cast);
+      castEls.push(cast);
+
+      // Pure CSS callout (dot + horizontal segment + angled elbow + label)
+      const dot = document.createElement("span");
+      dot.className = "mb-xpld__cdot";
+      const seg1 = document.createElement("span");
+      seg1.className = "mb-xpld__cline-seg";
+      const seg2 = document.createElement("span");
+      seg2.className = "mb-xpld__cline-seg";
+      const lbl = document.createElement("div");
+      lbl.className = "mb-xpld__clabel " + (ly.side === "L" ? "is-left" : "is-right");
+      lbl.innerHTML = `<div class="mb-xpld__ctitle"><em>${ly.n}</em><strong>${ly.t}</strong></div><div class="mb-xpld__cdesc">${ly.d}</div>`;
+
+      calloutsBox.appendChild(seg1);
+      calloutsBox.appendChild(seg2);
+      calloutsBox.appendChild(dot);
+      calloutsBox.appendChild(lbl);
+      calloutRefs.push({ dot, seg1, seg2, lbl });
+    });
+
+    function camAt(f) {
+      const orbit = ramp(f, 30, 74, easeSmooth);
+      const push = ramp(f, 0, TOTAL, easeSmooth);
+      const outroP = ramp(f, 132, 30, easeSmooth);
+      const tall = ramp(f, 22, 40, easeSmooth) * (1 - ramp(f, 106, 30, easeSmooth));
+      return {
+        rx: mix(54, 49, orbit),
+        rz: mix(-34, -32, ramp(f, 0, 30, easeOut)) + 10 * orbit,
+        s: mix(0.68, 0.56, tall) * mix(1, 1.04, push),
+        cx: mix(-4, 72, outroP),
+        cy: mix(14, 62, tall) + 22 * outroP,
+      };
+    }
+
+    function layerP(f, i) {
+      const up = springAt(f, EXPLODE + i * STAGGER, 15, 120);
+      const down = ramp(f, ASSEMBLE + (N - 1 - i) * BACK, BACK_DUR, easeExit);
+      return up * (1 - down);
+    }
+
+    // Exact 3D matrix projection matching CSS `translate(cx,cy) scale(s) rotateX(rx) rotateZ(rz)`
+    function project(cam, px, py, pz, sw, sh, boardFit) {
+      const X = px - W * 0.5;
+      const Y = py - H * 0.5;
+      const a = (cam.rz * Math.PI) / 180;
+      const b = (cam.rx * Math.PI) / 180;
+      const x1 = X * Math.cos(a) - Y * Math.sin(a);
+      const y1 = X * Math.sin(a) + Y * Math.cos(a);
+      const y2 = y1 * Math.cos(b) - pz * Math.sin(b);
+      const z2 = y1 * Math.sin(b) + pz * Math.cos(b);
+      const effS = cam.s * boardFit;
+      const x4 = x1 * effS + cam.cx * boardFit;
+      const y4 = y2 * effS + cam.cy * boardFit;
+      const z4 = z2 * effS;
+      const k = PERSP / (PERSP - z4);
+      return { x: sw * 0.5 + x4 * k, y: sh * 0.5 + y4 * k };
+    }
+
+    function placeSeg(el, x1, y1, x2, y2, frac) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.hypot(dx, dy);
+      const ang = (Math.atan2(dy, dx) * 180) / Math.PI;
+      el.style.left = `${x1.toFixed(1)}px`;
+      el.style.top = `${y1.toFixed(1)}px`;
+      el.style.width = `${(len * clamp(frac, 0, 1)).toFixed(1)}px`;
+      el.style.transform = `rotate(${ang.toFixed(2)}deg)`;
+    }
+
+    let stageW = 924;
+    let stageH = 520;
+    let boardFit = 1;
+    let lastFrame = 0;
+
+    function measure() {
+      const r = stage.getBoundingClientRect();
+      stageW = Math.max(1, r.width);
+      stageH = Math.max(1, r.height);
+      boardFit = Math.min(stageW / 924, stageH / 520);
+    }
+
+    function renderFrame(rawF) {
+      const f = reduced ? TOTAL : clamp(rawF, 0, TOTAL);
+      lastFrame = f;
+
+      const cam = camAt(f);
+      const crouch = -4 * (ramp(f, 18, 6, easeOut) * (1 - ramp(f, EXPLODE, 6, easeOut)));
+      const since = f - CLOSE;
+      const thud = !reduced && since >= 0 ? 6.5 * Math.exp(-since / 3) * Math.cos(since * 0.9) : 0;
+      const spread = reduced ? 0 : ramp(f, EXPLODE, 30, easeOut) * (1 - ramp(f, ASSEMBLE, CLOSE - ASSEMBLE, easeExit));
+      const sheen = ramp(f, CLOSE + 4, 24, easeSwift);
+
+      const effS = cam.s * boardFit;
+      board.style.transform =
+        `translate3d(${(cam.cx * boardFit).toFixed(2)}px, ${(cam.cy * boardFit + thud).toFixed(2)}px, 0) ` +
+        `scale(${effS.toFixed(5)}) rotateX(${cam.rx.toFixed(2)}deg) rotateZ(${cam.rz.toFixed(2)}deg)`;
+
+      if (gshadow) {
+        gshadow.style.opacity = clamp(0.75 - 0.22 * spread + 0.16 * Math.max(0, thud / 6.5), 0.2, 1).toFixed(3);
+        gshadow.style.filter = `blur(${(26 - 7 * Math.max(0, thud / 6.5)).toFixed(1)}px)`;
+      }
+
+      if (sheenEl) {
+        const sOp = sheen > 0.01 && sheen < 0.99 ? Math.sin(sheen * Math.PI) * 0.8 : 0;
+        sheenEl.style.opacity = sOp.toFixed(3);
+        sheenEl.style.transform = `rotate(22deg) translateX(${(mix(0, 620, sheen)).toFixed(1)}%)`;
+      }
+
+      // Layers, thickness slabs, dashed sockets & projected shadows
+      LAYERS.forEach((ly, i) => {
+        const p = reduced ? 0 : layerP(f, i);
+        const z = ly.z * p + 1.5;
+        const lifted = clamp(p * 4, 0, 1);
+
+        const lEl = layerEls[i];
+        const sEl = slabEls[i];
+        const sock = socketEls[i];
+        const cast = castEls[i];
+
+        if (lEl) {
+          lEl.style.transform = `translateZ(${(z + crouch).toFixed(2)}px)`;
+          lEl.style.boxShadow = lifted > 0.02
+            ? `0 0 0 1.25px color-mix(in srgb, var(--surface) ${(85 * lifted).toFixed(0)}%, transparent), 0 12px 26px color-mix(in srgb, var(--ink) ${(10 * lifted).toFixed(1)}%, transparent)`
+            : "none";
+        }
+        if (sEl) {
+          sEl.style.opacity = lifted > 0.02 ? "1" : "0";
+          sEl.style.transform = `translateZ(${Math.max(1.2, z - 5 + crouch).toFixed(2)}px)`;
+        }
+        if (sock) {
+          sock.style.opacity = clamp(spread * 1.9, 0, 1).toFixed(3);
+        }
+        if (cast) {
+          const h = Math.max(0, ly.z * p);
+          if (p < 0.015) {
+            cast.style.opacity = "0";
+          } else {
+            cast.style.opacity = (clamp(p * 1.5, 0, 1) * clamp(0.75 - h / 520, 0.14, 0.75)).toFixed(3);
+            cast.style.transform = `translate3d(${(h * 0.18).toFixed(1)}px, ${(h * 0.26).toFixed(1)}px, 0.5px)`;
+            cast.style.filter = `blur(${(5 + h * 0.055).toFixed(1)}px)`;
+          }
+        }
+      });
+
+      // Projected 3D Callouts (left & right columns)
+      if (!reduced && calloutsBox) {
+        const colL = Math.max(150, stageW * 0.22);
+        const colR = Math.min(stageW - 150, stageW * 0.78);
+
+        const projected = LAYERS.map((ly, i) => {
+          const z = ly.z * layerP(f, i) + 1.5;
+          const corners = [
+            [ly.x, ly.y],
+            [ly.x + ly.w, ly.y],
+            [ly.x, ly.y + ly.h],
+            [ly.x + ly.w, ly.y + ly.h],
+          ].map(([x, y]) => project(cam, x, y, z, stageW, stageH, boardFit));
+          corners.sort((u, v) => (ly.side === "L" ? u.x - v.x : v.x - u.x));
+          return { ly, i, a: { x: (corners[0].x + corners[1].x) * 0.5, y: (corners[0].y + corners[1].y) * 0.5 } };
+        });
+
+        const placed = [];
+        ["L", "R"].forEach((sd) => {
+          const group = projected.filter((it) => it.ly.side === sd).sort((u, v) => u.a.y - v.a.y);
+          const ys = [];
+          group.forEach((it, k) => {
+            ys[k] = k === 0 ? Math.max(66, it.a.y) : Math.max(ys[k - 1] + 66, it.a.y);
+          });
+          const over = (ys[ys.length - 1] || 0) - (stageH - 64);
+          group.forEach((it, k) => placed.push({ it, y: ys[k] - Math.max(0, over) }));
+        });
+
+        placed.forEach(({ it, y: lyY }) => {
+          const ref = calloutRefs[it.i];
+          const start = 52 + it.i * 6;
+          const draw = ramp(f, start, 8, easeOut);
+          const rise = ramp(f, start + 6, 12, easeSnappy);
+          const out = ramp(f, 104 + (N - 1 - it.i) * 2, 8, easeExit);
+          const alpha = clamp(1 - out, 0, 1);
+
+          if (draw <= 0.01 || out >= 0.99) {
+            ref.dot.style.opacity = "0";
+            ref.seg1.style.opacity = "0";
+            ref.seg2.style.opacity = "0";
+            ref.lbl.style.opacity = "0";
+            return;
+          }
+
+          const isL = it.ly.side === "L";
+          const ax = it.a.x;
+          const ay = it.a.y;
+          const ex = isL ? colL + 10 : colR - 10;
+          const kx = isL ? Math.min(ax - 18, ex + 34) : Math.max(ax + 18, ex - 34);
+
+          const p1 = clamp(draw * 2, 0, 1);
+          const p2 = clamp((draw - 0.5) * 2, 0, 1);
+
+          placeSeg(ref.seg1, ax, ay, kx, ay, p1);
+          placeSeg(ref.seg2, kx, ay, ex, lyY, p2);
+          ref.seg1.style.opacity = alpha.toFixed(3);
+          ref.seg2.style.opacity = alpha.toFixed(3);
+
+          ref.dot.style.left = `${ax.toFixed(1)}px`;
+          ref.dot.style.top = `${ay.toFixed(1)}px`;
+          ref.dot.style.opacity = alpha.toFixed(3);
+          ref.dot.style.transform = `scale(${clamp(draw * 3, 0, 1).toFixed(3)})`;
+
+          ref.lbl.style.top = `${(lyY - 17).toFixed(1)}px`;
+          if (isL) {
+            ref.lbl.style.left = "auto";
+            ref.lbl.style.right = `${(stageW - colL).toFixed(1)}px`;
+          } else {
+            ref.lbl.style.right = "auto";
+            ref.lbl.style.left = `${colR.toFixed(1)}px`;
+          }
+          ref.lbl.style.opacity = (rise * alpha).toFixed(3);
+          ref.lbl.style.transform = `translateY(${((1 - rise) * 12 - out * 8).toFixed(1)}px)`;
+        });
+      }
+
+      // Outro title
+      if (outro) {
+        const oIn = reduced ? 1 : ramp(f, 138, 18, easeSnappy);
+        outro.style.opacity = oIn.toFixed(3);
+        outro.style.transform = `translateY(${((1 - oIn) * 14).toFixed(1)}px)`;
+      }
+    }
+
+    let externalLocked = false;
+    let rafId = 0;
+    let startTs = performance.now();
+    const LOOP_MS = 6700;
+    const PLAY_MS = 5670;
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      measure();
+      renderFrame(clamp(typeof t === "number" ? t : 0, 0, 1) * TOTAL);
+    }
+
+    function replay() {
+      if (reduced) return;
+      externalLocked = false;
+      startTs = performance.now();
+      if (!rafId) rafId = requestAnimationFrame(tick);
+    }
+
+    function tick(now) {
+      if (externalLocked || reduced) {
+        rafId = 0;
+        return;
+      }
+      const elapsed = (now - startTs) % LOOP_MS;
+      const f = elapsed <= PLAY_MS ? (elapsed / PLAY_MS) * TOTAL : TOTAL;
+      renderFrame(f);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    root.addEventListener("click", replay);
+
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => {
+      measure();
+      renderFrame(lastFrame);
+    }) : null;
+    if (ro) ro.observe(stage);
+
+    measure();
+    renderFrame(reduced ? TOTAL : 0);
+
+    if (!reduced && opts.auto !== false) {
+      rafId = requestAnimationFrame(tick);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", replay);
+      },
+    };
+  };
+</script>

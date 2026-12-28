@@ -1,0 +1,136 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-layered-depth-wipe",
+  "name": "多层错峰幕帘纵深转场",
+  "name_en": "Layered Depth Staggered Wipe",
+  "category": "transitions",
+  "tags": [
+    "layered-wipe",
+    "staggered-curtain",
+    "clip-path",
+    "architectural",
+    "depth",
+    "photo-switcher",
+    "多层幕帘",
+    "错峰转场",
+    "纵深遮罩",
+    "画幅切换"
+  ],
+  "content_shape": "single-hero-media",
+  "narrative_jobs": [
+    "reveal-payoff",
+    "establish-atmosphere"
+  ],
+  "energy_role": "choreographed",
+  "feel": "smooth",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "click",
+    "timeline"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "full-bleed"
+  ],
+  "intents": [
+    "reveal",
+    "showcase",
+    "morph"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "quality_score": 9.0,
+  "risk_tier": "safe",
+  "summary": "借鉴建筑层叠遮罩节奏的三层错峰幕帘转场：底衬柔光幕、主色薄纱层与主题墨色幕依次以 rapid offset 向上席卷，最终带出下一幕全幅摄影并完成 1.08×→1.0× 光学回落与遮罩字幕升起。支持点击切换与确定性进度 t 驱动。",
+  "use_when": [
+    "品牌故事章节、空间画册或旗舰产品的多幕全幅转场",
+    "希望比普通淡入淡出更有建筑层次感与电影节奏感",
+    "演示文稿或短片中用于稳重承接下一组视觉内容"
+  ],
+  "avoid_when": [
+    "高频快速翻页的小型图库或表单切换",
+    "对首帧即时可见性要求极高的工具型列表"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "保持单幅 4:3 画幅与三层错峰竖向擦除，精简底部说明文案",
+    "reduced_motion": "关闭多层幕帘擦除与内图缩放，直接切换目标画面与字幕"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部章节眉题"
+    },
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "第 1 幕摄影素材"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "第 2 幕摄影素材"
+    },
+    {
+      "key": "photo_3",
+      "type": "image",
+      "required": true,
+      "desc": "第 3 幕摄影素材"
+    },
+    {
+      "key": "photo_4",
+      "type": "image",
+      "required": true,
+      "desc": "第 4 幕摄影素材"
+    }
+  ],
+  "params": {
+    "transition_ms": {
+      "default": 1180,
+      "range": [680, 1800],
+      "desc": "单次多层幕帘转场完整时长（毫秒）"
+    },
+    "stagger_ratio": {
+      "default": 0.14,
+      "range": [0.06, 0.24],
+      "desc": "相邻幕帘之间的时间错峰比例"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "codrops/LayersAnimation",
+    "license": "MIT"
+  }
+}

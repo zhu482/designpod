@@ -1,0 +1,122 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-edge-aware-slider",
+  "name": "贴边防裁切实时滑块",
+  "name_en": "Edge-Aware Tooltip Parameter Slider",
+  "category": "interactions",
+  "tags": [
+    "slider",
+    "range",
+    "edge-aware",
+    "tooltip",
+    "clamp",
+    "micro-interaction",
+    "滑块",
+    "贴边防裁切",
+    "数值浮标",
+    "参数调节"
+  ],
+  "content_shape": "action-button",
+  "narrative_jobs": [
+    "reward-interaction",
+    "elevate-number"
+  ],
+  "energy_role": "micro",
+  "footprint": "inline-control",
+  "mediums": [
+    "web",
+    "app"
+  ],
+  "drivers": [
+    "pointer",
+    "click",
+    "timeline"
+  ],
+  "placements": [
+    "control",
+    "inline",
+    "card"
+  ],
+  "intents": [
+    "feedback",
+    "callout"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.2,
+  "risk_tier": "safe",
+  "summary": "跟手参数滑块：悬浮数值胶囊实时跟随滑块拇指并在左右轨道边界自动贴边钳制，绝不裁切或溢出；内建最宽数字占位防抖动，配合键盘方向键与边界轻弹反馈及 setProgress(t) 确定性驱动。",
+  "use_when": [
+    "音视频音量、画布缩放、透明度、模糊强度等精细参数滑块",
+    "滑块靠边时浮标容易溢出卡片容器的窄栏或弹窗控件",
+    "同时支持真实拖拽操作与时间轴演示推进的交互展示"
+  ],
+  "avoid_when": [
+    "只有 2~3 个离散档位的选项（优先用分段选择器）",
+    "无需实时数值反馈的粗略进度条"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "完整支持原生触控拖拽与 44px 触控热区，垂直滑动手势不会被拦截",
+    "reduced_motion": "保留直接无延迟拖拽与贴边防裁切浮标，停用边界弹性微移"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
+  "slots": [
+    {
+      "key": "label",
+      "type": "text",
+      "required": true,
+      "desc": "参数名称（如 Opacity / Volume / Blur）"
+    },
+    {
+      "key": "unit",
+      "type": "text",
+      "required": false,
+      "desc": "数值单位后缀（默认 %）"
+    }
+  ],
+  "params": {
+    "min": {
+      "default": 0,
+      "desc": "滑块最小值"
+    },
+    "max": {
+      "default": 100,
+      "desc": "滑块最大值"
+    },
+    "step": {
+      "default": 1,
+      "desc": "步进值"
+    },
+    "value": {
+      "default": 62,
+      "range": [
+        0,
+        100
+      ],
+      "desc": "初始默认值"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "juandinella/microinteractions.dev:EdgeAwareSlider",
+    "license": "MIT"
+  }
+}

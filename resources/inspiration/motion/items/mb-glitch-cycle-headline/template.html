@@ -1,0 +1,610 @@
+<!-- MOTION BLOCK: mb-glitch-cycle-headline | ShotCraft glitch-cycle (Apache-2.0) + DesignPod Mist/Obsidian | Fixed 17-slot monospace cycle + single noise variable g driving char scramble, chromatic offset & 3-band clip-path slice tear -->
+<section class="mb-gcy" data-motion-id="mb-glitch-cycle-headline">
+  <div class="mb-gcy__ambient" aria-hidden="true"></div>
+  <div class="mb-gcy__scanlines" aria-hidden="true"></div>
+
+  <div class="mb-gcy__console">
+    <div class="mb-gcy__status">
+      <span class="mb-gcy__pulse" aria-hidden="true"></span>
+      <span class="mb-gcy__state">RENDERING</span>
+      <span class="mb-gcy__sep" aria-hidden="true">·</span>
+      <span class="mb-gcy__proj" data-slot="project">designpod/launch-film</span>
+      <span class="mb-gcy__id" data-slot="run_id">#4127</span>
+    </div>
+
+    <div class="mb-gcy__frame">
+      <span class="mb-gcy__bracket mb-gcy__bracket--tl" aria-hidden="true"></span>
+      <span class="mb-gcy__bracket mb-gcy__bracket--tr" aria-hidden="true"></span>
+      <span class="mb-gcy__bracket mb-gcy__bracket--bl" aria-hidden="true"></span>
+      <span class="mb-gcy__bracket mb-gcy__bracket--br" aria-hidden="true"></span>
+
+      <span class="mb-gcy__phrases" data-slot="phrases" hidden>STORYBOARDING,LOCKING BEAT GRID,RENDERING FRAMES,READY TO SHIP</span>
+
+      <div class="mb-gcy__slot" aria-live="polite">
+        <div class="mb-gcy__row mb-gcy__row--base"></div>
+        <div class="mb-gcy__row mb-gcy__row--top" aria-hidden="true"></div>
+        <div class="mb-gcy__row mb-gcy__row--mid" aria-hidden="true"></div>
+        <div class="mb-gcy__row mb-gcy__row--bot" aria-hidden="true"></div>
+        <div class="mb-gcy__blocks" aria-hidden="true">
+          <span class="mb-gcy__block"></span>
+          <span class="mb-gcy__block"></span>
+          <span class="mb-gcy__block"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="mb-gcy__progress-wrap">
+      <div class="mb-gcy__rail">
+        <div class="mb-gcy__fill"></div>
+        <span class="mb-gcy__tick" data-tick="1" aria-hidden="true"></span>
+        <span class="mb-gcy__tick" data-tick="2" aria-hidden="true"></span>
+        <span class="mb-gcy__tick" data-tick="3" aria-hidden="true"></span>
+      </div>
+      <div class="mb-gcy__readout">
+        <span class="mb-gcy__step">STEP 1/4</span>
+        <span class="mb-gcy__pct">0%</span>
+      </div>
+    </div>
+
+    <div class="mb-gcy__signoff">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="4" y="4" width="16" height="16" rx="4.5" fill="none" stroke="currentColor" stroke-width="2"/>
+        <path fill="currentColor" d="M9.2 15.2l5.6-6.4 1.6 1.4-5.6 6.4z"/>
+      </svg>
+      <span data-slot="signoff">Crafted with DesignPod</span>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-glitch-cycle-headline">
+  .mb-gcy {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 300px;
+    margin: 0 auto;
+    border-radius: 24px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid color-mix(in srgb, var(--line) 94%, transparent);
+    box-shadow: var(--shadow-card, 0 18px 44px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+  }
+
+  .mb-gcy__ambient {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 58% 44% at 50% 48%, color-mix(in srgb, var(--accent-soft, var(--accent)) 22%, transparent) 0%, transparent 72%),
+      radial-gradient(ellipse 52% 36% at 84% 16%, color-mix(in srgb, var(--accent-warm, var(--accent)) 12%, transparent) 0%, transparent 74%),
+      linear-gradient(180deg, var(--surface) 0%, var(--bg) 100%);
+    will-change: opacity;
+  }
+
+  .mb-gcy__scanlines {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.42;
+    background: repeating-linear-gradient(
+      180deg,
+      transparent 0px,
+      transparent 3px,
+      color-mix(in srgb, var(--ink) 4.5%, transparent) 4px
+    );
+  }
+
+  .mb-gcy__console {
+    position: relative;
+    width: min(680px, calc(100% - 48px));
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 18px 0;
+  }
+
+  .mb-gcy__status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 26px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+
+  .mb-gcy__pulse {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    box-sizing: border-box;
+    border: 1.5px solid var(--accent, var(--ink));
+    background: color-mix(in srgb, var(--accent, var(--ink)) 40%, transparent);
+    flex-shrink: 0;
+    will-change: opacity, box-shadow, background-color;
+  }
+
+  .mb-gcy__pulse.is-done {
+    background: var(--accent, var(--ink));
+    box-shadow: 0 0 12px color-mix(in srgb, var(--accent, var(--ink)) 55%, transparent);
+  }
+
+  .mb-gcy__state {
+    font-weight: 700;
+    color: var(--muted);
+    transition: color 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .mb-gcy__state.is-done {
+    color: var(--ink);
+  }
+
+  .mb-gcy__sep {
+    opacity: 0.5;
+  }
+
+  .mb-gcy__id {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.72;
+  }
+
+  .mb-gcy__frame {
+    position: relative;
+    padding: 36px 26px;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--surface) 58%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 66%, transparent);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--surface) 80%, transparent);
+    display: flex;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .mb-gcy__bracket {
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border-color: color-mix(in srgb, var(--ink) 40%, transparent);
+    border-style: solid;
+    border-width: 0;
+    pointer-events: none;
+  }
+  .mb-gcy__bracket--tl {
+    left: 10px;
+    top: 10px;
+    border-left-width: 2px;
+    border-top-width: 2px;
+  }
+  .mb-gcy__bracket--tr {
+    right: 10px;
+    top: 10px;
+    border-right-width: 2px;
+    border-top-width: 2px;
+  }
+  .mb-gcy__bracket--bl {
+    left: 10px;
+    bottom: 10px;
+    border-left-width: 2px;
+    border-bottom-width: 2px;
+  }
+  .mb-gcy__bracket--br {
+    right: 10px;
+    bottom: 10px;
+    border-right-width: 2px;
+    border-bottom-width: 2px;
+  }
+
+  .mb-gcy__slot {
+    position: relative;
+    display: inline-grid;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: clamp(22px, 4.1vw, 40px);
+    font-weight: 700;
+    line-height: 1.15;
+    white-space: pre;
+    letter-spacing: 0;
+    will-change: transform;
+  }
+
+  .mb-gcy__row {
+    grid-area: 1 / 1;
+    display: flex;
+    align-items: center;
+    color: var(--ink);
+    will-change: transform, clip-path, text-shadow;
+  }
+
+  .mb-gcy__row--top,
+  .mb-gcy__row--mid,
+  .mb-gcy__row--bot {
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  .mb-gcy__ch {
+    display: inline-block;
+    width: 0.66em;
+    text-align: center;
+    color: var(--ink);
+  }
+  .mb-gcy__ch.is-a {
+    color: var(--accent, var(--ink));
+  }
+  .mb-gcy__ch.is-b {
+    color: var(--accent-warm, var(--muted));
+  }
+  .mb-gcy__ch.is-dim {
+    color: color-mix(in srgb, var(--muted) 72%, transparent);
+  }
+
+  .mb-gcy__blocks {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .mb-gcy__block {
+    position: absolute;
+    opacity: 0;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--accent-soft, var(--accent)) 62%, transparent);
+    pointer-events: none;
+  }
+
+  .mb-gcy__progress-wrap {
+    margin-top: 26px;
+  }
+
+  .mb-gcy__rail {
+    position: relative;
+    height: 3px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 12%, transparent);
+  }
+
+  .mb-gcy__fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--accent, var(--ink)) 42%, transparent) 0%,
+      var(--accent, var(--ink)) 72%,
+      var(--accent-warm, var(--accent)) 100%
+    );
+    box-shadow: 0 0 12px color-mix(in srgb, var(--accent, var(--ink)) 45%, transparent);
+  }
+
+  .mb-gcy__tick {
+    position: absolute;
+    top: -5px;
+    width: 1.5px;
+    height: 13px;
+    margin-left: -0.75px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 22%, transparent);
+  }
+  .mb-gcy__tick.is-on {
+    background: var(--accent, var(--ink));
+  }
+
+  .mb-gcy__readout {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mb-gcy__pct.is-done {
+    color: var(--ink);
+  }
+
+  .mb-gcy__signoff {
+    margin-top: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    color: var(--accent, var(--ink));
+    opacity: 0;
+    transform: translateY(12px);
+    will-change: transform, opacity;
+  }
+
+  .mb-gcy__signoff svg {
+    width: 17px;
+    height: 17px;
+    display: block;
+  }
+
+  @media (max-width: 640px) {
+    .mb-gcy__frame {
+      padding: 26px 12px;
+    }
+    .mb-gcy__slot {
+      font-size: clamp(16px, 4.9vw, 24px);
+    }
+    .mb-gcy__status {
+      font-size: 10px;
+      letter-spacing: 0.1em;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mb-gcy__slot,
+    .mb-gcy__row {
+      transform: none !important;
+      clip-path: none !important;
+      text-shadow: none !important;
+    }
+    .mb-gcy__row--top,
+    .mb-gcy__row--mid,
+    .mb-gcy__row--bot,
+    .mb-gcy__blocks {
+      display: none !important;
+    }
+    .mb-gcy__signoff {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-glitch-cycle-headline">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-glitch-cycle-headline"] = function mountGlitchCycleHeadline(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const slotEl = root.querySelector(".mb-gcy__slot");
+    const rowBase = root.querySelector(".mb-gcy__row--base");
+    const rowTop = root.querySelector(".mb-gcy__row--top");
+    const rowMid = root.querySelector(".mb-gcy__row--mid");
+    const rowBot = root.querySelector(".mb-gcy__row--bot");
+    const blockEls = Array.from(root.querySelectorAll(".mb-gcy__block"));
+    const pulseEl = root.querySelector(".mb-gcy__pulse");
+    const stateEl = root.querySelector(".mb-gcy__state");
+    const fillEl = root.querySelector(".mb-gcy__fill");
+    const tickEls = Array.from(root.querySelectorAll(".mb-gcy__tick"));
+    const stepEl = root.querySelector(".mb-gcy__step");
+    const pctEl = root.querySelector(".mb-gcy__pct");
+    const signoffEl = root.querySelector(".mb-gcy__signoff");
+    const phrasesSource = root.querySelector(".mb-gcy__phrases");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const SLOT = Math.round(typeof opts.slot_frames === "number" ? clamp(opts.slot_frames, 24, 56) : 38);
+    const CHROMATIC = typeof opts.chromatic_px === "number" ? clamp(opts.chromatic_px, 0, 10) : 5.5;
+    const rawPhrases = Array.isArray(opts.phrases)
+      ? opts.phrases
+      : (phrasesSource?.textContent || "STORYBOARDING,LOCKING BEAT GRID,RENDERING FRAMES,READY TO SHIP")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+    const PHRASES = rawPhrases.length >= 2 ? rawPhrases : ["STORYBOARDING", "LOCKING BEAT GRID", "RENDERING FRAMES", "READY TO SHIP"];
+    const N = PHRASES.length;
+    const MAXCH = Math.max(...PHRASES.map((p) => p.length));
+    const DONE_F = Math.round(SLOT * (N - 1) + SLOT * 0.68);
+    const DURATION_F = DONE_F + 28;
+    const FPS = 30;
+    const DURATION_SEC = DURATION_F / FPS;
+
+    const POOL = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&<>/\\";
+    const KF = [1, 0, 0, 0.1, 0, 0, 1];
+    const KF_LAST = [1, 0, 0, 0.1, 0, 0, 0];
+
+    const rand = (n) => {
+      const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+      return x - Math.floor(x);
+    };
+    const easeSnappy = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 4);
+    const ramp = (f, start, dur, fn) => fn((f - start) / Math.max(0.001, dur));
+    const glitchAt = (kf, p) => {
+      const segs = kf.length - 1;
+      const x = Math.min(segs - 1e-6, Math.max(0, p * segs));
+      const i = Math.floor(x);
+      return kf[i] + (kf[i + 1] - kf[i]) * (x - i);
+    };
+    const padCenter = (s) => {
+      const left = Math.floor((MAXCH - s.length) / 2);
+      return " ".repeat(left) + s + " ".repeat(MAXCH - s.length - left);
+    };
+
+    const rows = [rowBase, rowTop, rowMid, rowBot].filter(Boolean);
+    const spanMatrix = rows.map((rowEl) => {
+      rowEl.innerHTML = "";
+      return Array.from({ length: MAXCH }, () => {
+        const span = document.createElement("span");
+        span.className = "mb-gcy__ch";
+        span.textContent = " ";
+        rowEl.appendChild(span);
+        return span;
+      });
+    });
+
+    tickEls.forEach((tick, idx) => {
+      const k = idx + 1;
+      tick.style.left = `${((k * SLOT) / DONE_F * 100).toFixed(2)}%`;
+      if (k >= N) tick.style.display = "none";
+    });
+
+    function paint(frame) {
+      const f = clamp(frame, 0, DURATION_F);
+      const slot = Math.min(N - 1, Math.floor(f / SLOT));
+      const p = Math.min(1, (f - slot * SLOT) / SLOT);
+      const padded = padCenter(PHRASES[slot]);
+      const g = reduced ? 0 : glitchAt(slot === N - 1 ? KF_LAST : KF, p);
+      const bucket = Math.floor(f / 2);
+
+      const jx = (rand(bucket * 5 + slot) - 0.5) * g * 18;
+      const jy = (rand(bucket * 9 + slot + 40) - 0.5) * g * 5;
+      const tear = !reduced && g > 0.25;
+      const bandTop = 12 + rand(bucket * 3 + 7) * 48;
+      const bandH = 18 + rand(bucket * 11 + 3) * 24;
+      const tearX = (rand(bucket * 13 + 5) - 0.5) * g * 46;
+      const split = g * CHROMATIC;
+
+      const prog = clamp(f / DONE_F, 0, 1);
+      const done = f >= DONE_F;
+      const landed = slot === N - 1 && p > 0.66;
+      const bloom = landed ? Math.max(0, 1 - (f - (slot * SLOT + SLOT * 0.66)) / 24) : 0;
+      const pulse = 0.55 + 0.45 * Math.sin(f / 4);
+
+      if (slotEl) {
+        slotEl.style.transform = reduced ? "none" : `translate3d(${jx.toFixed(1)}px, ${jy.toFixed(1)}px, 0)`;
+      }
+
+      const chars = [];
+      const classes = [];
+      for (let i = 0; i < MAXCH; i++) {
+        const ch = padded[i];
+        let out = ch;
+        let cls = "mb-gcy__ch";
+        if (ch !== " " && g > 0) {
+          if (rand(i * 31 + bucket * 17 + slot * 97) < g) {
+            out = POOL[Math.floor(rand(i * 131 + bucket * 7 + slot * 13) * POOL.length)];
+            const pick = rand(i + bucket);
+            cls = pick > 0.6 ? "mb-gcy__ch is-a" : pick > 0.28 ? "mb-gcy__ch is-b" : "mb-gcy__ch is-dim";
+          }
+        }
+        chars.push(out);
+        classes.push(cls);
+      }
+
+      const shadowVal =
+        g > 0.04
+          ? `${split.toFixed(1)}px 0 color-mix(in srgb, var(--accent-soft, var(--accent)) ${Math.round(Math.min(1, g * 1.4) * 84)}%, transparent), ${(-split).toFixed(1)}px 0 color-mix(in srgb, var(--accent-warm, var(--accent)) ${Math.round(Math.min(1, g * 1.4) * 84)}%, transparent)`
+          : bloom > 0.02
+            ? `0 0 ${(12 + 24 * bloom).toFixed(0)}px color-mix(in srgb, var(--accent, var(--ink)) ${Math.round((0.18 + 0.36 * bloom) * 100)}%, transparent)`
+            : "none";
+
+      spanMatrix.forEach((spans, rIdx) => {
+        for (let i = 0; i < MAXCH; i++) {
+          if (spans[i].textContent !== chars[i]) spans[i].textContent = chars[i];
+          if (spans[i].className !== classes[i]) spans[i].className = classes[i];
+        }
+        const rowEl = rows[rIdx];
+        if (rowEl) rowEl.style.textShadow = shadowVal;
+      });
+
+      if (tear && rowBase && rowTop && rowMid && rowBot) {
+        rowBase.style.visibility = "hidden";
+        rowTop.style.opacity = "1";
+        rowMid.style.opacity = "1";
+        rowBot.style.opacity = "1";
+        rowTop.style.clipPath = `inset(0 -80px ${(100 - bandTop).toFixed(1)}% -80px)`;
+        rowTop.style.transform = "translate3d(0,0,0)";
+        rowMid.style.clipPath = `inset(${bandTop.toFixed(1)}% -80px ${Math.max(0, 100 - bandTop - bandH).toFixed(1)}% -80px)`;
+        rowMid.style.transform = `translate3d(${tearX.toFixed(1)}px, 0, 0)`;
+        rowBot.style.clipPath = `inset(${Math.min(100, bandTop + bandH).toFixed(1)}% -80px 0 -80px)`;
+        rowBot.style.transform = "translate3d(0,0,0)";
+      } else if (rowBase && rowTop && rowMid && rowBot) {
+        rowBase.style.visibility = "visible";
+        rowTop.style.opacity = "0";
+        rowMid.style.opacity = "0";
+        rowBot.style.opacity = "0";
+      }
+
+      blockEls.forEach((bEl, k) => {
+        if (!reduced && g > 0.45) {
+          bEl.style.opacity = "0.52";
+          bEl.style.left = `${(rand(bucket * 19 + k * 7) * 90).toFixed(1)}%`;
+          bEl.style.top = `${(rand(bucket * 23 + k * 5) * 78).toFixed(1)}%`;
+          bEl.style.width = `${(16 + rand(bucket * 29 + k) * 44).toFixed(1)}px`;
+          bEl.style.height = `${(6 + rand(bucket * 31 + k) * 14).toFixed(1)}px`;
+          bEl.style.background =
+            k % 2
+              ? "color-mix(in srgb, var(--accent-warm, var(--accent)) 65%, transparent)"
+              : "color-mix(in srgb, var(--accent-soft, var(--accent)) 72%, transparent)";
+        } else {
+          bEl.style.opacity = "0";
+        }
+      });
+
+      if (pulseEl) {
+        pulseEl.classList.toggle("is-done", done);
+        if (!done) {
+          pulseEl.style.opacity = pulse.toFixed(2);
+        } else {
+          pulseEl.style.opacity = "1";
+        }
+      }
+      if (stateEl) {
+        stateEl.textContent = done ? "RENDERED" : "RENDERING";
+        stateEl.classList.toggle("is-done", done);
+      }
+      if (fillEl) fillEl.style.width = `${(prog * 100).toFixed(2)}%`;
+      tickEls.forEach((tick, idx) => {
+        const thresh = ((idx + 1) * SLOT) / DONE_F;
+        tick.classList.toggle("is-on", prog >= thresh);
+      });
+      if (stepEl) stepEl.textContent = `STEP ${slot + 1}/${N}`;
+      if (pctEl) {
+        pctEl.textContent = `${Math.round(prog * 100)}%`;
+        pctEl.classList.toggle("is-done", done);
+      }
+
+      const signP = ramp(f, DONE_F + 2, 16, easeSnappy);
+      if (signoffEl) {
+        signoffEl.style.opacity = signP.toFixed(3);
+        signoffEl.style.transform = `translate3d(0, ${((1 - signP) * 14).toFixed(2)}px, 0)`;
+      }
+    }
+
+    let externalLocked = false;
+    let destroyed = false;
+    let rafId = 0;
+    const startTs = performance.now();
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      paint(p * DURATION_F);
+    }
+
+    function tick(now) {
+      if (destroyed || reduced || externalLocked) {
+        rafId = 0;
+        return;
+      }
+      const elapsedSec = ((now - startTs) / 1000) % (DURATION_SEC + 0.65);
+      paint(Math.min(DURATION_F, elapsedSec * FPS));
+      rafId = requestAnimationFrame(tick);
+    }
+
+    root.setMotionProgress = setProgress;
+    if (reduced) {
+      paint(DURATION_F);
+    } else {
+      paint(0);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

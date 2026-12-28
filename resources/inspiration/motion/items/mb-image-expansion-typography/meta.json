@@ -1,0 +1,131 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-image-expansion-typography",
+  "name": "字间内嵌取景窗展开排版",
+  "name_en": "Inline Image Expansion Typography",
+  "category": "media-showcase",
+  "tags": [
+    "inline-image",
+    "typography",
+    "word-parting",
+    "editorial",
+    "aperture",
+    "project-index",
+    "字间插图",
+    "取景窗展开",
+    "排版联动",
+    "作品集"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "focus-on-detail",
+    "reward-interaction"
+  ],
+  "energy_role": "signature",
+  "feel": "smooth",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "pointer",
+    "click",
+    "timeline"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "card"
+  ],
+  "intents": [
+    "reveal",
+    "showcase",
+    "morph"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "大字报标题内嵌入横向微型摄影取景窗。悬停、点击或随进度 t 展开任意行时，字间照片窗口平滑拓宽并将两侧文字向两边推开，内图景深回落并同步展开项目元数据说明，其余行柔和退让。",
+  "use_when": [
+    "设计作品集、画册目录或品牌年鉴的精选项目入口",
+    "希望把标题排版与摄影主视觉融为一体而不堆叠卡片",
+    "发布会开场或案例导览中用优雅的字间展开引出重点画面"
+  ],
+  "avoid_when": [
+    "长篇正文或包含复杂表单操作的页面",
+    "缺乏高质量横幅/方图摄影素材的纯数据场景"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏缩减大字号并将展开取景窗切换为行内居中宽幅展示",
+    "reduced_motion": "取消取景窗缩放与文字推开过渡，聚焦项直接高亮展示完整元数据"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部眉题标签"
+    },
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "第 1 行字间展开摄影图"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "第 2 行字间展开摄影图"
+    },
+    {
+      "key": "photo_3",
+      "type": "image",
+      "required": true,
+      "desc": "第 3 行字间展开摄影图"
+    }
+  ],
+  "params": {
+    "expand_px": {
+      "default": 252,
+      "range": [160, 320],
+      "desc": "取景窗完全展开时的目标宽度（像素）"
+    },
+    "zoom_from": {
+      "default": 1.24,
+      "range": [1.05, 1.45],
+      "desc": "内嵌照片收起态的起始放大倍率"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "codrops/ImageExpansionTypography",
+    "license": "MIT"
+  }
+}

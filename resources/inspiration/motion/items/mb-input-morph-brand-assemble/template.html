@@ -1,0 +1,907 @@
+<!-- MOTION BLOCK: mb-input-morph-brand-assemble | ShotCraft Apache-2.0 (ui-to-brand-morph: input-morph-assemble) + DesignPod Ethereal Mist & Obsidian -->
+<section
+  class="mb-imba"
+  data-motion-id="mb-input-morph-brand-assemble"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播输入框收缩拼装品牌标志动效"
+>
+  <div class="mb-imba__grid" aria-hidden="true"></div>
+  <div class="mb-imba__keylight" aria-hidden="true"></div>
+
+  <div class="mb-imba__cam">
+    <!-- Subtle construction crosshairs active during geometry assembly -->
+    <div class="mb-imba__constr" aria-hidden="true">
+      <span class="mb-imba__cl mb-imba__cl--h1"></span>
+      <span class="mb-imba__cl mb-imba__cl--v1"></span>
+      <span class="mb-imba__cl mb-imba__cl--v2"></span>
+      <span class="mb-imba__cl mb-imba__cl--h2"></span>
+    </div>
+
+    <!-- Context header above input capsule -->
+    <div class="mb-imba__context" aria-hidden="true">
+      <div class="mb-imba__chan">
+        <span class="mb-imba__hash">#</span>launch-film
+        <span class="mb-imba__members">12 members</span>
+      </div>
+      <div class="mb-imba__thread">
+        <span class="mb-imba__av">M</span>
+        <span class="mb-imba__msg">Storyboard locked. Twelve beats ready.</span>
+      </div>
+    </div>
+
+    <!-- Morphing hero capsule -> vertical stem of the architectural mark -->
+    <div class="mb-imba__capsule" aria-hidden="true">
+      <div class="mb-imba__flood"></div>
+      <div class="mb-imba__tools">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </div>
+      <div class="mb-imba__send">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 19V5M6 11l6-6 6 6" />
+        </svg>
+      </div>
+    </div>
+
+    <!-- Prompt text layer outside capsule so launch trajectory is unclipped -->
+    <div class="mb-imba__promptwrap" aria-hidden="true">
+      <span class="mb-imba__typed" data-slot="prompt">Craft the launch film.</span>
+      <span class="mb-imba__caret"></span>
+    </div>
+
+    <!-- Pure-CSS dashed construction guide boxes for the 3 falling geometric pieces -->
+    <div class="mb-imba__guide mb-imba__guide--0" aria-hidden="true"></div>
+    <div class="mb-imba__guide mb-imba__guide--1" aria-hidden="true"></div>
+    <div class="mb-imba__guide mb-imba__guide--2" aria-hidden="true"></div>
+
+    <!-- Falling geometric pieces: top bar, bottom bar, warm 45-degree chisel slash -->
+    <div class="mb-imba__piece mb-imba__piece--0" aria-hidden="true"></div>
+    <div class="mb-imba__piece mb-imba__piece--1" aria-hidden="true"></div>
+    <div class="mb-imba__piece mb-imba__piece--2" aria-hidden="true">
+      <span class="mb-imba__cut-shape"></span>
+    </div>
+
+    <!-- Unified crisp mark swapped in seamlessly at assembly lock (zero hairline seams) -->
+    <div class="mb-imba__mark" aria-hidden="true">
+      <span class="mb-imba__m-stem"></span>
+      <span class="mb-imba__m-top"></span>
+      <span class="mb-imba__m-bot"></span>
+      <span class="mb-imba__m-cut"></span>
+    </div>
+
+    <!-- Brand lockup & CTA -->
+    <div class="mb-imba__wordwrap">
+      <h2 class="mb-imba__word" data-slot="headline">designpod</h2>
+    </div>
+
+    <div class="mb-imba__footer-lockup">
+      <p class="mb-imba__sub" data-slot="subtitle">One prompt to a finished launch film.</p>
+      <div class="mb-imba__cta" data-slot="cta">
+        <span>Start creating</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12h14M13 6l6 6-6 6" />
+        </svg>
+      </div>
+    </div>
+
+    <!-- Crisp pointer cursor (<= 24px viewBox) -->
+    <div class="mb-imba__cursor" aria-hidden="true">
+      <svg width="22" height="24" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M4 2v17l4.6-4.1 3 6.1 3.1-1.5-3-6.1H18L4 2Z" />
+      </svg>
+    </div>
+  </div>
+
+  <footer class="mb-imba__meta">
+    <span class="mb-imba__tag">
+      <span class="mb-imba__dot" aria-hidden="true"></span>
+      INPUT MORPH · 3-PIECE ASSEMBLE
+    </span>
+    <span class="mb-imba__cue">点击重播</span>
+  </footer>
+</section>
+<style data-motion-block="mb-input-morph-brand-assemble">
+  .mb-imba {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    color: var(--ink);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Avenir Next", "PingFang SC", "Helvetica Neue", sans-serif;
+  }
+  .mb-imba:focus-visible {
+    box-shadow: 0 0 0 2px var(--ink), var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-imba__grid {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(to right, color-mix(in srgb, var(--ink) 6%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--ink) 5%, transparent) 1px, transparent 1px);
+    background-size: 76px 130px;
+    opacity: 0.45;
+    will-change: opacity;
+  }
+  .mb-imba__keylight {
+    position: absolute;
+    inset: -20% 10% auto;
+    height: 78%;
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse 58% 52% at 44% 16%,
+      color-mix(in srgb, var(--surface) 84%, transparent) 0%,
+      color-mix(in srgb, var(--accent-soft, var(--accent)) 12%, transparent) 48%,
+      transparent 76%
+    );
+  }
+  .mb-imba__cam {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 48%;
+    pointer-events: none;
+    will-change: transform;
+  }
+  .mb-imba__constr {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    will-change: opacity;
+  }
+  .mb-imba__cl {
+    position: absolute;
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+  .mb-imba__cl--h1 { left: 0; right: 0; height: 1px; top: 50%; }
+  .mb-imba__cl--h2 { left: 0; right: 0; height: 1px; top: 50%; opacity: 0.55; }
+  .mb-imba__cl--v1 { top: 0; bottom: 0; width: 1px; left: 50%; }
+  .mb-imba__cl--v2 { top: 0; bottom: 0; width: 1px; left: 50%; opacity: 0.55; }
+
+  .mb-imba__context {
+    position: absolute;
+    left: 50%;
+    top: calc(50% - 122px);
+    width: min(540px, 84%);
+    transform: translateX(-50%);
+    will-change: transform, opacity, filter;
+  }
+  .mb-imba__chan {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 680;
+    color: var(--ink);
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .mb-imba__hash {
+    color: var(--accent);
+    font-weight: 800;
+  }
+  .mb-imba__members {
+    margin-left: auto;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .mb-imba__thread {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .mb-imba__av {
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--surface);
+    background: color-mix(in srgb, var(--accent) 82%, var(--ink));
+  }
+
+  .mb-imba__capsule {
+    position: absolute;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--surface);
+    will-change: left, top, width, height, border-radius, box-shadow, filter;
+  }
+  .mb-imba__flood {
+    position: absolute;
+    inset: 0;
+    background: var(--ink);
+    clip-path: circle(0px at 92% 50%);
+  }
+  .mb-imba__tools {
+    position: absolute;
+    right: 62px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    color: var(--muted);
+    will-change: opacity;
+  }
+  .mb-imba__send {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    width: 44px;
+    height: 44px;
+    margin-top: -22px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--surface);
+    background: var(--accent);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 42%, transparent);
+    will-change: transform, opacity, background;
+  }
+  .mb-imba__promptwrap {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+    font-size: clamp(16px, 2.2vw, 20px);
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+    will-change: transform, opacity, filter;
+  }
+  .mb-imba__caret {
+    display: inline-block;
+    width: 2.5px;
+    height: 24px;
+    margin-left: 3px;
+    border-radius: 2px;
+    background: var(--accent);
+  }
+
+  .mb-imba__guide {
+    position: absolute;
+    box-sizing: border-box;
+    border: 1.5px dashed color-mix(in srgb, var(--accent) 78%, transparent);
+    background: color-mix(in srgb, var(--accent) 5%, transparent);
+    opacity: 0;
+    will-change: opacity, transform;
+  }
+  .mb-imba__guide--2 {
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--accent-warm, var(--accent)) 88%, transparent);
+    background: color-mix(in srgb, var(--accent-warm, var(--accent)) 6%, transparent);
+  }
+  .mb-imba__piece {
+    position: absolute;
+    background: var(--ink);
+    opacity: 0;
+    transform-origin: 50% 100%;
+    will-change: transform, top, opacity, filter;
+  }
+  .mb-imba__piece--2 {
+    background: transparent;
+  }
+  .mb-imba__cut-shape {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--accent-warm, var(--accent));
+    clip-path: polygon(54% 0%, 100% 0%, 46% 100%, 0% 100%);
+  }
+
+  /* Unified seamless pure-CSS brand mark */
+  .mb-imba__mark {
+    position: absolute;
+    opacity: 0;
+    transform-origin: center center;
+    will-change: left, top, transform, opacity;
+  }
+  .mb-imba__m-stem {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 26%;
+    height: 100%;
+    background: var(--ink);
+  }
+  .mb-imba__m-top {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 92%;
+    height: 26%;
+    background: var(--ink);
+  }
+  .mb-imba__m-bot {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 92%;
+    height: 26%;
+    background: var(--ink);
+  }
+  .mb-imba__m-cut {
+    position: absolute;
+    left: 41%;
+    top: 32%;
+    width: 67%;
+    height: 36%;
+    background: var(--accent-warm, var(--accent));
+    clip-path: polygon(54% 0%, 100% 0%, 46% 100%, 0% 100%);
+  }
+
+  .mb-imba__wordwrap {
+    position: absolute;
+    top: 44%;
+    transform: translateY(-50%);
+    white-space: nowrap;
+  }
+  .mb-imba__word {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    font-size: clamp(32px, 5.4vw, 52px);
+    font-weight: 740;
+    line-height: 1;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+  }
+  .mb-imba__ch {
+    display: inline-block;
+    white-space: pre;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-imba__footer-lockup {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    top: calc(44% + 66px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    text-align: center;
+  }
+  .mb-imba__sub {
+    margin: 0;
+    font-size: clamp(13px, 1.8vw, 16px);
+    font-weight: 460;
+    color: var(--muted);
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-imba__cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 18px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 620;
+    letter-spacing: -0.01em;
+    color: var(--surface);
+    background: var(--ink);
+    box-shadow: var(--shadow-card, 0 10px 24px color-mix(in srgb, var(--ink) 20%, transparent));
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-imba__cursor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 22px;
+    height: 24px;
+    color: var(--ink);
+    filter: drop-shadow(0 3px 6px color-mix(in srgb, var(--ink) 28%, transparent));
+    transform-origin: 4px 2px;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-imba__meta {
+    position: absolute;
+    left: 22px;
+    right: 22px;
+    bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .mb-imba__tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-imba__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+  }
+  .mb-imba__cue {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    border: 1px solid var(--line);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-imba__context,
+    .mb-imba__capsule,
+    .mb-imba__promptwrap,
+    .mb-imba__guide,
+    .mb-imba__piece,
+    .mb-imba__cursor,
+    .mb-imba__constr {
+      display: none !important;
+    }
+    .mb-imba__mark {
+      opacity: 1 !important;
+      left: calc(50% - 172px) !important;
+      top: calc(44% - 34px) !important;
+      width: 68px !important;
+      height: 68px !important;
+      transform: none !important;
+    }
+    .mb-imba__wordwrap {
+      left: calc(50% - 86px) !important;
+    }
+    .mb-imba__ch,
+    .mb-imba__sub,
+    .mb-imba__cta {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-input-morph-brand-assemble">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-input-morph-brand-assemble"] = function mountInputMorphBrandAssemble(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const gridEl = root.querySelector(".mb-imba__grid");
+    const camEl = root.querySelector(".mb-imba__cam");
+    const constrEl = root.querySelector(".mb-imba__constr");
+    const clH1 = root.querySelector(".mb-imba__cl--h1");
+    const clH2 = root.querySelector(".mb-imba__cl--h2");
+    const clV1 = root.querySelector(".mb-imba__cl--v1");
+    const clV2 = root.querySelector(".mb-imba__cl--v2");
+    const contextEl = root.querySelector(".mb-imba__context");
+    const capsuleEl = root.querySelector(".mb-imba__capsule");
+    const floodEl = root.querySelector(".mb-imba__flood");
+    const toolsEl = root.querySelector(".mb-imba__tools");
+    const sendEl = root.querySelector(".mb-imba__send");
+    const promptWrap = root.querySelector(".mb-imba__promptwrap");
+    const typedEl = root.querySelector(".mb-imba__typed");
+    const caretEl = root.querySelector(".mb-imba__caret");
+    const guides = [0, 1, 2].map((i) => root.querySelector(`.mb-imba__guide--${i}`));
+    const pieces = [0, 1, 2].map((i) => root.querySelector(`.mb-imba__piece--${i}`));
+    const markEl = root.querySelector(".mb-imba__mark");
+    const wordWrap = root.querySelector(".mb-imba__wordwrap");
+    const wordEl = root.querySelector(".mb-imba__word");
+    const subEl = root.querySelector(".mb-imba__sub");
+    const ctaEl = root.querySelector(".mb-imba__cta");
+    const cursorEl = root.querySelector(".mb-imba__cursor");
+
+    const fullPrompt = (typedEl && typedEl.textContent ? typedEl.textContent : "Craft the launch film.").trim();
+    const rawWord = (wordEl && wordEl.textContent ? wordEl.textContent : "designpod").trim();
+    let chars = [];
+    if (wordEl) {
+      wordEl.textContent = "";
+      chars = Array.from(rawWord).map((ch) => {
+        const s = document.createElement("span");
+        s.className = "mb-imba__ch";
+        s.textContent = ch;
+        wordEl.appendChild(s);
+        return s;
+      });
+    }
+
+    const TOTAL_FRAMES = 168;
+    const TYPE_END = 18;
+    const CLICK = 24;
+    const FLY = 25;
+    const MORPH = 34;
+    const DROP_STEP = Math.max(8, Math.min(22, typeof opts.drop_stagger === "number" ? opts.drop_stagger : 14));
+    const DROPS = [58, 58 + DROP_STEP, 58 + DROP_STEP * 2];
+    const SHIFT = 108;
+    const WORD = 114;
+    const MORPH_DAMP = Math.max(10, Math.min(22, typeof opts.morph_damping === "number" ? opts.morph_damping : 15));
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp(u - x / dx, 0, 1);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    const E_OUT = bezier(0.16, 1, 0.3, 1);
+    const E_SWIFT = bezier(0.22, 1, 0.36, 1);
+    const E_SNAPPY = bezier(0.2, 0.9, 0.25, 1);
+    const E_SMOOTH = bezier(0.45, 0, 0.2, 1);
+    const E_FLY = bezier(0.5, 0, 0.9, 0.55);
+    const ramp = (f, s, d, fn) => fn(clamp((f - s) / Math.max(0.001, d), 0, 1));
+
+    function springAt(f, startF, damping, stiffness, mass = 1) {
+      const dt = (f - startF) / 30;
+      if (dt <= 0) return 0;
+      const w0 = Math.sqrt(stiffness / mass);
+      const zeta = damping / (2 * Math.sqrt(stiffness * mass));
+      if (zeta < 1) {
+        const s = Math.sqrt(1 - zeta * zeta);
+        const wd = w0 * s;
+        const env = Math.exp(-zeta * w0 * dt);
+        return 1 - env * (Math.cos(wd * dt) + (zeta / s) * Math.sin(wd * dt));
+      }
+      const env = Math.exp(-w0 * dt);
+      return 1 - env * (1 + w0 * dt);
+    }
+
+    let g = {
+      w: 924,
+      h: 520,
+      boxX: 462,
+      boxY: 318,
+      boxW: 540,
+      boxH: 68,
+      boxR: 22,
+      markSize: 104,
+      endScale: 0.7,
+      mx0: 462,
+      my: 228,
+      shiftDx: -156,
+      wordLeft: 380,
+    };
+
+    function measure() {
+      const rect = root.getBoundingClientRect();
+      const W = Math.max(300, rect.width || 924);
+      const H = Math.max(320, rect.height || 520);
+      const narrow = W < 620;
+      const boxW = Math.min(540, W * 0.84);
+      const boxH = narrow ? 58 : 68;
+      const boxX = W / 2;
+      const boxY = H * 0.6;
+      const markSize = narrow ? 82 : 104;
+      const endScale = narrow ? 0.68 : 0.72;
+      const my = H * 0.44;
+      const wordW = wordWrap ? wordWrap.getBoundingClientRect().width || 220 : 220;
+      const gap = narrow ? 16 : 22;
+      const finalMarkW = markSize * endScale;
+      const totalW = finalMarkW + gap + wordW;
+      const endMarkCx = W / 2 - totalW / 2 + finalMarkW / 2;
+      const shiftDx = endMarkCx - W / 2;
+      const wordLeft = endMarkCx + finalMarkW / 2 + gap;
+      g = { w: W, h: H, boxX, boxY, boxW, boxH, boxR: 22, markSize, endScale, mx0: W / 2, my, shiftDx, wordLeft };
+    }
+
+    function applyFrame(f) {
+      if (reduced) return;
+
+      // Progressive typing of concise prompt intent
+      if (typedEl) {
+        const count = f >= CLICK ? fullPrompt.length : Math.max(1, Math.round(ramp(f, 0, TYPE_END, (x) => x) * fullPrompt.length));
+        typedEl.textContent = fullPrompt.slice(0, count);
+      }
+
+      // Pointer cursor slides into circular send button & clicks
+      const sendCx = g.boxX + g.boxW / 2 - 34;
+      const curT = ramp(f, 4, CLICK - 6, E_SWIFT);
+      const curX = mix(g.boxX + g.boxW * 0.48 + 46, sendCx + 4, curT);
+      const curY = mix(g.boxY + 110, g.boxY + 4, ramp(f, 4, CLICK - 6, bezier(0.25, 0.6, 0.3, 1)));
+      const press = f >= CLICK && f <= CLICK + 4 ? 0.84 : 1;
+      const curOp = (f < 2 ? ramp(f, 0, 2, E_OUT) : 1) * (1 - ramp(f, FLY + 2, 8, E_OUT));
+      if (cursorEl) {
+        cursorEl.style.opacity = curOp.toFixed(3);
+        cursorEl.style.transform = `translate(${curX.toFixed(1)}px, ${curY.toFixed(1)}px) scale(${press})`;
+      }
+
+      // Send flash feedback
+      const flash = f >= CLICK && f <= CLICK + 5 ? 1 - (f - CLICK) / 6 : 0;
+      if (sendEl) {
+        sendEl.style.transform = `scale(${press})`;
+        sendEl.style.background = flash > 0.05
+          ? `color-mix(in srgb, var(--surface) ${Math.round(flash * 55)}%, var(--accent))`
+          : "var(--accent)";
+      }
+
+      // Context header lifts & blurs away right on send
+      if (contextEl) {
+        const out = ramp(f, FLY, 11, E_OUT);
+        contextEl.style.opacity = (1 - out).toFixed(3);
+        contextEl.style.transform = `translate(-50%, ${(-20 * out).toFixed(2)}px)`;
+        contextEl.style.filter = out > 0.05 ? `blur(${(out * 5).toFixed(2)}px)` : "none";
+      }
+
+      // Single spring drives all 5 morph properties (x, y, w, h, r)
+      const m = f < MORPH ? 0 : springAt(f, MORPH, MORPH_DAMP, 95, 1);
+      const mPrev = f - 1 < MORPH ? 0 : springAt(f - 1, MORPH, MORPH_DAMP, 95, 1);
+      const mBlur = Math.min(2.8, Math.abs(m - mPrev) * 26);
+      const flood = ramp(f, CLICK + 6, 12, E_SNAPPY);
+      const flat = 1 - Math.min(1, m);
+      const uiOut = Math.min(1, m * 3);
+
+      const shift = ramp(f, SHIFT, 20, E_SWIFT);
+      const mx = g.mx0 + g.shiftDx * shift;
+      const S = mix(1, g.endScale, shift);
+      const ms = g.markSize * S;
+      const assembled = f >= SHIFT;
+
+      // Stem geometry inside mark box: left 0, width 26% of markSize, height 100%
+      const stemW = g.markSize * 0.26;
+      const stemCx = mx - (g.markSize / 2) * S + (stemW / 2) * S;
+
+      const bx = mix(g.boxX, stemCx, m);
+      const by = mix(g.boxY, g.my, m);
+      const bw = mix(g.boxW, stemW * S, m);
+      const bh = mix(g.boxH, ms, m);
+      const br = Math.max(0, mix(g.boxR, 0, Math.min(1, m)));
+
+      if (capsuleEl) {
+        capsuleEl.style.opacity = assembled ? "0" : "1";
+        capsuleEl.style.left = `${(bx - bw / 2).toFixed(2)}px`;
+        capsuleEl.style.top = `${(by - bh / 2).toFixed(2)}px`;
+        capsuleEl.style.width = `${bw.toFixed(2)}px`;
+        capsuleEl.style.height = `${bh.toFixed(2)}px`;
+        capsuleEl.style.borderRadius = `${br.toFixed(2)}px`;
+        capsuleEl.style.background = flood >= 1 ? "var(--ink)" : "var(--surface)";
+        const ringAlpha = Math.round(78 * (1 - flood));
+        const haloAlpha = Math.round(14 * (1 - flood));
+        const shAlpha = Math.round(14 * flat);
+        capsuleEl.style.boxShadow =
+          `0 0 0 ${(2.2 * (1 - flood)).toFixed(2)}px color-mix(in srgb, var(--accent) ${ringAlpha}%, transparent), ` +
+          `0 0 0 ${(6.5 * (1 - flood)).toFixed(2)}px color-mix(in srgb, var(--accent) ${haloAlpha}%, transparent), ` +
+          `0 ${(16 * flat).toFixed(1)}px ${(34 * flat).toFixed(1)}px -12px color-mix(in srgb, var(--ink) ${shAlpha}%, transparent)`;
+        capsuleEl.style.filter = mBlur > 0.25 ? `blur(${mBlur.toFixed(2)}px)` : "none";
+      }
+
+      if (floodEl) {
+        if (flood >= 1) {
+          floodEl.style.opacity = "0";
+        } else {
+          floodEl.style.opacity = "1";
+          const maxR = Math.hypot(bw, bh);
+          const cx = bw - 34 * (1 - m);
+          floodEl.style.clipPath = `circle(${(flood * maxR).toFixed(1)}px at ${cx.toFixed(1)}px ${(bh / 2).toFixed(1)}px)`;
+        }
+      }
+      if (toolsEl) toolsEl.style.opacity = (1 - uiOut).toFixed(3);
+      if (sendEl) sendEl.style.opacity = (1 - uiOut).toFixed(3);
+
+      // Typed prompt flies out up-right with ease-in acceleration
+      const flyT = ramp(f, FLY, 12, E_FLY);
+      if (promptWrap) {
+        promptWrap.style.left = `${(g.boxX - g.boxW / 2 + 22).toFixed(1)}px`;
+        promptWrap.style.top = `${(g.boxY - g.boxH / 2).toFixed(1)}px`;
+        promptWrap.style.height = `${g.boxH}px`;
+        promptWrap.style.opacity = ((1 - flyT) * (1 - uiOut)).toFixed(3);
+        promptWrap.style.transform = `translate(${(flyT * 320).toFixed(1)}px, ${(-flyT * 170).toFixed(1)}px) rotate(${(-flyT * 9).toFixed(2)}deg)`;
+        promptWrap.style.filter = flyT > 0.14 ? `blur(${(flyT * 5).toFixed(2)}px)` : "none";
+      }
+      if (caretEl) {
+        caretEl.style.opacity = f < FLY && Math.floor(f / 6) % 2 === 0 ? "1" : "0";
+      }
+
+      // Target slot definitions inside mark frame (top bar, bottom bar, warm slash)
+      const leftEdge = mx - ms / 2;
+      const topEdge = g.my - ms / 2;
+      const slotDefs = [
+        { x: leftEdge, y: topEdge, w: ms * 0.92, h: ms * 0.26 },
+        { x: leftEdge, y: topEdge + ms * 0.74, w: ms * 0.92, h: ms * 0.26 },
+        { x: leftEdge + ms * 0.41, y: topEdge + ms * 0.32, w: ms * 0.67, h: ms * 0.36 },
+      ];
+      const DROP_H = 310;
+
+      slotDefs.forEach((slot, i) => {
+        // Dashed construction guide appears 10f before drop, fades 14f after landing
+        const guideEl = guides[i];
+        if (guideEl) {
+          const draw = ramp(f, DROPS[i] - 10, 10, E_OUT);
+          const fade = 1 - ramp(f, DROPS[i] + 14, 10, E_OUT);
+          const ga = draw * fade;
+          guideEl.style.opacity = ga.toFixed(3);
+          const pad = 6;
+          guideEl.style.left = `${(slot.x - pad).toFixed(1)}px`;
+          guideEl.style.top = `${(slot.y - pad).toFixed(1)}px`;
+          guideEl.style.width = `${(slot.w + pad * 2).toFixed(1)}px`;
+          guideEl.style.height = `${(slot.h + pad * 2).toFixed(1)}px`;
+          guideEl.style.transform = `scale(${(0.92 + 0.08 * draw).toFixed(3)})`;
+        }
+
+        // Falling geometric piece with velocity-coupled stretch/squash
+        const pieceEl = pieces[i];
+        if (!pieceEl) return;
+        if (f < DROPS[i] || assembled) {
+          pieceEl.style.opacity = "0";
+          return;
+        }
+        const s = springAt(f, DROPS[i], 13, 120, 0.9);
+        const sPrev = f - 1 < DROPS[i] ? 0 : springAt(f - 1, DROPS[i], 13, 120, 0.9);
+        const v = (s - sPrev) * DROP_H;
+        const k = clamp(v / 36, -1, 1);
+        const sy = 1 + 0.14 * k;
+        const sx = 1 - 0.09 * k;
+        const air = clamp((1 - s) * 3, 0, 1);
+        pieceEl.style.opacity = "1";
+        pieceEl.style.left = `${slot.x.toFixed(2)}px`;
+        pieceEl.style.top = `${(slot.y - (1 - s) * DROP_H).toFixed(2)}px`;
+        pieceEl.style.width = `${slot.w.toFixed(2)}px`;
+        pieceEl.style.height = `${slot.h.toFixed(2)}px`;
+        pieceEl.style.transform = `scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+        const shadow = air > 0.02
+          ? `drop-shadow(0 ${(12 * air).toFixed(1)}px ${(14 * air).toFixed(1)}px color-mix(in srgb, var(--ink) ${Math.round(28 * air)}%, transparent))`
+          : "";
+        const blur = Math.abs(v) > 8 ? `blur(${Math.min(2.6, Math.abs(v) * 0.06).toFixed(2)}px)` : "";
+        pieceEl.style.filter = [blur, shadow].filter(Boolean).join(" ") || "none";
+      });
+
+      // Unified crisp mark takes over seamlessly once assembled
+      if (markEl) {
+        markEl.style.opacity = assembled ? "1" : "0";
+        markEl.style.left = `${leftEdge.toFixed(2)}px`;
+        markEl.style.top = `${topEdge.toFixed(2)}px`;
+        markEl.style.width = `${ms.toFixed(2)}px`;
+        markEl.style.height = `${ms.toFixed(2)}px`;
+      }
+
+      // Swiss construction grid & crosshairs fade back as poster settles
+      if (gridEl) {
+        const gA = 0.28 + 0.42 * ramp(f, MORPH + 8, 18, E_OUT) * (1 - ramp(f, SHIFT, 18, E_OUT));
+        gridEl.style.opacity = gA.toFixed(3);
+      }
+      if (constrEl) {
+        const cA = ramp(f, DROPS[0] - 14, 14, E_OUT) * (1 - ramp(f, SHIFT - 2, 16, E_OUT));
+        constrEl.style.opacity = cA.toFixed(3);
+        if (clH1) clH1.style.top = `${(g.my - ms * 0.37).toFixed(1)}px`;
+        if (clH2) clH2.style.top = `${(g.my + ms * 0.5).toFixed(1)}px`;
+        if (clV1) clV1.style.left = `${(mx + ms * 0.24).toFixed(1)}px`;
+        if (clV2) clV2.style.left = `${(mx - ms * 0.5).toFixed(1)}px`;
+      }
+
+      // Wordmark rises char-by-char from baseline + subtitle + CTA button
+      if (wordWrap) {
+        wordWrap.style.left = `${g.wordLeft.toFixed(1)}px`;
+        wordWrap.style.top = `${g.my.toFixed(1)}px`;
+      }
+      chars.forEach((ch, i) => {
+        const ct = ramp(f, WORD + i * 1.5, 14, E_SNAPPY);
+        ch.style.opacity = ct.toFixed(3);
+        ch.style.transform = `translateY(${((1 - ct) * 20).toFixed(2)}px)`;
+      });
+      if (subEl) {
+        const st = ramp(f, WORD + 14, 15, E_OUT);
+        subEl.style.opacity = st.toFixed(3);
+        subEl.style.transform = `translateY(${((1 - st) * 10).toFixed(2)}px)`;
+      }
+      if (ctaEl) {
+        const ct = ramp(f, WORD + 20, 15, E_OUT);
+        ctaEl.style.opacity = ct.toFixed(3);
+        ctaEl.style.transform = `translateY(${((1 - ct) * 12).toFixed(2)}px) scale(${(0.95 + 0.05 * ct).toFixed(4)})`;
+      }
+
+      // Gentle hold camera push (f 124..168 -> 1.0..1.02)
+      if (camEl) {
+        const push = 1 + 0.02 * ramp(f, 124, 44, E_SMOOTH);
+        camEl.style.transform = `scale(${push.toFixed(5)})`;
+      }
+    }
+
+    let destroyed = false;
+    let rafId = 0;
+    let externalLocked = false;
+    let lastT = reduced ? 1 : 0;
+    let startTs = performance.now();
+    const RUN_MS = 5600;
+    const LOOP_MS = 7000;
+
+    function tickLoop(now) {
+      if (destroyed || externalLocked) {
+        rafId = 0;
+        return;
+      }
+      const elapsed = (now - startTs) % LOOP_MS;
+      lastT = Math.min(1, elapsed / RUN_MS);
+      applyFrame(lastT * TOTAL_FRAMES);
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function startAuto() {
+      if (reduced || rafId) return;
+      startTs = performance.now();
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastT = clamp(typeof t === "number" ? t : 0, 0, 1);
+      applyFrame(lastT * TOTAL_FRAMES);
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      externalLocked = false;
+      startTs = performance.now();
+      lastT = 0;
+      applyFrame(0);
+      if (!rafId) rafId = requestAnimationFrame(tickLoop);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+    root.setMotionProgress = setProgress;
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            measure();
+            applyFrame(lastT * TOTAL_FRAMES);
+          })
+        : null;
+    if (ro) ro.observe(root);
+
+    measure();
+    applyFrame(lastT * TOTAL_FRAMES);
+    if (!reduced) startAuto();
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

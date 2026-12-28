@@ -1,0 +1,159 @@
+<!--
+  DesignPod Motion Behavior Primitive: mb-portal-clip-expand-scroll
+  Layout-agnostic pure physics kernel wrapped in @dp-motion-kernel markers.
+-->
+<section
+  class="dp-mb mb-portal"
+  data-motion-id="mb-portal-clip-expand-scroll"
+  style="position: relative; width: 100%; height: min(564px, calc(100vh - 36px)); overflow: hidden;"
+  aria-label="门户裁切框滚入展开"
+>
+  <style>
+    .mb-portal {
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    .mb-portal__stage {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: clamp(18px, 3.2vw, 32px);
+      background: var(--bg);
+    }
+
+    .mb-portal__frame {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 10px;
+      overflow: hidden;
+      background: color-mix(in srgb, var(--surface) 76%, var(--bg) 24%);
+      box-shadow: var(--shadow-card);
+    }
+
+    .mb-portal__img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mb-portal__img {
+        transform: none !important;
+      }
+    }
+  </style>
+
+  <div class="mb-portal__stage">
+    <div class="mb-portal__frame" data-role="frame">
+      <img class="mb-portal__img" data-role="media" data-slot="arch_golden" alt="暖金光影建筑实景" />
+    </div>
+  </div>
+</section>
+
+<!-- @dp-motion-kernel -->
+<style>
+  [data-dp-portal-frame] { will-change: clip-path; clip-path: inset(34.5% 12.29% 28% 12.29% round var(--dp-portal-r, 0px)); }
+  [data-dp-portal-inner] { will-change: transform; transform: scale(var(--dp-portal-s, 1.08)); }
+  @media (prefers-reduced-motion: reduce) {
+    [data-dp-portal-frame] { clip-path: inset(0% 0% 0% 0% round var(--dp-portal-r, 0px)) !important; }
+    [data-dp-portal-inner] { transform: none !important; }
+  }
+</style>
+<script>
+  function attachPortalClipExpand(el, opts = {}) {
+    if (!el) return { update() {}, bindScroll: () => () => {}, destroy() {} };
+    const innerEl = opts.innerEl || null;
+    const radius = Number.isFinite(opts.radius) ? opts.radius : 0;
+    const scaleFrom = Number.isFinite(opts.scaleFrom) ? opts.scaleFrom : 1.08;
+    const inset = Array.isArray(opts.inset) && opts.inset.length === 4 ? opts.inset : [34.5, 12.29, 28, 12.29];
+    const lerp = Number.isFinite(opts.lerp) ? opts.lerp : 0.1;
+    const reduced = !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    const power2InOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+    const power2Out = (t) => 1 - (1 - t) ** 3;
+    el.setAttribute("data-dp-portal-frame", "");
+    el.style.setProperty("--dp-portal-r", `${radius}px`);
+    if (innerEl) {
+      innerEl.setAttribute("data-dp-portal-inner", "");
+      innerEl.style.setProperty("--dp-portal-s", String(scaleFrom));
+    }
+    let rafId = 0, unbind = null, target = 0, curr = 0;
+    const update = (p) => {
+      const t = reduced ? 1 : clamp(Number(p) || 0);
+      const k = 1 - power2InOut(t);
+      const c = inset.map((n) => (n * k).toFixed(2));
+      el.style.clipPath = `inset(${c[0]}% ${c[1]}% ${c[2]}% ${c[3]}% round ${radius}px)`;
+      if (innerEl) innerEl.style.transform = `scale(${(scaleFrom - (scaleFrom - 1) * power2Out(t)).toFixed(4)})`;
+    };
+    const bindScroll = (s = {}) => {
+      if (unbind) unbind();
+      const start = s.start ?? 0.96, end = s.end ?? 0.25, damp = s.lerp ?? lerp;
+      const measure = () => {
+        const vh = window.innerHeight || 1;
+        return clamp((vh * start - el.getBoundingClientRect().top) / Math.max(1, vh * (start - end)));
+      };
+      const tick = () => {
+        curr += (target - curr) * damp;
+        rafId = Math.abs(target - curr) < 0.0005 ? (curr = target, 0) : requestAnimationFrame(tick);
+        update(curr);
+      };
+      const onScroll = () => {
+        target = measure();
+        if (reduced) return update(1);
+        if (!rafId) rafId = requestAnimationFrame(tick);
+      };
+      window.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("resize", onScroll, { passive: true });
+      update((curr = target = measure()));
+      return (unbind = () => {
+        window.removeEventListener("scroll", onScroll);
+        window.removeEventListener("resize", onScroll);
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        unbind = null;
+      });
+    };
+    const destroy = () => {
+      if (unbind) unbind();
+      el.removeAttribute("data-dp-portal-frame");
+      el.style.clipPath = "";
+      el.style.removeProperty("--dp-portal-r");
+      if (innerEl) { innerEl.removeAttribute("data-dp-portal-inner"); innerEl.style.transform = ""; innerEl.style.removeProperty("--dp-portal-s"); }
+    };
+    return { update, bindScroll, destroy };
+  }
+</script>
+<!-- /@dp-motion-kernel -->
+
+<script>
+  (function () {
+    const ID = "mb-portal-clip-expand-scroll";
+    const clamp = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+    function mount(root) {
+      if (!root) return null;
+      const frame = root.querySelector('[data-role="frame"]');
+      const media = root.querySelector('[data-role="media"]');
+      const ctrl = attachPortalClipExpand(frame, { innerEl: media, radius: 10, scaleFrom: 1.08 });
+      const api = {
+        setProgress(t) {
+          ctrl.update(clamp((Number(t) || 0) / 0.65));
+        },
+        destroy() {
+          ctrl.destroy();
+          if (window.__MOTION_DEMO__ === api) delete window.__MOTION_DEMO__;
+        },
+      };
+      api.setProgress(0.65);
+      window.__MOTION_DEMO__ = api;
+      return api;
+    }
+
+    window.DesignPodMotion = window.DesignPodMotion || {};
+    window.DesignPodMotion[ID] = mount;
+  })();
+</script>

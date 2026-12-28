@@ -1,10 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { AgentInputImage } from "@designpod/adapter-kit";
-import type {
-  LoomCanvasRecord,
-  LoomMediaGenerateInput,
-  LoomMediaVideoMode,
-} from "@designpod/canvas-contracts/ipc";
+import type { LoomMediaGenerateInput, LoomMediaVideoMode } from "@designpod/canvas-contracts/ipc";
 import { isLoomMediaProviderReady } from "@designpod/canvas-contracts/ipc";
 import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
 import { pickLoomText } from "@designpod/studio-engine";
@@ -53,7 +49,6 @@ import {
   claimPrecreatedCanvasCard,
   createAesSecretCipher,
   defaultGeneratingStatusText,
-  discardSupersededPrecreatedCard,
   getLoomServices,
   notifyLoomCanvasUpdated,
   resolveLoomWorkspacePathForRun,
@@ -729,7 +724,7 @@ export async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
                 images: [anchorPath],
                 ...(resolvedProjectId ? { projectId: resolvedProjectId } : {}),
               });
-              const repairDone = await mediaService.waitForTask(repairTask.taskId, 0);
+              const repairDone = await mediaService.waitForTask(repairTask.taskId, 120_000);
               return repairDone.status === "done" && repairDone.file?.name
                 ? { path: repairDone.file.name, taskId: repairTask.taskId }
                 : null;
@@ -811,7 +806,7 @@ export async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
     const attachBackgroundMediaFinalizer = () => {
       if (!placeOnCanvas || !resolvedProjectId) return;
       void mediaService
-        .waitForTask(task.taskId, 0)
+        .waitForTask(task.taskId, 300_000)
         .then(async (done) => {
           if (done.status === "done" && done.file?.name) {
             const finalized = await placeMediaResultOnCanvas(
@@ -886,7 +881,7 @@ export async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
       try {
         finalTask = await mediaService.waitForTask(
           task.taskId,
-          mediaKind === "music" ? 0 : waitTimeoutMs,
+          mediaKind === "music" ? 300_000 : waitTimeoutMs,
         );
       } catch (waitErr) {
         const liveTask = mediaService.getTaskSnapshot(task.taskId);

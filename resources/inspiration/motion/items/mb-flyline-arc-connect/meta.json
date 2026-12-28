@@ -1,0 +1,136 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-flyline-arc-connect",
+  "name": "抛物线飞线节点连接",
+  "name_en": "Parabolic Flyline Arc Connect",
+  "category": "data-callouts",
+  "tags": [
+    "flyline",
+    "bezier-arc",
+    "node-connect",
+    "comet-tail",
+    "arrival-pulse",
+    "canvas",
+    "飞线连接",
+    "数据流向",
+    "弧线脉冲"
+  ],
+  "content_shape": "feature-to-metric-pair",
+  "narrative_jobs": [
+    "unpack-steps",
+    "focus-on-detail",
+    "reveal-payoff"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "card"
+  ],
+  "intents": [
+    "reveal",
+    "callout",
+    "showcase"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.2,
+  "risk_tier": "safe",
+  "summary": "在高分 Canvas 上从工作室仪表盘锚点节点发射两条接力三次贝塞尔抛物飞线：butt 分段渐隐尾线杜绝珠串感，生长期挂载发光彗头与拖尾，落点同帧触发目标卡描边提亮与扩散冲击环，到站后平滑抹匀常驻并保持静帧收尾。",
+  "use_when": [
+    "展示仪表盘跨卡片指标关联、模块调用或数据流向因果关系",
+    "架构拓扑或工作流中 2 条关键依赖链路的先后接力说明",
+    "浅色雾感或深色暗场下需要克制而精准的方向性连接动效"
+  ],
+  "avoid_when": [
+    "需要连接 3 条以上连续站点接力时改用 mb-orb-flyline-relay 共振版本",
+    "静态无方向关系的卡片分组展示"
+  ],
+  "runtime": {
+    "engine": "canvas-2d",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "等比缩放逻辑网格与飞线弧度适配窄屏，节点锚点保持精确对齐",
+    "reduced_motion": "直接呈现两条已完成连接的常驻飞线与已点亮的目标节点"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "title",
+      "type": "text",
+      "required": false,
+      "desc": "顶部仪表盘面板标题"
+    },
+    {
+      "key": "node_source",
+      "type": "text",
+      "required": false,
+      "desc": "起点锚点卡片名称"
+    },
+    {
+      "key": "node_relay",
+      "type": "text",
+      "required": false,
+      "desc": "中转目标卡片名称"
+    },
+    {
+      "key": "node_final",
+      "type": "text",
+      "required": false,
+      "desc": "终点目标卡片名称"
+    }
+  ],
+  "params": {
+    "duration_sec": {
+      "default": 5.2,
+      "range": [
+        3,
+        9
+      ],
+      "desc": "两条飞线依次发射、落点脉冲与静帧收尾总时长（秒）"
+    },
+    "arc_lift": {
+      "default": 1,
+      "range": [
+        0.6,
+        1.4
+      ],
+      "desc": "抛物飞线拱起高度倍率"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:flyline-arc",
+    "license": "Apache-2.0"
+  }
+}

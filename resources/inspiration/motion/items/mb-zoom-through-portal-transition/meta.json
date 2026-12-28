@@ -1,0 +1,119 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-zoom-through-portal-transition",
+  "name": "视口穿门吞屏转场",
+  "name_en": "Zoom-Through Aperture Portal Transition",
+  "category": "transitions",
+  "tags": [
+    "portal",
+    "clip-path",
+    "zoom-through",
+    "aperture",
+    "masked-type",
+    "quint-in-out",
+    "lens-pull",
+    "穿门转场",
+    "吞屏展开",
+    "遮罩显影",
+    "镜头拉远"
+  ],
+  "content_shape": "single-hero-media",
+  "narrative_jobs": [
+    "reveal-payoff",
+    "establish-atmosphere"
+  ],
+  "energy_role": "signature",
+  "footprint": "full-viewport",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "scroll",
+    "timeline"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "full-bleed"
+  ],
+  "intents": [
+    "reveal",
+    "morph",
+    "scroll-story"
+  ],
+  "requires_assets": [
+    "single-image"
+  ],
+  "feel": "heavy",
+  "quality_score": 9.8,
+  "risk_tier": "safe",
+  "summary": "十字参考线外框内居中悬浮的光学视窗沿 quintInOut 从 inset(18% 20% round 24px) 吞屏展开至 0%，滞后 +0.06 的内层摄影以 quartOut 从 1.22 倍拉远对焦至 1.0，随后通过遮罩行升起呈现主标题与说明文字，支持 120Hz 阻尼滚轮擦除。",
+  "use_when": [
+    "深浅色章节切换或从概念引入转入实景主视觉的电影级转场",
+    "发布会、品牌故事页中制造空间穿越与焦点落位",
+    "需要单张主图兼具画框张力与全幅铺满两种观看节奏"
+  ],
+  "avoid_when": [
+    "需要频繁高速切换的小型卡片或导航菜单",
+    "没有高质量横向主视觉摄影的纯文本段落"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "采用百分比 clip-path 与流体字号，在 960×600 与 560×350 下保持视窗比例、可读遮罩与零溢出",
+    "reduced_motion": "直接呈现敞开态全幅视窗与完整可读的双行主标题"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--line"
+  ],
+  "slots": [
+    {
+      "key": "hero",
+      "type": "image",
+      "required": true,
+      "desc": "穿门展开过程中同步拉远对焦的主视觉实景或工作室静物图"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": true,
+      "desc": "视窗敞开后从遮罩升起的双行主标题"
+    },
+    {
+      "key": "caption",
+      "type": "text",
+      "required": false,
+      "desc": "主标题下方的双行简短叙事说明"
+    }
+  ],
+  "params": {
+    "cycle_ms": {
+      "default": 8600,
+      "range": [
+        5000,
+        16000
+      ],
+      "desc": "单向穿门展开、敞开停顿与柔和淡出复位周期（毫秒）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "original",
+    "license": "MIT",
+    "reference": "DesignPod CurveStudio Act 02 (Portal Aperture Transition)"
+  }
+}

@@ -1,0 +1,118 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-bento-fluid-hover",
+  "name": "Bento 网格流体悬浮底板",
+  "name_en": "Bento Fluid Shared Background",
+  "category": "interactions",
+  "tags": [
+    "animated-background",
+    "bento",
+    "shared-layout",
+    "spring-hover",
+    "grid",
+    "流体底板",
+    "共享高亮",
+    "悬浮跟随",
+    "点击锁定"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "reward-interaction",
+    "focus-on-detail"
+  ],
+  "energy_role": "micro",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "app"
+  ],
+  "drivers": [
+    "pointer",
+    "click"
+  ],
+  "placements": [
+    "section",
+    "card"
+  ],
+  "intents": [
+    "feedback",
+    "navigate",
+    "showcase"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "fluid",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "2×3 Bento 卡片网格共用一块悬浮高亮底板，指针掠过时通过真实阻尼弹簧实时追踪卡片坐标与尺寸丝滑滑行；点击卡片可锁定高亮状态，再次点击或移开即自然释放。",
+  "use_when": [
+    "产品能力矩阵、组件目录或功能卡片的精致悬浮反馈",
+    "希望多张并列卡片共用单一视觉焦点、减少逐卡闪烁感",
+    "兼顾鼠标悬停浏览与点击选中的轻量筛选或导航网格"
+  ],
+  "avoid_when": [
+    "卡片本身已经包含强烈背景摄影图、底板不可见的场景",
+    "纯视频或无指针交互的离线静态海报"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": false,
+    "mobile_fallback": "触控端自动切为 1~2 列自适应布局，点击卡片直接滑行并锁定高亮底板",
+    "reduced_motion": "禁用弹簧滑行惯性，切换时底板瞬间定位到目标卡片"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--line",
+    "--shadow-card"
+  ],
+  "slots": [
+    {
+      "key": "heading",
+      "type": "text",
+      "required": false,
+      "desc": "网格顶部精简标题"
+    },
+    {
+      "key": "items",
+      "type": "list",
+      "required": true,
+      "desc": "2×3 Bento 卡片标题与短说明列表"
+    }
+  ],
+  "params": {
+    "duration_ms": {
+      "default": 300,
+      "range": [
+        180,
+        650
+      ],
+      "desc": "共享底板弹簧滑行参考时长（毫秒）"
+    },
+    "bounce": {
+      "default": 0.2,
+      "range": [
+        0,
+        0.4
+      ],
+      "desc": "弹簧弹性回弹系数（与上游默认值一致）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "ibelick/motion-primitives:animated-background",
+    "license": "MIT"
+  }
+}

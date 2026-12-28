@@ -1,0 +1,110 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-chevron-morph-buttons",
+  "name": "折线变形箭头按钮",
+  "name_en": "Chevron-to-Arrow Morph Buttons",
+  "category": "interactions",
+  "tags": [
+    "button",
+    "chevron",
+    "arrow-morph",
+    "cta",
+    "navigation",
+    "箭头变形",
+    "按钮微交互",
+    "翻页按钮",
+    "微交互"
+  ],
+  "mediums": [
+    "web",
+    "app"
+  ],
+  "drivers": [
+    "pointer",
+    "click"
+  ],
+  "placements": [
+    "control",
+    "inline",
+    "nav"
+  ],
+  "intents": [
+    "morph",
+    "navigate",
+    "feedback"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.0,
+  "risk_tier": "safe",
+  "summary": "悬停或聚焦时 16px 折线箭头顺势前移并从根部生长出水平箭杆，平滑蜕变为完整指向箭头；按压带有 0.96 弹性回缩，同时支持黑曜石主按钮与圆形翻页控件。",
+  "use_when": [
+    "行动号召主按钮（CTA）与文档跳转入口",
+    "轮播图、画廊或分步引导的左右翻页导航组",
+    "需要克制但手感锐利的界面行内操作控件"
+  ],
+  "avoid_when": [
+    "无方向性的破坏性操作（如删除、清空）",
+    "纯静态无交互的打印或视频帧画面"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": false,
+    "mobile_fallback": "通过 pointerdown 捕获触控点击态，轻点后保持箭头变形反馈直至失焦或点击外部",
+    "reduced_motion": "禁用过渡与按压缩放，保留悬停/聚焦时的完整箭头清晰状态切换"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
+  "slots": [
+    {
+      "key": "items",
+      "type": "list",
+      "required": true,
+      "desc": "变形箭头按钮组（主/次 CTA 与左右导航控件）"
+    }
+  ],
+  "params": {
+    "morph_ms": {
+      "default": 190,
+      "range": [
+        100,
+        360
+      ],
+      "desc": "折线蜕变为完整箭头的动画时长（毫秒）"
+    },
+    "press_scale": {
+      "default": 0.96,
+      "range": [
+        0.9,
+        0.99
+      ],
+      "desc": "按压瞬间按钮整体微缩比例"
+    }
+  },
+  "media": {
+    "aspect_ratio": "4:3"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "juandinella/microinteractions.dev:ChevronMorphButtons",
+    "license": "MIT"
+  },
+  "content_shape": "action-button",
+  "narrative_jobs": [
+    "reward-interaction"
+  ],
+  "energy_role": "micro",
+  "footprint": "inline-control"
+}

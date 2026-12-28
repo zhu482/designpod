@@ -1,0 +1,141 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-orb-flyline-relay",
+  "name": "四站光斑飞线同帧共振接力",
+  "name_en": "Four-Node Orb Flyline Relay",
+  "category": "data-callouts",
+  "tags": [
+    "orb-relay",
+    "flyline",
+    "resonance",
+    "pipeline",
+    "signal-packet",
+    "canvas",
+    "光斑接力",
+    "同帧共振",
+    "流水线"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "unpack-steps",
+    "establish-atmosphere",
+    "reveal-payoff"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "reveal",
+    "showcase",
+    "callout"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "fluid",
+  "quality_score": 9.5,
+  "risk_tier": "safe",
+  "summary": "高分 Canvas 编排 4 座起伏排布的磨砂玻璃流水线节点与背后视差漂移光斑：信号数据包沿抛物弧依次接力，落点帧与节点点亮、冲击环及背后光斑 surge 严格同帧共振；能量交接后弧线消散为细点虚线路径，同步更新步骤遥测与收束字幕。",
+  "use_when": [
+    "四步 AI 工作流、数据管线或创作闭环的旗舰叙事段落",
+    "需要氛围光层与前景事件层互相搭腔的高完成度流程演示",
+    "产品官网首屏或发布会章节页的分步机制揭示"
+  ],
+  "avoid_when": [
+    "静态无先后时序依赖的并列功能卡片",
+    "需要常驻强调连接关系而非交接传递时改用 mb-flyline-arc-connect"
+  ],
+  "runtime": {
+    "engine": "canvas-2d",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "等比缩放四节点波浪舞台并保持飞线端点、光斑与标签对齐",
+    "reduced_motion": "直接呈现四节点全部点亮、虚线路径留痕与完整收束标题"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "step_1",
+      "type": "text",
+      "required": false,
+      "desc": "第 1 站节点名称"
+    },
+    {
+      "key": "step_2",
+      "type": "text",
+      "required": false,
+      "desc": "第 2 站节点名称"
+    },
+    {
+      "key": "step_3",
+      "type": "text",
+      "required": false,
+      "desc": "第 3 站节点名称"
+    },
+    {
+      "key": "step_4",
+      "type": "text",
+      "required": false,
+      "desc": "第 4 站节点名称"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": false,
+      "desc": "接力完成后的收束标题"
+    }
+  ],
+  "params": {
+    "duration_sec": {
+      "default": 6.2,
+      "range": [
+        4,
+        10
+      ],
+      "desc": "四站接力、光斑共振与收束静止总时长（秒）"
+    },
+    "surge_gain": {
+      "default": 1.35,
+      "range": [
+        0.7,
+        2
+      ],
+      "desc": "落点同帧光斑涨亮倍率"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:orb-flyline-relay",
+    "license": "Apache-2.0"
+  }
+}

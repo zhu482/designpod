@@ -1,0 +1,150 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-product-card-assemble",
+  "name": "焦点光标引导详情卡逐字段自建",
+  "name_en": "Focus-Cursor Product Card Assemble",
+  "category": "media-showcase",
+  "tags": [
+    "product",
+    "card",
+    "autofill",
+    "cursor",
+    "assemble",
+    "pricing",
+    "strikethrough",
+    "商品卡",
+    "自动填充",
+    "价格划线",
+    "逐字段装配"
+  ],
+  "content_shape": "single-hero-media",
+  "narrative_jobs": [
+    "unpack-steps",
+    "reveal-payoff",
+    "prove-contrast"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "card-unit",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "card",
+    "section",
+    "hero"
+  ],
+  "intents": [
+    "reveal",
+    "showcase",
+    "callout"
+  ],
+  "requires_assets": [
+    "single-image"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.4,
+  "risk_tier": "safe",
+  "summary": "一枚带 AUTOFILL 标签的焦点光标领先字段 2f 依次跳格变形（图→标题→分类标签→价格→正文高亮→色卡→CTA 按钮），骨架条淡出、内容失焦上升或弹簧弹出；中段原价 $449 在 6f 内缩小变灰并划出删除线，新价 Free 物理弹簧回弹跳出，整卡全程 1→1.035 极慢前推。",
+  "use_when": [
+    "商品详情页、工具开源发布页或“结构化抽取 / 自动填充”能力主镜头",
+    "需要清晰展示价格变化（原价→免费/限时价）与核心卖点高亮的卡片",
+    "支持注入单张主视觉摄影图（photo_1），无图时自动呈现实感棚拍展台"
+  ],
+  "avoid_when": [
+    "需要并排比较多个 SKU 参数的横向对比表",
+    "没有核心卖点或价格变化的纯装饰小图"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏自动切为上下堆叠布局，并按真实 DOM 位置重算光标跳格框",
+    "reduced_motion": "隐藏光标、骨架与模糊，直接呈现最终装配完成的详情卡与新价格"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": false,
+      "desc": "左侧棚拍主图槽位"
+    },
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "商品眉标"
+    },
+    {
+      "key": "title",
+      "type": "text",
+      "required": true,
+      "desc": "商品标题"
+    },
+    {
+      "key": "old_price",
+      "type": "text",
+      "required": false,
+      "desc": "被划线降级的原价"
+    },
+    {
+      "key": "new_price",
+      "type": "text",
+      "required": false,
+      "desc": "弹簧弹出的新价"
+    },
+    {
+      "key": "cta",
+      "type": "text",
+      "required": false,
+      "desc": "底部行动按钮文案"
+    }
+  ],
+  "params": {
+    "price_drop_frame": {
+      "default": 62,
+      "range": [
+        52,
+        78
+      ],
+      "desc": "原价划线降级触发帧（30fps）"
+    },
+    "push_scale": {
+      "default": 0.035,
+      "range": [
+        0,
+        0.08
+      ],
+      "desc": "整卡极慢前推增量"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:product-card-progressive-assemble",
+    "license": "Apache-2.0"
+  }
+}

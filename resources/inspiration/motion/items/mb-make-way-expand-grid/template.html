@@ -1,0 +1,726 @@
+<!-- MOTION BLOCK: mb-make-way-expand-grid | Codrops MakeWayGridEffect MIT radial vector displacement physics -->
+<section class="mb-mwg" data-motion-id="mb-make-way-expand-grid">
+  <header class="mb-mwg__head">
+    <div class="mb-mwg__hgroup">
+      <span class="mb-mwg__eyebrow" data-slot="eyebrow">SPATIAL BENTO · 01–08</span>
+      <h2 class="mb-mwg__title" data-slot="headline">邻卡避让的原位展开网格</h2>
+    </div>
+    <span class="mb-mwg__status" aria-live="polite">
+      <span class="mb-mwg__dot" aria-hidden="true"></span>
+      <span data-mwg-status>点击任意卡片，周围邻卡自动推开避让</span>
+    </span>
+  </header>
+
+  <div class="mb-mwg__stage">
+    <div class="mb-mwg__grid" role="list">
+      <!-- Row 1 -->
+      <button class="mb-mwg__item mb-mwg__item--photo" type="button" role="listitem" data-index="0" data-label="01 · 器物光线">
+        <span class="mb-mwg__card">
+          <img class="mb-mwg__img" data-slot="photo_1" alt="器物光线摄影" />
+          <span class="mb-mwg__veil" aria-hidden="true"></span>
+          <span class="mb-mwg__badge">01</span>
+          <span class="mb-mwg__meta">
+            <span class="mb-mwg__tag">STUDY</span>
+            <span class="mb-mwg__name">器物光线</span>
+          </span>
+        </span>
+      </button>
+
+      <div class="mb-mwg__item mb-mwg__item--spec" role="listitem" data-index="1" data-label="SPEC · 5200K">
+        <div class="mb-mwg__spec-card">
+          <span class="mb-mwg__spec-idx">A · 02</span>
+          <span class="mb-mwg__spec-val">5200K</span>
+          <span class="mb-mwg__spec-sub">自然漫射色温</span>
+        </div>
+      </div>
+
+      <button class="mb-mwg__item mb-mwg__item--photo" type="button" role="listitem" data-index="2" data-label="02 · 棱镜折射">
+        <span class="mb-mwg__card">
+          <img class="mb-mwg__img" data-slot="photo_2" alt="棱镜折射摄影" />
+          <span class="mb-mwg__veil" aria-hidden="true"></span>
+          <span class="mb-mwg__badge">02</span>
+          <span class="mb-mwg__meta">
+            <span class="mb-mwg__tag">OPTICS</span>
+            <span class="mb-mwg__name">棱镜折射</span>
+          </span>
+        </span>
+      </button>
+
+      <div class="mb-mwg__item mb-mwg__item--spec mb-mwg__item--accent" role="listitem" data-index="3" data-label="GRID · 4×2">
+        <div class="mb-mwg__spec-card">
+          <span class="mb-mwg__spec-idx">B · 04</span>
+          <span class="mb-mwg__spec-val">4 × 2</span>
+          <span class="mb-mwg__spec-sub">辐射向量阵列</span>
+        </div>
+      </div>
+
+      <!-- Row 2 -->
+      <div class="mb-mwg__item mb-mwg__item--spec" role="listitem" data-index="4" data-label="PAPER · 310G">
+        <div class="mb-mwg__spec-card">
+          <span class="mb-mwg__spec-idx">C · 05</span>
+          <span class="mb-mwg__spec-val">310g</span>
+          <span class="mb-mwg__spec-sub">无酸棉浆纸基</span>
+        </div>
+      </div>
+
+      <button class="mb-mwg__item mb-mwg__item--photo" type="button" role="listitem" data-index="5" data-label="03 · 连续曲面">
+        <span class="mb-mwg__card">
+          <img class="mb-mwg__img" data-slot="photo_3" alt="连续曲面摄影" />
+          <span class="mb-mwg__veil" aria-hidden="true"></span>
+          <span class="mb-mwg__badge">03</span>
+          <span class="mb-mwg__meta">
+            <span class="mb-mwg__tag">FORM</span>
+            <span class="mb-mwg__name">连续曲面</span>
+          </span>
+        </span>
+      </button>
+
+      <div class="mb-mwg__item mb-mwg__item--spec" role="listitem" data-index="6" data-label="CURVE · EXPO">
+        <div class="mb-mwg__spec-card">
+          <span class="mb-mwg__spec-idx">D · 07</span>
+          <span class="mb-mwg__spec-val">atan2</span>
+          <span class="mb-mwg__spec-sub">定向推开力学</span>
+        </div>
+      </div>
+
+      <button class="mb-mwg__item mb-mwg__item--photo" type="button" role="listitem" data-index="7" data-label="04 · 雾白留白">
+        <span class="mb-mwg__card">
+          <img class="mb-mwg__img" data-slot="photo_4" alt="雾白留白摄影" />
+          <span class="mb-mwg__veil" aria-hidden="true"></span>
+          <span class="mb-mwg__badge">04</span>
+          <span class="mb-mwg__meta">
+            <span class="mb-mwg__tag">SILENCE</span>
+            <span class="mb-mwg__name">雾白留白</span>
+          </span>
+        </span>
+      </button>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-make-way-expand-grid">
+  .mb-mwg {
+    --mwg-ease: cubic-bezier(0.16, 1, 0.3, 1);
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    color: var(--ink);
+    box-sizing: border-box;
+  }
+  .mb-mwg__head {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 2px 4px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .mb-mwg__hgroup {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .mb-mwg__eyebrow {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .mb-mwg__title {
+    margin: 0;
+    font-size: clamp(18px, 2.3vw, 24px);
+    font-weight: 720;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    color: var(--ink);
+  }
+  .mb-mwg__status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .mb-mwg__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+  }
+  .mb-mwg__stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    border-radius: 22px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card);
+    padding: clamp(22px, 3.8vh, 38px) clamp(26px, 4vw, 52px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .mb-mwg__grid {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    max-width: 760px;
+    max-height: 356px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: clamp(10px, 1.5vw, 16px);
+  }
+  .mb-mwg__item {
+    position: relative;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    font: inherit;
+    color: inherit;
+    transform-origin: center center;
+    will-change: transform, opacity;
+    z-index: 1;
+  }
+  .mb-mwg__item--photo {
+    cursor: pointer;
+    outline: none;
+  }
+  .mb-mwg__item--photo:focus-visible .mb-mwg__card {
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink), var(--shadow-card);
+  }
+  .mb-mwg__card {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 15px;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card);
+    transition: border-color 360ms var(--mwg-ease), box-shadow 420ms var(--mwg-ease);
+  }
+  .mb-mwg__item.is-expanded .mb-mwg__card {
+    border-color: color-mix(in srgb, var(--ink) 32%, transparent);
+    box-shadow: var(--shadow-elevated);
+  }
+  .mb-mwg__img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 560ms var(--mwg-ease);
+  }
+  .mb-mwg__item--photo:not(.is-expanded):hover .mb-mwg__img {
+    transform: scale(1.06);
+  }
+  .mb-mwg__veil {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      transparent 35%,
+      color-mix(in srgb, var(--ink) 56%, transparent) 100%
+    );
+    opacity: 0.72;
+    pointer-events: none;
+    transition: opacity 420ms var(--mwg-ease);
+  }
+  .mb-mwg__item.is-expanded .mb-mwg__veil {
+    opacity: 0.94;
+  }
+  .mb-mwg__badge {
+    position: absolute;
+    top: 9px;
+    left: 9px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--surface);
+    background: color-mix(in srgb, var(--ink) 48%, transparent);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    pointer-events: none;
+  }
+  .mb-mwg__meta {
+    position: absolute;
+    left: 11px;
+    right: 11px;
+    bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    pointer-events: none;
+  }
+  .mb-mwg__tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 8.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: color-mix(in srgb, var(--surface) 82%, transparent);
+    opacity: 0;
+    transform: translateY(5px);
+    transition: opacity 380ms var(--mwg-ease), transform 420ms var(--mwg-ease);
+  }
+  .mb-mwg__name {
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--surface);
+    line-height: 1.2;
+  }
+  .mb-mwg__item.is-expanded .mb-mwg__tag {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  /* Minimal typographic specimen tiles */
+  .mb-mwg__item--spec {
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .mb-mwg__spec-card {
+    width: 100%;
+    height: 100%;
+    border-radius: 15px;
+    padding: 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-sizing: border-box;
+    transition: border-color 360ms var(--mwg-ease), box-shadow 420ms var(--mwg-ease);
+  }
+  .mb-mwg__item--accent .mb-mwg__spec-card {
+    background: color-mix(in srgb, var(--accent-soft, var(--surface-subtle)) 60%, var(--surface));
+  }
+  .mb-mwg__item.is-expanded .mb-mwg__spec-card {
+    border-color: color-mix(in srgb, var(--ink) 32%, transparent);
+    box-shadow: var(--shadow-elevated);
+  }
+  .mb-mwg__spec-idx {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+  }
+  .mb-mwg__spec-val {
+    font-size: clamp(20px, 2.5vw, 28px);
+    font-weight: 760;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    color: var(--ink);
+  }
+  .mb-mwg__spec-sub {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.01em;
+  }
+  [data-preview-theme="obsidian"] .mb-mwg__badge,
+  [data-preview-theme="obsidian"] .mb-mwg__tag,
+  [data-preview-theme="obsidian"] .mb-mwg__name {
+    color: var(--ink);
+  }
+  [data-preview-theme="obsidian"] .mb-mwg__badge {
+    background: color-mix(in srgb, var(--bg) 68%, transparent);
+  }
+  [data-preview-theme="obsidian"] .mb-mwg__veil {
+    background: linear-gradient(
+      180deg,
+      transparent 38%,
+      color-mix(in srgb, var(--bg) 80%, transparent) 100%
+    );
+  }
+  @media (max-width: 720px) {
+    .mb-mwg__head { flex-direction: column; align-items: flex-start; gap: 8px; }
+    .mb-mwg__stage { padding: 18px; }
+    .mb-mwg__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      max-height: none;
+    }
+    .mb-mwg__item--spec { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-mwg__card,
+    .mb-mwg__spec-card,
+    .mb-mwg__img,
+    .mb-mwg__veil,
+    .mb-mwg__tag {
+      transition: none !important;
+      animation: none !important;
+    }
+    .mb-mwg__item {
+      transform: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-make-way-expand-grid">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-make-way-expand-grid"] = function mountMakeWayExpandGrid(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const stage = root.querySelector(".mb-mwg__stage");
+    const items = Array.from(root.querySelectorAll(".mb-mwg__item"));
+    const statusEl = root.querySelector("[data-mwg-status]");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const expandScale = typeof opts.expand_scale === "number" ? opts.expand_scale : 1.48;
+    const spreadPx = typeof opts.spread_px === "number" ? opts.spread_px : 68;
+    const maxRotation = typeof opts.max_rotation_deg === "number" ? opts.max_rotation_deg : 7;
+    const maxDistance = 680;
+    const skewPeak = 4.2;
+
+    const clamp01 = (v) => Math.max(0, Math.min(1, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const mapRange = (x, a, b, c, d) => ((x - a) * (d - c)) / (b - a) + c;
+    const easeOutExpo = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+
+    // Deterministic sign per tile so scrubbing stays reproducible
+    const ROT_SIGNS = [-1, 1, 1, -1, 1, -1, -1, 1];
+
+    function getCenter(el) {
+      return {
+        x: el.offsetLeft + el.offsetWidth / 2,
+        y: el.offsetTop + el.offsetHeight / 2,
+      };
+    }
+
+    // Faithful reproduction of Codrops MakeWayGridEffect getTranslationDistance
+    function computePush(otherEl, targetEl, otherIdx) {
+      const c1 = getCenter(otherEl);
+      const c2 = getCenter(targetEl);
+      const dist = Math.hypot(c1.x - c2.x, c1.y - c2.y);
+      const isNarrow = window.innerWidth <= 720;
+      const effectiveSpread = isNarrow ? spreadPx * 0.42 : spreadPx;
+      const push = Math.max(mapRange(dist, 0, maxDistance, effectiveSpread, 0), 0);
+      const angle = Math.atan2(Math.abs(c2.y - c1.y), Math.abs(c2.x - c1.x));
+      const dx = Math.abs(Math.cos(angle) * push) * (c1.x < c2.x ? -1 : 1);
+      const dy = Math.abs(Math.sin(angle) * push) * (c1.y < c2.y ? -1 : 1);
+      const rotAmp = maxRotation
+        ? Math.max(mapRange(dist, 0, maxDistance * 0.72, maxRotation, 0), 0)
+        : 0;
+      const rot = rotAmp * (ROT_SIGNS[otherIdx % ROT_SIGNS.length] || 1);
+      const z = Math.round(mapRange(dist, 0, 1000, 30, 4));
+      return { x: dx, y: dy, rot, z };
+    }
+
+    // Subtle edge-safe nudge if an expanded card sits on the grid boundary
+    function getExpandCenterShift(targetEl) {
+      const grid = root.querySelector(".mb-mwg__grid");
+      if (!grid || !targetEl.offsetWidth) return { x: 0, y: 0 };
+      const c = getCenter(targetEl);
+      const gx = grid.offsetWidth / 2;
+      const gy = grid.offsetHeight / 2;
+      return {
+        x: (gx - c.x) * 0.14,
+        y: (gy - c.y) * 0.14,
+      };
+    }
+
+    // Store per-item pose for smooth live interpolation
+    const currentPose = items.map(() => ({ x: 0, y: 0, s: 1, r: 0, sk: 0, z: 1 }));
+    const targetPose = items.map(() => ({ x: 0, y: 0, s: 1, r: 0, sk: 0, z: 1 }));
+
+    let activeIdx = -1;
+    let expandAmount = 0; // 0..1 for skew pulse during live transition
+    let externalLocked = false;
+    let liveRaf = 0;
+    let autoRaf = 0;
+    let autoStart = 0;
+    let destroyed = false;
+
+    function updateStatus(idx) {
+      if (!statusEl) return;
+      if (idx < 0) {
+        statusEl.textContent = "点击任意卡片，周围邻卡自动推开避让";
+      } else {
+        const label = items[idx] ? items[idx].dataset.label || "" : "";
+        statusEl.textContent = `已展开 ${label} · 再次点击收起`;
+      }
+    }
+
+    function applyTargets(idx) {
+      activeIdx = idx;
+      updateStatus(idx);
+      const isNarrow = window.innerWidth <= 720;
+      const effScale = isNarrow ? Math.min(expandScale, 1.24) : expandScale;
+
+      items.forEach((el, i) => {
+        el.classList.toggle("is-expanded", i === idx);
+        if (idx === -1) {
+          targetPose[i] = { x: 0, y: 0, s: 1, r: 0, sk: 0, z: 1 };
+        } else if (i === idx) {
+          const shift = getExpandCenterShift(el);
+          targetPose[i] = { x: shift.x, y: shift.y, s: effScale, r: 0, sk: 0, z: 90 };
+        } else {
+          const p = computePush(el, items[idx], i);
+          targetPose[i] = { x: p.x, y: p.y, s: 0.94, r: p.rot, sk: 0, z: p.z };
+        }
+      });
+    }
+
+    function flushPose() {
+      items.forEach((el, i) => {
+        const p = currentPose[i];
+        el.style.zIndex = String(Math.round(p.z));
+        if (reduced) {
+          el.style.transform = "none";
+          el.style.opacity = activeIdx >= 0 && i !== activeIdx ? "0.45" : "1";
+          return;
+        }
+        el.style.opacity = activeIdx >= 0 && i !== activeIdx ? "0.86" : "1";
+        el.style.transform = `translate3d(${p.x.toFixed(2)}px, ${p.y.toFixed(2)}px, 0) scale(${p.s.toFixed(4)}) rotate(${p.r.toFixed(2)}deg) skew(${p.sk.toFixed(2)}deg, ${(p.sk * 0.65).toFixed(2)}deg)`;
+      });
+    }
+
+    function stopAuto() {
+      if (autoRaf) {
+        cancelAnimationFrame(autoRaf);
+        autoRaf = 0;
+      }
+    }
+    function stopLive() {
+      if (liveRaf) {
+        cancelAnimationFrame(liveRaf);
+        liveRaf = 0;
+      }
+    }
+
+    function animateToTargets(withSkewIdx) {
+      stopLive();
+      if (reduced) {
+        items.forEach((_, i) => {
+          currentPose[i] = { ...targetPose[i] };
+        });
+        flushPose();
+        return;
+      }
+      const startPoses = currentPose.map((p) => ({ ...p }));
+      const startTime = performance.now();
+      const dur = 680;
+
+      const tick = (now) => {
+        if (destroyed) return;
+        const raw = clamp01((now - startTime) / dur);
+        const e = easeOutExpo(raw);
+        // Quick skew impulse peaking at 32% then settling cleanly to 0 (Codrops MakeWayGrid data-skew)
+        const skPulse = raw < 0.35 ? Math.sin((raw / 0.35) * Math.PI) * skewPeak : 0;
+
+        items.forEach((_, i) => {
+          currentPose[i].x = lerp(startPoses[i].x, targetPose[i].x, e);
+          currentPose[i].y = lerp(startPoses[i].y, targetPose[i].y, e);
+          currentPose[i].s = lerp(startPoses[i].s, targetPose[i].s, e);
+          currentPose[i].r = lerp(startPoses[i].r, targetPose[i].r, e);
+          currentPose[i].sk = i === withSkewIdx ? skPulse : 0;
+          currentPose[i].z = targetPose[i].z;
+        });
+        flushPose();
+        if (raw < 1) {
+          liveRaf = requestAnimationFrame(tick);
+        } else {
+          liveRaf = 0;
+        }
+      };
+      liveRaf = requestAnimationFrame(tick);
+    }
+
+    function computeStateForFocus(idx) {
+      const poses = [];
+      const isNarrow = window.innerWidth <= 720;
+      const effScale = isNarrow ? Math.min(expandScale, 1.24) : expandScale;
+      items.forEach((el, i) => {
+        if (idx === -1) {
+          poses.push({ x: 0, y: 0, s: 1, r: 0, sk: 0, z: 1 });
+        } else if (i === idx) {
+          const shift = getExpandCenterShift(el);
+          poses.push({ x: shift.x, y: shift.y, s: effScale, r: 0, sk: 0, z: 90 });
+        } else {
+          const p = computePush(el, items[idx], i);
+          poses.push({ x: p.x, y: p.y, s: 0.94, r: p.rot, sk: 0, z: p.z });
+        }
+      });
+      return poses;
+    }
+
+    function blendPoses(fromPoses, toPoses, rawT, skewIdx) {
+      const e = easeOutExpo(clamp01(rawT));
+      const skPulse = rawT > 0 && rawT < 0.45 ? Math.sin((rawT / 0.45) * Math.PI) * (skewPeak * 0.85) : 0;
+      items.forEach((_, i) => {
+        currentPose[i].x = lerp(fromPoses[i].x, toPoses[i].x, e);
+        currentPose[i].y = lerp(fromPoses[i].y, toPoses[i].y, e);
+        currentPose[i].s = lerp(fromPoses[i].s, toPoses[i].s, e);
+        currentPose[i].r = lerp(fromPoses[i].r, toPoses[i].r, e);
+        currentPose[i].sk = i === skewIdx ? skPulse : 0;
+        currentPose[i].z = rawT > 0.12 ? toPoses[i].z : fromPoses[i].z;
+      });
+    }
+
+    // Deterministic progress timeline [0, 1]
+    function applyTimeline(t) {
+      const p = clamp01(t);
+      const rest = computeStateForFocus(-1);
+      const pA = computeStateForFocus(0); // photo_1 (top-left)
+      const pB = computeStateForFocus(5); // photo_3 (bottom-center)
+
+      if (reduced) {
+        const idx = p < 0.14 || p >= 0.86 ? -1 : p < 0.5 ? 0 : 5;
+        applyTargets(idx);
+        items.forEach((_, i) => {
+          currentPose[i] = { ...targetPose[i] };
+        });
+        flushPose();
+        return;
+      }
+
+      if (p < 0.12) {
+        activeIdx = -1;
+        updateStatus(-1);
+        items.forEach((el, i) => {
+          el.classList.remove("is-expanded");
+          currentPose[i] = { ...rest[i] };
+        });
+      } else if (p < 0.34) {
+        const raw = (p - 0.12) / 0.22;
+        activeIdx = 0;
+        updateStatus(0);
+        items.forEach((el, i) => el.classList.toggle("is-expanded", i === 0));
+        blendPoses(rest, pA, raw, 0);
+      } else if (p < 0.48) {
+        activeIdx = 0;
+        updateStatus(0);
+        items.forEach((el, i) => {
+          el.classList.toggle("is-expanded", i === 0);
+          currentPose[i] = { ...pA[i] };
+        });
+      } else if (p < 0.7) {
+        const raw = (p - 0.48) / 0.22;
+        activeIdx = 5;
+        updateStatus(5);
+        items.forEach((el, i) => el.classList.toggle("is-expanded", i === 5));
+        blendPoses(pA, pB, raw, 5);
+      } else if (p < 0.82) {
+        activeIdx = 5;
+        updateStatus(5);
+        items.forEach((el, i) => {
+          el.classList.toggle("is-expanded", i === 5);
+          currentPose[i] = { ...pB[i] };
+        });
+      } else if (p < 0.96) {
+        const raw = (p - 0.82) / 0.14;
+        activeIdx = -1;
+        updateStatus(-1);
+        items.forEach((el) => el.classList.remove("is-expanded"));
+        blendPoses(pB, rest, raw, 5);
+      } else {
+        activeIdx = -1;
+        updateStatus(-1);
+        items.forEach((el, i) => {
+          el.classList.remove("is-expanded");
+          currentPose[i] = { ...rest[i] };
+        });
+      }
+      flushPose();
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      stopAuto();
+      stopLive();
+      applyTimeline(typeof t === "number" ? t : 0);
+    }
+
+    const AUTO_DURATION = 7200;
+    function tickAuto(now) {
+      if (destroyed || externalLocked) return;
+      if (!autoStart) autoStart = now;
+      applyTimeline(((now - autoStart) % AUTO_DURATION) / AUTO_DURATION);
+      autoRaf = requestAnimationFrame(tickAuto);
+    }
+
+    const listeners = [];
+    const on = (el, ev, fn) => {
+      el.addEventListener(ev, fn);
+      listeners.push([el, ev, fn]);
+    };
+
+    items.forEach((el, i) => {
+      on(el, "click", () => {
+        externalLocked = true;
+        stopAuto();
+        const nextIdx = activeIdx === i ? -1 : i;
+        applyTargets(nextIdx);
+        animateToTargets(i);
+      });
+    });
+
+    on(stage, "click", (e) => {
+      if (e.target === stage && activeIdx !== -1) {
+        externalLocked = true;
+        stopAuto();
+        applyTargets(-1);
+        animateToTargets(-1);
+      }
+    });
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            if (activeIdx !== -1) {
+              applyTargets(activeIdx);
+              items.forEach((_, i) => {
+                currentPose[i] = { ...targetPose[i] };
+              });
+              flushPose();
+            }
+          })
+        : null;
+    if (ro && stage) ro.observe(stage);
+
+    root.setMotionProgress = setProgress;
+    applyTimeline(0);
+    if (!reduced) {
+      autoRaf = requestAnimationFrame(tickAuto);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        stopAuto();
+        stopLive();
+        if (ro) ro.disconnect();
+        listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+        items.forEach((el) => {
+          el.classList.remove("is-expanded");
+          el.style.transform = "";
+          el.style.opacity = "";
+          el.style.zIndex = "";
+        });
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

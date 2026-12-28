@@ -1,0 +1,395 @@
+<!-- MOTION BLOCK: mb-border-trail-card | 1:1 upstream ibelick/motion-primitives BorderTrail (offset-path rect perimeter beam + 1px mask-composite ring) -->
+<div class="mb-bt" data-motion-id="mb-border-trail-card">
+  <article class="mb-bt__card" data-orbit-mode="normal">
+    <div class="mb-bt__ring" aria-hidden="true">
+      <div class="mb-bt__beam"></div>
+    </div>
+    <div class="mb-bt__aura" aria-hidden="true"></div>
+
+    <header class="mb-bt__head">
+      <span class="mb-bt__badge">
+        <span class="mb-bt__dot" aria-hidden="true"></span>
+        <span data-slot="eyebrow">STUDIO PRO</span>
+      </span>
+      <span class="mb-bt__meta">ORBIT · 5.0s</span>
+    </header>
+
+    <div class="mb-bt__body">
+      <h3 class="mb-bt__title" data-slot="title">无限画布与 AI 编排引擎</h3>
+      <p class="mb-bt__desc" data-slot="description">
+        从一句灵感直达生产级界面：自动绑定语义色板、物理动效曲线与无损前端源码。
+      </p>
+    </div>
+
+    <div class="mb-bt__prompt-box">
+      <div class="mb-bt__prompt-label">
+        <span>当前指令</span>
+        <span class="mb-bt__status">实时待命</span>
+      </div>
+      <p class="mb-bt__prompt-text" data-slot="prompt">
+        构建一套浅色雾感画布的定价对比模块，包含平滑数字滚轮与光轨高亮主推套餐。
+      </p>
+      <div class="mb-bt__chips" role="tablist" aria-label="快捷指令模板">
+        <button class="mb-bt__chip is-active" type="button" data-speed="normal" data-prompt="构建一套浅色雾感画布的定价对比模块，包含平滑数字滚轮与光轨高亮主推套餐。">
+          定价高亮卡
+        </button>
+        <button class="mb-bt__chip" type="button" data-speed="fast" data-prompt="生成多模态视觉评审面板，突出主视觉对比与一键导出 React 规范组件。">
+          评审工作台
+        </button>
+        <button class="mb-bt__chip" type="button" data-speed="calm" data-prompt="为品牌发布会准备 16:9 章节封面，保持克制留白与顺滑光影过渡。">
+          发布封面
+        </button>
+      </div>
+    </div>
+
+    <footer class="mb-bt__foot">
+      <button class="mb-bt__btn mb-bt__btn--primary" type="button">
+        <span>开始智能编排</span>
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3.5 8h9M8.5 4l4 4-4 4" />
+        </svg>
+      </button>
+      <button class="mb-bt__btn mb-bt__btn--ghost" type="button" data-toggle-speed>
+        巡航速度 · 标准
+      </button>
+    </footer>
+  </article>
+</div>
+<style data-motion-block="mb-border-trail-card">
+  .mb-bt {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100%;
+    padding: clamp(20px, 4vw, 36px);
+    color: var(--ink);
+  }
+  .mb-bt__card {
+    --bt-duration: 5s;
+    --bt-size: 120px;
+    position: relative;
+    width: min(500px, 100%);
+    padding: clamp(24px, 3.6vw, 32px);
+    border-radius: 24px;
+    background: var(--surface);
+    border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+    box-shadow: var(--shadow-card, 0 18px 46px color-mix(in srgb, var(--ink) 8%, transparent));
+    overflow: hidden;
+  }
+  .mb-bt__card[data-orbit-mode="fast"] {
+    --bt-duration: 2.8s;
+  }
+  .mb-bt__card[data-orbit-mode="calm"] {
+    --bt-duration: 7.5s;
+  }
+  /* Verbatim border-only mask: excludes content-box so the beam shines strictly inside the 1px border ring */
+  .mb-bt__ring {
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 3;
+    -webkit-mask: linear-gradient(rgb(0 0 0) 0 0) content-box, linear-gradient(rgb(0 0 0) 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(rgb(0 0 0) 0 0) content-box, linear-gradient(rgb(0 0 0) 0 0);
+    mask-composite: exclude;
+  }
+  .mb-bt__beam {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--bt-size);
+    aspect-ratio: 1 / 1;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle,
+      var(--ink) 0%,
+      color-mix(in srgb, var(--accent, var(--ink)) 72%, transparent) 30%,
+      color-mix(in srgb, var(--ink) 26%, transparent) 58%,
+      transparent 76%
+    );
+    box-shadow:
+      0 0 36px 14px color-mix(in srgb, var(--ink) 42%, transparent),
+      0 0 72px 28px color-mix(in srgb, var(--accent-soft, var(--ink)) 28%, transparent);
+    offset-path: rect(0 auto auto 0 round 24px);
+    offset-anchor: center;
+    offset-distance: 0%;
+    animation: mb-bt-orbit var(--bt-duration) linear infinite;
+    will-change: offset-distance;
+  }
+  @keyframes mb-bt-orbit {
+    0% {
+      offset-distance: 0%;
+    }
+    100% {
+      offset-distance: 100%;
+    }
+  }
+  .mb-bt__aura {
+    position: absolute;
+    top: -72px;
+    right: -56px;
+    width: 240px;
+    height: 190px;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent-soft, var(--line)) 30%, transparent) 0%,
+      color-mix(in srgb, var(--accent-warm, var(--line)) 14%, transparent) 50%,
+      transparent 76%
+    );
+    pointer-events: none;
+  }
+  .mb-bt__head {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mb-bt__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--ink);
+  }
+  .mb-bt__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--ink);
+    animation: mb-bt-pulse 2.2s ease-in-out infinite;
+  }
+  @keyframes mb-bt-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.42; transform: scale(0.84); }
+  }
+  .mb-bt__meta {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+  .mb-bt__body {
+    position: relative;
+    z-index: 1;
+    margin: 20px 0 18px;
+  }
+  .mb-bt__title {
+    margin: 0;
+    font-size: clamp(21px, 2.8vw, 25px);
+    font-weight: 740;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+  }
+  .mb-bt__desc {
+    margin: 9px 0 0;
+    font-size: 13.5px;
+    line-height: 1.58;
+    color: var(--muted);
+  }
+  .mb-bt__prompt-box {
+    position: relative;
+    z-index: 1;
+    padding: 15px 16px;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--surface-subtle, var(--bg)) 82%, transparent);
+    border: 1px solid var(--line);
+  }
+  .mb-bt__prompt-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .mb-bt__status {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    color: var(--ink);
+    opacity: 0.72;
+  }
+  .mb-bt__prompt-text {
+    margin: 0;
+    min-height: 42px;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--ink);
+    transition: opacity 180ms ease;
+  }
+  .mb-bt__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  }
+  .mb-bt__chip {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 560;
+    padding: 5px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+  }
+  .mb-bt__chip:hover {
+    color: var(--ink);
+    border-color: color-mix(in srgb, var(--ink) 28%, transparent);
+  }
+  .mb-bt__chip.is-active {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--bg);
+  }
+  .mb-bt__foot {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 20px;
+  }
+  .mb-bt__btn {
+    height: 42px;
+    border-radius: 999px;
+    padding: 0 18px;
+    font-size: 13px;
+    font-weight: 620;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: opacity 160ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, border-color 180ms ease;
+  }
+  .mb-bt__btn:active {
+    transform: scale(0.98);
+  }
+  .mb-bt__btn:focus-visible,
+  .mb-bt__chip:focus-visible {
+    outline: 2px solid var(--accent, var(--ink));
+    outline-offset: 2px;
+  }
+  .mb-bt__btn--primary {
+    flex: 1;
+    border: 0;
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .mb-bt__btn--primary:hover {
+    opacity: 0.9;
+  }
+  .mb-bt__btn--ghost {
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .mb-bt__btn--ghost:hover {
+    color: var(--ink);
+    border-color: color-mix(in srgb, var(--ink) 28%, transparent);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-bt__beam {
+      animation: none !important;
+      offset-distance: 16%;
+      opacity: 0.65;
+    }
+    .mb-bt__dot {
+      animation: none !important;
+    }
+    .mb-bt__prompt-text,
+    .mb-bt__chip,
+    .mb-bt__btn {
+      transition: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-border-trail-card">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-border-trail-card"] = function mountBorderTrailCard(root, opts = {}) {
+    if (!root) return { destroy() {} };
+    const card = root.querySelector(".mb-bt__card");
+    const promptEl = root.querySelector(".mb-bt__prompt-text");
+    const metaEl = root.querySelector(".mb-bt__meta");
+    const toggleBtn = root.querySelector("[data-toggle-speed]");
+    const chips = Array.from(root.querySelectorAll(".mb-bt__chip"));
+    if (!card) return { destroy() {} };
+
+    const defaultDuration = typeof opts.duration_sec === "number" ? opts.duration_sec : 5;
+    const defaultSize = typeof opts.trail_size_px === "number" ? opts.trail_size_px : 120;
+    card.style.setProperty("--bt-duration", `${defaultDuration}s`);
+    card.style.setProperty("--bt-size", `${defaultSize}px`);
+
+    const modes = [
+      { id: "normal", label: "巡航速度 · 标准", dur: defaultDuration },
+      { id: "fast", label: "巡航速度 · 疾驰", dur: 2.8 },
+      { id: "calm", label: "巡航速度 · 舒缓", dur: 7.5 },
+    ];
+    let modeIdx = 0;
+
+    function applyMode(nextId) {
+      const idx = modes.findIndex((m) => m.id === nextId);
+      modeIdx = idx >= 0 ? idx : 0;
+      const mode = modes[modeIdx];
+      card.dataset.orbitMode = mode.id;
+      card.style.setProperty("--bt-duration", `${mode.dur}s`);
+      if (metaEl) metaEl.textContent = `ORBIT · ${mode.dur.toFixed(1)}s`;
+      if (toggleBtn) toggleBtn.textContent = mode.label;
+    }
+
+    const handlers = [];
+    chips.forEach((chip) => {
+      const fn = () => {
+        chips.forEach((c) => c.classList.remove("is-active"));
+        chip.classList.add("is-active");
+        const nextPrompt = chip.dataset.prompt;
+        if (promptEl && nextPrompt) {
+          promptEl.style.opacity = "0.25";
+          requestAnimationFrame(() => {
+            promptEl.textContent = nextPrompt;
+            promptEl.style.opacity = "1";
+          });
+        }
+        if (chip.dataset.speed) applyMode(chip.dataset.speed);
+      };
+      chip.addEventListener("click", fn);
+      handlers.push([chip, "click", fn]);
+    });
+
+    if (toggleBtn) {
+      const onToggle = () => {
+        const next = modes[(modeIdx + 1) % modes.length];
+        applyMode(next.id);
+      };
+      toggleBtn.addEventListener("click", onToggle);
+      handlers.push([toggleBtn, "click", onToggle]);
+    }
+
+    applyMode("normal");
+
+    return {
+      destroy() {
+        handlers.forEach(([el, evt, fn]) => el.removeEventListener(evt, fn));
+      },
+    };
+  };
+</script>

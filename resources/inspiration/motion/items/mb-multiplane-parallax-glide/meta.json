@@ -1,0 +1,141 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-multiplane-parallax-glide",
+  "name": "三层光学视差滑轨巡览",
+  "name_en": "Multiplane Parallax Glide",
+  "category": "camera-spatial",
+  "tags": [
+    "multiplane",
+    "parallax",
+    "depth-layers",
+    "camera-glide",
+    "focus-lift",
+    "2.5d",
+    "多层视差",
+    "光学景深",
+    "滑轨运镜",
+    "画廊巡览"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "establish-atmosphere",
+    "focus-on-detail"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "scroll",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "full-bleed"
+  ],
+  "intents": [
+    "showcase",
+    "reveal",
+    "scroll-story"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "feel": "smooth",
+  "quality_score": 9.2,
+  "risk_tier": "safe",
+  "summary": "基于迪士尼多平面摄影机原理的三层横向视差滑轨：远景雾化环境（0.35x）、中景锐利画廊卡片（0.7x）与近景虚化标签胶囊（1.4x）按速度梯度掠过固定标题层，落定后主角卡片浮起并亮起聚焦描边与角标。",
+  "use_when": [
+    "将一组作品卡、产品截图或摄影图拍出空间纵深感与滑轨巡览质感",
+    "品牌发布页、章节开场或精选画廊需要“先巡视、再定格主角”的叙事",
+    "有固定不动的主标题作为静止参照，衬托背景与卡片的空间流动"
+  ],
+  "avoid_when": [
+    "需要同时逐字比较全部卡片细小参数的表格型页面",
+    "仅有单张图片且无法提供层次差异的极简内容区"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏等比收窄卡片与位移跨度，保留 3 层视差速度梯度与主角聚焦浮起",
+    "reduced_motion": "关闭横向滑轨与前景漂移，直接定格在主角卡片居中的完整聚焦构图"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "中景主角卡片摄影素材（推荐 16:10 或 4:3）"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "中景侧翼与远景环境摄影素材"
+    },
+    {
+      "key": "photo_3",
+      "type": "image",
+      "required": true,
+      "desc": "中景侧翼与远景环境摄影素材"
+    },
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "左上角固定眉题标签"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": true,
+      "desc": "画框 0x 层固定主标题"
+    },
+    {
+      "key": "subcopy",
+      "type": "text",
+      "required": false,
+      "desc": "右上角辅助说明短句"
+    }
+  ],
+  "params": {
+    "parallax_spread": {
+      "default": 1.0,
+      "range": [
+        0.5,
+        1.5
+      ],
+      "desc": "三层速度梯度与位移幅度的整体倍率"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:depth-layer-moves",
+    "license": "Apache-2.0"
+  }
+}

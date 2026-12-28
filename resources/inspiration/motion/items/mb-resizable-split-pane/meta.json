@@ -1,0 +1,118 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-resizable-split-pane",
+  "name": "弹性吸附分栏工作区",
+  "name_en": "Snap-to-Collapse Resizable Split Pane",
+  "category": "interactions",
+  "tags": [
+    "split-pane",
+    "resizable-sidebar",
+    "ide",
+    "snap-collapse",
+    "workspace",
+    "分栏调整",
+    "侧边栏拖拽",
+    "弹性折叠",
+    "微交互"
+  ],
+  "mediums": [
+    "web",
+    "app"
+  ],
+  "drivers": [
+    "pointer",
+    "click"
+  ],
+  "placements": [
+    "section",
+    "card",
+    "modal"
+  ],
+  "intents": [
+    "feedback",
+    "navigate"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "工作台发丝级分隔线拖拽调节栏宽，悬停浮现跟随光标的胶囊把手；低于最小宽度产生阻尼橡皮筋拉伸，越过阈值弹性吸附折叠，双击分隔线顺滑复位，实时显示像素宽度。",
+  "use_when": [
+    "IDE、文档站与设计工作台的可调节侧边栏",
+    "资产浏览器与主画布双栏协同布局",
+    "需要键盘无障碍调节与双击复位的分栏容器"
+  ],
+  "avoid_when": [
+    "窄屏单列信息流页面",
+    "纯静态只读截图或视频帧展示"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": false,
+    "mobile_fallback": "粗指针设备自动将拖拽热区扩至 24px 并常显胶囊把手，纵滑滚动与横滑调宽互不干扰",
+    "reduced_motion": "省去回弹与吸附补间，宽度切换、折叠与复位均瞬间完成并保持语义状态同步"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
+  "slots": [
+    {
+      "key": "items",
+      "type": "list",
+      "required": true,
+      "desc": "左侧可调节边栏内的导航或图层列表"
+    }
+  ],
+  "params": {
+    "min_width": {
+      "default": 120,
+      "range": [
+        80,
+        180
+      ],
+      "desc": "侧栏最小有效宽度（低于一半时触发吸附折叠）"
+    },
+    "max_width": {
+      "default": 320,
+      "range": [
+        220,
+        420
+      ],
+      "desc": "侧栏最大可拖拽宽度（像素）"
+    },
+    "snap_ms": {
+      "default": 240,
+      "range": [
+        120,
+        400
+      ],
+      "desc": "吸附折叠与双击复位的过渡时长（毫秒）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "juandinella/microinteractions.dev:ResizableSidebar",
+    "license": "MIT"
+  },
+  "content_shape": "overlay-sheet",
+  "narrative_jobs": [
+    "reward-interaction",
+    "organize-items"
+  ],
+  "energy_role": "micro",
+  "footprint": "section-block"
+}

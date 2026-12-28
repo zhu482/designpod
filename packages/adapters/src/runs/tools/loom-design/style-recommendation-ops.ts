@@ -8,6 +8,7 @@ import { cleanReferenceSearchQuery } from "@designpod/studio-engine/inspiration/
 import { recallPersonalStyleReferences } from "@designpod/studio-engine/reference-hub";
 import type { MultiToolImageInput } from "../../../media/tool-result-image.js";
 import type { RunContext } from "../../assembly/run-context.js";
+import { selectDesignSystemByVibe } from "../loom-pipeline/design-system-vibe-selector.js";
 import { queryScopedDesignSystems } from "./design-system-ops.js";
 import {
   loadDesignSystemCoverBytes,
@@ -163,6 +164,92 @@ async function buildWebpageCandidates(input: {
   readonly dsStore: LoomDesignSystemStore;
   readonly query: string;
 }): Promise<RankedCandidateEntry[]> {
+  // Prefer 3-lane Vibe-First diverse full-depth recall so style pickers surface genuinely
+  // contrasting directions (dark flagship vs editorial serif vs gallery showcase, max-1 Swiss).
+  try {
+    const listed = await input.dsStore.listWithMirror();
+    let candidatePool = listed.assets;
+    if (input.query.trim()) {
+      try {
+        const marketRes = await input.dsStore.searchMarket({
+          q: input.query.slice(0, 120),
+          granularity: "site",
+          limit: 24,
+          includeCounts: false,
+        });
+        if (marketRes.items.length > 0) {
+          const seen = new Set(listed.assets.map((item) => item.id));
+          candidatePool = [
+            ...listed.assets,
+            ...marketRes.items.filter((item) => !seen.has(item.id)),
+          ];
+        }
+      } catch {
+        // Fall back cleanly to local catalog when cloud search is offline
+      }
+    }
+
+    if (candidatePool.length > 0) {
+      const vibeRes = await selectDesignSystemByVibe({
+        prompt: input.query.trim() || "现代高定品牌官网设计",
+        allAssets: candidatePool,
+        scope: "all",
+        granularity: "site",
+        resolveCoverFilePath: (url) => input.dsStore.resolveLocalMediaPath(url),
+        runtime: input.ctx.deps?.runtime,
+        runModel: input.ctx.runModel,
+        botId: input.ctx.bot?.id,
+        spaceId: input.ctx.run?.spaceId,
+        userId: input.ctx.context?.userId ?? input.ctx.run?.userId,
+        traceId: input.ctx.context?.traceId,
+        skipVisualJudge: true,
+        limit: 6,
+      });
+
+      const entries: RankedCandidateEntry[] = [];
+      for (const cand of vibeRes.candidates) {
+        const asset = cand.item;
+        if (!asset.coverImageUrl) continue;
+        const tone =
+          asset.taxonomy?.tone === "dark" || asset.previewTheme?.isDark
+            ? ("dark" as const)
+            : ("light" as const);
+        const label = compactText(asset.name, 42) || asset.id;
+        const summary =
+          asset.aestheticSummary ||
+          asset.description ||
+          [tone === "dark" ? "Dark" : "Light", asset.displayFont, ...asset.tags.slice(0, 2)]
+            .filter(Boolean)
+            .join(" · ");
+        const desc = compactText(cand.laneLabel ? `【${cand.laneLabel}】${summary}` : summary, 110);
+        entries.push({
+          candidate: {
+            id: `design_system:${asset.id}`,
+            label,
+            description: desc || label,
+            imageUrl: asset.coverImageUrl,
+            source: asset.isPreset ? "official-design-systems" : "personal-library",
+            tone,
+            designSystemId: asset.id,
+            binding: {
+              tool: "loom_webpage",
+              param: "design_system_id",
+              value: asset.id,
+            },
+          },
+          diversityKey: `${tone}:${cand.laneLabel}:${asset.taxonomy?.layout || asset.tags[0] || asset.id}`,
+          toneKey: tone,
+          loadBytes: () => loadDesignSystemCoverBytes(input.dsStore, asset.coverImageUrl),
+        });
+      }
+      if (entries.length >= 2) {
+        return entries;
+      }
+    }
+  } catch {
+    // Fall back cleanly to scoped catalog query below
+  }
+
   const res = await queryScopedDesignSystems({
     ctx: input.ctx,
     store: input.dsStore,

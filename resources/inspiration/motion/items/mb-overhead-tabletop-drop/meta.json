@@ -1,0 +1,134 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-overhead-tabletop-drop",
+  "name": "俯拍桌面样稿滑降扎入",
+  "name_en": "Overhead Tabletop Drop",
+  "category": "camera-spatial",
+  "tags": [
+    "overhead",
+    "tabletop",
+    "flat-lay",
+    "drop",
+    "dive",
+    "editorial-cards",
+    "俯拍桌面",
+    "样稿落桌",
+    "横滑扎入",
+    "平铺构图"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "unpack-steps",
+    "focus-on-detail"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "full-bleed"
+  ],
+  "intents": [
+    "reveal",
+    "showcase",
+    "navigate"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "feel": "heavy",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "俯拍评审桌上三张印刷样稿从镜头高度错峰垂直落桌（接触阴影随高度收紧并微弹落座），相机锁死 52° 俯角横向巡视选中目标稿，随后抬正、推近与平移三通道同步俯冲扎入，完成满屏海报落版。",
+  "use_when": [
+    "多页面、多方案或多版本视觉稿的“总览巡视 → 选中扎入”开场或转场",
+    "需要桌面平铺编辑质感与物理落影反馈的作品集或发布会章节",
+    "用俯仰角变化讲清“先看全局、再定主方案”的镜头语言"
+  ],
+  "avoid_when": [
+    "页面需要立即交互输入表单或密集数据表格",
+    "同屏已经存在另一个强 3D 翻飞/环绕大动作镜头"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏收窄卡阵间距与俯角跨度，保留落桌阴影收紧与选中聚焦效果",
+    "reduced_motion": "关闭 3D 俯角横滑与俯冲，直接以平齐三栏桌面构图呈现样稿"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "左侧 01 号样稿卡片摄影主图"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "居中 02 号主角样稿卡片摄影主图"
+    },
+    {
+      "key": "photo_3",
+      "type": "image",
+      "required": true,
+      "desc": "右侧 03 号样稿卡片摄影主图"
+    },
+    {
+      "key": "hero_title",
+      "type": "text",
+      "required": true,
+      "desc": "主角样稿标题文案"
+    },
+    {
+      "key": "hero_tag",
+      "type": "text",
+      "required": false,
+      "desc": "主角样稿落版后滑入的角标短句"
+    }
+  ],
+  "params": {
+    "tilt_deg": {
+      "default": 52,
+      "range": [
+        34,
+        66
+      ],
+      "desc": "巡视阶段的桌面俯拍角度（度）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:overhead-camera-moves",
+    "license": "Apache-2.0"
+  }
+}

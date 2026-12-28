@@ -1,0 +1,132 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-chip-grid-single-select",
+  "name": "选项胶囊单帧按压反黑结算",
+  "name_en": "Chip Grid Single-Select Blackout",
+  "category": "interactions",
+  "tags": [
+    "chip-grid",
+    "single-select",
+    "blackout",
+    "one-frame-flash",
+    "pricing-settlement",
+    "tactile",
+    "单选反黑",
+    "一帧灰闪",
+    "位置锁死",
+    "结算联动"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "reward-interaction",
+    "prove-contrast",
+    "reveal-payoff"
+  ],
+  "energy_role": "micro",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video",
+    "app"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "section",
+    "card",
+    "control"
+  ],
+  "intents": [
+    "feedback",
+    "compare",
+    "reveal"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "5 枚选项胶囊以 3+2 居中簇错峰入场，选中瞬间严格拆分“按下”与“确认”两级状态：先闪 1 帧 tactile 按压块，紧接 5 帧线性反转为实心墨色白字并做 1→1.04→1 轻盈回弹，其余 4 枚降到 18% 但坐标锁死绝不重排；随后选中项上移回中线并升起划线结算价。支持直接点击任意胶囊体验。",
+  "use_when": [
+    "订阅套餐、计费周期或偏好向导中呈现极其干脆利落的单选确认反馈",
+    "需要同时传达“被选中”与“因此产生什么价格/结果变化”的产品演示",
+    "用极少视觉噪音建立高质感实感按键（active→selected）节奏的交互区块"
+  ],
+  "avoid_when": [
+    "允许同时多选、需要持续保留所有兄弟项清晰对比的筛选栏",
+    "选项超过 7 个或文案长度差异悬殊、无法排成稳重 3+2 视觉簇的场景"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏下胶囊簇自动缩放居中并保持绝对位置锁死，结算价格垂直紧凑排布",
+    "reduced_motion": "省略 1 帧按压闪烁与位移动画，点击后立即切换选中态与结算价格"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部品牌与步骤眉题"
+    },
+    {
+      "key": "question",
+      "type": "text",
+      "required": true,
+      "desc": "单选引导主问题"
+    },
+    {
+      "key": "options",
+      "type": "list",
+      "required": true,
+      "desc": "5 枚选项胶囊文案及对应结算价格数据"
+    }
+  ],
+  "params": {
+    "blackout_frames": {
+      "default": 5,
+      "range": [
+        2,
+        10
+      ],
+      "desc": "反黑确认状态的线性过渡帧数（30fps）"
+    },
+    "duration_ms": {
+      "default": 5500,
+      "range": [
+        3600,
+        8500
+      ],
+      "desc": "完整预演时长（毫秒）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:chip-grid-single-select-blackout",
+    "license": "Apache-2.0"
+  }
+}

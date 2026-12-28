@@ -1,0 +1,130 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-bottom-push-stack-wipe",
+  "name": "底边上推叠章转场",
+  "name_en": "Bottom Push Stack Wipe",
+  "category": "transitions",
+  "tags": [
+    "stack-wipe",
+    "chapter-push",
+    "bottom-push",
+    "editorial",
+    "swiss-poster",
+    "seam-shadow",
+    "底边上推",
+    "章节切换",
+    "整屏顶出",
+    "接缝阴影"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "unpack-steps",
+    "reveal-payoff",
+    "establish-atmosphere"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "reveal",
+    "navigate",
+    "showcase"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "feel": "heavy",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "多章节满幅海报连续从底边刚性上推，两层严格同速同缓动（heavy ease-out 26f）将旧章物理顶出画外；接缝自带 52px 接触暗影与 2px 上缘受光边，每章摄影与排版锁死在各自坐标系，推落 95% 后标题升起并在停留窗内演绎卡片微动作。",
+  "use_when": [
+    "多章节产品发布页或演示文稿需要统一且有力道的翻页骨架",
+    "每个卖点需要独立满幅画面、摄影图与专属交互微卡片",
+    "希望观众一眼感到“换了一个新章节”，而非平淡切换标签页"
+  ],
+  "avoid_when": [
+    "只需要中性局部切换的小卡片或行内选项卡",
+    "单段章节内文字过多且无法在停留节奏内读完"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏改为纵向紧凑双栏排布，保留底边整屏上推节奏与接缝阴影",
+    "reduced_motion": "关闭位移模糊、弹性打勾与上推过程，直接切换对应章节"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "第 01 章卡片摄影图（提示编排场景）"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "第 02 章卡片摄影图（踩点剪辑场景）"
+    },
+    {
+      "key": "photo_3",
+      "type": "image",
+      "required": true,
+      "desc": "第 03 章卡片摄影图（自动交付场景）"
+    }
+  ],
+  "params": {
+    "push_duration_frames": {
+      "default": 26,
+      "range": [
+        18,
+        36
+      ],
+      "desc": "单次整屏底边上推帧数（30fps 基准）"
+    },
+    "hold_frames": {
+      "default": 18,
+      "range": [
+        10,
+        40
+      ],
+      "desc": "章节落定后的静止停留帧数"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:bottom-push-stack-wipe",
+    "license": "Apache-2.0"
+  }
+}

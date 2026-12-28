@@ -1,0 +1,670 @@
+<!-- MOTION BLOCK: mb-flyline-arc-connect | ShotCraft Apache-2.0 (flyline-arc) + DesignPod Ethereal Mist & Obsidian | High-DPI Canvas parabolic flylines, comet heads & arrival pulses -->
+<section
+  class="mb-fla"
+  data-motion-id="mb-flyline-arc-connect"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播抛物线飞线节点连接动效"
+>
+  <div class="mb-fla__backdrop" aria-hidden="true"></div>
+
+  <div class="mb-fla__frame">
+    <header class="mb-fla__head">
+      <div class="mb-fla__title-group">
+        <span class="mb-fla__dot" aria-hidden="true"></span>
+        <span class="mb-fla__heading" data-slot="title">Studio Telemetry · Live Links</span>
+      </div>
+      <span class="mb-fla__status">0 / 2 LINKED</span>
+    </header>
+
+    <!-- Anchored bento studio dashboard nodes -->
+    <div class="mb-fla__grid">
+      <article class="mb-fla__card is-source" data-node="lt">
+        <div class="mb-fla__card-head">
+          <span class="mb-fla__card-label" data-slot="node_source">Design Tokens</span>
+          <span class="mb-fla__card-k">SRC</span>
+        </div>
+        <div class="mb-fla__card-metric">184</div>
+        <div class="mb-fla__card-bars" aria-hidden="true">
+          <span style="width: 72%"></span>
+          <span style="width: 48%"></span>
+        </div>
+      </article>
+
+      <article class="mb-fla__card" data-node="tm">
+        <div class="mb-fla__card-head">
+          <span class="mb-fla__card-label" data-slot="node_final">Live Canvas</span>
+          <span class="mb-fla__card-k">SYNC</span>
+        </div>
+        <div class="mb-fla__card-metric">60 fps</div>
+        <div class="mb-fla__card-bars" aria-hidden="true">
+          <span style="width: 64%"></span>
+          <span style="width: 82%"></span>
+        </div>
+      </article>
+
+      <article class="mb-fla__card is-muted" data-node="tr">
+        <div class="mb-fla__card-head">
+          <span class="mb-fla__card-label">Motion Spec</span>
+          <span class="mb-fla__card-k">IDLE</span>
+        </div>
+        <div class="mb-fla__card-metric">42</div>
+        <div class="mb-fla__card-bars" aria-hidden="true">
+          <span style="width: 54%"></span>
+          <span style="width: 36%"></span>
+        </div>
+      </article>
+
+      <article class="mb-fla__card is-muted" data-node="lb">
+        <div class="mb-fla__card-head">
+          <span class="mb-fla__card-label">Component API</span>
+          <span class="mb-fla__card-k">v2.4</span>
+        </div>
+        <div class="mb-fla__card-metric">99.4%</div>
+        <div class="mb-fla__card-bars" aria-hidden="true">
+          <span style="width: 84%"></span>
+          <span style="width: 58%"></span>
+        </div>
+      </article>
+
+      <article class="mb-fla__card" data-node="rb">
+        <div class="mb-fla__card-head">
+          <span class="mb-fla__card-label" data-slot="node_relay">Export Bundle</span>
+          <span class="mb-fla__card-k">HOP</span>
+        </div>
+        <div class="mb-fla__card-metric">18.2 KB</div>
+        <div class="mb-fla__card-bars" aria-hidden="true">
+          <span style="width: 78%"></span>
+          <span style="width: 62%"></span>
+        </div>
+      </article>
+    </div>
+  </div>
+
+  <!-- High-DPI Canvas overlay draws parabolic arcs, glow halos, butt-capped comet trails & impact ripple rings -->
+  <canvas class="mb-fla__canvas" aria-hidden="true"></canvas>
+
+  <footer class="mb-fla__meta">
+    <span class="mb-fla__tag">FLYLINE ARC · BUTT GRADIENT · PULSE</span>
+    <span class="mb-fla__cue">点击画面重播</span>
+  </footer>
+</section>
+<style data-motion-block="mb-flyline-arc-connect">
+  .mb-fla {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 16px 40px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+  }
+  .mb-fla:focus-visible {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      var(--shadow-card, 0 16px 40px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-fla__backdrop {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 68% 58% at 50% 42%, color-mix(in srgb, var(--accent-soft) 24%, transparent) 0%, transparent 72%),
+      radial-gradient(ellipse 52% 46% at 80% 78%, color-mix(in srgb, var(--accent) 12%, transparent) 0%, transparent 70%);
+  }
+  .mb-fla__frame {
+    position: absolute;
+    inset: 24px 28px 46px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    z-index: 1;
+  }
+  .mb-fla__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 2px;
+  }
+  .mb-fla__title-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+  .mb-fla__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--accent);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent);
+    flex-shrink: 0;
+  }
+  .mb-fla__heading {
+    font-size: 13.5px;
+    font-weight: 620;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .mb-fla__status {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.1em;
+    font-variant-numeric: tabular-nums;
+    padding: 5px 11px;
+    border-radius: 999px;
+    color: var(--muted);
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    border: 1px solid var(--line);
+    transition: color 180ms ease, border-color 180ms ease;
+  }
+  .mb-fla__status.is-complete {
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+  }
+  .mb-fla__grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 16px;
+    min-height: 0;
+  }
+  .mb-fla__card {
+    position: relative;
+    border-radius: 18px;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 92%, transparent);
+    box-shadow: var(--shadow-card, 0 8px 24px color-mix(in srgb, var(--ink) 5%, transparent));
+    will-change: border-color, box-shadow, background-color;
+  }
+  .mb-fla__card[data-node="lt"] { grid-column: 1 / 3; grid-row: 1; }
+  .mb-fla__card[data-node="tm"] { grid-column: 3 / 5; grid-row: 1; }
+  .mb-fla__card[data-node="tr"] { grid-column: 5 / 7; grid-row: 1; }
+  .mb-fla__card[data-node="lb"] { grid-column: 1 / 4; grid-row: 2; }
+  .mb-fla__card[data-node="rb"] { grid-column: 4 / 7; grid-row: 2; }
+  .mb-fla__card.is-muted {
+    opacity: 0.56;
+  }
+  .mb-fla__card.is-source {
+    border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
+  }
+  .mb-fla__card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .mb-fla__card-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+  .mb-fla__card-k {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 650;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    padding: 3px 7px;
+    border-radius: 999px;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+  }
+  .mb-fla__card-metric {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: clamp(22px, 2.8vw, 30px);
+    font-weight: 620;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-fla__card-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .mb-fla__card-bars span {
+    display: block;
+    height: 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 12%, transparent);
+  }
+  .mb-fla__canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 3;
+    pointer-events: none;
+  }
+  .mb-fla__meta {
+    position: absolute;
+    left: 28px;
+    right: 28px;
+    bottom: 14px;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .mb-fla__tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-fla__cue {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    border: 1px solid var(--line);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-fla__status {
+      transition: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-flyline-arc-connect">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-flyline-arc-connect"] = function mountFlylineArcConnect(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const canvas = root.querySelector(".mb-fla__canvas");
+    const ctx = canvas ? canvas.getContext("2d") : null;
+    const statusEl = root.querySelector(".mb-fla__status");
+    const cardLT = root.querySelector('[data-node="lt"]');
+    const cardRB = root.querySelector('[data-node="rb"]');
+    const cardTM = root.querySelector('[data-node="tm"]');
+
+    const durationSec = Math.max(3, Math.min(9, typeof opts.duration_sec === "number" ? opts.duration_sec : 5.2));
+    const arcLift = Math.max(0.6, Math.min(1.4, typeof opts.arc_lift === "number" ? opts.arc_lift : 1));
+    const RUN_MS = durationSec * 1000;
+    const LOOP_MS = RUN_MS + 750;
+    const SAMPLES = 96;
+    const TAU = Math.PI * 2;
+
+    const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    const lerp = (t, a, b) => a + (b - a) * t;
+    const outQuad = (t) => t * (2 - t);
+    const outCubic = (t) => 1 - Math.pow(1 - t, 3);
+    const seg = (t, t0, t1, fn = (x) => x) => fn(clamp01((t - t0) / Math.max(0.0001, t1 - t0)));
+
+    function bez(p0, p1, p2, p3, u) {
+      const v = 1 - u;
+      return {
+        x: v * v * v * p0.x + 3 * v * v * u * p1.x + 3 * v * u * u * p2.x + u * u * u * p3.x,
+        y: v * v * v * p0.y + 3 * v * v * u * p1.y + 3 * v * u * u * p2.y + u * u * u * p3.y,
+      };
+    }
+
+    const probe = document.createElement("span");
+    probe.style.cssText = "position:absolute;width:0;height:0;visibility:hidden;pointer-events:none;";
+    root.appendChild(probe);
+
+    function parseRgb(str, fallback) {
+      const m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(str || "");
+      return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : fallback;
+    }
+
+    function readPalette() {
+      const getCol = (expr, fallback) => {
+        probe.style.color = "";
+        probe.style.color = expr;
+        return parseRgb(getComputedStyle(probe).color, fallback);
+      };
+      const bg = getCol("var(--bg)", [245, 246, 248]);
+      const lum = (0.2126 * bg[0] + 0.7152 * bg[1] + 0.0722 * bg[2]) / 255;
+      const surface = getCol("var(--surface)", [255, 255, 255]);
+      const ink = getCol("var(--ink)", [20, 22, 26]);
+      const line = getCol("var(--line)", [218, 222, 230]);
+      const accent = getCol("var(--accent)", [94, 114, 242]);
+      const soft = getCol("var(--accent-soft)", accent);
+      const core = lum < 0.45 ? [246, 248, 255] : accent;
+      return { isDark: lum < 0.45, bg, surface, ink, line, accent, soft, core };
+    }
+
+    const rgba = (c, a) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${clamp01(a).toFixed(3)})`;
+
+    let viewW = 924;
+    let viewH = 520;
+    let dpr = 1;
+    let rects = {};
+
+    function cardBox(el) {
+      if (!el) return { x: 0, y: 0, w: 0, h: 0, cx: 0, cy: 0 };
+      const rootRect = root.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      return {
+        x: r.left - rootRect.left,
+        y: r.top - rootRect.top,
+        w: r.width,
+        h: r.height,
+        cx: r.left - rootRect.left + r.width / 2,
+        cy: r.top - rootRect.top + r.height / 2,
+      };
+    }
+
+    function measure() {
+      const rr = root.getBoundingClientRect();
+      viewW = Math.max(280, rr.width || 924);
+      viewH = Math.max(280, rr.height || 520);
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (canvas) {
+        canvas.width = Math.round(viewW * dpr);
+        canvas.height = Math.round(viewH * dpr);
+      }
+      rects = {
+        lt: cardBox(cardLT),
+        rb: cardBox(cardRB),
+        tm: cardBox(cardTM),
+      };
+    }
+
+    function applyCardPulse(el, amp, pal) {
+      if (!el) return;
+      if (amp <= 0.001) {
+        el.style.borderColor = "";
+        el.style.boxShadow = "";
+        el.style.backgroundColor = "";
+        return;
+      }
+      const borderA = pal.isDark ? 0.25 + 0.68 * amp : 0.22 + 0.62 * amp;
+      const glowA = (pal.isDark ? 0.38 : 0.22) * amp;
+      const washA = (pal.isDark ? 0.1 : 0.06) * amp;
+      el.style.borderColor = rgba(pal.accent, borderA);
+      el.style.boxShadow = `0 0 ${(28 * amp).toFixed(1)}px ${rgba(pal.accent, glowA)}, inset 0 0 ${(22 * amp).toFixed(1)}px ${rgba(pal.accent, washA)}`;
+      el.style.backgroundColor = pal.isDark
+        ? `color-mix(in srgb, var(--accent) ${(washA * 100).toFixed(1)}%, var(--surface))`
+        : `color-mix(in srgb, var(--accent-soft) ${(washA * 120).toFixed(1)}%, var(--surface))`;
+    }
+
+    function drawRipple(target, tt, at, pal) {
+      if (tt < at) return;
+      const ring = seg(tt, at, at + 0.14, outCubic);
+      if (ring >= 1) return;
+      ctx.save();
+      ctx.strokeStyle = rgba(pal.isDark ? pal.core : pal.accent, (pal.isDark ? 0.78 : 0.64) * (1 - ring));
+      ctx.lineWidth = 2.4 * (1 - ring) + 0.5;
+      ctx.beginPath();
+      ctx.arc(target.cx, target.cy, 8 + 54 * ring, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawFlyline(tt, start, dur, p0, p1, p2, p3, pal) {
+      if (tt < start) return;
+      const e = seg(tt, start, start + dur, outCubic);
+      const growing = tt < start + dur;
+      const settle = seg(tt, start + dur, start + dur + 0.08, outQuad);
+      const anchor = seg(tt, start, start + 0.05, outCubic);
+
+      const nDrawn = Math.max(2, Math.ceil(e * SAMPLES) + 1);
+      const pts = [];
+      for (let i = 0; i < nDrawn; i++) {
+        pts.push(bez(p0, p1, p2, p3, Math.min(i / SAMPLES, e)));
+      }
+      const head = bez(p0, p1, p2, p3, e);
+      pts[pts.length - 1] = head;
+
+      // Source anchor dot blooms in first 5%
+      ctx.fillStyle = rgba(pal.accent, (pal.isDark ? 0.28 : 0.2) * anchor);
+      ctx.beginPath();
+      ctx.arc(p0.x, p0.y, 10 * anchor, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = rgba(pal.isDark ? pal.core : pal.accent, anchor);
+      ctx.beginPath();
+      ctx.arc(p0.x, p0.y, 4.2 * anchor, 0, TAU);
+      ctx.fill();
+
+      // Two-layer glow underlay
+      const tracePath = (list) => {
+        ctx.beginPath();
+        ctx.moveTo(list[0].x, list[0].y);
+        for (let i = 1; i < list.length; i++) ctx.lineTo(list[i].x, list[i].y);
+      };
+
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      tracePath(pts);
+      ctx.strokeStyle = rgba(pal.accent, (pal.isDark ? 0.14 : 0.1) + 0.04 * settle);
+      ctx.lineWidth = 14;
+      ctx.stroke();
+
+      tracePath(pts);
+      ctx.strokeStyle = rgba(pal.accent, pal.isDark ? 0.3 : 0.22);
+      ctx.lineWidth = 5.5;
+      ctx.stroke();
+
+      // Butt-capped segmented gradient stroke (no beads at segment joints!)
+      ctx.lineCap = "butt";
+      ctx.lineWidth = pal.isDark ? 2.6 : 2.8;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const tSeg = Math.min(i / SAMPLES, e) / Math.max(e, 0.001);
+        const grad = 0.28 + 0.72 * tSeg * tSeg;
+        const op = grad + (1 - grad) * settle;
+        ctx.strokeStyle = rgba(pal.core, op);
+        ctx.beginPath();
+        ctx.moveTo(pts[i].x, pts[i].y);
+        ctx.lineTo(pts[i + 1].x, pts[i + 1].y);
+        ctx.stroke();
+      }
+
+      // Luminous comet head + trailing tail ONLY during growth
+      if (growing) {
+        const comet = pts.slice(Math.max(0, pts.length - 10));
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        tracePath(comet);
+        ctx.strokeStyle = rgba(pal.isDark ? [255, 255, 255] : pal.accent, pal.isDark ? 0.62 : 0.52);
+        ctx.lineWidth = 5;
+        ctx.stroke();
+
+        const haloR = 30;
+        const grad = ctx.createRadialGradient(head.x, head.y, 0, head.x, head.y, haloR);
+        grad.addColorStop(0, rgba(pal.isDark ? [255, 255, 255] : pal.accent, pal.isDark ? 0.72 : 0.5));
+        grad.addColorStop(0.32, rgba(pal.accent, pal.isDark ? 0.36 : 0.22));
+        grad.addColorStop(1, rgba(pal.accent, 0));
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(head.x, head.y, haloR, 0, TAU);
+        ctx.fill();
+
+        ctx.fillStyle = rgba(pal.isDark ? [255, 255, 255] : pal.surface, 0.98);
+        ctx.beginPath();
+        ctx.arc(head.x, head.y, 5.2, 0, TAU);
+        ctx.fill();
+        if (!pal.isDark) {
+          ctx.strokeStyle = rgba(pal.accent, 0.96);
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      } else {
+        // Persistent settled destination node
+        ctx.fillStyle = rgba(pal.accent, pal.isDark ? 0.26 : 0.2);
+        ctx.beginPath();
+        ctx.arc(p3.x, p3.y, 11, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = rgba(pal.isDark ? [255, 255, 255] : pal.accent, 0.96);
+        ctx.beginPath();
+        ctx.arc(p3.x, p3.y, 4.6, 0, TAU);
+        ctx.fill();
+      }
+    }
+
+    function applyProgress(t) {
+      const tt = reduced ? 1 : clamp01(t);
+      const pal = readPalette();
+      if (!rects.lt || !rects.rb || !rects.tm) measure();
+
+      const lt = rects.lt;
+      const rb = rects.rb;
+      const tm = rects.tm;
+
+      // Two graceful parabolic cubic-Bezier arcs anchored cleanly between studio nodes
+      const a1 = { x: lt.x + lt.w * 0.72, y: lt.y + lt.h * 0.56 };
+      const b1 = { x: rb.x + rb.w * 0.34, y: rb.y + rb.h * 0.44 };
+      const l1 = {
+        p0: a1,
+        p1: { x: lerp(0.32, a1.x, b1.x), y: Math.min(a1.y, b1.y) - 96 * arcLift },
+        p2: { x: lerp(0.76, a1.x, b1.x), y: lerp(0.32, a1.y, b1.y) - 24 * arcLift },
+        p3: b1,
+      };
+
+      const a2 = { x: rb.x + rb.w * 0.58, y: rb.y + rb.h * 0.38 };
+      const b2 = { x: tm.x + tm.w * 0.52, y: tm.y + tm.h * 0.62 };
+      const l2 = {
+        p0: a2,
+        p1: { x: a2.x + 36 * arcLift, y: lerp(0.55, a2.y, b2.y) - 52 * arcLift },
+        p2: { x: lerp(0.68, a2.x, b2.x), y: b2.y - 68 * arcLift },
+        p3: b2,
+      };
+
+      const pulseAmp = (at) => {
+        if (tt < at) return 0;
+        if (tt <= at + 0.05) return seg(tt, at, at + 0.05, outCubic);
+        return lerp(seg(tt, at + 0.05, at + 0.16, outQuad), 1, 0.3);
+      };
+
+      const pRB = pulseAmp(0.34);
+      const pTM = pulseAmp(0.68);
+      applyCardPulse(cardRB, pRB, pal);
+      applyCardPulse(cardTM, pTM, pal);
+
+      if (statusEl) {
+        const count = (tt >= 0.34 ? 1 : 0) + (tt >= 0.68 ? 1 : 0);
+        statusEl.textContent = count === 2 ? "2 / 2 LINKED" : `${count} / 2 LINKED`;
+        statusEl.classList.toggle("is-complete", count === 2);
+      }
+
+      if (ctx) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, viewW, viewH);
+
+        // Impact ripple rings on arrival
+        drawRipple(l1.p3, tt, 0.34, pal);
+        drawRipple(l2.p3, tt, 0.68, pal);
+
+        // Staged parabolic flylines (0.08–0.34 and 0.44–0.68, hold 0.84–1.00)
+        drawFlyline(tt, 0.08, 0.26, l1.p0, l1.p1, l1.p2, l1.p3, pal);
+        drawFlyline(tt, 0.44, 0.24, l2.p0, l2.p1, l2.p2, l2.p3, pal);
+      }
+    }
+
+    let destroyed = false;
+    let rafId = 0;
+    let externalLocked = false;
+    let lastT = reduced ? 1 : 0;
+    let startTs = performance.now();
+
+    function tickLoop(now) {
+      if (destroyed || externalLocked) {
+        rafId = 0;
+        return;
+      }
+      const elapsed = (now - startTs) % LOOP_MS;
+      lastT = Math.min(1, elapsed / RUN_MS);
+      applyProgress(lastT);
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function startAuto() {
+      if (reduced || rafId) return;
+      startTs = performance.now();
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastT = clamp01(typeof t === "number" ? t : 0);
+      applyProgress(lastT);
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      externalLocked = false;
+      startTs = performance.now();
+      lastT = 0;
+      applyProgress(0);
+      if (!rafId) rafId = requestAnimationFrame(tickLoop);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+    root.setMotionProgress = setProgress;
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            measure();
+            applyProgress(lastT);
+          })
+        : null;
+    if (ro) ro.observe(root);
+
+    const mo =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => applyProgress(lastT))
+        : null;
+    if (mo) {
+      const cfg = { attributes: true, attributeFilter: ["class", "style", "data-theme"] };
+      mo.observe(document.documentElement, cfg);
+      if (document.body) mo.observe(document.body, cfg);
+      mo.observe(root, cfg);
+    }
+
+    measure();
+    applyProgress(lastT);
+    if (!reduced) startAuto();
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        if (mo) mo.disconnect();
+        if (probe.parentNode) probe.parentNode.removeChild(probe);
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

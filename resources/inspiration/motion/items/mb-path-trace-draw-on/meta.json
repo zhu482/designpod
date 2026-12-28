@@ -1,0 +1,137 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-path-trace-draw-on",
+  "name": "建筑线稿轮廓描边生长与填色揭示",
+  "name_en": "Canvas Contour Path Trace Draw-On",
+  "category": "transitions",
+  "tags": [
+    "path-trace",
+    "draw-on",
+    "canvas",
+    "blueprint",
+    "registration-marks",
+    "underline",
+    "editorial",
+    "描边生长",
+    "轮廓绘制",
+    "填色揭示"
+  ],
+  "content_shape": "feature-to-metric-pair",
+  "narrative_jobs": [
+    "focus-on-detail",
+    "elevate-number",
+    "reveal-payoff"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "card"
+  ],
+  "intents": [
+    "reveal",
+    "callout",
+    "showcase"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.4,
+  "risk_tier": "safe",
+  "summary": "纯高分 Canvas 绘制印刷对位裁切角标、等弧长圆角轮廓连续描边、错峰辅助细线与发光笔尖；闭合瞬间加粗闪黑交棒至真实发丝边框，卡片填色升起并逐块揭示核心指标、12 根能量柱与一笔手绘弧形强调下划线。",
+  "use_when": [
+    "单张核心指标卡、报告卡或功能卡的被点名入场时刻",
+    "强调设计稿从精准建筑线框逐步上色落成成品的叙事节奏",
+    "配合重点数字或结论的一笔马克笔弧形强调下划线"
+  ],
+  "avoid_when": [
+    "同屏同时让多张卡片排队各自描边一圈（易被误读为加载动画）",
+    "与整页级蓝图描线动效在同一镜头内重复叠加"
+  ],
+  "runtime": {
+    "engine": "canvas-2d",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "等比适配卡片比例与裁切标记边距，完整保留描边生长与内容揭示",
+    "reduced_motion": "直接呈现闭合填色后的完整报告卡、能量柱与强调下划线"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部等宽眉题标签"
+    },
+    {
+      "key": "kicker",
+      "type": "text",
+      "required": false,
+      "desc": "核心指标上方短句"
+    },
+    {
+      "key": "metric",
+      "type": "text",
+      "required": true,
+      "desc": "主视觉大号数据指标"
+    },
+    {
+      "key": "caption",
+      "type": "text",
+      "required": false,
+      "desc": "指标下方精炼说明文案"
+    }
+  ],
+  "params": {
+    "duration_sec": {
+      "default": 5.0,
+      "range": [
+        3,
+        8
+      ],
+      "desc": "对位角标、轮廓描边、闭合填色与下划线绘制总时长（秒）"
+    },
+    "show_guides": {
+      "default": 1,
+      "range": [
+        0,
+        1
+      ],
+      "desc": "是否显示错峰辅助建筑细线（1 显示，0 关闭）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:draw-svg-trace",
+    "license": "Apache-2.0"
+  }
+}

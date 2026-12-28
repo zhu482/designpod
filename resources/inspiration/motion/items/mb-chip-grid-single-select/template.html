@@ -1,0 +1,723 @@
+<!-- MOTION BLOCK: mb-chip-grid-single-select | ShotCraft Apache-2.0 chip-grid-single-select-blackout (3+2 locked cluster, 1-frame press flash -> 5-frame linear blackout -> 1->1.04->1 rebound -> pricing settle) -->
+<section class="mb-csb" data-motion-id="mb-chip-grid-single-select" aria-label="选项胶囊单帧按压反黑结算演示">
+  <div class="mb-csb__ambient" aria-hidden="true"></div>
+
+  <div class="mb-csb__camera" data-csb-camera>
+    <div class="mb-csb__stage" data-csb-stage>
+      <!-- Top Eyebrow & Question -->
+      <header class="mb-csb__header" data-csb-header>
+        <div class="mb-csb__eyebrow" data-slot="eyebrow">
+          <span class="mb-csb__dot" aria-hidden="true"></span>
+          <span class="mb-csb__brand">DESIGNPOD</span>
+          <span class="mb-csb__sep" data-csb-sep>· BILLING CYCLE</span>
+        </div>
+        <h3 class="mb-csb__question" data-slot="question">你希望如何订阅结算？</h3>
+      </header>
+
+      <!-- Fixed 3+2 Chip Cluster (positions locked so siblings never reflow) -->
+      <div class="mb-csb__cluster" data-csb-cluster data-slot="options" role="radiogroup" aria-label="计费周期选择"></div>
+
+      <!-- Settlement Pricing Poster -->
+      <div class="mb-csb__settle" data-csb-settle aria-live="polite">
+        <div class="mb-csb__price-row">
+          <div class="mb-csb__old-clip" data-csb-old-clip>
+            <div class="mb-csb__old" data-csb-old>
+              <span data-csb-old-text>$42.00</span>
+              <span class="mb-csb__strike" data-csb-strike aria-hidden="true"></span>
+            </div>
+          </div>
+          <div class="mb-csb__now-wrap">
+            <span class="mb-csb__now" data-csb-now>$34.44</span>
+            <span class="mb-csb__unit" data-csb-unit>/月</span>
+          </div>
+        </div>
+        <div class="mb-csb__save-wrap">
+          <span class="mb-csb__save" data-csb-save>立省 18% · 按年实付 $413.28</span>
+        </div>
+        <div class="mb-csb__reset-wrap">
+          <button class="mb-csb__reset" type="button" data-csb-reset>重选方案</button>
+        </div>
+      </div>
+
+      <!-- Minimal Pointer -->
+      <svg class="mb-csb__cursor" data-csb-cursor width="22" height="24" viewBox="0 0 20 22" fill="none" aria-hidden="true">
+        <path
+          d="M2 1 L2 17 L6.5 13.2 L9.4 20 L12.4 18.7 L9.5 12 L15 11.6 Z"
+          fill="var(--ink)"
+          stroke="var(--bg)"
+          stroke-width="1.4"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </div>
+  </div>
+</section>
+
+<style data-motion-block="mb-chip-grid-single-select">
+  .mb-csb {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    border-radius: 24px;
+    overflow: hidden;
+    box-sizing: border-box;
+    color: var(--ink);
+    background:
+      radial-gradient(ellipse 68% 54% at 50% 8%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 72%),
+      var(--bg);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, 0 24px 60px color-mix(in srgb, var(--ink) 12%, transparent));
+    user-select: none;
+  }
+
+  .mb-csb__ambient {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(color-mix(in srgb, var(--ink) 10%, transparent) 1px, transparent 1.25px);
+    background-size: 28px 28px;
+    -webkit-mask-image: radial-gradient(ellipse 72% 62% at 50% 48%, var(--ink) 10%, transparent 100%);
+    mask-image: radial-gradient(ellipse 72% 62% at 50% 48%, var(--ink) 10%, transparent 100%);
+    opacity: 0.48;
+  }
+
+  .mb-csb__camera {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: 50% 50%;
+    will-change: transform;
+  }
+
+  .mb-csb__stage {
+    position: relative;
+    width: 840px;
+    height: 480px;
+    flex-shrink: 0;
+    transform-origin: center center;
+  }
+
+  .mb-csb__header {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 72px;
+    text-align: center;
+    will-change: transform, opacity;
+  }
+
+  .mb-csb__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+
+  .mb-csb__dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+
+  .mb-csb__brand {
+    color: var(--ink);
+  }
+
+  .mb-csb__sep {
+    color: var(--accent);
+  }
+
+  .mb-csb__question {
+    margin: 12px 0 0;
+    font-size: 38px;
+    font-weight: 760;
+    letter-spacing: -0.035em;
+    line-height: 1.08;
+    color: var(--ink);
+  }
+
+  .mb-csb__cluster {
+    position: absolute;
+    inset: 0;
+  }
+
+  .mb-csb__chip-wrap {
+    position: absolute;
+    height: 52px;
+    will-change: transform, opacity;
+  }
+
+  .mb-csb__chip-glow {
+    position: absolute;
+    left: -52px;
+    right: -52px;
+    top: 16px;
+    height: 62px;
+    border-radius: 999px;
+    pointer-events: none;
+    background: radial-gradient(ellipse 50% 50% at 50% 50%, color-mix(in srgb, var(--accent) 28%, transparent), transparent 72%);
+    filter: blur(8px);
+    opacity: 0;
+  }
+
+  .mb-csb__chip {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    display: grid;
+    place-items: center;
+    padding: 0;
+    overflow: hidden;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    cursor: pointer;
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--bg) 24%, transparent),
+      var(--shadow-card, 0 8px 22px color-mix(in srgb, var(--ink) 8%, transparent));
+    box-sizing: border-box;
+  }
+
+  .mb-csb__chip:focus-visible,
+  .mb-csb__reset:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .mb-csb__flash {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--muted) 48%, transparent);
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  .mb-csb__chip-inner {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+
+  .mb-csb__check {
+    width: 0;
+    height: 16px;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: 0;
+    opacity: 0;
+  }
+
+  .mb-csb__settle {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 196px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: none;
+  }
+
+  .mb-csb__price-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 20px;
+  }
+
+  .mb-csb__old-clip {
+    height: 36px;
+    overflow: hidden;
+    margin-bottom: 10px;
+    opacity: 0;
+  }
+
+  .mb-csb__old {
+    position: relative;
+    font-size: 26px;
+    font-weight: 520;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.025em;
+    color: var(--muted);
+    line-height: 1.25;
+  }
+
+  .mb-csb__strike {
+    position: absolute;
+    left: -3px;
+    top: 52%;
+    height: 2.5px;
+    border-radius: 2px;
+    background: var(--muted);
+    width: 0;
+  }
+
+  .mb-csb__now-wrap {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .mb-csb__now {
+    font-size: 82px;
+    font-weight: 780;
+    letter-spacing: -0.055em;
+    line-height: 0.94;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+
+  .mb-csb__unit {
+    font-size: 22px;
+    font-weight: 540;
+    color: var(--muted);
+    opacity: 0;
+  }
+
+  .mb-csb__save-wrap {
+    margin-top: 22px;
+  }
+
+  .mb-csb__save {
+    display: inline-block;
+    padding: 8px 18px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--bg);
+    font-size: 14px;
+    font-weight: 660;
+    letter-spacing: -0.01em;
+    box-shadow: 0 10px 26px -10px color-mix(in srgb, var(--accent) 72%, transparent);
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+
+  .mb-csb__reset-wrap {
+    margin-top: 18px;
+  }
+
+  .mb-csb__reset {
+    padding: 5px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: color 150ms ease, border-color 150ms ease, opacity 180ms ease;
+  }
+
+  .mb-csb__reset:hover {
+    color: var(--ink);
+    border-color: color-mix(in srgb, var(--ink) 30%, transparent);
+  }
+
+  .mb-csb__reset.is-visible {
+    pointer-events: auto;
+  }
+
+  .mb-csb__cursor {
+    position: absolute;
+    z-index: 12;
+    pointer-events: none;
+    transform-origin: 4px 2px;
+    filter: drop-shadow(0 3px 5px color-mix(in srgb, var(--ink) 28%, transparent));
+    will-change: left, top, transform, opacity;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mb-csb__camera,
+    .mb-csb__header,
+    .mb-csb__chip-wrap,
+    .mb-csb__now,
+    .mb-csb__save,
+    .mb-csb__reset {
+      transition: none !important;
+      will-change: auto;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-chip-grid-single-select">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-chip-grid-single-select"] = function mountChipGridSingleSelect(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const camera = root.querySelector("[data-csb-camera]");
+    const stage = root.querySelector("[data-csb-stage]");
+    const header = root.querySelector("[data-csb-header]");
+    const sepEl = root.querySelector("[data-csb-sep]");
+    const cluster = root.querySelector("[data-csb-cluster]");
+    const oldClip = root.querySelector("[data-csb-old-clip]");
+    const oldText = root.querySelector("[data-csb-old-text]");
+    const oldEl = root.querySelector("[data-csb-old]");
+    const strikeEl = root.querySelector("[data-csb-strike]");
+    const nowEl = root.querySelector("[data-csb-now]");
+    const unitEl = root.querySelector("[data-csb-unit]");
+    const saveEl = root.querySelector("[data-csb-save]");
+    const resetBtn = root.querySelector("[data-csb-reset]");
+    const cursor = root.querySelector("[data-csb-cursor]");
+
+    if (!stage || !cluster) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const FPS = 30;
+    const TOTAL_FRAMES = 165;
+    const DURATION_MS = typeof opts.duration_ms === "number" ? opts.duration_ms : 5500;
+    const BLACKOUT_FRAMES = typeof opts.blackout_frames === "number" ? opts.blackout_frames : 5;
+
+    const STAGE_W = 840;
+    const CHIP_H = 52;
+    const GAP = 14;
+    const ROW_Y = [208, 274];
+    const TARGET_Y = 128; // collapsed selected chip center Y
+    const TARGET_S = 0.88;
+
+    const FS = 56; // exact 1-frame press flash
+    const COLLAPSE = 101;
+    const COLLAPSE_DUR = 18;
+
+    const OPTIONS = [
+      { label: "按年付费", w: 158, old: "$42.00", now: "$34.44", unit: "/月", save: "立省 18% · 按年实付 $413.28" },
+      { label: "按月付费", w: 158, old: "$49.00", now: "$42.00", unit: "/月", save: "灵活按月 · 随时暂停或取消" },
+      { label: "两年承诺方案", w: 204, old: "$42.00", now: "$29.80", unit: "/月", save: "立省 29% · 锁定两年价格" },
+      { label: "学生优惠", w: 146, old: "$42.00", now: "$14.00", unit: "/月", save: "教育认证 · 享 3.3 折专属价" },
+      { label: "公益组织", w: 158, old: "$42.00", now: "$19.00", unit: "/月", save: "非营利团队 · 立减 55%" },
+    ];
+
+    function chipPos(i) {
+      const row = i < 3 ? 0 : 1;
+      const ids = row === 0 ? [0, 1, 2] : [3, 4];
+      const total = ids.reduce((a, k) => a + OPTIONS[k].w, 0) + GAP * (ids.length - 1);
+      let x = (STAGE_W - total) / 2;
+      for (const k of ids) {
+        if (k === i) break;
+        x += OPTIONS[k].w + GAP;
+      }
+      return { x, y: ROW_Y[row] };
+    }
+
+    const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+    const mix = (a, b, t) => a + (b - a) * t;
+    const lin = (f, a, b) => clamp((f - a) / (b - a), 0, 1);
+    const outQuad = (t) => 1 - (1 - t) * (1 - t);
+    const easeOut = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+    const easeSnappy = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3.5);
+    const easeSmooth = (t) => {
+      const c = clamp(t, 0, 1);
+      return c * c * (3 - 2 * c);
+    };
+    const easeExit = (t) => Math.pow(clamp(t, 0, 1), 2.2);
+    const easeOvershoot = (t) => {
+      const c = clamp(t, 0, 1);
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(c - 1, 3) + c1 * Math.pow(c - 1, 2);
+    };
+    const easeSwift = (t) => {
+      const c = clamp(t, 0, 1);
+      return c < 0.5 ? 2.6 * c * c * c : 1 - Math.pow(-2 * c + 2, 2.5) / 2;
+    };
+    const ramp = (f, start, dur, ease = easeOut) => ease(clamp((f - start) / dur, 0, 1));
+
+    // Build 5 chips at fixed coordinates
+    const chipRefs = OPTIONS.map((opt, i) => {
+      const pos = chipPos(i);
+      const wrap = document.createElement("div");
+      wrap.className = "mb-csb__chip-wrap";
+      wrap.style.left = `${pos.x.toFixed(1)}px`;
+      wrap.style.top = `${pos.y.toFixed(1)}px`;
+      wrap.style.width = `${opt.w}px`;
+
+      const glow = document.createElement("div");
+      glow.className = "mb-csb__chip-glow";
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "mb-csb__chip";
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", "false");
+      btn.dataset.chipIdx = String(i);
+
+      const flash = document.createElement("div");
+      flash.className = "mb-csb__flash";
+
+      const inner = document.createElement("span");
+      inner.className = "mb-csb__chip-inner";
+      inner.innerHTML = `<span class="mb-csb__check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 18 18" fill="none"><path d="M3.5 9.5 L7.3 13 L14.5 5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>${opt.label}</span>`;
+
+      const checkWrap = inner.querySelector(".mb-csb__check");
+      btn.append(flash, inner);
+      wrap.append(glow, btn);
+      cluster.appendChild(wrap);
+      return { i, pos, opt, wrap, glow, btn, flash, checkWrap };
+    });
+
+    let selectedIdx = 0;
+
+    function syncPricingText(idx) {
+      const opt = OPTIONS[idx] || OPTIONS[0];
+      oldText.textContent = opt.old;
+      nowEl.textContent = opt.now;
+      unitEl.textContent = opt.unit;
+      saveEl.textContent = opt.save;
+    }
+
+    function fitStage() {
+      const w = root.clientWidth || STAGE_W;
+      const h = root.clientHeight || 480;
+      const s = Math.min(1, w / (STAGE_W + 24), h / 496);
+      stage.style.transform = `scale(${s.toFixed(4)})`;
+    }
+
+    function applyFrame(frame, optsA = {}) {
+      const f = clamp(frame, 0, TOTAL_FRAMES);
+      const effectiveF = reduced ? TOTAL_FRAMES : f;
+      const showCursor = !reduced && optsA.cursor !== false;
+
+      syncPricingText(selectedIdx);
+
+      // Exact 1-frame press flash (only when f is right on FS)
+      const flash = !reduced && effectiveF >= FS && effectiveF < FS + 1 ? 1 : 0;
+      // Exact 5-frame linear blackout (deliberately un-eased!)
+      const bk = lin(effectiveF, FS + 1, FS + 1 + BLACKOUT_FRAMES);
+      // Sine micro-rebound 1 -> 1.04 -> 1
+      const pr = lin(effectiveF, FS + 1, FS + 10);
+      const pulse = reduced ? 1 : 1 + Math.sin(pr * Math.PI) * 0.04 * (pr > 0 ? 1 : 0);
+      // Unselected dim to 18% (positions strictly locked!)
+      const fade = outQuad(lin(effectiveF, FS + 1, FS + 10));
+      const gone = outQuad(lin(effectiveF, COLLAPSE, COLLAPSE + 9));
+      const lift = reduced ? 1 : ramp(effectiveF, COLLAPSE, COLLAPSE_DUR, easeSmooth);
+
+      const cam = reduced ? 1 : 1 + 0.015 * ramp(effectiveF, 20, 60, easeSmooth) - 0.015 * ramp(effectiveF, COLLAPSE, 30, easeSmooth);
+      camera.style.transform = `scale(${cam.toFixed(4)})`;
+
+      // Eyebrow tracking + question fade out during collapse
+      const titleOut = ramp(effectiveF, COLLAPSE - 4, 16, easeExit);
+      header.style.opacity = (1 - titleOut).toFixed(3);
+      header.style.transform = `translateY(${(-18 * titleOut).toFixed(2)}px)`;
+      sepEl.style.letterSpacing = `${(0.14 + 0.24 * (1 - ramp(effectiveF, 0, 18, easeSnappy))).toFixed(3)}em`;
+
+      const targetPos = chipPos(selectedIdx);
+      const targetOpt = OPTIONS[selectedIdx];
+      const c0x = targetPos.x + targetOpt.w / 2;
+      const c0y = targetPos.y + CHIP_H / 2;
+      const dx = (STAGE_W / 2 - c0x) * lift;
+      const dy = (TARGET_Y - c0y) * lift;
+
+      chipRefs.forEach(({ i, pos, wrap, glow, btn, flash: flashEl, checkWrap }) => {
+        const inP = reduced ? 1 : ramp(effectiveF, 8 + i * 3, 16, easeSnappy);
+        const isSel = i === selectedIdx;
+        btn.setAttribute("aria-checked", String(isSel && bk > 0.5));
+
+        if (!isSel) {
+          const op = inP * mix(1, 0.18, fade) * (1 - gone);
+          wrap.style.top = `${(pos.y + (1 - inP) * 16).toFixed(2)}px`;
+          wrap.style.transform = "none"; // locked position!
+          wrap.style.opacity = op.toFixed(3);
+          wrap.style.zIndex = "1";
+          wrap.style.pointerEvents = gone > 0.7 ? "none" : "auto";
+          glow.style.opacity = "0";
+          flashEl.style.opacity = "0";
+          checkWrap.style.width = "0px";
+          checkWrap.style.opacity = "0";
+          btn.style.background = "var(--surface)";
+          btn.style.color = "var(--ink)";
+          btn.style.borderColor = "var(--line)";
+          btn.style.boxShadow = "inset 0 1px 0 color-mix(in srgb, var(--bg) 24%, transparent), var(--shadow-card, 0 8px 22px color-mix(in srgb, var(--ink) 8%, transparent))";
+          return;
+        }
+
+        const elev = 8 + 8 * bk + 18 * lift;
+        wrap.style.top = `${(pos.y + (1 - inP) * 16).toFixed(2)}px`;
+        wrap.style.transform = `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px) scale(${(pulse * mix(1, TARGET_S, lift)).toFixed(4)})`;
+        wrap.style.opacity = inP.toFixed(3);
+        wrap.style.zIndex = "4";
+        wrap.style.pointerEvents = "auto";
+        glow.style.opacity = (bk * (1 - 0.45 * lift)).toFixed(3);
+        flashEl.style.opacity = String(flash);
+        checkWrap.style.width = `${(16 * bk).toFixed(2)}px`;
+        checkWrap.style.opacity = bk.toFixed(3);
+
+        // Linear color flip from surface/ink -> solid ink/bg
+        const pct = (bk * 100).toFixed(1);
+        if (bk > 0) {
+          btn.style.background = `color-mix(in srgb, var(--ink) ${pct}%, var(--surface))`;
+          btn.style.color = `color-mix(in srgb, var(--bg) ${pct}%, var(--ink))`;
+          btn.style.borderColor = `color-mix(in srgb, var(--ink) ${pct}%, var(--line))`;
+          btn.style.boxShadow = `0 ${elev.toFixed(1)}px ${(elev * 2).toFixed(1)}px -8px color-mix(in srgb, var(--ink) ${(10 + 24 * bk).toFixed(0)}%, transparent)`;
+        } else {
+          btn.style.background = "var(--surface)";
+          btn.style.color = "var(--ink)";
+          btn.style.borderColor = "var(--line)";
+          btn.style.boxShadow = "inset 0 1px 0 color-mix(in srgb, var(--bg) 24%, transparent), var(--shadow-card, 0 8px 22px color-mix(in srgb, var(--ink) 8%, transparent))";
+        }
+      });
+
+      // Pricing settlement sequence
+      const oldIn = ramp(effectiveF, 108, 14, easeSnappy);
+      const strike = ramp(effectiveF, 118, 8, easeSwift);
+      const nowIn = ramp(effectiveF, 116, 15, easeSnappy);
+      const unitIn = ramp(effectiveF, 124, 10, easeOut);
+      const saveIn = ramp(effectiveF, 128, 14, easeOvershoot);
+      const resetIn = ramp(effectiveF, 134, 12, easeOut);
+
+      oldClip.style.opacity = effectiveF >= 108 ? "1" : "0";
+      oldEl.style.transform = `translateY(${((1 - oldIn) * 110).toFixed(1)}%)`;
+      strikeEl.style.width = `calc(${(strike * 100).toFixed(1)}% + ${(6 * strike).toFixed(1)}px)`;
+
+      nowEl.style.opacity = nowIn.toFixed(3);
+      nowEl.style.transform = `translateY(${((1 - nowIn) * 26).toFixed(2)}px)`;
+      unitEl.style.opacity = unitIn.toFixed(3);
+
+      saveEl.style.opacity = clamp(saveIn * 1.4, 0, 1).toFixed(3);
+      saveEl.style.transform = `translateY(${((1 - saveIn) * 12).toFixed(2)}px) scale(${(0.82 + 0.18 * saveIn).toFixed(3)})`;
+
+      resetBtn.style.opacity = resetIn.toFixed(3);
+      resetBtn.classList.toggle("is-visible", resetIn > 0.5);
+
+      // Animated pointer in auto mode
+      if (showCursor) {
+        const tx = targetPos.x + targetOpt.w * 0.62;
+        const ty = targetPos.y + CHIP_H * 0.58;
+        const p = ramp(effectiveF, 26, FS - 2 - 26, easeSwift);
+        const cx = mix(690, tx, p);
+        const cy = mix(430, ty, p) - Math.sin(Math.PI * p) * 32;
+        const cp = effectiveF >= FS - 1 && effectiveF < FS + 6 ? 1 - 0.16 * Math.sin((Math.PI * (effectiveF - FS + 1)) / 7) : 1;
+        const show = ramp(effectiveF, 24, 8, easeOut) * (1 - ramp(effectiveF, 70, 12, easeOut));
+        cursor.style.left = `${cx.toFixed(2)}px`;
+        cursor.style.top = `${cy.toFixed(2)}px`;
+        cursor.style.transform = `scale(${cp.toFixed(3)})`;
+        cursor.style.opacity = show.toFixed(3);
+      } else {
+        cursor.style.opacity = "0";
+      }
+    }
+
+    let mode = reduced ? "external" : "auto"; // "auto" | "interactive" | "external"
+    let currentFrame = reduced ? TOTAL_FRAMES : 0;
+    let startTs = performance.now();
+    let rafId = 0;
+    let destroyed = false;
+
+    function stopRaf() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function tickAuto(ts) {
+      if (destroyed || mode !== "auto") return;
+      const elapsed = ts - startTs;
+      const cycle = elapsed % (DURATION_MS + 1200);
+      currentFrame = cycle >= DURATION_MS ? TOTAL_FRAMES : (cycle / DURATION_MS) * TOTAL_FRAMES;
+      applyFrame(currentFrame, { cursor: true });
+      rafId = requestAnimationFrame(tickAuto);
+    }
+
+    function tickInteractive(ts) {
+      if (destroyed || mode !== "interactive") return;
+      const elapsedF = ((ts - startTs) / 1000) * FPS;
+      currentFrame = Math.min(TOTAL_FRAMES, FS + elapsedF);
+      applyFrame(currentFrame, { cursor: false });
+      if (currentFrame < TOTAL_FRAMES) {
+        rafId = requestAnimationFrame(tickInteractive);
+      } else {
+        rafId = 0;
+      }
+    }
+
+    const onChipClick = (e) => {
+      const idx = Number(e.currentTarget.dataset.chipIdx);
+      selectedIdx = idx;
+      stopRaf();
+      if (reduced) {
+        mode = "external";
+        currentFrame = TOTAL_FRAMES;
+        applyFrame(TOTAL_FRAMES, { cursor: false });
+        return;
+      }
+      mode = "interactive";
+      startTs = performance.now();
+      currentFrame = FS; // start right on the 1-frame press flash!
+      applyFrame(FS, { cursor: false });
+      rafId = requestAnimationFrame(tickInteractive);
+    };
+
+    const onResetClick = () => {
+      stopRaf();
+      if (reduced) {
+        currentFrame = 30;
+        applyFrame(30, { cursor: false });
+        return;
+      }
+      mode = "auto";
+      selectedIdx = 0;
+      startTs = performance.now();
+      currentFrame = 0;
+      applyFrame(0, { cursor: true });
+      rafId = requestAnimationFrame(tickAuto);
+    };
+
+    chipRefs.forEach(({ btn }) => btn.addEventListener("click", onChipClick));
+    if (resetBtn) resetBtn.addEventListener("click", onResetClick);
+
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(fitStage) : null;
+    if (ro) ro.observe(root);
+    fitStage();
+
+    function setProgress(t) {
+      stopRaf();
+      mode = "external";
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      currentFrame = p * TOTAL_FRAMES;
+      applyFrame(currentFrame, { cursor: true });
+    }
+
+    root.setMotionProgress = setProgress;
+
+    if (reduced) {
+      applyFrame(TOTAL_FRAMES, { cursor: false });
+    } else {
+      applyFrame(0, { cursor: true });
+      rafId = requestAnimationFrame(tickAuto);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        stopRaf();
+        if (ro) ro.disconnect();
+        chipRefs.forEach(({ btn }) => btn.removeEventListener("click", onChipClick));
+        if (resetBtn) resetBtn.removeEventListener("click", onResetClick);
+      },
+    };
+  };
+</script>

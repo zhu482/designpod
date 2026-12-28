@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseSelectionResult } from "./poster-ideation.js";
+import { parseHiResAdaptationResult } from "./poster-ideation.js";
 import {
   buildMergedBanList,
   composePosterEditPrompt,
@@ -8,25 +8,28 @@ import {
 } from "./poster-prompt.js";
 import type { PosterReference } from "./poster-references.js";
 
-const adaptCard = parseSelectionResult(
+const adaptCard = parseHiResAdaptationResult(
   JSON.stringify({
-    track: "adapt_reference",
+    toneAdjust: "",
+    changes: [
+      "将原石木台面上的原有器皿整体替换为哑光黑金中秋月饼礼盒与切面月饼，保持同等受光与柔和长影",
+      "将右上角原有小标替换为极简月相线条徽标",
+    ],
+    textSlots: [
+      { slot: "顶部居中主竖排大字位", text: "月满归途" },
+      { slot: "主标题旁侧小字位", text: "中秋私享礼盒" },
+      { slot: "底栏横排小字位", text: "限量发售" },
+    ],
+    qaBanWords: ["青瓷瓶", "朱红印章"],
+  }),
+  {
     selectedRefIndex: 2,
     selectedRefReason: "高调留白与戏剧光影",
-    borrowFromRef: "借鉴图2的严格中轴对称构图、65%暖白宣纸负空间与单束柔和侧窗光",
-    banFromRef: "严禁带入原图瓷瓶与书法印章，配色沿用暖白加单点朱红但改为阶梯台座微调",
-    forbiddenFromRef: ["青瓷瓶", "朱红印章"],
-    subjectScene: "哑光黑金月饼礼盒悬浮于粗粝宣纸阶梯之上，侧逆光拉出修长光影",
-    materialAndLight: "85mm中长焦商业棚拍，暖白柔光箱与细腻和纸纤维",
-    palette: "暖纸白65% 炭墨黑25% 哑光金10%",
-    headline: "月满归途",
-    subhead: "中秋私享礼盒",
-    microText: ["MID-AUTUMN 2026", "限量发售"],
-    copyPlacement: "顶部留白居中竖排主标题，底栏克制排布英文年份与副标",
-  }),
-  6,
-  "用悬置失重光影表现东方仪式感",
-  true,
+    defaultIdea: "用悬置失重光影表现东方仪式感",
+    wantsTextDefault: true,
+    subjects: ["黑金中秋月饼礼盒"],
+    visualProof: ["细腻特种纸压纹与柔和侧窗长影"],
+  },
 )!;
 
 const hydratedRef: PosterReference = {
@@ -55,7 +58,7 @@ describe("poster-prompt", () => {
     expect(merged).toEqual(["青瓷瓶", "朱红印章"]);
   });
 
-  it("composes a targeted Figure-N reference adaptation prompt with cloud DNA & clean object-only ban list", () => {
+  it("composes a universal zero-patch Figure-N adaptation prompt with pixel-tone lock, 1-to-1 textSlots, and ZERO pink-elephant ban leakage", () => {
     const p = composeReferenceAdaptationPrompt(adaptCard, {
       aspectRatio: "3:4",
       pureNoText: false,
@@ -65,35 +68,36 @@ describe("poster-prompt", () => {
       chosenRef: hydratedRef,
     });
 
-    expect(p).toContain("图1：用户提供的真实产品/品牌资产");
-    expect(p).toContain("图2：选定的视觉与构图母本（忠实保骨、彻底换血）");
-    expect(p).toContain("参考图2的这些精髓");
-    expect(p).toContain("母本构图与光影骨架");
-    expect(p).toContain("绝不参考图2的原主体");
-    expect(p).toContain("青瓷瓶、朱红印章");
+    expect(p).toContain("基于图2进行创作");
+    expect(p).toContain("图1：用户真实产品/品牌素材");
+    expect(p).toContain("全局继承（严格对齐图2像素本身）");
+    expect(p).toContain("不要自动提亮底色、拉高对比度或改变整体色偏");
+    expect(p).toContain("画面实体替换");
+    expect(p).toContain("将原石木台面上的原有器皿整体替换为哑光黑金中秋月饼礼盒");
+    expect(p).toContain("文字原位替换");
+    expect(p).toContain("- 顶部居中主竖排大字位 → 「月满归途」");
+    expect(p).toContain("- 底栏横排小字位 → 「限量发售」");
+    // Pink-elephant protection: qaBanWords & old raw dnaZh must NOT leak into the image prompt!
+    expect(p).not.toContain("青瓷瓶");
+    expect(p).not.toContain("朱红印章");
     expect(p).not.toContain("古典书法字");
-    expect(p).toContain("创意核心：用悬置失重光影表现东方仪式感。");
-    expect(p).toContain("文字逐字锁定");
-    expect(p).toContain("主标题「月满归途」");
-    expect(p).toContain("小字「MID-AUTUMN 2026」");
   });
 
   it("omits all typography sections when wantsText=false (pure product/icon/IP visual)", () => {
-    const pureVisualCard = parseSelectionResult(
+    const pureVisualCard = parseHiResAdaptationResult(
       JSON.stringify({
-        track: "adapt_reference",
+        toneAdjust: "",
+        changes: ["将原图主体整体替换为一枚悬浮在原柔光空间中的半透磨砂玻璃耳机立体图标"],
+        textSlots: [],
+        qaBanWords: ["透明香水瓶"],
+      }),
+      {
         selectedRefIndex: 1,
         selectedRefReason: "棚拍玻璃折射质感极佳",
-        borrowFromRef: "借鉴图1的柔和棚拍光影与玻璃半透折射层次",
-        banFromRef: "彻底替换原主体为无线耳机图标",
-        forbiddenFromRef: ["透明香水瓶"],
-        subjectScene: "一枚极简半透磨砂玻璃耳机立体图标悬浮于纯净浅灰柔光空间中",
-        materialAndLight: "100mm微距棚拍，双侧柔光箱勾出通透玻璃边缘",
-        palette: "浅灰白75% 冰川蓝20% 银白5%",
-      }),
-      6,
-      "半透磨砂玻璃声波折射图标",
-      false,
+        defaultIdea: "半透磨砂玻璃声波折射图标",
+        wantsTextDefault: false,
+        subjects: ["磨砂玻璃耳机图标"],
+      },
     )!;
 
     const p = composeReferenceAdaptationPrompt(pureVisualCard, {
@@ -107,8 +111,8 @@ describe("poster-prompt", () => {
 
     expect(p).toContain("纯视觉作品（无任何文字）");
     expect(p).toContain("画面内严禁出现任何文字、字母、数字或水印");
-    expect(p).not.toContain("文字逐字锁定");
-    expect(p).not.toContain("主标题「");
+    expect(p).not.toContain("文字原位替换");
+    expect(p).not.toContain("透明香水瓶");
   });
 
   it("composes standalone creative prompt when 0 external references are used", () => {
@@ -126,11 +130,11 @@ describe("poster-prompt", () => {
   });
 
   it("composePosterEditPrompt handles refine and extend cleanly", () => {
-    expect(composePosterEditPrompt({ mode: "refine", userPrompt: "日期改 05.25", aspectRatio: "3:4" })).toContain(
-      "只修改下面点名的内容",
-    );
-    expect(composePosterEditPrompt({ mode: "extend", userPrompt: "扩成横版", aspectRatio: "16:9" })).toContain(
-      "延展为横幅 16:9",
-    );
+    expect(
+      composePosterEditPrompt({ mode: "refine", userPrompt: "日期改 05.25", aspectRatio: "3:4" }),
+    ).toContain("只修改下面点名的内容");
+    expect(
+      composePosterEditPrompt({ mode: "extend", userPrompt: "扩成横版", aspectRatio: "16:9" }),
+    ).toContain("延展为横幅 16:9");
   });
 });

@@ -1,0 +1,393 @@
+<!-- MOTION BLOCK: mb-scroll-text-scale-motion | MIT adapted from codrops/ScrollTextMotion | Multi-row oversized solid & outline display typography with opposing horizontal drift, focal scale pull, and velocity-coupled skewX via wheel, drag, autoplay, or setProgress(t) -->
+<section class="mb-stsm" data-motion-id="mb-scroll-text-scale-motion" tabindex="0" aria-label="滚动速度错向缩放排版">
+  <div class="mb-stsm__frame">
+    <header class="mb-stsm__head">
+      <span class="mb-stsm__eyebrow" data-slot="eyebrow">SCROLL · KINETIC ROWS</span>
+      <span class="mb-stsm__telemetry" data-role="telemetry">SKEW +0.0° · 1.00×</span>
+    </header>
+
+    <div class="mb-stsm__lanes" data-role="lanes">
+      <div class="mb-stsm__lane">
+        <div class="mb-stsm__track" data-dir="1">
+          <span class="mb-stsm__word mb-stsm__word--solid" data-slot="row_1">KINETIC</span>
+          <span class="mb-stsm__sep" aria-hidden="true">/</span>
+          <span class="mb-stsm__word mb-stsm__word--solid">TYPE</span>
+          <span class="mb-stsm__sep" aria-hidden="true">/</span>
+          <span class="mb-stsm__word mb-stsm__word--solid">KINETIC</span>
+        </div>
+      </div>
+
+      <div class="mb-stsm__lane">
+        <div class="mb-stsm__track" data-dir="-1">
+          <span class="mb-stsm__word mb-stsm__word--outline" data-slot="row_2">VELOCITY</span>
+          <span class="mb-stsm__sep" aria-hidden="true">·</span>
+          <span class="mb-stsm__word mb-stsm__word--outline">SCALE</span>
+          <span class="mb-stsm__sep" aria-hidden="true">·</span>
+          <span class="mb-stsm__word mb-stsm__word--outline">VELOCITY</span>
+        </div>
+      </div>
+
+      <div class="mb-stsm__lane">
+        <div class="mb-stsm__track" data-dir="1">
+          <span class="mb-stsm__word mb-stsm__word--solid" data-slot="row_3">OPTICAL</span>
+          <span class="mb-stsm__sep" aria-hidden="true">/</span>
+          <span class="mb-stsm__word mb-stsm__word--solid">MOTION</span>
+          <span class="mb-stsm__sep" aria-hidden="true">/</span>
+          <span class="mb-stsm__word mb-stsm__word--solid">OPTICAL</span>
+        </div>
+      </div>
+
+      <div class="mb-stsm__lane">
+        <div class="mb-stsm__track" data-dir="-1">
+          <span class="mb-stsm__word mb-stsm__word--outline" data-slot="row_4">RHYTHM</span>
+          <span class="mb-stsm__sep" aria-hidden="true">·</span>
+          <span class="mb-stsm__word mb-stsm__word--outline">FORM</span>
+          <span class="mb-stsm__sep" aria-hidden="true">·</span>
+          <span class="mb-stsm__word mb-stsm__word--outline">RHYTHM</span>
+        </div>
+      </div>
+    </div>
+
+    <footer class="mb-stsm__foot">
+      <div class="mb-stsm__progress" aria-hidden="true">
+        <i class="mb-stsm__bar" data-role="bar"></i>
+      </div>
+      <div class="mb-stsm__hint-row">
+        <span class="mb-stsm__hint">滚轮加速或左右拖拽，感受反向滑移与速度倾斜张力</span>
+        <span class="mb-stsm__pct" data-role="pct">00%</span>
+      </div>
+    </footer>
+  </div>
+</section>
+<style data-motion-block="mb-scroll-text-scale-motion">
+  .mb-stsm {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    color: var(--ink);
+    outline: none;
+  }
+  .mb-stsm:focus-visible .mb-stsm__frame {
+    box-shadow: 0 0 0 2px var(--accent, var(--ink)), var(--shadow-card);
+  }
+  .mb-stsm__frame {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    padding: clamp(20px, 3.2vh, 28px) 0 clamp(16px, 2.6vh, 24px);
+    border-radius: 26px;
+    border: 1px solid var(--line);
+    background:
+      radial-gradient(ellipse 72% 56% at 50% 50%, color-mix(in srgb, var(--surface) 95%, transparent), transparent 76%),
+      var(--surface-subtle, var(--bg));
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+  }
+  .mb-stsm__head {
+    padding: 0 clamp(22px, 4vw, 38px) 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    z-index: 2;
+  }
+  .mb-stsm__eyebrow {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.13em;
+    color: var(--muted);
+  }
+  .mb-stsm__telemetry {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .mb-stsm__lanes {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 0;
+    cursor: ew-resize;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: pan-y;
+    mask-image: linear-gradient(to right, transparent, var(--ink) 7%, var(--ink) 93%, transparent);
+    -webkit-mask-image: linear-gradient(to right, transparent, var(--ink) 7%, var(--ink) 93%, transparent);
+  }
+  .mb-stsm__lane {
+    width: 100%;
+    overflow: hidden;
+    border-top: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+    padding: clamp(6px, 1.3vh, 13px) 0;
+    display: flex;
+    justify-content: center;
+  }
+  .mb-stsm__lane:last-child {
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+  }
+  .mb-stsm__track {
+    display: inline-flex;
+    align-items: center;
+    gap: clamp(14px, 2.2vw, 28px);
+    white-space: nowrap;
+    will-change: transform, opacity;
+    transform-origin: center center;
+  }
+  .mb-stsm__word {
+    font-size: clamp(38px, 6.8vw, 78px);
+    font-weight: 880;
+    letter-spacing: -0.05em;
+    line-height: 0.94;
+    text-transform: uppercase;
+  }
+  .mb-stsm__word--solid {
+    color: var(--ink);
+  }
+  .mb-stsm__word--outline {
+    color: transparent;
+    -webkit-text-stroke: 1.5px color-mix(in srgb, var(--ink) 52%, transparent);
+  }
+  .mb-stsm__sep {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: clamp(20px, 3vw, 34px);
+    font-weight: 500;
+    color: color-mix(in srgb, var(--muted) 65%, transparent);
+  }
+  .mb-stsm__foot {
+    padding: 12px clamp(22px, 4vw, 38px) 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 2;
+  }
+  .mb-stsm__progress {
+    width: 100%;
+    height: 2px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--line) 96%, transparent);
+    overflow: hidden;
+  }
+  .mb-stsm__bar {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--ink);
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
+  }
+  .mb-stsm__hint-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mb-stsm__hint {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .mb-stsm__pct {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+  @media (max-width: 620px) {
+    .mb-stsm__frame {
+      border-radius: 20px;
+    }
+    .mb-stsm__word {
+      font-size: clamp(30px, 10vw, 48px);
+    }
+    .mb-stsm__hint {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-stsm__track {
+      transform: none !important;
+      opacity: 1 !important;
+    }
+    .mb-stsm__bar {
+      transform: scaleX(1) !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-scroll-text-scale-motion">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-scroll-text-scale-motion"] = function mountScrollTextScaleMotion(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const tracks = Array.from(root.querySelectorAll(".mb-stsm__track"));
+    const lanesEl = root.querySelector('[data-role="lanes"]');
+    const telemetryEl = root.querySelector('[data-role="telemetry"]');
+    const barEl = root.querySelector('[data-role="bar"]');
+    const pctEl = root.querySelector('[data-role="pct"]');
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+    const driftPx = typeof opts.drift_px === "number" ? clamp(opts.drift_px, 30, 140) : 84;
+    const maxSkewDeg = typeof opts.max_skew_deg === "number" ? clamp(opts.max_skew_deg, 4, 18) : 11;
+
+    function render(progress, velImpulse) {
+      const p = clamp(progress, 0, 1);
+      const compact = window.innerWidth < 620;
+      const drift = compact ? driftPx * 0.5 : driftPx;
+      const skewLimit = compact ? maxSkewDeg * 0.65 : maxSkewDeg;
+      const skew = clamp(velImpulse * skewLimit, -skewLimit, skewLimit);
+      const focalScale = 1 + Math.sin(p * Math.PI) * 0.1 + Math.min(0.06, Math.abs(velImpulse) * 0.05);
+
+      if (barEl) barEl.style.transform = `scaleX(${p.toFixed(4)})`;
+      if (pctEl) pctEl.textContent = `${String(Math.round(p * 100)).padStart(2, "0")}%`;
+      if (telemetryEl) {
+        const sign = skew >= 0 ? "+" : "";
+        telemetryEl.textContent = `SKEW ${sign}${skew.toFixed(1)}° · ${focalScale.toFixed(2)}×`;
+      }
+
+      if (reduced) return;
+
+      tracks.forEach((track, i) => {
+        const dir = Number(track.dataset.dir || (i % 2 === 0 ? 1 : -1));
+        const rowWeight = 0.84 + (i % 2) * 0.28;
+        const x = (p * 2 - 1) * drift * dir * rowWeight;
+        const rowSkew = skew * dir;
+        const scaleX = 1 + Math.min(0.07, Math.abs(velImpulse) * 0.055);
+        const scaleY = i === 1 || i === 2 ? focalScale : 1 + Math.sin(p * Math.PI) * 0.04;
+        const opacity = i === 0 || i === 2 ? 0.96 : 0.72 + Math.sin(p * Math.PI) * 0.24;
+
+        track.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0) skewX(${rowSkew.toFixed(2)}deg) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
+        track.style.opacity = opacity.toFixed(3);
+      });
+    }
+
+    let progress = 0.5;
+    let targetProgress = 0.5;
+    let velocity = 0;
+    let phase = 0;
+    let autoMode = true;
+    let externalLocked = false;
+    let dragging = false;
+    let lastDragX = 0;
+    let rafId = 0;
+    let lastTs = performance.now();
+
+    function tick(now) {
+      const dt = Math.min(Math.max((now - lastTs) / 1000, 0.001), 0.05);
+      lastTs = now;
+
+      if (!externalLocked && !document.hidden) {
+        if (autoMode && !dragging) {
+          phase += dt * 0.85;
+          const next = 0.5 + Math.sin(phase) * 0.42;
+          velocity = Math.cos(phase) * 0.62;
+          progress = next;
+          targetProgress = next;
+        } else {
+          const prev = progress;
+          progress += (targetProgress - progress) * (1 - Math.exp(-10 * dt));
+          const instantVel = (progress - prev) / dt;
+          velocity += (clamp(instantVel * 0.9, -1.2, 1.2) - velocity) * (1 - Math.exp(-12 * dt));
+          if (!dragging && Math.abs(velocity) < 0.002) velocity = 0;
+        }
+        render(progress, velocity);
+      }
+
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      autoMode = false;
+      const p = clamp(t, 0, 1);
+      // Analytic velocity derivative for crisp deterministic skew snapshots at any t
+      const syntheticVel = Math.cos(p * Math.PI * 2) * 0.52;
+      progress = p;
+      targetProgress = p;
+      velocity = syntheticVel;
+      render(p, syntheticVel);
+    }
+
+    const onWheel = (e) => {
+      e.preventDefault();
+      externalLocked = false;
+      autoMode = false;
+      targetProgress = clamp(targetProgress + e.deltaY * 0.0016, 0, 1);
+      velocity = clamp(velocity + e.deltaY * 0.008, -1.2, 1.2);
+    };
+
+    const onPointerDown = (e) => {
+      dragging = true;
+      externalLocked = false;
+      autoMode = false;
+      lastDragX = e.clientX;
+      lanesEl?.setPointerCapture?.(e.pointerId);
+    };
+    const onPointerMove = (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastDragX;
+      lastDragX = e.clientX;
+      targetProgress = clamp(targetProgress + dx * 0.0032, 0, 1);
+      velocity = clamp(dx * 0.045, -1.2, 1.2);
+    };
+    const onPointerUp = () => {
+      dragging = false;
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        externalLocked = false;
+        autoMode = false;
+        targetProgress = clamp(targetProgress + 0.12, 0, 1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        externalLocked = false;
+        autoMode = false;
+        targetProgress = clamp(targetProgress - 0.12, 0, 1);
+      }
+    };
+
+    root.addEventListener("wheel", onWheel, { passive: false });
+    lanesEl?.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
+    root.addEventListener("keydown", onKeyDown);
+
+    render(progress, 0);
+    if (!reduced) rafId = requestAnimationFrame(tick);
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        cancelAnimationFrame(rafId);
+        root.removeEventListener("wheel", onWheel);
+        lanesEl?.removeEventListener("pointerdown", onPointerDown);
+        window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("pointerup", onPointerUp);
+        window.removeEventListener("pointercancel", onPointerUp);
+        root.removeEventListener("keydown", onKeyDown);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

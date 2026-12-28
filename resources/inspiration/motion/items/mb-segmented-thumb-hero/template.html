@@ -1,0 +1,722 @@
+<!-- MOTION BLOCK: mb-segmented-thumb-hero | Apache-2.0 adapted from Vincentwei1021/video-shotcraft:interaction/segmented-thumb-hero | spring float-in + 24px cursor glide + click ripple + 8f dual-edge elastic thumb glide + icon collapse/pop + live metric preview swap | auto-preview & setProgress(t ∈ [0,1]) -->
+<section class="mb-sth" data-motion-id="mb-segmented-thumb-hero" aria-label="特写分段滑块切换与指标联动">
+  <div class="mb-sth__stage" data-stage>
+    <div class="mb-sth__top">
+      <span class="mb-sth__eyebrow" data-slot="caption">DESIGNPOD · MODE SWITCH</span>
+      <span class="mb-sth__hint">8f ease-out thumb · Click to toggle</span>
+    </div>
+
+    <div class="mb-sth__pool" data-pool aria-hidden="true"></div>
+
+    <div class="mb-sth__center">
+      <!-- Oversized recessed segmented track -->
+      <div class="mb-sth__control" data-ctrl role="tablist" aria-label="输出模式">
+        <!-- Raised rubber-stretch thumb -->
+        <div class="mb-sth__thumb" data-thumb aria-hidden="true"></div>
+        <!-- Click ripple anchored to exact pointer tip / click point -->
+        <div class="mb-sth__ripple" data-ripple aria-hidden="true"></div>
+
+        <!-- Tab 0: Prompt -->
+        <button class="mb-sth__tab" type="button" role="tab" data-tab="0" aria-selected="true">
+          <span class="mb-sth__ico-wrap" data-ico-0 aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M5 4.5h14a2.5 2.5 0 0 1 2.5 2.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4 3.5v-3.5H5A2.5 2.5 0 0 1 2.5 15V7A2.5 2.5 0 0 1 5 4.5z"/>
+              <path d="M7.5 9.5h9M7.5 13h5.5"/>
+            </svg>
+          </span>
+          <span data-slot="tab_a">Prompt</span>
+        </button>
+
+        <!-- Tab 1: Film -->
+        <button class="mb-sth__tab" type="button" role="tab" data-tab="1" aria-selected="false">
+          <span class="mb-sth__ico-wrap" data-ico-1 aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+              <rect x="3.5" y="9.5" width="17" height="11" rx="2.2"/>
+              <path d="M4.2 8.2 18.8 4.4l.9 3.4L5.1 11.6z"/>
+              <circle cx="9.2" cy="14" r="1.2" fill="var(--accent)" stroke="none"/>
+              <circle cx="14.8" cy="14" r="1.2" fill="var(--accent)" stroke="none"/>
+              <path d="M9.2 16.6q2.8 2.4 5.6 0" stroke="var(--accent)" stroke-width="1.9"/>
+            </svg>
+          </span>
+          <span data-slot="tab_b">Film</span>
+        </button>
+      </div>
+
+      <!-- Synchronized live preview / metric strip below -->
+      <div class="mb-sth__preview" data-preview>
+        <div class="mb-sth__pane" data-pane="0">
+          <div class="mb-sth__kpi">
+            <span class="mb-sth__kpi-label">INPUT SPEC</span>
+            <strong class="mb-sth__kpi-val">1 line</strong>
+          </div>
+          <div class="mb-sth__divider" aria-hidden="true"></div>
+          <div class="mb-sth__brief">
+            <span class="mb-sth__brief-title">“Launch film with tactile motion.”</span>
+            <span class="mb-sth__brief-meta">Semantic brief · Auto shot plan · Draft ready</span>
+          </div>
+          <span class="mb-sth__chip">DRAFT</span>
+        </div>
+
+        <div class="mb-sth__pane" data-pane="1">
+          <div class="mb-sth__kpi">
+            <span class="mb-sth__kpi-label">OUTPUT READY</span>
+            <strong class="mb-sth__kpi-val is-accent">60 fps</strong>
+          </div>
+          <div class="mb-sth__divider" aria-hidden="true"></div>
+          <div class="mb-sth__bars" aria-hidden="true">
+            <i style="--h:42%"></i><i style="--h:76%"></i><i style="--h:58%"></i><i style="--h:94%"></i><i style="--h:68%"></i><i style="--h:88%"></i><i style="--h:52%"></i>
+          </div>
+          <div class="mb-sth__brief mb-sth__brief--compact">
+            <span class="mb-sth__brief-title">1080p · 50.4s</span>
+            <span class="mb-sth__brief-meta">Beat-synced · Audio mixed</span>
+          </div>
+          <span class="mb-sth__chip is-accent">RENDERED</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sleek 24px cursor pointer -->
+    <div class="mb-sth__cursor" data-cursor aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+        <path d="M4.5 2.5 L4.5 19.2 L8.9 15 L11.9 21.6 L14.9 20.3 L11.9 13.8 L18.2 13.4 Z" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.8" stroke-linejoin="round"/>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<style data-motion-block="mb-segmented-thumb-hero">
+  .mb-sth {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    color: var(--ink);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    user-select: none;
+  }
+  .mb-sth__stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(ellipse 68% 58% at 50% 24%, color-mix(in srgb, var(--surface) 92%, transparent) 0%, transparent 72%),
+      radial-gradient(ellipse 52% 48% at 14% 92%, color-mix(in srgb, var(--accent) 8%, transparent) 0%, transparent 72%),
+      var(--bg);
+    border: 1px solid color-mix(in srgb, var(--line) 94%, transparent);
+    box-shadow: var(--shadow-card, 0 18px 46px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-sth__top {
+    position: absolute;
+    left: 28px;
+    right: 28px;
+    top: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .mb-sth__eyebrow {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+  }
+  .mb-sth__hint {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+  }
+  .mb-sth__pool {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    width: 680px;
+    height: 150px;
+    transform: translate(-50%, -18%);
+    background: radial-gradient(ellipse 50% 50% at 50% 50%, color-mix(in srgb, var(--surface) 82%, transparent) 0%, transparent 70%);
+    pointer-events: none;
+    opacity: 0;
+  }
+  .mb-sth__center {
+    position: relative;
+    z-index: 2;
+    width: min(560px, 90%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+  }
+  .mb-sth__control {
+    position: relative;
+    width: 100%;
+    height: 112px;
+    padding: 8px;
+    box-sizing: border-box;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ink) 10%, var(--bg)) 0%,
+      color-mix(in srgb, var(--ink) 6%, var(--bg)) 100%
+    );
+    border: 1px solid color-mix(in srgb, var(--ink) 10%, var(--line));
+    box-shadow:
+      inset 0 2px 5px color-mix(in srgb, var(--ink) 10%, transparent),
+      inset 0 -1px 0 color-mix(in srgb, var(--surface) 60%, transparent),
+      var(--shadow-elevated, 0 24px 56px -18px color-mix(in srgb, var(--ink) 22%, transparent));
+    will-change: transform, opacity;
+  }
+  .mb-sth__thumb {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    width: calc(50% - 8px);
+    height: 94px;
+    border-radius: 999px;
+    background: linear-gradient(
+      180deg,
+      var(--surface) 0%,
+      color-mix(in srgb, var(--surface-subtle, var(--surface)) 48%, var(--surface)) 100%
+    );
+    box-shadow:
+      inset 0 1.5px 0 color-mix(in srgb, var(--surface) 96%, transparent),
+      0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent),
+      0 2px 6px color-mix(in srgb, var(--ink) 10%, transparent),
+      0 14px 28px -8px color-mix(in srgb, var(--ink) 22%, transparent);
+    pointer-events: none;
+    z-index: 1;
+    will-change: left, width, filter;
+  }
+  .mb-sth__ripple {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 140px;
+    height: 140px;
+    margin-left: -70px;
+    margin-top: -70px;
+    border-radius: 999px;
+    box-sizing: border-box;
+    border: 2.5px solid var(--accent);
+    background: radial-gradient(circle, transparent 48%, color-mix(in srgb, var(--accent) 16%, transparent) 100%);
+    pointer-events: none;
+    opacity: 0;
+    z-index: 3;
+    will-change: transform, opacity;
+  }
+  .mb-sth__tab {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    font-family: inherit;
+    font-size: 36px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    cursor: pointer;
+    padding: 0;
+    border-radius: 999px;
+  }
+  .mb-sth__tab:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -4px;
+  }
+  .mb-sth__ico-wrap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    overflow: visible;
+    flex: none;
+    will-change: transform, width;
+  }
+  .mb-sth__preview {
+    position: relative;
+    width: 100%;
+    height: 86px;
+    border-radius: 18px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 94%, transparent);
+    box-shadow: var(--shadow-card, 0 12px 30px -12px color-mix(in srgb, var(--ink) 12%, transparent));
+    will-change: transform, opacity;
+  }
+  .mb-sth__pane {
+    position: absolute;
+    inset: 0;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    will-change: transform, opacity;
+  }
+  .mb-sth__kpi {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 86px;
+    flex: none;
+  }
+  .mb-sth__kpi-label {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-sth__kpi-val {
+    font-size: 24px;
+    font-weight: 780;
+    letter-spacing: -0.035em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .mb-sth__kpi-val.is-accent {
+    color: var(--accent);
+  }
+  .mb-sth__divider {
+    width: 1px;
+    height: 36px;
+    background: color-mix(in srgb, var(--line) 96%, transparent);
+    flex: none;
+  }
+  .mb-sth__brief {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    flex: 1;
+  }
+  .mb-sth__brief--compact {
+    flex: 0 1 auto;
+  }
+  .mb-sth__brief-title {
+    font-size: 13.5px;
+    font-weight: 660;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mb-sth__brief-meta {
+    font-size: 11.5px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .mb-sth__bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    height: 34px;
+    flex: 1;
+    max-width: 120px;
+  }
+  .mb-sth__bars i {
+    flex: 1;
+    height: var(--h);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 72%, var(--ink) 8%);
+    opacity: 0.85;
+  }
+  .mb-sth__chip {
+    margin-left: auto;
+    flex: none;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--surface-subtle, color-mix(in srgb, var(--ink) 6%, var(--surface)));
+    color: var(--muted);
+    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+  }
+  .mb-sth__chip.is-accent {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  .mb-sth__cursor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+    z-index: 6;
+    transform-origin: 4.5px 2.5px;
+    filter:
+      drop-shadow(0 2px 3px color-mix(in srgb, var(--ink) 24%, transparent))
+      drop-shadow(0 8px 14px color-mix(in srgb, var(--ink) 18%, transparent));
+    will-change: transform, opacity;
+  }
+  .mb-sth__cursor svg {
+    display: block;
+    margin-left: -4.5px;
+    margin-top: -2.5px;
+  }
+  @media (max-width: 600px) {
+    .mb-sth__tab {
+      font-size: 28px;
+    }
+    .mb-sth__bars {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-sth__cursor,
+    .mb-sth__ripple {
+      display: none;
+    }
+    .mb-sth__control,
+    .mb-sth__thumb,
+    .mb-sth__pane {
+      filter: none !important;
+      will-change: auto;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-segmented-thumb-hero">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-segmented-thumb-hero"] = function mountSegmentedThumbHero(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const stage = root.querySelector("[data-stage]");
+    const ctrl = root.querySelector("[data-ctrl]");
+    const thumb = root.querySelector("[data-thumb]");
+    const ripple = root.querySelector("[data-ripple]");
+    const pool = root.querySelector("[data-pool]");
+    const cursor = root.querySelector("[data-cursor]");
+    const preview = root.querySelector("[data-preview]");
+    const ico0 = root.querySelector("[data-ico-0]");
+    const ico1 = root.querySelector("[data-ico-1]");
+    const tabs = [0, 1].map((i) => root.querySelector(`[data-tab="${i}"]`));
+    const panes = [0, 1].map((i) => root.querySelector(`[data-pane="${i}"]`));
+    if (!stage || !ctrl || !thumb) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+    const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+    const easeOutQuart = (t) => 1 - Math.pow(1 - t, 4);
+    const easeOutQuad = (t) => 1 - (1 - t) * (1 - t);
+    const easeInCubic = (t) => t * t * t;
+
+    function springAt(f, start, { damping = 14, stiffness = 120, mass = 0.9 } = {}) {
+      if (f <= start) return 0;
+      const t = (f - start) / 30;
+      const w0 = Math.sqrt(stiffness / mass);
+      const zeta = damping / (2 * Math.sqrt(stiffness * mass));
+      if (zeta < 1) {
+        const wd = w0 * Math.sqrt(1 - zeta * zeta);
+        return 1 - Math.exp(-zeta * w0 * t) * (Math.cos(wd * t) + ((zeta * w0) / wd) * Math.sin(wd * t));
+      }
+      return 1 - Math.exp(-w0 * t) * (1 + w0 * t);
+    }
+
+    const TOTAL = 110;
+    const FLOAT_IN = 0;
+    const CURSOR_IN = 20;
+    const CLICK = 48;
+    const SLIDE = 52;
+    const SLIDE_LEN = typeof opts.slide_frames === "number" ? clamp(opts.slide_frames, 5, 14) : 8;
+    const SLIDE_END = SLIDE + SLIDE_LEN;
+    const DURATION_MS = typeof opts.duration_ms === "number" ? opts.duration_ms : 3667;
+    const HOLD_MS = 1200;
+    const CYCLE_MS = DURATION_MS + HOLD_MS;
+    const PAD = 8;
+
+    function applyThumbState({ floatT, thumbT, leadT, trailT, blurX, askScale, filmScale, ripT, tipX, tipY }) {
+      const cw = ctrl.clientWidth || 540;
+      const segW = (cw - PAD * 2) * 0.5;
+      const leftPx = PAD + Math.min(trailT, leadT) * segW;
+      const rightPx = PAD + segW + Math.max(trailT, leadT) * segW;
+      const wPx = Math.max(segW * 0.6, rightPx - leftPx);
+
+      const ctrlY = (1 - floatT) * 96;
+      ctrl.style.transform = `translate3d(0, ${ctrlY.toFixed(2)}px, 0)`;
+      ctrl.style.opacity = clamp(floatT * 1.5, 0, 1).toFixed(3);
+      if (pool) pool.style.opacity = clamp(floatT, 0, 1).toFixed(3);
+
+      thumb.style.left = `${leftPx.toFixed(2)}px`;
+      thumb.style.width = `${wPx.toFixed(2)}px`;
+      thumb.style.filter = !reduced && blurX > 0.2 ? `blur(${blurX.toFixed(2)}px)` : "none";
+
+      // Continuous label color interpolation via color-mix()
+      const compAmt = clamp((thumbT - 0.2) / 0.6, 0, 1);
+      const inkPct0 = Math.round((1 - compAmt) * 100);
+      const inkPct1 = Math.round(compAmt * 100);
+      if (tabs[0]) {
+        tabs[0].style.color = `color-mix(in srgb, var(--ink) ${inkPct0}%, var(--muted))`;
+        tabs[0].setAttribute("aria-selected", String(compAmt < 0.5));
+      }
+      if (tabs[1]) {
+        tabs[1].style.color = `color-mix(in srgb, var(--ink) ${inkPct1}%, var(--muted))`;
+        tabs[1].setAttribute("aria-selected", String(compAmt >= 0.5));
+      }
+
+      if (ico0) {
+        ico0.style.transform = `scale(${Math.max(0, askScale).toFixed(3)})`;
+        ico0.style.width = `${(30 * clamp(askScale, 0, 1)).toFixed(2)}px`;
+        ico0.style.opacity = clamp(askScale * 1.4, 0, 1).toFixed(3);
+      }
+      if (ico1) {
+        ico1.style.transform = `scale(${Math.max(0, filmScale).toFixed(3)})`;
+        ico1.style.width = `${(30 * clamp(filmScale, 0, 1)).toFixed(2)}px`;
+        ico1.style.opacity = clamp(filmScale * 1.4, 0, 1).toFixed(3);
+      }
+
+      // Ripple ring at exact click tip
+      if (ripple) {
+        if (!reduced && ripT > 0 && ripT < 1) {
+          ripple.style.left = `${tipX.toFixed(1)}px`;
+          ripple.style.top = `${tipY.toFixed(1)}px`;
+          ripple.style.opacity = ((1 - ripT) * 0.92).toFixed(3);
+          ripple.style.transform = `scale(${(0.18 + easeOutQuad(ripT) * 0.96).toFixed(3)})`;
+        } else {
+          ripple.style.opacity = "0";
+        }
+      }
+
+      // Synchronized live metric/preview cross-swap below
+      if (preview) {
+        preview.style.opacity = clamp(floatT * 1.2, 0, 1).toFixed(3);
+        preview.style.transform = `translate3d(0, ${(ctrlY * 0.45).toFixed(2)}px, 0)`;
+      }
+      if (panes[0]) {
+        const o0 = clamp(1 - compAmt * 1.35, 0, 1);
+        panes[0].style.opacity = o0.toFixed(3);
+        panes[0].style.transform = `translate3d(0, ${(-14 * compAmt).toFixed(2)}px, 0)`;
+        panes[0].style.pointerEvents = compAmt < 0.5 ? "auto" : "none";
+      }
+      if (panes[1]) {
+        const o1 = clamp((compAmt - 0.12) * 1.25, 0, 1);
+        panes[1].style.opacity = o1.toFixed(3);
+        panes[1].style.transform = `translate3d(0, ${(14 * (1 - compAmt)).toFixed(2)}px, 0)`;
+        panes[1].style.pointerEvents = compAmt >= 0.5 ? "auto" : "none";
+      }
+    }
+
+    function renderFrame(f) {
+      const floatT = reduced ? 1 : springAt(f, FLOAT_IN, { damping: 14, stiffness: 120, mass: 0.9 });
+
+      const slide = (fr, ease) => ease(clamp((fr - SLIDE) / SLIDE_LEN, 0, 1));
+      const settle = (fr) =>
+        fr < SLIDE_END
+          ? 0
+          : 0.015 * Math.sin(Math.min(1, (fr - SLIDE_END) / 6) * Math.PI) * (1 - Math.min(1, (fr - SLIDE_END) / 6));
+
+      const thumbT = reduced ? 1 : slide(f, easeOutCubic);
+      const leadT = reduced ? 1 : slide(f, easeOutQuart) + settle(f);
+      const trailT = reduced ? 1 : slide(f, easeOutQuad) + settle(f);
+      const v = Math.abs(slide(f + 0.5, easeOutCubic) - slide(f - 0.5, easeOutCubic));
+      const blurX = Math.min(2.2, v * 8.5);
+
+      const askScale = reduced ? 0 : 1 - easeInCubic(clamp((f - SLIDE) / 6, 0, 1));
+      const filmScale = reduced ? 1 : f >= SLIDE_END ? springAt(f, SLIDE_END, { damping: 10, stiffness: 220, mass: 0.6 }) : 0;
+
+      const ripT = f >= CLICK && f <= CLICK + 12 ? (f - CLICK) / 12 : 0;
+
+      const ctrlRect = ctrl.getBoundingClientRect();
+      const stageRect = stage.getBoundingClientRect();
+      const relLeft = ctrlRect.left - stageRect.left;
+      const relTop = ctrlRect.top - stageRect.top;
+      const targetTipX = ctrl.clientWidth * 0.74;
+      const targetTipY = ctrl.clientHeight * 0.56;
+
+      applyThumbState({
+        floatT,
+        thumbT,
+        leadT,
+        trailT,
+        blurX,
+        askScale,
+        filmScale,
+        ripT,
+        tipX: targetTipX,
+        tipY: targetTipY,
+      });
+
+      if (cursor && !reduced) {
+        const curT = easeOutCubic(clamp((f - CURSOR_IN) / 24, 0, 1));
+        const endX = relLeft + targetTipX;
+        const endY = relTop + targetTipY;
+        const curX = mix(stage.clientWidth + 46, endX, curT);
+        const curY = mix(stage.clientHeight + 52, endY, curT);
+        let press = 0;
+        if (f >= CLICK && f <= CLICK + 7) {
+          press = f <= CLICK + 3 ? (f - CLICK) / 3 : 1 - (f - CLICK - 3) / 4;
+        }
+        cursor.style.opacity = curT > 0.01 ? "1" : "0";
+        cursor.style.transform = `translate3d(${curX.toFixed(1)}px, ${curY.toFixed(1)}px, 0) scale(${(1 - press * 0.14).toFixed(3)})`;
+      }
+    }
+
+    let mode = "auto"; // auto | locked | interactive
+    let rafId = 0;
+    let startTs = performance.now();
+    let activeTab = 0;
+    let clickStart = 0;
+    let clickFrom = 0;
+    let clickTo = 1;
+    let clickTip = { x: 260, y: 56 };
+
+    function stopRaf() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function tickAuto(now) {
+      if (mode !== "auto" || reduced) {
+        rafId = 0;
+        return;
+      }
+      const elapsed = (now - startTs) % CYCLE_MS;
+      const f = elapsed <= DURATION_MS ? (elapsed / DURATION_MS) * TOTAL : TOTAL;
+      renderFrame(f);
+      rafId = requestAnimationFrame(tickAuto);
+    }
+
+    function tickClick(now) {
+      const f = ((now - clickStart) / 1000) * 30;
+      const dir = clickTo > clickFrom ? 1 : -1;
+      const u = clamp(f / SLIDE_LEN, 0, 1);
+      const settle =
+        f < SLIDE_LEN
+          ? 0
+          : 0.015 * Math.sin(Math.min(1, (f - SLIDE_LEN) / 6) * Math.PI) * (1 - Math.min(1, (f - SLIDE_LEN) / 6));
+      const baseT = mix(clickFrom, clickTo, easeOutCubic(u));
+      const leadRaw = easeOutQuart(u) + settle;
+      const trailRaw = easeOutQuad(u) + settle;
+      const edgeA = mix(clickFrom, clickTo, leadRaw);
+      const edgeB = mix(clickFrom, clickTo, trailRaw);
+      const isToFilm = clickTo === 1;
+      const v = dir * (easeOutCubic(clamp((f + 0.5) / SLIDE_LEN, 0, 1)) - easeOutCubic(clamp((f - 0.5) / SLIDE_LEN, 0, 1)));
+      const iconCollapse = 1 - easeInCubic(clamp(f / 6, 0, 1));
+      const iconPop = f >= SLIDE_LEN ? springAt(f, SLIDE_LEN, { damping: 10, stiffness: 220, mass: 0.6 }) : 0;
+
+      applyThumbState({
+        floatT: 1,
+        thumbT: baseT,
+        leadT: Math.max(edgeA, edgeB),
+        trailT: Math.min(edgeA, edgeB),
+        blurX: Math.min(2.2, Math.abs(v) * 8.5),
+        askScale: isToFilm ? iconCollapse : iconPop,
+        filmScale: isToFilm ? iconPop : iconCollapse,
+        ripT: f <= 12 ? f / 12 : 0,
+        tipX: clickTip.x,
+        tipY: clickTip.y,
+      });
+
+      if (f < 28) {
+        rafId = requestAnimationFrame(tickClick);
+      } else {
+        rafId = 0;
+        applyThumbState({
+          floatT: 1,
+          thumbT: clickTo,
+          leadT: clickTo,
+          trailT: clickTo,
+          blurX: 0,
+          askScale: isToFilm ? 0 : 1,
+          filmScale: isToFilm ? 1 : 0,
+          ripT: 0,
+          tipX: clickTip.x,
+          tipY: clickTip.y,
+        });
+      }
+    }
+
+    function toggleTo(idx, ev) {
+      if (idx === activeTab && mode === "interactive") return;
+      mode = "interactive";
+      stopRaf();
+      if (cursor) cursor.style.opacity = "0";
+      clickFrom = activeTab;
+      clickTo = idx;
+      activeTab = idx;
+
+      const rect = ctrl.getBoundingClientRect();
+      if (ev && typeof ev.clientX === "number" && ev.clientX > 0) {
+        clickTip = { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+      } else {
+        clickTip = { x: rect.width * (idx === 0 ? 0.26 : 0.74), y: rect.height * 0.52 };
+      }
+
+      if (reduced) {
+        applyThumbState({
+          floatT: 1,
+          thumbT: idx,
+          leadT: idx,
+          trailT: idx,
+          blurX: 0,
+          askScale: idx === 0 ? 1 : 0,
+          filmScale: idx === 1 ? 1 : 0,
+          ripT: 0,
+          tipX: clickTip.x,
+          tipY: clickTip.y,
+        });
+        return;
+      }
+      clickStart = performance.now();
+      rafId = requestAnimationFrame(tickClick);
+    }
+
+    function setProgress(t) {
+      mode = "locked";
+      stopRaf();
+      const tt = clamp(typeof t === "number" ? t : 0, 0, 1);
+      renderFrame(tt * TOTAL);
+      activeTab = tt * TOTAL >= SLIDE_END ? 1 : 0;
+    }
+
+    const listeners = [];
+    tabs.forEach((tab, i) => {
+      if (!tab) return;
+      const fn = (e) => toggleTo(i, e);
+      tab.addEventListener("click", fn);
+      listeners.push([tab, "click", fn]);
+    });
+
+    if (reduced) {
+      renderFrame(TOTAL);
+      activeTab = 1;
+    } else {
+      renderFrame(0);
+      if (opts.auto !== false) {
+        rafId = requestAnimationFrame(tickAuto);
+      }
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        stopRaf();
+        listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+      },
+    };
+  };
+</script>

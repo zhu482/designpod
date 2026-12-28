@@ -1,0 +1,129 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-triple-row-kinetic-marquee",
+  "name": "三行斜透视轮廓字轮唱跑马灯",
+  "name_en": "Triple-Row Perspective Kinetic Marquee",
+  "category": "typography",
+  "tags": [
+    "marquee",
+    "kinetic",
+    "outline",
+    "perspective",
+    "3d",
+    "relay",
+    "outro",
+    "跑马灯",
+    "三行对滚",
+    "轮唱",
+    "片尾落版"
+  ],
+  "content_shape": "headline-only",
+  "narrative_jobs": [
+    "establish-atmosphere",
+    "reveal-payoff"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "full-bleed"
+  ],
+  "intents": [
+    "showcase",
+    "reveal"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "fluid",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "三行巨型窄体空心轮廓词排布在 perspective 斜拍建筑墙面上，奇偶行反向匀速无限横滚，按 1/3 相位错峰轮唱点亮实心与柔光溢色（重叠 2f 交接不断档），地面附底行镜像倒影与柔和光池。",
+  "use_when": [
+    "片尾三连词口号复读与余韵收束段落（如 FRAME / CRAFT / SHIP）",
+    "纯文字高质感品牌主张墙，在无需图片的前提下建立立体纵深",
+    "宣传片中段或尾段节奏切换时的无旁白视觉铺陈"
+  ],
+  "avoid_when": [
+    "需要承载长句子或细粒度功能说明的信息区域",
+    "与其它横向跑马灯组件在同一视口内叠加"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "等比收窄字号与透视倾角，保留三行对向横滚与轮唱点亮",
+    "reduced_motion": "停止横滚与闪烁切换，静态展示居中实心与两侧轮廓的建筑字墙"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "word_1",
+      "type": "text",
+      "required": true,
+      "desc": "第一行关键词（建议 4~7 个大写字母）"
+    },
+    {
+      "key": "word_2",
+      "type": "text",
+      "required": true,
+      "desc": "第二行反向滚动关键词（建议 4~7 个大写字母）"
+    },
+    {
+      "key": "word_3",
+      "type": "text",
+      "required": true,
+      "desc": "第三行关键词（建议 4~7 个大写字母）"
+    }
+  ],
+  "params": {
+    "tilt_start_deg": {
+      "default": -16,
+      "range": [
+        -24,
+        -4
+      ],
+      "desc": "斜拍起始 rotateY 角度（deg）"
+    },
+    "period_frames": {
+      "default": 42,
+      "range": [
+        30,
+        72
+      ],
+      "desc": "三行完整轮唱一轮的周期帧数（30fps）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:neon-triple-marquee",
+    "license": "Apache-2.0"
+  }
+}

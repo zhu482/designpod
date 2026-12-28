@@ -1,0 +1,566 @@
+<!-- MOTION BLOCK: mb-pill-chip-slot-cycle | ShotCraft Apache-2.0 (pill-chip-slot-cycle-handled) + DesignPod Ethereal Mist & Obsidian | Measured auto-width interpolation + half-speed ghost parallax -->
+<section
+  class="mb-pill"
+  data-motion-id="mb-pill-chip-slot-cycle"
+  tabindex="0"
+  role="button"
+  aria-label="点击切换或重播胶囊词槽滚轮动效"
+>
+  <div class="mb-pill__backdrop" aria-hidden="true">
+    <div class="mb-pill__glow"></div>
+    <div class="mb-pill__dots"></div>
+  </div>
+
+  <div class="mb-pill__stage">
+    <div class="mb-pill__eyebrow" data-slot="eyebrow">// adaptive chip slot · measured width</div>
+
+    <!-- Offscreen width measurement rail -->
+    <div class="mb-pill__measure" aria-hidden="true">
+      <span class="mb-pill__m-item">Shots</span>
+      <span class="mb-pill__m-item">Camera</span>
+      <span class="mb-pill__m-item">Sound</span>
+      <span class="mb-pill__m-item">Renders</span>
+    </div>
+
+    <div class="mb-pill__sentence">
+      <span class="mb-pill__side" data-slot="prefix">Your</span>
+
+      <div class="mb-pill__chip-wrap">
+        <span class="mb-pill__ghost mb-pill__ghost--prev" aria-hidden="true"></span>
+
+        <div class="mb-pill__chip">
+          <div class="mb-pill__reel">
+            <div class="mb-pill__row">
+              <span class="mb-pill__icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="3.5" width="12" height="9" rx="2"/>
+                  <path d="M5.5 3.5L7 6.5M10 3.5l1.5 3"/>
+                </svg>
+              </span>
+              <span class="mb-pill__word">Shots</span>
+            </div>
+            <div class="mb-pill__row">
+              <span class="mb-pill__icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="1.8" y="4" width="9" height="8" rx="1.8"/>
+                  <path d="M10.8 6.8L14.2 4.8v6.4l-3.4-2"/>
+                </svg>
+              </span>
+              <span class="mb-pill__word">Camera</span>
+            </div>
+            <div class="mb-pill__row">
+              <span class="mb-pill__icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2.5 8v0M5.2 5.2v5.6M8 3.2v9.6M10.8 5.8v4.4M13.5 7.2v1.6"/>
+                </svg>
+              </span>
+              <span class="mb-pill__word">Sound</span>
+            </div>
+            <div class="mb-pill__row">
+              <span class="mb-pill__icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2.5" y="2.5" width="11" height="11" rx="2"/>
+                  <path d="M2.5 6.2h11M2.5 9.8h11M6.2 2.5v11M9.8 2.5v11"/>
+                </svg>
+              </span>
+              <span class="mb-pill__word">Renders</span>
+            </div>
+          </div>
+        </div>
+
+        <span class="mb-pill__ghost mb-pill__ghost--next" aria-hidden="true"></span>
+      </div>
+
+      <span class="mb-pill__side" data-slot="suffix">Handled</span>
+    </div>
+
+    <div class="mb-pill__steps" aria-hidden="true">
+      <span class="mb-pill__step is-active"></span>
+      <span class="mb-pill__step"></span>
+      <span class="mb-pill__step"></span>
+      <span class="mb-pill__step"></span>
+    </div>
+
+    <p class="mb-pill__caption" data-slot="caption">从镜头、运镜、音效到渲染，胶囊宽度实时推开两侧排版。</p>
+  </div>
+
+  <footer class="mb-pill__meta">
+    <span class="mb-pill__tag">
+      <span class="mb-pill__dot" aria-hidden="true"></span>
+      INOUTCUBIC · 4 SLOTS
+    </span>
+    <span class="mb-pill__cue">点击画面重播</span>
+  </footer>
+</section>
+<style data-motion-block="mb-pill-chip-slot-cycle">
+  .mb-pill {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 340px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+  }
+  .mb-pill:focus-visible {
+    box-shadow:
+      0 0 0 2px var(--accent, var(--ink)),
+      var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-pill__backdrop {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .mb-pill__glow {
+    position: absolute;
+    inset: -12% 10% auto;
+    height: 76%;
+    background: radial-gradient(
+      ellipse 56% 52% at 50% 38%,
+      color-mix(in srgb, var(--accent-soft, var(--accent)) 22%, transparent),
+      transparent 74%
+    );
+  }
+  .mb-pill__dots {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--ink) 9%, transparent) 1px,
+      transparent 1.4px
+    );
+    background-size: 28px 28px;
+    -webkit-mask-image: radial-gradient(
+      ellipse 68% 60% at 50% 50%,
+      rgba(0, 0, 0, 0.72) 0%,
+      transparent 86%
+    );
+    mask-image: radial-gradient(
+      ellipse 68% 60% at 50% 50%,
+      rgba(0, 0, 0, 0.72) 0%,
+      transparent 86%
+    );
+  }
+  .mb-pill__stage {
+    position: relative;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(28px, 5vw, 56px);
+  }
+  .mb-pill__eyebrow {
+    margin-bottom: clamp(46px, 9vh, 66px);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: clamp(11px, 1.3vw, 12.5px);
+    font-weight: 520;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-pill__measure {
+    position: absolute;
+    visibility: hidden;
+    pointer-events: none;
+    height: 0;
+    overflow: hidden;
+  }
+  .mb-pill__m-item {
+    display: inline-block;
+    white-space: nowrap;
+    font-size: clamp(26px, 3.8vw, 36px);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+  .mb-pill__sentence {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: nowrap;
+  }
+  .mb-pill__side {
+    flex: none;
+    font-size: clamp(32px, 5.2vw, 50px);
+    font-weight: 820;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .mb-pill__chip-wrap {
+    position: relative;
+    flex: none;
+    margin: 0 clamp(12px, 2vw, 22px);
+  }
+  .mb-pill__chip {
+    position: relative;
+    height: clamp(56px, 8.2vw, 76px);
+    min-width: 120px;
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--bg);
+    box-shadow:
+      var(--shadow-elevated, 0 14px 36px color-mix(in srgb, var(--ink) 22%, transparent)),
+      0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent);
+    overflow: hidden;
+    will-change: width;
+  }
+  .mb-pill__reel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    will-change: transform;
+  }
+  .mb-pill__row {
+    height: clamp(56px, 8.2vw, 76px);
+    display: flex;
+    align-items: center;
+    gap: clamp(9px, 1.3vw, 13px);
+    padding: 0 clamp(22px, 2.8vw, 30px);
+    white-space: nowrap;
+  }
+  .mb-pill__icon {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 14%, transparent);
+    color: color-mix(in srgb, var(--bg) 82%, var(--accent-warm, var(--bg)));
+  }
+  .mb-pill__icon svg {
+    width: 15px;
+    height: 15px;
+    display: block;
+  }
+  .mb-pill__word {
+    font-size: clamp(26px, 3.8vw, 36px);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1;
+    color: var(--bg);
+  }
+  .mb-pill__ghost {
+    position: absolute;
+    left: 50%;
+    font-size: clamp(26px, 3.8vw, 36px);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1;
+    color: var(--ink);
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0.13;
+    will-change: transform, opacity;
+  }
+  .mb-pill__ghost--prev {
+    bottom: calc(100% + 14px);
+  }
+  .mb-pill__ghost--next {
+    top: calc(100% + 14px);
+  }
+  .mb-pill__steps {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: clamp(54px, 10vh, 72px);
+  }
+  .mb-pill__step {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 20%, transparent);
+    transition: width 260ms cubic-bezier(0.16, 1, 0.3, 1), background-color 260ms ease;
+  }
+  .mb-pill__step.is-active {
+    width: 22px;
+    background: var(--accent-warm, var(--ink));
+  }
+  .mb-pill__caption {
+    margin: 16px 0 0;
+    font-size: clamp(12.5px, 1.45vw, 14.5px);
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.5;
+  }
+  .mb-pill__meta {
+    position: absolute;
+    left: 22px;
+    right: 22px;
+    bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .mb-pill__tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-pill__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--ink));
+  }
+  .mb-pill__cue {
+    font-size: 11.5px;
+    color: var(--muted);
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+    border: 1px solid var(--line);
+  }
+  @media (max-width: 620px) {
+    .mb-pill {
+      border-radius: 20px;
+      min-height: 300px;
+    }
+    .mb-pill__side {
+      font-size: clamp(24px, 7vw, 34px);
+    }
+    .mb-pill__chip,
+    .mb-pill__row {
+      height: 50px;
+    }
+    .mb-pill__row {
+      padding: 0 16px;
+      gap: 7px;
+    }
+    .mb-pill__word,
+    .mb-pill__ghost,
+    .mb-pill__m-item {
+      font-size: clamp(19px, 5.2vw, 24px);
+    }
+    .mb-pill__chip-wrap {
+      margin: 0 9px;
+    }
+    .mb-pill__ghost--prev {
+      bottom: calc(100% + 10px);
+    }
+    .mb-pill__ghost--next {
+      top: calc(100% + 10px);
+    }
+    .mb-pill__meta {
+      left: 16px;
+      right: 16px;
+      bottom: 14px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-pill__reel {
+      transform: translateY(0) !important;
+    }
+    .mb-pill__ghost {
+      opacity: 0.13 !important;
+      transform: translateX(-50%) !important;
+    }
+    .mb-pill__step {
+      transition: none;
+    }
+  }
+</style>
+<script data-motion-block="mb-pill-chip-slot-cycle">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-pill-chip-slot-cycle"] = function mountPillChipSlotCycle(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const chipEl = root.querySelector(".mb-pill__chip");
+    const reelEl = root.querySelector(".mb-pill__reel");
+    const rows = Array.from(root.querySelectorAll(".mb-pill__row"));
+    const measItems = Array.from(root.querySelectorAll(".mb-pill__m-item"));
+    const wordLabels = Array.from(root.querySelectorAll(".mb-pill__word")).map((el) => el.textContent.trim());
+    const ghostPrev = root.querySelector(".mb-pill__ghost--prev");
+    const ghostNext = root.querySelector(".mb-pill__ghost--next");
+    const stepDots = Array.from(root.querySelectorAll(".mb-pill__step"));
+
+    const WORD_COUNT = wordLabels.length || 4;
+    const TOTAL_MS = 5000;
+    const HOLD_MS = 900;
+    const WIN = typeof opts.window === "number" ? Math.max(0.08, Math.min(0.16, opts.window)) : 0.12;
+    const SWITCHES = [0.24, 0.46, 0.68];
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const inOutCubic = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+
+    function seg(t, a, b) {
+      return inOutCubic(clamp((t - a) / (b - a), 0, 1));
+    }
+
+    let rowH = 76;
+    let widths = wordLabels.map((w) => Math.max(120, w.length * 22 + 92));
+
+    function measure() {
+      const firstRow = rows[0];
+      if (!firstRow) return;
+      rowH = firstRow.getBoundingClientRect().height || 76;
+      const cs = getComputedStyle(firstRow);
+      const padL = parseFloat(cs.paddingLeft) || 26;
+      const padR = parseFloat(cs.paddingRight) || 26;
+      const gap = parseFloat(cs.gap) || 12;
+      const iconEl = firstRow.querySelector(".mb-pill__icon");
+      const iconW = iconEl ? iconEl.getBoundingClientRect().width || 24 : 24;
+      const chrome = padL + padR + iconW + gap + 2; // +2 anti-clipping safety
+
+      widths = wordLabels.map((w, i) => {
+        const m = measItems[i];
+        const textW = m ? m.getBoundingClientRect().width : 0;
+        return Math.ceil((textW > 10 ? textW : w.length * 21) + chrome);
+      });
+    }
+
+    function applyProgress(tRaw) {
+      const t = clamp(tRaw, 0, 1);
+      let pos = 0;
+      if (!reduced) {
+        for (let i = 0; i < SWITCHES.length; i++) {
+          pos += seg(t, SWITCHES[i], SWITCHES[i] + WIN);
+        }
+      }
+      const ci = Math.min(WORD_COUNT - 1, Math.floor(pos));
+      const nextIdx = Math.min(WORD_COUNT - 1, ci + 1);
+      const frac = pos - ci;
+      const chipW = lerp(widths[ci], widths[nextIdx], frac);
+
+      if (chipEl) {
+        chipEl.style.width = `${chipW.toFixed(2)}px`;
+      }
+      if (reelEl) {
+        reelEl.style.transform = `translate3d(0, ${(-pos * rowH).toFixed(2)}px, 0)`;
+      }
+
+      // Half-speed parallax ghost neighbors clarify it's a vertical reel
+      const near = Math.round(pos);
+      const roll = (pos - near) * rowH * 0.5;
+      const settle = 1 - Math.min(1, Math.abs(pos - near) * 3);
+      const ghostOp = 0.13 * (0.4 + settle * 0.6);
+
+      if (ghostPrev) {
+        ghostPrev.textContent = near > 0 ? wordLabels[near - 1] : "";
+        ghostPrev.style.transform = `translate3d(-50%, ${(-roll).toFixed(2)}px, 0)`;
+        ghostPrev.style.opacity = near > 0 ? ghostOp.toFixed(3) : "0";
+      }
+      if (ghostNext) {
+        ghostNext.textContent = near < WORD_COUNT - 1 ? wordLabels[near + 1] : "";
+        ghostNext.style.transform = `translate3d(-50%, ${(-roll).toFixed(2)}px, 0)`;
+        ghostNext.style.opacity = near < WORD_COUNT - 1 ? ghostOp.toFixed(3) : "0";
+      }
+
+      stepDots.forEach((dot, idx) => {
+        dot.classList.toggle("is-active", idx === near);
+      });
+    }
+
+    let lastT = 0;
+    let externalLocked = false;
+    let rafId = 0;
+    let startTs = performance.now();
+    let destroyed = false;
+
+    function tickLoop(now) {
+      if (destroyed || reduced || externalLocked) {
+        rafId = 0;
+        return;
+      }
+      const cycle = TOTAL_MS + HOLD_MS;
+      const elapsed = (now - startTs) % cycle;
+      lastT = Math.min(1, elapsed / TOTAL_MS);
+      applyProgress(lastT);
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function startAuto() {
+      if (reduced || rafId) return;
+      startTs = performance.now();
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastT = clamp(typeof t === "number" ? t : 0, 0, 1);
+      applyProgress(lastT);
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      externalLocked = false;
+      startTs = performance.now();
+      lastT = 0;
+      applyProgress(0);
+      if (!rafId) rafId = requestAnimationFrame(tickLoop);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+    root.setMotionProgress = setProgress;
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            measure();
+            applyProgress(lastT);
+          })
+        : null;
+    if (ro) ro.observe(root);
+
+    measure();
+    applyProgress(lastT);
+
+    // Re-measure cleanly once webfonts settle
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        if (destroyed) return;
+        measure();
+        applyProgress(lastT);
+      });
+    }
+
+    if (!reduced) startAuto();
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

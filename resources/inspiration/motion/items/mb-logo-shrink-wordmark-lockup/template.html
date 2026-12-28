@@ -1,0 +1,672 @@
+<!-- MOTION BLOCK: mb-logo-shrink-wordmark-lockup | ShotCraft Apache-2.0 (logo-shrink-wordmark-lockup) + DesignPod Ethereal Mist & Obsidian -->
+<section
+  class="mb-lswl"
+  data-motion-id="mb-logo-shrink-wordmark-lockup"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播大环收束品牌标志与字标落位动效"
+>
+  <div class="mb-lswl__backdrop" aria-hidden="true">
+    <div class="mb-lswl__field"></div>
+    <div class="mb-lswl__grid"></div>
+    <div class="mb-lswl__halo"></div>
+    <div class="mb-lswl__wave"></div>
+  </div>
+
+  <div class="mb-lswl__stage">
+    <div class="mb-lswl__ghosts" aria-hidden="true">
+      <div class="mb-lswl__ghost mb-lswl__ghost--2">
+        <svg viewBox="0 0 30 30" class="mb-lswl__ring-svg">
+          <g class="mb-lswl__arcs mb-lswl__arcs--ghost">
+            <path d="M23.90,9.44 A10.5,10.5 0 0 1 9.44,23.90" />
+            <path d="M6.10,20.56 A10.5,10.5 0 0 1 20.56,6.10" />
+          </g>
+        </svg>
+      </div>
+      <div class="mb-lswl__ghost mb-lswl__ghost--1">
+        <svg viewBox="0 0 30 30" class="mb-lswl__ring-svg">
+          <g class="mb-lswl__arcs mb-lswl__arcs--ghost">
+            <path d="M23.90,9.44 A10.5,10.5 0 0 1 9.44,23.90" />
+            <path d="M6.10,20.56 A10.5,10.5 0 0 1 20.56,6.10" />
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <div class="mb-lswl__icon" aria-hidden="true">
+      <div class="mb-lswl__ring-wrap">
+        <svg viewBox="0 0 30 30" class="mb-lswl__ring-svg mb-lswl__ring-svg--glow">
+          <g class="mb-lswl__arcs mb-lswl__arcs--glow">
+            <path d="M23.90,9.44 A10.5,10.5 0 0 1 9.44,23.90" />
+            <path d="M6.10,20.56 A10.5,10.5 0 0 1 20.56,6.10" />
+          </g>
+        </svg>
+        <svg viewBox="0 0 30 30" class="mb-lswl__ring-svg mb-lswl__ring-svg--core">
+          <g class="mb-lswl__arcs mb-lswl__arcs--core">
+            <path d="M23.90,9.44 A10.5,10.5 0 0 1 9.44,23.90" />
+            <path d="M6.10,20.56 A10.5,10.5 0 0 1 20.56,6.10" />
+          </g>
+          <circle class="mb-lswl__heal-o" cx="15" cy="15" r="10.5" />
+        </svg>
+      </div>
+
+      <!-- Crisp non-rotating pure-CSS geometric brand mark (open architectural frame + warm chisel slash) -->
+      <div class="mb-lswl__mark">
+        <span class="mb-lswl__m-stem"></span>
+        <span class="mb-lswl__m-top"></span>
+        <span class="mb-lswl__m-bot"></span>
+        <span class="mb-lswl__m-cut"></span>
+      </div>
+    </div>
+
+    <div class="mb-lswl__wordrow">
+      <span class="mb-lswl__word" data-slot="wordmark">designpod</span>
+      <span class="mb-lswl__period" data-slot="accent_period">.</span>
+    </div>
+
+    <p class="mb-lswl__motto" data-slot="motto">FRAME MOTION. CRAFT THE SHOT.</p>
+  </div>
+
+  <footer class="mb-lswl__meta">
+    <span class="mb-lswl__tag">
+      <span class="mb-lswl__dot" aria-hidden="true"></span>
+      LOCKUP · 5.4× → 1×
+    </span>
+    <span class="mb-lswl__cue">点击重播</span>
+  </footer>
+</section>
+<style data-motion-block="mb-logo-shrink-wordmark-lockup">
+  .mb-lswl {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Avenir Next", "PingFang SC", "Helvetica Neue", sans-serif;
+  }
+  .mb-lswl:focus-visible {
+    box-shadow: 0 0 0 2px var(--ink), var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-lswl__backdrop {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .mb-lswl__field {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--surface) 100%, var(--accent-soft, var(--ink)) 4%) 0%,
+      var(--bg) 100%
+    );
+  }
+  .mb-lswl__grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(to right, color-mix(in srgb, var(--ink) 4.5%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--ink) 4.5%, transparent) 1px, transparent 1px);
+    background-size: 48px 48px;
+    -webkit-mask-image: radial-gradient(ellipse 68% 66% at 50% 48%, rgba(0, 0, 0, 0.72), transparent 88%);
+    mask-image: radial-gradient(ellipse 68% 66% at 50% 48%, rgba(0, 0, 0, 0.72), transparent 88%);
+  }
+  .mb-lswl__halo {
+    position: absolute;
+    left: 50%;
+    top: 47%;
+    width: 320px;
+    height: 320px;
+    border-radius: 999px;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent) 34%, transparent) 0%,
+      color-mix(in srgb, var(--accent-soft, var(--accent)) 14%, transparent) 42%,
+      transparent 72%
+    );
+    opacity: 0.48;
+    will-change: left, width, height, opacity;
+  }
+  .mb-lswl__wave {
+    position: absolute;
+    left: 50%;
+    top: 47%;
+    width: 64px;
+    height: 64px;
+    border-radius: 999px;
+    box-sizing: border-box;
+    transform: translate(-50%, -50%);
+    border: 1.5px solid color-mix(in srgb, var(--ink) 42%, var(--accent-soft, var(--ink)));
+    box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 34%, transparent);
+    opacity: 0;
+    will-change: width, height, opacity, border-width;
+  }
+  .mb-lswl__stage {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .mb-lswl__ghosts {
+    position: absolute;
+    inset: 0;
+  }
+  .mb-lswl__icon,
+  .mb-lswl__ghost {
+    position: absolute;
+    left: 50%;
+    top: 47%;
+    width: 58px;
+    height: 58px;
+    margin: -29px 0 0 -29px;
+    transform-origin: center center;
+    will-change: transform, opacity;
+  }
+  .mb-lswl__ghost {
+    opacity: 0;
+  }
+  .mb-lswl__ring-wrap {
+    position: absolute;
+    inset: 0;
+    transform-origin: center center;
+    will-change: transform;
+  }
+  .mb-lswl__ring-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    display: block;
+  }
+  .mb-lswl__ring-svg--glow {
+    filter: blur(2.6px);
+  }
+  .mb-lswl__arcs path {
+    fill: none;
+    stroke-linecap: round;
+  }
+  .mb-lswl__arcs--ghost path {
+    stroke: color-mix(in srgb, var(--accent) 52%, transparent);
+    stroke-width: 5.8;
+  }
+  .mb-lswl__arcs--glow path {
+    stroke: color-mix(in srgb, var(--accent) 62%, transparent);
+    stroke-width: 6.4;
+  }
+  .mb-lswl__arcs--core path {
+    stroke: var(--ink);
+    stroke-width: 3.6;
+  }
+  .mb-lswl__heal-o {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 5.2;
+    opacity: 0;
+  }
+  /* Pure CSS geometric brand mark (open architectural bracket + warm diagonal chisel) */
+  .mb-lswl__mark {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 46px;
+    height: 46px;
+    transform: translate(-50%, -50%);
+    opacity: 0;
+    will-change: opacity, transform;
+  }
+  .mb-lswl__m-stem {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 12px;
+    height: 46px;
+    background: var(--ink);
+  }
+  .mb-lswl__m-top {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 43px;
+    height: 12px;
+    background: var(--ink);
+  }
+  .mb-lswl__m-bot {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 43px;
+    height: 12px;
+    background: var(--ink);
+  }
+  .mb-lswl__m-cut {
+    position: absolute;
+    left: 19px;
+    top: 15px;
+    width: 31px;
+    height: 16px;
+    background: var(--accent-warm, var(--accent));
+    clip-path: polygon(54% 0%, 100% 0%, 46% 100%, 0% 100%);
+  }
+  .mb-lswl__wordrow {
+    position: absolute;
+    left: 50%;
+    top: 47%;
+    height: 58px;
+    margin-top: -29px;
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .mb-lswl__word {
+    display: inline-flex;
+    align-items: center;
+    font-size: clamp(30px, 5vw, 46px);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+  }
+  .mb-lswl__ch {
+    display: inline-block;
+    white-space: pre;
+    opacity: 0;
+    transform: translateX(12px);
+    text-shadow: 0 0 18px color-mix(in srgb, var(--accent-soft, var(--accent)) 18%, transparent);
+    will-change: transform, opacity, filter;
+  }
+  .mb-lswl__period {
+    display: inline-block;
+    font-size: clamp(30px, 5vw, 46px);
+    font-weight: 800;
+    line-height: 1;
+    margin-left: 1px;
+    color: var(--accent-warm, var(--accent));
+    opacity: 0;
+    transform: translateY(4px) scale(0.4);
+    transform-origin: center bottom;
+    will-change: transform, opacity;
+  }
+  .mb-lswl__motto {
+    margin: 0;
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    top: calc(47% + 56px);
+    text-align: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: clamp(11px, 1.35vw, 13px);
+    font-weight: 600;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--accent) 68%, var(--ink));
+    opacity: 0;
+    transform: translateY(6px);
+    will-change: transform, opacity;
+  }
+  .mb-lswl__meta {
+    position: absolute;
+    left: 22px;
+    right: 22px;
+    bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .mb-lswl__tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-lswl__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+  }
+  .mb-lswl__cue {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+    border: 1px solid var(--line);
+  }
+  @media (max-width: 600px) {
+    .mb-lswl {
+      border-radius: 20px;
+      min-height: 320px;
+    }
+    .mb-lswl__icon,
+    .mb-lswl__ghost {
+      width: 44px;
+      height: 44px;
+      margin: -22px 0 0 -22px;
+    }
+    .mb-lswl__mark {
+      transform: translate(-50%, -50%) scale(0.76);
+    }
+    .mb-lswl__motto {
+      letter-spacing: 0.18em;
+      top: calc(47% + 44px);
+    }
+    .mb-lswl__meta {
+      left: 16px;
+      right: 16px;
+      bottom: 14px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-lswl__ring-wrap,
+    .mb-lswl__ghosts,
+    .mb-lswl__wave {
+      display: none !important;
+    }
+    .mb-lswl__mark {
+      opacity: 1 !important;
+    }
+    .mb-lswl__icon {
+      transform: translateX(-118px) !important;
+      opacity: 1 !important;
+    }
+    .mb-lswl__wordrow {
+      left: 50% !important;
+      transform: translateX(-68px) !important;
+    }
+    .mb-lswl__ch,
+    .mb-lswl__period,
+    .mb-lswl__motto {
+      opacity: 1 !important;
+      transform: none !important;
+      filter: none !important;
+    }
+    .mb-lswl__halo {
+      width: 140px !important;
+      height: 140px !important;
+      opacity: 0.22 !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-logo-shrink-wordmark-lockup">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-logo-shrink-wordmark-lockup"] = function mountLogoShrinkWordmarkLockup(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const iconEl = root.querySelector(".mb-lswl__icon");
+    const ringWrap = root.querySelector(".mb-lswl__ring-wrap");
+    const glowSvg = root.querySelector(".mb-lswl__ring-svg--glow");
+    const coreArcs = root.querySelector(".mb-lswl__arcs--core");
+    const healO = root.querySelector(".mb-lswl__heal-o");
+    const markEl = root.querySelector(".mb-lswl__mark");
+    const ghost1 = root.querySelector(".mb-lswl__ghost--1");
+    const ghost2 = root.querySelector(".mb-lswl__ghost--2");
+    const ghostWrap1 = ghost1 ? ghost1.querySelector(".mb-lswl__ring-svg") : null;
+    const ghostWrap2 = ghost2 ? ghost2.querySelector(".mb-lswl__ring-svg") : null;
+    const haloEl = root.querySelector(".mb-lswl__halo");
+    const waveEl = root.querySelector(".mb-lswl__wave");
+    const wordRow = root.querySelector(".mb-lswl__wordrow");
+    const wordEl = root.querySelector(".mb-lswl__word");
+    const periodEl = root.querySelector(".mb-lswl__period");
+    const mottoEl = root.querySelector(".mb-lswl__motto");
+
+    // Split wordmark into per-character spans (safe idempotent rebuild)
+    const rawWord = (wordEl && wordEl.textContent ? wordEl.textContent : "designpod").trim();
+    let chars = [];
+    if (wordEl) {
+      wordEl.textContent = "";
+      chars = Array.from(rawWord).map((ch) => {
+        const s = document.createElement("span");
+        s.className = "mb-lswl__ch";
+        s.textContent = ch;
+        wordEl.appendChild(s);
+        return s;
+      });
+    }
+
+    const START_SCALE = Math.max(3, Math.min(7, typeof opts.start_scale === "number" ? opts.start_scale : 5.4));
+    const BRAKE_AMP = Math.max(0.01, Math.min(0.12, typeof opts.brake_overshoot === "number" ? opts.brake_overshoot : 0.06));
+    const SPIN_DEG = typeof opts.spin_deg === "number" ? opts.spin_deg : 150;
+    const DT = 1 / 131;
+
+    const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    const lerp = (k, a, b) => a + (b - a) * k;
+    const easeInOutCubic = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+    const easeInOutQuad = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
+    const easeOutCubic = (x) => 1 - Math.pow(1 - x, 3);
+    const easeOutExpo = (x) => (x === 1 ? 1 : 1 - Math.pow(2, -10 * x));
+    const easeOutQuad = (x) => 1 - (1 - x) * (1 - x);
+    const seg = (t, t0, t1, fn = (x) => x) => fn(clamp01((t - t0) / Math.max(0.0001, t1 - t0)));
+
+    function scaleAt(t) {
+      const k = seg(t, 0.02, 0.28, easeInOutCubic);
+      const brake = Math.sin(seg(t, 0.26, 0.37) * Math.PI) * BRAKE_AMP;
+      return lerp(k, START_SCALE, 1) * (1 + brake);
+    }
+
+    function spinAt(t) {
+      return -SPIN_DEG * seg(t, 0.0, 0.3, easeOutCubic);
+    }
+
+    let layout = { iconW: 58, shift: -120, rowLeft: -80, markBaseScale: 1 };
+    function measure() {
+      const stageW = Math.max(280, root.getBoundingClientRect().width || 924);
+      const narrow = stageW < 600;
+      const iconW = narrow ? 44 : 58;
+      const gap = narrow ? 12 : 18;
+      const wordW = wordRow ? wordRow.getBoundingClientRect().width || 220 : 220;
+      const totalW = iconW + gap + wordW;
+      const shift = -totalW / 2 + iconW / 2;
+      const rowLeft = shift + iconW / 2 + gap;
+      layout = { iconW, shift, rowLeft, markBaseScale: narrow ? 0.76 : 1 };
+      if (wordRow) {
+        wordRow.style.left = `calc(50% + ${rowLeft.toFixed(2)}px)`;
+      }
+    }
+
+    function applyProgress(t) {
+      if (reduced) return;
+
+      const tt = clamp01(t);
+      const s = scaleAt(tt);
+      const spin = spinAt(tt);
+      const shiftK = seg(tt, 0.34, 0.47, easeInOutCubic);
+      const shiftX = shiftK * layout.shift;
+      const heal = seg(tt, 0.1, 0.28, easeInOutQuad);
+      const markIn = seg(tt, 0.24, 0.32, easeInOutQuad);
+
+      const ds = Math.abs(scaleAt(tt) - scaleAt(tt - DT));
+      const trail = Math.min(1, ds / 0.35);
+      const wave = seg(tt, 0.28, 0.46, easeOutCubic);
+      const haloR = lerp(seg(tt, 0.02, 0.3, easeInOutCubic), layout.iconW * 4.4, layout.iconW * 1.15);
+      const haloA = 0.52 - 0.3 * seg(tt, 0.3, 0.5, easeOutCubic);
+
+      if (haloEl) {
+        haloEl.style.left = `calc(50% + ${shiftX.toFixed(2)}px)`;
+        haloEl.style.width = `${(haloR * 2).toFixed(1)}px`;
+        haloEl.style.height = `${(haloR * 2).toFixed(1)}px`;
+        haloEl.style.opacity = haloA.toFixed(3);
+      }
+
+      if (waveEl) {
+        if (wave > 0 && wave < 1) {
+          const diam = lerp(wave, layout.iconW * 1.05, layout.iconW * 4.6);
+          waveEl.style.width = `${diam.toFixed(1)}px`;
+          waveEl.style.height = `${diam.toFixed(1)}px`;
+          waveEl.style.borderWidth = `${lerp(wave, 2.0, 0.5).toFixed(2)}px`;
+          waveEl.style.opacity = (0.68 * (1 - wave)).toFixed(3);
+        } else {
+          waveEl.style.opacity = "0";
+        }
+      }
+
+      // High-velocity zoom ghost trails
+      if (ghost1 && ghostWrap1) {
+        if (trail > 0.02 && markIn < 0.85) {
+          ghost1.style.opacity = (0.3 * trail * (1 - markIn)).toFixed(3);
+          ghost1.style.transform = `translateX(${shiftX.toFixed(2)}px) scale(${scaleAt(tt - DT).toFixed(4)})`;
+          ghostWrap1.style.transform = `rotate(${spinAt(tt - DT).toFixed(2)}deg)`;
+        } else {
+          ghost1.style.opacity = "0";
+        }
+      }
+      if (ghost2 && ghostWrap2) {
+        if (trail > 0.02 && markIn < 0.85) {
+          ghost2.style.opacity = (0.16 * trail * (1 - markIn)).toFixed(3);
+          ghost2.style.transform = `translateX(${shiftX.toFixed(2)}px) scale(${scaleAt(tt - 2 * DT).toFixed(4)})`;
+          ghostWrap2.style.transform = `rotate(${spinAt(tt - 2 * DT).toFixed(2)}deg)`;
+        } else {
+          ghost2.style.opacity = "0";
+        }
+      }
+
+      // Primary icon container: translates and scales; inner ring rotates, brand mark never rotates
+      if (iconEl) {
+        iconEl.style.transform = `translateX(${shiftX.toFixed(2)}px) scale(${s.toFixed(4)})`;
+      }
+      if (ringWrap) {
+        ringWrap.style.transform = `rotate(${spin.toFixed(2)}deg)`;
+      }
+      if (glowSvg) {
+        glowSvg.style.opacity = ((1 - heal) * (1 - markIn)).toFixed(3);
+      }
+      if (coreArcs) {
+        coreArcs.style.opacity = ((1 - heal * 0.72) * (1 - markIn)).toFixed(3);
+      }
+      if (healO) {
+        healO.style.opacity = (heal * (1 - markIn)).toFixed(3);
+      }
+      if (markEl) {
+        const ms = layout.markBaseScale * (0.94 + 0.06 * markIn);
+        markEl.style.opacity = markIn.toFixed(3);
+        markEl.style.transform = `translate(-50%, -50%) scale(${ms.toFixed(4)})`;
+      }
+
+      // Wordmark letter-by-letter slide out with expo-out timing + soft focus blur
+      const n = Math.max(1, chars.length);
+      const stagger = (0.7 - 0.46) / n;
+      for (let i = 0; i < chars.length; i++) {
+        const lk = seg(tt, 0.46 + i * stagger, 0.46 + i * stagger + 0.11, easeOutExpo);
+        const ch = chars[i];
+        ch.style.opacity = lk.toFixed(3);
+        ch.style.transform = `translateX(${lerp(lk, 14, 0).toFixed(2)}px)`;
+        const blur = lerp(lk, 3.2, 0);
+        ch.style.filter = blur > 0.08 ? `blur(${blur.toFixed(2)}px)` : "none";
+      }
+
+      // Accent period lockup pop right after the final character starts
+      if (periodEl) {
+        const pk = seg(tt, 0.68, 0.8, easeOutExpo);
+        const pBump = Math.sin(seg(tt, 0.72, 0.84) * Math.PI) * 0.24;
+        periodEl.style.opacity = pk.toFixed(3);
+        periodEl.style.transform = `translateY(${lerp(pk, 5, 0).toFixed(2)}px) scale(${(lerp(pk, 0.35, 1) + pBump).toFixed(4)})`;
+      }
+
+      // Whole-line motto fade and settle
+      if (mottoEl) {
+        const mo = seg(tt, 0.74, 0.86, easeOutQuad);
+        const my = seg(tt, 0.74, 0.89, easeOutCubic);
+        mottoEl.style.opacity = mo.toFixed(3);
+        mottoEl.style.transform = `translateY(${lerp(my, 8, 0).toFixed(2)}px)`;
+      }
+    }
+
+    let destroyed = false;
+    let rafId = 0;
+    let externalLocked = false;
+    let lastT = reduced ? 1 : 0;
+    let startTs = performance.now();
+    const RUN_MS = 4400;
+    const LOOP_MS = 5800;
+
+    function tickLoop(now) {
+      if (destroyed || externalLocked) {
+        rafId = 0;
+        return;
+      }
+      const elapsed = (now - startTs) % LOOP_MS;
+      lastT = Math.min(1, elapsed / RUN_MS);
+      applyProgress(lastT);
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function startAuto() {
+      if (reduced || rafId) return;
+      startTs = performance.now();
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastT = clamp01(typeof t === "number" ? t : 0);
+      applyProgress(lastT);
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      externalLocked = false;
+      startTs = performance.now();
+      lastT = 0;
+      applyProgress(0);
+      if (!rafId) rafId = requestAnimationFrame(tickLoop);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+    root.setMotionProgress = setProgress;
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            measure();
+            applyProgress(lastT);
+          })
+        : null;
+    if (ro) ro.observe(root);
+
+    measure();
+    applyProgress(lastT);
+    if (!reduced) startAuto();
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

@@ -4,17 +4,17 @@
  * desktop (1440×900) + mobile (390×844) PNG screenshots for visual inspection.
  */
 
-import { execFile } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { promisify } from "node:util";
-import { resolveAgentBrowserBin } from "../browser/agent-browser-service.js";
 import type { DeckAuditIssueCode } from "./deck-audit-codes.js";
-
-const execFileAsync = promisify(execFile);
+import {
+  buildFullPageBackdropExpandScript,
+  rewriteWorkspaceFileUrlsForHeadlessHtml,
+  THUMBNAIL_WEBGL_PREMULTIPLIED_GUARD_SCRIPT,
+  withWarmBrowserSession,
+} from "./render-html-thumbnail.js";
 
 export interface WebpageAuditIssue {
   readonly severity: "error" | "warning";
@@ -327,9 +327,9 @@ export function detectLargeHandDrawnSvgs(html: string): readonly LargeInlineSvgF
     const attrs = match[1] ?? "";
     const inner = match[2] ?? "";
 
-    // Exempt hydrated icons & explicit data charts / flow connector diagrams
+    // Exempt hydrated icons, explicit data charts / flow diagrams, and precision SVG slots
     if (/\bdata-loom-icon-hydrated\s*=\s*["']true["']/i.test(attrs)) continue;
-    if (/\bdata-loom-(?:chart|diagram)\b/i.test(attrs)) continue;
+    if (/\bdata-loom-(?:chart|diagram|svg-slot)\b/i.test(attrs)) continue;
     if (
       /\bclass\s*=\s*["'][^"']*(?:\blucide\b|\bchart\b|\bgraph\b|\bsparkline\b|\brecharts\b|\becharts\b)[^"']*["']/i.test(
         attrs,
@@ -599,8 +599,9 @@ export function auditAppUiStaticSignals(
     });
   }
 
-  const scriptBlocks = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
-    .map((m) => m[1] || "")
+  const scriptBlocks = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+    .filter((m) => !/\bdata-loom-lifecycle-shim\s*=/i.test(m[1] || ""))
+    .map((m) => m[2] || "")
     .join("\n");
 
   // 1. Unhydrated `<i data-loom-icon=...>` injected via JS template strings
@@ -659,8 +660,9 @@ export function auditWebpageRuntimePerfSignals(html: string): readonly WebpageAu
   const cssBlocks = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)]
     .map((m) => m[1] || "")
     .join("\n");
-  const scriptBlocks = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
-    .map((m) => m[1] || "")
+  const scriptBlocks = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+    .filter((m) => !/\bdata-loom-lifecycle-shim\s*=/i.test(m[1] || ""))
+    .map((m) => m[2] || "")
     .join("\n");
 
   // 1. background-attachment: fixed
@@ -691,17 +693,54 @@ export function auditWebpageRuntimePerfSignals(html: string): readonly WebpageAu
   }
 
   // 3. @keyframes animating layout-thrashing geometry properties OR non-passive scroll listener
-  const keyframeBlocks = [...cssBlocks.matchAll(/@keyframes\s+[^{]+\{([\s\S]*?\})\s*\}/gi)].map(
-    (m) => m[1] || "",
-  );
+  const cssWithoutComments = cssBlocks.replace(/\/\*[\s\S]*?\*\//g, "");
+  const keyframeBlocks: string[] = [];
+  const kfHeaderRe = /@keyframes\s+[^{]+\{/gi;
+  for (
+    let kfMatch = kfHeaderRe.exec(cssWithoutComments);
+    kfMatch !== null;
+    kfMatch = kfHeaderRe.exec(cssWithoutComments)
+  ) {
+    let depth = 1;
+    let cursor = kfMatch.index + kfMatch[0].length;
+    const bodyStart = cursor;
+    while (cursor < cssWithoutComments.length && depth > 0) {
+      const ch = cssWithoutComments[cursor];
+      if (ch === "{") depth += 1;
+      else if (ch === "}") depth -= 1;
+      cursor += 1;
+    }
+    if (depth === 0) {
+      keyframeBlocks.push(cssWithoutComments.slice(bodyStart, cursor - 1));
+    }
+  }
   const hasGeometryKeyframe = keyframeBlocks.some((block) =>
     /(?:^|[;{\s])(?:width|height|top|left|right|bottom|margin(?:-[a-z]+)?|padding(?:-[a-z]+)?)\s*:/i.test(
       block,
     ),
   );
-  const hasNonPassiveScroll =
-    /addEventListener\(\s*['"]scroll['"]\s*,[^)]+\)/i.test(scriptBlocks) &&
-    !/passive\s*:\s*true/i.test(scriptBlocks);
+  let hasNonPassiveScroll = false;
+  const scrollCallRe = /addEventListener\(\s*['"]scroll['"]\s*,/gi;
+  for (
+    let scMatch = scrollCallRe.exec(scriptBlocks);
+    scMatch !== null;
+    scMatch = scrollCallRe.exec(scriptBlocks)
+  ) {
+    let depth = 1;
+    let cursor = scMatch.index + scMatch[0].length;
+    const argsStart = cursor;
+    while (cursor < scriptBlocks.length && depth > 0 && cursor - argsStart < 2000) {
+      const ch = scriptBlocks[cursor];
+      if (ch === "(") depth += 1;
+      else if (ch === ")") depth -= 1;
+      cursor += 1;
+    }
+    const callArgs = scriptBlocks.slice(argsStart, depth === 0 ? cursor - 1 : cursor);
+    if (!/passive\s*:\s*true/i.test(callArgs)) {
+      hasNonPassiveScroll = true;
+      break;
+    }
+  }
   if (hasGeometryKeyframe || hasNonPassiveScroll) {
     issues.push({
       severity: "warning",
@@ -713,13 +752,22 @@ export function auditWebpageRuntimePerfSignals(html: string): readonly WebpageAu
     });
   }
 
-  // 4. Continuous requestAnimationFrame loop without IntersectionObserver / visibility pause
-  const rafCallCount = (scriptBlocks.match(/\brequestAnimationFrame\s*\(/g) ?? []).length;
-  const hasPauseGuard =
-    /\b(?:IntersectionObserver|visibilitychange|document\.hidden|cancelAnimationFrame)\b/.test(
+  // 4. Continuous self-scheduling requestAnimationFrame loop without pause guard
+  // Matches named function `fn` that calls `requestAnimationFrame(fn)` recursively, avoiding
+  // false positives on double-rAF transition commits or independent event-driven rAF throttles.
+  const hasRecursiveRafLoop =
+    /(?:function\s+([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*\{[\s\S]{0,1600}?\brequestAnimationFrame\s*\(\s*\1\s*\)|(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>\s*\{[\s\S]{0,1600}?\brequestAnimationFrame\s*\(\s*\2\s*\))/i.test(
       scriptBlocks,
     );
-  if (rafCallCount >= 2 && !hasPauseGuard) {
+  const hasBoundedExit =
+    /\b(?:if\s*\(\s*(?:progress|t|p|elapsed|ratio|step)\s*<\s*1|done\s*=\s*true)\b/i.test(
+      scriptBlocks,
+    );
+  const hasPauseGuard =
+    /\b(?:IntersectionObserver|visibilitychange|document\.hidden|cancelAnimationFrame|dp-canvas-suspend|dp:suspend)\b/.test(
+      scriptBlocks,
+    );
+  if (hasRecursiveRafLoop && !hasBoundedExit && !hasPauseGuard) {
     issues.push({
       severity: "warning",
       code: "perf-unpaused-raf-loop",
@@ -745,7 +793,13 @@ export interface WebpageAuditReport {
 const AUDIT_DOM_SCRIPT = `(() => {
   const issues = [];
   const vw = document.documentElement.clientWidth || window.innerWidth;
-  const totalDomNodes = document.querySelectorAll("*").length;
+  // Count layout HTML nodes in body only (exclude internal SVG primitives, script/style/template)
+  const totalDomNodes = Array.from(document.body ? document.body.querySelectorAll("*") : []).filter((el) => {
+    const tag = el.tagName ? el.tagName.toLowerCase() : "";
+    if (tag === "script" || tag === "style" || tag === "template" || tag === "noscript") return false;
+    if (el instanceof SVGElement && tag !== "svg") return false;
+    return true;
+  }).length;
   if (totalDomNodes > 1800) {
     issues.push({
       severity: "warning",
@@ -825,10 +879,10 @@ const AUDIT_DOM_SCRIPT = `(() => {
   }
   const largeHandDrawnSvgs = Array.from(document.querySelectorAll("svg")).filter((s) => {
     if (s.getAttribute("data-loom-icon-hydrated") === "true") return false;
-    if (s.hasAttribute("data-loom-chart") || s.hasAttribute("data-loom-diagram")) return false;
+    if (s.hasAttribute("data-loom-chart") || s.hasAttribute("data-loom-diagram") || s.hasAttribute("data-loom-svg-slot")) return false;
     const cls = typeof s.className === "string" ? s.className : (s.className && s.className.baseVal) || "";
     if (/\\blucide\\b|\\bchart\\b|\\bgraph\\b|\\bsparkline\\b|\\brecharts\\b|\\becharts\\b/i.test(cls)) return false;
-    if (s.closest("[data-loom-chart], [data-loom-diagram], .chart, .recharts-wrapper, .echarts")) return false;
+    if (s.closest("[data-loom-chart], [data-loom-diagram], [data-loom-svg-slot], .chart, .recharts-wrapper, .echarts")) return false;
     const r = s.getBoundingClientRect();
     if (Math.max(r.width, r.height) < 120) return false;
     const primitives = s.querySelectorAll("path,circle,rect,ellipse,polygon,polyline,line").length;
@@ -1399,29 +1453,12 @@ export async function auditRenderedWebpageHtml(
   const start = Date.now();
   const dir = mkdtempSync(join(tmpdir(), "loom-web-audit-"));
   const htmlPath = join(dir, "audit-target.html");
-  const sessionId = `loom-audit-${Date.now().toString(36)}-${randomBytes(3).toString("hex")}`;
   const runtimeErrorTrap =
     '<script>(function(){window.__loomRuntimeErrors=[];window.addEventListener("error",function(e){if(e&&e.message)window.__loomRuntimeErrors.push(String(e.message).slice(0,140));});window.addEventListener("unhandledrejection",function(e){var r=e&&e.reason;window.__loomRuntimeErrors.push(String(r&&r.message||r||"Unhandled rejection").slice(0,140));});})();</script>';
   const effectiveWorkspaceDir =
     options?.workspaceDir ||
     (options?.baseDir ? options.baseDir.replace(/\/outputs(?:\/[^/]+)*\/?$/, "") : undefined);
-  const rewrittenHtml = effectiveWorkspaceDir
-    ? html.replace(
-        /\/api\/loom\/files\/(?:agent|group)\/[^/"'\s)]+\/([^"'\s)?]+)(?:\?[^"'\s)]*)?/gi,
-        (match, rawRel: string) => {
-          try {
-            const decodedRel = decodeURIComponent(rawRel).replace(/^\/+/, "");
-            const absPath = join(effectiveWorkspaceDir, decodedRel);
-            if (existsSync(absPath)) {
-              return pathToFileURL(absPath).href;
-            }
-          } catch {
-            // Fall back to original URL if decode fails
-          }
-          return match;
-        },
-      )
-    : html;
+  const rewrittenHtml = rewriteWorkspaceFileUrlsForHeadlessHtml(html, effectiveWorkspaceDir);
   const baseTag =
     options?.baseDir && !/<base\b/i.test(rewrittenHtml)
       ? `<base href="${pathToFileURL(`${options.baseDir.replace(/\/+$/, "")}/`).href}" />`
@@ -1429,163 +1466,183 @@ export async function auditRenderedWebpageHtml(
   // Strip `loading="lazy"` in the temporary audit copy so full-page screenshots and DOM probes
   // eagerly load all below-the-fold images without altering the delivered HTML's runtime perf.
   const eagerAuditBody = rewrittenHtml.replace(/\s*\bloading\s*=\s*(?:"lazy"|'lazy')/gi, "");
+  const headPreamble = `${baseTag}${runtimeErrorTrap}${THUMBNAIL_WEBGL_PREMULTIPLIED_GUARD_SCRIPT}`;
   const auditHtml = /<head\b[^>]*>/i.test(eagerAuditBody)
-    ? eagerAuditBody.replace(/<head\b[^>]*>/i, (m) => `${m}${baseTag}${runtimeErrorTrap}`)
-    : `${baseTag}${runtimeErrorTrap}${eagerAuditBody}`;
+    ? eagerAuditBody.replace(/<head\b[^>]*>/i, (m) => `${m}${headPreamble}`)
+    : `${headPreamble}${eagerAuditBody}`;
   writeFileSync(htmlPath, auditHtml, "utf8");
-
-  const run = async (args: string[]): Promise<{ ok: boolean; stdout: string; stderr: string }> => {
-    try {
-      const env = { ...process.env, PATH: `/opt/homebrew/bin:${process.env.PATH ?? ""}` };
-      const { stdout, stderr } = await execFileAsync(
-        resolveAgentBrowserBin(env),
-        ["--session", sessionId, ...args],
-        {
-          encoding: "utf8",
-          timeout: 18_000,
-          maxBuffer: 8 * 1024 * 1024,
-          env,
-        },
-      );
-      return { ok: true, stdout: stdout ?? "", stderr: stderr ?? "" };
-    } catch (err) {
-      const e = err as { stdout?: string; stderr?: string; message?: string };
-      return { ok: false, stdout: e.stdout ?? "", stderr: e.stderr ?? e.message ?? "" };
-    }
-  };
 
   const issues: WebpageAuditIssue[] = [
     ...auditAiSlopSignals(html),
     ...auditReferenceFidelity(html, options?.referenceTarget),
   ];
+
+  const parseAuditArray = (stdout: string) => {
+    const raw = stdout.trim();
+    if (!raw) return [];
+    const outer = raw.startsWith('"') ? JSON.parse(raw) : raw;
+    return (typeof outer === "string" ? JSON.parse(outer) : outer) as Array<{
+      severity: "error" | "warning";
+      code: WebpageAuditIssue["code"];
+      message: string;
+    }>;
+  };
+
   try {
-    await run(["set", "viewport", "1440", "900"]);
-    const openRes = await run(["open", pathToFileURL(htmlPath).href]);
-    if (!openRes.ok) {
+    const report = await withWarmBrowserSession(
+      { priority: "high", defaultTimeoutMs: 18_000 },
+      async (session) => {
+        await session.run(["set", "viewport", "1440", "900"]);
+        const openRes = await session.run(["open", pathToFileURL(htmlPath).href]);
+        if (!openRes.ok) {
+          session.markUnhealthy();
+          return {
+            passed: !issues.some((i) => i.severity === "error"),
+            issues,
+            elapsedMs: Date.now() - start,
+            skippedReason: `agent-browser unavailable: ${openRes.stderr.trim().slice(0, 120)}`,
+          } satisfies WebpageAuditReport;
+        }
+        session.markAlive();
+
+        // Single collapsed desktop pass: settle + walk scroll-reveals + decode images + run DOM audit
+        // in ONE eval process instead of 3–4 separate CLI forks.
+        const evalDesktop = await session.run([
+          "eval",
+          `(async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          await wait(350);
+          const maxH = Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
+          const step = Math.max(420, Math.round((window.innerHeight || 900) * 0.75));
+          const maxSteps = Math.min(18, Math.ceil(maxH / step));
+          for (let i = 1; i <= maxSteps; i++) {
+            window.scrollTo(0, Math.min(maxH, i * step));
+            await wait(55);
+          }
+          const imgs = Array.from(document.querySelectorAll('img')).filter((img) => img.currentSrc || img.getAttribute('src'));
+          await Promise.race([
+            Promise.all(imgs.map((img) => (typeof img.decode === 'function' ? img.decode().catch(() => {}) : Promise.resolve()))),
+            wait(2200),
+          ]);
+          window.scrollTo(0, 0);
+          await wait(250);
+          return JSON.stringify(${AUDIT_DOM_SCRIPT});
+        })()`,
+        ]);
+        if (!evalDesktop.ok) {
+          session.markUnhealthy();
+          return {
+            passed: !issues.some((i) => i.severity === "error"),
+            issues,
+            elapsedMs: Date.now() - start,
+            skippedReason: `desktop audit eval failed: ${evalDesktop.stderr.trim().slice(0, 120)}`,
+          } satisfies WebpageAuditReport;
+        }
+        if (evalDesktop.stdout.trim()) {
+          try {
+            for (const item of parseAuditArray(evalDesktop.stdout)) {
+              issues.push({ ...item, viewport: "desktop" });
+            }
+          } catch {
+            // Ignore parse failure on unexpected stdout
+          }
+        }
+        let savedDesktopShot: string | undefined;
+        let savedTabletShot: string | undefined;
+        let savedMobileShot: string | undefined;
+        if (options?.desktopScreenshotPath) {
+          // Prepare clean full-page thumbnail parity right after DOM measurements finish
+          // (hide scrollbars + expand full-viewport fixed backdrops + collapse sticky scroll tracks).
+          await session.run([
+            "eval",
+            `(() => {
+              const s = document.createElement("style");
+              s.setAttribute("data-loom-shot-clean", "1");
+              s.textContent = "html,body{scrollbar-width:none!important}::-webkit-scrollbar{display:none!important}";
+              document.head && document.head.appendChild(s);
+              ${buildFullPageBackdropExpandScript()}
+            })()`,
+          ]);
+          const shot = await session.run(["screenshot", "--full", options.desktopScreenshotPath]);
+          if (shot.ok) savedDesktopShot = options.desktopScreenshotPath;
+        }
+
+        if (options?.checkTablet) {
+          await session.run(["set", "viewport", "768", "1024"]);
+          const evalTablet = await session.run([
+            "eval",
+            `(async () => { await new Promise((r) => setTimeout(r, 220)); return JSON.stringify(${AUDIT_DOM_SCRIPT}); })()`,
+          ]);
+          if (evalTablet.ok && evalTablet.stdout.trim()) {
+            try {
+              for (const item of parseAuditArray(evalTablet.stdout)) {
+                if (
+                  item.code === "horizontal-overflow" ||
+                  item.code === "wrapped-short-control" ||
+                  item.code === "broken-image"
+                ) {
+                  issues.push({ ...item, viewport: "tablet" });
+                }
+              }
+            } catch {
+              // Ignore parse failure
+            }
+          }
+          if (options?.tabletScreenshotPath) {
+            const shot = await session.run(["screenshot", "--full", options.tabletScreenshotPath]);
+            if (shot.ok) savedTabletShot = options.tabletScreenshotPath;
+          }
+        }
+
+        if (options?.checkMobile !== false) {
+          await session.run(["set", "viewport", "390", "844"]);
+          const evalMobile = await session.run([
+            "eval",
+            `(async () => { await new Promise((r) => setTimeout(r, 220)); return JSON.stringify(${AUDIT_DOM_SCRIPT}); })()`,
+          ]);
+          if (evalMobile.ok && evalMobile.stdout.trim()) {
+            try {
+              for (const item of parseAuditArray(evalMobile.stdout)) {
+                if (
+                  item.code === "horizontal-overflow" ||
+                  item.code === "wrapped-short-control" ||
+                  item.code === "mobile-input-zoom"
+                ) {
+                  issues.push({ ...item, viewport: "mobile" });
+                }
+              }
+            } catch {
+              // Ignore parse failure
+            }
+          }
+          if (options?.mobileScreenshotPath) {
+            const shot = await session.run(["screenshot", "--full", options.mobileScreenshotPath]);
+            if (shot.ok) savedMobileShot = options.mobileScreenshotPath;
+          }
+        }
+
+        const hasError = issues.some((i) => i.severity === "error");
+        return {
+          passed: !hasError,
+          issues,
+          desktopScreenshotPath: savedDesktopShot,
+          tabletScreenshotPath: savedTabletShot,
+          mobileScreenshotPath: savedMobileShot,
+          elapsedMs: Date.now() - start,
+        } satisfies WebpageAuditReport;
+      },
+    );
+
+    if (!report) {
       return {
         passed: !issues.some((i) => i.severity === "error"),
         issues,
         elapsedMs: Date.now() - start,
-        skippedReason: `agent-browser unavailable: ${openRes.stderr.trim().slice(0, 120)}`,
+        skippedReason: "warm browser session unavailable",
       };
     }
-    await run(["wait", "600"]);
-    // Walk down the page in viewport steps so IntersectionObserver scroll-reveals fire and
-    // below-the-fold images decode before DOM contrast/visibility probing & full-page capture.
-    await run([
-      "eval",
-      `(async () => {
-        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-        const maxH = Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
-        const step = Math.max(420, Math.round((window.innerHeight || 900) * 0.75));
-        const maxSteps = Math.min(18, Math.ceil(maxH / step));
-        for (let i = 1; i <= maxSteps; i++) {
-          window.scrollTo(0, Math.min(maxH, i * step));
-          await wait(70);
-        }
-        const imgs = Array.from(document.querySelectorAll('img')).filter((img) => img.currentSrc || img.getAttribute('src'));
-        await Promise.race([
-          Promise.all(imgs.map((img) => (typeof img.decode === 'function' ? img.decode().catch(() => {}) : Promise.resolve()))),
-          wait(2500),
-        ]);
-        window.scrollTo(0, 0);
-        await wait(350);
-      })()`,
-    ]);
-    const evalDesktop = await run(["eval", `JSON.stringify(${AUDIT_DOM_SCRIPT})`]);
-    if (evalDesktop.ok && evalDesktop.stdout.trim()) {
-      try {
-        const raw = evalDesktop.stdout.trim();
-        const outer = raw.startsWith('"') ? JSON.parse(raw) : raw;
-        const arr = (typeof outer === "string" ? JSON.parse(outer) : outer) as Array<{
-          severity: "error" | "warning";
-          code: WebpageAuditIssue["code"];
-          message: string;
-        }>;
-        for (const item of arr || []) {
-          issues.push({ ...item, viewport: "desktop" });
-        }
-      } catch {
-        // Ignore parse failure on unexpected stdout
-      }
-    }
-    if (options?.desktopScreenshotPath) {
-      await run(["screenshot", "--full", options.desktopScreenshotPath]);
-    }
-
-    if (options?.checkTablet) {
-      await run(["set", "viewport", "768", "1024"]);
-      await run(["wait", "300"]);
-      const evalTablet = await run(["eval", `JSON.stringify(${AUDIT_DOM_SCRIPT})`]);
-      if (evalTablet.ok && evalTablet.stdout.trim()) {
-        try {
-          const raw = evalTablet.stdout.trim();
-          const outer = raw.startsWith('"') ? JSON.parse(raw) : raw;
-          const arr = (typeof outer === "string" ? JSON.parse(outer) : outer) as Array<{
-            severity: "error" | "warning";
-            code: WebpageAuditIssue["code"];
-            message: string;
-          }>;
-          for (const item of arr || []) {
-            if (
-              item.code === "horizontal-overflow" ||
-              item.code === "wrapped-short-control" ||
-              item.code === "broken-image"
-            ) {
-              issues.push({ ...item, viewport: "tablet" });
-            }
-          }
-        } catch {
-          // Ignore parse failure
-        }
-      }
-      if (options?.tabletScreenshotPath) {
-        await run(["screenshot", "--full", options.tabletScreenshotPath]);
-      }
-    }
-
-    if (options?.checkMobile !== false) {
-      await run(["set", "viewport", "390", "844"]);
-      await run(["wait", "300"]);
-      const evalMobile = await run(["eval", `JSON.stringify(${AUDIT_DOM_SCRIPT})`]);
-      if (evalMobile.ok && evalMobile.stdout.trim()) {
-        try {
-          const raw = evalMobile.stdout.trim();
-          const outer = raw.startsWith('"') ? JSON.parse(raw) : raw;
-          const arr = (typeof outer === "string" ? JSON.parse(outer) : outer) as Array<{
-            severity: "error" | "warning";
-            code: WebpageAuditIssue["code"];
-            message: string;
-          }>;
-          for (const item of arr || []) {
-            if (
-              item.code === "horizontal-overflow" ||
-              item.code === "wrapped-short-control" ||
-              item.code === "mobile-input-zoom"
-            ) {
-              issues.push({ ...item, viewport: "mobile" });
-            }
-          }
-        } catch {
-          // Ignore parse failure
-        }
-      }
-      if (options?.mobileScreenshotPath) {
-        await run(["screenshot", "--full", options.mobileScreenshotPath]);
-      }
-    }
-
-    const hasError = issues.some((i) => i.severity === "error");
-    return {
-      passed: !hasError,
-      issues,
-      desktopScreenshotPath: options?.desktopScreenshotPath,
-      tabletScreenshotPath: options?.tabletScreenshotPath,
-      mobileScreenshotPath: options?.mobileScreenshotPath,
-      elapsedMs: Date.now() - start,
-    };
+    return report;
   } finally {
-    await run(["close"]).catch(() => undefined);
     rmSync(dir, { recursive: true, force: true });
   }
 }
@@ -1607,88 +1664,97 @@ export async function auditRenderedPresentationHtml(
   const start = Date.now();
   const dir = mkdtempSync(join(tmpdir(), "loom-deck-audit-"));
   const htmlPath = join(dir, "audit-deck.html");
-  const sessionId = `loom-deck-audit-${Date.now().toString(36)}-${randomBytes(3).toString("hex")}`;
   const runtimeErrorTrap =
     '<script>(function(){window.__loomRuntimeErrors=[];window.addEventListener("error",function(e){if(e&&e.message)window.__loomRuntimeErrors.push(String(e.message).slice(0,140));});window.addEventListener("unhandledrejection",function(e){var r=e&&e.reason;window.__loomRuntimeErrors.push(String(r&&r.message||r||"Unhandled rejection").slice(0,140));});})();</script>';
+  const effectiveWorkspaceDir = options?.baseDir
+    ? options.baseDir.replace(/\/outputs(?:\/[^/]+)*\/?$/, "")
+    : undefined;
+  const rewrittenHtml = rewriteWorkspaceFileUrlsForHeadlessHtml(
+    html,
+    effectiveWorkspaceDir,
+  ).replace(/\s*\bloading\s*=\s*(?:"lazy"|'lazy')/gi, "");
   const baseTag =
-    options?.baseDir && !/<base\b/i.test(html)
+    options?.baseDir && !/<base\b/i.test(rewrittenHtml)
       ? `<base href="${pathToFileURL(`${options.baseDir.replace(/\/+$/, "")}/`).href}" />`
       : "";
-  const auditHtml = /<head\b[^>]*>/i.test(html)
-    ? html.replace(/<head\b[^>]*>/i, (m) => `${m}${baseTag}${runtimeErrorTrap}`)
-    : `${runtimeErrorTrap}${html}`;
+  const auditHtml = /<head\b[^>]*>/i.test(rewrittenHtml)
+    ? rewrittenHtml.replace(/<head\b[^>]*>/i, (m) => `${m}${baseTag}${runtimeErrorTrap}`)
+    : `${baseTag}${runtimeErrorTrap}${rewrittenHtml}`;
   writeFileSync(htmlPath, auditHtml, "utf8");
-
-  const run = async (args: string[]): Promise<{ ok: boolean; stdout: string; stderr: string }> => {
-    try {
-      const env = { ...process.env, PATH: `/opt/homebrew/bin:${process.env.PATH ?? ""}` };
-      const { stdout, stderr } = await execFileAsync(
-        resolveAgentBrowserBin(env),
-        ["--session", sessionId, ...args],
-        {
-          encoding: "utf8",
-          timeout: 18_000,
-          maxBuffer: 8 * 1024 * 1024,
-          env,
-        },
-      );
-      return { ok: true, stdout: stdout ?? "", stderr: stderr ?? "" };
-    } catch (err) {
-      const e = err as { stdout?: string; stderr?: string; message?: string };
-      return { ok: false, stdout: e.stdout ?? "", stderr: e.stderr ?? e.message ?? "" };
-    }
-  };
 
   const issues: WebpageAuditIssue[] = [
     ...auditAiSlopSignals(html),
     ...auditReferenceFidelity(html, options?.referenceTarget),
   ];
   try {
-    await run(["set", "viewport", "1280", "720"]);
-    const openRes = await run(["open", pathToFileURL(htmlPath).href]);
-    if (!openRes.ok) {
+    const report = await withWarmBrowserSession({ priority: "high" }, async (session) => {
+      await session.run(["set", "viewport", "1280", "720"]);
+      const openRes = await session.run(["open", pathToFileURL(htmlPath).href]);
+      if (!openRes.ok) {
+        return {
+          passed: !issues.some((i) => i.severity === "error"),
+          issues,
+          elapsedMs: Date.now() - start,
+          skippedReason: `agent-browser unavailable: ${openRes.stderr.trim().slice(0, 120)}`,
+        } satisfies WebpageAuditReport;
+      }
+
+      // Single collapsed wait + fonts/images settle + DOM audit
+      const evalSlide1 = await session.run([
+        "eval",
+        `(async () => {
+          try { if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 700))]); } catch {}
+          await new Promise(r => setTimeout(r, 450));
+          return JSON.stringify(${AUDIT_DOM_SCRIPT});
+        })()`,
+      ]);
+      if (evalSlide1.ok && evalSlide1.stdout.trim()) {
+        try {
+          const raw = evalSlide1.stdout.trim();
+          const outer = raw.startsWith('"') ? JSON.parse(raw) : raw;
+          const arr = (typeof outer === "string" ? JSON.parse(outer) : outer) as Array<{
+            severity: "error" | "warning";
+            code: WebpageAuditIssue["code"];
+            message: string;
+          }>;
+          for (const item of arr || []) {
+            issues.push({ ...item, viewport: "desktop" });
+          }
+        } catch {
+          // Ignore unexpected eval output
+        }
+      }
+      let savedCoverShot: string | undefined;
+      let savedSecondShot: string | undefined;
+      if (options?.coverScreenshotPath) {
+        const shot = await session.run(["screenshot", options.coverScreenshotPath]);
+        if (shot.ok) savedCoverShot = options.coverScreenshotPath;
+      }
+      if (options?.secondSlideScreenshotPath) {
+        await session.run(["press", "ArrowRight"]);
+        await session.run(["eval", "new Promise(r => setTimeout(r, 350))"]);
+        const shot = await session.run(["screenshot", options.secondSlideScreenshotPath]);
+        if (shot.ok) savedSecondShot = options.secondSlideScreenshotPath;
+      }
+      return {
+        passed: !issues.some((i) => i.severity === "error"),
+        issues,
+        desktopScreenshotPath: savedCoverShot,
+        tabletScreenshotPath: savedSecondShot,
+        elapsedMs: Date.now() - start,
+      } satisfies WebpageAuditReport;
+    });
+
+    if (!report) {
       return {
         passed: !issues.some((i) => i.severity === "error"),
         issues,
         elapsedMs: Date.now() - start,
-        skippedReason: `agent-browser unavailable: ${openRes.stderr.trim().slice(0, 120)}`,
+        skippedReason: "warm browser session unavailable",
       };
     }
-    await run(["wait", "800"]);
-    const evalSlide1 = await run(["eval", `JSON.stringify(${AUDIT_DOM_SCRIPT})`]);
-    if (evalSlide1.ok && evalSlide1.stdout.trim()) {
-      try {
-        const raw = evalSlide1.stdout.trim();
-        const outer = raw.startsWith('"') ? JSON.parse(raw) : raw;
-        const arr = (typeof outer === "string" ? JSON.parse(outer) : outer) as Array<{
-          severity: "error" | "warning";
-          code: WebpageAuditIssue["code"];
-          message: string;
-        }>;
-        for (const item of arr || []) {
-          issues.push({ ...item, viewport: "desktop" });
-        }
-      } catch {
-        // Ignore unexpected eval output
-      }
-    }
-    if (options?.coverScreenshotPath) {
-      await run(["screenshot", options.coverScreenshotPath]);
-    }
-    if (options?.secondSlideScreenshotPath) {
-      await run(["press", "ArrowRight"]).catch(() => undefined);
-      await run(["wait", "450"]);
-      await run(["screenshot", options.secondSlideScreenshotPath]);
-    }
-    return {
-      passed: !issues.some((i) => i.severity === "error"),
-      issues,
-      desktopScreenshotPath: options?.coverScreenshotPath,
-      tabletScreenshotPath: options?.secondSlideScreenshotPath,
-      elapsedMs: Date.now() - start,
-    };
+    return report;
   } finally {
-    await run(["close"]).catch(() => undefined);
     rmSync(dir, { recursive: true, force: true });
   }
 }

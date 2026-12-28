@@ -1,0 +1,111 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-specular-border-sweep-optic",
+  "name": "光学描边扫光镜面",
+  "name_en": "Specular Border Sweep Optic",
+  "category": "surfaces-optics",
+  "tags": [
+    "specular",
+    "border-glow",
+    "pointer-track",
+    "glass-optic",
+    "monochrome",
+    "surface",
+    "光学描边",
+    "指针高光",
+    "扫光反射",
+    "克制质感"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "focus-on-detail",
+    "establish-atmosphere"
+  ],
+  "energy_role": "micro",
+  "footprint": "card-unit",
+  "mediums": [
+    "web",
+    "video"
+  ],
+  "drivers": [
+    "pointer",
+    "timeline"
+  ],
+  "placements": [
+    "card",
+    "modal",
+    "section"
+  ],
+  "intents": [
+    "showcase",
+    "callout",
+    "feedback"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "smooth",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "布局无关的光学材质行为原语：阻尼追踪指针（lerp 0.14）或按时间轴沿椭圆轨迹驱动 CSS 变量（--dp-spec-x/y/alpha），在 1px 描边与玻璃表面投射中性克制的径向扫光与 3%–6% 漫反射，零霓虹配色，兼容浅色雾霜与深色黑曜石材质。",
+  "use_when": [
+    "定价卡、参数铭牌、精选卡片等需要克制光学质感的容器",
+    "指针探索时增强 1px 边框立体感与边缘精度的界面",
+    "视频与自动播放场景下沿边框缓慢扫过一束中性光带"
+  ],
+  "avoid_when": [
+    "大面积高频文字阅读区域导致反光干扰对比度",
+    "同一屏密集堆叠超过 6 张高强度高光卡片"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "触屏及无指针设备自动回退为时间轴扫光或静止 1px 边框",
+    "reduced_motion": "关闭光束位移与阻尼循环，仅保留干净静止的 1px 边框"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--line",
+    "--shadow-card"
+  ],
+  "slots": [
+    {
+      "key": "plates",
+      "type": "list",
+      "required": true,
+      "desc": "挂载 data-dp-specular 属性的任意卡片、面板或铭牌容器"
+    }
+  ],
+  "params": {
+    "lerp": {
+      "default": 0.14,
+      "range": [0.04, 0.35],
+      "desc": "指针高光跟随的阻尼插值系数"
+    },
+    "radius_px": {
+      "default": 220,
+      "range": [120, 360],
+      "desc": "径向光学高光的作用半径（像素）"
+    },
+    "cycle_ms": {
+      "default": 3600,
+      "range": [1800, 9000],
+      "desc": "非指针自动扫光单圈周期时长（毫秒）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "designpod-original",
+    "license": "Apache-2.0"
+  }
+}

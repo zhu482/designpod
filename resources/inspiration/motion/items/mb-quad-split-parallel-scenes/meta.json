@@ -1,0 +1,127 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-quad-split-parallel-scenes",
+  "name": "四宫格错拍并行蒙太奇",
+  "name_en": "Quad Split Parallel Scenes",
+  "category": "media-showcase",
+  "tags": [
+    "quad-split",
+    "2x2-grid",
+    "parallel-scenes",
+    "stagger-beat",
+    "montage",
+    "四宫格",
+    "并行叙事",
+    "错拍节奏",
+    "微场景"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "unpack-steps",
+    "establish-atmosphere"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "showcase",
+    "reveal"
+  ],
+  "requires_assets": [
+    "single-image"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "2×2 明度交错的四宫格同步并行播放四个独立微场景：实时地址栏打字与页面载入、终端渲染与急推指标卡、带摄影图槽位的三词砸入海报、以及光标点击审批切换上线通知；所有重事件刻意错开 3–6 帧，两个光标闪烁周期错相，收尾停在完整四格海报定格。",
+  "use_when": [
+    "需要用极高信息密度展现多条工作流同时运转的副歌段落",
+    "把打字、数据放大、影像海报与交互反馈浓缩在同一块 2×2 面板",
+    "替代冗长的顺序录屏，让观众一眼感知产品生态的并发效率"
+  ],
+  "avoid_when": [
+    "四个象限同时弹入、同时打字导致齐动失去错拍张力",
+    "用户需要长时间深度阅读单一复杂表单"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏紧凑等比缩放字号并保留 2×2 四格棋盘明度对照与错拍时间表",
+    "reduced_motion": "禁用急推模糊、打字进度与光标位移，直接呈现四格终态完整海报"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "左下象限视觉海报摄影图槽位"
+    },
+    {
+      "key": "command",
+      "type": "text",
+      "required": false,
+      "desc": "右上终端象限的实时输入命令"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": false,
+      "desc": "左上浏览器象限加载后的主标题"
+    }
+  ],
+  "params": {
+    "whip_frame": {
+      "default": 37,
+      "range": [
+        28,
+        52
+      ],
+      "desc": "右上终端指标卡触发急推放大的起始帧（30fps）"
+    },
+    "zoom_peak": {
+      "default": 1.85,
+      "range": [
+        1.3,
+        2.1
+      ],
+      "desc": "右上象限急推放大的峰值倍率"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:quad-split-parallel-scenes",
+    "license": "Apache-2.0"
+  }
+}

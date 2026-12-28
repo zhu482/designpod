@@ -53,7 +53,7 @@ Read [references/visual-critique-rubric.md](references/visual-critique-rubric.md
    - Hero visual looks like an unfinished placeholder or crude hand-drawn SVG illustration;
    - **Brand-swap failure** (persuasive pages): swapping the brand name leaves the hero completely unchanged;
    - **3-second test failure**: cannot identify the single hero protagonist or primary action at 480px thumbnail glance;
-   - **Image-Text & Ground Seam failure**: a pasted square photo clashes harshly with the page ground color showing an ugly rectangular seam, or the subject collides directly behind headline text (fix via CSS `object-position`, radial/linear `mask-image` edge feathering, or scrim gradient blend).
+   - **Image-Text & Ground Seam failure (Dual-Attribution)**: a pasted square photo clashes harshly with the page ground color showing an ugly rectangular seam, or the subject collides directly behind headline text. First attribute root cause: if the layout/overlay can fix it cleanly, patch CSS (`object-position`, radial/linear `mask-image` edge feathering, repositioned text block); if the generated image itself has the wrong lighting polarity, busy background, or off-brand tone, **re-shoot that single image slot** rather than slapping a muddy dark scrim over a bad photo.
 3. **Top-3 Actionable Fixes + Mandatory `keep` List**:
    - Select **at most 3** highest-impact P0/P1 visual flaws (including any meaningless poetic filler copy to delete), citing **Viewport + Region + Observed Defect + Concrete Fix**.
    - **Always output 1–2 `保留项 (keep)`** naming the most distinctive craft strengths that repair MUST preserve and NEVER flatten.
@@ -89,9 +89,9 @@ Output a concise report ranked strictly into three buckets:
 - **P1 明显体验伤** (Top-3 visual critique flaws + P1 structural slop + mobile ergonomics)
 - **P2 可选打磨** (minor polish; do not trigger a repair pass for P2 alone)
 
-### Repair Gate Rule
+### Repair Gate Rule (In-Place Surgical Patch ONLY — Never Full-Page Rewrite)
 - **If 0 P0 and 0 P1 visual/slop issues**: Verdict = **PASS**. Stop immediately; do not invent edits.
 - **If P0 or P1 issues exist (and editing is permitted)**:
-  1. Merge **all confirmed P0 items + Top-3 P1 visual fixes** into **ONE surgical patch** (`loom_webpage(action: "patch")` or targeted local file edit).
-  2. Re-run `loom_webpage(action: "audit")` once to confirm all P0 errors and P0 slop signals dropped to zero and no new overflow/clipping was introduced.
+  1. Merge **all confirmed P0 items + Top-3 P1 visual fixes** into **ONE minimal in-place surgical patch** (`loom_webpage(action: "patch")` or targeted local block edit) touching **ONLY the broken block(s)** — **NEVER regenerate or rewrite the entire webpage**, and strictly preserve `keep` highlights, native `<script>` blocks, and existing image URLs.
+  2. Re-run `loom_webpage(action: "audit")` once to confirm all P0 errors and P0 slop signals dropped to zero and no regression was introduced (if any regression occurs, keep v1 untouched).
   3. Report the before → after changes concisely and link the canvas card `[卡片标题](canvas:<projectId>/<cardId>)` when applicable.

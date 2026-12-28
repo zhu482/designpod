@@ -1,0 +1,772 @@
+<!-- MOTION BLOCK: mb-attention-bounce-icon | ShotCraft icon-performance-moves (Apache-2.0) + DesignPod Mist/Obsidian | Escalating 4-hop parabolic bounce + squash/stretch + rack-focus neighbors + camera micro-pan + notification popover -->
+<section class="mb-abi" data-motion-id="mb-attention-bounce-icon">
+  <div class="mb-abi__wall" aria-hidden="true">
+    <div class="mb-abi__shafts"></div>
+  </div>
+
+  <div class="mb-abi__cam">
+    <div class="mb-abi__dock" aria-hidden="true"></div>
+
+    <!-- Neighbor icons (rack-focus blur as hero calls attention) -->
+    <div class="mb-abi__neighbors" aria-hidden="true">
+      <div class="mb-abi__icon mb-abi__icon--n0">
+        <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M7 18c0-6.5 5-11 11-11 0 6-4.5 11-11 11zm0 0l6-6"/></svg>
+      </div>
+      <div class="mb-abi__icon mb-abi__icon--n1">
+        <svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M4.5 7.5L12 13l7.5-5.5"/></svg>
+      </div>
+      <div class="mb-abi__icon mb-abi__icon--n2">
+        <svg viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12.5" r="3" fill="none" stroke="currentColor" stroke-width="1.9"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M8.5 7l1.2-2h4.6l1.2 2"/></svg>
+      </div>
+      <div class="mb-abi__icon mb-abi__icon--n3">
+        <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M9 17V6l9-2v11"/><circle cx="7" cy="17.5" r="2.2" fill="currentColor"/><circle cx="16" cy="15.5" r="2.2" fill="currentColor"/></svg>
+      </div>
+    </div>
+
+    <!-- Landing ripples & micro-droplets (CSS shapes, zero oversized SVG) -->
+    <div class="mb-abi__ripples" aria-hidden="true"></div>
+
+    <!-- Dual contact shadows -->
+    <div class="mb-abi__shadow-near" aria-hidden="true"></div>
+    <div class="mb-abi__shadow-far" aria-hidden="true"></div>
+
+    <!-- Dock running indicator dot -->
+    <div class="mb-abi__run-dot" aria-hidden="true"></div>
+
+    <!-- Hero icon badge -->
+    <div class="mb-abi__hero-wrap">
+      <div class="mb-abi__hero">
+        <div class="mb-abi__hero-core">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="4" y="4" width="16" height="16" rx="4.5" fill="none" stroke="currentColor" stroke-width="2"/>
+            <path fill="currentColor" d="M9.2 15.2l5.6-6.4 1.6 1.4-5.6 6.4z"/>
+            <circle cx="8.8" cy="8.8" r="1.4" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="mb-abi__hero-gloss" aria-hidden="true"></div>
+      </div>
+      <span class="mb-abi__badge" aria-label="1 new update">1</span>
+    </div>
+
+    <!-- Popover feature timeline card -->
+    <div class="mb-abi__panel">
+      <div class="mb-abi__phead">
+        <span class="mb-abi__pkicker" data-slot="kicker">NEW IN DESIGNPOD</span>
+        <span class="mb-abi__prule" aria-hidden="true"></span>
+      </div>
+      <h3 class="mb-abi__ptitle" data-slot="headline">Every shot, tuned.</h3>
+      <div class="mb-abi__rows">
+        <div class="mb-abi__row">
+          <span class="mb-abi__time">00:00</span>
+          <span class="mb-abi__bar mb-abi__bar--a" aria-hidden="true"></span>
+          <span class="mb-abi__rtitle" data-slot="row_1_title">Hero push-in</span>
+          <span class="mb-abi__rmeta">2.5D</span>
+        </div>
+        <div class="mb-abi__row">
+          <span class="mb-abi__time">00:04</span>
+          <span class="mb-abi__bar mb-abi__bar--b" aria-hidden="true"></span>
+          <span class="mb-abi__rtitle" data-slot="row_2_title">Beat-synced cuts</span>
+          <span class="mb-abi__rmeta">12 cuts</span>
+        </div>
+        <div class="mb-abi__row">
+          <span class="mb-abi__time">00:09</span>
+          <span class="mb-abi__bar mb-abi__bar--c" aria-hidden="true"></span>
+          <span class="mb-abi__rtitle" data-slot="row_3_title">Logo sting</span>
+          <span class="mb-abi__rmeta">+ SFX</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-attention-bounce-icon">
+  .mb-abi {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 300px;
+    margin: 0 auto;
+    border-radius: 24px;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid color-mix(in srgb, var(--line) 94%, transparent);
+    box-shadow: var(--shadow-card, 0 18px 44px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+  }
+
+  .mb-abi__wall {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 68% 58% at 28% 8%, color-mix(in srgb, var(--surface) 72%, transparent), transparent 68%),
+      radial-gradient(ellipse 56% 52% at 88% 24%, color-mix(in srgb, var(--accent-soft, var(--line)) 20%, transparent), transparent 70%),
+      linear-gradient(180deg, var(--bg) 0%, var(--surface-subtle, var(--bg)) 100%);
+  }
+
+  .mb-abi__shafts {
+    position: absolute;
+    left: -26%;
+    top: -32%;
+    width: 165%;
+    height: 150%;
+    transform: rotate(-24deg);
+    transform-origin: 0 0;
+    background: repeating-linear-gradient(
+      90deg,
+      transparent 0px,
+      transparent 112px,
+      color-mix(in srgb, var(--surface) 62%, transparent) 128px,
+      color-mix(in srgb, var(--surface) 40%, transparent) 186px,
+      transparent 204px,
+      transparent 298px
+    );
+    filter: blur(8px);
+    opacity: 0.72;
+    mask-image: linear-gradient(180deg, var(--ink) 0%, var(--ink) 44%, transparent 78%);
+    -webkit-mask-image: linear-gradient(180deg, var(--ink) 0%, var(--ink) 44%, transparent 78%);
+    will-change: transform;
+  }
+
+  .mb-abi__cam {
+    position: absolute;
+    inset: 0;
+    transform-origin: 290px 350px;
+    will-change: transform;
+  }
+
+  .mb-abi__dock {
+    position: absolute;
+    left: -6%;
+    right: -6%;
+    bottom: 26px;
+    height: 126px;
+    border-radius: 34px;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--surface) 76%, transparent) 0%,
+      color-mix(in srgb, var(--surface-subtle, var(--bg)) 68%, transparent) 100%
+    );
+    border: 1px solid color-mix(in srgb, var(--line) 96%, transparent);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--surface) 92%, transparent),
+      var(--shadow-elevated, 0 22px 44px -16px color-mix(in srgb, var(--ink) 18%, transparent));
+    backdrop-filter: blur(18px);
+  }
+
+  .mb-abi__icon {
+    position: absolute;
+    bottom: 43px;
+    width: 92px;
+    height: 92px;
+    border-radius: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--bg);
+    border: 1px solid color-mix(in srgb, var(--surface) 32%, transparent);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--surface) 44%, transparent),
+      inset 0 -4px 10px color-mix(in srgb, var(--ink) 14%, transparent),
+      0 10px 22px -10px color-mix(in srgb, var(--ink) 26%, transparent);
+    will-change: filter, opacity;
+  }
+
+  .mb-abi__icon svg {
+    width: 28px;
+    height: 28px;
+    display: block;
+  }
+
+  .mb-abi__icon--n0 {
+    left: 68px;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--accent-soft, var(--muted)) 62%, var(--surface-subtle, var(--bg)) 38%) 0%,
+      color-mix(in srgb, var(--accent-soft, var(--muted)) 72%, var(--ink) 28%) 100%
+    );
+  }
+
+  .mb-abi__icon--n1 {
+    left: 332px;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--muted) 68%, var(--surface) 32%) 0%,
+      color-mix(in srgb, var(--muted) 80%, var(--ink) 20%) 100%
+    );
+  }
+
+  .mb-abi__icon--n2 {
+    left: 464px;
+    color: var(--ink);
+    background: linear-gradient(
+      180deg,
+      var(--surface) 0%,
+      color-mix(in srgb, var(--surface-subtle, var(--bg)) 80%, var(--accent-warm, var(--line)) 20%) 100%
+    );
+    border-color: color-mix(in srgb, var(--line) 96%, transparent);
+  }
+
+  .mb-abi__icon--n3 {
+    left: 596px;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ink) 72%, var(--muted) 28%) 0%,
+      color-mix(in srgb, var(--ink) 92%, var(--bg) 8%) 100%
+    );
+  }
+
+  .mb-abi__ripples {
+    position: absolute;
+    left: 246px;
+    bottom: 43px;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+  }
+
+  .mb-abi__ring {
+    position: absolute;
+    left: 0;
+    top: 0;
+    border-radius: 50%;
+    border: 2px solid color-mix(in srgb, var(--ink) 42%, transparent);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  .mb-abi__speck {
+    position: absolute;
+    left: 0;
+    top: 0;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--muted) 80%, var(--ink) 20%);
+    pointer-events: none;
+  }
+
+  .mb-abi__shadow-near,
+  .mb-abi__shadow-far {
+    position: absolute;
+    left: 246px;
+    bottom: 39px;
+    border-radius: 50%;
+    transform: translateX(-50%);
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+
+  .mb-abi__shadow-near {
+    width: 78px;
+    height: 12px;
+    background: color-mix(in srgb, var(--ink) 32%, transparent);
+    filter: blur(4px);
+  }
+
+  .mb-abi__shadow-far {
+    width: 102px;
+    height: 20px;
+    bottom: 35px;
+    background: color-mix(in srgb, var(--ink) 16%, transparent);
+    filter: blur(10px);
+  }
+
+  .mb-abi__run-dot {
+    position: absolute;
+    left: 246px;
+    bottom: 32px;
+    width: 5px;
+    height: 5px;
+    border-radius: 999px;
+    margin-left: -2.5px;
+    background: var(--ink);
+    opacity: 0;
+    transform: scale(0);
+    will-change: transform, opacity;
+  }
+
+  .mb-abi__hero-wrap {
+    position: absolute;
+    left: 200px;
+    bottom: 43px;
+    width: 92px;
+    height: 92px;
+    transform-origin: 50% 100%;
+    will-change: transform;
+  }
+
+  .mb-abi__hero {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 22px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(
+      180deg,
+      var(--surface) 0%,
+      color-mix(in srgb, var(--surface-subtle, var(--bg)) 72%, var(--surface) 28%) 100%
+    );
+    border: 1px solid color-mix(in srgb, var(--line) 96%, transparent);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--surface) 95%, transparent),
+      inset 0 -4px 10px color-mix(in srgb, var(--ink) 10%, transparent),
+      0 14px 28px -10px color-mix(in srgb, var(--ink) 26%, transparent);
+  }
+
+  .mb-abi__hero-core {
+    width: 50px;
+    height: 50px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent, var(--ink));
+    color: var(--bg);
+    box-shadow: 0 6px 14px -4px color-mix(in srgb, var(--accent, var(--ink)) 40%, transparent);
+  }
+
+  .mb-abi__hero-core svg {
+    width: 26px;
+    height: 26px;
+    display: block;
+  }
+
+  .mb-abi__hero-gloss {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse 70% 42% at 40% 0%,
+      color-mix(in srgb, var(--surface) 56%, transparent) 0%,
+      transparent 100%
+    );
+  }
+
+  .mb-abi__badge {
+    position: absolute;
+    right: -10px;
+    top: -10px;
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 760;
+    font-variant-numeric: tabular-nums;
+    background: var(--accent-warm, var(--accent));
+    color: var(--bg);
+    box-shadow:
+      0 0 0 3px var(--bg),
+      0 6px 14px color-mix(in srgb, var(--accent-warm, var(--ink)) 36%, transparent);
+    transform: scale(0);
+    will-change: transform;
+  }
+
+  .mb-abi__panel {
+    position: absolute;
+    left: 342px;
+    top: 76px;
+    width: min(468px, calc(100% - 376px));
+    padding: 24px 28px;
+    box-sizing: border-box;
+    border-radius: 22px;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--surface) 94%, transparent) 0%,
+      color-mix(in srgb, var(--surface-subtle, var(--bg)) 90%, var(--surface) 10%) 100%
+    );
+    border: 1px solid color-mix(in srgb, var(--line) 96%, transparent);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--surface) 95%, transparent),
+      var(--shadow-elevated, 0 26px 52px -18px color-mix(in srgb, var(--ink) 20%, transparent));
+    backdrop-filter: blur(18px);
+    transform-origin: 0% 100%;
+    opacity: 0;
+    transform: translate(-54px, 120px) scale(0.2);
+    will-change: transform, opacity;
+  }
+
+  .mb-abi__phead {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .mb-abi__pkicker {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--accent-warm, var(--accent));
+    white-space: nowrap;
+  }
+
+  .mb-abi__prule {
+    flex: 1;
+    height: 1px;
+    background: color-mix(in srgb, var(--line) 96%, transparent);
+  }
+
+  .mb-abi__ptitle {
+    margin: 12px 0 16px;
+    font-size: clamp(26px, 3.2vw, 34px);
+    font-weight: 780;
+    letter-spacing: -0.035em;
+    line-height: 1.05;
+    color: var(--ink);
+  }
+
+  .mb-abi__rows {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .mb-abi__row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--bg) 68%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 82%, transparent);
+    opacity: 0;
+    transform: translateY(14px);
+    will-change: transform, opacity;
+  }
+
+  .mb-abi__time {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    width: 46px;
+  }
+
+  .mb-abi__bar {
+    width: 4px;
+    height: 22px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
+  .mb-abi__bar--a {
+    background: var(--accent, var(--ink));
+  }
+  .mb-abi__bar--b {
+    background: color-mix(in srgb, var(--accent-soft, var(--accent)) 68%, var(--ink) 32%);
+  }
+  .mb-abi__bar--c {
+    background: var(--accent-warm, var(--accent));
+  }
+
+  .mb-abi__rtitle {
+    font-size: 14px;
+    font-weight: 650;
+    color: var(--ink);
+  }
+
+  .mb-abi__rmeta {
+    margin-left: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  @media (max-width: 720px) {
+    .mb-abi__icon--n3,
+    .mb-abi__icon--n2 {
+      display: none;
+    }
+    .mb-abi__hero-wrap {
+      left: 52px;
+    }
+    .mb-abi__ripples,
+    .mb-abi__shadow-near,
+    .mb-abi__shadow-far,
+    .mb-abi__run-dot {
+      left: 98px;
+    }
+    .mb-abi__icon--n0 {
+      display: none;
+    }
+    .mb-abi__icon--n1 {
+      left: 168px;
+    }
+    .mb-abi__panel {
+      left: 24px;
+      right: 24px;
+      width: auto;
+      top: 42px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mb-abi__hero-wrap,
+    .mb-abi__cam,
+    .mb-abi__shafts {
+      transform: none !important;
+    }
+    .mb-abi__icon {
+      filter: none !important;
+      opacity: 0.72 !important;
+    }
+    .mb-abi__badge,
+    .mb-abi__run-dot,
+    .mb-abi__panel,
+    .mb-abi__row {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-attention-bounce-icon">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-attention-bounce-icon"] = function mountAttentionBounceIcon(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const camEl = root.querySelector(".mb-abi__cam");
+    const shaftsEl = root.querySelector(".mb-abi__shafts");
+    const heroWrapEl = root.querySelector(".mb-abi__hero-wrap");
+    const badgeEl = root.querySelector(".mb-abi__badge");
+    const runDotEl = root.querySelector(".mb-abi__run-dot");
+    const panelEl = root.querySelector(".mb-abi__panel");
+    const rowEls = Array.from(root.querySelectorAll(".mb-abi__row"));
+    const neighborEls = Array.from(root.querySelectorAll(".mb-abi__icon"));
+    const shadowNearEl = root.querySelector(".mb-abi__shadow-near");
+    const shadowFarEl = root.querySelector(".mb-abi__shadow-far");
+    const ripplesEl = root.querySelector(".mb-abi__ripples");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const DURATION_F = 156;
+    const FPS = 30;
+    const DURATION_SEC = DURATION_F / FPS;
+    const ICON_H = 92;
+    const LAND = 100;
+    const LAND_FINAL = 98;
+    const JUMPS = [
+      { start: 12, dur: 14, peak: 0.35 },
+      { start: 28, dur: 18, peak: 0.6 },
+      { start: 48, dur: 22, peak: 0.85 },
+      { start: 72, dur: 26, peak: 1.2 },
+    ];
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const peakZoom = typeof opts.peak_zoom === "number" ? clamp(opts.peak_zoom, 0.02, 0.14) : 0.08;
+
+    const easeOut = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+    const easeSnappy = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 4);
+    const easeSmooth = (t) => {
+      const x = clamp(t, 0, 1);
+      return x * x * (3 - 2 * x);
+    };
+    const ramp = (f, start, dur, fn) => fn((f - start) / Math.max(0.001, dur));
+    const hs = (n) => {
+      const x = Math.sin(n * 91.345 + 47.853) * 43758.5453;
+      return x - Math.floor(x);
+    };
+
+    // Damped spring approximation matching springAt(f, start, { damping, stiffness })
+    function springAt(f, start, damping, stiffness) {
+      if (f < start) return 0;
+      const t = (f - start) / FPS;
+      const w0 = Math.sqrt(stiffness);
+      const zeta = damping / (2 * w0);
+      if (zeta < 1) {
+        const wd = w0 * Math.sqrt(1 - zeta * zeta);
+        return 1 - Math.exp(-zeta * w0 * t) * (Math.cos(wd * t) + ((zeta * w0) / wd) * Math.sin(wd * t));
+      }
+      return 1 - Math.exp(-w0 * t) * (1 + w0 * t);
+    }
+
+    // Build landing ripple pools once (4 rings + 16 droplets)
+    const rippleGroups = [];
+    if (ripplesEl) {
+      ripplesEl.innerHTML = "";
+      JUMPS.forEach((j, k) => {
+        const ring = document.createElement("div");
+        ring.className = "mb-abi__ring";
+        ring.style.opacity = "0";
+        ripplesEl.appendChild(ring);
+        const specks = [];
+        for (let i = 0; i < 4; i++) {
+          const dot = document.createElement("div");
+          dot.className = "mb-abi__speck";
+          const size = 3 + hs(i + k) * 2.5;
+          dot.style.width = `${size.toFixed(1)}px`;
+          dot.style.height = `${size.toFixed(1)}px`;
+          dot.style.opacity = "0";
+          ripplesEl.appendChild(dot);
+          specks.push(dot);
+        }
+        rippleGroups.push({ at: j.start + j.dur, k, ring, specks });
+      });
+    }
+
+    function bodyState(f) {
+      let y = 0;
+      let v = 0;
+      let squash = 0;
+      JUMPS.forEach((j, ji) => {
+        const t = (f - j.start) / j.dur;
+        if (t > 0 && t < 1) {
+          y = j.peak * ICON_H * 4 * t * (1 - t);
+          v = 1 - 2 * t;
+        }
+        const land = j.start + j.dur;
+        const q = 0.1 + 0.1 * (ji / 3);
+        if (ji < 3 && f >= land && f < land + 2) {
+          squash = q * (1 - (f - land) / 2) + q * 0.4;
+        }
+      });
+      if (f >= 6 && f < 12) {
+        squash = 0.08 * easeOut((f - 6) / 6);
+      }
+      if (f >= LAND_FINAL) {
+        const k = f - LAND_FINAL;
+        squash = 0.2 * Math.exp(-k * 0.38) * Math.cos(k * 0.72);
+      }
+      return { y, v, squash };
+    }
+
+    function paint(frame) {
+      const f = clamp(frame, 0, DURATION_F);
+      const { y, v, squash } = bodyState(f);
+      const stretch = Math.abs(v) * 0.1 * (y > 0 ? 1 : 0);
+      const sx = 1 + squash - stretch * 0.5;
+      const sy = 1 - squash + stretch;
+      const lift = y / (1.2 * ICON_H);
+
+      const zLead = 0.015 * ramp(f, 0, 72, easeSmooth);
+      const zPeak = (peakZoom - 0.015) * ramp(f, 72, 18, easeSmooth);
+      const zHold = 0.012 * ramp(f, 110, 46, easeSmooth);
+      const zoom = 1 + zLead + zPeak + zHold;
+      const panX = 10 * ramp(f, 72, 18, easeSmooth);
+      if (camEl) {
+        camEl.style.transform = `translate3d(${panX.toFixed(2)}px, 0, 0) scale(${zoom.toFixed(4)})`;
+      }
+
+      if (shaftsEl) {
+        const drift = Math.sin(f / 70) * 12;
+        shaftsEl.style.transform = `translate3d(${drift.toFixed(2)}px, 0, 0) rotate(-24deg)`;
+      }
+
+      if (heroWrapEl) {
+        heroWrapEl.style.transform = `translate3d(0, ${(-y).toFixed(2)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+      }
+
+      if (shadowNearEl) {
+        const nearScale = sx * (1 - lift * 0.4);
+        shadowNearEl.style.transform = `translateX(-50%) scale(${nearScale.toFixed(3)}, 1)`;
+        shadowNearEl.style.opacity = Math.max(0, 1 - lift * 1.8).toFixed(3);
+      }
+      if (shadowFarEl) {
+        const farScale = 1 - lift * 0.25;
+        shadowFarEl.style.transform = `translateX(-50%) scale(${farScale.toFixed(3)}, 1)`;
+        shadowFarEl.style.opacity = (1 - lift * 0.6).toFixed(3);
+      }
+
+      const defocus = ramp(f, 30, 66, easeSnappy);
+      neighborEls.forEach((el) => {
+        el.style.filter = `blur(${(defocus * 5.2).toFixed(2)}px) saturate(${(1 - 0.34 * defocus).toFixed(2)})`;
+        el.style.opacity = (1 - 0.42 * defocus).toFixed(3);
+      });
+
+      rippleGroups.forEach(({ at, k, ring, specks }) => {
+        const t = (f - at) / 18;
+        if (t <= 0 || t >= 1) {
+          ring.style.opacity = "0";
+          specks.forEach((d) => {
+            d.style.opacity = "0";
+          });
+          return;
+        }
+        const e = easeSnappy(t);
+        const rx = ICON_H * (0.48 + (0.42 + 0.16 * k) * e);
+        const ry = 8 + (12 + 4 * k) * e;
+        ring.style.width = `${(rx * 2).toFixed(1)}px`;
+        ring.style.height = `${(ry * 2).toFixed(1)}px`;
+        ring.style.opacity = ((1 - t) * (0.42 + k * 0.12)).toFixed(3);
+
+        specks.forEach((dot, i) => {
+          const side = i % 2 ? 1 : -1;
+          const dx = side * (ICON_H * 0.45 + (14 + 26 * hs(k * 7 + i)) * e * (0.7 + k * 0.25));
+          const dy = -(12 + 18 * hs(k * 11 + i)) * 4 * t * (1 - t) * (0.6 + k * 0.2);
+          dot.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+          dot.style.opacity = ((1 - t) * 0.68).toFixed(3);
+        });
+      });
+
+      const badge = f >= LAND ? Math.max(0, springAt(f, LAND, 11, 260)) : 0;
+      if (badgeEl) {
+        badgeEl.style.transform = `scale(${badge.toFixed(4)})`;
+      }
+
+      const dot = ramp(f, LAND + 2, 8, easeOut);
+      if (runDotEl) {
+        runDotEl.style.opacity = dot.toFixed(3);
+        runDotEl.style.transform = `scale(${dot.toFixed(3)})`;
+      }
+
+      const panel = f >= 106 ? Math.max(0, springAt(f, 106, 17, 150)) : 0;
+      if (panelEl) {
+        const tx = (1 - panel) * -52;
+        const ty = (1 - panel) * 118;
+        const sc = 0.2 + 0.8 * panel;
+        panelEl.style.opacity = Math.min(1, panel * 2.5).toFixed(3);
+        panelEl.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${sc.toFixed(4)})`;
+      }
+
+      rowEls.forEach((row, i) => {
+        const r = ramp(f, 114 + i * 3, 16, easeSnappy);
+        row.style.opacity = r.toFixed(3);
+        row.style.transform = `translate3d(0, ${((1 - r) * 14).toFixed(2)}px, 0)`;
+      });
+    }
+
+    let externalLocked = false;
+    let destroyed = false;
+    let rafId = 0;
+    const startTs = performance.now();
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      paint(p * DURATION_F);
+    }
+
+    function tick(now) {
+      if (destroyed || reduced || externalLocked) {
+        rafId = 0;
+        return;
+      }
+      const elapsedSec = ((now - startTs) / 1000) % (DURATION_SEC + 0.7);
+      paint(Math.min(DURATION_F, elapsedSec * FPS));
+      rafId = requestAnimationFrame(tick);
+    }
+
+    root.setMotionProgress = setProgress;
+    if (reduced) {
+      paint(DURATION_F);
+    } else {
+      paint(0);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

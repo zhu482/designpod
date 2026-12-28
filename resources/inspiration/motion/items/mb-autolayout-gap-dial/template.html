@@ -1,0 +1,1052 @@
+<!-- MOTION BLOCK: mb-autolayout-gap-dial | ShotCraft Apache-2.0 autolayout-gap-dial (single gap param drives tiles, bands, bounding frame, readout & ruler) -->
+<section class="mb-ald" data-motion-id="mb-autolayout-gap-dial" aria-label="自动布局间距拨盘驱动演示">
+  <div class="mb-ald__dots" aria-hidden="true"></div>
+  <div class="mb-ald__pool" aria-hidden="true"></div>
+
+  <div class="mb-ald__topbar">
+    <div class="mb-ald__eyebrow" data-slot="eyebrow">
+      <svg class="mb-ald__icon" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+        <rect x="1" y="3" width="3.2" height="8" rx="0.9" fill="currentColor" />
+        <rect x="5.4" y="3" width="3.2" height="8" rx="0.9" fill="currentColor" opacity="0.68" />
+        <rect x="9.8" y="3" width="3.2" height="8" rx="0.9" fill="currentColor" opacity="0.42" />
+      </svg>
+      <span>AUTO LAYOUT · GAP</span>
+    </div>
+    <button class="mb-ald__replay" type="button" data-ald-replay aria-label="重播间距拨盘演示">
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M13 8a5 5 0 1 1-1.5-3.6L13 6" />
+        <path d="M13 2.8V6H9.8" />
+      </svg>
+      <span>重播</span>
+    </button>
+  </div>
+
+  <div class="mb-ald__stage" data-ald-stage>
+    <div class="mb-ald__readout-wrap">
+      <div class="mb-ald__readout" data-ald-readout>
+        <span class="mb-ald__num" data-ald-num>16</span>
+        <span class="mb-ald__unit">px</span>
+      </div>
+    </div>
+
+    <div class="mb-ald__ruler" data-ald-ruler aria-hidden="true">
+      <div class="mb-ald__ruler-track" data-ald-ruler-track></div>
+      <div class="mb-ald__ruler-base"></div>
+      <div class="mb-ald__needle" data-ald-needle></div>
+      <div class="mb-ald__needle-cap" data-ald-needle-cap></div>
+    </div>
+
+    <div class="mb-ald__canvas" data-ald-canvas>
+      <div class="mb-ald__bands" data-ald-bands aria-hidden="true"></div>
+
+      <div class="mb-ald__tiles" data-ald-tiles data-slot="items" role="list">
+        <div class="mb-ald__tile is-active" role="listitem" data-width="112">
+          <span class="mb-ald__active-dot" aria-hidden="true"></span>
+          <span>概览</span>
+        </div>
+        <div class="mb-ald__tile" role="listitem" data-width="96">
+          <span>画布</span>
+        </div>
+        <div class="mb-ald__tile" role="listitem" data-width="124">
+          <span>动效库</span>
+        </div>
+        <div class="mb-ald__tile" role="listitem" data-width="122">
+          <span>令牌系统</span>
+        </div>
+        <div class="mb-ald__tile" role="listitem" data-width="96">
+          <span>导出</span>
+        </div>
+      </div>
+
+      <div class="mb-ald__frame" data-ald-frame aria-hidden="true">
+        <div class="mb-ald__frame-label">
+          <svg width="11" height="11" viewBox="0 0 14 14" fill="none">
+            <rect x="1" y="3" width="3.2" height="8" rx="0.9" fill="currentColor" />
+            <rect x="5.4" y="3" width="3.2" height="8" rx="0.9" fill="currentColor" opacity="0.68" />
+            <rect x="9.8" y="3" width="3.2" height="8" rx="0.9" fill="currentColor" opacity="0.42" />
+          </svg>
+          <span>Nav row</span>
+          <span class="mb-ald__frame-dim" data-ald-dim>598 × 60</span>
+        </div>
+        <span class="mb-ald__handle" data-hx="0" data-hy="0"></span>
+        <span class="mb-ald__handle" data-hx="0.5" data-hy="0"></span>
+        <span class="mb-ald__handle" data-hx="1" data-hy="0"></span>
+        <span class="mb-ald__handle" data-hx="0" data-hy="0.5"></span>
+        <span class="mb-ald__handle" data-hx="1" data-hy="0.5"></span>
+        <span class="mb-ald__handle" data-hx="0" data-hy="1"></span>
+        <span class="mb-ald__handle" data-hx="0.5" data-hy="1"></span>
+        <span class="mb-ald__handle" data-hx="1" data-hy="1"></span>
+      </div>
+
+      <div class="mb-ald__measures" data-ald-measures aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <div class="mb-ald__controls" aria-label="间距拨盘控制">
+    <div class="mb-ald__presets" role="group" aria-label="预设间距档位">
+      <button type="button" class="mb-ald__preset" data-gap-preset="8">8px</button>
+      <button type="button" class="mb-ald__preset" data-gap-preset="24">24px</button>
+      <button type="button" class="mb-ald__preset" data-gap-preset="40">40px</button>
+      <button type="button" class="mb-ald__preset is-current" data-gap-preset="16">16px</button>
+    </div>
+    <label class="mb-ald__slider-wrap">
+      <span class="mb-ald__slider-tag">GAP</span>
+      <input
+        class="mb-ald__slider"
+        type="range"
+        min="4"
+        max="48"
+        step="1"
+        value="16"
+        data-ald-slider
+        aria-label="调节导航块间距"
+      />
+      <span class="mb-ald__slider-val" data-ald-slider-val>16px</span>
+    </label>
+  </div>
+</section>
+
+<style data-motion-block="mb-autolayout-gap-dial">
+  .mb-ald {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    border-radius: 24px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 18px 24px 16px;
+    box-sizing: border-box;
+    color: var(--ink);
+    background:
+      radial-gradient(ellipse 68% 48% at 50% 0%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 72%),
+      linear-gradient(180deg, var(--surface), var(--bg));
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, 0 24px 60px color-mix(in srgb, var(--ink) 12%, transparent));
+    user-select: none;
+  }
+
+  .mb-ald__dots {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(color-mix(in srgb, var(--ink) 14%, transparent) 1.15px, transparent 1.35px);
+    background-size: 24px 24px;
+    background-position: 8px 8px;
+    -webkit-mask-image: radial-gradient(ellipse 66% 52% at 50% 60%, var(--ink) 20%, transparent 100%);
+    mask-image: radial-gradient(ellipse 66% 52% at 50% 60%, var(--ink) 20%, transparent 100%);
+    opacity: 0.72;
+  }
+
+  .mb-ald__pool {
+    position: absolute;
+    left: 16%;
+    right: 16%;
+    top: 62%;
+    height: 120px;
+    pointer-events: none;
+    background: radial-gradient(ellipse 52% 48% at 50% 35%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 72%);
+  }
+
+  .mb-ald__topbar {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .mb-ald__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+  }
+
+  .mb-ald__icon {
+    color: var(--accent);
+  }
+
+  .mb-ald__replay {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color 160ms ease, border-color 160ms ease, transform 140ms ease;
+  }
+
+  .mb-ald__replay:hover {
+    color: var(--ink);
+    border-color: color-mix(in srgb, var(--ink) 28%, transparent);
+  }
+
+  .mb-ald__replay:active {
+    transform: scale(0.96);
+  }
+
+  .mb-ald__replay:focus-visible,
+  .mb-ald__preset:focus-visible,
+  .mb-ald__slider:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .mb-ald__stage {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transform-origin: 50% 54%;
+    will-change: transform;
+  }
+
+  .mb-ald__readout-wrap {
+    height: 92px;
+    overflow: hidden;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .mb-ald__readout {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    will-change: transform;
+  }
+
+  .mb-ald__num {
+    display: inline-block;
+    min-width: 1.85em;
+    text-align: right;
+    font-size: clamp(68px, 10vw, 88px);
+    font-weight: 320;
+    line-height: 0.92;
+    letter-spacing: -0.055em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    transform-origin: 100% 80%;
+    will-change: transform;
+  }
+
+  .mb-ald__unit {
+    font-size: 24px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    color: var(--muted);
+    width: 1.8em;
+  }
+
+  .mb-ald__ruler {
+    position: relative;
+    width: min(460px, 88%);
+    height: 44px;
+    margin-bottom: 18px;
+    will-change: opacity;
+  }
+
+  .mb-ald__ruler-track {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  .mb-ald__tick {
+    position: absolute;
+    bottom: 0;
+    width: 1.5px;
+    border-radius: 1px;
+    background: color-mix(in srgb, var(--ink) 22%, transparent);
+    transform: translateX(-50%);
+  }
+
+  .mb-ald__tick.is-major {
+    width: 2px;
+    background: color-mix(in srgb, var(--ink) 48%, transparent);
+  }
+
+  .mb-ald__tick-label {
+    position: absolute;
+    bottom: 22px;
+    transform: translateX(-50%);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  .mb-ald__ruler-base {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--ink) 22%, transparent) 18%,
+      color-mix(in srgb, var(--ink) 22%, transparent) 82%,
+      transparent
+    );
+  }
+
+  .mb-ald__needle {
+    position: absolute;
+    left: 50%;
+    bottom: -4px;
+    width: 2.5px;
+    height: 30px;
+    border-radius: 2px;
+    transform: translateX(-50%);
+    background: var(--accent);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+
+  .mb-ald__needle-cap {
+    position: absolute;
+    left: 50%;
+    bottom: 26px;
+    width: 0;
+    height: 0;
+    transform: translateX(-50%);
+    border-left: 5.5px solid transparent;
+    border-right: 5.5px solid transparent;
+    border-top: 6.5px solid var(--accent);
+  }
+
+  .mb-ald__canvas {
+    position: relative;
+    width: 100%;
+    height: 158px;
+    overflow: visible;
+  }
+
+  .mb-ald__bands,
+  .mb-ald__measures,
+  .mb-ald__tiles {
+    position: absolute;
+    inset: 0;
+  }
+
+  .mb-ald__band {
+    position: absolute;
+    top: 28px;
+    height: 60px;
+    pointer-events: none;
+    border-radius: 4px;
+    background: repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--accent) 18%, transparent),
+      color-mix(in srgb, var(--accent) 18%, transparent) 4px,
+      color-mix(in srgb, var(--accent) 7%, transparent) 4px,
+      color-mix(in srgb, var(--accent) 7%, transparent) 8px
+    );
+    border-left: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+    border-right: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+    will-change: left, width, opacity;
+  }
+
+  .mb-ald__tile {
+    position: absolute;
+    top: 28px;
+    height: 60px;
+    border-radius: 14px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--surface) 98%, transparent),
+      color-mix(in srgb, var(--surface-subtle, var(--bg)) 96%, transparent)
+    );
+    border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--bg) 24%, transparent),
+      var(--shadow-card, 0 10px 24px color-mix(in srgb, var(--ink) 8%, transparent));
+    white-space: nowrap;
+    will-change: transform, opacity;
+  }
+
+  .mb-ald__tile.is-active {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+    box-shadow:
+      0 12px 28px -8px color-mix(in srgb, var(--ink) 32%, transparent),
+      inset 0 1px 0 color-mix(in srgb, var(--bg) 18%, transparent);
+  }
+
+  .mb-ald__active-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--bg);
+  }
+
+  .mb-ald__frame {
+    position: absolute;
+    top: 14px;
+    height: 88px;
+    border: 1.5px solid color-mix(in srgb, var(--ink) 74%, transparent);
+    border-radius: 6px;
+    box-sizing: border-box;
+    pointer-events: none;
+    will-change: left, width, top, height, opacity;
+  }
+
+  .mb-ald__frame-label {
+    position: absolute;
+    left: -1px;
+    top: -22px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .mb-ald__frame-dim {
+    margin-left: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  .mb-ald__handle {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    margin-left: -4px;
+    margin-top: -4px;
+    border-radius: 2px;
+    box-sizing: border-box;
+    background: var(--bg);
+    border: 1.5px solid color-mix(in srgb, var(--ink) 86%, transparent);
+    will-change: transform;
+  }
+
+  .mb-ald__ext {
+    position: absolute;
+    top: 90px;
+    width: 1px;
+    height: 30px;
+    background-image: linear-gradient(var(--accent) 55%, transparent 55%);
+    background-size: 1px 5px;
+    opacity: 0.7;
+  }
+
+  .mb-ald__dim-line {
+    position: absolute;
+    top: 114px;
+    height: 1.5px;
+    background: var(--accent);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+
+  .mb-ald__dim-cap {
+    position: absolute;
+    top: 109px;
+    width: 1.5px;
+    height: 11px;
+    background: var(--accent);
+  }
+
+  .mb-ald__badge {
+    position: absolute;
+    top: 124px;
+    min-width: 30px;
+    padding: 2px 7px;
+    border-radius: 7px;
+    box-sizing: border-box;
+    text-align: center;
+    background: var(--accent);
+    color: var(--bg);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+    box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--accent) 60%, transparent);
+    will-change: transform, opacity;
+  }
+
+  .mb-ald__controls {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 8px 12px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+  }
+
+  .mb-ald__presets {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .mb-ald__preset {
+    padding: 5px 11px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+  }
+
+  .mb-ald__preset:hover {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
+  }
+
+  .mb-ald__preset.is-current {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+  }
+
+  .mb-ald__slider-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .mb-ald__slider-tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+
+  .mb-ald__slider {
+    width: 170px;
+    height: 4px;
+    appearance: none;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 14%, transparent);
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .mb-ald__slider::-webkit-slider-thumb {
+    appearance: none;
+    width: 15px;
+    height: 15px;
+    border-radius: 999px;
+    background: var(--accent);
+    border: 2px solid var(--surface);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 48%, transparent);
+    cursor: grab;
+  }
+
+  .mb-ald__slider::-webkit-slider-thumb:active {
+    cursor: grabbing;
+  }
+
+  .mb-ald__slider-val {
+    min-width: 38px;
+    text-align: right;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+
+  @media (max-width: 680px) {
+    .mb-ald {
+      padding: 14px 14px 12px;
+    }
+    .mb-ald__controls {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+    }
+    .mb-ald__slider-wrap {
+      justify-content: space-between;
+    }
+    .mb-ald__slider {
+      flex: 1;
+      width: auto;
+    }
+    .mb-ald__tile {
+      font-size: 12px;
+      border-radius: 11px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mb-ald__replay,
+    .mb-ald__preset,
+    .mb-ald__stage,
+    .mb-ald__tile,
+    .mb-ald__badge,
+    .mb-ald__handle {
+      transition: none !important;
+      will-change: auto;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-autolayout-gap-dial">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-autolayout-gap-dial"] = function mountAutolayoutGapDial(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const stage = root.querySelector("[data-ald-stage]");
+    const canvas = root.querySelector("[data-ald-canvas]");
+    const readout = root.querySelector("[data-ald-readout]");
+    const numEl = root.querySelector("[data-ald-num]");
+    const ruler = root.querySelector("[data-ald-ruler]");
+    const rulerTrack = root.querySelector("[data-ald-ruler-track]");
+    const needle = root.querySelector("[data-ald-needle]");
+    const frameEl = root.querySelector("[data-ald-frame]");
+    const dimEl = root.querySelector("[data-ald-dim]");
+    const bandsEl = root.querySelector("[data-ald-bands]");
+    const measuresEl = root.querySelector("[data-ald-measures]");
+    const tiles = Array.from(root.querySelectorAll(".mb-ald__tile"));
+    const handles = Array.from(root.querySelectorAll(".mb-ald__handle"));
+    const presets = Array.from(root.querySelectorAll("[data-gap-preset]"));
+    const slider = root.querySelector("[data-ald-slider]");
+    const sliderVal = root.querySelector("[data-ald-slider-val]");
+    const replayBtn = root.querySelector("[data-ald-replay]");
+
+    if (!stage || !canvas || !numEl || tiles.length < 2) {
+      return { setProgress() {}, destroy() {} };
+    }
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const FPS = 30;
+    const TOTAL_FRAMES = 180;
+    const DURATION_MS = typeof opts.duration_ms === "number" ? opts.duration_ms : 6000;
+    const BASE_WIDTHS = tiles.map((el) => Number(el.dataset.width) || 104);
+    const TILE_H = 60;
+    const TILE_TOP = 28;
+    const RULER_UNIT = 9.2;
+
+    const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+    const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+    const easeSwift = (t) => {
+      const c = clamp(t, 0, 1);
+      return c < 0.5 ? 2.8 * c * c * c : 1 - Math.pow(-2 * c + 2, 2.6) / 2;
+    };
+    const easeSnappy = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3.6);
+    const easeSmooth = (t) => {
+      const c = clamp(t, 0, 1);
+      return c * c * (3 - 2 * c);
+    };
+    const ramp = (f, start, dur, ease = easeOutCubic) => ease(clamp((f - start) / dur, 0, 1));
+
+    // Analytical damped spring step (0 -> 1 with gentle underdamped overshoot)
+    function springStep(f, damping = 10, stiffness = 90, mass = 1.05) {
+      if (f <= 0) return 0;
+      const t = f / FPS;
+      const w0 = Math.sqrt(stiffness / mass);
+      const zeta = damping / (2 * Math.sqrt(stiffness * mass));
+      if (zeta < 1) {
+        const wd = w0 * Math.sqrt(1 - zeta * zeta);
+        const env = Math.exp(-zeta * w0 * t);
+        return 1 - env * (Math.cos(wd * t) + (zeta * w0 / wd) * Math.sin(wd * t));
+      }
+      const env = Math.exp(-w0 * t);
+      return 1 - env * (1 + w0 * t);
+    }
+
+    // Gap keyframes: 8 -> (anticip 6) -> 24 -> 40 -> spring overshoot -> 16
+    function gapAtFrame(f) {
+      if (f < 22) return 8;
+      if (f < 30) return 8 + (6 - 8) * ramp(f, 22, 8, easeSwift);
+      if (f < 66) return 6 + (24 - 6) * ramp(f, 30, 22, easeSwift);
+      if (f < 110) return 24 + (40 - 24) * ramp(f, 66, 26, easeSwift);
+      const s = springStep(f - 110, 9.2, 82, 1.08);
+      const sComp = s > 1 ? 1 + (s - 1) * 0.55 : s;
+      return Math.max(4, 40 + (16 - 40) * sComp);
+    }
+
+    // Prebuild gap bands & measure elements once
+    const pairCount = tiles.length - 1;
+    const bandEls = [];
+    const measEls = [];
+    for (let i = 0; i < pairCount; i++) {
+      const band = document.createElement("div");
+      band.className = "mb-ald__band";
+      bandsEl.appendChild(band);
+      bandEls.push(band);
+
+      const extL = document.createElement("div");
+      extL.className = "mb-ald__ext";
+      const extR = document.createElement("div");
+      extR.className = "mb-ald__ext";
+      const line = document.createElement("div");
+      line.className = "mb-ald__dim-line";
+      const capL = document.createElement("div");
+      capL.className = "mb-ald__dim-cap";
+      const capR = document.createElement("div");
+      capR.className = "mb-ald__dim-cap";
+      const badge = document.createElement("div");
+      badge.className = "mb-ald__badge";
+      measuresEl.append(extL, extR, line, capL, capR, badge);
+      measEls.push({ extL, extR, line, capL, capR, badge });
+    }
+
+    // Prebuild ruler ticks (0..60)
+    const tickEls = [];
+    for (let u = -8; u <= 64; u += 1) {
+      const tick = document.createElement("div");
+      tick.className = u % 8 === 0 ? "mb-ald__tick is-major" : "mb-ald__tick";
+      tick.style.height = u % 8 === 0 ? "18px" : u % 4 === 0 ? "11px" : "7px";
+      rulerTrack.appendChild(tick);
+      let label = null;
+      if (u >= 0 && u <= 56 && u % 8 === 0) {
+        label = document.createElement("div");
+        label.className = "mb-ald__tick-label";
+        label.textContent = String(u);
+        rulerTrack.appendChild(label);
+      }
+      tickEls.push({ u, tick, label });
+    }
+
+    // Position handles via data attrs
+    handles.forEach((h) => {
+      h.style.left = `${Number(h.dataset.hx) * 100}%`;
+      h.style.top = `${Number(h.dataset.hy) * 100}%`;
+    });
+
+    function syncPresetHighlight(g) {
+      const rounded = Math.round(g);
+      presets.forEach((btn) => {
+        const v = Number(btn.dataset.gapPreset);
+        btn.classList.toggle("is-current", Math.abs(v - rounded) <= 1);
+      });
+      if (slider && document.activeElement !== slider) {
+        slider.value = String(clamp(rounded, 4, 48));
+      }
+      if (sliderVal) sliderVal.textContent = `${rounded}px`;
+    }
+
+    function render(gap, optsR = {}) {
+      const frame = typeof optsR.frame === "number" ? optsR.frame : TOTAL_FRAMES;
+      const hot = clamp(optsR.hot || 0, 0, 1);
+      const moving = clamp(optsR.moving || 0, 0, 1);
+
+      const cw = canvas.clientWidth || 860;
+      const rulerW = ruler.clientWidth || 440;
+      const sumW = BASE_WIDTHS.reduce((a, b) => a + b, 0);
+      const maxFit = cw - 52;
+      const scale = Math.min(1, maxFit / (sumW + 48 * (tiles.length - 1)));
+      const widths = BASE_WIDTHS.map((w) => w * scale);
+      const visualGap = gap * scale;
+      const total = widths.reduce((a, b) => a + b, 0) + visualGap * (tiles.length - 1);
+      const startX = (cw - total) / 2;
+
+      const cam = reduced ? 1 : 1 + 0.022 * ramp(frame, 0, TOTAL_FRAMES, easeSmooth);
+      stage.style.transform = `scale(${cam.toFixed(4)})`;
+
+      // Readout entrance + color heat
+      const numIn = reduced ? 1 : ramp(frame, 5, 16, easeSnappy);
+      const shown = Math.max(0, Math.round(gap));
+      numEl.textContent = String(shown);
+      const tickPulse = reduced ? 1 : 1 + 0.055 * Math.abs(Math.sin(Math.PI * gap)) * moving;
+      numEl.style.transform = `scale(${tickPulse.toFixed(3)})`;
+      readout.style.transform = `translateY(${((1 - numIn) * 105).toFixed(1)}%)`;
+      if (hot > 0.03) {
+        numEl.style.color = `color-mix(in srgb, var(--accent) ${(hot * 100).toFixed(0)}%, var(--ink))`;
+        numEl.style.textShadow = `0 0 ${(26 * hot).toFixed(1)}px color-mix(in srgb, var(--accent) ${(hot * 36).toFixed(0)}%, transparent)`;
+      } else {
+        numEl.style.color = "var(--ink)";
+        numEl.style.textShadow = "none";
+      }
+
+      // Ruler scroll & needle glow
+      const rulerIn = reduced ? 1 : ramp(frame, 8, 14, easeOutCubic);
+      ruler.style.opacity = rulerIn.toFixed(3);
+      needle.style.boxShadow = `0 0 ${(8 + hot * 14).toFixed(1)}px color-mix(in srgb, var(--accent) ${(40 + hot * 45).toFixed(0)}%, transparent)`;
+      tickEls.forEach(({ u, tick, label }) => {
+        const x = rulerW / 2 + (u - gap) * RULER_UNIT;
+        const visible = x > -12 && x < rulerW + 12;
+        tick.style.display = visible ? "block" : "none";
+        if (visible) {
+          const edge = clamp(Math.min(x, rulerW - x) / 86, 0, 1);
+          tick.style.left = `${x.toFixed(1)}px`;
+          tick.style.opacity = (u < 0 ? edge * 0.25 : edge).toFixed(3);
+        }
+        if (label) {
+          label.style.display = visible ? "block" : "none";
+          if (visible) {
+            const edge = clamp(Math.min(x, rulerW - x) / 86, 0, 1);
+            const near = Math.abs(x - rulerW / 2);
+            label.style.left = `${x.toFixed(1)}px`;
+            label.style.opacity = (edge * clamp((near - 12) / 18, 0, 1)).toFixed(3);
+          }
+        }
+      });
+
+      // Tiles
+      let acc = startX;
+      const xs = [];
+      tiles.forEach((tile, i) => {
+        const w = widths[i];
+        xs.push(acc);
+        const inP = reduced ? 1 : ramp(frame, i * 2, 15, easeSnappy);
+        const dy = (1 - inP) * 20;
+        tile.style.width = `${w.toFixed(2)}px`;
+        tile.style.transform = `translate3d(${acc.toFixed(2)}px, ${dy.toFixed(2)}px, 0)`;
+        tile.style.opacity = inP.toFixed(3);
+        acc += w + visualGap;
+      });
+
+      // Selection bounding frame + 8 staggered handles
+      const selIn = reduced ? 1 : springStep(frame - 4, 15, 160, 1);
+      const pad = 12;
+      const grow = (1 - selIn) * 18;
+      frameEl.style.left = `${(startX - pad - grow).toFixed(2)}px`;
+      frameEl.style.top = `${(TILE_TOP - pad - grow).toFixed(2)}px`;
+      frameEl.style.width = `${(total + (pad + grow) * 2).toFixed(2)}px`;
+      frameEl.style.height = `${(TILE_H + (pad + grow) * 2).toFixed(2)}px`;
+      frameEl.style.opacity = clamp(selIn * 1.35, 0, 1).toFixed(3);
+      dimEl.textContent = `${Math.round(sumW + gap * pairCount)} × ${TILE_H}`;
+
+      handles.forEach((h, i) => {
+        const hp = reduced ? 1 : springStep(frame - (7 + i * 1.2), 12, 230, 1);
+        h.style.transform = `scale(${Math.max(0, hp).toFixed(3)})`;
+      });
+
+      // Gap measurement bands & dimension callouts
+      const measOp = reduced ? 1 : ramp(frame, 13, 10, easeOutCubic);
+      for (let i = 0; i < pairCount; i++) {
+        const gx = xs[i] + widths[i];
+        const band = bandEls[i];
+        band.style.left = `${gx.toFixed(2)}px`;
+        band.style.width = `${Math.max(0, visualGap).toFixed(2)}px`;
+        band.style.opacity = (measOp * (0.62 + 0.38 * hot)).toFixed(3);
+
+        const m = measEls[i];
+        const bp = reduced ? 1 : ramp(frame, 14 + i * 2, 11, easeSnappy);
+        m.extL.style.left = `${gx.toFixed(2)}px`;
+        m.extR.style.left = `${(gx + visualGap).toFixed(2)}px`;
+        m.extL.style.opacity = (measOp * 0.7).toFixed(3);
+        m.extR.style.opacity = (measOp * 0.7).toFixed(3);
+        m.line.style.left = `${gx.toFixed(2)}px`;
+        m.line.style.width = `${Math.max(0, visualGap).toFixed(2)}px`;
+        m.line.style.opacity = measOp.toFixed(3);
+        m.capL.style.left = `${gx.toFixed(2)}px`;
+        m.capR.style.left = `${(gx + visualGap - 1.5).toFixed(2)}px`;
+        m.capL.style.opacity = measOp.toFixed(3);
+        m.capR.style.opacity = measOp.toFixed(3);
+        m.badge.textContent = String(shown);
+        m.badge.style.left = `${(gx + visualGap / 2).toFixed(2)}px`;
+        m.badge.style.opacity = (measOp * bp).toFixed(3);
+        m.badge.style.transform = `translateX(-50%) translateY(${((1 - bp) * 6).toFixed(1)}px) scale(${(tickPulse * (0.76 + 0.24 * bp)).toFixed(3)})`;
+      }
+
+      syncPresetHighlight(gap);
+    }
+
+    // Playback & interactive spring state
+    let mode = reduced ? "manual" : "auto"; // "auto" | "external" | "manual" | "spring"
+    let currentFrame = reduced ? TOTAL_FRAMES : 0;
+    let gapState = reduced ? 16 : 8;
+    let gapVel = 0;
+    let gapTarget = 16;
+    let autoStartTs = performance.now();
+    let lastTs = 0;
+    let rafId = 0;
+    let destroyed = false;
+
+    function computeTimelineRender(f) {
+      const g = gapAtFrame(f);
+      const v = gapAtFrame(f + 0.5) - gapAtFrame(f - 0.5);
+      const moving = clamp(Math.abs(v) / 0.9, 0, 1);
+      let hot = 0;
+      for (let k = 0; k <= 6; k++) {
+        const vk = Math.abs(gapAtFrame(f - k + 0.5) - gapAtFrame(f - k - 0.5));
+        hot = Math.max(hot, clamp(vk / 0.85, 0, 1) * (1 - k / 7));
+      }
+      gapState = g;
+      render(g, { frame: f, hot, moving });
+    }
+
+    function stopRaf() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastTs = 0;
+    }
+
+    function tickAuto(ts) {
+      if (destroyed || mode !== "auto") return;
+      const elapsed = ts - autoStartTs;
+      const cycle = elapsed % (DURATION_MS + 900);
+      currentFrame = cycle >= DURATION_MS ? TOTAL_FRAMES : (cycle / DURATION_MS) * TOTAL_FRAMES;
+      computeTimelineRender(currentFrame);
+      rafId = requestAnimationFrame(tickAuto);
+    }
+
+    function tickSpring(ts) {
+      if (destroyed || mode !== "spring") return;
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.032, (ts - lastTs) / 1000);
+      lastTs = ts;
+      const stiffness = 170;
+      const damping = 14.5;
+      const acc = stiffness * (gapTarget - gapState) - damping * gapVel;
+      gapVel += acc * dt;
+      gapState = Math.max(4, gapState + gapVel * dt);
+      const moving = clamp(Math.abs(gapVel) / 45, 0, 1);
+      render(gapState, { frame: TOTAL_FRAMES, hot: moving, moving });
+      if (Math.abs(gapTarget - gapState) < 0.08 && Math.abs(gapVel) < 0.25) {
+        gapState = gapTarget;
+        gapVel = 0;
+        render(gapState, { frame: TOTAL_FRAMES, hot: 0, moving: 0 });
+        rafId = 0;
+        lastTs = 0;
+        return;
+      }
+      rafId = requestAnimationFrame(tickSpring);
+    }
+
+    function springTo(nextGap) {
+      gapTarget = clamp(nextGap, 4, 48);
+      if (reduced) {
+        stopRaf();
+        mode = "manual";
+        gapState = gapTarget;
+        render(gapState, { frame: TOTAL_FRAMES, hot: 0, moving: 0 });
+        return;
+      }
+      mode = "spring";
+      if (!rafId) {
+        lastTs = 0;
+        rafId = requestAnimationFrame(tickSpring);
+      }
+    }
+
+    function startReplay() {
+      stopRaf();
+      if (reduced) {
+        mode = "manual";
+        gapState = 16;
+        render(16, { frame: TOTAL_FRAMES, hot: 0, moving: 0 });
+        return;
+      }
+      mode = "auto";
+      autoStartTs = performance.now();
+      currentFrame = 0;
+      computeTimelineRender(0);
+      rafId = requestAnimationFrame(tickAuto);
+    }
+
+    const onPresetClick = (e) => {
+      const btn = e.currentTarget;
+      springTo(Number(btn.dataset.gapPreset));
+    };
+    const onSliderInput = () => {
+      stopRaf();
+      mode = "manual";
+      const val = clamp(Number(slider.value) || 16, 4, 48);
+      const delta = Math.abs(val - gapState);
+      gapState = val;
+      gapTarget = val;
+      gapVel = 0;
+      const hot = clamp(delta / 4, 0, 1);
+      render(val, { frame: TOTAL_FRAMES, hot, moving: hot * 0.6 });
+    };
+    const onSliderChange = () => {
+      render(gapState, { frame: TOTAL_FRAMES, hot: 0, moving: 0 });
+    };
+
+    presets.forEach((btn) => btn.addEventListener("click", onPresetClick));
+    if (slider) {
+      slider.addEventListener("input", onSliderInput);
+      slider.addEventListener("change", onSliderChange);
+    }
+    if (replayBtn) replayBtn.addEventListener("click", startReplay);
+
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          if (mode === "auto" || mode === "external") {
+            computeTimelineRender(currentFrame);
+          } else {
+            render(gapState, { frame: TOTAL_FRAMES, hot: 0, moving: 0 });
+          }
+        })
+      : null;
+    if (ro) ro.observe(canvas);
+
+    function setProgress(t) {
+      stopRaf();
+      mode = "external";
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      currentFrame = p * TOTAL_FRAMES;
+      computeTimelineRender(currentFrame);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    if (reduced) {
+      render(16, { frame: TOTAL_FRAMES, hot: 0, moving: 0 });
+    } else {
+      computeTimelineRender(0);
+      rafId = requestAnimationFrame(tickAuto);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        stopRaf();
+        if (ro) ro.disconnect();
+        presets.forEach((btn) => btn.removeEventListener("click", onPresetClick));
+        if (slider) {
+          slider.removeEventListener("input", onSliderInput);
+          slider.removeEventListener("change", onSliderChange);
+        }
+        if (replayBtn) replayBtn.removeEventListener("click", startReplay);
+      },
+    };
+  };
+</script>

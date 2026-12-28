@@ -55,6 +55,14 @@ const PARALLEL_SLIDE_STREAM_THROTTLE_MS = 320;
 const PARALLEL_SLIDE_SPOTLIGHT_DWELL_MS = 900;
 const PARALLEL_SLIDE_MIN_LIVE_BODY_CHARS = 60;
 
+const NON_RETRYABLE_PROVIDER_ERROR_RE =
+  /monthly spending cap|spend cap|insufficient_quota|billing|payment required|\b401\b|\b403\b|unauthorized|invalid api key/i;
+
+function isNonRetryableProviderError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error ?? "");
+  return NON_RETRYABLE_PROVIDER_ERROR_RE.test(msg);
+}
+
 export function buildImageTreatmentCssGuidance(
   treatment: LoomImageTreatment | undefined,
   bgHex?: string,
@@ -69,7 +77,7 @@ export function buildImageTreatmentCssGuidance(
         0.45
       : false;
   const blendCue = nativeTransparent
-    ? "原生透明 PNG，配克制 `filter: drop-shadow(...)`"
+    ? "原生透明底，配主体底部静态 `radial-gradient` 接触影（禁动态 `filter: drop-shadow`）"
     : isLightHex
       ? "浅底融底：`mix-blend-mode: multiply` + 径向 `mask-image`"
       : "深底融底：`mix-blend-mode: lighten` + 径向 `mask-image`";
@@ -881,6 +889,7 @@ export async function runParallelDeckSlidesAuthoring(
 
   const parallelResults: Array<{ readonly slideNumber: number; readonly rawOutput: string }> = [];
   const succeededSlideNumbers = new Set<number>();
+  const lastErrorBySlide = new Map<number, string>();
   let completedCount = 0;
   // Anti-strobe single-spotlight preview scheduler: while slides author concurrently,
   // stream live token growth for ONE focused slide at a time and flip cleanly to every newly
@@ -1140,7 +1149,9 @@ export async function runParallelDeckSlidesAuthoring(
           }
           const secs = extractTopLevelSlideSections(stripMarkdownFencesForSlideFragment(out));
           if (secs.length === 0) {
-            throw new Error(`Slide ${slideNumber} produced no valid <section>`);
+            throw new Error(
+              `Slide ${slideNumber} produced no valid <section> (chars=${out.length})`,
+            );
           }
           return out;
         },
@@ -1156,7 +1167,7 @@ export async function runParallelDeckSlidesAuthoring(
                   ] ?? 3_000,
                 ),
           ...(input.signal ? { signal: input.signal } : {}),
-          retryable: () => !input.signal?.aborted,
+          retryable: (error) => !input.signal?.aborted && !isNonRetryableProviderError(error),
           onRetry: (error, attempt, delayMs) => {
             getLogger().warn("loom_artifact.deck_single_slide_retrying", {
               slideNumber,
@@ -1175,11 +1186,13 @@ export async function runParallelDeckSlidesAuthoring(
       succeededThisSlide = true;
       input.onSlideRawOutput?.(validOut);
     } catch (err) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      lastErrorBySlide.set(slideNumber, errMsg);
       getLogger().warn("loom_artifact.deck_single_slide_failed", {
         slideNumber,
         totalDeckSlides,
         isRecovery: Boolean(options?.isRecovery),
-        error: err instanceof Error ? err.message : String(err),
+        error: errMsg,
       });
     } finally {
       if (succeededThisSlide) {
@@ -1240,8 +1253,12 @@ export async function runParallelDeckSlidesAuthoring(
 
   // Sequential missing-slide recovery sweep: once the parallel burst settles, recover any
   // slide that still failed one-by-one so transient rate limits never truncate the final deck.
+  // Skip recovery when slides already failed on hard billing/spending-cap/auth errors.
   const missingAfterParallel = targetSlideNumbers.filter((n) => !succeededSlideNumbers.has(n));
-  if (missingAfterParallel.length > 0 && !input.signal?.aborted) {
+  const hasHardBillingOrAuthStop = missingAfterParallel.some((n) =>
+    isNonRetryableProviderError(lastErrorBySlide.get(n)),
+  );
+  if (missingAfterParallel.length > 0 && !hasHardBillingOrAuthStop && !input.signal?.aborted) {
     getLogger().warn("loom_artifact.deck_missing_slides_recovery_start", {
       totalDeckSlides,
       missingSlides: missingAfterParallel,
@@ -1261,12 +1278,25 @@ export async function runParallelDeckSlidesAuthoring(
 
   const stillMissing = targetSlideNumbers.filter((n) => !succeededSlideNumbers.has(n));
   if (stillMissing.length > 0 && !input.signal?.aborted) {
+    const failureReasons = [
+      ...new Set(
+        stillMissing
+          .map((n) => lastErrorBySlide.get(n)?.trim())
+          .filter((msg): msg is string => Boolean(msg)),
+      ),
+    ]
+      .slice(0, 2)
+      .map((msg) => msg.slice(0, 140));
     getLogger().error("loom_artifact.deck_slides_incomplete", {
       expectedSlides: totalDeckSlides,
       generatedSlides: existingSlideCount + succeededSlideNumbers.size,
       missingSlides: stillMissing,
+      failureReasons,
     });
-    throw new Error(`演示文稿生成不完整（缺少第 ${stillMissing.join("、")} 页），请重试`);
+    const reasonSuffix = failureReasons.length > 0 ? `；原因：${failureReasons.join(" / ")}` : "";
+    throw new Error(
+      `演示文稿生成不完整（缺少第 ${stillMissing.join("、")} 页${reasonSuffix}），请重试`,
+    );
   }
 
   if (parallelResults.length === 0) return input.slide1ShellHtml;

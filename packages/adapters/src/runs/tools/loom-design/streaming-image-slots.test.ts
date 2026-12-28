@@ -135,4 +135,27 @@ describe("streaming-image-slots", () => {
     );
     expect(matched?.url).toBe(candidates[1]!.url);
   });
+
+  it("extracts and hydrates 1x1 transparent data:image/gif placeholder img slots instead of skipping them", () => {
+    const html = `
+      <section>
+        <img
+          src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
+          data-loom-image-prompt="Matte anodized aluminum studio monitor speaker, 85mm prime"
+          data-loom-aspect="16:9"
+        />
+      </section>
+    `;
+    const slots = extractDeclaredImageSlotsFromHtml(html, 6);
+    expect(slots).toHaveLength(1);
+    expect(slots[0]?.slot).toBe("stream-slot-1");
+
+    const finalized = finalizeDeclaredImageSlotsInHtml(
+      html,
+      new Map([["stream-slot-1", "/api/files/sonicbox-hero.png"]]),
+      6,
+    );
+    expect(finalized).toContain('<img src="/api/files/sonicbox-hero.png"');
+    expect(finalized).not.toContain("R0lGODlhAQAB");
+  });
 });

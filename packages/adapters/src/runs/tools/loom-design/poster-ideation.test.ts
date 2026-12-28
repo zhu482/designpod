@@ -1,202 +1,257 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildSelectionUserPrompt,
+  buildReferenceJudgeUserPrompt,
   parseCreativeSpark,
-  parseSelectionResult,
+  parseHiResAdaptationResult,
+  parseOriginalConceptResult,
+  parseReferenceJudgeResult,
 } from "./poster-ideation.js";
 
-describe("parseCreativeSpark", () => {
-  it("parses Beat-1 creative spark JSON across all 4 domains with pure-aesthetic query and excludeWords", () => {
+describe("parseCreativeSpark (Block 1 logical reasoning & 3 feeling directions)", () => {
+  it("parses goal, aligned tone, visualProof, clicheToAvoid, and builds 3 silent search lanes", () => {
     const raw =
       "```json\n" +
       JSON.stringify({
-        subjects: ["深黛磨砂陶瓷茶叶罐"],
-        creativeIdea: "把茶罐悬置在微缩水墨宣纸山谷上方，用一束斜窗光拉出修长倒影制造失重禅意",
-        aestheticQuery:
-          "高调暖米白宣纸大留白，严格中轴对称极简构图，单束柔和侧窗光与修长斜影，东方禅意克制静谧",
-        domain: "object_space",
-        category: "product_still",
-        tone: "light",
-        excludeWords: ["茶叶", "茶罐"],
-        wantsText: false,
+        goal: "让夏日午后消费者看一眼就觉得清凉好喝并顺手拼单两杯",
+        tone: "轻快鲜活、汁水丰盈的街头亲切商业促销氛围",
+        subjects: ["两杯青柠冷萃乌龙", "冰块", "鲜切青柠片"],
+        visualProof: [
+          "清爽解腻：透明杯壁细密冷凝水珠、阳光穿透冰块与琥珀茶汤折射",
+          "第二杯半价：成双轻碰的两杯主角呼应分享快乐",
+        ],
+        clicheToAvoid: "假草坪上干巴巴摆两杯饮料配大红爆炸贴",
+        excludeWords: ["青柠", "乌龙", "茶"],
+        domain: "editorial_poster",
+        category: "commercial_poster",
+        wantsText: true,
         aspectHint: "3:4",
+        directions: [
+          {
+            idea: "烈日树荫下双手举杯轻碰，用透光水珠与微雾演活清凉拼单",
+            feelingQuery: "午后阳光穿透树叶洒下明快光斑，空气飘着微凉水汽，轻盈鲜活的街头愉悦",
+            toneHint: "light",
+          },
+          {
+            idea: "鲜果对半切开对称节奏配双倍水花，传递酸爽解腻的痛快感",
+            feelingQuery: "节奏明快如夏日鼓点，成双鲜活形体与飞溅水珠碰撞出脆爽活力",
+            toneHint: "all",
+          },
+          {
+            idea: "夏夜大排档霓虹边缘的一抹清冽水雾，打透重油宵夜后的解腻感",
+            feelingQuery: "燥热夏夜里骤然降临的一抹清冽微光，冷暖反差爽利消暑",
+            toneHint: "dark",
+          },
+        ],
       }) +
       "\n```";
 
-    const spark = parseCreativeSpark(raw);
-    expect(spark).toEqual({
-      subjects: ["深黛磨砂陶瓷茶叶罐"],
-      creativeIdea: "把茶罐悬置在微缩水墨宣纸山谷上方，用一束斜窗光拉出修长倒影制造失重禅意",
-      aestheticQuery:
-        "高调暖米白宣纸大留白，严格中轴对称极简构图，单束柔和侧窗光与修长斜影，东方禅意克制静谧",
-      domain: "object_space",
-      category: "product_still",
-      tone: "light",
-      excludeWords: ["茶叶", "茶罐"],
-      wantsText: false,
-      aspectHint: "3:4",
-    });
+    const spark = parseCreativeSpark(raw, "做一张青柠冷萃乌龙夏日限定海报，第二杯半价");
+    expect(spark?.goal).toContain("清凉好喝");
+    expect(spark?.toneAlignment).toContain("轻快鲜活");
+    expect(spark?.visualProof).toHaveLength(2);
+    expect(spark?.clicheToAvoid).toContain("假草坪");
+    expect(spark?.directions).toHaveLength(3);
+    expect(spark?.referenceLanes?.map((l) => [l.subjectMode, l.tone])).toEqual([
+      ["no_human", "light"],
+      ["no_human", undefined],
+      ["no_human", "dark"],
+    ]);
+    expect(spark?.aestheticQuery).toContain("午后阳光");
   });
 
-  it("normalizes unknown domains/tones safely and rejects non-JSON output", () => {
-    const fallback = parseCreativeSpark(
+  it("switches lane subjectMode to human when brief explicitly asks for models, and skips multi-lane on non-poster domains", () => {
+    const humanSpark = parseCreativeSpark(
       JSON.stringify({
-        creativeIdea: "超现实巨字穿插",
-        aestheticQuery: "瑞士网格高反差大留白",
-        domain: "unknown_domain",
-        tone: "any",
-        excludeWords: [],
-      }),
-    );
-    expect(fallback?.domain).toBe("editorial_poster");
-    expect(fallback?.tone).toBeUndefined();
-    expect(fallback?.wantsText).toBe(true);
-    expect(parseCreativeSpark("not json")).toBeNull();
-    expect(parseCreativeSpark(JSON.stringify({ creativeIdea: "", aestheticQuery: "" }))).toBeNull();
-  });
-
-  it("parses full visual energy coordinates (density/medium/hue/skeleton/negQuery) and normalizes legacy category slugs", () => {
-    const spark = parseCreativeSpark(
-      JSON.stringify({
-        subjects: ["3D立体礼盒"],
-        creativeIdea: "红金立体狂欢视觉冲刺",
-        aestheticQuery: "高饱和红金撞色，满幅商业大促张力与强立体光影",
-        domain: "illus_graphic",
-        category: "art_illustration",
-        density: "rich",
-        medium: "3D渲染",
-        tone: "dark",
-        hue: "red",
-        skeleton: "fullbleed",
-        negQuery: "大面积留白 冷淡黑白 细线网格",
-        excludeWords: ["礼盒"],
+        goal: "展示春季女装穿搭气质",
+        tone: "明朗时髦",
+        subjects: ["春季风衣模特"],
+        directions: [
+          { idea: "街角自然抓拍", feelingQuery: "明媚春日街头抓拍松弛感", toneHint: "light" },
+          { idea: "建筑光影线条", feelingQuery: "清爽明快日光斜影都市节奏", toneHint: "light" },
+        ],
+        domain: "editorial_poster",
+        excludeWords: ["风衣"],
         wantsText: true,
       }),
+      "春季女装模特穿搭时尚大片海报",
     );
-    expect(spark).toMatchObject({
-      domain: "illus_graphic",
-      category: "illustration_art",
-      density: "rich",
-      medium: "3D渲染",
-      tone: "dark",
-      hue: "red",
-      skeleton: "fullbleed",
-      negQuery: "大面积留白 冷淡黑白 细线网格",
-    });
+    expect(humanSpark?.referenceLanes?.map((l) => l.subjectMode)).toEqual(["human", "human"]);
+
+    const iconSpark = parseCreativeSpark(
+      JSON.stringify({
+        subjects: ["半透玻璃耳机图标"],
+        creativeIdea: "半透磨砂玻璃声波折射",
+        aestheticQuery: "极简纯白浅灰居中3D玻璃折射物体",
+        domain: "illus_graphic",
+        category: "art_illustration",
+        wantsText: false,
+        excludeWords: ["耳机"],
+      }),
+      "设计一个3D玻璃耳机图标",
+    );
+    expect(iconSpark?.category).toBe("illustration_art");
+    expect(iconSpark?.referenceLanes).toBeUndefined();
+    expect(parseCreativeSpark("not json")).toBeNull();
   });
 });
 
-describe("parseSelectionResult", () => {
-  it("parses adapt_reference 6-to-1 pick with borrow/ban instructions and clean copy", () => {
-    const card = parseSelectionResult(
+describe("Block 2 scored ranking & Block 3 hi-res authoring parsers", () => {
+  it("parses Block 2 scored items sorted high-to-low, picks top >= 65, and returns 0 when all fail threshold", () => {
+    const judged = parseReferenceJudgeResult(
       JSON.stringify({
-        track: "adapt_reference",
-        selectedRefIndex: 4,
-        selectedRefReason: "编号4的4×6网格切分与高反差暗调最能放大耳机科技张力",
-        adaptedIdea: "顺着编号4的非对称网格与暗房银盐质感，让降噪耳机沿斜轴穿透静默空间",
-        borrowFromRef: "借鉴编号4的非对称结构网格切割、暗房银盐颗粒质感与左下阶梯巨字字阶反差",
-        banFromRef: "严禁带入原图的人物半身与红底色，改用荧光酸绿与石墨黑对撞并微调为3×5斜向网格",
-        forbiddenFromRef: ["男性肖像", "原猩红底", "英文专辑名"],
-        subjectScene:
-          "哑光钛金属降噪头戴耳机沿斜轴贯穿石墨黑与酸绿切割网格，耳罩边缘一束冷白硬轮廓光",
-        materialAndLight: "85mm微距硬光勾勒金属拉丝铣纹与微弱银盐颗粒",
-        palette: "石墨黑55% 酸柠绿30% 冷纸白15%",
-        headline: "“静界”",
-        subhead: "「旗舰降噪耳机」",
-        microText: ["48小时续航", "新品发布", "¥1999", "ANC PRO", "2026", "EXTRA_DROPPED"],
-        copyPlacement: "左上整格退让排主标题，底部双栏排声学参数，网格线不劈字",
+        items: [
+          {
+            index: 3,
+            score: 48,
+            pros: "暗调有质感",
+            cons: "与茶饮促销格调割裂",
+            howToUse: "不建议用",
+          },
+          {
+            index: 4,
+            score: 91,
+            pros: "蓝天明黄遮阳篷撞色与双手托举极对味",
+            cons: "需放大半价字号",
+            howToUse: "双物换两杯挂水珠青柠冷萃，上放主标下黄篷放半价",
+          },
+          {
+            index: 2,
+            score: 82,
+            pros: "夏日阳光草坪野餐很治愈",
+            cons: "放字区稍窄",
+            howToUse: "饮料换冷萃杯加青柠，顶部阴影排主标",
+          },
+          { index: 9, score: 99, pros: "越界应忽略", cons: "", howToUse: "" },
+        ],
+        summary: "首选4号碰杯撞色，次选2号草坪近景",
       }),
       6,
-      "用结构网格切割声学静默空间",
-      true,
+    );
+    expect(judged?.ranked.map((r) => [r.index, r.score])).toEqual([
+      [4, 91],
+      [2, 82],
+      [3, 48],
+    ]);
+    expect(judged?.selectedIndex).toBe(4);
+    expect(judged?.selectedScore).toBe(91);
+    expect(judged?.howToUse).toContain("双物换两杯挂水珠青柠冷萃");
+
+    const allLow = parseReferenceJudgeResult(
+      JSON.stringify({
+        items: [
+          {
+            index: 1,
+            score: 58,
+            pros: "留白干净",
+            cons: "冷淡家具风太违和",
+            howToUse: "改造成本高",
+          },
+          { index: 2, score: 42, pros: "色彩明快", cons: "画面过碎", howToUse: "不建议用" },
+        ],
+        summary: "全低于门槛，建议直接原创",
+      }),
+      6,
+    );
+    expect(allLow?.selectedIndex).toBe(0);
+    expect(allLow?.selectedScore).toBe(58);
+    expect(allLow?.howToUse).toBe("");
+  });
+
+  it("builds Block 2 judge prompt with copy density, real-asset note, flexible prop framing, and title-free meta", () => {
+    const prompt = buildReferenceJudgeUserPrompt({
+      userPrompt: "做一张青柠冷萃乌龙海报，第二杯半价",
+      goal: "激发夏日下单与拼单欲望",
+      toneAlignment: "明快亲切的新茶饮促销氛围",
+      subjects: ["两杯青柠冷萃乌龙"],
+      visualProof: ["透明杯壁细密冷凝水珠"],
+      aspectRatio: "3:4",
+      wantsText: true,
+      userAssetCount: 1,
+      contactSheet: { name: "sheet.jpg", mimeType: "image/jpeg", data: Buffer.from("x") },
+      candidateMeta: [
+        { title: "不该泄露的原图标题", origin: "personal-library", tone: "light", style: "摄影" },
+        {
+          title: "蓝天遮阳篷碰杯",
+          origin: "public-inspiration",
+          tone: "light",
+          style: "摄影",
+        },
+      ],
+      referenceStrategy: "library_first",
+    });
+
+    expect(prompt).toContain("目标：激发夏日下单与拼单欲望");
+    expect(prompt).toContain("格调定位：明快亲切的新茶饮促销氛围");
+    expect(prompt).toContain("参考主角（按构图取舍，不要求全塞）：两杯青柠冷萃乌龙");
+    expect(prompt).toContain("信息较密");
+    expect(prompt).toContain("用户已上传 1 张真实产品/品牌素材图");
+    expect(prompt).toContain("编号 1（【个人资产库优先】 · 摄影 · 浅底）");
+    expect(prompt).not.toContain("不该泄露的原图标题");
+  });
+
+  it("parses Block 3 universal zero-patch adaptation JSON, deduplicates textSlots, and enforces wantsTextDefault=false", () => {
+    const card = parseHiResAdaptationResult(
+      JSON.stringify({
+        toneAdjust: "",
+        changes: [
+          "将画面下半部分海面替换为连绵起伏的山野草坪与远景露营帐篷轮廓",
+          "将右上角小标志替换为极简山峰落日线条徽标",
+        ],
+        textSlots: [
+          { slot: "画面中上方横跨照片上边缘的巨型主标题位", text: "“山野落日音乐节”" },
+          { slot: "左上角第一列下方单行小字位", text: "7月18日" },
+          { slot: "重复项应被去重", text: "7 月 18 日" },
+          { slot: "左上角第三列下方两行小字位", text: "价格\n168元" },
+        ],
+        qaBanWords: ["Polaroid", "FUJIFILM", "海面海浪"],
+      }),
+      {
+        selectedRefIndex: 1,
+        selectedRefReason: "落日宽边画报构图与氛围高度契合",
+        defaultIdea: "山野落日露营音乐节",
+        wantsTextDefault: true,
+        subjects: ["山野草坪", "露营帐篷"],
+        visualProof: ["落日暮色草坡剪影"],
+        toneAlignment: "温暖松弛、微醺浪漫",
+      },
     );
 
     expect(card).toMatchObject({
       track: "adapt_reference",
-      selectedRefIndex: 4,
-      idea: "顺着编号4的非对称网格与暗房银盐质感，让降噪耳机沿斜轴穿透静默空间",
-      headline: "静界",
-      subhead: "旗舰降噪耳机",
-      microText: ["48小时续航", "新品发布", "¥1999", "ANC PRO", "2026"],
-      wantsText: true,
+      selectedRefIndex: 1,
+      headline: "山野落日音乐节",
+      subhead: "7月18日",
+      microText: ["价格 / 168元"],
+      visualChanges: [
+        "将画面下半部分海面替换为连绵起伏的山野草坪与远景露营帐篷轮廓",
+        "将右上角小标志替换为极简山峰落日线条徽标",
+      ],
+      textSlots: [
+        { slot: "画面中上方横跨照片上边缘的巨型主标题位", text: "山野落日音乐节" },
+        { slot: "左上角第一列下方单行小字位", text: "7月18日" },
+        { slot: "左上角第三列下方两行小字位", text: "价格 / 168元" },
+      ],
       referenceEssence: {
-        borrowFromRef: "借鉴编号4的非对称结构网格切割、暗房银盐颗粒质感与左下阶梯巨字字阶反差",
-        forbiddenFromRef: ["男性肖像", "原猩红底", "英文专辑名"],
+        forbiddenFromRef: ["Polaroid", "FUJIFILM", "海面海浪"],
       },
     });
-  });
 
-  it("forces original_concept when selectedRefIndex is out of range and strips text when wantsTextDefault=false", () => {
-    const card = parseSelectionResult(
+    const noTextOriginal = parseOriginalConceptResult(
       JSON.stringify({
-        track: "adapt_reference",
-        selectedRefIndex: 9,
-        selectedRefReason: "越界编号",
-        subjectScene: "一只通透磨砂玻璃耳机3D图标悬浮于柔光浅灰空间中央",
-        materialAndLight: "柔和棚拍漫射光与玻璃焦散折射",
+        idea: "无字纯图玻璃图标",
+        scene: "一只半透磨砂玻璃耳机图标悬浮于浅灰柔光空间正中",
+        light: "柔和双侧棚拍漫射光",
+        palette: "浅灰80% 冰川银20%",
         headline: "不该出现的字",
       }),
-      6,
-      "磨砂玻璃焦散3D图标",
-      false,
+      {
+        defaultIdea: "玻璃耳机图标",
+        wantsTextDefault: false,
+        subjects: ["耳机图标"],
+      },
     );
-
-    expect(card?.track).toBe("original_concept");
-    expect(card?.selectedRefIndex).toBe(0);
-    expect(card?.wantsText).toBe(false);
-    expect(card?.headline).toBe("");
-    expect(card?.microText).toEqual([]);
-  });
-});
-
-describe("buildSelectionUserPrompt", () => {
-  it("lists all 6 numbered contact-sheet candidates with personal-library priority markers", () => {
-    const prompt = buildSelectionUserPrompt({
-      userPrompt: "做一张极简茶罐静物图",
-      aspectRatio: "3:4",
-      pureNoText: false,
-      wantsText: false,
-      creativeIdea: "微缩失重宣纸山谷",
-      userAssetCount: 1,
-      contactSheet: { name: "sheet.jpg", mimeType: "image/jpeg", data: Buffer.from("x") },
-      candidateMeta: [
-        { title: "个人品牌棚拍", origin: "personal-library", tone: "light", style: "摄影" },
-        {
-          title: "公共静物参考",
-          origin: "public-inspiration",
-          tone: "light",
-          style: "摄影",
-          paletteSummary: "#F5F2EB(65%)",
-        },
-      ],
-      referenceStrategy: "library_only",
-    });
-
-    expect(prompt).toContain("第 1 步创意方向：微缩失重宣纸山谷");
-    expect(prompt).toContain("编号 1（【个人资产库优先】）：《个人品牌棚拍》");
-    expect(prompt).toContain("编号 2（公共灵感库）：《公共静物参考》");
-    expect(prompt).toContain("纯画面无字");
-    expect(prompt).toContain("只参考个人资产库");
-  });
-
-  it("uses neutral origin labels under default auto strategy without biasing toward personal library", () => {
-    const prompt = buildSelectionUserPrompt({
-      userPrompt: "做一张极简茶罐静物图",
-      aspectRatio: "3:4",
-      pureNoText: false,
-      wantsText: false,
-      creativeIdea: "微缩失重宣纸山谷",
-      userAssetCount: 0,
-      contactSheet: { name: "sheet.jpg", mimeType: "image/jpeg", data: Buffer.from("x") },
-      candidateMeta: [
-        { title: "个人品牌棚拍", origin: "personal-library", tone: "light", style: "摄影" },
-        { title: "公共静物参考", origin: "public-inspiration", tone: "light", style: "摄影" },
-      ],
-      referenceStrategy: "auto",
-    });
-
-    expect(prompt).toContain("编号 1（个人资产库）：《个人品牌棚拍》");
-    expect(prompt).not.toContain("【个人资产库优先】");
-    expect(prompt).toContain("编号 2（公共灵感库）：《公共静物参考》");
+    expect(noTextOriginal?.track).toBe("original_concept");
+    expect(noTextOriginal?.wantsText).toBe(false);
+    expect(noTextOriginal?.headline).toBe("");
   });
 });

@@ -203,7 +203,7 @@ export function isTransientModelError(error: unknown): boolean {
     );
   return (
     isRetryableProviderUnavailable(error) &&
-    !/insufficient_quota|credit_balance_exhausted|no credits remaining|exceeded your current quota|quota exhausted|(?:chatgpt|5-hour|weekly(?: \(7-day\))?|monthly) usage limit|credit balance|insufficient (?:funds|balance|credits)|out of budget/.test(
+    !/insufficient_quota|credit_balance_exhausted|no credits remaining|exceeded your current quota|quota exhausted|(?:chatgpt|5-hour|weekly(?: \(7-day\))?|monthly) usage limit|credit balance|insufficient (?:funds|balance|credits)|out of budget|spend(?:ing)? cap/.test(
       text,
     ) &&
     // OpenAI's per-minute limits link to billing as a way to raise them.

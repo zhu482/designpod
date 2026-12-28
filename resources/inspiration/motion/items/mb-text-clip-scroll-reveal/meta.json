@@ -1,0 +1,136 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-text-clip-scroll-reveal",
+  "name": "巨幕裁切文字视差显影",
+  "name_en": "Text Clip-Path Scroll Depth Reveal",
+  "category": "typography",
+  "tags": [
+    "clip-path",
+    "typography",
+    "scroll-reveal",
+    "parallax",
+    "mask",
+    "hero",
+    "裁切",
+    "视差",
+    "显影",
+    "巨字"
+  ],
+  "content_shape": "single-hero-media",
+  "narrative_jobs": [
+    "establish-atmosphere",
+    "reveal-payoff"
+  ],
+  "energy_role": "signature",
+  "footprint": "full-viewport",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "scroll",
+    "timeline"
+  ],
+  "placements": [
+    "hero",
+    "full-bleed"
+  ],
+  "intents": [
+    "reveal",
+    "scroll-story",
+    "showcase"
+  ],
+  "requires_assets": [
+    "single-image"
+  ],
+  "feel": "heavy",
+  "quality_score": 9.2,
+  "risk_tier": "safe",
+  "summary": "纯原生 CSS clip-path 裁切显影与双向巨字视差联动主视觉摄影，随滚动或时间轴 t∈[0,1] 完成取景窗展开、内图 1.28→1.0 景深回缩与双行巨字锋利擦出。",
+  "use_when": [
+    "旗舰产品发布页、建筑空间或设计年鉴的开屏叙事",
+    "需要用巨型标题与单张高质量主图完成震撼首拍",
+    "视频片头或 PPT 章节封面从暗槽擦出主标题与配图"
+  ],
+  "avoid_when": [
+    "长文说明页或高密度后台表单",
+    "无高分辨率横幅主视觉图片时"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "等比收窄巨字字号与水平视差幅度，保持取景窗与双行标题在窄屏完整呈现",
+    "reduced_motion": "取消滚动钉屏与裁切遮罩，直接完整静态展示主视觉大图与双行标题"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
+  "slots": [
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "16:9 或 4:3 高张力建筑/产品主视觉摄影"
+    },
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部章节编号或英文标识"
+    },
+    {
+      "key": "headline_top",
+      "type": "text",
+      "required": true,
+      "desc": "上方巨型主标题词（建议 4~10 字符）"
+    },
+    {
+      "key": "headline_bottom",
+      "type": "text",
+      "required": true,
+      "desc": "下方巨型主标题词（建议 4~10 字符）"
+    },
+    {
+      "key": "subcopy",
+      "type": "text",
+      "required": false,
+      "desc": "底部单行精炼说明文字"
+    }
+  ],
+  "params": {
+    "runway_vh": {
+      "default": 230,
+      "range": [
+        180,
+        300
+      ],
+      "desc": "网页滚道高度（vh）"
+    },
+    "parallax_pct": {
+      "default": 14,
+      "range": [
+        6,
+        24
+      ],
+      "desc": "双行巨字反向水平视差幅度（%）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "codrops/TextClipScroll",
+    "license": "MIT"
+  }
+}

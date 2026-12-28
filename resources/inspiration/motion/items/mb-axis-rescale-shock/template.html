@@ -1,0 +1,913 @@
+<!-- MOTION BLOCK: mb-axis-rescale-shock | 1:1 ShotCraft AxisRescaleShockV2 (Apache-2.0) + DesignPod tokens -->
+<section class="mb-ars" data-motion-id="mb-axis-rescale-shock">
+  <div class="mb-ars__ambient" aria-hidden="true"></div>
+
+  <div class="mb-ars__cam">
+    <header class="mb-ars__head">
+      <div class="mb-ars__head-l">
+        <div class="mb-ars__eyebrow" data-slot="eyebrow">
+          <span class="mb-ars__dot" aria-hidden="true"></span>
+          <span>RENDERS · FY2026</span>
+        </div>
+        <h2 class="mb-ars__title" data-slot="headline">Monthly renders</h2>
+      </div>
+      <div class="mb-ars__head-r">
+        <div class="mb-ars__kpi-label" data-slot="kpi_label">FY total</div>
+        <div class="mb-ars__kpi-val" aria-live="polite">493k</div>
+      </div>
+    </header>
+
+    <div class="mb-ars__plot" data-slot="series">
+      <canvas class="mb-ars__canvas" aria-hidden="true"></canvas>
+
+      <div class="mb-ars__ticks" aria-hidden="true"></div>
+      <div class="mb-ars__months" aria-hidden="true"></div>
+
+      <div class="mb-ars__callout" data-slot="callout">
+        <div class="mb-ars__callout-card">
+          <div class="mb-ars__callout-val">340k</div>
+          <div class="mb-ars__callout-sub">▲ 372% vs Nov</div>
+        </div>
+        <div class="mb-ars__callout-tip" aria-hidden="true"></div>
+      </div>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-axis-rescale-shock">
+  .mb-ars {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 24px;
+    overflow: hidden;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Inter, Arial, sans-serif;
+    user-select: none;
+  }
+  .mb-ars__ambient {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 68% 54% at 24% 8%, color-mix(in srgb, var(--accent-soft, var(--ink)) 16%, transparent), transparent 72%),
+      radial-gradient(ellipse 56% 48% at 92% 90%, color-mix(in srgb, var(--accent-warm, var(--muted)) 16%, transparent), transparent 74%);
+  }
+  .mb-ars__cam {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-origin: 60% 45%;
+    will-change: transform;
+  }
+  .mb-ars__head {
+    position: absolute;
+    top: 34px;
+    left: 40px;
+    right: 40px;
+    z-index: 4;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    pointer-events: none;
+  }
+  .mb-ars__head-l {
+    min-width: 0;
+  }
+  .mb-ars__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .mb-ars__dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--ink));
+  }
+  .mb-ars__title {
+    margin: 8px 0 0;
+    font-size: clamp(28px, 5vw, 52px);
+    font-weight: 840;
+    letter-spacing: -0.04em;
+    line-height: 0.96;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .mb-ars__head-r {
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .mb-ars__kpi-label {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .mb-ars__kpi-val {
+    margin-top: 8px;
+    font-size: clamp(28px, 5vw, 52px);
+    font-weight: 840;
+    letter-spacing: -0.04em;
+    line-height: 0.96;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    will-change: transform, color;
+  }
+  .mb-ars__plot {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    will-change: transform;
+  }
+  .mb-ars__canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .mb-ars__ticks {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .mb-ars__tick-zero {
+    position: absolute;
+    font-size: 13px;
+    font-weight: 560;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+  .mb-ars__tick-slot {
+    position: absolute;
+    width: 72px;
+    height: 20px;
+    overflow: hidden;
+  }
+  .mb-ars__tick-old,
+  .mb-ars__tick-new {
+    position: absolute;
+    inset: 0;
+    font-size: 13px;
+    font-weight: 560;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    line-height: 20px;
+    will-change: transform, opacity, filter;
+  }
+  .mb-ars__months {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .mb-ars__month {
+    position: absolute;
+    width: 48px;
+    text-align: center;
+    font-size: 12.5px;
+    font-weight: 560;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    will-change: opacity, color;
+  }
+  .mb-ars__callout {
+    position: absolute;
+    width: 158px;
+    height: 66px;
+    pointer-events: none;
+    transform-origin: 100% 50%;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-ars__callout-card {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    padding: 0 14px;
+    box-sizing: border-box;
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: var(--mb-ars-shock, var(--ink));
+    color: var(--mb-ars-on-shock, var(--bg));
+    box-shadow: var(--shadow-elevated, 0 16px 36px color-mix(in srgb, var(--ink) 18%, transparent));
+  }
+  .mb-ars__callout-val {
+    font-size: 32px;
+    font-weight: 840;
+    letter-spacing: -0.04em;
+    line-height: 0.96;
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-ars__callout-sub {
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 680;
+    font-variant-numeric: tabular-nums;
+    opacity: 0;
+  }
+  .mb-ars__callout-tip {
+    position: absolute;
+    right: -5px;
+    top: 28px;
+    width: 10px;
+    height: 10px;
+    z-index: 1;
+    background: var(--mb-ars-shock, var(--ink));
+    transform: rotate(45deg);
+  }
+  @media (max-width: 620px) {
+    .mb-ars {
+      border-radius: 18px;
+      min-height: 340px;
+    }
+    .mb-ars__head {
+      top: 22px;
+      left: 20px;
+      right: 20px;
+    }
+    .mb-ars__month:nth-child(even) {
+      display: none;
+    }
+    .mb-ars__callout {
+      width: 132px;
+      height: 58px;
+    }
+    .mb-ars__callout-val {
+      font-size: 26px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-ars__cam,
+    .mb-ars__plot,
+    .mb-ars__kpi-val,
+    .mb-ars__tick-old,
+    .mb-ars__tick-new,
+    .mb-ars__callout {
+      filter: none !important;
+      transform: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-axis-rescale-shock">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-axis-rescale-shock"] = function mountAxisRescaleShock(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const camEl = root.querySelector(".mb-ars__cam");
+    const plotEl = root.querySelector(".mb-ars__plot");
+    const canvas = root.querySelector(".mb-ars__canvas");
+    const ctx = canvas ? canvas.getContext("2d") : null;
+    const eyebrowEl = root.querySelector(".mb-ars__eyebrow");
+    const titleEl = root.querySelector(".mb-ars__title");
+    const kpiLabelEl = root.querySelector(".mb-ars__kpi-label");
+    const kpiValEl = root.querySelector(".mb-ars__kpi-val");
+    const ticksWrap = root.querySelector(".mb-ars__ticks");
+    const monthsWrap = root.querySelector(".mb-ars__months");
+    const calloutEl = root.querySelector(".mb-ars__callout");
+    const calloutSubEl = root.querySelector(".mb-ars__callout-sub");
+
+    const TOTAL_FRAMES = 168;
+    const DATA = [22, 30, 26, 38, 35, 47, 44, 58, 55, 66, 72, 340];
+    const N = DATA.length;
+    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const OLD_MAX = typeof opts.old_max === "number" ? opts.old_max : 100;
+    const NEW_MAX = typeof opts.new_max === "number" ? opts.new_max : 400;
+    const OLD_LABELS = [0.25, 0.5, 0.75, 1].map((r) => `${Math.round(OLD_MAX * r)}k`);
+    const NEW_LABELS = [0.25, 0.5, 0.75, 1].map((r) => `${Math.round(NEW_MAX * r)}k`);
+
+    const DRAW0 = 14;
+    const DRAW1 = 56;
+    const WARN = 50;
+    const SHOCK0 = 62;
+    const SHOCK1 = 76;
+    const BEAT = 94;
+    const RESCALE1 = 108;
+    const MARK = 106;
+
+    const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function bezier(x1, y1, x2, y2) {
+      if (x1 === y1 && x2 === y2) return clamp01;
+      const ax = 1 - 3 * x2 + 3 * x1;
+      const bx = 3 * x2 - 6 * x1;
+      const cx = 3 * x1;
+      const ay = 1 - 3 * y2 + 3 * y1;
+      const by = 3 * y2 - 6 * y1;
+      const cy = 3 * y1;
+      const sx = (u) => ((ax * u + bx) * u + cx) * u;
+      const sy = (u) => ((ay * u + by) * u + cy) * u;
+      const dx = (u) => (3 * ax * u + 2 * bx) * u + cx;
+      const solve = (x) => {
+        let u = x;
+        for (let i = 0; i < 8; i++) {
+          const err = sx(u) - x;
+          if (Math.abs(err) < 1e-6) return u;
+          const d = dx(u);
+          if (Math.abs(d) < 1e-6) break;
+          u -= err / d;
+        }
+        let lo = 0;
+        let hi = 1;
+        u = x;
+        for (let i = 0; i < 32; i++) {
+          const v = sx(u);
+          if (Math.abs(v - x) < 1e-6) break;
+          if (v < x) lo = u;
+          else hi = u;
+          u = (lo + hi) / 2;
+        }
+        return u;
+      };
+      return (t) => (t <= 0 ? 0 : t >= 1 ? 1 : sy(solve(t)));
+    }
+
+    const EASE = {
+      snappy: bezier(0.16, 1, 0.3, 1),
+      out: bezier(0.22, 1, 0.36, 1),
+      smooth: bezier(0.65, 0, 0.35, 1),
+      swift: bezier(0.4, 0, 0.2, 1),
+      exit: bezier(0.7, 0, 0.84, 0),
+      overshoot: bezier(0.34, 1.45, 0.64, 1),
+      shock: bezier(0.7, 0, 0.36, 1.06),
+    };
+    const ramp = (frame, start, dur, ease = EASE.snappy) => ease(clamp01((frame - start) / Math.max(1e-6, dur)));
+
+    function parseColor(raw, fallback) {
+      const s = (raw || "").trim();
+      const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s);
+      if (hex) {
+        const h = hex[1].length === 3 ? hex[1].split("").map((c) => c + c).join("") : hex[1];
+        return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+      }
+      const rgb = /^rgba?\(([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(s);
+      if (rgb) return [Math.round(+rgb[1]), Math.round(+rgb[2]), Math.round(+rgb[3])];
+      return fallback;
+    }
+    const rgbStr = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`;
+    const mixRgb = (a, b, t) => [
+      Math.round(mix(a[0], b[0], t)),
+      Math.round(mix(a[1], b[1], t)),
+      Math.round(mix(a[2], b[2], t)),
+    ];
+
+    let palette = {
+      bg: [245, 245, 247],
+      surface: [255, 255, 255],
+      ink: [20, 21, 24],
+      muted: [102, 104, 113],
+      warm: [240, 182, 153],
+      shock: [196, 85, 45],
+      onShock: [255, 250, 246],
+      dark: false,
+    };
+
+    function refreshPalette() {
+      const cs = getComputedStyle(root);
+      const bg = parseColor(cs.getPropertyValue("--bg"), [245, 245, 247]);
+      const surface = parseColor(cs.getPropertyValue("--surface"), [255, 255, 255]);
+      const ink = parseColor(cs.getPropertyValue("--ink"), [20, 21, 24]);
+      const muted = parseColor(cs.getPropertyValue("--muted"), [102, 104, 113]);
+      const warm = parseColor(cs.getPropertyValue("--accent-warm"), [240, 182, 153]);
+      const lum = (0.299 * surface[0] + 0.587 * surface[1] + 0.114 * surface[2]) / 255;
+      const dark = lum < 0.5;
+      // Derive a high-contrast terracotta/amber shock accent strictly from theme tokens
+      const shock = dark
+        ? mixRgb(warm, [242, 154, 92], 0.35)
+        : mixRgb(warm, [186, 62, 34], 0.62);
+      const onShock = dark ? [18, 19, 22] : [255, 251, 246];
+      palette = { bg, surface, ink, muted, warm, shock, onShock, dark };
+      root.style.setProperty("--mb-ars-shock", rgbStr(shock, 1));
+      root.style.setProperty("--mb-ars-on-shock", rgbStr(onShock, 1));
+    }
+
+    // Build static DOM tick and month nodes once
+    if (ticksWrap) ticksWrap.innerHTML = "";
+    const zeroEl = document.createElement("div");
+    zeroEl.className = "mb-ars__tick-zero";
+    zeroEl.textContent = "0";
+    if (ticksWrap) ticksWrap.appendChild(zeroEl);
+
+    const tickSlots = OLD_LABELS.map((label, i) => {
+      const slot = document.createElement("div");
+      slot.className = "mb-ars__tick-slot";
+      const oldEl = document.createElement("div");
+      oldEl.className = "mb-ars__tick-old";
+      oldEl.textContent = label;
+      const newEl = document.createElement("div");
+      newEl.className = "mb-ars__tick-new";
+      newEl.textContent = NEW_LABELS[i];
+      slot.append(oldEl, newEl);
+      if (ticksWrap) ticksWrap.appendChild(slot);
+      return { slot, oldEl, newEl };
+    });
+
+    if (monthsWrap) monthsWrap.innerHTML = "";
+    const monthEls = MONTHS.map((m) => {
+      const el = document.createElement("div");
+      el.className = "mb-ars__month";
+      el.textContent = m;
+      if (monthsWrap) monthsWrap.appendChild(el);
+      return el;
+    });
+
+    let g = {
+      w: 924,
+      h: 520,
+      m: 40,
+      x0: 112,
+      x1: 868,
+      ceil: 184,
+      base: 438,
+      ph: 254,
+      shockTop: 76,
+    };
+
+    function layout() {
+      const rect = root.getBoundingClientRect();
+      const w = Math.max(280, rect.width || 924);
+      const h = Math.max(320, rect.height || 520);
+      const narrow = w < 620;
+      const m = narrow ? 20 : 40;
+      const x0 = narrow ? 64 : 112;
+      const x1 = w - (narrow ? 34 : 54);
+      const ceil = Math.round(h * (narrow ? 0.37 : 0.36));
+      const base = Math.round(h * (narrow ? 0.85 : 0.845));
+      const ph = base - ceil;
+      const shockTop = Math.max(26, Math.round(ceil - ph * 0.42));
+      g = { w, h, m, x0, x1, ceil, base, ph, shockTop };
+
+      if (canvas) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      zeroEl.style.left = `${m}px`;
+      zeroEl.style.top = `${base - 19}px`;
+      tickSlots.forEach((t, i) => {
+        const ty = base - ((i + 1) / 4) * ph;
+        t.slot.style.left = `${m}px`;
+        t.slot.style.top = `${(ty - 24).toFixed(1)}px`;
+      });
+      monthEls.forEach((el, i) => {
+        const mx = x0 + (i / (N - 1)) * (x1 - x0);
+        el.style.left = `${(mx - 24).toFixed(1)}px`;
+        el.style.top = `${base + 14}px`;
+      });
+    }
+
+    const xOf = (i) => g.x0 + (i / (N - 1)) * (g.x1 - g.x0);
+    const tickY = (i) => g.base - ((i + 1) / 4) * g.ph;
+
+    // Precompute hatch canvas pattern on demand
+    function makeHatchPattern() {
+      const p = document.createElement("canvas");
+      p.width = 10;
+      p.height = 10;
+      const pc = p.getContext("2d");
+      if (!pc) return null;
+      pc.strokeStyle = rgbStr(palette.ink, palette.dark ? 0.14 : 0.13);
+      pc.lineWidth = 1.4;
+      pc.beginPath();
+      pc.moveTo(-2, 10);
+      pc.lineTo(10, -2);
+      pc.moveTo(4, 14);
+      pc.lineTo(14, 4);
+      pc.stroke();
+      return ctx ? ctx.createPattern(p, "repeat") : null;
+    }
+
+    function findPierceFrame() {
+      const nyBase = g.base - (DATA[N - 2] / OLD_MAX) * g.ph;
+      for (let f = SHOCK0; f <= SHOCK1; f += 0.25) {
+        const hy = mix(nyBase, g.shockTop, ramp(f, SHOCK0, SHOCK1 - SHOCK0, EASE.shock));
+        if (hy <= g.ceil) return f;
+      }
+      return SHOCK1;
+    }
+
+    function renderFrame(rawFrame) {
+      if (!ctx) return;
+      const frame = reduced ? TOTAL_FRAMES : rawFrame;
+      const rescaleP = ramp(frame, BEAT, RESCALE1 - BEAT, EASE.snappy);
+      const range = mix(OLD_MAX, NEW_MAX, rescaleP);
+      const yOf = (v) => g.base - (v / range) * g.ph;
+      const rule = (d) => ramp(frame, d, 20, EASE.snappy);
+
+      // Historical draw Jan -> Nov
+      const drawT = ramp(frame, DRAW0, DRAW1 - DRAW0, EASE.swift) * (N - 2);
+      const pts = [];
+      for (let i = 0; i <= Math.floor(drawT); i++) {
+        pts.push([xOf(i), yOf(DATA[i])]);
+      }
+      if (drawT < N - 2 && drawT > Math.floor(drawT)) {
+        const i = Math.floor(drawT);
+        const f = drawT - i;
+        pts.push([mix(xOf(i), xOf(i + 1), f), mix(yOf(DATA[i]), yOf(DATA[i + 1]), f)]);
+      }
+
+      // Outlier shock segment
+      const shockT = ramp(frame, SHOCK0, SHOCK1 - SHOCK0, EASE.shock);
+      const nx = xOf(N - 2);
+      const ny = yOf(DATA[N - 2]);
+      const topY = mix(g.shockTop, yOf(DATA[N - 1]), rescaleP);
+      const hx = mix(nx, g.x1, Math.min(1, shockT));
+      const hy = mix(ny, topY, shockT);
+      const shockOn = frame >= SHOCK0;
+
+      const nyBase = g.base - (DATA[N - 2] / OLD_MAX) * g.ph;
+      const crossX = nx + ((nyBase - g.ceil) / Math.max(1, nyBase - g.shockTop)) * (g.x1 - nx);
+      const pierceF = findPierceFrame();
+      const sinceP = frame - pierceF;
+      const pierced = shockOn && hy <= g.ceil + 0.5 && rescaleP < 0.02;
+      const crack = sinceP >= 0 ? ramp(frame, pierceF, 8, EASE.snappy) * (1 - ramp(frame, BEAT, 14, EASE.smooth)) : 0;
+
+      // Chart shake + KPI impact jolt
+      const kick = !reduced && sinceP >= 0 && sinceP < 14
+        ? 6 * Math.exp(-sinceP / 3.4) * Math.sin(sinceP * 1.8)
+        : 0;
+      const sinceTop = frame - (SHOCK1 - 2);
+      const kpiKick = !reduced && sinceTop >= 0 && sinceTop < 16
+        ? -8 * Math.exp(-sinceTop / 3.8) * Math.cos(sinceTop * 1.5)
+        : 0;
+
+      const warn = ramp(frame, WARN, 10, EASE.out) * (1 - ramp(frame, BEAT, 12, EASE.out));
+      const hang = shockOn ? ramp(frame, SHOCK1 - 4, 8, EASE.out) * (1 - ramp(frame, BEAT, 14, EASE.out)) : 0;
+      const shockW = mix(6, 3.6, ramp(frame, BEAT, 16, EASE.out));
+      const markS = ramp(frame, MARK, 12, EASE.overshoot);
+      const ripple = ramp(frame, MARK + 2, 20, EASE.out);
+      const valS = ramp(frame, MARK + 4, 14, EASE.overshoot);
+      const totalP = ramp(frame, MARK + 2, 20, EASE.snappy);
+      const cam = reduced ? 1 : mix(1, 1.018, ramp(frame, 0, TOTAL_FRAMES, EASE.smooth));
+
+      // Header & KPI DOM
+      if (camEl) camEl.style.transform = `scale(${cam.toFixed(4)})`;
+      if (eyebrowEl) eyebrowEl.style.opacity = ramp(frame, 0, 12, EASE.out).toFixed(3);
+      if (titleEl) {
+        const tp = ramp(frame, 2, 18, EASE.snappy);
+        titleEl.style.opacity = tp.toFixed(3);
+        titleEl.style.transform = `translateY(${((1 - tp) * 10).toFixed(2)}px)`;
+      }
+      if (kpiLabelEl) {
+        kpiLabelEl.style.opacity = ramp(frame, 6, 14, EASE.out).toFixed(3);
+        kpiLabelEl.style.color = totalP > 0.5 ? rgbStr(palette.shock, 1) : rgbStr(palette.muted, 1);
+      }
+      if (kpiValEl) {
+        kpiValEl.style.opacity = ramp(frame, 8, 14, EASE.out).toFixed(3);
+        kpiValEl.style.transform = `translateY(${kpiKick.toFixed(2)}px)`;
+        kpiValEl.style.color = totalP > 0.5 ? rgbStr(palette.shock, 1) : rgbStr(palette.ink, 1);
+        kpiValEl.textContent = `${Math.round(mix(493, 833, totalP))}k`;
+      }
+      if (plotEl) plotEl.style.transform = `translateY(${kick.toFixed(2)}px)`;
+
+      // Y-axis ticks swap
+      zeroEl.style.opacity = rule(4).toFixed(3);
+      tickSlots.forEach((t, i) => {
+        const sw = ramp(frame, BEAT + (3 - i) * 2, 12, EASE.snappy);
+        const top = i === 3;
+        t.slot.style.opacity = rule(4 + i * 2).toFixed(3);
+        t.oldEl.style.opacity = (1 - sw).toFixed(3);
+        t.oldEl.style.transform = `translateY(${(sw * 22).toFixed(2)}px)`;
+        t.oldEl.style.color = top && warn > 0.02 ? rgbStr(palette.shock, 1) : rgbStr(palette.muted, 1);
+        t.oldEl.style.fontWeight = top ? String(Math.round(mix(560, 760, warn))) : "560";
+        const b = !reduced && sw > 0.02 && sw < 0.98 ? Math.sin(Math.PI * sw) * 1.8 : 0;
+        t.oldEl.style.filter = b > 0.1 ? `blur(${b.toFixed(2)}px)` : "none";
+
+        t.newEl.style.opacity = sw.toFixed(3);
+        t.newEl.style.transform = `translateY(${((sw - 1) * 22).toFixed(2)}px)`;
+        t.newEl.style.filter = b > 0.1 ? `blur(${b.toFixed(2)}px)` : "none";
+      });
+
+      // X-axis months
+      monthEls.forEach((el, i) => {
+        el.style.opacity = ramp(frame, 6 + i, 12, EASE.out).toFixed(3);
+        const isLast = i === N - 1 && shockOn;
+        el.style.color = isLast ? rgbStr(palette.shock, 1) : rgbStr(palette.muted, 1);
+        el.style.fontWeight = isLast ? "760" : "560";
+      });
+
+      // True-value callout badge
+      if (calloutEl) {
+        if (valS > 0.005) {
+          const cw = root.getBoundingClientRect().width < 620 ? 132 : 158;
+          const ch = root.getBoundingClientRect().width < 620 ? 58 : 66;
+          calloutEl.style.left = `${(hx - 20 - cw).toFixed(1)}px`;
+          calloutEl.style.top = `${(hy - ch / 2).toFixed(1)}px`;
+          calloutEl.style.opacity = Math.min(1, valS * 1.6).toFixed(3);
+          calloutEl.style.transform = `scale(${valS.toFixed(4)})`;
+          if (calloutSubEl) {
+            calloutSubEl.style.opacity = (0.92 * ramp(frame, MARK + 10, 10, EASE.out)).toFixed(3);
+          }
+        } else {
+          calloutEl.style.opacity = "0";
+        }
+      }
+
+      // ── Paint high-DPI Canvas ──
+      ctx.clearRect(0, 0, g.w, g.h);
+      const xrEdge = g.w - g.m;
+
+      // Base 3 horizontal gridlines
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = rgbStr(palette.ink, palette.dark ? 0.13 : 0.12);
+      for (let i = 0; i < 3; i++) {
+        const y = tickY(i);
+        const xEnd = mix(g.m, xrEdge, rule(2 + i * 2));
+        if (xEnd > g.m + 1) {
+          ctx.beginPath();
+          ctx.moveTo(g.m, y);
+          ctx.lineTo(xEnd, y);
+          ctx.stroke();
+        }
+      }
+
+      // Rescale dense dashed gridlines (4 intermediate lines)
+      ctx.save();
+      ctx.setLineDash([2, 5]);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = rgbStr(palette.ink, palette.dark ? 0.09 : 0.08);
+      for (let k = 0; k < 4; k++) {
+        const d = ramp(frame, BEAT + 1 + k * 2, 12, EASE.snappy);
+        if (d <= 0.01) continue;
+        const y = g.base - ((2 * k + 1) / 8) * g.ph;
+        ctx.beginPath();
+        ctx.moveTo(g.m, y);
+        ctx.lineTo(mix(g.m, xrEdge, d), y);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Hatched area fill
+      const allPts = shockOn ? [...pts, [hx, hy]] : pts;
+      if (allPts.length > 1) {
+        const hatch = makeHatchPattern();
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(allPts[0][0], g.base);
+        for (const [px, py] of allPts) ctx.lineTo(px, py);
+        ctx.lineTo(allPts[allPts.length - 1][0], g.base);
+        ctx.closePath();
+        if (hatch) {
+          ctx.fillStyle = hatch;
+          ctx.fill();
+        }
+        ctx.fillStyle = rgbStr(palette.ink, palette.dark ? 0.045 : 0.03);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Baseline rule
+      ctx.save();
+      ctx.strokeStyle = rgbStr(palette.ink, 0.9);
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(g.m, g.base);
+      ctx.lineTo(mix(g.m, xrEdge, rule(0)), g.base);
+      ctx.stroke();
+      ctx.restore();
+
+      // Ceiling rule (turns shock color on warn, splits cleanly on pierce)
+      const ceilCol = warn > 0.02 ? palette.shock : palette.ink;
+      const ceilOp = warn > 0.02 ? 0.85 + 0.15 * warn : 0.8;
+      const ceilXr = mix(g.m, xrEdge, rule(2));
+      const gap = 14 * crack;
+      ctx.save();
+      ctx.strokeStyle = rgbStr(ceilCol, ceilOp);
+      ctx.lineWidth = 1.8;
+      if (crack <= 0.001) {
+        ctx.beginPath();
+        ctx.moveTo(g.m, g.ceil);
+        ctx.lineTo(ceilXr, g.ceil);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(g.m, g.ceil);
+        ctx.lineTo(Math.max(g.m, crossX - gap), g.ceil);
+        ctx.moveTo(Math.min(ceilXr, crossX + gap), g.ceil);
+        ctx.lineTo(ceilXr, g.ceil);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Shatter shards launching off ceiling crack
+      if (!reduced && sinceP >= 0 && sinceP <= 32) {
+        const t = sinceP / 32;
+        for (let k = 0; k < 3; k++) {
+          const dir = k % 2 === 0 ? -1 : 1;
+          const sp = [1, 0.75, 0.55][k];
+          const sx = crossX + dir * (10 + 96 * sp * EASE.out(t));
+          const sy = g.ceil - (82 - k * 18) * EASE.out(t) + 148 * t * t;
+          const sw = [20, 15, 10][k];
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(((dir * (240 - k * 50) * t) * Math.PI) / 180);
+          ctx.fillStyle = rgbStr(palette.shock, 1 - EASE.exit(t));
+          ctx.fillRect(-sw / 2, -1.5, sw, 3);
+          ctx.restore();
+        }
+      }
+
+      // Historical curve
+      if (pts.length > 0) {
+        ctx.save();
+        ctx.strokeStyle = rgbStr(palette.ink, 1);
+        ctx.lineWidth = 3;
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        pts.forEach(([px, py], i) => {
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+
+        // Data points along historical curve
+        const dotCount = pts.length - (drawT < N - 2 ? 1 : 0);
+        for (let i = 0; i < dotCount; i++) {
+          ctx.beginPath();
+          ctx.arc(pts[i][0], pts[i][1], 3.2, 0, Math.PI * 2);
+          ctx.fillStyle = rgbStr(palette.surface, 1);
+          ctx.fill();
+          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = rgbStr(palette.ink, 1);
+          ctx.stroke();
+        }
+
+        // Drawing pen head
+        if (frame >= DRAW0 && frame < DRAW1 + 1) {
+          const last = pts[pts.length - 1];
+          ctx.beginPath();
+          ctx.arc(last[0], last[1], 4.6, 0, Math.PI * 2);
+          ctx.fillStyle = rgbStr(palette.ink, 1);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Warning pulse on Nov point
+      if (!reduced && frame >= WARN && frame < SHOCK0 + 6) {
+        const wt = ramp(frame, WARN, 16, EASE.out);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(nx, ny, mix(5, 24, wt), 0, Math.PI * 2);
+        ctx.strokeStyle = rgbStr(palette.shock, 0.72 * (1 - wt));
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Outlier flagship shock segment
+      if (shockOn) {
+        ctx.save();
+        if (hang > 0.01) {
+          ctx.beginPath();
+          ctx.moveTo(nx, ny);
+          ctx.lineTo(hx, hy);
+          ctx.strokeStyle = rgbStr(palette.shock, 0.24 * hang);
+          ctx.lineWidth = shockW + 10;
+          ctx.lineCap = "round";
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.moveTo(nx, ny);
+        ctx.lineTo(hx, hy);
+        ctx.strokeStyle = rgbStr(palette.shock, 1);
+        ctx.lineWidth = shockW;
+        ctx.lineCap = "round";
+        ctx.stroke();
+
+        if (markS <= 0) {
+          ctx.beginPath();
+          ctx.arc(hx, hy, 5.8, 0, Math.PI * 2);
+          ctx.fillStyle = rgbStr(palette.surface, 1);
+          ctx.fill();
+          ctx.lineWidth = 2.6;
+          ctx.strokeStyle = rgbStr(palette.shock, 1);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Ceiling pierce ripple
+      if (!reduced && pierced && sinceP >= 0 && sinceP < 10) {
+        const rt = ramp(frame, pierceF, 10, EASE.out);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(crossX, g.ceil, mix(4, 34, rt), 0, Math.PI * 2);
+        ctx.strokeStyle = rgbStr(palette.shock, 0.8 * (1 - rt));
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Settled endpoint ring + ripple
+      if (markS > 0.01) {
+        ctx.save();
+        if (!reduced && ripple < 1) {
+          ctx.beginPath();
+          ctx.arc(hx, hy, mix(8, 32, ripple), 0, Math.PI * 2);
+          ctx.strokeStyle = rgbStr(palette.shock, 0.6 * (1 - ripple));
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(hx, hy, 7.6 * Math.max(0.01, markS), 0, Math.PI * 2);
+        ctx.fillStyle = rgbStr(palette.shock, 1);
+        ctx.fill();
+        ctx.lineWidth = 2.6 * Math.max(0.01, markS);
+        ctx.strokeStyle = rgbStr(palette.surface, 1);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    let lastT = reduced ? 1 : 0;
+    let hostOwned = false;
+    let selfRaf = 0;
+    let selfStart = performance.now();
+
+    function stopSelfLoop() {
+      if (selfRaf) {
+        cancelAnimationFrame(selfRaf);
+        selfRaf = 0;
+      }
+    }
+
+    function setProgress(t) {
+      hostOwned = true;
+      stopSelfLoop();
+      lastT = clamp01(typeof t === "number" ? t : 0);
+      renderFrame(lastT * TOTAL_FRAMES);
+    }
+
+    function startSelfPreview() {
+      if (reduced || hostOwned) return;
+      const cycleMs = 5600;
+      const tick = (now) => {
+        if (hostOwned) return;
+        const p = ((now - selfStart) % cycleMs) / cycleMs;
+        lastT = p;
+        renderFrame(p * TOTAL_FRAMES);
+        selfRaf = requestAnimationFrame(tick);
+      };
+      selfRaf = requestAnimationFrame(tick);
+    }
+
+    const mo = typeof MutationObserver !== "undefined"
+      ? new MutationObserver(() => {
+          refreshPalette();
+          renderFrame(lastT * TOTAL_FRAMES);
+        })
+      : null;
+    if (mo) {
+      mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-preview-theme", "class", "style"] });
+      mo.observe(root, { attributes: true, attributeFilter: ["class", "style"] });
+    }
+
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          layout();
+          renderFrame(lastT * TOTAL_FRAMES);
+        })
+      : null;
+    if (ro) ro.observe(root);
+
+    refreshPalette();
+    layout();
+    renderFrame(lastT * TOTAL_FRAMES);
+    root.setMotionProgress = setProgress;
+    startSelfPreview();
+
+    return {
+      setProgress,
+      destroy() {
+        stopSelfLoop();
+        if (mo) mo.disconnect();
+        if (ro) ro.disconnect();
+      },
+    };
+  };
+</script>

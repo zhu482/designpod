@@ -1,0 +1,731 @@
+<!-- MOTION BLOCK: mb-grain-dissolve-transition | ShotCraft Apache-2.0 organic film-grain stipple dissolve via HiDPI Canvas -->
+<section class="mb-gdt" data-motion-id="mb-grain-dissolve-transition">
+  <header class="mb-gdt__head">
+    <span class="mb-gdt__eyebrow" data-slot="eyebrow">
+      <span class="mb-gdt__dot" aria-hidden="true"></span>
+      GRAIN DISSOLVE · 胶片颗粒砂化凝聚
+    </span>
+    <span class="mb-gdt__phase" aria-live="polite">
+      <span class="mb-gdt__phase-label">HOLD</span>
+      <span class="mb-gdt__phase-sep">·</span>
+      <span class="mb-gdt__phase-num">00%</span>
+    </span>
+  </header>
+
+  <div class="mb-gdt__stage" role="button" tabindex="0" aria-label="点击重播颗粒砂化凝聚转场">
+    <div class="mb-gdt__pool" aria-hidden="true">
+      <img data-pool="0" data-slot="photo_1" alt="前幕摄影画幅" />
+      <img data-pool="1" data-slot="photo_2" alt="后幕落版画幅" />
+    </div>
+    <canvas class="mb-gdt__canvas" aria-label="胶片颗粒砂化凝聚画布"></canvas>
+    <div class="mb-gdt__progress" aria-hidden="true">
+      <div class="mb-gdt__pbar"></div>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-grain-dissolve-transition">
+  .mb-gdt {
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    padding: 8px 6px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    color: var(--ink);
+    box-sizing: border-box;
+  }
+  .mb-gdt__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .mb-gdt__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .mb-gdt__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+  .mb-gdt__phase {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--muted);
+  }
+  .mb-gdt__phase-label {
+    color: var(--ink);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+  .mb-gdt__stage {
+    position: relative;
+    flex: 1;
+    min-height: 260px;
+    width: 100%;
+    border-radius: 22px;
+    overflow: hidden;
+    background: var(--surface-subtle, var(--surface));
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, var(--shadow-card));
+    cursor: pointer;
+    user-select: none;
+  }
+  .mb-gdt__stage:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .mb-gdt__pool {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .mb-gdt__canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .mb-gdt__progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: color-mix(in srgb, var(--ink) 12%, transparent);
+    pointer-events: none;
+  }
+  .mb-gdt__pbar {
+    height: 100%;
+    width: 100%;
+    background: var(--accent);
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-gdt__pbar {
+      transition: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-grain-dissolve-transition">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-grain-dissolve-transition"] = function mountGrainDissolveTransition(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const stage = root.querySelector(".mb-gdt__stage");
+    const canvas = root.querySelector(".mb-gdt__canvas");
+    const ctx = canvas ? canvas.getContext("2d") : null;
+    const phaseLabelEl = root.querySelector(".mb-gdt__phase-label");
+    const phaseNumEl = root.querySelector(".mb-gdt__phase-num");
+    const pbar = root.querySelector(".mb-gdt__pbar");
+    const poolImgs = Array.from(root.querySelectorAll(".mb-gdt__pool img"));
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const durationMs = typeof opts.duration_ms === "number" ? opts.duration_ms : 3600;
+    const particleCount = typeof opts.particle_count === "number" ? opts.particle_count : 280;
+
+    // ShotCraft easing & deterministic PRNG primitives
+    const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+    const E = {
+      outCubic: (t) => 1 - Math.pow(1 - t, 3),
+      inCubic: (t) => t * t * t,
+      inQuart: (t) => t * t * t * t,
+      inOutCubic: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+    };
+    const seg = (t, t0, t1, ease) => ease(clamp((t - t0) / Math.max(1e-6, t1 - t0)));
+    const rand = (seed) => {
+      const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+      return x - Math.floor(x);
+    };
+
+    // Deterministic sand motes (ShotCraft GrainDissolve dispersion -> inQuart re-capture)
+    const SAND = Array.from({ length: particleCount }, (_, i) => {
+      const r = (k) => rand(i * 13.7 + k * 101.3);
+      const ang = r(3) * Math.PI * 2;
+      return {
+        nx: (r(1) - 0.5) * 0.62,
+        ny: (r(2) - 0.5) * 0.14,
+        dx: Math.cos(ang) * (0.02 + r(4) * 0.08),
+        dy: Math.sin(ang) * (0.02 + r(5) * 0.08),
+        tx: (r(6) - 0.5) * 0.48,
+        ty: (r(7) - 0.5) * 0.12,
+        size: 0.9 + r(8) * 1.9,
+        alpha: 0.3 + r(9) * 0.62,
+        lag: r(10) * 0.055,
+        ph: r(11) * Math.PI * 2,
+      };
+    });
+
+    // Deterministic stipple field across the whole hero frame (photo pixel dissolve)
+    const COLS = 44;
+    const ROWS = 24;
+    const CELLS = Array.from({ length: COLS * ROWS }, (_, idx) => {
+      const col = idx % COLS;
+      const row = Math.floor(idx / COLS);
+      const r1 = rand(idx * 3.17 + 19.3);
+      const r2 = rand(idx * 7.91 + 43.1);
+      const r3 = rand(idx * 11.4 + 7.7);
+      const u = (col + 0.5) / COLS;
+      const v = (row + 0.5) / ROWS;
+      const distCenter = Math.hypot(u - 0.5, v - 0.5);
+      return {
+        u,
+        v,
+        jx: (r1 - 0.5) * 0.09,
+        jy: (r2 - 0.5) * 0.08,
+        threshold: clamp(distCenter * 0.85 + r3 * 0.45),
+        size: 0.72 + r3 * 0.55,
+        ph: r1 * Math.PI * 2,
+      };
+    });
+
+    // Offscreen low-res raster buffers for fast stipple sampling + crisp text boil
+    const bufA = document.createElement("canvas");
+    const bufB = document.createElement("canvas");
+    const bctxA = bufA.getContext("2d");
+    const bctxB = bufB.getContext("2d");
+
+    let cssW = 880;
+    let cssH = 440;
+    let dpr = 1;
+    let palette = null;
+
+    function parseRgb(str, fallback) {
+      const s = (str || "").trim();
+      const hex = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.exec(s);
+      if (hex) {
+        const h = hex[1];
+        if (h.length === 3) {
+          return [
+            parseInt(h[0] + h[0], 16),
+            parseInt(h[1] + h[1], 16),
+            parseInt(h[2] + h[2], 16),
+          ];
+        }
+        return [
+          parseInt(h.slice(0, 2), 16),
+          parseInt(h.slice(2, 4), 16),
+          parseInt(h.slice(4, 6), 16),
+        ];
+      }
+      const m = /rgba?\(([^)]+)\)/.exec(s);
+      if (!m) return fallback;
+      const parts = m[1].split(/[,\s/]+/).filter(Boolean).map(Number);
+      if (parts.length < 3 || parts.slice(0, 3).some(Number.isNaN)) return fallback;
+      return [parts[0], parts[1], parts[2]];
+    }
+
+    function rgbCss(rgb, a = 1) {
+      return `rgba(${Math.round(rgb[0])}, ${Math.round(rgb[1])}, ${Math.round(rgb[2])}, ${a})`;
+    }
+
+    function mixRgb(a, b, t) {
+      return [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+      ];
+    }
+
+    function luminance(rgb) {
+      return (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
+    }
+
+    function readPalette() {
+      const cs = getComputedStyle(root);
+      const bg = parseRgb(cs.getPropertyValue("--bg"), [246, 245, 242]);
+      const surface = parseRgb(cs.getPropertyValue("--surface"), [255, 255, 255]);
+      const ink = parseRgb(cs.getPropertyValue("--ink"), [20, 21, 26]);
+      const muted = parseRgb(cs.getPropertyValue("--muted"), [110, 114, 126]);
+      const accent = parseRgb(cs.getPropertyValue("--accent"), [72, 92, 224]);
+      const warm = parseRgb(cs.getPropertyValue("--accent-warm"), [214, 118, 72]);
+      const line = parseRgb(cs.getPropertyValue("--line"), [220, 222, 228]);
+      const isDark = luminance(bg) < 0.4;
+      palette = { bg, surface, ink, muted, accent, warm, line, isDark };
+    }
+
+    function drawCover(targetCtx, img, w, h) {
+      const iw = img.naturalWidth;
+      const ih = img.naturalHeight;
+      if (!iw || !ih) return false;
+      const scale = Math.max(w / iw, h / ih);
+      const sw = iw * scale;
+      const sh = ih * scale;
+      targetCtx.drawImage(img, (w - sw) * 0.5, (h - sh) * 0.5, sw, sh);
+      return true;
+    }
+
+    function rebuildPlates() {
+      if (!palette) readPalette();
+      const sw = COLS;
+      const sh = ROWS;
+      bufA.width = sw;
+      bufA.height = sh;
+      bufB.width = sw;
+      bufB.height = sh;
+
+      // Scene A plate (real photo_1 if loaded, otherwise refined tonal editorial plate)
+      const imgA = poolImgs[0];
+      const hasA = imgA && imgA.complete && imgA.naturalWidth > 0 && bctxA && drawCover(bctxA, imgA, sw, sh);
+      if (!hasA && bctxA) {
+        const g = bctxA.createLinearGradient(0, 0, sw, sh);
+        g.addColorStop(0, rgbCss(mixRgb(palette.surface, palette.accent, 0.2)));
+        g.addColorStop(0.55, rgbCss(mixRgb(palette.bg, palette.warm, 0.24)));
+        g.addColorStop(1, rgbCss(mixRgb(palette.ink, palette.bg, 0.55)));
+        bctxA.fillStyle = g;
+        bctxA.fillRect(0, 0, sw, sh);
+      }
+
+      // Scene B plate (real photo_2 if loaded, otherwise deep contrasting editorial plate)
+      const imgB = poolImgs[1];
+      const hasB = imgB && imgB.complete && imgB.naturalWidth > 0 && bctxB && drawCover(bctxB, imgB, sw, sh);
+      if (!hasB && bctxB) {
+        const g = bctxB.createRadialGradient(sw * 0.62, sh * 0.42, 2, sw * 0.5, sh * 0.5, sw * 0.72);
+        g.addColorStop(0, rgbCss(mixRgb(palette.accent, palette.surface, palette.isDark ? 0.28 : 0.08)));
+        g.addColorStop(0.52, rgbCss(mixRgb(palette.ink, palette.accent, 0.24)));
+        g.addColorStop(1, rgbCss(palette.isDark ? palette.bg : palette.ink));
+        bctxB.fillStyle = g;
+        bctxB.fillRect(0, 0, sw, sh);
+      }
+    }
+
+    function readSampleColors(targetCtx) {
+      if (!targetCtx) return [];
+      try {
+        const data = targetCtx.getImageData(0, 0, COLS, ROWS).data;
+        const out = new Array(COLS * ROWS);
+        for (let i = 0; i < COLS * ROWS; i++) {
+          const o = i * 4;
+          out[i] = [data[o], data[o + 1], data[o + 2]];
+        }
+        return out;
+      } catch {
+        return [];
+      }
+    }
+
+    let sampleA = [];
+    let sampleB = [];
+
+    function refreshSamples() {
+      readPalette();
+      rebuildPlates();
+      sampleA = readSampleColors(bctxA);
+      sampleB = readSampleColors(bctxB);
+    }
+
+    function resize() {
+      if (!stage || !canvas || !ctx) return;
+      const rect = stage.getBoundingClientRect();
+      cssW = Math.max(240, rect.width);
+      cssH = Math.max(200, rect.height);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function drawCorner(x, y, sx, sy, col, dotCol) {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(x + 16 * sx, y);
+      ctx.lineTo(x, y);
+      ctx.lineTo(x, y + 16 * sy);
+      ctx.stroke();
+
+      ctx.fillStyle = dotCol;
+      ctx.beginPath();
+      ctx.arc(x + 34 * sx, y + 26 * sy, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawCheckerHandle(x, y, col) {
+      const s = 5;
+      ctx.fillStyle = col;
+      ctx.fillRect(x - s, y - s, s, s);
+      ctx.fillRect(x, y, s, s);
+    }
+
+    function render(rawT) {
+      if (!ctx || !palette) return;
+      const t = clamp(rawT, 0, 1);
+
+      // ShotCraft GrainDissolve exact envelope windows
+      const burst = reduced ? 0 : seg(t, 0.13, 0.28, E.outCubic);
+      const cond = reduced ? (t >= 0.5 ? 1 : 0) : seg(t, 0.60, 0.71, E.inOutCubic);
+      const lock = reduced ? 1 : seg(t, 0.68, 0.90, E.outCubic);
+      const settle = reduced ? 1 : seg(t, 0.88, 1, E.outCubic);
+      const glow = Math.max(0, burst * 0.3 + cond * 0.7 - settle * 0.45);
+      const boxOut = seg(t, 0.55, 0.64, E.inCubic);
+      const boxOpen = burst * (1 - boxOut * 0.35);
+      const boxOp = reduced ? 0 : Math.min(1, burst * 1.4) * (1 - boxOut);
+      const markScale = 1 + 0.06 * (1 - lock);
+      const streak = reduced ? 0 : cond * (1 - seg(t, 0.74, 0.92, E.outCubic));
+      const boil = Math.floor(t * 46); // >=20fps film boil seed cadence
+
+      // Update compact status pill
+      if (phaseLabelEl && phaseNumEl) {
+        const label = t < 0.13 ? "HOLD" : t < 0.55 ? "DISSOLVE" : t < 0.71 ? "CONDENSE" : t < 0.9 ? "LOCK" : "SETTLED";
+        phaseLabelEl.textContent = label;
+        phaseNumEl.textContent = `${String(Math.round(t * 100)).padStart(2, "0")}%`;
+      }
+      if (pbar) pbar.style.transform = `scaleX(${t.toFixed(4)})`;
+
+      // 1. Base backdrop
+      ctx.fillStyle = rgbCss(palette.bg);
+      ctx.fillRect(0, 0, cssW, cssH);
+
+      // Draw crisp Scene A / B underlying cover images where solid
+      const imgA = poolImgs[0];
+      const imgB = poolImgs[1];
+      const hasA = imgA && imgA.complete && imgA.naturalWidth > 0;
+      const hasB = imgB && imgB.complete && imgB.naturalWidth > 0;
+
+      const bgAlphaA = clamp((1 - burst * 0.78) * (1 - cond));
+      const bgAlphaB = clamp(cond * (0.28 + 0.72 * lock));
+
+      if (bgAlphaA > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = bgAlphaA;
+        if (hasA) {
+          drawCover(ctx, imgA, cssW, cssH);
+        } else {
+          const g = ctx.createLinearGradient(0, 0, cssW, cssH);
+          g.addColorStop(0, rgbCss(mixRgb(palette.surface, palette.accent, 0.14)));
+          g.addColorStop(0.58, rgbCss(mixRgb(palette.bg, palette.warm, 0.18)));
+          g.addColorStop(1, rgbCss(mixRgb(palette.ink, palette.bg, 0.72)));
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, cssW, cssH);
+        }
+        ctx.restore();
+      }
+
+      if (bgAlphaB > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = bgAlphaB;
+        if (hasB) {
+          drawCover(ctx, imgB, cssW, cssH);
+        } else {
+          const g = ctx.createRadialGradient(cssW * 0.62, cssH * 0.44, cssW * 0.04, cssW * 0.52, cssH * 0.5, cssW * 0.78);
+          g.addColorStop(0, rgbCss(mixRgb(palette.accent, palette.surface, palette.isDark ? 0.24 : 0.08)));
+          g.addColorStop(0.55, rgbCss(mixRgb(palette.ink, palette.accent, 0.2)));
+          g.addColorStop(1, rgbCss(palette.isDark ? palette.bg : palette.ink));
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, cssW, cssH);
+        }
+        ctx.restore();
+      }
+
+      // 2. Organic film-grain stipple field dissolving Scene A -> Scene B colors
+      const grainEnergy = clamp(burst * (1 - lock * 0.92));
+      if (!reduced && grainEnergy > 0.02) {
+        const cellW = cssW / COLS;
+        const cellH = cssH / ROWS;
+        const baseR = Math.max(1.2, Math.min(cellW, cellH) * 0.22);
+        for (let i = 0; i < CELLS.length; i++) {
+          const cell = CELLS[i];
+          const jitterX = Math.sin(boil * 1.9 + cell.ph) * 4.5 * grainEnergy;
+          const jitterY = Math.cos(boil * 1.5 + cell.ph * 1.3) * 3.8 * grainEnergy;
+          const pull = seg(t, 0.55 + cell.threshold * 0.08, 0.78, E.inOutCubic);
+          const disperse = burst * (1 - pull);
+          const cx = (cell.u + cell.jx * disperse) * cssW + jitterX;
+          const cy = (cell.v + cell.jy * disperse) * cssH + jitterY;
+          const cA = sampleA[i] || palette.muted;
+          const cB = sampleB[i] || palette.accent;
+          const col = mixRgb(cA, cB, cond);
+          const r = baseR * cell.size * (0.55 + 0.65 * Math.abs(Math.sin(boil * 0.8 + cell.ph)));
+          ctx.fillStyle = rgbCss(col, clamp(grainEnergy * (0.36 + 0.44 * cell.size)));
+          ctx.fillRect(cx - r * 0.5, cy - r * 0.5, r, r);
+        }
+      }
+
+      // Subtle atmospheric scrim so typography reads razor-sharp on both themes
+      const veil = ctx.createRadialGradient(cssW * 0.5, cssH * 0.5, cssW * 0.08, cssW * 0.5, cssH * 0.5, cssW * 0.72);
+      const isDarkScene = palette.isDark || cond > 0.5;
+      veil.addColorStop(0, isDarkScene ? rgbCss(palette.bg, palette.isDark ? 0.22 : 0.08) : rgbCss(palette.surface, 0.16));
+      veil.addColorStop(1, isDarkScene ? rgbCss(palette.ink, palette.isDark ? 0.14 : 0.42) : rgbCss(palette.ink, 0.28));
+      ctx.fillStyle = veil;
+      ctx.fillRect(0, 0, cssW, cssH);
+
+      // 3. Persistent ShotCraft HUD corner brackets + dashed horizontal centerline ticks
+      const fgInk = (cond > 0.55 && !palette.isDark) ? palette.surface : palette.ink;
+      const hudLine = rgbCss(fgInk, 0.34);
+      const hudDot = rgbCss(fgInk, 0.55);
+      const padX = Math.max(40, cssW * 0.11);
+      const padY = Math.max(36, cssH * 0.17);
+      drawCorner(padX, padY, 1, 1, hudLine, hudDot);
+      drawCorner(cssW - padX, padY, -1, 1, hudLine, hudDot);
+      drawCorner(padX, cssH - padY, 1, -1, hudLine, hudDot);
+      drawCorner(cssW - padX, cssH - padY, -1, -1, hudLine, hudDot);
+
+      ctx.save();
+      ctx.strokeStyle = hudLine;
+      ctx.lineWidth = 1.1;
+      ctx.setLineDash([4, 3]);
+      const midY = cssH * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(padX * 0.42, midY);
+      ctx.lineTo(padX * 0.76, midY);
+      ctx.moveTo(cssW - padX * 0.76, midY);
+      ctx.lineTo(cssW - padX * 0.42, midY);
+      ctx.stroke();
+      ctx.restore();
+
+      // 4. Diagonal 45° hatched selection marquee + checkerboard corner handles (exits BEFORE lock!)
+      if (boxOp > 0.01) {
+        const bw = Math.min(cssW * 0.66, 540) * (0.2 + 0.8 * boxOpen);
+        const bh = Math.min(cssH * 0.26, 102);
+        const bx = (cssW - bw) * 0.5;
+        const by = (cssH - bh) * 0.5;
+        ctx.save();
+        ctx.globalAlpha = boxOp;
+        ctx.fillStyle = rgbCss(palette.accent, 0.07);
+        ctx.fillRect(bx, by, bw, bh);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(bx, by, bw, bh);
+        ctx.clip();
+        ctx.strokeStyle = rgbCss(fgInk, 0.16);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let hx = bx - bh; hx < bx + bw + bh; hx += 28) {
+          ctx.moveTo(hx, by + bh);
+          ctx.lineTo(hx + bh, by);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.strokeStyle = rgbCss(fgInk, 0.48);
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx, by, bw, bh);
+
+        const handleCol = rgbCss(fgInk, 0.86);
+        drawCheckerHandle(bx, by, handleCol);
+        drawCheckerHandle(bx + bw, by, handleCol);
+        drawCheckerHandle(bx, by + bh, handleCol);
+        drawCheckerHandle(bx + bw, by + bh, handleCol);
+        ctx.restore();
+      }
+
+      // 5. One-time horizontal optical light streak at condensation crest
+      if (streak > 0.01) {
+        const cx = cssW * 0.5;
+        const cy = cssH * 0.5;
+        ctx.save();
+        ctx.globalAlpha = streak;
+        const lg = ctx.createLinearGradient(cx - 260, cy, cx + 260, cy);
+        lg.addColorStop(0, rgbCss(palette.accent, 0));
+        lg.addColorStop(0.5, rgbCss(palette.surface, 0.95));
+        lg.addColorStop(1, rgbCss(palette.accent, 0));
+        ctx.fillStyle = lg;
+        ctx.fillRect(cx - 260, cy - 10, 520, 20);
+        ctx.globalAlpha = streak * 0.9;
+        ctx.fillRect(cx - 240, cy - 1, 480, 2);
+        ctx.restore();
+      }
+
+      // 6. Boiling & converging typography (dissolves smoothly into crisp condensed statement)
+      const dispAmp = reduced ? 0 : burst * 18 * (1 - lock);
+      const glowRadius = 6 + glow * 26;
+      const textAAlpha = 1 - cond;
+      const textBAlpha = cond;
+
+      const drawBoiledText = (text, font, alpha, scale, fillCol) => {
+        if (alpha < 0.01) return;
+        ctx.save();
+        ctx.translate(cssW * 0.5, cssH * 0.5);
+        ctx.scale(scale, scale);
+        ctx.font = font;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        // Tight + wide cool-white bloom layers echoing ShotCraft's SVG feMerge bloom
+        if (glow > 0.02) {
+          ctx.shadowColor = rgbCss(mixRgb(palette.surface, palette.accent, 0.25), clamp(0.2 + glow * 0.72));
+          ctx.shadowBlur = glowRadius;
+        }
+
+        const slices = dispAmp > 1.2 ? 5 : 1;
+        for (let s = 0; s < slices; s++) {
+          const sx = dispAmp > 1.2 ? Math.sin(boil * 2.1 + s * 4.7) * dispAmp * (0.4 + 0.6 * (s / slices)) : 0;
+          const sy = dispAmp > 1.2 ? Math.cos(boil * 1.7 + s * 3.1) * dispAmp * 0.35 : 0;
+          ctx.globalAlpha = alpha * (slices === 1 ? 1 : 0.24 + (s === 0 ? 0.32 : 0));
+          ctx.fillStyle = fillCol;
+          ctx.fillText(text, sx, sy);
+        }
+        ctx.restore();
+      };
+
+      const fontA = `500 ${clamp(cssW * 0.036, 18, 30)}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif`;
+      const fontB = `780 ${clamp(cssW * 0.068, 30, 56)}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif`;
+
+      drawBoiledText("{ 设计工作台 · 即将呈现 }", fontA, textAAlpha, 1, rgbCss(fgInk));
+      drawBoiledText("DesignPod", fontB, textBAlpha, markScale, rgbCss(fgInk));
+
+      // Subtle condensed subtitle after lock completes
+      if (textBAlpha > 0.5) {
+        const subA = seg(t, 0.78, 0.94, E.outCubic);
+        if (subA > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = subA * 0.78;
+          ctx.fillStyle = rgbCss(fgInk);
+          ctx.font = `500 12px ui-monospace, SFMono-Regular, Menlo, monospace`;
+          ctx.textAlign = "center";
+          ctx.fillText("CONDENSED · READY TO SHIP", cssW * 0.5, cssH * 0.5 + clamp(cssW * 0.056, 28, 44));
+          ctx.restore();
+        }
+      }
+
+      // 7. Stray sand particles blown outward then accelerated inward (inQuart) to the wordmark
+      if (!reduced && burst > 0.01) {
+        const moteFadeOut = 1 - seg(t, 0.68, 0.84, E.outCubic);
+        const cx = cssW * 0.5;
+        const cy = cssH * 0.5;
+        for (let i = 0; i < SAND.length; i++) {
+          const s = SAND[i];
+          const pull = seg(t, 0.56 + s.lag, 0.71 + s.lag * 0.4, E.inQuart);
+          const jitter = Math.sin(boil * 1.7 + s.ph) * 4 * burst * (1 - pull);
+          const sx = cx + (s.nx + s.dx * burst) * cssW;
+          const sy = cy + (s.ny + s.dy * burst) * cssH + jitter;
+          const tx = cx + s.tx * cssW;
+          const ty = cy + s.ty * cssH;
+          const x = sx + (tx - sx) * pull;
+          const y = sy + (ty - sy) * pull;
+          const flicker = 0.55 + 0.45 * Math.abs(Math.sin(boil * 0.9 + s.ph));
+          const a = s.alpha * burst * moteFadeOut * flicker;
+          if (a < 0.02) continue;
+          const r = s.size * (1 - 0.35 * pull);
+          ctx.fillStyle = rgbCss(i % 5 === 0 ? palette.accent : fgInk, a);
+          ctx.fillRect(x - r * 0.5, y - r * 0.5, r, r);
+        }
+      }
+    }
+
+    let rafId = 0;
+    let startTs = 0;
+    let externalDriven = false;
+    let currentT = reduced ? 1 : 0;
+
+    function stopLoop() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function playLoop(fromT = 0) {
+      stopLoop();
+      if (reduced) {
+        render(1);
+        return;
+      }
+      startTs = performance.now() - fromT * durationMs;
+      const tick = (now) => {
+        if (externalDriven) return;
+        let t = (now - startTs) / durationMs;
+        if (t >= 1) {
+          t = t % 1;
+          startTs = now - t * durationMs;
+        }
+        currentT = t;
+        render(t);
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function setProgress(t) {
+      externalDriven = true;
+      stopLoop();
+      currentT = clamp(typeof t === "number" ? t : 0, 0, 1);
+      render(currentT);
+    }
+
+    const onStageClick = () => {
+      externalDriven = false;
+      playLoop(0);
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        onStageClick();
+      }
+    };
+    if (stage) {
+      stage.addEventListener("click", onStageClick);
+      stage.addEventListener("keydown", onKeyDown);
+    }
+
+    const onImgLoad = () => {
+      refreshSamples();
+      render(currentT);
+    };
+    poolImgs.forEach((img) => img.addEventListener("load", onImgLoad));
+
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          resize();
+          render(currentT);
+        })
+      : null;
+    if (ro && stage) ro.observe(stage);
+
+    const mo = new MutationObserver(() => {
+      refreshSamples();
+      render(currentT);
+    });
+    poolImgs.forEach((img) => mo.observe(img, { attributes: true, attributeFilter: ["src"] }));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-preview-theme", "class", "style"] });
+    if (root.parentElement) {
+      mo.observe(root.parentElement, { attributes: true, attributeFilter: ["data-preview-theme", "class", "style"] });
+    }
+
+    readPalette();
+    resize();
+    refreshSamples();
+    render(currentT);
+    if (!reduced) playLoop(0);
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        stopLoop();
+        mo.disconnect();
+        if (ro) ro.disconnect();
+        poolImgs.forEach((img) => img.removeEventListener("load", onImgLoad));
+        if (stage) {
+          stage.removeEventListener("click", onStageClick);
+          stage.removeEventListener("keydown", onKeyDown);
+        }
+      },
+    };
+  };
+</script>

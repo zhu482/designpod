@@ -1,0 +1,622 @@
+<!-- MOTION BLOCK: mb-row-embed-drop | ShotCraft row-embed (Apache-2.0) + DesignPod Mist & Obsidian -->
+<section
+  class="mb-rowemb"
+  data-motion-id="mb-row-embed-drop"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播结构化数据行坠入嵌合动效"
+>
+  <div class="mb-rowemb__bg-grid" aria-hidden="true"></div>
+
+  <div class="mb-rowemb__cam">
+    <div class="mb-rowemb__sheet">
+      <header class="mb-rowemb__header">
+        <div>
+          <div class="mb-rowemb__eyebrow" data-slot="eyebrow">SPECIFICATION · RELEASE LEDGER</div>
+          <h2 class="mb-rowemb__title" data-slot="title">Motion Architecture</h2>
+        </div>
+        <span class="mb-rowemb__badge">
+          <span class="mb-rowemb__badge-dot" aria-hidden="true"></span>
+          5 / 5 SLOTS
+        </span>
+      </header>
+
+      <div class="mb-rowemb__list" data-slot="rows">
+        <div class="mb-rowemb__row-wrap" data-row="0">
+          <div class="mb-rowemb__slot" aria-hidden="true"></div>
+          <div class="mb-rowemb__contact" aria-hidden="true"></div>
+          <article class="mb-rowemb__card">
+            <div class="mb-rowemb__icon" aria-hidden="true">01</div>
+            <div class="mb-rowemb__meta">
+              <strong class="mb-rowemb__name">Token Surface Parity</strong>
+              <span class="mb-rowemb__desc">Automatic Mist &amp; Obsidian variable binding</span>
+            </div>
+            <span class="mb-rowemb__pill">Core</span>
+            <span class="mb-rowemb__val">100%</span>
+            <span class="mb-rowemb__seam" aria-hidden="true"></span>
+          </article>
+        </div>
+
+        <div class="mb-rowemb__row-wrap" data-row="1">
+          <div class="mb-rowemb__slot" aria-hidden="true"></div>
+          <div class="mb-rowemb__contact" aria-hidden="true"></div>
+          <article class="mb-rowemb__card">
+            <div class="mb-rowemb__icon" aria-hidden="true">02</div>
+            <div class="mb-rowemb__meta">
+              <strong class="mb-rowemb__name">Deterministic Timeline</strong>
+              <span class="mb-rowemb__desc">Frame-accurate progress scrubbing &amp; replay</span>
+            </div>
+            <span class="mb-rowemb__pill">Engine</span>
+            <span class="mb-rowemb__val">30 fps</span>
+            <span class="mb-rowemb__seam" aria-hidden="true"></span>
+          </article>
+        </div>
+
+        <div class="mb-rowemb__row-wrap" data-row="2">
+          <div class="mb-rowemb__slot" aria-hidden="true"></div>
+          <div class="mb-rowemb__contact" aria-hidden="true"></div>
+          <article class="mb-rowemb__card">
+            <div class="mb-rowemb__icon" aria-hidden="true">03</div>
+            <div class="mb-rowemb__meta">
+              <strong class="mb-rowemb__name">Accelerating Drop Curve</strong>
+              <span class="mb-rowemb__desc">Bezier (0.5, 0, 0.8, 0.75) with press rebound</span>
+            </div>
+            <span class="mb-rowemb__pill">Physics</span>
+            <span class="mb-rowemb__val">12f fly</span>
+            <span class="mb-rowemb__seam" aria-hidden="true"></span>
+          </article>
+        </div>
+
+        <div class="mb-rowemb__row-wrap" data-row="3">
+          <div class="mb-rowemb__slot" aria-hidden="true"></div>
+          <div class="mb-rowemb__contact" aria-hidden="true"></div>
+          <article class="mb-rowemb__card">
+            <div class="mb-rowemb__icon" aria-hidden="true">04</div>
+            <div class="mb-rowemb__meta">
+              <strong class="mb-rowemb__name">Luminous Seam Lock-In</strong>
+              <span class="mb-rowemb__desc">Bottom-edge accent flash expands from center</span>
+            </div>
+            <span class="mb-rowemb__pill">Optics</span>
+            <span class="mb-rowemb__val">2 px</span>
+            <span class="mb-rowemb__seam" aria-hidden="true"></span>
+          </article>
+        </div>
+
+        <div class="mb-rowemb__row-wrap" data-row="4">
+          <div class="mb-rowemb__slot" aria-hidden="true"></div>
+          <div class="mb-rowemb__contact" aria-hidden="true"></div>
+          <article class="mb-rowemb__card">
+            <div class="mb-rowemb__icon" aria-hidden="true">05</div>
+            <div class="mb-rowemb__meta">
+              <strong class="mb-rowemb__name">Reduced-Motion Fallback</strong>
+              <span class="mb-rowemb__desc">Immediate seated layout for accessibility</span>
+            </div>
+            <span class="mb-rowemb__pill">A11y</span>
+            <span class="mb-rowemb__val">PASS</span>
+            <span class="mb-rowemb__seam" aria-hidden="true"></span>
+          </article>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="mb-rowemb__foot">
+    <span class="mb-rowemb__spec">ROTATE-X 16° → 0° · CUES 10/20/29/37/44</span>
+    <span class="mb-rowemb__cue">点击画面重播</span>
+  </footer>
+</section>
+<style data-motion-block="mb-row-embed-drop">
+  .mb-rowemb {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 24px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    color: var(--ink);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", sans-serif;
+  }
+  .mb-rowemb:focus-visible {
+    box-shadow: 0 0 0 2px var(--accent, var(--ink)), var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-rowemb__bg-grid {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(to right, color-mix(in srgb, var(--ink) 4%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--ink) 4%, transparent) 1px, transparent 1px);
+    background-size: 32px 32px;
+    opacity: 0.7;
+  }
+  .mb-rowemb__cam {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 28px 34px 48px;
+    transform-origin: 50% 48%;
+    will-change: transform;
+  }
+  .mb-rowemb__sheet {
+    width: 100%;
+    max-width: 760px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .mb-rowemb__header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .mb-rowemb__eyebrow {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .mb-rowemb__title {
+    margin: 0;
+    font-size: clamp(20px, 2.8vw, 26px);
+    font-weight: 720;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+    line-height: 1.1;
+  }
+  .mb-rowemb__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-rowemb__badge-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+  }
+  .mb-rowemb__list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .mb-rowemb__row-wrap {
+    position: relative;
+    height: 60px;
+  }
+  .mb-rowemb__slot {
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    border: 1px dashed color-mix(in srgb, var(--ink) 20%, transparent);
+    background: color-mix(in srgb, var(--ink) 2.5%, transparent);
+    box-sizing: border-box;
+    pointer-events: none;
+    will-change: opacity, border-color;
+  }
+  .mb-rowemb__contact {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    top: 6px;
+    bottom: 2px;
+    border-radius: 12px;
+    pointer-events: none;
+    will-change: box-shadow, opacity;
+  }
+  .mb-rowemb__card {
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 18px;
+    background: var(--surface);
+    border: 1px solid color-mix(in srgb, var(--ink) 10%, var(--line));
+    box-sizing: border-box;
+    transform-origin: center center;
+    will-change: transform, opacity, box-shadow;
+  }
+  .mb-rowemb__icon {
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--ink);
+    background: var(--surface-subtle, color-mix(in srgb, var(--ink) 6%, transparent));
+    border: 1px solid var(--line);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-rowemb__meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .mb-rowemb__name {
+    font-size: 13.5px;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mb-rowemb__desc {
+    font-size: 11.5px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mb-rowemb__pill {
+    flex-shrink: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: var(--surface-subtle, color-mix(in srgb, var(--ink) 5%, transparent));
+    border: 1px solid var(--line);
+  }
+  .mb-rowemb__val {
+    flex-shrink: 0;
+    min-width: 52px;
+    text-align: right;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 680;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-rowemb__seam {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    height: 2px;
+    width: 0;
+    transform: translateX(-50%);
+    border-radius: 2px;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      var(--accent-warm, var(--accent)) 18%,
+      var(--accent-soft, var(--accent)) 50%,
+      var(--accent-warm, var(--accent)) 82%,
+      transparent 100%
+    );
+    box-shadow: 0 0 10px color-mix(in srgb, var(--accent-warm, var(--accent)) 62%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    will-change: width, opacity;
+  }
+  .mb-rowemb__foot {
+    position: absolute;
+    left: 22px;
+    right: 22px;
+    bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .mb-rowemb__spec {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-rowemb__cue {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 78%, transparent);
+    border: 1px solid var(--line);
+  }
+  @media (max-width: 620px) {
+    .mb-rowemb {
+      border-radius: 18px;
+    }
+    .mb-rowemb__cam {
+      padding: 20px 16px 46px;
+    }
+    .mb-rowemb__pill {
+      display: none;
+    }
+    .mb-rowemb__row-wrap {
+      height: 54px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-rowemb__cam,
+    .mb-rowemb__card {
+      transform: none !important;
+      filter: none !important;
+    }
+    .mb-rowemb__slot,
+    .mb-rowemb__contact,
+    .mb-rowemb__seam {
+      opacity: 0 !important;
+    }
+    .mb-rowemb__card {
+      opacity: 1 !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-row-embed-drop">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-row-embed-drop"] = function mountRowEmbedDrop(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const camEl = root.querySelector(".mb-rowemb__cam");
+    const badgeEl = root.querySelector(".mb-rowemb__badge");
+    const wraps = Array.from(root.querySelectorAll(".mb-rowemb__row-wrap")).map((el) => ({
+      slot: el.querySelector(".mb-rowemb__slot"),
+      contact: el.querySelector(".mb-rowemb__contact"),
+      card: el.querySelector(".mb-rowemb__card"),
+      seam: el.querySelector(".mb-rowemb__seam"),
+    }));
+
+    // ShotCraft rhythm: accelerating intervals 10 -> 9 -> 8 -> 7
+    const CUES = [10, 20, 29, 37, 44];
+    const FLY = 12;
+    const TOTAL_FRAMES = 72;
+    const DROP_H = typeof opts.drop_height === "number" ? opts.drop_height : 120;
+    const TILT_DEG = typeof opts.tilt_deg === "number" ? opts.tilt_deg : 16;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp(u - x / dx, 0, 1);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    const flyEase = bezier(0.5, 0, 0.8, 0.75);
+    const outCubic = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+    const outQuad = (t) => 1 - (1 - clamp(t, 0, 1)) * (1 - clamp(t, 0, 1));
+    const smoothEase = bezier(0.42, 0, 0.25, 1);
+
+    function airOf(frame, cue) {
+      return 1 - flyEase(clamp((frame - cue) / FLY, 0, 1));
+    }
+
+    function applyFrame(fRaw) {
+      const f = clamp(fRaw, 0, TOTAL_FRAMES);
+      if (reduced) return;
+
+      // Parallel subtle camera push + downward pan
+      const cp = smoothEase(clamp(f / TOTAL_FRAMES, 0, 1));
+      if (camEl) {
+        const cy = lerp(-10, 4, cp);
+        const cz = lerp(1.0, 1.032, cp);
+        camEl.style.transform = `translate3d(0, ${cy.toFixed(2)}px, 0) scale(${cz.toFixed(4)})`;
+      }
+
+      let landed = 0;
+      wraps.forEach((row, i) => {
+        const cue = CUES[i] ?? 10 + i * 8;
+        const land = cue + FLY;
+        if (f >= land) landed++;
+
+        // Empty dashed slot placeholder vanishes 2f after touchdown
+        const patchOp = 1 - clamp((f - land) / 2, 0, 1);
+        const slotHint = lerp(0.48, 1, clamp((f - (cue - 6)) / 10, 0, 1));
+        if (row.slot) {
+          row.slot.style.opacity = (patchOp * slotHint).toFixed(3);
+        }
+
+        // Flying card
+        if (row.card) {
+          if (f < cue) {
+            row.card.style.opacity = "0";
+            row.card.style.transform = `perspective(900px) translate3d(0, ${-DROP_H}px, 0) rotateX(${TILT_DEG}deg) scale(1.06)`;
+            row.card.style.boxShadow = "none";
+            row.card.style.filter = "none";
+          } else {
+            const air = airOf(f, cue);
+            const p = 1 - air;
+            const appear = clamp((f - cue) / 3, 0, 1);
+            const scale = f < land
+              ? 1.06 - 0.065 * p
+              : lerp(0.995, 1, outQuad(clamp((f - land) / 4, 0, 1)));
+            const vy = DROP_H * (airOf(f - 0.5, cue) - airOf(f + 0.5, cue));
+            const mb = f < land ? Math.min(2.2, Math.abs(vy) * 0.14) : 0;
+
+            row.card.style.opacity = appear.toFixed(3);
+            row.card.style.transform =
+              `perspective(900px) translate3d(0, ${(-DROP_H * air).toFixed(2)}px, 0) ` +
+              `rotateX(${(TILT_DEG * air).toFixed(3)}deg) scale(${scale.toFixed(4)})`;
+            row.card.style.filter = mb > 0.28 ? `blur(${(mb * 0.5).toFixed(2)}px)` : "none";
+
+            const aElev = Math.round(22 * air);
+            const aNear = Math.round(10 * air);
+            const aRim = Math.round(12 * air);
+            row.card.style.boxShadow = air > 0.01
+              ? `inset 0 1px 0 color-mix(in srgb, var(--surface) ${Math.round(90 * air)}%, transparent), ` +
+                `0 0 0 1px color-mix(in srgb, var(--ink) ${aRim}%, transparent), ` +
+                `0 ${(34 * air).toFixed(1)}px ${(64 * air).toFixed(1)}px -${(10 * air).toFixed(1)}px color-mix(in srgb, var(--ink) ${aElev}%, transparent), ` +
+                `0 ${(6 * air).toFixed(1)}px ${(14 * air).toFixed(1)}px color-mix(in srgb, var(--ink) ${aNear}%, transparent)`
+              : `0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent)`;
+          }
+        }
+
+        // Contact shadow tightening as row nears the socket
+        if (row.contact) {
+          if (f < cue || f >= land + 3) {
+            row.contact.style.opacity = "0";
+          } else {
+            const air = airOf(f, cue);
+            const near = clamp(1 - air / 0.5, 0, 1);
+            const cOp = f < land ? near * 0.5 : 0.5 * (1 - clamp((f - land) / 3, 0, 1));
+            row.contact.style.opacity = cOp.toFixed(3);
+            row.contact.style.boxShadow =
+              `0 ${(2 + 6 * air).toFixed(1)}px ${(6 + 18 * air).toFixed(1)}px color-mix(in srgb, var(--ink) 20%, transparent)`;
+          }
+        }
+
+        // Bottom-edge luminous accent seam expanding from center on touchdown
+        if (row.seam) {
+          if (f >= land && f < land + 8) {
+            const spread = outCubic(clamp((f - land) / 5, 0, 1));
+            const seamOp = f < land + 2 ? 1 : 1 - clamp((f - (land + 2)) / 6, 0, 1);
+            row.seam.style.width = `${(spread * 100).toFixed(2)}%`;
+            row.seam.style.opacity = seamOp.toFixed(3);
+          } else {
+            row.seam.style.width = "0%";
+            row.seam.style.opacity = "0";
+          }
+        }
+      });
+
+      if (badgeEl) {
+        const textNode = badgeEl.lastChild;
+        if (textNode && textNode.nodeType === 3) {
+          textNode.textContent = ` ${landed} / ${wraps.length} SLOTS`;
+        }
+      }
+    }
+
+    let lastFrame = reduced ? TOTAL_FRAMES : 0;
+    let hostDriven = false;
+    let autoRaf = 0;
+    let autoStartTs = 0;
+    let replayRaf = 0;
+    let replayStartTs = 0;
+
+    function stopAuto() {
+      if (autoRaf) {
+        cancelAnimationFrame(autoRaf);
+        autoRaf = 0;
+      }
+    }
+
+    function stopReplay() {
+      if (replayRaf) {
+        cancelAnimationFrame(replayRaf);
+        replayRaf = 0;
+      }
+    }
+
+    function tickAuto(now) {
+      if (hostDriven || reduced) return;
+      const elapsedSec = (now - autoStartTs) / 1000;
+      const loopDur = TOTAL_FRAMES / 30 + 1.1;
+      const tSec = elapsedSec % loopDur;
+      const f = Math.min(TOTAL_FRAMES, tSec * 30);
+      lastFrame = f;
+      applyFrame(f);
+      autoRaf = requestAnimationFrame(tickAuto);
+    }
+
+    function tickReplay(now) {
+      const elapsedF = ((now - replayStartTs) / 1000) * 30;
+      lastFrame = Math.min(TOTAL_FRAMES, elapsedF);
+      applyFrame(lastFrame);
+      if (elapsedF < TOTAL_FRAMES) {
+        replayRaf = requestAnimationFrame(tickReplay);
+      } else {
+        replayRaf = 0;
+      }
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      stopAuto();
+      stopReplay();
+      replayStartTs = performance.now();
+      lastFrame = 0;
+      applyFrame(0);
+      replayRaf = requestAnimationFrame(tickReplay);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+
+    applyFrame(lastFrame);
+
+    if (!reduced && opts.autoplay !== false) {
+      autoStartTs = performance.now() - 800;
+      autoRaf = requestAnimationFrame(tickAuto);
+    }
+
+    function setProgress(t) {
+      hostDriven = true;
+      stopAuto();
+      stopReplay();
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastFrame = p * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        stopAuto();
+        stopReplay();
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+        if (root.setMotionProgress === setProgress) {
+          delete root.setMotionProgress;
+        }
+      },
+    };
+  };
+</script>

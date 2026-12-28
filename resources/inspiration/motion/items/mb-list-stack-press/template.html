@@ -1,0 +1,767 @@
+<!-- MOTION BLOCK: mb-list-stack-press | 1:1 ShotCraft list-stack-press (Apache-2.0) + DesignPod Ethereal Mist & Obsidian -->
+<section class="mb-lsp" data-motion-id="mb-list-stack-press" tabindex="0" role="button" aria-label="点击重播列表堆叠压弹与计数动画">
+  <div class="mb-lsp__ambient" aria-hidden="true"></div>
+
+  <header class="mb-lsp__top">
+    <span class="mb-lsp__eyebrow" data-slot="eyebrow">
+      <span class="mb-lsp__edot" aria-hidden="true"></span>
+      DAILY RADAR · 持续积累
+    </span>
+    <span class="mb-lsp__cue">点击画面重播</span>
+  </header>
+
+  <div class="mb-lsp__stage">
+    <!-- Left / Main: Head-on stack of 5 editorial activity rows -->
+    <div class="mb-lsp__stack" data-slot="items">
+      <div class="mb-lsp__slot" aria-hidden="true"></div>
+      <div class="mb-lsp__slot" aria-hidden="true"></div>
+      <div class="mb-lsp__slot" aria-hidden="true"></div>
+      <div class="mb-lsp__slot" aria-hidden="true"></div>
+      <div class="mb-lsp__slot" aria-hidden="true"></div>
+
+      <article class="mb-lsp__card" data-idx="0">
+        <div class="mb-lsp__card-inner">
+          <div class="mb-lsp__meta">
+            <span class="mb-lsp__tag">01</span>
+            <span class="mb-lsp__title">动效物理参数库已校准 <span class="mb-lsp__hl-wrap"><span class="mb-lsp__hl" aria-hidden="true"></span><span class="mb-lsp__hl-text">阻尼与过冲曲线</span></span></span>
+            <span class="mb-lsp__time">09:12</span>
+          </div>
+          <p class="mb-lsp__desc">统一 30fps 关键帧采样基准，确保跨网页与演示端手感一致。</p>
+          <div class="mb-lsp__glaze" aria-hidden="true"></div>
+        </div>
+        <div class="mb-lsp__rim" aria-hidden="true"></div>
+      </article>
+
+      <article class="mb-lsp__card" data-idx="1">
+        <div class="mb-lsp__card-inner">
+          <div class="mb-lsp__meta">
+            <span class="mb-lsp__tag">02</span>
+            <span class="mb-lsp__title">设计令牌校验通过 <span class="mb-lsp__hl-wrap"><span class="mb-lsp__hl" aria-hidden="true"></span><span class="mb-lsp__hl-text">浅雾与黑曜石双主题</span></span></span>
+            <span class="mb-lsp__time">10:40</span>
+          </div>
+          <p class="mb-lsp__desc">零硬编码色值，所有阴影、边框与荧光笔底色实时响应宿主主题。</p>
+          <div class="mb-lsp__glaze" aria-hidden="true"></div>
+        </div>
+        <div class="mb-lsp__rim" aria-hidden="true"></div>
+      </article>
+
+      <article class="mb-lsp__card" data-idx="2">
+        <div class="mb-lsp__card-inner">
+          <div class="mb-lsp__meta">
+            <span class="mb-lsp__tag">03</span>
+            <span class="mb-lsp__title">组件时间轴封装完成 <span class="mb-lsp__hl-wrap"><span class="mb-lsp__hl" aria-hidden="true"></span><span class="mb-lsp__hl-text">setProgress 确定性驱动</span></span></span>
+            <span class="mb-lsp__time">13:05</span>
+          </div>
+          <p class="mb-lsp__desc">任意进度 t 均可逐帧还原卡片高度、倾斜角与里程计滚动位置。</p>
+          <div class="mb-lsp__glaze" aria-hidden="true"></div>
+        </div>
+        <div class="mb-lsp__rim" aria-hidden="true"></div>
+      </article>
+
+      <article class="mb-lsp__card" data-idx="3">
+        <div class="mb-lsp__card-inner">
+          <div class="mb-lsp__meta">
+            <span class="mb-lsp__tag">04</span>
+            <span class="mb-lsp__title">压弹反馈曲线归档 <span class="mb-lsp__hl-wrap"><span class="mb-lsp__hl" aria-hidden="true"></span><span class="mb-lsp__hl-text">6px 瞬时下压回弹</span></span></span>
+            <span class="mb-lsp__time">15:22</span>
+          </div>
+          <p class="mb-lsp__desc">新条目落位瞬间将整摞轻压并迅速复原，建立真实堆积重量感。</p>
+          <div class="mb-lsp__glaze" aria-hidden="true"></div>
+        </div>
+        <div class="mb-lsp__rim" aria-hidden="true"></div>
+      </article>
+
+      <article class="mb-lsp__card" data-idx="4">
+        <div class="mb-lsp__card-inner">
+          <div class="mb-lsp__meta">
+            <span class="mb-lsp__tag mb-lsp__tag--accent">05</span>
+            <span class="mb-lsp__title">整摞柔光扫掠定格 <span class="mb-lsp__hl-wrap"><span class="mb-lsp__hl" aria-hidden="true"></span><span class="mb-lsp__hl-text">今日精选全部入库</span></span></span>
+            <span class="mb-lsp__time">17:48</span>
+          </div>
+          <p class="mb-lsp__desc">所有条目落定后执行单次整摞斜向扫光，保持视觉克制与清晰。</p>
+          <div class="mb-lsp__glaze" aria-hidden="true"></div>
+        </div>
+        <div class="mb-lsp__rim" aria-hidden="true"></div>
+      </article>
+    </div>
+
+    <!-- Right: Screen-space continuous odometer counter -->
+    <aside class="mb-lsp__counter" aria-label="已落定条目计数">
+      <div class="mb-lsp__clabel" data-slot="counter_label">SIGNAL RADAR</div>
+      <div class="mb-lsp__digits-row">
+        <span class="mb-lsp__digit-zero" aria-hidden="true">0</span>
+        <span class="mb-lsp__reel-mask" aria-hidden="true">
+          <span class="mb-lsp__reel"></span>
+        </span>
+      </div>
+      <div class="mb-lsp__crule" aria-hidden="true"></div>
+      <div class="mb-lsp__csub" data-slot="counter_sub">OF 31 CAPTURED TODAY</div>
+      <div class="mb-lsp__dots" aria-hidden="true">
+        <span class="mb-lsp__pdot"></span>
+        <span class="mb-lsp__pdot"></span>
+        <span class="mb-lsp__pdot"></span>
+        <span class="mb-lsp__pdot"></span>
+        <span class="mb-lsp__pdot"></span>
+      </div>
+    </aside>
+  </div>
+</section>
+<style data-motion-block="mb-list-stack-press">
+  .mb-lsp {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 380px;
+    margin: 0 auto;
+    padding: 22px 28px 24px;
+    box-sizing: border-box;
+    border-radius: 26px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    cursor: pointer;
+    user-select: none;
+    outline: none;
+  }
+  .mb-lsp:focus-visible {
+    box-shadow: 0 0 0 2px var(--ink), var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-lsp__ambient {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 60% 48% at 18% 12%, color-mix(in srgb, var(--accent-soft, var(--ink)) 16%, transparent), transparent 72%),
+      radial-gradient(ellipse 50% 44% at 88% 82%, color-mix(in srgb, var(--accent-warm, var(--muted)) 10%, transparent), transparent 72%);
+  }
+  .mb-lsp__top {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex: 0 0 auto;
+  }
+  .mb-lsp__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-lsp__edot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+  }
+  .mb-lsp__cue {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+    border: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  .mb-lsp__stage {
+    position: relative;
+    z-index: 2;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 212px;
+    gap: 28px;
+    align-items: center;
+  }
+  .mb-lsp__stack {
+    position: relative;
+    height: 100%;
+    max-height: 410px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    transform-origin: center center;
+    will-change: transform;
+  }
+  .mb-lsp__slot {
+    flex: 1 1 0;
+    min-height: 58px;
+    border-radius: 14px;
+    border: 1px dashed color-mix(in srgb, var(--line) 85%, transparent);
+    background: color-mix(in srgb, var(--surface-subtle, var(--bg)) 55%, transparent);
+  }
+  .mb-lsp__card {
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-radius: 14px;
+    background: var(--surface);
+    transform-origin: center center;
+    opacity: 0;
+    will-change: transform, opacity, filter, box-shadow;
+  }
+  .mb-lsp__card-inner {
+    position: relative;
+    height: 100%;
+    padding: 12px 16px;
+    box-sizing: border-box;
+    border-radius: 14px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    background: linear-gradient(
+      180deg,
+      var(--surface) 0%,
+      color-mix(in srgb, var(--surface-subtle, var(--bg)) 26%, var(--surface)) 100%
+    );
+  }
+  .mb-lsp__rim {
+    position: absolute;
+    inset: 0;
+    border-radius: 14px;
+    pointer-events: none;
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--line) 96%, transparent),
+      inset 0 1px 0 color-mix(in srgb, var(--surface) 92%, transparent);
+  }
+  .mb-lsp__meta {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+  .mb-lsp__tag {
+    flex: 0 0 auto;
+    min-width: 24px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    background: color-mix(in srgb, var(--ink) 7%, var(--bg));
+    color: var(--ink);
+  }
+  .mb-lsp__tag--accent {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .mb-lsp__title {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 680;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mb-lsp__hl-wrap {
+    position: relative;
+    display: inline-block;
+    padding: 0 3px;
+    margin-left: 2px;
+  }
+  .mb-lsp__hl {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 2px;
+    bottom: 1px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--accent-warm, var(--accent)) 28%, transparent);
+    transform: scaleX(0);
+    transform-origin: left center;
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+  .mb-lsp__hl-text {
+    position: relative;
+    z-index: 1;
+    color: var(--ink);
+  }
+  .mb-lsp__time {
+    flex: 0 0 auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-lsp__desc {
+    position: relative;
+    z-index: 1;
+    margin: 0 0 0 33px;
+    font-size: 12px;
+    line-height: 1.38;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mb-lsp__glaze {
+    position: absolute;
+    top: -80px;
+    bottom: -80px;
+    width: 180px;
+    pointer-events: none;
+    transform: rotate(14deg);
+    opacity: 0;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in srgb, var(--accent-warm, var(--surface)) 34%, transparent) 44%,
+      color-mix(in srgb, var(--surface) 62%, transparent) 52%,
+      color-mix(in srgb, var(--accent-warm, var(--surface)) 30%, transparent) 60%,
+      transparent 100%
+    );
+    will-change: left, opacity;
+  }
+  .mb-lsp__counter {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: right;
+    transform-origin: top right;
+    will-change: transform, opacity;
+  }
+  .mb-lsp__clabel {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.16em;
+    color: var(--muted);
+  }
+  .mb-lsp__digits-row {
+    margin-top: 6px;
+    display: inline-flex;
+    align-items: flex-end;
+    font-size: 92px;
+    font-weight: 560;
+    line-height: 1.06;
+    letter-spacing: -0.045em;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent-warm, var(--ink));
+  }
+  .mb-lsp__digit-zero {
+    opacity: 0.24;
+    color: var(--ink);
+  }
+  .mb-lsp__reel-mask {
+    display: inline-block;
+    overflow: hidden;
+    height: 98px;
+  }
+  .mb-lsp__reel {
+    display: block;
+    will-change: transform, filter;
+  }
+  .mb-lsp__reel-d {
+    display: block;
+    height: 98px;
+    line-height: 98px;
+    text-align: right;
+  }
+  .mb-lsp__crule {
+    width: 148px;
+    height: 1px;
+    margin: 10px 0 12px;
+    background: var(--line);
+  }
+  .mb-lsp__csub {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-lsp__dots {
+    margin-top: 14px;
+    display: inline-flex;
+    gap: 6px;
+  }
+  .mb-lsp__pdot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 14%, transparent);
+    transition: background-color 180ms ease, transform 180ms ease;
+  }
+  .mb-lsp__pdot.is-on {
+    background: var(--accent-warm, var(--ink));
+    transform: scale(1.18);
+  }
+  @media (max-width: 700px) {
+    .mb-lsp {
+      padding: 18px 18px 20px;
+      border-radius: 20px;
+    }
+    .mb-lsp__stage {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 12px;
+    }
+    .mb-lsp__counter {
+      grid-row: 1;
+      flex-direction: row;
+      align-items: baseline;
+      justify-content: space-between;
+      text-align: left;
+      padding: 0 2px;
+    }
+    .mb-lsp__crule,
+    .mb-lsp__dots {
+      display: none;
+    }
+    .mb-lsp__digits-row {
+      margin-top: 0;
+      font-size: 46px;
+    }
+    .mb-lsp__reel-mask,
+    .mb-lsp__reel-d {
+      height: 49px;
+      line-height: 49px;
+    }
+    .mb-lsp__stack {
+      grid-row: 2;
+      gap: 8px;
+    }
+    .mb-lsp__desc {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-lsp__card,
+    .mb-lsp__reel {
+      filter: none !important;
+    }
+    .mb-lsp__card {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    .mb-lsp__glaze {
+      display: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-list-stack-press">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-list-stack-press"] = function mountListStackPress(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const stackEl = root.querySelector(".mb-lsp__stack");
+    const slots = Array.from(root.querySelectorAll(".mb-lsp__slot"));
+    const cards = Array.from(root.querySelectorAll(".mb-lsp__card"));
+    const counterEl = root.querySelector(".mb-lsp__counter");
+    const reelEl = root.querySelector(".mb-lsp__reel");
+    const reelMask = root.querySelector(".mb-lsp__reel-mask");
+    const pdots = Array.from(root.querySelectorAll(".mb-lsp__pdot"));
+
+    const TOTAL_FRAMES = 88;
+    const HOLD_FRAMES = 44;
+    const CUE_STEP = typeof opts.cue_step === "number" ? opts.cue_step : 12;
+    const PRESS_PX = typeof opts.press_px === "number" ? opts.press_px : 6;
+    const CUES = cards.map((_, i) => 6 + i * CUE_STEP);
+    const DUR = 22;
+    const ROLL_DUR = 8;
+    const TILTS = [2, -2, 2, -2, 2];
+
+    if (reelEl) {
+      reelEl.innerHTML = "";
+      for (let i = 0; i < 20; i++) {
+        const s = document.createElement("span");
+        s.className = "mb-lsp__reel-d";
+        s.textContent = String(i % 10);
+        reelEl.appendChild(s);
+      }
+    }
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function cubicBezier(x1, y1, x2, y2) {
+      const sampleX = (u) => ((1 - 3 * x2 + 3 * x1) * u + (3 * x2 - 6 * x1)) * u * u + 3 * x1 * u;
+      const sampleY = (u) => ((1 - 3 * y2 + 3 * y1) * u + (3 * y2 - 6 * y1)) * u * u + 3 * y1 * u;
+      const derivX = (u) => 3 * (1 - 3 * x2 + 3 * x1) * u * u + 2 * (3 * x2 - 6 * x1) * u + 3 * x1;
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const dx = derivX(u);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp(u - (sampleX(u) - t) / dx, 0, 1);
+        }
+        return sampleY(u);
+      };
+    }
+
+    const FLY_EASE = cubicBezier(0.45, 0.05, 0.25, 1.12);
+    const ROLL_EASE = cubicBezier(0.25, 0.8, 0.25, 1);
+    const HL_EASE = cubicBezier(0.3, 0, 0.2, 1);
+    const GLAZE_EASE = cubicBezier(0.45, 0, 0.35, 1);
+    const CAM_EASE = cubicBezier(0.36, 0, 0.2, 1);
+    const easeOutQuad = (t) => 1 - (1 - t) * (1 - t);
+    const easeInOutSin = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
+
+    function interp(f, a, b, fn) {
+      const u = clamp((f - a) / (b - a), 0, 1);
+      return fn ? fn(u) : u;
+    }
+
+    function flyT(i, f) {
+      return interp(f, CUES[i], CUES[i] + DUR, FLY_EASE);
+    }
+
+    function flyY(i, f, dist) {
+      return dist * (1 - flyT(i, f));
+    }
+
+    function rollAt(f) {
+      let pos = 0;
+      for (const c of CUES) {
+        pos += interp(f, c + DUR, c + DUR + ROLL_DUR, ROLL_EASE);
+      }
+      return pos;
+    }
+
+    function stackPress(settledIdx, f) {
+      let press = 0;
+      for (let j = settledIdx + 1; j < CUES.length; j++) {
+        const cue = CUES[j];
+        if (f >= cue && f <= cue + 8) {
+          const p =
+            f <= cue + 4
+              ? PRESS_PX * easeInOutSin((f - cue) / 4)
+              : PRESS_PX * (1 - easeInOutSin((f - cue - 4) / 4));
+          press = Math.max(press, p);
+        }
+      }
+      return press;
+    }
+
+    let slotBoxes = [];
+    let digitH = 98;
+    let stackW = 600;
+    let flyDist = 260;
+
+    function layout() {
+      const sRect = stackEl ? stackEl.getBoundingClientRect() : { width: 600, height: 390 };
+      stackW = Math.max(240, stackEl ? stackEl.offsetWidth : sRect.width);
+      flyDist = Math.round(clamp((stackEl ? stackEl.offsetHeight : 390) * 0.72, 180, 320));
+      slotBoxes = slots.map((el) => ({
+        top: el.offsetTop,
+        height: Math.max(54, el.offsetHeight),
+      }));
+      cards.forEach((card, i) => {
+        const box = slotBoxes[i];
+        if (!box) return;
+        card.style.top = `${box.top}px`;
+        card.style.height = `${box.height}px`;
+      });
+      if (reelMask) {
+        digitH = Math.max(40, reelMask.clientHeight || 98);
+      }
+    }
+
+    function applyFrame(f) {
+      const ff = reduced ? TOTAL_FRAMES : clamp(f, 0, TOTAL_FRAMES);
+
+      // Subtle continuous head-on zoom follow (1.03 -> 1.00)
+      if (stackEl) {
+        const u = CAM_EASE(clamp(ff / 82, 0, 1));
+        const sc = reduced ? 1 : mix(1.03, 1.0, u);
+        stackEl.style.transform = `scale(${sc.toFixed(4)})`;
+      }
+
+      // Anticipation beat: counter lights up & scales 0.96 -> 1 before card 0 enters
+      if (counterEl) {
+        const ant = reduced ? 1 : interp(ff, 0, 6, easeOutQuad);
+        counterEl.style.opacity = (0.3 + 0.7 * ant).toFixed(3);
+        counterEl.style.transform = `scale(${(0.96 + 0.04 * ant).toFixed(4)})`;
+      }
+
+      // Odometer digit roll
+      const pos = reduced ? cards.length : rollAt(ff);
+      const vel = Math.abs(rollAt(ff + 0.5) - rollAt(ff - 0.5));
+      if (reelEl) {
+        reelEl.style.transform = `translateY(${(-pos * digitH).toFixed(2)}px)`;
+        const rBlur = reduced ? 0 : Math.min(3.5, vel * 18);
+        reelEl.style.filter = rBlur > 0.25 ? `blur(${rBlur.toFixed(2)}px)` : "none";
+      }
+
+      pdots.forEach((d, i) => {
+        d.classList.toggle("is-on", ff >= CUES[i] + DUR - 1 || reduced);
+      });
+
+      // Single glaze sweep across whole settled stack (f74 -> f87)
+      const glazeX = mix(-260, stackW + 240, interp(ff, 74, 87, GLAZE_EASE));
+      const glazeVis =
+        ff < 74 || ff > 87
+          ? 0
+          : ff < 77
+            ? (ff - 74) / 3
+            : ff > 84
+              ? (87 - ff) / 3
+              : 1;
+
+      cards.forEach((card, i) => {
+        const cue = CUES[i];
+        const t = reduced ? 1 : flyT(i, ff);
+        const slot = slots[i];
+        if (slot) {
+          slot.style.opacity = reduced || ff >= cue + DUR - 2 ? "0" : "1";
+        }
+        if (t <= 0) {
+          card.style.opacity = "0";
+          card.style.transform = `translateY(${flyDist}px) rotate(${TILTS[i]}deg) scale(1.06)`;
+          card.style.filter = "none";
+          return;
+        }
+        const settled = t >= 0.999;
+        const press = reduced || !settled ? 0 : stackPress(i, ff);
+        const dy = (reduced ? 0 : flyY(i, ff, flyDist)) + press;
+        const rot = reduced ? 0 : TILTS[i] * (1 - t);
+        const sc = reduced ? 1 : 1.06 - 0.06 * t;
+        const elev = settled ? Math.max(1, 3 - press * 0.3) : 3 + 38 * clamp(1 - t, 0, 1);
+        const vy = reduced || settled ? 0 : Math.abs(flyY(i, ff + 0.5, flyDist) - flyY(i, ff - 0.5, flyDist));
+
+        card.style.opacity = clamp(t * 2.4, 0, 1).toFixed(3);
+        card.style.zIndex = String(10 + i);
+        card.style.transform = `translateY(${dy.toFixed(2)}px) rotate(${rot.toFixed(3)}deg) scale(${sc.toFixed(4)})`;
+        const b = vy > 1.2 ? Math.min(2.2, vy * 0.08) : 0;
+        card.style.filter = b > 0.25 ? `blur(${b.toFixed(2)}px)` : "none";
+
+        const cBlur = (elev * 0.25).toFixed(1);
+        const aBlur = (elev * 0.95).toFixed(1);
+        const aY = (elev * 0.45).toFixed(1);
+        card.style.boxShadow =
+          `0 1px ${cBlur}px color-mix(in srgb, var(--ink) 8%, transparent), ` +
+          `0 ${aY}px ${aBlur}px color-mix(in srgb, var(--ink) ${elev > 8 ? 14 : 7}%, transparent)`;
+
+        // Follow-through highlighter sweep (lags landing by 2-3f)
+        const hl = card.querySelector(".mb-lsp__hl");
+        if (hl) {
+          const isLast = i === cards.length - 1;
+          const hlStart = cue + DUR + (isLast ? 2 : 3);
+          const hlLen = isLast ? 5 : 7;
+          const hlFadeLen = isLast ? 4 : 5;
+          const grow = reduced ? 0 : interp(ff, hlStart, hlStart + hlLen, HL_EASE);
+          const fade = reduced ? 0 : 1 - interp(ff, hlStart + hlLen, hlStart + hlLen + hlFadeLen);
+          hl.style.transform = `scaleX(${grow.toFixed(4)})`;
+          hl.style.opacity = (grow > 0 && fade > 0 ? 0.9 * fade : 0).toFixed(3);
+        }
+
+        // Glaze sweep inside card border-radius
+        const glaze = card.querySelector(".mb-lsp__glaze");
+        if (glaze) {
+          const box = slotBoxes[i] || { top: i * 76 };
+          glaze.style.left = `${(glazeX - box.top * 0.22).toFixed(1)}px`;
+          glaze.style.opacity = reduced ? "0" : (glazeVis * 0.62).toFixed(3);
+        }
+      });
+    }
+
+    let lastFrame = reduced ? TOTAL_FRAMES : 0;
+    let externalLocked = false;
+    let rafId = 0;
+    let startTs = performance.now();
+    let destroyed = false;
+
+    function tick(now) {
+      if (destroyed || reduced || externalLocked) {
+        rafId = 0;
+        return;
+      }
+      const cycle = TOTAL_FRAMES + HOLD_FRAMES;
+      const elapsedF = (((now - startTs) / 1000) * 30) % cycle;
+      lastFrame = Math.min(TOTAL_FRAMES, elapsedF);
+      applyFrame(lastFrame);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function startAuto() {
+      if (reduced || rafId) return;
+      startTs = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastFrame = p * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    function replay() {
+      if (reduced) return;
+      externalLocked = false;
+      startTs = performance.now();
+      lastFrame = 0;
+      applyFrame(0);
+      if (!rafId) rafId = requestAnimationFrame(tick);
+    }
+
+    const onKey = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        replay();
+      }
+    };
+
+    root.addEventListener("click", replay);
+    root.addEventListener("keydown", onKey);
+    root.setMotionProgress = setProgress;
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            layout();
+            applyFrame(lastFrame);
+          })
+        : null;
+    if (ro) ro.observe(root);
+
+    layout();
+    applyFrame(lastFrame);
+    if (!reduced) startAuto();
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", replay);
+        root.removeEventListener("keydown", onKey);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

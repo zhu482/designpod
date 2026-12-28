@@ -1,0 +1,148 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-momentum-drag-cards",
+  "name": "惯性抛掷画框桌面",
+  "name_en": "Momentum Drag Gallery Cards",
+  "category": "interactions",
+  "tags": [
+    "drag-elements",
+    "momentum",
+    "inertia",
+    "polaroid",
+    "bounce-bounds",
+    "z-index-stack",
+    "惯性拖拽",
+    "抛掷卡片",
+    "拍立得画框",
+    "边界回弹"
+  ],
+  "mediums": [
+    "web",
+    "app"
+  ],
+  "drivers": [
+    "pointer",
+    "click"
+  ],
+  "placements": [
+    "section",
+    "card"
+  ],
+  "intents": [
+    "showcase",
+    "feedback",
+    "reorder"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "feel": "fluid",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "四张微倾的工作室拍立得画框错落铺开，抓取即置顶并带真实抬起阴影与弹性越界手感（dragElastic 0.5）；甩出后沿速度矢量惯性滑行并受摩擦衰减，碰边按弹簧参数（bounceStiffness 200, bounceDamping 26）柔和回弹，右上角提供一键「复位」胶囊。",
+  "use_when": [
+    "需要让用户像翻看实体样片一样随意拨弄、整理的一组摄影或案例",
+    "品牌关于页、创意团队相册或探索型互动展示区",
+    "强调真实触觉反馈与物理趣味的独立章节"
+  ],
+  "avoid_when": [
+    "需要导出固定帧视频或逐帧时间轴控制的场景",
+    "承担严肃表单阅读或信息检索的密集列表"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": false,
+    "mobile_fallback": "移动端自动缩小画框并支持单指惯性抛掷与边界回弹",
+    "reduced_motion": "禁用抛掷惯性与倾斜晃动，直接以静止扇形呈现并支持点击置顶与复位"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "第 1 张拍立得画框作品图"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "第 2 张拍立得画框作品图"
+    },
+    {
+      "key": "photo_3",
+      "type": "image",
+      "required": true,
+      "desc": "第 3 张拍立得画框作品图"
+    },
+    {
+      "key": "photo_4",
+      "type": "image",
+      "required": true,
+      "desc": "第 4 张拍立得画框作品图"
+    }
+  ],
+  "params": {
+    "drag_elastic": {
+      "default": 0.5,
+      "range": [
+        0.1,
+        0.9
+      ],
+      "desc": "拖过容器边界时的弹性阻尼系数"
+    },
+    "friction": {
+      "default": 0.94,
+      "range": [
+        0.85,
+        0.98
+      ],
+      "desc": "每帧惯性滑行速度衰减系数"
+    },
+    "bounce_stiffness": {
+      "default": 200,
+      "range": [
+        80,
+        400
+      ],
+      "desc": "容器边界软回弹弹簧刚度"
+    },
+    "bounce_damping": {
+      "default": 26,
+      "range": [
+        12,
+        60
+      ],
+      "desc": "容器边界软回弹阻尼系数"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "danielpetho/fancy:drag-elements",
+    "license": "MIT"
+  },
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "reward-interaction",
+    "organize-items"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block"
+}

@@ -1,0 +1,142 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-terminal-cursor-type-reveal",
+  "name": "终端方块光标逐字显影",
+  "name_en": "Terminal Block-Cursor Type Reveal",
+  "category": "typography",
+  "tags": [
+    "terminal",
+    "cursor",
+    "typewriter",
+    "scramble",
+    "monospace",
+    "character-reveal",
+    "终端",
+    "光标",
+    "打字机",
+    "逐字显影"
+  ],
+  "content_shape": "headline-only",
+  "narrative_jobs": [
+    "reveal-payoff",
+    "establish-atmosphere"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "card"
+  ],
+  "intents": [
+    "reveal",
+    "showcase",
+    "callout"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.2,
+  "risk_tier": "safe",
+  "summary": "三行等宽与编辑体混合文案在反白实心方块光标后逐字显影，光标前方携带 3 枚低对比度扰动预判字符，后方 4 字符渐次提亮，行末精准闪烁两次收束；内置重播按钮、自动循环预览与确定性时间轴进度 t 驱动。",
+  "use_when": [
+    "AI 工具、命令行产品、设计系统声明页的精准落版标题",
+    "需要在纯文字区块中制造冷静工程感与实时输入生命力的场景",
+    "视频 / Keynote 中的章节序幕与核心断言逐字敲出镜头"
+  ],
+  "avoid_when": [
+    "长篇多段正文说明或高频扫码阅读的表单页",
+    "强调柔和手写气质或抒情慢节奏的画报区块"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏下等比缩小字号并保持行高与光标测量同步，确保换行后光标位置准确",
+    "reduced_motion": "直接以满透明度静态呈现完整三行文案，隐藏移动光标与扰动字符"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--line",
+    "--shadow-card"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部微型编号与主题标签"
+    },
+    {
+      "key": "line_1",
+      "type": "text",
+      "required": true,
+      "desc": "第一行标题文案"
+    },
+    {
+      "key": "line_2",
+      "type": "text",
+      "required": true,
+      "desc": "第二行主断言文案"
+    },
+    {
+      "key": "line_3",
+      "type": "text",
+      "required": false,
+      "desc": "第三行收束注释文案"
+    }
+  ],
+  "params": {
+    "char_step_ms": {
+      "default": 38,
+      "range": [
+        18,
+        90
+      ],
+      "desc": "单字符敲击间隔（毫秒）"
+    },
+    "guess_count": {
+      "default": 3,
+      "range": [
+        0,
+        5
+      ],
+      "desc": "光标前方扰动预判字符数量"
+    },
+    "fade_trail": {
+      "default": 4,
+      "range": [
+        2,
+        8
+      ],
+      "desc": "光标后方渐亮拖尾字符数"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "codrops/TextCharacterAnimations#cursor-scramble+t9",
+    "license": "MIT"
+  }
+}

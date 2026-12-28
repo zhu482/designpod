@@ -50,9 +50,8 @@ export const DESIGNPOD_CLI_PROVIDER_IDS: readonly LoomCliProviderId[] = [
 
 const PROVIDER_ID_SET = new Set<string>(DESIGNPOD_CLI_PROVIDER_IDS);
 
-/** Hidden from UI/catalog (e.g. upstream risk controls or redundant with built-in Pi runtime). */
+/** Hidden from UI/catalog (e.g. legacy/deprecated CLI or redundant with built-in Pi runtime). */
 export const HIDDEN_CLI_PROVIDER_IDS: ReadonlySet<LoomCliProviderId> = new Set([
-  "antigravity",
   "gemini-cli",
   "pi",
 ]);
@@ -847,17 +846,27 @@ function isCliUsable(installed: boolean, loggedIn: boolean, authOptional?: boole
   return installed && (loggedIn || authOptional === true);
 }
 
+const INTERACTIVE_AUTH_CODE_PROMPT_RE =
+  /(?:paste\s+(?:the\s+)?(?:authorization|auth|verification)\s+code|enter\s+(?:the\s+)?(?:authorization|verification)\s+code|粘贴.*(?:授权码|代码|验证码))/i;
+
 function extractAuthArtifacts(line: string): {
   verificationUrl?: string;
   deviceCode?: string;
+  awaitingInput?: boolean;
+  inputPrompt?: string;
 } {
   const urlMatch = /https:\/\/[^\s"'<>()]+/i.exec(line);
+  const verificationUrl = urlMatch?.[0]?.replace(/[.,;]+$/, "");
+  // Exclude URL query parameters (such as OAuth code_challenge/state) from device-code matching.
+  const lineWithoutUrl = urlMatch?.[0] ? line.replace(urlMatch[0], " ") : line;
   const codeMatch =
-    /\b([A-Z0-9]{4,5}-[A-Z0-9]{4,5})\b/.exec(line) ??
-    /(?:code|验证码|授权码)[:\s]+([A-Z0-9-]{6,12})/i.exec(line);
+    /\b([A-Z0-9]{4,5}-[A-Z0-9]{4,5})\b/.exec(lineWithoutUrl) ??
+    /(?:code|验证码|授权码)[:\s]+([A-Z0-9-]{6,12})/i.exec(lineWithoutUrl);
+  const awaitingInput = INTERACTIVE_AUTH_CODE_PROMPT_RE.test(lineWithoutUrl);
   return {
-    ...(urlMatch?.[0] ? { verificationUrl: urlMatch[0].replace(/[.,;]+$/, "") } : {}),
+    ...(verificationUrl ? { verificationUrl } : {}),
     ...(codeMatch?.[1] ? { deviceCode: codeMatch[1] } : {}),
+    ...(awaitingInput ? { awaitingInput: true, inputPrompt: line.trim() } : {}),
   };
 }
 
@@ -1793,12 +1802,21 @@ export class LoomCliRuntimeManager {
     }
 
     // antigravity
-    const acpDir = path.join(home, ".gemini", "antigravity-acp");
-    if (
-      (await fileExists(path.join(acpDir, "acp_token.json"))) ||
-      (await fileExists(path.join(acpDir, "acp_business_token.json")))
-    ) {
-      return { loggedIn: true, authSummary: "已登录 Antigravity CLI" };
+    const antigravityDirs = [
+      path.join(home, ".gemini", "antigravity-acp"),
+      path.join(home, ".gemini", "antigravity-cli"),
+    ];
+    for (const dir of antigravityDirs) {
+      if (
+        (await fileExists(path.join(dir, "acp_token.json"))) ||
+        (await fileExists(path.join(dir, "acp_business_token.json"))) ||
+        (await fileNonEmpty(path.join(dir, "antigravity-oauth-token")))
+      ) {
+        return { loggedIn: true, authSummary: "已登录 Antigravity CLI" };
+      }
+    }
+    if (mergedEnv.GEMINI_API_KEY?.trim()) {
+      return { loggedIn: true, authSummary: "已通过 Gemini API Key 就绪" };
     }
     return {
       loggedIn: false,
@@ -1816,7 +1834,10 @@ export class LoomCliRuntimeManager {
     const acpArgs: readonly string[] | undefined =
       descriptor.id === "grok"
         ? ["agent", "--always-approve", "stdio"]
-        : descriptor.id === "opencode" || descriptor.id === "kimi" || descriptor.id === "devin"
+        : descriptor.id === "opencode" ||
+            descriptor.id === "kimi" ||
+            descriptor.id === "devin" ||
+            descriptor.id === "antigravity"
           ? ["acp"]
           : undefined;
     if (!acpArgs) return Promise.resolve(null);
@@ -1841,7 +1862,7 @@ export class LoomCliRuntimeManager {
         }
         resolve(value);
       };
-      const timer = setTimeout(() => done(null), 6_000);
+      const timer = setTimeout(() => done(null), descriptor.id === "antigravity" ? 15_000 : 6_000);
       timer.unref?.();
       child.on("error", () => done(null));
       child.on("close", () => done(null));
@@ -2080,7 +2101,8 @@ export class LoomCliRuntimeManager {
     if (
       descriptor.id === "grok" ||
       descriptor.id === "opencode" ||
-      descriptor.id === "cursor-agent"
+      descriptor.id === "cursor-agent" ||
+      descriptor.id === "antigravity"
     ) {
       const cached = this.#discoveredModelsCache.get(descriptor.id);
       this.#scheduleBackgroundModelRefresh(descriptor, {
@@ -2634,6 +2656,8 @@ export class LoomCliRuntimeManager {
 
       let verificationUrl = state.record.verificationUrl;
       let deviceCode = state.record.deviceCode;
+      let awaitingInput = state.record.awaitingInput;
+      let inputPrompt = state.record.inputPrompt;
       if (action === "login") {
         for (const line of lines) {
           const found = extractAuthArtifacts(line);
@@ -2643,6 +2667,10 @@ export class LoomCliRuntimeManager {
           if (!deviceCode && found.deviceCode) {
             deviceCode = found.deviceCode;
           }
+          if (found.awaitingInput) {
+            awaitingInput = true;
+            inputPrompt = found.inputPrompt;
+          }
         }
       }
       const nextLogs = [...state.record.logs, ...lines].slice(-MAX_JOB_LOG_LINES);
@@ -2651,6 +2679,8 @@ export class LoomCliRuntimeManager {
         logs: nextLogs,
         ...(verificationUrl ? { verificationUrl } : {}),
         ...(deviceCode ? { deviceCode } : {}),
+        ...(awaitingInput ? { awaitingInput: true } : {}),
+        ...(inputPrompt ? { inputPrompt } : {}),
       };
     };
 
@@ -2675,11 +2705,16 @@ export class LoomCliRuntimeManager {
       });
       child.on("close", (code, signal) => {
         this.#snapshotCache = null;
+        if (action === "login" && code === 0) {
+          this.#discoveredModelsCache.delete(providerId);
+        }
         state.process = undefined;
         if (state.record.status !== "running") return;
         const ok = code === 0;
         state.record = {
           ...state.record,
+          awaitingInput: false,
+          inputPrompt: undefined,
           status: ok ? "succeeded" : "failed",
           ...(ok
             ? {}
@@ -2714,6 +2749,56 @@ export class LoomCliRuntimeManager {
 
   getJob(jobId: string): LoomCliJobRecord | null {
     return this.#jobs.get(jobId)?.record ?? null;
+  }
+
+  submitJobInput(jobId: string, rawInput: string, locale?: string | null): LoomCliJobRecord | null {
+    const state = this.#jobs.get(jobId);
+    if (!state) return null;
+    if (state.record.status !== "running") {
+      throw new Error(
+        pickLoomText(
+          locale,
+          "当前登录任务已结束，请重新点击登录",
+          "This sign-in task is no longer running. Please start sign-in again",
+        ),
+      );
+    }
+    const stdin = state.process?.stdin;
+    if (!stdin) {
+      throw new Error(
+        pickLoomText(
+          locale,
+          "当前任务不支持交互式输入",
+          "This task does not accept interactive input",
+        ),
+      );
+    }
+    const sanitized = rawInput
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .find((line) => line.length > 0);
+    if (!sanitized) {
+      throw new Error(
+        pickLoomText(
+          locale,
+          "请粘贴浏览器页面显示的授权码或完整回调链接",
+          "Please paste the authorization code or full callback URL from your browser",
+        ),
+      );
+    }
+    stdin.write(`${sanitized}\n`);
+    const note = pickLoomText(
+      locale,
+      "已提交授权码，正在完成身份验证…",
+      "Authorization code submitted, completing sign-in…",
+    );
+    state.record = {
+      ...state.record,
+      awaitingInput: false,
+      inputPrompt: undefined,
+      logs: [...state.record.logs, note].slice(-MAX_JOB_LOG_LINES),
+    };
+    return state.record;
   }
 
   cancelJob(jobId: string): LoomCliJobRecord | null {

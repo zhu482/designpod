@@ -1,0 +1,584 @@
+<!-- MOTION BLOCK: mb-brace-expand-headline | 1:1 ShotCraft physics (Apache-2.0) + DesignPod Ethereal Mist & Obsidian -->
+<section
+  class="mb-brace"
+  data-motion-id="mb-brace-expand-headline"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播花括号拉幕揭示标题动效"
+>
+  <div class="mb-brace__backdrop" aria-hidden="true">
+    <div class="mb-brace__dots"></div>
+    <div class="mb-brace__keylight"></div>
+    <div class="mb-brace__horizon"></div>
+    <div class="mb-brace__floorglow"></div>
+  </div>
+
+  <div class="mb-brace__cam">
+    <div class="mb-brace__eyebrow" data-slot="eyebrow">// design system · kinetic thesis</div>
+
+    <div class="mb-brace__stage">
+      <div class="mb-brace__clip">
+        <h2 class="mb-brace__title" data-slot="headline">DesignPod Studio</h2>
+      </div>
+
+      <span class="mb-brace__glyph mb-brace__glyph--open" data-slot="brace_open" aria-hidden="true">{</span>
+      <span class="mb-brace__glyph mb-brace__glyph--close" data-slot="brace_close" aria-hidden="true">}</span>
+      <span class="mb-brace__caret" aria-hidden="true"></span>
+    </div>
+
+    <p class="mb-brace__sub" data-slot="subtitle">
+      <span class="mb-brace__word">Frame</span>
+      <span class="mb-brace__word">motion.</span>
+      <span class="mb-brace__word">Craft</span>
+      <span class="mb-brace__word">the</span>
+      <span class="mb-brace__word">shot.</span>
+    </p>
+  </div>
+
+  <footer class="mb-brace__meta">
+    <span class="mb-brace__tag">
+      <span class="mb-brace__dot" aria-hidden="true"></span>
+      SPRING · D14 / S130
+    </span>
+    <span class="mb-brace__cue">点击画面重播</span>
+  </footer>
+</section>
+<style data-motion-block="mb-brace-expand-headline">
+  .mb-brace {
+    position: relative;
+    width: 100%;
+    max-width: 960px;
+    height: min(564px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+  }
+  .mb-brace:focus-visible {
+    box-shadow: 0 0 0 2px var(--ink), var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-brace__backdrop {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .mb-brace__dots {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--ink) 14%, transparent) 1.2px,
+      transparent 1.6px
+    );
+    background-size: 28px 28px;
+    background-position: 14px 14px;
+    -webkit-mask-image: radial-gradient(
+      ellipse 64% 58% at 50% 48%,
+      rgba(0, 0, 0, 0.9) 0%,
+      rgba(0, 0, 0, 0.34) 56%,
+      transparent 88%
+    );
+    mask-image: radial-gradient(
+      ellipse 64% 58% at 50% 48%,
+      rgba(0, 0, 0, 0.9) 0%,
+      rgba(0, 0, 0, 0.34) 56%,
+      transparent 88%
+    );
+  }
+  .mb-brace__keylight {
+    position: absolute;
+    inset: -20% 10% auto;
+    height: 75%;
+    background: radial-gradient(
+      ellipse 60% 56% at 50% 10%,
+      color-mix(in srgb, var(--accent-soft, var(--ink)) 26%, transparent),
+      transparent 72%
+    );
+  }
+  .mb-brace__horizon {
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    top: 76%;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--ink) 11%, transparent) 22%,
+      color-mix(in srgb, var(--ink) 11%, transparent) 78%,
+      transparent
+    );
+  }
+  .mb-brace__floorglow {
+    position: absolute;
+    top: 60%;
+    left: 50%;
+    width: 120px;
+    height: 74px;
+    transform: translateX(-50%);
+    background: radial-gradient(
+      ellipse 50% 50% at 50% 50%,
+      color-mix(in srgb, var(--accent-soft, var(--accent)) 36%, transparent) 0%,
+      color-mix(in srgb, var(--accent-warm, var(--accent)) 14%, transparent) 42%,
+      transparent 74%
+    );
+    opacity: 0;
+    will-change: width, opacity;
+  }
+  .mb-brace__cam {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 48%;
+    will-change: transform;
+  }
+  .mb-brace__eyebrow {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    top: calc(48% - clamp(84px, 16vh, 118px));
+    text-align: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: clamp(12px, 1.5vw, 15px);
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    opacity: 0;
+    will-change: opacity, letter-spacing;
+  }
+  .mb-brace__stage {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 48%;
+    height: 1px;
+    pointer-events: none;
+  }
+  .mb-brace__clip {
+    position: absolute;
+    top: -96px;
+    height: 192px;
+    left: 50%;
+    width: 0;
+    overflow: hidden;
+    will-change: left, width;
+  }
+  .mb-brace__title {
+    margin: 0;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    white-space: nowrap;
+    font-size: clamp(38px, 7.6vw, 76px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.05em;
+    padding: 4px 6px 8px;
+    transform: translate(-50%, -52%) scale(0.4);
+    transform-origin: center center;
+    background-image: linear-gradient(
+      180deg,
+      var(--ink) 0%,
+      var(--ink) 56%,
+      color-mix(in srgb, var(--ink) 62%, var(--accent-soft, var(--muted))) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    will-change: transform, letter-spacing;
+  }
+  .mb-brace__glyph {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: clamp(84px, 15vw, 156px);
+    font-weight: 450;
+    line-height: 1;
+    color: var(--ink);
+    transform: translate(-50%, -54%) scale(0.4);
+    transform-origin: center center;
+    will-change: left, transform, text-shadow;
+    opacity: 0;
+  }
+  .mb-brace__caret {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: 4px;
+    height: clamp(50px, 9.5vh, 74px);
+    border-radius: 2px;
+    transform: translate(-50%, -50%);
+    background: var(--ink);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--accent-soft, var(--ink)) 62%, transparent);
+    opacity: 1;
+  }
+  .mb-brace__sub {
+    margin: 0;
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    top: calc(48% + clamp(76px, 14vh, 108px));
+    text-align: center;
+    font-size: clamp(16px, 2.2vw, 21px);
+    font-weight: 460;
+    letter-spacing: -0.01em;
+    color: color-mix(in srgb, var(--ink) 66%, var(--muted));
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.32em;
+  }
+  .mb-brace__word {
+    display: inline-block;
+    opacity: 0;
+    transform: translateY(10px);
+    will-change: transform, opacity, filter;
+  }
+  .mb-brace__meta {
+    position: absolute;
+    left: 22px;
+    right: 22px;
+    bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .mb-brace__tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-brace__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--ink));
+  }
+  .mb-brace__cue {
+    font-size: 11.5px;
+    color: var(--muted);
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+    border: 1px solid var(--line);
+  }
+  @media (max-width: 620px) {
+    .mb-brace {
+      border-radius: 20px;
+      min-height: 320px;
+    }
+    .mb-brace__clip {
+      top: -64px;
+      height: 128px;
+    }
+    .mb-brace__meta {
+      left: 16px;
+      right: 16px;
+      bottom: 14px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-brace__caret {
+      opacity: 0 !important;
+    }
+    .mb-brace__cam,
+    .mb-brace__title,
+    .mb-brace__glyph,
+    .mb-brace__word {
+      transform: none !important;
+      filter: none !important;
+    }
+    .mb-brace__clip {
+      left: 0 !important;
+      width: 100% !important;
+      -webkit-mask-image: none !important;
+      mask-image: none !important;
+    }
+    .mb-brace__title {
+      transform: translate(-50%, -52%) !important;
+      letter-spacing: -0.03em !important;
+    }
+    .mb-brace__glyph {
+      opacity: 1 !important;
+      text-shadow: none !important;
+    }
+    .mb-brace__glyph--open {
+      left: 10% !important;
+      transform: translate(-50%, -54%) !important;
+    }
+    .mb-brace__glyph--close {
+      left: 90% !important;
+      transform: translate(-50%, -54%) !important;
+    }
+    .mb-brace__eyebrow,
+    .mb-brace__word {
+      opacity: 1 !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-brace-expand-headline">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-brace-expand-headline"] = function mountBraceExpandHeadline(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const camEl = root.querySelector(".mb-brace__cam");
+    const clipEl = root.querySelector(".mb-brace__clip");
+    const titleEl = root.querySelector(".mb-brace__title");
+    const openEl = root.querySelector(".mb-brace__glyph--open");
+    const closeEl = root.querySelector(".mb-brace__glyph--close");
+    const caretEl = root.querySelector(".mb-brace__caret");
+    const eyebrowEl = root.querySelector(".mb-brace__eyebrow");
+    const floorGlowEl = root.querySelector(".mb-brace__floorglow");
+    const words = Array.from(root.querySelectorAll(".mb-brace__word"));
+
+    const TOTAL_FRAMES = 120;
+    const APPEAR = 6;
+    const EXPAND = 14;
+    const DAMPING = typeof opts.damping === "number" ? opts.damping : 14;
+    const STIFFNESS = typeof opts.stiffness === "number" ? opts.stiffness : 130;
+    const START_SC = typeof opts.start_scale === "number" ? opts.start_scale : 0.4;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp(u - x / dx, 0, 1);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    const easeOut = bezier(0.16, 1, 0.3, 1);
+    const easeSmooth = bezier(0.45, 0, 0.2, 1);
+    const easeSnappy = bezier(0.2, 0.9, 0.25, 1);
+
+    function ramp(f, start, dur, easeFn) {
+      return easeFn(clamp((f - start) / dur, 0, 1));
+    }
+
+    function springAt(f, startF, damping, stiffness) {
+      const dt = (f - startF) / 30;
+      if (dt <= 0) return 0;
+      const w0 = Math.sqrt(stiffness);
+      const zeta = damping / (2 * w0);
+      if (zeta < 1) {
+        const s = Math.sqrt(1 - zeta * zeta);
+        const wd = w0 * s;
+        const env = Math.exp(-zeta * w0 * dt);
+        return 1 - env * (Math.cos(wd * dt) + (zeta / s) * Math.sin(wd * dt));
+      }
+      const env = Math.exp(-w0 * dt);
+      return 1 - env * (1 + w0 * dt);
+    }
+
+    let metrics = { cx: 480, halfDist: 360, innerOffset: 34 };
+    function measure() {
+      const rect = root.getBoundingClientRect();
+      const stageW = Math.max(280, rect.width || 960);
+      const cx = stageW / 2;
+      const glyphW = openEl ? openEl.getBoundingClientRect().width : 64;
+      const glyphFs = openEl ? parseFloat(getComputedStyle(openEl).fontSize) || 140 : 140;
+      const innerOffset = Math.max(18, Math.min(glyphFs * 0.22, glyphW * 0.65 || 34));
+      let naturalTitleW = 540;
+      if (titleEl) {
+        const prevT = titleEl.style.transform;
+        const prevLs = titleEl.style.letterSpacing;
+        titleEl.style.transform = "translate(-50%, -52%) scale(1)";
+        titleEl.style.letterSpacing = "-0.03em";
+        naturalTitleW = titleEl.scrollWidth || 540;
+        titleEl.style.transform = prevT;
+        titleEl.style.letterSpacing = prevLs;
+      }
+      const neededInnerHalf = naturalTitleW / 2 + 22;
+      const maxHalf = Math.max(innerOffset + 80, cx - innerOffset - 22);
+      const halfDist = clamp(neededInnerHalf + innerOffset, innerOffset + 120, maxHalf);
+      metrics = { cx, halfDist, innerOffset };
+    }
+
+    function expandAt(f) {
+      return f < EXPAND ? 0 : springAt(f, EXPAND, DAMPING, STIFFNESS);
+    }
+
+    function braceHalfWidth(f) {
+      const ex = expandAt(f);
+      const sc = mix(START_SC, 1, ex);
+      return (metrics.halfDist - metrics.innerOffset) * ex * sc;
+    }
+
+    function applyFrame(f) {
+      if (reduced) return;
+
+      const on = f >= APPEAR;
+      const ex = expandAt(f);
+      const sc = mix(START_SC, 1, ex);
+      const x = braceHalfWidth(f);
+      const vx = braceHalfWidth(f + 0.5) - braceHalfWidth(f - 0.5);
+      const bx = x + metrics.innerOffset * sc;
+
+      // Directional horizontal blur smear on braces proportional to velocity (amount 0.22, max 16)
+      const smear = Math.min(16, Math.abs(vx) * 0.22);
+      const glowK = Math.min(1, ex) * (1 - ramp(f, 34, 30, easeOut));
+
+      // Blinking input caret strictly on 0..6f
+      const caretOn = !on && Math.floor(f / 3) % 2 === 0;
+      if (caretEl) caretEl.style.opacity = caretOn ? "1" : "0";
+
+      // Clip width strictly tied to brace inner edges (= 2x) with proportional edge feather
+      const clipW = Math.max(0, 2 * x);
+      const feather = Math.min(14, clipW / 4);
+      if (clipEl) {
+        clipEl.style.opacity = on ? "1" : "0";
+        clipEl.style.left = `${(metrics.cx - clipW / 2).toFixed(2)}px`;
+        clipEl.style.width = `${clipW.toFixed(2)}px`;
+        const mask = `linear-gradient(90deg, transparent 0px, rgba(0,0,0,1) ${feather.toFixed(1)}px, rgba(0,0,0,1) calc(100% - ${feather.toFixed(1)}px), transparent 100%)`;
+        clipEl.style.webkitMaskImage = mask;
+        clipEl.style.maskImage = mask;
+      }
+
+      // Post-settle letter-spacing breath (-0.05em -> -0.03em on 40..64f)
+      const relax = ramp(f, 40, 24, easeSmooth);
+      const ls = mix(-0.05, -0.03, relax);
+      if (titleEl) {
+        titleEl.style.transform = `translate(-50%, -52%) scale(${sc.toFixed(4)})`;
+        titleEl.style.letterSpacing = `${ls.toFixed(4)}em`;
+      }
+
+      // Brace shadow combines glow burst + subtle directional horizontal speed smear
+      const paintBrace = (el, offsetPx, sign) => {
+        if (!el) return;
+        el.style.opacity = on ? "1" : "0";
+        el.style.left = `${(metrics.cx + offsetPx).toFixed(2)}px`;
+        el.style.transform = `translate(-50%, -54%) scale(${sc.toFixed(4)})`;
+        const shadows = [];
+        const glowRadius = 10 + 18 * glowK;
+        const glowAlpha = Math.round(14 + 34 * glowK);
+        shadows.push(`0 0 ${glowRadius.toFixed(1)}px color-mix(in srgb, var(--accent-soft, var(--ink)) ${glowAlpha}%, transparent)`);
+        if (smear > 0.35) {
+          const dir = vx >= 0 ? sign : -sign;
+          shadows.push(`${(-dir * smear * 0.55).toFixed(2)}px 0 ${(smear * 0.4).toFixed(2)}px color-mix(in srgb, var(--ink) 32%, transparent)`);
+          shadows.push(`${(-dir * smear * 1.1).toFixed(2)}px 0 ${(smear * 0.65).toFixed(2)}px color-mix(in srgb, var(--ink) 16%, transparent)`);
+        }
+        el.style.textShadow = shadows.join(", ");
+      };
+      paintBrace(openEl, -bx, -1);
+      paintBrace(closeEl, bx, 1);
+
+      // Under-brace ambient glow tracks opening width
+      if (floorGlowEl) {
+        floorGlowEl.style.width = `${(2 * (x + 76)).toFixed(1)}px`;
+        floorGlowEl.style.opacity = (0.88 * Math.min(1, ex)).toFixed(3);
+      }
+
+      // Monospace eyebrow tightens tracking on 44..64f
+      if (eyebrowEl) {
+        const ep = ramp(f, 44, 14, easeOut);
+        const track = mix(0.36, 0.08, ramp(f, 44, 20, easeSnappy));
+        eyebrowEl.style.opacity = ep.toFixed(3);
+        eyebrowEl.style.letterSpacing = `${track.toFixed(3)}em`;
+      }
+
+      // Subtitle words rise & unblur sequentially (54f+, each 16f, gap 3f)
+      words.forEach((w, idx) => {
+        const wp = ramp(f, 54 + idx * 3, 16, easeOut);
+        w.style.opacity = wp.toFixed(3);
+        w.style.transform = `translateY(${((1 - wp) * 10).toFixed(2)}px)`;
+        const blurPx = (1 - wp) * 6;
+        w.style.filter = blurPx > 0.12 ? `blur(${blurPx.toFixed(2)}px)` : "none";
+      });
+
+      // Quiet hold camera push (70..120f -> 1..1.012)
+      if (camEl) {
+        const cam = 1 + 0.012 * ramp(f, 70, 50, easeSmooth);
+        camEl.style.transform = `scale(${cam.toFixed(5)})`;
+      }
+    }
+
+    let lastFrame = reduced ? TOTAL_FRAMES : 0;
+    let manualLock = false;
+    let replayRaf = 0;
+    let replayStartTs = 0;
+
+    function tickReplay(now) {
+      const elapsedF = ((now - replayStartTs) / 1000) * 30;
+      lastFrame = Math.min(TOTAL_FRAMES, elapsedF);
+      applyFrame(lastFrame);
+      if (elapsedF < TOTAL_FRAMES) {
+        replayRaf = requestAnimationFrame(tickReplay);
+      } else {
+        replayRaf = 0;
+      }
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      manualLock = true;
+      if (replayRaf) cancelAnimationFrame(replayRaf);
+      replayStartTs = performance.now();
+      lastFrame = 0;
+      applyFrame(0);
+      replayRaf = requestAnimationFrame(tickReplay);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          measure();
+          applyFrame(lastFrame);
+        })
+      : null;
+    if (ro) ro.observe(root);
+
+    measure();
+    applyFrame(lastFrame);
+
+    function setProgress(t) {
+      if (manualLock) return;
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastFrame = p * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        if (replayRaf) cancelAnimationFrame(replayRaf);
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+      },
+    };
+  };
+</script>

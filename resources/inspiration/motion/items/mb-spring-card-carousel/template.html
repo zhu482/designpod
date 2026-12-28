@@ -1,0 +1,490 @@
+<!-- MOTION BLOCK: mb-spring-card-carousel | 1:1 upstream ibelick/motion-primitives carousel (spring stiffness 220, damping 26, mass 0.8) | setProgress(t ∈ [0,1]) -->
+<section class="mb-scar" data-motion-id="mb-spring-card-carousel" aria-roledescription="carousel" aria-label="DesignPod 作品画廊">
+  <div class="mb-scar__shell">
+    <div class="mb-scar__viewport" data-scar-viewport tabindex="0">
+      <div class="mb-scar__track" data-scar-track data-slot="slides">
+        <article class="mb-scar__slide" aria-label="第 1 张，共 4 张">
+          <div class="mb-scar__media">
+            <img class="mb-scar__img" data-slot="photo_1" alt="极简工作台自然光影" draggable="false" />
+          </div>
+          <div class="mb-scar__caption">
+            <div class="mb-scar__meta">
+              <span class="mb-scar__idx">01 / 04</span>
+              <h3 class="mb-scar__title">光影工作台 · 比例与呼吸</h3>
+            </div>
+            <span class="mb-scar__tag">STUDIO</span>
+          </div>
+        </article>
+
+        <article class="mb-scar__slide" aria-label="第 2 张，共 4 张">
+          <div class="mb-scar__media">
+            <img class="mb-scar__img" data-slot="photo_2" alt="现代建筑玻璃棱镜光影" draggable="false" />
+          </div>
+          <div class="mb-scar__caption">
+            <div class="mb-scar__meta">
+              <span class="mb-scar__idx">02 / 04</span>
+              <h3 class="mb-scar__title">棱镜立面 · 空间光学层</h3>
+            </div>
+            <span class="mb-scar__tag">OPTICS</span>
+          </div>
+        </article>
+
+        <article class="mb-scar__slide" aria-label="第 3 张，共 4 张">
+          <div class="mb-scar__media">
+            <img class="mb-scar__img" data-slot="photo_3" alt="参数曲面雕塑光影" draggable="false" />
+          </div>
+          <div class="mb-scar__caption">
+            <div class="mb-scar__meta">
+              <span class="mb-scar__idx">03 / 04</span>
+              <h3 class="mb-scar__title">参数曲面 · 材质连续性</h3>
+            </div>
+            <span class="mb-scar__tag">FORM</span>
+          </div>
+        </article>
+
+        <article class="mb-scar__slide" aria-label="第 4 张，共 4 张">
+          <div class="mb-scar__media">
+            <img class="mb-scar__img" data-slot="photo_4" alt="雾紫极简雪坡留白" draggable="false" />
+          </div>
+          <div class="mb-scar__caption">
+            <div class="mb-scar__meta">
+              <span class="mb-scar__idx">04 / 04</span>
+              <h3 class="mb-scar__title">雾境雪坡 · 克制留白场</h3>
+            </div>
+            <span class="mb-scar__tag">MIST</span>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <div class="mb-scar__nav" aria-label="轮播控制">
+      <button class="mb-scar__arrow mb-scar__arrow--prev" type="button" aria-label="上一张" data-scar-prev disabled>
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10 3.5 5.5 8l4.5 4.5" />
+        </svg>
+      </button>
+      <button class="mb-scar__arrow mb-scar__arrow--next" type="button" aria-label="下一张" data-scar-next>
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 3.5 10.5 8 6 12.5" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="mb-scar__footer">
+    <div class="mb-scar__dots" role="tablist" aria-label="切换幻灯片">
+      <button class="mb-scar__dot is-active" type="button" role="tab" aria-selected="true" aria-label="跳转到第 1 张" data-idx="0"></button>
+      <button class="mb-scar__dot" type="button" role="tab" aria-selected="false" aria-label="跳转到第 2 张" data-idx="1"></button>
+      <button class="mb-scar__dot" type="button" role="tab" aria-selected="false" aria-label="跳转到第 3 张" data-idx="2"></button>
+      <button class="mb-scar__dot" type="button" role="tab" aria-selected="false" aria-label="跳转到第 4 张" data-idx="3"></button>
+    </div>
+    <span class="mb-scar__counter" data-scar-counter>01 / 04 · 支持拖拽滑动</span>
+  </div>
+</section>
+<style data-motion-block="mb-spring-card-carousel">
+  .mb-scar {
+    width: min(680px, 100%);
+    margin: 0 auto;
+    padding: 24px 20px;
+    color: var(--ink);
+  }
+  .mb-scar__shell {
+    position: relative;
+  }
+  .mb-scar__viewport {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    border-radius: 24px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 18px 46px color-mix(in srgb, var(--ink) 9%, transparent));
+    cursor: grab;
+    touch-action: pan-y;
+    user-select: none;
+  }
+  .mb-scar__viewport.is-dragging {
+    cursor: grabbing;
+  }
+  .mb-scar__viewport:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+  .mb-scar__track {
+    display: flex;
+    will-change: transform;
+  }
+  .mb-scar__slide {
+    flex: 0 0 100%;
+    width: 100%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .mb-scar__media {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    max-height: 356px;
+    overflow: hidden;
+    background: var(--surface-subtle, var(--bg));
+  }
+  .mb-scar__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+  }
+  .mb-scar__caption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 16px 20px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .mb-scar__meta {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    min-width: 0;
+  }
+  .mb-scar__idx {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  .mb-scar__title {
+    margin: 0;
+    font-size: 15.5px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mb-scar__tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.1em;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+    color: var(--ink);
+    flex-shrink: 0;
+  }
+  .mb-scar__nav {
+    position: absolute;
+    inset: 0 -20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+    transform: translateY(-28px);
+  }
+  .mb-scar__arrow {
+    pointer-events: auto;
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: var(--ink);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: var(--shadow-elevated, 0 10px 26px color-mix(in srgb, var(--ink) 12%, transparent));
+    transition: opacity 200ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease;
+  }
+  .mb-scar__arrow:hover:not(:disabled) {
+    transform: scale(1.06);
+    background: var(--surface);
+  }
+  .mb-scar__arrow:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+  .mb-scar__arrow:disabled {
+    opacity: 0.32;
+    cursor: default;
+  }
+  .mb-scar__arrow:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .mb-scar__footer {
+    margin-top: 16px;
+    padding: 0 4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mb-scar__dots {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .mb-scar__dot {
+    width: 7px;
+    height: 7px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 22%, transparent);
+    cursor: pointer;
+    transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease;
+  }
+  .mb-scar__dot.is-active {
+    width: 24px;
+    background: var(--ink);
+  }
+  .mb-scar__dot:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  .mb-scar__counter {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+  @media (max-width: 720px) {
+    .mb-scar__nav {
+      inset: 0 10px;
+    }
+    .mb-scar__arrow {
+      width: 34px;
+      height: 34px;
+    }
+  }
+  @media (max-width: 480px) {
+    .mb-scar__counter {
+      display: none;
+    }
+    .mb-scar__caption {
+      padding: 14px 16px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-scar__arrow,
+    .mb-scar__dot {
+      transition: none !important;
+      transform: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-spring-card-carousel">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-spring-card-carousel"] = function mountSpringCardCarousel(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const viewport = root.querySelector("[data-scar-viewport]");
+    const track = root.querySelector("[data-scar-track]");
+    const slides = Array.from(root.querySelectorAll(".mb-scar__slide"));
+    const prevBtn = root.querySelector("[data-scar-prev]");
+    const nextBtn = root.querySelector("[data-scar-next]");
+    const dots = Array.from(root.querySelectorAll(".mb-scar__dot"));
+    const counter = root.querySelector("[data-scar-counter]");
+    if (!viewport || !track || slides.length === 0) {
+      return { setProgress() {}, destroy() {} };
+    }
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const stiffness = typeof opts.stiffness === "number" ? opts.stiffness : 220;
+    const damping = typeof opts.damping === "number" ? opts.damping : 26;
+    const mass = typeof opts.mass === "number" ? Math.max(0.2, opts.mass) : 0.8;
+    const count = slides.length;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+    let index = 0;
+    let manual = false;
+    let pos = 0; // slide index units (0 .. count - 1)
+    let vel = 0;
+    let targetPos = 0;
+    let rafId = 0;
+    let lastTs = 0;
+
+    let dragging = false;
+    let pointerId = null;
+    let dragStartX = 0;
+    let dragStartPos = 0;
+    let lastMoveX = 0;
+    let lastMoveTs = 0;
+    let dragVelocity = 0;
+
+    function applyTrack(p) {
+      track.style.transform = `translate3d(${(-p * 100).toFixed(4)}%, 0, 0)`;
+    }
+
+    function syncUI(activeIdx) {
+      if (prevBtn) prevBtn.disabled = activeIdx <= 0;
+      if (nextBtn) nextBtn.disabled = activeIdx >= count - 1;
+      dots.forEach((dot, i) => {
+        const active = i === activeIdx;
+        dot.classList.toggle("is-active", active);
+        dot.setAttribute("aria-selected", String(active));
+      });
+      if (counter) {
+        const n = String(activeIdx + 1).padStart(2, "0");
+        const total = String(count).padStart(2, "0");
+        counter.textContent = `${n} / ${total} · 支持拖拽滑动`;
+      }
+    }
+
+    function step(ts) {
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.032, (ts - lastTs) / 1000);
+      lastTs = ts;
+
+      const force = stiffness * (targetPos - pos) - damping * vel;
+      const acc = force / mass;
+      vel += acc * dt;
+      pos += vel * dt;
+      applyTrack(pos);
+
+      if (Math.abs(targetPos - pos) < 0.0008 && Math.abs(vel) < 0.005) {
+        pos = targetPos;
+        vel = 0;
+        lastTs = 0;
+        rafId = 0;
+        applyTrack(pos);
+        return;
+      }
+      rafId = requestAnimationFrame(step);
+    }
+
+    function goTo(nextIdx, fromUser = true) {
+      if (fromUser) manual = true;
+      index = clamp(Math.round(nextIdx), 0, count - 1);
+      targetPos = index;
+      syncUI(index);
+      if (reduced) {
+        pos = targetPos;
+        vel = 0;
+        applyTrack(pos);
+        return;
+      }
+      if (!rafId) {
+        lastTs = 0;
+        rafId = requestAnimationFrame(step);
+      }
+    }
+
+    const onPrev = () => goTo(index - 1, true);
+    const onNext = () => goTo(index + 1, true);
+
+    const onKey = (e) => {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        goTo(index - 1, true);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        goTo(index + 1, true);
+      }
+    };
+
+    const onPointerDown = (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      manual = true;
+      dragging = true;
+      pointerId = e.pointerId;
+      dragStartX = e.clientX;
+      dragStartPos = pos;
+      lastMoveX = e.clientX;
+      lastMoveTs = performance.now();
+      dragVelocity = 0;
+      vel = 0;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      viewport.classList.add("is-dragging");
+      viewport.setPointerCapture?.(pointerId);
+    };
+
+    const onPointerMove = (e) => {
+      if (!dragging || e.pointerId !== pointerId) return;
+      const width = Math.max(1, viewport.clientWidth);
+      const dx = e.clientX - dragStartX;
+      let rawPos = dragStartPos - dx / width;
+      // Soft rubber-band resistance beyond first/last slide
+      if (rawPos < 0) rawPos *= 0.28;
+      else if (rawPos > count - 1) rawPos = count - 1 + (rawPos - (count - 1)) * 0.28;
+      pos = rawPos;
+      applyTrack(pos);
+
+      const now = performance.now();
+      const dt = Math.max(1, now - lastMoveTs);
+      dragVelocity = (e.clientX - lastMoveX) / dt; // px / ms
+      lastMoveX = e.clientX;
+      lastMoveTs = now;
+    };
+
+    const finishDrag = (e) => {
+      if (!dragging) return;
+      if (e.pointerId !== undefined && e.pointerId !== pointerId) return;
+      dragging = false;
+      viewport.classList.remove("is-dragging");
+      const dx = (e.clientX ?? lastMoveX) - dragStartX;
+      let nextIdx = index;
+      if (dx <= -28 || dragVelocity < -0.35) nextIdx = Math.min(count - 1, index + 1);
+      else if (dx >= 28 || dragVelocity > 0.35) nextIdx = Math.max(0, index - 1);
+      else nextIdx = Math.round(clamp(pos, 0, count - 1));
+      pointerId = null;
+      goTo(nextIdx, true);
+    };
+
+    const dotHandlers = [];
+    dots.forEach((dot) => {
+      const fn = () => goTo(Number(dot.dataset.idx || 0), true);
+      dot.addEventListener("click", fn);
+      dotHandlers.push([dot, fn]);
+    });
+
+    prevBtn?.addEventListener("click", onPrev);
+    nextBtn?.addEventListener("click", onNext);
+    viewport.addEventListener("keydown", onKey);
+    viewport.addEventListener("pointerdown", onPointerDown);
+    viewport.addEventListener("pointermove", onPointerMove);
+    viewport.addEventListener("pointerup", finishDrag);
+    viewport.addEventListener("pointercancel", finishDrag);
+
+    syncUI(0);
+    applyTrack(0);
+
+    function setProgress(t) {
+      if (manual || dragging) return;
+      const p = clamp(t, 0, 1);
+      const slidePos = p * (count - 1);
+      pos = slidePos;
+      targetPos = slidePos;
+      vel = 0;
+      index = clamp(Math.round(slidePos), 0, count - 1);
+      applyTrack(slidePos);
+      syncUI(index);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        prevBtn?.removeEventListener("click", onPrev);
+        nextBtn?.removeEventListener("click", onNext);
+        viewport.removeEventListener("keydown", onKey);
+        viewport.removeEventListener("pointerdown", onPointerDown);
+        viewport.removeEventListener("pointermove", onPointerMove);
+        viewport.removeEventListener("pointerup", finishDrag);
+        viewport.removeEventListener("pointercancel", finishDrag);
+        dotHandlers.forEach(([el, fn]) => el.removeEventListener("click", fn));
+      },
+    };
+  };
+</script>

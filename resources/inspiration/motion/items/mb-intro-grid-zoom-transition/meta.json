@@ -1,0 +1,143 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-intro-grid-zoom-transition",
+  "name": "九宫格中心聚焦推进转场",
+  "name_en": "Intro 3×3 Grid Center Zoom Transition",
+  "category": "camera-spatial",
+  "tags": [
+    "intro-grid",
+    "zoom-transition",
+    "3x3-matrix",
+    "row-parallax",
+    "hero-reveal",
+    "radial-push",
+    "九宫格",
+    "中心放大",
+    "开场转场",
+    "矩阵推近"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "establish-atmosphere",
+    "reveal-payoff"
+  ],
+  "energy_role": "signature",
+  "feel": "smooth",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "click",
+    "scroll",
+    "timeline"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "full-bleed"
+  ],
+  "intents": [
+    "reveal",
+    "showcase",
+    "scroll-story"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "quality_score": 9.2,
+  "risk_tier": "safe",
+  "summary": "均衡的 3×3 编辑摄影矩阵伴随错落行视差响应指针移动；触发推进或随滚动/时间轴 t∈[0,1] 推进时，中心焦点图块平滑放大直至填满整个画幅，四周 8 张卡片沿径向有序推离并显现悬浮主标题。",
+  "use_when": [
+    "品牌官网开场、视觉年鉴或作品集首页从概览切入主视觉",
+    "希望通过多张摄影作品建立秩序感再聚焦至核心镜头",
+    "演讲开场或产品发布短片中制造平稳的推镜开场"
+  ],
+  "avoid_when": [
+    "需要长期保持 9 图并列对比的筛选结果页",
+    "素材数量少于 4 张或缺乏清晰构图焦点的场景"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "保留 3×3 紧凑矩阵并适度收窄径向推离幅度，确保焦点标题清晰居左/居中",
+    "reduced_motion": "禁用行视差与径向缩放，以干净的静态 3×3 矩阵与即时焦点切换呈现"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部章节眉题"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": true,
+      "desc": "推进至全幅后显现的主标题"
+    },
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "中心焦点及对角摄影图"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "矩阵摄影图 2"
+    },
+    {
+      "key": "photo_3",
+      "type": "image",
+      "required": true,
+      "desc": "矩阵摄影图 3"
+    },
+    {
+      "key": "photo_4",
+      "type": "image",
+      "required": true,
+      "desc": "矩阵摄影图 4"
+    }
+  ],
+  "params": {
+    "transition_ms": {
+      "default": 960,
+      "range": [580, 1600],
+      "desc": "九宫格推进到全幅或退回矩阵的时长（毫秒）"
+    },
+    "row_parallax_px": {
+      "default": 28,
+      "range": [0, 56],
+      "desc": "矩阵状态下指针驱动的最大横向行视差（px）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "codrops/IntroGridMotionTransition",
+    "license": "MIT"
+  }
+}

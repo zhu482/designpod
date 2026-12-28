@@ -1,0 +1,372 @@
+<!-- MOTION BLOCK: mb-sliced-kinetic-headline | MIT adapted from codrops/SlicedTextEffect#effect-1 | Horizontal clip-path inset strips + opposing staggered shear + expo lock-in on hover or setProgress(t ∈ [0,1]) -->
+<section class="mb-sliced" data-motion-id="mb-sliced-kinetic-headline" tabindex="0">
+  <div class="mb-sliced__frame">
+    <div class="mb-sliced__meta">
+      <span class="mb-sliced__kicker" data-slot="kicker">TYPOGRAPHY · SLICE 01</span>
+      <span class="mb-sliced__state" aria-hidden="true">SHEAR</span>
+    </div>
+
+    <div class="mb-sliced__stage">
+      <span class="mb-sliced__guide mb-sliced__guide--top" aria-hidden="true"></span>
+      <h1 class="mb-sliced__word" data-slot="headline" data-text="MONOLITH">MONOLITH</h1>
+      <span class="mb-sliced__guide mb-sliced__guide--bottom" aria-hidden="true"></span>
+    </div>
+
+    <div class="mb-sliced__foot">
+      <p class="mb-sliced__caption" data-slot="caption">悬停或推进时间轴，水平切片沿指数曲线瞬间咬合对齐。</p>
+      <div class="mb-sliced__ticks" aria-hidden="true">
+        <span>01</span><span>02</span><span>03</span><span>04</span><span>05</span><span>06</span>
+      </div>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-sliced-kinetic-headline">
+  .mb-sliced {
+    position: relative;
+    width: 100%;
+    padding: clamp(20px, 4vw, 48px) 0;
+    background: var(--bg);
+    color: var(--ink);
+    outline: none;
+  }
+  .mb-sliced:focus-visible .mb-sliced__frame {
+    box-shadow:
+      0 0 0 2px var(--accent, var(--ink)),
+      var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-sliced.is-preview {
+    padding: 0;
+    height: calc(100vh - 36px);
+    min-height: 240px;
+    display: flex;
+    align-items: stretch;
+  }
+  .mb-sliced__frame {
+    position: relative;
+    width: 100%;
+    min-height: clamp(280px, 50svh, 460px);
+    padding: clamp(24px, 4vw, 48px);
+    border-radius: 24px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: clamp(18px, 3vh, 32px);
+    background:
+      radial-gradient(ellipse 68% 62% at 50% 50%, color-mix(in srgb, var(--surface) 92%, transparent), transparent 76%),
+      var(--surface);
+    border: 1px solid color-mix(in srgb, var(--line) 96%, transparent);
+    box-shadow: var(--shadow-card, 0 18px 46px color-mix(in srgb, var(--ink) 7%, transparent));
+    cursor: pointer;
+  }
+  .mb-sliced.is-preview .mb-sliced__frame {
+    min-height: 0;
+    height: 100%;
+  }
+  .mb-sliced__meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mb-sliced__kicker {
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.13em;
+    color: var(--ink);
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid color-mix(in srgb, var(--line) 92%, transparent);
+  }
+  .mb-sliced__state {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    transition: color 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .mb-sliced.is-locked .mb-sliced__state {
+    color: var(--ink);
+  }
+  .mb-sliced__stage {
+    position: relative;
+    flex: 1;
+    display: grid;
+    place-items: center;
+    padding: clamp(18px, 3vw, 34px) 0;
+  }
+  .mb-sliced__guide {
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    height: 1px;
+    background: color-mix(in srgb, var(--line) 95%, transparent);
+    pointer-events: none;
+    transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1), opacity 320ms ease;
+  }
+  .mb-sliced__guide--top {
+    top: 10%;
+  }
+  .mb-sliced__guide--bottom {
+    bottom: 10%;
+  }
+  .mb-sliced.is-locked .mb-sliced__guide {
+    transform: scaleX(1.04);
+    background: color-mix(in srgb, var(--ink) 28%, transparent);
+  }
+  .mb-sliced__word {
+    position: relative;
+    display: inline-grid;
+    margin: 0;
+    font-size: clamp(46px, 11.4vw, 152px);
+    font-weight: 880;
+    letter-spacing: -0.055em;
+    line-height: 0.92;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--ink);
+    user-select: none;
+  }
+  .mb-sliced__base {
+    grid-area: 1 / 1;
+    visibility: hidden;
+  }
+  .mb-sliced__slice {
+    grid-area: 1 / 1;
+    display: block;
+    color: var(--ink);
+    will-change: transform, opacity;
+  }
+  .mb-sliced__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    border-top: 1px solid color-mix(in srgb, var(--line) 86%, transparent);
+    padding-top: 14px;
+  }
+  .mb-sliced__caption {
+    margin: 0;
+    font-size: clamp(12px, 1.3vw, 13.5px);
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .mb-sliced__ticks {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+  .mb-sliced__ticks span {
+    padding: 2px 5px;
+    border-radius: 4px;
+    border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+    background: var(--surface-subtle, var(--bg));
+    transition: color 240ms cubic-bezier(0.16, 1, 0.3, 1), background-color 240ms cubic-bezier(0.16, 1, 0.3, 1), border-color 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .mb-sliced.is-locked .mb-sliced__ticks span {
+    color: var(--bg);
+    background: var(--accent, var(--ink));
+    border-color: var(--accent, var(--ink));
+  }
+  @media (max-width: 680px) {
+    .mb-sliced__word {
+      font-size: clamp(34px, 13vw, 68px);
+    }
+    .mb-sliced__ticks {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-sliced__slice {
+      display: none !important;
+    }
+    .mb-sliced__base {
+      visibility: visible !important;
+    }
+    .mb-sliced__guide {
+      transition: none;
+    }
+  }
+</style>
+<script data-motion-block="mb-sliced-kinetic-headline">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-sliced-kinetic-headline"] = function mountSlicedKineticHeadline(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const wordEl = root.querySelector(".mb-sliced__word");
+    const stateEl = root.querySelector(".mb-sliced__state");
+    const ticksEl = root.querySelector(".mb-sliced__ticks");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const isPreview = opts.scroll === false;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+    if (isPreview) root.classList.add("is-preview");
+
+    const sliceCount = Math.round(typeof opts.slices === "number" ? clamp(opts.slices, 4, 10) : 6);
+    const shearBase = typeof opts.shear_pct === "number" ? clamp(opts.shear_pct, 4, 24) : 13;
+    const text = (wordEl && (wordEl.textContent || wordEl.getAttribute("data-text"))) || "MONOLITH";
+
+    // Build horizontal clip-path: inset(...) strips (0.45% overlap avoids hairline seams when locked)
+    let slices = [];
+    if (wordEl) {
+      wordEl.setAttribute("data-text", text.trim());
+      wordEl.innerHTML = "";
+
+      const base = document.createElement("span");
+      base.className = "mb-sliced__base";
+      base.setAttribute("aria-hidden", "false");
+      base.textContent = text.trim();
+      wordEl.appendChild(base);
+
+      const band = 100 / sliceCount;
+      for (let i = 0; i < sliceCount; i++) {
+        const span = document.createElement("span");
+        span.className = "mb-sliced__slice";
+        span.setAttribute("aria-hidden", "true");
+        span.textContent = text.trim();
+        const topPct = Math.max(0, i * band - (i === 0 ? 0 : 0.45));
+        const bottomPct = Math.max(0, 100 - (i + 1) * band - (i === sliceCount - 1 ? 0 : 0.45));
+        span.style.clipPath = `inset(${topPct.toFixed(2)}% -35% ${bottomPct.toFixed(2)}% -35%)`;
+        wordEl.appendChild(span);
+        slices.push(span);
+      }
+    }
+
+    if (ticksEl) {
+      ticksEl.innerHTML = Array.from({ length: sliceCount }, (_, i) =>
+        `<span>${String(i + 1).padStart(2, "0")}</span>`,
+      ).join("");
+    }
+
+    // Exact cubic-bezier(0.16, 1, 0.3, 1) exponential ease-out matching brief & upstream energy
+    const easeOutExpo = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
+
+    let curP = isPreview ? 0.34 : 0;
+    let hovered = false;
+    let hoverP = 0;
+    let hoverRaf = 0;
+
+    function paint(progress) {
+      const p = clamp(progress, 0, 1);
+      const locked = p >= 0.92;
+      root.classList.toggle("is-locked", locked);
+      if (stateEl) stateEl.textContent = locked ? "LOCKED" : "SHEAR";
+
+      if (reduced || slices.length === 0) return;
+
+      const compact = window.innerWidth < 680;
+      const stepScale = compact ? 0.34 : 0.56;
+      const half = sliceCount / 2;
+
+      slices.forEach((slice, pos) => {
+        // Staggered convergence delay from center strips outward
+        const distFromMid = Math.abs(pos + 0.5 - half) / Math.max(1, half);
+        const delay = distFromMid * 0.22;
+        const localP = clamp((p - delay) / (1 - delay), 0, 1);
+        const eased = easeOutExpo(localP);
+
+        // Upstream Codrops SlicedTextEffect#effect-1 opposing alternating shear formula (crisp editorial range)
+        const rawShear =
+          pos < half
+            ? -shearBase * (half - pos) * 0.26
+            : shearBase * (pos - half + 1) * 0.26;
+        const xPct = rawShear * stepScale * (1 - eased);
+        const yPx = (pos - (sliceCount - 1) / 2) * (1 - eased) * (compact ? 0.5 : 0.9);
+
+        slice.style.transform = `translate3d(${xPct.toFixed(2)}%, ${yPx.toFixed(2)}px, 0)`;
+        slice.style.opacity = (0.78 + eased * 0.22).toFixed(3);
+      });
+    }
+
+    function stepHover() {
+      const target = hovered ? 1 : curP;
+      hoverP += (target - hoverP) * 0.16;
+      paint(hoverP);
+      if (Math.abs(target - hoverP) > 0.002) {
+        hoverRaf = requestAnimationFrame(stepHover);
+      } else {
+        hoverP = target;
+        paint(hoverP);
+        hoverRaf = 0;
+      }
+    }
+
+    const onEnter = () => {
+      hovered = true;
+      hoverP = curP;
+      if (!hoverRaf && !reduced) hoverRaf = requestAnimationFrame(stepHover);
+    };
+    const onLeave = () => {
+      hovered = false;
+      if (!hoverRaf && !reduced) hoverRaf = requestAnimationFrame(stepHover);
+    };
+
+    root.addEventListener("pointerenter", onEnter);
+    root.addEventListener("pointerleave", onLeave);
+    root.addEventListener("focusin", onEnter);
+    root.addEventListener("focusout", onLeave);
+
+    let externalLocked = false;
+    function setProgress(t) {
+      externalLocked = true;
+      curP = clamp(t, 0, 1);
+      if (!hovered) {
+        hoverP = curP;
+        paint(curP);
+      }
+    }
+
+    let rafId = 0;
+    let active = true;
+    const onScroll = () => {
+      externalLocked = false;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        active = entries[0].isIntersecting;
+      },
+      { rootMargin: "80px" },
+    );
+    io.observe(root);
+
+    paint(curP);
+
+    if (!reduced && !isPreview) {
+      const frame = () => {
+        if (active && !document.hidden && !externalLocked && !hovered) {
+          const rect = root.getBoundingClientRect();
+          const vh = window.innerHeight || 1;
+          const p = clamp((vh * 0.92 - rect.top) / (vh * 0.72), 0, 1);
+          curP = p;
+          paint(curP);
+        }
+        rafId = requestAnimationFrame(frame);
+      };
+      rafId = requestAnimationFrame(frame);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        cancelAnimationFrame(rafId);
+        cancelAnimationFrame(hoverRaf);
+        io.disconnect();
+        window.removeEventListener("scroll", onScroll);
+        root.removeEventListener("pointerenter", onEnter);
+        root.removeEventListener("pointerleave", onLeave);
+        root.removeEventListener("focusin", onEnter);
+        root.removeEventListener("focusout", onLeave);
+      },
+    };
+  };
+</script>

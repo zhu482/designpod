@@ -1,0 +1,110 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-hover-text-scramble",
+  "name": "悬停逐字解码命令索引",
+  "name_en": "Hover Character Scramble Command Index",
+  "category": "typography",
+  "tags": [
+    "text-scramble",
+    "decode",
+    "matrix-text",
+    "command-list",
+    "hover-nav",
+    "文字解码",
+    "字符扰动",
+    "索引列表",
+    "悬停交互"
+  ],
+  "content_shape": "nav-links-or-icons",
+  "narrative_jobs": [
+    "reward-interaction",
+    "focus-on-detail"
+  ],
+  "energy_role": "micro",
+  "footprint": "inline-control",
+  "mediums": [
+    "web",
+    "slides",
+    "app"
+  ],
+  "drivers": [
+    "pointer",
+    "click"
+  ],
+  "placements": [
+    "nav",
+    "inline",
+    "card"
+  ],
+  "intents": [
+    "navigate",
+    "feedback"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.1,
+  "risk_tier": "safe",
+  "summary": "复刻从左至右渐进解锁的字符扰动解码算法（duration 0.8s、speed 0.04s 步长、62 位字母数字字符集并原样保留空格），在悬停或键盘聚焦时为命令索引赋予清脆的机械电传反馈。",
+  "use_when": [
+    "工作室导航目录、快捷键命令列表与案例索引页",
+    "科技感、编辑型或设计工具类产品的侧栏与页脚链接",
+    "需要轻量悬停反馈且不占用额外版面的文字行"
+  ],
+  "avoid_when": [
+    "需要即时无歧义点击的关键危险操作按钮（如确认付款、删除账户）"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": false,
+    "mobile_fallback": "等宽排版防抖动，触屏点击项即可触发单次解码并高亮选中",
+    "reduced_motion": "禁用字符扰动定时器，直接保持清晰原文与高对比色切换"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
+  "slots": [
+    {
+      "key": "links",
+      "type": "list",
+      "required": true,
+      "desc": "命令/索引项列表（建议 3–6 行短英文标题搭配中文说明）"
+    }
+  ],
+  "params": {
+    "duration_sec": {
+      "default": 0.8,
+      "range": [
+        0.3,
+        1.8
+      ],
+      "desc": "单次逐字解码总时长（秒）"
+    },
+    "speed_sec": {
+      "default": 0.04,
+      "range": [
+        0.015,
+        0.08
+      ],
+      "desc": "扰动字符刷新间隔（秒）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "ibelick/motion-primitives:text-scramble",
+    "license": "MIT"
+  }
+}

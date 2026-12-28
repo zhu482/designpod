@@ -1,0 +1,121 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-doc-park-left-pill-deal",
+  "name": "文档靠左驻留与结论慢发牌",
+  "name_en": "Doc Park Left Pill Deal",
+  "category": "transitions",
+  "tags": [
+    "doc-park",
+    "pill-deal",
+    "evidence-link",
+    "word-caption",
+    "out-back",
+    "ui-entrance",
+    "文档驻留",
+    "慢发牌",
+    "依据连线",
+    "逐词加深"
+  ],
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline"
+  ],
+  "placements": [
+    "section",
+    "card"
+  ],
+  "intents": [
+    "reveal",
+    "callout"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "smooth",
+  "quality_score": 9.4,
+  "risk_tier": "safe",
+  "summary": "源文档平滑靠左驻留并保持极缓连续滚动，右侧按旁白节奏慢速发出三张带回弹的结论药丸；每张落定后，文档中对应的依据句自动荧光高亮并引出贝塞尔连线至药丸，下方字幕逐词加深并在下一条到来前收场。",
+  "use_when": [
+    "AI 文档总结、审阅意见或需求拆解等需要交代结论出处的说明段",
+    "配合节奏偏慢的旁白逐条呈现 3 个关键判断",
+    "需要让观众看清“来源文档仍在阅读，右侧结论从原文长出”的产品演示"
+  ],
+  "avoid_when": [
+    "需要同时平铺 5 条以上长句建议且单屏空间受限的表单界面",
+    "源文档与结论之间没有明确原文依据映射关系的独立列表"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏改为顶部精简文档预览与下方三张依次落定的结论药丸",
+    "reduced_motion": "禁用驻留位移与自动滚动，静态呈现左文档高亮句、连线与三张完整药丸"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "doc_title",
+      "type": "text",
+      "required": false,
+      "desc": "左侧源文档标题"
+    },
+    {
+      "key": "pills",
+      "type": "list",
+      "required": true,
+      "desc": "右侧 3 张结论药丸（标题、匹配度与下方逐词加深说明句）"
+    }
+  ],
+  "params": {
+    "scroll_distance_px": {
+      "default": 172,
+      "range": [
+        60,
+        240
+      ],
+      "desc": "文档全程连续匀速滚动的总位移（像素）"
+    },
+    "park_scale": {
+      "default": 0.91,
+      "range": [
+        0.82,
+        0.98
+      ],
+      "desc": "文档靠左驻留后的缩放比例"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:doc-park-left-pill-deal",
+    "license": "Apache-2.0"
+  },
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "unpack-steps",
+    "prove-contrast"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block"
+}

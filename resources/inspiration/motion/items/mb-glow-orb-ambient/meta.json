@@ -1,0 +1,136 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-glow-orb-ambient",
+  "name": "双光斑呼吸磨砂玻璃主视觉",
+  "name_en": "Ambient Glow Orb Glass Hero",
+  "category": "surfaces-optics",
+  "tags": [
+    "glow-orb",
+    "ambient",
+    "frosted-glass",
+    "backdrop-blur",
+    "rim-light",
+    "waveform",
+    "canvas",
+    "呼吸光斑",
+    "磨砂玻璃",
+    "氛围光场"
+  ],
+  "content_shape": "overlay-sheet",
+  "narrative_jobs": [
+    "establish-atmosphere",
+    "focus-on-detail"
+  ],
+  "energy_role": "micro",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video",
+    "app"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "card"
+  ],
+  "intents": [
+    "showcase",
+    "reveal"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "smooth",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "高分 Canvas 绘制三团交叉双正弦有机漂移的多段径向光斑（无实时模糊），从中央磨砂玻璃预览卡后游过并透过玻璃染入色温；卡片外缘辉光与定向发丝轮廓光实时追踪主导光斑，搭配同源潮汐时间驱动的音轨波形与 out-sine 缓收敛静止收尾。",
+  "use_when": [
+    "发布会、AI 工具或影音产品的主视觉氛围预览卡",
+    "需要克制呼吸感、不打扰文字阅读的浅色雾感或深色暗场铺底",
+    "强调光影透过磨砂玻璃产生实时环境反射与定向轮廓光的光学质感"
+  ],
+  "avoid_when": [
+    "同屏并排堆叠多张高强度氛围光斑卡导致视觉发闷或抢夺焦点",
+    "高密度表单、数据表格等要求绝对中性冷静背景的工作区"
+  ],
+  "runtime": {
+    "engine": "canvas-2d",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "等比自适应窄屏并保留磨砂玻璃卡、呼吸光斑与波形排版",
+    "reduced_motion": "直接呈现光斑静止定格后的磨砂玻璃预览卡与完整清晰文字"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "左上品牌或工作室字标"
+    },
+    {
+      "key": "badge",
+      "type": "text",
+      "required": false,
+      "desc": "右上磨砂玻璃状态胶囊文案"
+    },
+    {
+      "key": "title",
+      "type": "text",
+      "required": true,
+      "desc": "卡片主视觉大标题"
+    },
+    {
+      "key": "subtitle",
+      "type": "text",
+      "required": false,
+      "desc": "标题下方精炼说明文案"
+    }
+  ],
+  "params": {
+    "duration_sec": {
+      "default": 5.8,
+      "range": [
+        3,
+        10
+      ],
+      "desc": "从亮起漂移到缓收敛静止的单轮时长（秒）"
+    },
+    "orb_intensity": {
+      "default": 1,
+      "range": [
+        0.5,
+        1.4
+      ],
+      "desc": "背景呼吸光斑强度倍率"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:glow-orb-ambient",
+    "license": "Apache-2.0"
+  }
+}

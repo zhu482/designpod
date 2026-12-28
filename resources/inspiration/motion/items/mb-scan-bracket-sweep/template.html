@@ -1,0 +1,644 @@
+<!-- MOTION BLOCK: mb-scan-bracket-sweep | Adapted from Vincentwei1021/video-shotcraft:scan-bracket-sweep (Apache-2.0) -->
+<section class="mb-sbs" data-motion-id="mb-scan-bracket-sweep" aria-label="取景括号与文档往复扫描光带">
+  <div class="mb-sbs__stage" data-role="stage">
+    <div class="mb-sbs__top" aria-hidden="true">
+      <span class="mb-sbs__chip">
+        <span class="mb-sbs__dot" data-role="statusDot"></span>
+        <span data-role="statusText">SCANNING · 01 / 05</span>
+      </span>
+      <span class="mb-sbs__meta">STATIONARY SHEET · 5 PASSES</span>
+    </div>
+
+    <div class="mb-sbs__holder" data-role="holder">
+      <!-- Stationary structured studio document -->
+      <article class="mb-sbs__doc" data-role="doc">
+        <header class="mb-sbs__doc-head">
+          <div class="mb-sbs__doc-title-wrap">
+            <span class="mb-sbs__doc-icon" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 2h5.2L12.5 5.3V13a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z" />
+                <path d="M9 2v3.5h3.5" />
+              </svg>
+            </span>
+            <div>
+              <h3 class="mb-sbs__doc-title" data-slot="title">Launch Film — Shot List</h3>
+              <p class="mb-sbs__doc-sub" data-slot="subtitle">Studio Spec · Storyboard v3 · 1080p · 30 fps</p>
+            </div>
+          </div>
+          <span class="mb-sbs__badge" data-slot="badge">7 SHOTS · 0:28</span>
+        </header>
+
+        <div class="mb-sbs__cols mb-sbs__thead">
+          <span>SHOT</span>
+          <span>RECIPE</span>
+          <span>CUE</span>
+          <span class="is-right">FRAMES</span>
+        </div>
+
+        <div class="mb-sbs__rows" data-role="rows">
+          <div class="mb-sbs__cols mb-sbs__row">
+            <span class="is-strong">Cold open</span>
+            <span>Text mask</span>
+            <span class="is-mono">0:00</span>
+            <span class="is-right is-strong is-mono">96 f</span>
+          </div>
+          <div class="mb-sbs__cols mb-sbs__row">
+            <span class="is-strong">Hero reveal</span>
+            <span>Spotlight</span>
+            <span class="is-mono">0:03</span>
+            <span class="is-right is-strong is-mono">120 f</span>
+          </div>
+          <div class="mb-sbs__cols mb-sbs__row">
+            <span class="is-strong">Feature tour</span>
+            <span>Graze tour</span>
+            <span class="is-mono">0:07</span>
+            <span class="is-right is-strong is-mono">150 f</span>
+          </div>
+          <div class="mb-sbs__cols mb-sbs__row">
+            <span class="is-strong">Data beat</span>
+            <span>Riso hit</span>
+            <span class="is-mono">0:12</span>
+            <span class="is-right is-strong is-mono">120 f</span>
+          </div>
+          <div class="mb-sbs__cols mb-sbs__row">
+            <span class="is-strong">Workbench</span>
+            <span>Crash zoom</span>
+            <span class="is-mono">0:16</span>
+            <span class="is-right is-strong is-mono">90 f</span>
+          </div>
+          <div class="mb-sbs__cols mb-sbs__row">
+            <span class="is-strong">Gallery pass</span>
+            <span>Flyover</span>
+            <span class="is-mono">0:19</span>
+            <span class="is-right is-strong is-mono">144 f</span>
+          </div>
+          <div class="mb-sbs__cols mb-sbs__row">
+            <span class="is-strong">Logo sting</span>
+            <span>Brand snap</span>
+            <span class="is-mono">0:24</span>
+            <span class="is-right is-strong is-mono">108 f</span>
+          </div>
+        </div>
+
+        <footer class="mb-sbs__cols mb-sbs__tfoot">
+          <span class="is-strong">Runtime</span>
+          <span></span>
+          <span class="is-mono">30 fps</span>
+          <span class="is-right is-total is-mono">828 f · 27.6 s</span>
+        </footer>
+
+        <!-- Luminous scanlight strictly clipped inside document border-radius -->
+        <div class="mb-sbs__scan-clip" data-role="scanClip" aria-hidden="true">
+          <div class="mb-sbs__beam" data-role="beam">
+            <div class="mb-sbs__tail" data-role="tail"></div>
+            <div class="mb-sbs__halo"></div>
+            <div class="mb-sbs__core"></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 4 corner L-brackets crafted strictly with CSS borders (no large SVG) -->
+      <span class="mb-sbs__corner mb-sbs__corner--tl" data-corner="0" aria-hidden="true"></span>
+      <span class="mb-sbs__corner mb-sbs__corner--tr" data-corner="1" aria-hidden="true"></span>
+      <span class="mb-sbs__corner mb-sbs__corner--br" data-corner="2" aria-hidden="true"></span>
+      <span class="mb-sbs__corner mb-sbs__corner--bl" data-corner="3" aria-hidden="true"></span>
+    </div>
+
+    <div class="mb-sbs__foot-bar" aria-hidden="true">
+      <div class="mb-sbs__progress">
+        <div class="mb-sbs__progress-fill" data-role="progFill"></div>
+      </div>
+      <span class="mb-sbs__pct" data-role="pct">0%</span>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-scan-bracket-sweep">
+  .mb-sbs {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    color: var(--ink);
+  }
+  .mb-sbs *,
+  .mb-sbs *::before,
+  .mb-sbs *::after {
+    box-sizing: border-box;
+  }
+  .mb-sbs__stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 22px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 56px clamp(20px, 5vw, 56px) 50px;
+    background:
+      radial-gradient(ellipse 68% 58% at 50% 34%, color-mix(in srgb, var(--accent-soft, var(--surface)) 24%, var(--surface)) 0%, var(--bg) 72%),
+      var(--bg);
+    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+    box-shadow: var(--shadow-elevated, var(--shadow-card));
+  }
+  .mb-sbs__top {
+    position: absolute;
+    top: 16px;
+    left: clamp(18px, 3vw, 30px);
+    right: clamp(18px, 3vw, 30px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .mb-sbs__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.1em;
+    color: var(--ink);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    border: 1px solid var(--line);
+  }
+  .mb-sbs__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+  .mb-sbs__meta {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-sbs__holder {
+    position: relative;
+    width: min(580px, 100%);
+  }
+  .mb-sbs__doc {
+    position: relative;
+    width: 100%;
+    padding: clamp(18px, 2.8vw, 26px) clamp(18px, 3vw, 28px) clamp(16px, 2.4vw, 22px);
+    border-radius: 16px;
+    overflow: hidden;
+    background: linear-gradient(
+      180deg,
+      var(--surface) 0%,
+      color-mix(in srgb, var(--surface) 92%, var(--surface-subtle, var(--bg))) 100%
+    );
+    border: 1px solid color-mix(in srgb, var(--line) 92%, transparent);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--surface) 90%, transparent),
+      var(--shadow-elevated, var(--shadow-card));
+    transform-origin: 50% 50%;
+    will-change: transform, opacity;
+  }
+  .mb-sbs__doc-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 82%, transparent);
+  }
+  .mb-sbs__doc-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+  .mb-sbs__doc-icon {
+    width: 30px;
+    height: 30px;
+    flex: none;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+  }
+  .mb-sbs__doc-title {
+    margin: 0;
+    font-size: clamp(14.5px, 2vw, 17px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    color: var(--ink);
+  }
+  .mb-sbs__doc-sub {
+    margin: 3px 0 0;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: -0.005em;
+  }
+  .mb-sbs__badge {
+    flex: none;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    padding: 5px 9px;
+    border-radius: 7px;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+  }
+  .mb-sbs__cols {
+    display: grid;
+    grid-template-columns: 1.25fr 1.15fr 0.7fr 0.9fr;
+    align-items: center;
+    gap: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-sbs__thead {
+    padding: 11px 8px 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 650;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  }
+  .mb-sbs__rows {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 0;
+  }
+  .mb-sbs__row {
+    padding: 6.5px 8px;
+    border-radius: 7px;
+    font-size: 12px;
+    color: var(--muted);
+    background: color-mix(in srgb, var(--accent) calc(var(--lit, 0) * 14%), transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) calc(var(--lit, 0) * 18%), transparent);
+  }
+  .mb-sbs__row .is-strong {
+    font-weight: 620;
+    color: var(--ink);
+  }
+  .mb-sbs__row .is-mono,
+  .mb-sbs__tfoot .is-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+  }
+  .mb-sbs__cols .is-right {
+    text-align: right;
+  }
+  .mb-sbs__tfoot {
+    padding: 12px 8px 0;
+    border-top: 1px solid color-mix(in srgb, var(--line) 82%, transparent);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .mb-sbs__tfoot .is-strong {
+    font-weight: 660;
+    color: var(--ink);
+  }
+  .mb-sbs__tfoot .is-total {
+    font-size: 13px;
+    font-weight: 720;
+    color: var(--ink);
+  }
+  /* Scanlight beam strictly clipped inside document radius */
+  .mb-sbs__scan-clip {
+    position: absolute;
+    inset: 0;
+    border-radius: 16px;
+    overflow: hidden;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 4;
+  }
+  .mb-sbs__beam {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 0;
+    will-change: transform;
+  }
+  .mb-sbs__tail {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 0;
+    top: 0;
+    pointer-events: none;
+  }
+  .mb-sbs__halo {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -10px;
+    height: 20px;
+    background: linear-gradient(
+      180deg,
+      transparent 0%,
+      color-mix(in srgb, var(--accent) 26%, transparent) 50%,
+      transparent 100%
+    );
+  }
+  .mb-sbs__core {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -1px;
+    height: 2px;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--accent) 45%, transparent) 0%,
+      var(--accent) 18%,
+      color-mix(in srgb, var(--surface) 78%, var(--accent)) 50%,
+      var(--accent) 82%,
+      color-mix(in srgb, var(--accent) 45%, transparent) 100%
+    );
+    box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+  /* Four L-shaped viewfinder corner brackets outside the sheet */
+  .mb-sbs__corner {
+    position: absolute;
+    width: 34px;
+    height: 34px;
+    pointer-events: none;
+    opacity: 0;
+    will-change: transform, opacity;
+    z-index: 5;
+  }
+  .mb-sbs__corner--tl {
+    left: -13px;
+    top: -13px;
+    border-top: 2.5px solid var(--ink);
+    border-left: 2.5px solid var(--ink);
+    border-top-left-radius: 5px;
+  }
+  .mb-sbs__corner--tr {
+    right: -13px;
+    top: -13px;
+    border-top: 2.5px solid var(--ink);
+    border-right: 2.5px solid var(--ink);
+    border-top-right-radius: 5px;
+  }
+  .mb-sbs__corner--br {
+    right: -13px;
+    bottom: -13px;
+    border-bottom: 2.5px solid var(--ink);
+    border-right: 2.5px solid var(--ink);
+    border-bottom-right-radius: 5px;
+  }
+  .mb-sbs__corner--bl {
+    left: -13px;
+    bottom: -13px;
+    border-bottom: 2.5px solid var(--ink);
+    border-left: 2.5px solid var(--ink);
+    border-bottom-left-radius: 5px;
+  }
+  .mb-sbs__foot-bar {
+    position: absolute;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(320px, 68%);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    pointer-events: none;
+  }
+  .mb-sbs__progress {
+    flex: 1;
+    height: 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--line) 75%, transparent);
+    overflow: hidden;
+  }
+  .mb-sbs__progress-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+  .mb-sbs__pct {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    min-width: 32px;
+    text-align: right;
+  }
+  @media (max-width: 600px) {
+    .mb-sbs__cols {
+      grid-template-columns: 1.3fr 1fr 0.8fr;
+    }
+    .mb-sbs__cols > :nth-child(3) {
+      display: none;
+    }
+    .mb-sbs__meta {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-sbs__doc {
+      transform: none !important;
+      opacity: 1 !important;
+    }
+    .mb-sbs__corner {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    .mb-sbs__scan-clip {
+      opacity: 0 !important;
+    }
+    .mb-sbs__progress-fill {
+      width: 100% !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-scan-bracket-sweep">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-scan-bracket-sweep"] = function mountScanBracketSweep(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const stage = root.querySelector('[data-role="stage"]');
+    const doc = root.querySelector('[data-role="doc"]');
+    const scanClip = root.querySelector('[data-role="scanClip"]');
+    const beam = root.querySelector('[data-role="beam"]');
+    const tailEl = root.querySelector('[data-role="tail"]');
+    const statusText = root.querySelector('[data-role="statusText"]');
+    const progFill = root.querySelector('[data-role="progFill"]');
+    const pctEl = root.querySelector('[data-role="pct"]');
+    const rowEls = Array.from(root.querySelectorAll(".mb-sbs__row"));
+    const cornerEls = Array.from(root.querySelectorAll("[data-corner]"));
+    if (!stage || !doc || !beam || !tailEl) return { setProgress() {}, destroy() {} };
+
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const DURATION_SEC = typeof opts.duration_sec === "number" ? opts.duration_sec : 5.0;
+    const PASSES = typeof opts.passes === "number" ? Math.max(2, Math.round(opts.passes)) : 5;
+    const MAX_TAIL = 112;
+    const CORNER_DIRS = [
+      [1, 1],
+      [-1, 1],
+      [-1, -1],
+      [1, -1],
+    ];
+
+    const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    const lerp = (t, a, b) => a + (b - a) * t;
+    const outCubic = (x) => 1 - Math.pow(1 - x, 3);
+    const inOutSin = (x) => 0.5 - Math.cos(Math.PI * clamp01(x)) / 2;
+    const outBack = (x) => {
+      const c = clamp01(x);
+      const c1 = 1.45;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(c - 1, 3) + c1 * Math.pow(c - 1, 2);
+    };
+    const seg = (t, a, b, ease = (v) => v) => ease(clamp01((t - a) / Math.max(1e-6, b - a)));
+
+    let docH = 340;
+    let rowCenters = [];
+    let externalDriven = false;
+    let rafId = 0;
+    let startTs = performance.now();
+    let currentT = 0;
+
+    function measure() {
+      const prev = doc.style.transform;
+      doc.style.transform = "none";
+      const dr = doc.getBoundingClientRect();
+      doc.style.transform = prev;
+      if (dr.height < 20) return;
+      docH = dr.height;
+      rowCenters = rowEls.map((row) => {
+        const rr = row.getBoundingClientRect();
+        return rr.top - dr.top + rr.height / 2;
+      });
+    }
+
+    function scanAt(t) {
+      const sp = seg(t, 0.17, 0.95);
+      const raw = sp * PASSES;
+      const pi = Math.min(PASSES - 1, Math.floor(raw));
+      const local = clamp01((raw - pi) / 0.88);
+      const dir = pi % 2 === 0 ? 1 : -1;
+      const prog = inOutSin(local);
+      return { y: dir > 0 ? prog * docH : docH - prog * docH, dir, pass: pi + 1 };
+    }
+
+    function render(t) {
+      currentT = clamp01(t);
+
+      if (reduced) {
+        if (statusText) statusText.textContent = `VERIFIED · ${PASSES} / ${PASSES}`;
+        if (pctEl) pctEl.textContent = "100%";
+        if (progFill) progFill.style.width = "100%";
+        return;
+      }
+
+      // 1) Document pops to center (present early, settles cleanly)
+      const dp = seg(currentT, 0, 0.11, outCubic);
+      doc.style.transform = `scale(${lerp(dp, 0.86, 1).toFixed(4)})`;
+      doc.style.opacity = clamp01(dp * 3).toFixed(3);
+
+      // 2) Four corner L-brackets drop in staggered with crisp overshoot
+      cornerEls.forEach((el, i) => {
+        const t0 = 0.08 + i * 0.022;
+        const a = seg(currentT, t0, t0 + 0.03);
+        const p = outBack(clamp01((currentT - t0) / 0.055));
+        const off = (1 - p) * 14;
+        const [dx, dy] = CORNER_DIRS[i] || [1, 1];
+        el.style.opacity = a.toFixed(3);
+        el.style.transform = `translate(${(-off * dx).toFixed(2)}px, ${(-off * dy).toFixed(2)}px)`;
+      });
+
+      // 3) Scanlight sweep + velocity-coupled directional wake trail
+      const dt = 1 / 149;
+      const { y, dir, pass } = scanAt(currentT);
+      const prev = scanAt(Math.max(0, currentT - dt / 2));
+      const next = scanAt(Math.min(1, currentT + dt / 2));
+      const speed = Math.abs(next.y - prev.y);
+      const peak = (docH * Math.PI) / 2 / (((0.78 * 150) / PASSES) * 0.88);
+      const sNorm = clamp01(speed / Math.max(1e-4, peak));
+      const tailLen = MAX_TAIL * Math.pow(sNorm, 0.75);
+      const clipOp = seg(currentT, 0.16, 0.2) * (1 - seg(currentT, 0.93, 0.99));
+
+      if (scanClip) scanClip.style.opacity = clipOp.toFixed(3);
+      beam.style.transform = `translateY(${y.toFixed(2)}px)`;
+
+      tailEl.style.height = `${tailLen.toFixed(1)}px`;
+      tailEl.style.top = dir > 0 ? `${(-tailLen).toFixed(1)}px` : "0px";
+      tailEl.style.background =
+        dir > 0
+          ? "linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--accent) 8%, transparent) 55%, color-mix(in srgb, var(--accent) 24%, transparent) 100%)"
+          : "linear-gradient(0deg, transparent 0%, color-mix(in srgb, var(--accent) 8%, transparent) 55%, color-mix(in srgb, var(--accent) 24%, transparent) 100%)";
+
+      // 4) Stationary rows gently illuminate under the beam
+      rowEls.forEach((row, idx) => {
+        const cy = rowCenters[idx] ?? 0;
+        const lit = clipOp * Math.exp(-Math.pow((y - cy) / 24, 2));
+        row.style.setProperty("--lit", lit.toFixed(3));
+      });
+
+      const scanProg = seg(currentT, 0.17, 0.95);
+      if (progFill) progFill.style.width = `${(scanProg * 100).toFixed(1)}%`;
+      if (pctEl) pctEl.textContent = `${Math.round(scanProg * 100)}%`;
+      if (statusText) {
+        statusText.textContent =
+          currentT >= 0.95
+            ? `VERIFIED · 0${PASSES} / 0${PASSES}`
+            : currentT >= 0.17
+              ? `SCANNING · 0${pass} / 0${PASSES}`
+              : "LOCKING SHEET";
+      }
+    }
+
+    function setProgress(t) {
+      externalDriven = true;
+      render(t);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    function loop(now) {
+      if (externalDriven || reduced) {
+        rafId = 0;
+        return;
+      }
+      const cycle = DURATION_SEC + 0.9;
+      const elapsed = ((now - startTs) / 1000) % cycle;
+      render(Math.min(1, elapsed / DURATION_SEC));
+      rafId = requestAnimationFrame(loop);
+    }
+
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => {
+      measure();
+      render(currentT);
+    }) : null;
+    ro?.observe(stage);
+
+    measure();
+    render(reduced ? 1 : 0);
+    if (!reduced && opts.autoplay !== false) {
+      rafId = requestAnimationFrame(loop);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        ro?.disconnect();
+      },
+    };
+  };
+</script>

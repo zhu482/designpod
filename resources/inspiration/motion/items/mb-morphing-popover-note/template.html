@@ -1,0 +1,559 @@
+<!-- MOTION BLOCK: mb-morphing-popover-note | 1:1 upstream ibelick/motion-primitives morphing-popover (spring bounce 0.05, ~280ms) -->
+<div class="mb-mpop" data-motion-id="mb-morphing-popover-note">
+  <div class="mb-mpop__backdrop" data-mpop-backdrop aria-hidden="true"></div>
+
+  <div class="mb-mpop__stage">
+    <div class="mb-mpop__meta">
+      <span class="mb-mpop__eyebrow">DESIGNPOD · REVIEW NOTE</span>
+      <span class="mb-mpop__count" data-mpop-count>0 条备注</span>
+    </div>
+
+    <div class="mb-mpop__anchor" data-mpop-anchor>
+      <button
+        class="mb-mpop__trigger"
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded="false"
+        data-mpop-trigger
+      >
+        <svg class="mb-mpop__icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 3.2v9.6M3.2 8h9.6" />
+        </svg>
+        <span class="mb-mpop__trigger-text" data-slot="trigger_label">添加备注</span>
+      </button>
+
+      <div
+        class="mb-mpop__popover"
+        role="dialog"
+        aria-modal="true"
+        aria-label="添加备注"
+        hidden
+        data-mpop-popover
+      >
+        <form class="mb-mpop__form" data-mpop-form>
+          <span class="mb-mpop__shared-label" data-mpop-label aria-hidden="true">添加备注</span>
+          <textarea
+            class="mb-mpop__textarea"
+            data-mpop-textarea
+            rows="4"
+            aria-label="备注内容"
+          ></textarea>
+          <div class="mb-mpop__footer" data-mpop-footer>
+            <button class="mb-mpop__back" type="button" aria-label="收起备注框" data-mpop-close>
+              <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12.5 8H3.8M7.5 4.2 3.7 8l3.8 3.8" />
+              </svg>
+              <span>返回</span>
+            </button>
+            <div class="mb-mpop__right">
+              <span class="mb-mpop__hint">Esc 收起</span>
+              <button class="mb-mpop__submit" type="submit" data-slot="submit_label">提交备注</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="mb-mpop__context">
+      <div class="mb-mpop__context-title" data-slot="context_title">画布评审 · 首屏排版留白</div>
+      <div class="mb-mpop__last" data-mpop-last>点击上方按钮原地展开输入框，提交后自动收纳。</div>
+    </div>
+  </div>
+</div>
+<style data-motion-block="mb-morphing-popover-note">
+  .mb-mpop {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 360px;
+    padding: 36px 20px;
+    color: var(--ink);
+  }
+  .mb-mpop__backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .mb-mpop.is-open .mb-mpop__backdrop {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .mb-mpop__stage {
+    position: relative;
+    z-index: 25;
+    width: min(440px, 100%);
+    min-height: 290px;
+    padding: 24px 26px;
+    border-radius: 26px;
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 7%, transparent));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+  }
+  .mb-mpop__meta {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mb-mpop__eyebrow {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-mpop__count {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+    color: var(--ink);
+  }
+  .mb-mpop__anchor {
+    position: relative;
+    width: 100%;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mb-mpop__trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 40px;
+    padding: 0 18px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    box-shadow: var(--shadow-card, 0 8px 22px color-mix(in srgb, var(--ink) 8%, transparent));
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, border-color 180ms ease;
+  }
+  .mb-mpop__trigger:hover {
+    transform: translateY(-1px);
+    background: var(--surface-subtle, var(--bg));
+    border-color: color-mix(in srgb, var(--ink) 22%, transparent);
+  }
+  .mb-mpop__trigger:active {
+    transform: scale(0.97);
+  }
+  .mb-mpop__trigger:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  .mb-mpop__icon {
+    flex-shrink: 0;
+    opacity: 0.85;
+  }
+  .mb-mpop__popover {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 30;
+    width: min(368px, 90vw);
+    height: 204px;
+    transform: translate3d(-50%, -50%, 0);
+    border-radius: 18px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    overflow: hidden;
+    box-shadow: var(--shadow-elevated, 0 24px 64px color-mix(in srgb, var(--ink) 18%, transparent));
+    will-change: width, height, border-radius, opacity;
+  }
+  .mb-mpop__popover[hidden] {
+    display: none;
+  }
+  .mb-mpop__form {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .mb-mpop__shared-label {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--muted);
+    pointer-events: none;
+    user-select: none;
+    transform-origin: left top;
+    will-change: transform, opacity;
+    transition: opacity 140ms ease;
+  }
+  .mb-mpop__shared-label.is-hidden {
+    opacity: 0;
+  }
+  .mb-mpop__textarea {
+    flex: 1;
+    width: 100%;
+    box-sizing: border-box;
+    resize: none;
+    border: 0;
+    outline: none;
+    background: transparent;
+    padding: 14px 16px 8px;
+    font-family: inherit;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: var(--ink);
+    opacity: 0;
+    transition: opacity 160ms ease;
+  }
+  .mb-mpop.is-ready .mb-mpop__textarea {
+    opacity: 1;
+  }
+  .mb-mpop__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px 12px;
+    border-top: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+    background: color-mix(in srgb, var(--surface-subtle, var(--bg)) 60%, transparent);
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+    transition: opacity 180ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .mb-mpop.is-ready .mb-mpop__footer {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  .mb-mpop__back {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 160ms ease, color 160ms ease;
+  }
+  .mb-mpop__back:hover {
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+    color: var(--ink);
+  }
+  .mb-mpop__right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .mb-mpop__hint {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+  .mb-mpop__submit {
+    height: 30px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 0;
+    background: var(--ink);
+    color: var(--bg);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+  }
+  .mb-mpop__submit:hover {
+    opacity: 0.9;
+  }
+  .mb-mpop__submit:active {
+    transform: scale(0.96);
+  }
+  .mb-mpop__context {
+    width: 100%;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .mb-mpop__context-title {
+    font-size: 13.5px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .mb-mpop__last {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--muted);
+    max-width: 34ch;
+    margin: 0 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mb-mpop__last.is-saved {
+    color: var(--ink);
+  }
+  @media (max-width: 460px) {
+    .mb-mpop__hint {
+      display: none;
+    }
+    .mb-mpop__stage {
+      padding: 20px 18px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-mpop__backdrop,
+    .mb-mpop__trigger,
+    .mb-mpop__shared-label,
+    .mb-mpop__textarea,
+    .mb-mpop__footer,
+    .mb-mpop__back,
+    .mb-mpop__submit {
+      transition: none !important;
+      transform: none !important;
+    }
+    .mb-mpop__popover {
+      will-change: auto;
+    }
+  }
+</style>
+<script data-motion-block="mb-morphing-popover-note">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-morphing-popover-note"] = function mountMorphingPopoverNote(root, opts = {}) {
+    if (!root) return { destroy() {} };
+    const trigger = root.querySelector("[data-mpop-trigger]");
+    const triggerText = root.querySelector(".mb-mpop__trigger-text");
+    const popover = root.querySelector("[data-mpop-popover]");
+    const sharedLabel = root.querySelector("[data-mpop-label]");
+    const textarea = root.querySelector("[data-mpop-textarea]");
+    const form = root.querySelector("[data-mpop-form]");
+    const closeBtn = root.querySelector("[data-mpop-close]");
+    const backdrop = root.querySelector("[data-mpop-backdrop]");
+    const countEl = root.querySelector("[data-mpop-count]");
+    const lastEl = root.querySelector("[data-mpop-last]");
+    if (!trigger || !popover || !sharedLabel || !textarea || !form) return { destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Matches motion-primitives MorphingPopoverTextarea: { type: 'spring', bounce: 0.05, duration: 0.28 }
+    const durationMs = typeof opts.duration_ms === "number" ? opts.duration_ms : 280;
+    const bounce = typeof opts.bounce === "number" ? Math.max(0, Math.min(0.45, opts.bounce)) : 0.05;
+    const durationSec = Math.max(0.14, durationMs / 1000);
+    const omega = (2 * Math.PI) / (durationSec * 1.15);
+    const stiffness = omega * omega;
+    const zeta = Math.max(0.55, 1 - bounce);
+    const damping = 2 * zeta * omega;
+
+    let isOpen = false;
+    let savedCount = 0;
+    let rafId = 0;
+    let lastTs = 0;
+    let progress = 0;
+    let velocity = 0;
+    let target = 0;
+
+    let metrics = {
+      fromW: 112,
+      fromH: 40,
+      fromR: 20,
+      toW: 368,
+      toH: 204,
+      toR: 18,
+      labelDx: 0,
+      labelDy: 0,
+    };
+
+    function measure() {
+      const trigRect = trigger.getBoundingClientRect();
+      const targetW = Math.min(368, Math.round(window.innerWidth * 0.9));
+      const targetH = 204;
+      metrics.fromW = trigRect.width || 112;
+      metrics.fromH = trigRect.height || 40;
+      metrics.fromR = Math.round(metrics.fromH / 2);
+      metrics.toW = targetW;
+      metrics.toH = targetH;
+      metrics.toR = 18;
+      // Offset from final label slot (16, 14) back to trigger label center
+      const textRect = triggerText ? triggerText.getBoundingClientRect() : trigRect;
+      const anchorRect = popover.parentElement ? popover.parentElement.getBoundingClientRect() : trigRect;
+      const popLeft = anchorRect.left + (anchorRect.width - targetW) / 2;
+      const popTop = anchorRect.top + (anchorRect.height - targetH) / 2;
+      metrics.labelDx = textRect.left - (popLeft + 16);
+      metrics.labelDy = textRect.top - (popTop + 14);
+    }
+
+    function applyGeometry(p) {
+      const clampedR = Math.max(0, p);
+      const w = Math.max(metrics.fromW * 0.85, metrics.fromW + (metrics.toW - metrics.fromW) * p);
+      const h = Math.max(metrics.fromH * 0.85, metrics.fromH + (metrics.toH - metrics.fromH) * p);
+      const r = metrics.fromR + (metrics.toR - metrics.fromR) * Math.min(1, clampedR);
+      popover.style.width = `${w.toFixed(1)}px`;
+      popover.style.height = `${h.toFixed(1)}px`;
+      popover.style.borderRadius = `${r.toFixed(1)}px`;
+      const ldx = metrics.labelDx * (1 - p);
+      const ldy = metrics.labelDy * (1 - p);
+      sharedLabel.style.transform = `translate3d(${ldx.toFixed(1)}px, ${ldy.toFixed(1)}px, 0)`;
+    }
+
+    function syncLabelText() {
+      const text = triggerText ? triggerText.textContent.trim() : "添加备注";
+      sharedLabel.textContent = text;
+      popover.setAttribute("aria-label", text);
+    }
+
+    function step(ts) {
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.032, (ts - lastTs) / 1000);
+      lastTs = ts;
+      const force = stiffness * (target - progress) - damping * velocity;
+      velocity += force * dt;
+      progress += velocity * dt;
+      applyGeometry(progress);
+
+      if (target === 1 && progress > 0.62) {
+        root.classList.add("is-ready");
+      }
+
+      const settled = Math.abs(target - progress) < 0.002 && Math.abs(velocity) < 0.01;
+      if (settled) {
+        progress = target;
+        velocity = 0;
+        lastTs = 0;
+        rafId = 0;
+        applyGeometry(progress);
+        if (target === 0) {
+          popover.hidden = true;
+          trigger.style.visibility = "";
+        } else {
+          popover.style.width = `${metrics.toW}px`;
+          popover.style.height = `${metrics.toH}px`;
+          sharedLabel.style.transform = "translate3d(0, 0, 0)";
+          textarea.focus({ preventScroll: true });
+        }
+        return;
+      }
+      rafId = requestAnimationFrame(step);
+    }
+
+    function kick() {
+      if (!rafId) {
+        lastTs = 0;
+        rafId = requestAnimationFrame(step);
+      }
+    }
+
+    function openPopover() {
+      if (isOpen) return;
+      isOpen = true;
+      syncLabelText();
+      measure();
+      trigger.setAttribute("aria-expanded", "true");
+      sharedLabel.classList.toggle("is-hidden", textarea.value.length > 0);
+      popover.hidden = false;
+      trigger.style.visibility = "hidden";
+      root.classList.add("is-open");
+
+      if (reduced) {
+        progress = 1;
+        velocity = 0;
+        target = 1;
+        applyGeometry(1);
+        root.classList.add("is-ready");
+        textarea.focus({ preventScroll: true });
+        return;
+      }
+      target = 1;
+      if (progress === 0) applyGeometry(0);
+      kick();
+    }
+
+    function closePopover(optsClose = { clear: true }) {
+      if (!isOpen) return;
+      isOpen = false;
+      trigger.setAttribute("aria-expanded", "false");
+      root.classList.remove("is-ready");
+      root.classList.remove("is-open");
+      if (optsClose.clear) {
+        textarea.value = "";
+        sharedLabel.classList.remove("is-hidden");
+      }
+
+      if (reduced) {
+        progress = 0;
+        velocity = 0;
+        target = 0;
+        popover.hidden = true;
+        trigger.style.visibility = "";
+        trigger.focus({ preventScroll: true });
+        return;
+      }
+      target = 0;
+      kick();
+      trigger.focus({ preventScroll: true });
+    }
+
+    const onTriggerClick = () => openPopover();
+    const onCloseClick = () => closePopover({ clear: true });
+    const onBackdropClick = () => closePopover({ clear: true });
+    const onInput = () => {
+      sharedLabel.classList.toggle("is-hidden", textarea.value.length > 0);
+    };
+    const onSubmit = (e) => {
+      e.preventDefault();
+      const val = textarea.value.trim();
+      if (val) {
+        savedCount += 1;
+        if (countEl) countEl.textContent = `${savedCount} 条备注`;
+        if (lastEl) {
+          lastEl.textContent = `已保存：「${val}」`;
+          lastEl.classList.add("is-saved");
+        }
+      }
+      closePopover({ clear: true });
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape" && isOpen) closePopover({ clear: true });
+    };
+
+    trigger.addEventListener("click", onTriggerClick);
+    closeBtn?.addEventListener("click", onCloseClick);
+    backdrop?.addEventListener("click", onBackdropClick);
+    textarea.addEventListener("input", onInput);
+    form.addEventListener("submit", onSubmit);
+    window.addEventListener("keydown", onKeyDown);
+
+    return {
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        trigger.removeEventListener("click", onTriggerClick);
+        closeBtn?.removeEventListener("click", onCloseClick);
+        backdrop?.removeEventListener("click", onBackdropClick);
+        textarea.removeEventListener("input", onInput);
+        form.removeEventListener("submit", onSubmit);
+        window.removeEventListener("keydown", onKeyDown);
+      },
+    };
+  };
+</script>

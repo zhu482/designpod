@@ -1,0 +1,618 @@
+<!--
+  DesignPod Motion Block: mb-sticky-curtain-slab-recede
+  Source physics: CurveStudio Act 04 (120Hz exponential damping 1 - exp(-dt * 7.8))
+  - 3 full-viewport monochrome architectural slabs (Ceramic, Concrete Mist, Obsidian)
+  - Outgoing slab depth recession: quartOut scale 1->0.90, y 0->-28px, radius 0->28px, brightness 1->0.62, blur 0->2px
+  - Incoming slab rise: power3InOut translateY 104%->0%, radius 28px->0px
+  - Opposing inner photo parallax: +18px with scale(1.06) inside overflow: hidden
+  - Calm forward movie playback (10.2s) with generous hold plateaus + instant damped wheel scrub (2.4s idle resume)
+  - Deterministic setProgress(t): t=0.50 lands squarely on the iconic mid-overlap (Slab 01 receding behind rising Slab 02)
+-->
+<section
+  class="dp-mb mb-slab"
+  data-motion-id="mb-sticky-curtain-slab-recede"
+  data-full-bleed="true"
+  style="position: relative; width: 100%; height: 100vh; min-height: 314px; overflow: hidden;"
+  aria-label="整屏板材叠层暗退转场"
+>
+  <style>
+    .mb-slab {
+      --slab-backdrop: color-mix(in srgb, var(--ink) 94%, var(--bg));
+      --slab-1-bg: var(--surface);
+      --slab-1-ink: var(--ink);
+      --slab-1-muted: var(--muted);
+      --slab-1-rule: color-mix(in srgb, var(--ink) 18%, transparent);
+      --slab-1-media-bg: color-mix(in srgb, var(--ink) 6%, var(--surface));
+      --slab-1-media-border: color-mix(in srgb, var(--ink) 10%, transparent);
+
+      --slab-2-bg: color-mix(in srgb, var(--surface) 91%, var(--ink) 9%);
+      --slab-2-ink: var(--ink);
+      --slab-2-muted: var(--muted);
+      --slab-2-rule: color-mix(in srgb, var(--ink) 20%, transparent);
+      --slab-2-media-bg: color-mix(in srgb, var(--ink) 10%, var(--surface));
+      --slab-2-media-border: color-mix(in srgb, var(--ink) 12%, transparent);
+
+      --slab-3-bg: color-mix(in srgb, var(--ink) 95%, var(--bg));
+      --slab-3-ink: var(--surface);
+      --slab-3-muted: color-mix(in srgb, var(--surface) 58%, transparent);
+      --slab-3-rule: color-mix(in srgb, var(--surface) 24%, transparent);
+      --slab-3-media-bg: color-mix(in srgb, var(--surface) 6%, var(--ink));
+      --slab-3-media-border: color-mix(in srgb, var(--surface) 14%, transparent);
+
+      --slab-dim-color: rgba(8, 9, 11, 0.92);
+      --slab-shadow-2: 0 -24px 72px rgba(0, 0, 0, 0.16);
+      --slab-shadow-3: 0 -28px 86px rgba(0, 0, 0, 0.44);
+      --slab-rim: color-mix(in srgb, var(--ink) 10%, transparent);
+      --slab-rim-3: color-mix(in srgb, var(--surface) 14%, transparent);
+
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      min-height: 314px;
+      overflow: hidden;
+      background: var(--slab-backdrop);
+      color: var(--slab-1-ink);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Inter", system-ui, sans-serif;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    html[data-preview-theme="obsidian"] .mb-slab,
+    html[data-theme="obsidian"] .mb-slab,
+    [data-theme="obsidian"] .mb-slab {
+      --slab-backdrop: var(--bg);
+      --slab-1-bg: color-mix(in srgb, var(--ink) 94%, var(--bg));
+      --slab-1-ink: var(--bg);
+      --slab-1-muted: color-mix(in srgb, var(--bg) 60%, transparent);
+      --slab-1-rule: color-mix(in srgb, var(--bg) 20%, transparent);
+      --slab-1-media-bg: color-mix(in srgb, var(--bg) 8%, var(--ink));
+      --slab-1-media-border: color-mix(in srgb, var(--bg) 12%, transparent);
+
+      --slab-2-bg: color-mix(in srgb, var(--ink) 84%, var(--bg));
+      --slab-2-ink: var(--bg);
+      --slab-2-muted: color-mix(in srgb, var(--bg) 64%, transparent);
+      --slab-2-rule: color-mix(in srgb, var(--bg) 22%, transparent);
+      --slab-2-media-bg: color-mix(in srgb, var(--bg) 10%, var(--ink));
+      --slab-2-media-border: color-mix(in srgb, var(--bg) 14%, transparent);
+
+      --slab-3-bg: color-mix(in srgb, var(--surface) 92%, var(--bg));
+      --slab-3-ink: var(--ink);
+      --slab-3-muted: var(--muted);
+      --slab-3-rule: color-mix(in srgb, var(--ink) 22%, transparent);
+      --slab-3-media-bg: var(--bg);
+      --slab-3-media-border: var(--line);
+
+      --slab-shadow-2: 0 -24px 72px rgba(0, 0, 0, 0.36);
+      --slab-shadow-3: 0 -28px 90px rgba(0, 0, 0, 0.62);
+      --slab-rim: color-mix(in srgb, var(--bg) 12%, transparent);
+      --slab-rim-3: var(--line);
+    }
+
+    .mb-slab__scene {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--slab-backdrop);
+      will-change: opacity;
+    }
+
+    .mb-slab__panel {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      transform-origin: center top;
+      will-change: transform, border-radius, filter;
+    }
+
+    .mb-slab__panel--1 {
+      z-index: 1;
+      background: var(--slab-1-bg);
+      color: var(--slab-1-ink);
+      box-shadow: inset 0 0 0 1px var(--slab-rim);
+    }
+
+    .mb-slab__panel--2 {
+      z-index: 2;
+      background: var(--slab-2-bg);
+      color: var(--slab-2-ink);
+      transform: translate3d(0, 104%, 0);
+      box-shadow: var(--slab-shadow-2), inset 0 1px 0 var(--slab-rim);
+    }
+
+    .mb-slab__panel--3 {
+      z-index: 3;
+      background: var(--slab-3-bg);
+      color: var(--slab-3-ink);
+      transform: translate3d(0, 104%, 0);
+      box-shadow: var(--slab-shadow-3), inset 0 1px 0 var(--slab-rim-3);
+    }
+
+    .mb-slab__dim {
+      position: absolute;
+      inset: 0;
+      background: var(--slab-dim-color);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 4;
+      will-change: opacity;
+    }
+
+    .mb-slab__inner {
+      width: 100%;
+      height: 100%;
+      box-sizing: border-box;
+      padding: clamp(22px, 5.5vh, 64px) clamp(24px, 6vw, 88px);
+      display: grid;
+      grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.08fr);
+      align-items: center;
+      gap: clamp(18px, 4vw, 68px);
+    }
+
+    .mb-slab__copy {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      min-width: 0;
+    }
+
+    .mb-slab__eyebrow {
+      font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+      font-size: clamp(9px, 1.05vw, 11px);
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .mb-slab__panel--1 .mb-slab__eyebrow { color: var(--slab-1-muted); }
+    .mb-slab__panel--2 .mb-slab__eyebrow { color: var(--slab-2-muted); }
+    .mb-slab__panel--3 .mb-slab__eyebrow { color: var(--slab-3-muted); }
+
+    .mb-slab__metric {
+      margin-top: clamp(8px, 1.6vh, 16px);
+      font-size: clamp(44px, 9.2vw, 132px);
+      font-weight: 500;
+      line-height: 0.96;
+      letter-spacing: -0.055em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .mb-slab__rule {
+      width: clamp(32px, 4.8vw, 56px);
+      height: 1px;
+      margin: clamp(12px, 2.8vh, 28px) 0 clamp(10px, 2vh, 20px);
+    }
+
+    .mb-slab__panel--1 .mb-slab__rule { background: var(--slab-1-rule); }
+    .mb-slab__panel--2 .mb-slab__rule { background: var(--slab-2-rule); }
+    .mb-slab__panel--3 .mb-slab__rule { background: var(--slab-3-rule); }
+
+    .mb-slab__title {
+      margin: 0;
+      font-size: clamp(14px, 1.9vw, 21px);
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      line-height: 1.25;
+    }
+
+    .mb-slab__desc {
+      margin: clamp(4px, 0.9vh, 8px) 0 0;
+      max-width: 360px;
+      font-size: clamp(10.5px, 1.3vw, 14px);
+      line-height: 1.6;
+    }
+
+    .mb-slab__panel--1 .mb-slab__desc { color: var(--slab-1-muted); }
+    .mb-slab__panel--2 .mb-slab__desc { color: var(--slab-2-muted); }
+    .mb-slab__panel--3 .mb-slab__desc { color: var(--slab-3-muted); }
+
+    .mb-slab__media {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      max-height: 66vh;
+      border-radius: clamp(8px, 1.2vw, 12px);
+      overflow: hidden;
+      background:
+        linear-gradient(
+          145deg,
+          color-mix(in srgb, var(--ink) 12%, transparent) 0%,
+          color-mix(in srgb, var(--ink) 4%, transparent) 55%,
+          color-mix(in srgb, var(--ink) 14%, transparent) 100%
+        );
+    }
+
+    .mb-slab__panel--1 .mb-slab__media {
+      background-color: var(--slab-1-media-bg);
+      border: 1px solid var(--slab-1-media-border);
+    }
+
+    .mb-slab__panel--2 .mb-slab__media {
+      background-color: var(--slab-2-media-bg);
+      border: 1px solid var(--slab-2-media-border);
+    }
+
+    .mb-slab__panel--3 .mb-slab__media {
+      background:
+        linear-gradient(
+          145deg,
+          color-mix(in srgb, var(--slab-3-ink) 14%, transparent) 0%,
+          color-mix(in srgb, var(--slab-3-ink) 4%, transparent) 60%,
+          color-mix(in srgb, var(--slab-3-ink) 12%, transparent) 100%
+        );
+      background-color: var(--slab-3-media-bg);
+      border: 1px solid var(--slab-3-media-border);
+    }
+
+    .mb-slab__photo {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      will-change: transform;
+      transform: scale(1.06);
+    }
+
+    .mb-slab__photo--light {
+      filter: grayscale(0.95) contrast(1.04) brightness(1.02);
+    }
+
+    .mb-slab__photo--mist {
+      filter: grayscale(0.96) contrast(1.06) brightness(0.98);
+    }
+
+    .mb-slab__photo--dark {
+      object-position: center center;
+      filter: grayscale(0.84) contrast(1.10) brightness(0.96);
+    }
+
+    /* Compact stage safety (560×350 poster & narrow containers) */
+    @media (max-width: 640px) {
+      .mb-slab__inner {
+        padding: 18px 24px;
+        gap: 18px;
+      }
+      .mb-slab__desc {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .mb-slab__media {
+        max-height: 70vh;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mb-slab__scene {
+        opacity: 1 !important;
+      }
+      .mb-slab__panel--1 {
+        transform: translate3d(0, -24px, 0) scale(0.91) !important;
+        border-radius: 24px !important;
+        filter: brightness(0.66) blur(1.5px) !important;
+      }
+      .mb-slab__panel--2 {
+        transform: translate3d(0, 56%, 0) !important;
+        border-radius: 16px !important;
+      }
+      .mb-slab__panel--3 {
+        transform: translate3d(0, 104%, 0) !important;
+      }
+      .mb-slab__photo {
+        transform: scale(1.06) !important;
+      }
+    }
+  </style>
+
+  <div class="mb-slab__scene" data-role="scene">
+    <!-- Slab 01 · Ceramic White -->
+    <article class="mb-slab__panel mb-slab__panel--1" data-slab="0">
+      <div class="mb-slab__inner">
+        <div class="mb-slab__copy">
+          <span class="mb-slab__eyebrow">04.01 · FRAME RATE</span>
+          <div class="mb-slab__metric">120 Hz</div>
+          <div class="mb-slab__rule" aria-hidden="true"></div>
+          <h3 class="mb-slab__title">确定性合成帧率</h3>
+          <p class="mb-slab__desc">每一帧都在垂直同步窗口内精确落位，杜绝丢帧与撕裂。</p>
+        </div>
+        <div class="mb-slab__media">
+          <img
+            class="mb-slab__photo mb-slab__photo--light"
+            data-slot="hero"
+            data-img="0"
+            alt="极简银灰铝制工作台静物"
+            draggable="false"
+          />
+        </div>
+      </div>
+      <div class="mb-slab__dim" data-dim="0" aria-hidden="true"></div>
+    </article>
+
+    <!-- Slab 02 · Concrete Mist -->
+    <article class="mb-slab__panel mb-slab__panel--2" data-slab="1">
+      <div class="mb-slab__inner">
+        <div class="mb-slab__copy">
+          <span class="mb-slab__eyebrow">04.02 · DAMPING</span>
+          <div class="mb-slab__metric">0.14 s</div>
+          <div class="mb-slab__rule" aria-hidden="true"></div>
+          <h3 class="mb-slab__title">指数级阻尼收束</h3>
+          <p class="mb-slab__desc">没有突兀截断，所有位移以克制的物理惯性自然落定。</p>
+        </div>
+        <div class="mb-slab__media">
+          <img
+            class="mb-slab__photo mb-slab__photo--mist"
+            data-slot="arch_day"
+            data-img="1"
+            alt="晨光石灰华与原木建筑亭廊"
+            draggable="false"
+          />
+        </div>
+      </div>
+      <div class="mb-slab__dim" data-dim="1" aria-hidden="true"></div>
+    </article>
+
+    <!-- Slab 03 · Deep Obsidian -->
+    <article class="mb-slab__panel mb-slab__panel--3" data-slab="2">
+      <div class="mb-slab__inner">
+        <div class="mb-slab__copy">
+          <span class="mb-slab__eyebrow">04.03 · OFFLINE CORE</span>
+          <div class="mb-slab__metric">100%</div>
+          <div class="mb-slab__rule" aria-hidden="true"></div>
+          <h3 class="mb-slab__title">离线零外链运行</h3>
+          <p class="mb-slab__desc">全部图像与曲线逻辑内联于单文件，断网亦保持满帧质感。</p>
+        </div>
+        <div class="mb-slab__media">
+          <img
+            class="mb-slab__photo mb-slab__photo--dark"
+            data-slot="outer"
+            data-img="2"
+            alt="曜黑阳极氧化双声道硬件"
+            draggable="false"
+          />
+        </div>
+      </div>
+    </article>
+  </div>
+</section>
+
+<script>
+  (function () {
+    const BLOCK_ID = "mb-sticky-curtain-slab-recede";
+
+    const clamp = (v, min = 0, max = 1) => (v < min ? min : v > max ? max : v);
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const mapRange = (p, inStart, inEnd) =>
+      inEnd === inStart ? 0 : clamp((p - inStart) / (inEnd - inStart));
+
+    const power3InOut = (t) => {
+      const x = clamp(t);
+      return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    };
+
+    const quartOut = (t) => {
+      const x = clamp(t);
+      return 1 - Math.pow(1 - x, 4);
+    };
+
+    function mount(root, opts) {
+      if (!root) return null;
+      if (root.__dpMounted && root.__dpApi) return root.__dpApi;
+
+      const scene = root.querySelector('[data-role="scene"]');
+      const slabs = [0, 1, 2].map((i) => root.querySelector(`[data-slab="${i}"]`));
+      const dims = [0, 1].map((i) => root.querySelector(`[data-dim="${i}"]`));
+      const imgs = [0, 1, 2].map((i) => root.querySelector(`[data-img="${i}"]`));
+
+      const reduced =
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      const CYCLE_MS = 10200;
+      const IDLE_RESUME_MS = 2400;
+      // Smooth monotonic mapping so t=0.50 hits exact CurveStudio p≈0.3036 (iconic Slab 01/02 mid-overlap!)
+      const mapProgressToCurveP = (t) => Math.pow(clamp(t), 1.72);
+      const HERO_P = mapProgressToCurveP(0.5);
+
+      function render(p, sceneOpacity = 1) {
+        const clampedP = clamp(p);
+        if (scene) {
+          scene.style.opacity = clamp(sceneOpacity).toFixed(3);
+        }
+
+        // Exact CurveStudio Act 04 plateaus & curve pairing:
+        // Hold 01 (0..0.18) -> Rise 02 (0.18..0.44) -> Hold 02 (0.44..0.62) -> Rise 03 (0.62..0.88) -> Hold 03 (0.88..1.00)
+        const s2In = power3InOut(mapRange(clampedP, 0.18, 0.44));
+        const s3In = power3InOut(mapRange(clampedP, 0.62, 0.88));
+        const s1Recede = quartOut(mapRange(clampedP, 0.18, 0.44));
+        const s2Recede = quartOut(mapRange(clampedP, 0.62, 0.88));
+
+        // Slab 01 · Ceramic depth recession
+        if (slabs[0]) {
+          const sc = lerp(1, 0.90, s1Recede) - s2Recede * 0.03;
+          const y = lerp(0, -28, s1Recede) - s2Recede * 10;
+          const r = lerp(0, 28, s1Recede);
+          const br = lerp(1, 0.62, s1Recede);
+          const bl = lerp(0, 2, s1Recede);
+          slabs[0].style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) scale(${sc.toFixed(4)})`;
+          slabs[0].style.borderRadius = `${r.toFixed(2)}px`;
+          slabs[0].style.filter = `brightness(${br.toFixed(3)}) blur(${bl.toFixed(2)}px)`;
+        }
+        if (dims[0]) dims[0].style.opacity = lerp(0, 0.28, s1Recede).toFixed(3);
+        if (imgs[0]) {
+          imgs[0].style.transform = `translate3d(0, ${lerp(0, 18, s1Recede).toFixed(2)}px, 0) scale(1.06)`;
+        }
+
+        // Slab 02 · Concrete Mist rise + secondary recession
+        if (slabs[1]) {
+          const enterY = lerp(104, 0, s2In);
+          const enterR = lerp(28, 0, s2In);
+          const outSc = lerp(1, 0.90, s2Recede);
+          const outY = lerp(0, -28, s2Recede);
+          const outR = lerp(0, 28, s2Recede);
+          const br = lerp(1, 0.62, s2Recede);
+          const bl = lerp(0, 2, s2Recede);
+          slabs[1].style.transform = `translate3d(0, calc(${enterY.toFixed(3)}% + ${outY.toFixed(2)}px), 0) scale(${outSc.toFixed(4)})`;
+          slabs[1].style.borderRadius = `${Math.max(enterR, outR).toFixed(2)}px`;
+          slabs[1].style.filter = `brightness(${br.toFixed(3)}) blur(${bl.toFixed(2)}px)`;
+        }
+        if (dims[1]) dims[1].style.opacity = lerp(0, 0.30, s2Recede).toFixed(3);
+        if (imgs[1]) {
+          imgs[1].style.transform = `translate3d(0, ${lerp(-12, 18, s2Recede).toFixed(2)}px, 0) scale(1.06)`;
+        }
+
+        // Slab 03 · Obsidian rise & final poise
+        if (slabs[2]) {
+          const enterY = lerp(104, 0, s3In);
+          const enterR = lerp(28, 0, s3In);
+          slabs[2].style.transform = `translate3d(0, ${enterY.toFixed(3)}%, 0)`;
+          slabs[2].style.borderRadius = `${enterR.toFixed(2)}px`;
+        }
+        if (imgs[2]) {
+          imgs[2].style.transform = `translate3d(0, ${lerp(18, 0, s3In).toFixed(2)}px, 0) scale(1.05)`;
+        }
+      }
+
+      let playing = false;
+      let destroyed = false;
+      let rafId = 0;
+      let lastTs = 0;
+      let autoU = 0;
+      let manualMode = false;
+      let targetP = HERO_P;
+      let smoothP = HERO_P;
+      let idleTimer = 0;
+
+      function tick(now) {
+        if (destroyed) return;
+        const dt = lastTs ? Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000)) : 0.016;
+        lastTs = now;
+
+        let sceneOpacity = 1;
+
+        if (!manualMode && playing && !reduced) {
+          autoU = (autoU + (dt * 1000) / CYCLE_MS) % 1;
+          // Forward cinema loop: 0..0.92 plays full Act 04 forward, 0.92..0.96 soft dissolve out, 0.96..1.00 dissolve into Slab 01
+          if (autoU < 0.92) {
+            targetP = autoU / 0.92;
+            sceneOpacity = 1;
+          } else if (autoU < 0.96) {
+            targetP = 1;
+            sceneOpacity = 1 - quartOut((autoU - 0.92) / 0.04);
+          } else {
+            targetP = 0;
+            smoothP = 0;
+            sceneOpacity = quartOut((autoU - 0.96) / 0.04);
+          }
+        }
+
+        // True 120Hz frame-rate-independent exponential damping (exact CurveStudio λ = 7.8)
+        const alpha = 1 - Math.exp(-dt * 7.8);
+        smoothP += (targetP - smoothP) * alpha;
+        if (Math.abs(targetP - smoothP) < 0.00012) {
+          smoothP = targetP;
+        }
+
+        render(smoothP, sceneOpacity);
+
+        if ((playing && !reduced) || (manualMode && Math.abs(targetP - smoothP) >= 0.00012)) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+        }
+      }
+
+      function ensureRaf() {
+        if (!rafId && !destroyed) {
+          lastTs = 0;
+          rafId = requestAnimationFrame(tick);
+        }
+      }
+
+      function onWheel(ev) {
+        ev.preventDefault();
+        manualMode = true;
+        clearTimeout(idleTimer);
+        const delta = (ev.deltaY || ev.deltaX) / 1100;
+        targetP = clamp(targetP + delta, 0, 1);
+        autoU = targetP * 0.92;
+        ensureRaf();
+        idleTimer = setTimeout(() => {
+          manualMode = false;
+          if (playing && !reduced) ensureRaf();
+        }, IDLE_RESUME_MS);
+      }
+
+      root.addEventListener("wheel", onWheel, { passive: false });
+
+      // Initial crisp hero composition
+      render(HERO_P, 1);
+      autoU = HERO_P * 0.92;
+
+      const api = {
+        ownsLoop: true,
+        setProgress(t) {
+          const val = clamp(Number(t) || 0, 0, 1);
+          manualMode = false;
+          const p = mapProgressToCurveP(val);
+          targetP = p;
+          smoothP = p;
+          autoU = p * 0.92;
+          render(p, 1);
+        },
+        play() {
+          playing = true;
+          manualMode = false;
+          if (!reduced) ensureRaf();
+        },
+        pause() {
+          playing = false;
+          manualMode = false;
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        },
+        replay() {
+          manualMode = false;
+          autoU = 0;
+          targetP = 0;
+          smoothP = 0;
+          render(0, 1);
+          playing = true;
+          if (!reduced) ensureRaf();
+        },
+        destroy() {
+          destroyed = true;
+          playing = false;
+          manualMode = false;
+          clearTimeout(idleTimer);
+          if (rafId) cancelAnimationFrame(rafId);
+          root.removeEventListener("wheel", onWheel);
+          if (window.__MOTION_DEMO__ === api) delete window.__MOTION_DEMO__;
+          delete root.__dpMounted;
+          delete root.__dpApi;
+        },
+      };
+
+      root.__dpMounted = true;
+      root.__dpApi = api;
+      root.setMotionProgress = api.setProgress;
+      window.__MOTION_DEMO__ = api;
+
+      if (!opts || opts.autoplay !== false) {
+        api.play();
+      }
+      return api;
+    }
+
+    window.__DP_MOTION_BLOCK__ = { mount };
+    window.DesignPodMotion = window.DesignPodMotion || {};
+    window.DesignPodMotion[BLOCK_ID] = mount;
+  })();
+</script>

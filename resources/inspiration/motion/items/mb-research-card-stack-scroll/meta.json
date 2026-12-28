@@ -1,0 +1,120 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-research-card-stack-scroll",
+  "name": "研究文献卡片斜轴叠压滚流",
+  "name_en": "Research Card Stack Scroll",
+  "category": "media-showcase",
+  "tags": [
+    "card-stack",
+    "research",
+    "editorial",
+    "depth-blur",
+    "scroll-feed",
+    "squash",
+    "文献卡片",
+    "叠压滚流",
+    "批量文档",
+    "景深虚化"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "unpack-steps",
+    "organize-items"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "card"
+  ],
+  "intents": [
+    "reveal",
+    "showcase"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.1,
+  "risk_tier": "safe",
+  "summary": "研究文献卡片每 12 帧沿右下方斜轴连续飞入中心叠压，落位带 1.6 帧 3% 纵轴压缩；最顶层焦点卡锐利呈现标题、作者与摘要骨架，下方历史卡随深度递增模糊与暗化仅露标题条，背景横向速度网格与叠压严格同速下移。",
+  "use_when": [
+    "展示海量检索、多篇论文阅读或批处理文档吞吐量的产品能力段落",
+    "研究类、知识库或 Agent 检索工作流的动态演示与发布会镜头",
+    "需要持续推进感但不想把十几张卡片铺成静态墙面的信息区"
+  ],
+  "avoid_when": [
+    "要求用户逐字精读每一张历史卡片全部正文的文档详情页",
+    "内容总数少于 3 条且无明显流水线吞吐隐喻的静态列表"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "逻辑画布等比缩放适配窄屏，保持斜轴叠压、景深虚化与点击重播",
+    "reduced_motion": "直接呈现清晰居中焦点卡与浅层叠压预览，关闭飞入、压缩与滚动网格"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent",
+    "--accent-warm",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "左上角等宽角标文字"
+    },
+    {
+      "key": "cards",
+      "type": "list",
+      "required": true,
+      "desc": "论文或研究卡片标题、作者与编号列表"
+    }
+  ],
+  "params": {
+    "beat_frames": {
+      "default": 12,
+      "range": [8, 22],
+      "desc": "每张卡片入场间隔帧数（30fps）"
+    },
+    "stack_gap": {
+      "default": 30,
+      "range": [20, 44],
+      "desc": "每拍卡片下移间距（逻辑像素）"
+    },
+    "axis_x": {
+      "default": 9,
+      "range": [0, 18],
+      "desc": "每拍卡片右移斜轴偏移（逻辑像素）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:research-card-stack-scroll",
+    "license": "Apache-2.0"
+  }
+}

@@ -1,0 +1,551 @@
+<!-- MOTION BLOCK: mb-overhead-tabletop-drop | ShotCraft OverheadTabletopDrop (Apache-2.0) | Overhead flat-lay drop with shadow tightening & micro-bounce → locked-tilt pan → pick lift → synchronized dive to hero -->
+<section
+  class="mb-otd"
+  data-motion-id="mb-overhead-tabletop-drop"
+  aria-label="俯拍桌面样稿滑降扎入"
+>
+  <div class="mb-otd__stage">
+    <div class="mb-otd__world">
+      <!-- Matte studio tabletop with hairline drafting grid and overhead light pools -->
+      <div class="mb-otd__desk" aria-hidden="true">
+        <div class="mb-otd__pool mb-otd__pool--0"></div>
+        <div class="mb-otd__pool mb-otd__pool--1"></div>
+        <div class="mb-otd__pool mb-otd__pool--2"></div>
+      </div>
+
+      <!-- Printed tabletop tags beneath each editorial print card -->
+      <div class="mb-otd__tag mb-otd__tag--0" aria-hidden="true">
+        <span class="mb-otd__tag-num">01</span>
+        <span class="mb-otd__tag-rule"></span>
+        <span>SHOTS</span>
+      </div>
+      <div class="mb-otd__tag mb-otd__tag--1" aria-hidden="true">
+        <span class="mb-otd__tag-num">02</span>
+        <span class="mb-otd__tag-rule"></span>
+        <span>HOME</span>
+      </div>
+      <div class="mb-otd__tag mb-otd__tag--2" aria-hidden="true">
+        <span class="mb-otd__tag-num">03</span>
+        <span class="mb-otd__tag-rule"></span>
+        <span>CHANGELOG</span>
+      </div>
+
+      <!-- Card 01 -->
+      <article class="mb-otd__sheet mb-otd__sheet--0" data-sheet="0">
+        <div class="mb-otd__sheet-bar">
+          <span class="mb-otd__sheet-kicker">01 · SHOTS</span>
+          <span class="mb-otd__sheet-meta">12 RECIPES</span>
+        </div>
+        <div class="mb-otd__sheet-media">
+          <img class="mb-otd__img" data-slot="photo_1" alt="样稿 01：镜头库" />
+        </div>
+        <div class="mb-otd__sheet-foot">
+          <h3 class="mb-otd__sheet-title">Pick a shot.</h3>
+          <span class="mb-otd__sheet-sub">4s · 120f</span>
+        </div>
+        <div class="mb-otd__dim" aria-hidden="true"></div>
+      </article>
+
+      <!-- Card 02 (Hero target) -->
+      <article class="mb-otd__sheet mb-otd__sheet--1" data-sheet="1">
+        <div class="mb-otd__sheet-bar">
+          <span class="mb-otd__sheet-kicker">02 · FEATURE</span>
+          <span class="mb-otd__sheet-meta">EDITION 04</span>
+        </div>
+        <div class="mb-otd__sheet-media">
+          <img class="mb-otd__img" data-slot="photo_2" alt="样稿 02：主角封面" />
+          <div class="mb-otd__hero-chip" data-slot="hero_tag">Hero shot · 120f</div>
+        </div>
+        <div class="mb-otd__sheet-foot">
+          <h3 class="mb-otd__sheet-title" data-slot="hero_title">Frame motion. Craft the shot.</h3>
+          <span class="mb-otd__sheet-sub">SELECTED</span>
+        </div>
+      </article>
+
+      <!-- Card 03 -->
+      <article class="mb-otd__sheet mb-otd__sheet--2" data-sheet="2">
+        <div class="mb-otd__sheet-bar">
+          <span class="mb-otd__sheet-kicker">03 · CHANGELOG</span>
+          <span class="mb-otd__sheet-meta">V2.4</span>
+        </div>
+        <div class="mb-otd__sheet-media">
+          <img class="mb-otd__img" data-slot="photo_3" alt="样稿 03：更新记录" />
+        </div>
+        <div class="mb-otd__sheet-foot">
+          <h3 class="mb-otd__sheet-title">Motion workbench.</h3>
+          <span class="mb-otd__sheet-sub">SEP 12</span>
+        </div>
+        <div class="mb-otd__dim" aria-hidden="true"></div>
+      </article>
+    </div>
+  </div>
+
+  <!-- Screen-space upper horizon fade & HUD -->
+  <div class="mb-otd__horizon" aria-hidden="true"></div>
+  <footer class="mb-otd__hud" aria-hidden="true">
+    <span class="mb-otd__phase">DROP</span>
+    <span class="mb-otd__track"><i class="mb-otd__track-fill"></i></span>
+  </footer>
+</section>
+<style data-motion-block="mb-overhead-tabletop-drop">
+  .mb-otd {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, 0 26px 64px color-mix(in srgb, var(--ink) 14%, transparent));
+    cursor: pointer;
+    user-select: none;
+  }
+  .mb-otd__stage {
+    position: absolute;
+    inset: 0;
+    perspective: 1300px;
+    perspective-origin: 50% 44%;
+    overflow: hidden;
+  }
+  .mb-otd__world {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0;
+    height: 0;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+  .mb-otd__desk {
+    position: absolute;
+    left: -1600px;
+    top: -1200px;
+    width: 3200px;
+    height: 2400px;
+    backface-visibility: hidden;
+    background-color: var(--surface-subtle, var(--bg));
+    background-image:
+      repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 6%, transparent) 0 1px, transparent 1px 160px),
+      repeating-linear-gradient(0deg, color-mix(in srgb, var(--ink) 6%, transparent) 0 1px, transparent 1px 160px),
+      repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 2.5%, transparent) 0 1px, transparent 1px 32px),
+      repeating-linear-gradient(0deg, color-mix(in srgb, var(--ink) 2.5%, transparent) 0 1px, transparent 1px 32px);
+    background-position: center center;
+  }
+  .mb-otd__pool {
+    position: absolute;
+    top: 50%;
+    width: 520px;
+    height: 400px;
+    margin-top: -200px;
+    margin-left: -260px;
+    border-radius: 50%;
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse 52% 50% at 50% 50%,
+      color-mix(in srgb, var(--surface) 88%, transparent) 0%,
+      color-mix(in srgb, var(--accent-soft, var(--surface)) 24%, transparent) 46%,
+      transparent 76%
+    );
+    will-change: opacity;
+  }
+  .mb-otd__pool--0 { left: calc(50% - 418px); }
+  .mb-otd__pool--1 { left: 50%; }
+  .mb-otd__pool--2 { left: calc(50% + 418px); }
+
+  .mb-otd__sheet {
+    position: absolute;
+    top: -124px;
+    width: 368px;
+    height: 248px;
+    margin-left: -184px;
+    border-radius: 14px;
+    padding: 12px 14px 14px;
+    box-sizing: border-box;
+    background: var(--surface);
+    border: 1px solid color-mix(in srgb, var(--line) 96%, transparent);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    backface-visibility: hidden;
+    transform-style: preserve-3d;
+    will-change: transform, opacity, box-shadow;
+  }
+  .mb-otd__sheet--0 { left: -418px; }
+  .mb-otd__sheet--1 { left: 0px; z-index: 2; }
+  .mb-otd__sheet--2 { left: 418px; }
+
+  .mb-otd__sheet-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-otd__sheet-media {
+    position: relative;
+    flex: 1;
+    border-radius: 9px;
+    overflow: hidden;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  }
+  .mb-otd__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .mb-otd__hero-chip {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 750;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: var(--accent-warm, var(--accent));
+    color: var(--bg);
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--accent-warm, var(--accent)) 36%, transparent);
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-otd__sheet-foot {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .mb-otd__sheet-title {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 720;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mb-otd__sheet-sub {
+    flex: none;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9px;
+    font-weight: 650;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-otd__dim {
+    position: absolute;
+    inset: 0;
+    border-radius: 13px;
+    background: var(--bg);
+    opacity: 0;
+    pointer-events: none;
+    will-change: opacity;
+  }
+
+  .mb-otd__tag {
+    position: absolute;
+    top: 142px;
+    width: 320px;
+    margin-left: -160px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    color: var(--muted);
+    transform: translateZ(1px);
+    pointer-events: none;
+    will-change: color, opacity;
+  }
+  .mb-otd__tag--0 { left: -418px; }
+  .mb-otd__tag--1 { left: 0px; }
+  .mb-otd__tag--2 { left: 418px; }
+  .mb-otd__tag-num {
+    color: var(--muted);
+  }
+  .mb-otd__tag-rule {
+    width: 24px;
+    height: 1px;
+    background: color-mix(in srgb, var(--ink) 28%, transparent);
+  }
+  .mb-otd__tag.is-picked {
+    color: var(--ink);
+  }
+  .mb-otd__tag.is-picked .mb-otd__tag-num {
+    color: var(--accent-warm, var(--accent));
+  }
+
+  .mb-otd__horizon {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bg) 84%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 38%, transparent) 24%,
+      transparent 48%
+    );
+    will-change: opacity;
+  }
+  .mb-otd__hud {
+    position: absolute;
+    left: 26px;
+    right: 26px;
+    bottom: 18px;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .mb-otd__phase {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .mb-otd__track {
+    width: 90px;
+    height: 2px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--ink) 16%, transparent);
+  }
+  .mb-otd__track-fill {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--accent-warm, var(--accent));
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
+  }
+
+  @media (max-width: 680px) {
+    .mb-otd__sheet {
+      width: 264px;
+      height: 186px;
+      top: -93px;
+      margin-left: -132px;
+    }
+    .mb-otd__sheet--0,
+    .mb-otd__tag--0 { left: -292px; }
+    .mb-otd__sheet--2,
+    .mb-otd__tag--2 { left: 292px; }
+    .mb-otd__tag { top: 108px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-otd__world,
+    .mb-otd__sheet,
+    .mb-otd__hero-chip {
+      transform: none !important;
+      opacity: 1 !important;
+    }
+    .mb-otd__sheet--0 { transform: translateX(-290px) scale(0.72) !important; }
+    .mb-otd__sheet--1 { transform: scale(0.95) !important; }
+    .mb-otd__sheet--2 { transform: translateX(290px) scale(0.72) !important; }
+    .mb-otd__hud,
+    .mb-otd__horizon {
+      display: none;
+    }
+  }
+</style>
+<script data-motion-block="mb-overhead-tabletop-drop">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-overhead-tabletop-drop"] = function mountOverheadTabletopDrop(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const world = root.querySelector(".mb-otd__world");
+    const sheets = Array.from(root.querySelectorAll(".mb-otd__sheet"));
+    const pools = Array.from(root.querySelectorAll(".mb-otd__pool"));
+    const dims = Array.from(root.querySelectorAll(".mb-otd__dim"));
+    const tags = Array.from(root.querySelectorAll(".mb-otd__tag"));
+    const heroChip = root.querySelector(".mb-otd__hero-chip");
+    const horizon = root.querySelector(".mb-otd__horizon");
+    const phaseEl = root.querySelector(".mb-otd__phase");
+    const trackFill = root.querySelector(".mb-otd__track-fill");
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+    const maxTilt = typeof opts.tilt_deg === "number" ? clamp(opts.tilt_deg, 34, 66) : 52;
+
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp(u - x / dx, 0, 1);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    const easeSmooth = bezier(0.42, 0, 0.58, 1);
+    const easeOut = bezier(0.22, 1, 0.36, 1);
+    const easeBounce = bezier(0.32, 1.38, 0.48, 1);
+    const easeDive = bezier(0.36, 0, 0.12, 1);
+    const easeDiveScale = bezier(0.45, -0.18, 0.12, 1);
+    const easeOvershoot = bezier(0.22, 1.4, 0.45, 1);
+    const ramp = (f, start, dur, fn) => fn(clamp((f - start) / dur, 0, 1));
+
+    const TOTAL = 140;
+    const DROP_OFFSETS = [0, 6, 12];
+    const PAN_START = 28;
+    const PAN_END = 66;
+    const DIVE_START = 76;
+    const DIVE_END = 104;
+    const SETTLE_END = 114;
+
+    function render(t) {
+      if (reduced) return;
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      const f = p * TOTAL;
+      const compact = (root.getBoundingClientRect().width || 924) <= 680;
+      const panFrom = compact ? 190 : 280;
+      const panOver = compact ? -105 : -148;
+      const endScale = compact ? 1.18 : 1.72;
+
+      // Lateral inspection pan with tilt locked (strict ShotCraft separation of duties)
+      const tx = f <= DIVE_START
+        ? mix(panFrom, panOver, ramp(f, PAN_START, PAN_END - PAN_START, easeSmooth))
+        : mix(panOver, 0, ramp(f, DIVE_START, DIVE_END - DIVE_START, easeDive));
+
+      const diveP = ramp(f, DIVE_START, DIVE_END - DIVE_START, easeDive);
+      const diveScaleP = ramp(f, DIVE_START, DIVE_END - DIVE_START, easeDiveScale);
+      const rotX = f < DIVE_END
+        ? mix(maxTilt, -1.6, diveP)
+        : f < 109
+          ? mix(-1.6, 0.45, ramp(f, DIVE_END, 5, easeSmooth))
+          : mix(0.45, 0, ramp(f, 109, 5, easeSmooth));
+
+      const holdPush = mix(1, 1.016, ramp(f, SETTLE_END, TOTAL - SETTLE_END, easeSmooth));
+      const worldScale = (f < DIVE_END
+        ? mix(compact ? 0.78 : 0.92, endScale * 1.025, diveScaleP)
+        : mix(endScale * 1.025, endScale, ramp(f, DIVE_END, SETTLE_END - DIVE_END, easeSmooth))) * holdPush;
+
+      if (world) {
+        world.style.transform =
+          `translateX(${tx.toFixed(2)}px) ` +
+          `rotateX(${rotX.toFixed(2)}deg) ` +
+          `scale(${worldScale.toFixed(4)})`;
+      }
+
+      // Selection beat: center card hovers 16px before dive
+      const pick = ramp(f, 60, 16, easeOut);
+      const heroLift = 16 * (pick - ramp(f, 84, 18, easeSmooth));
+      const tiltNorm = clamp(rotX / maxTilt, 0, 1);
+
+      sheets.forEach((sheet, i) => {
+        const dropRaw = clamp((f - DROP_OFFSETS[i]) / 22, 0, 1);
+        const dropB = easeBounce(dropRaw);
+        const heightZ = mix(220, 4, dropB) + (i === 1 ? heroLift : 0);
+        const dropScale = mix(1.16, 1.0, clamp(dropB, 0, 1.08));
+        const shadowSpread = mix(34, 8, clamp(dropRaw, 0, 1)) + (i === 1 ? heroLift * 0.85 : 0);
+        const shadowBlur = mix(64, 24, clamp(dropRaw, 0, 1)) + (i === 1 ? heroLift * 1.4 : 0);
+        const shadowAlpha = mix(0.08, 0.22, clamp(dropRaw, 0, 1));
+        const op = clamp((f - DROP_OFFSETS[i]) / 6 + 0.18, 0, 1);
+
+        sheet.style.opacity = op.toFixed(3);
+        sheet.style.transform = `translateZ(${heightZ.toFixed(2)}px) scale(${dropScale.toFixed(4)})`;
+        sheet.style.boxShadow =
+          `0 ${shadowSpread.toFixed(1)}px ${shadowBlur.toFixed(1)}px color-mix(in srgb, var(--ink) ${(shadowAlpha * 100).toFixed(1)}%, transparent), ` +
+          `0 2px 6px color-mix(in srgb, var(--ink) 8%, transparent)`;
+      });
+
+      const sideLight = 1 - 0.65 * pick;
+      const heroLight = 1 + 0.28 * pick;
+      pools.forEach((pool, i) => {
+        pool.style.opacity = (i === 1 ? heroLight : sideLight).toFixed(3);
+      });
+      dims.forEach((dim) => {
+        dim.style.opacity = (0.04 + 0.42 * pick).toFixed(3);
+      });
+      if (tags[1]) {
+        tags[1].classList.toggle("is-picked", pick > 0.45);
+      }
+
+      if (heroChip) {
+        const chipP = ramp(f, 108, 18, easeOvershoot);
+        heroChip.style.opacity = clamp(chipP * 1.4, 0, 1).toFixed(3);
+        heroChip.style.transform = `translate3d(${((1 - chipP) * 28).toFixed(1)}px, 0, 0) scale(${mix(0.92, 1, clamp(chipP, 0, 1.04)).toFixed(4)})`;
+      }
+
+      if (horizon) {
+        horizon.style.opacity = tiltNorm.toFixed(3);
+      }
+      if (phaseEl) {
+        phaseEl.textContent = f < PAN_START ? "DROP" : f < 60 ? "PAN" : f < DIVE_START ? "PICK" : f < SETTLE_END ? "DIVE" : "HERO";
+      }
+      if (trackFill) {
+        trackFill.style.transform = `scaleX(${p.toFixed(4)})`;
+      }
+    }
+
+    let externalLocked = false;
+    let rafId = 0;
+    let startTs = performance.now();
+    const LOOP_MS = 5400;
+
+    function setProgress(t) {
+      externalLocked = true;
+      render(t);
+    }
+
+    const onClick = () => {
+      if (reduced) return;
+      externalLocked = false;
+      startTs = performance.now();
+    };
+    root.addEventListener("click", onClick);
+
+    render(0);
+
+    if (!reduced) {
+      const tick = (now) => {
+        if (!externalLocked && !document.hidden) {
+          const elapsed = (now - startTs) % LOOP_MS;
+          const t = clamp(elapsed / (LOOP_MS * 0.88), 0, 1);
+          render(t);
+        }
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        cancelAnimationFrame(rafId);
+        root.removeEventListener("click", onClick);
+      },
+    };
+  };
+</script>

@@ -1,0 +1,1154 @@
+<!-- MOTION BLOCK: mb-palette-theme-ripple | Apache-2.0 adapted from Vincentwei1021/video-shotcraft:interaction/theme-switch-moves (PaletteThemeRipple) | ⌘K spring drop + human typing + CRT squash-to-dot pin + circular clip-path ripple repaint across Mist/Obsidian/Warm palettes | auto-preview & setProgress(t ∈ [0,1]) -->
+<section class="mb-ptr" data-motion-id="mb-palette-theme-ripple" aria-label="命令面板收缩与色板圆形涟漪换肤">
+  <div class="mb-ptr__stage" data-stage>
+    <div class="mb-ptr__world" data-world>
+      <div class="mb-ptr__cam" data-cam>
+        <!-- Base layer -->
+        <div class="mb-ptr__layer" data-layer-base data-palette="mist"></div>
+        <!-- Reveal layer clipped by expanding circle() -->
+        <div class="mb-ptr__layer mb-ptr__layer--reveal" data-layer-reveal data-palette="obsidian"></div>
+
+        <!-- Circular luminous ripple rings -->
+        <div class="mb-ptr__ring-echo" data-ring-echo aria-hidden="true"></div>
+        <div class="mb-ptr__ring" data-ring aria-hidden="true"></div>
+
+        <!-- CRT collapse pin dot + horizontal afterglow -->
+        <div class="mb-ptr__streak" data-streak aria-hidden="true"></div>
+        <div class="mb-ptr__dot" data-dot aria-hidden="true"></div>
+
+        <!-- ⌘K Command Palette modal -->
+        <div class="mb-ptr__cmd" data-cmd aria-hidden="true">
+          <div class="mb-ptr__cmd-inner" data-cmd-inner>
+            <div class="mb-ptr__cmd-input">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+              <div class="mb-ptr__cmd-text">
+                <span data-cmd-chars></span><span class="mb-ptr__cmd-caret" data-cmd-caret></span>
+                <span class="mb-ptr__cmd-ph" data-cmd-ph>Search commands…</span>
+              </div>
+              <kbd class="mb-ptr__kbd">esc</kbd>
+            </div>
+            <div class="mb-ptr__cmd-list">
+              <div class="mb-ptr__cmd-row" data-cmd-row0>
+                <span class="mb-ptr__cmd-ico">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 9.6A5.5 5.5 0 1 1 6.4 3a4.4 4.4 0 0 0 6.6 6.6z"/></svg>
+                </span>
+                <span data-cmd-label0>Switch to dark appearance</span>
+                <span class="mb-ptr__cmd-keys"><kbd class="mb-ptr__kbd" data-kbd-mod>⇧⌘D</kbd><kbd class="mb-ptr__kbd" data-kbd-ret>↵</kbd></span>
+              </div>
+              <div class="mb-ptr__cmd-row" data-cmd-row1>
+                <span class="mb-ptr__cmd-ico">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11"/></svg>
+                </span>
+                <span>Match system appearance</span>
+                <span class="mb-ptr__cmd-hint">Theme</span>
+              </div>
+              <div class="mb-ptr__cmd-row" data-cmd-row2>
+                <span class="mb-ptr__cmd-ico">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/></svg>
+                </span>
+                <span>Appearance settings…</span>
+                <span class="mb-ptr__cmd-hint">Settings</span>
+              </div>
+            </div>
+            <div class="mb-ptr__cmd-foot">
+              <span>↑↓ Navigate</span><span>↵ Run</span><span class="mb-ptr__cmd-brand">DesignPod Commands</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive floating palette swatch pill -->
+      <div class="mb-ptr__swatches" role="group" aria-label="切换表面色板">
+        <button class="mb-ptr__swatch is-active" type="button" data-swatch="mist" aria-pressed="true">
+          <i class="mb-ptr__sw-dot mb-ptr__sw-dot--mist"></i><span>Mist</span>
+        </button>
+        <button class="mb-ptr__swatch" type="button" data-swatch="obsidian" aria-pressed="false">
+          <i class="mb-ptr__sw-dot mb-ptr__sw-dot--obsidian"></i><span>Obsidian</span>
+        </button>
+        <button class="mb-ptr__swatch" type="button" data-swatch="warm" aria-pressed="false">
+          <i class="mb-ptr__sw-dot mb-ptr__sw-dot--warm"></i><span>Warm</span>
+        </button>
+        <button class="mb-ptr__swatch mb-ptr__swatch--cmd" type="button" data-cmd-replay aria-label="重放命令面板换肤">⌘K</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style data-motion-block="mb-palette-theme-ripple">
+  .mb-ptr {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    color: var(--ink);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    user-select: none;
+  }
+  .mb-ptr__stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 20px;
+    background: var(--bg);
+    border: 1px solid color-mix(in srgb, var(--line) 94%, transparent);
+    box-shadow: var(--shadow-card, 0 18px 46px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-ptr__world {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 924px;
+    height: 520px;
+    transform-origin: 0 0;
+  }
+  .mb-ptr__cam {
+    position: absolute;
+    inset: 0;
+    transform-origin: 462px 228px;
+    will-change: transform;
+  }
+
+  /* Curated Surface Palettes — ZERO hardcoded hex, token-bound + color-mix/hsl */
+  .mb-ptr__layer[data-palette="mist"] {
+    --p-bg: var(--bg);
+    --p-side: var(--surface-subtle, color-mix(in srgb, var(--ink) 4%, var(--bg)));
+    --p-surface: var(--surface);
+    --p-chip: color-mix(in srgb, var(--ink) 7%, var(--bg));
+    --p-line: var(--line);
+    --p-ink: var(--ink);
+    --p-ink2: var(--muted);
+    --p-ink3: color-mix(in srgb, var(--muted) 72%, transparent);
+    --p-accent: var(--accent);
+    --p-bar: color-mix(in srgb, var(--surface) 92%, transparent);
+    --p-glow: 0;
+  }
+  .mb-ptr__layer[data-palette="obsidian"] {
+    --p-bg: hsl(220 18% 6%);
+    --p-side: hsl(220 20% 4.5%);
+    --p-surface: hsl(220 15% 10.5%);
+    --p-chip: hsl(220 14% 14%);
+    --p-line: hsl(0 0% 100% / 0.08);
+    --p-ink: hsl(220 16% 96%);
+    --p-ink2: hsl(220 10% 64%);
+    --p-ink3: hsl(220 9% 42%);
+    --p-accent: color-mix(in srgb, var(--accent-warm, hsl(8 95% 64%)) 76%, hsl(8 95% 64%));
+    --p-bar: hsl(220 18% 8% / 0.94);
+    --p-glow: 1;
+  }
+  .mb-ptr__layer[data-palette="warm"] {
+    --p-bg: hsl(34 40% 94%);
+    --p-side: hsl(32 34% 90%);
+    --p-surface: hsl(36 60% 98%);
+    --p-chip: hsl(32 28% 86%);
+    --p-line: hsl(24 22% 18% / 0.09);
+    --p-ink: hsl(22 24% 13%);
+    --p-ink2: hsl(22 14% 38%);
+    --p-ink3: hsl(22 12% 54%);
+    --p-accent: color-mix(in srgb, var(--accent-warm, hsl(18 82% 52%)) 90%, hsl(18 82% 52%));
+    --p-bar: hsl(34 46% 96% / 0.92);
+    --p-glow: 0.25;
+  }
+
+  .mb-ptr__layer {
+    position: absolute;
+    inset: 0;
+    background: var(--p-bg);
+    color: var(--p-ink);
+    overflow: hidden;
+  }
+  .mb-ptr__layer--reveal {
+    visibility: hidden;
+    clip-path: circle(0px at 462px 228px);
+    transform-origin: 462px 228px;
+    will-change: clip-path, transform;
+  }
+  .mb-ptr__app {
+    position: absolute;
+    inset: 0;
+  }
+  .mb-ptr__side {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 172px;
+    background: var(--p-side);
+    border-right: 1px solid var(--p-line);
+    padding: 28px 16px 0 24px;
+    box-sizing: border-box;
+  }
+  .mb-ptr__brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 30px;
+    font-size: 16px;
+    font-weight: 760;
+    letter-spacing: -0.02em;
+    color: var(--p-ink);
+  }
+  .mb-ptr__mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    display: grid;
+    place-items: center;
+    background: var(--p-ink);
+    color: var(--p-bg);
+  }
+  .mb-ptr__nav-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 32px;
+    padding: 0 10px;
+    margin: 0 -4px 2px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 520;
+    color: var(--p-ink2);
+  }
+  .mb-ptr__nav-item.is-on {
+    background: color-mix(in srgb, var(--p-ink) 7%, transparent);
+    color: var(--p-ink);
+    font-weight: 660;
+  }
+  .mb-ptr__nav-item.is-on svg {
+    color: var(--p-accent);
+  }
+  .mb-ptr__main {
+    position: absolute;
+    left: 204px;
+    right: 30px;
+    top: 30px;
+    bottom: 62px;
+  }
+  .mb-ptr__heading {
+    margin: 0;
+    font-size: 52px;
+    font-weight: 800;
+    letter-spacing: -0.045em;
+    line-height: 1;
+    color: var(--p-ink);
+  }
+  .mb-ptr__chips-row {
+    margin-top: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mb-ptr__chips {
+    display: flex;
+    gap: 6px;
+  }
+  .mb-ptr__chip {
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 540;
+    background: var(--p-chip);
+    color: var(--p-ink2);
+  }
+  .mb-ptr__chip.is-on {
+    background: var(--p-ink);
+    color: var(--p-bg);
+    font-weight: 660;
+  }
+  .mb-ptr__meta {
+    font-size: 11.5px;
+    color: var(--p-ink3);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .mb-ptr__tiles {
+    margin-top: 22px;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .mb-ptr__tile {
+    position: relative;
+  }
+  .mb-ptr__tile-glow {
+    position: absolute;
+    inset: -12px -12px 10px;
+    border-radius: 22px;
+    background: radial-gradient(ellipse 55% 55% at 50% 54%, color-mix(in srgb, var(--art-glow) 52%, transparent), transparent 72%);
+    opacity: calc(var(--p-glow) * var(--art-glow-a, 1));
+    pointer-events: none;
+  }
+  .mb-ptr__art {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--p-ink) 8%, transparent),
+      0 12px 24px -14px hsl(220 28% 4% / 0.45);
+  }
+  /* Procedural CSS artwork thumbnails (shared unchanged across palettes) */
+  .mb-ptr__art--1 {
+    background:
+      radial-gradient(circle at 50% 44%, hsl(38 100% 87%) 0%, hsl(28 88% 72%) 24%, transparent 25%),
+      repeating-linear-gradient(180deg, hsl(212 68% 12% / 0.92) 0px, hsl(212 68% 12% / 0.92) 4px, hsl(28 96% 80% / 0.36) 4px, hsl(28 96% 80% / 0.36) 5.5px) 0 62% / 100% 38% no-repeat,
+      linear-gradient(180deg, hsl(214 66% 17%) 0%, hsl(194 60% 28%) 58%, hsl(26 70% 68%) 100%);
+  }
+  .mb-ptr__art--2 {
+    background:
+      radial-gradient(circle at 38% 44%, hsl(12 74% 60%) 0%, hsl(12 74% 60%) 30%, transparent 31%),
+      radial-gradient(circle at 64% 62%, hsl(220 46% 26% / 0.86) 0%, hsl(220 46% 26% / 0.86) 28%, transparent 29%),
+      radial-gradient(circle at 70% 24%, hsl(38 90% 60%) 0%, hsl(38 90% 60%) 13%, transparent 14%),
+      hsl(28 62% 85%);
+  }
+  .mb-ptr__art--3 {
+    background:
+      radial-gradient(circle at 50% 40%, hsl(50 100% 65%) 0%, hsl(50 100% 65%) 18%, transparent 19%),
+      repeating-linear-gradient(180deg, transparent 0px, transparent 8px, hsl(0 0% 100% / 0.28) 8px, hsl(0 0% 100% / 0.28) 9px) 0 58% / 100% 42% no-repeat,
+      linear-gradient(150deg, hsl(338 100% 59%) 0%, hsl(24 100% 61%) 100%);
+  }
+  .mb-ptr__art--4 {
+    background:
+      radial-gradient(circle at 50% 50%, hsl(66 80% 90%) 0%, hsl(66 80% 90%) 10%, transparent 11%),
+      radial-gradient(circle at 50% 28%, hsl(108 62% 72% / 0.75) 0%, transparent 24%),
+      radial-gradient(circle at 72% 50%, hsl(108 62% 72% / 0.75) 0%, transparent 24%),
+      radial-gradient(circle at 50% 72%, hsl(108 62% 72% / 0.75) 0%, transparent 24%),
+      radial-gradient(circle at 28% 50%, hsl(108 62% 72% / 0.75) 0%, transparent 24%),
+      radial-gradient(circle at 50% 50%, hsl(144 36% 26%) 0%, hsl(148 36% 12%) 100%);
+  }
+  .mb-ptr__art--5 {
+    background:
+      radial-gradient(circle at 76% 24%, hsl(224 100% 96%) 0%, hsl(224 100% 96%) 10%, transparent 22%),
+      repeating-linear-gradient(-28deg, transparent 0px, transparent 9px, hsl(220 100% 68% / 0.72) 9px, hsl(220 100% 68% / 0.72) 13px),
+      hsl(222 54% 5%);
+  }
+  .mb-ptr__art--6 {
+    background:
+      repeating-radial-gradient(circle at 28% 72%, transparent 0px, transparent 8px, hsl(0 0% 100% / 0.34) 8px, hsl(0 0% 100% / 0.34) 9.5px),
+      linear-gradient(160deg, hsl(175 77% 43%) 0%, hsl(228 58% 39%) 100%);
+  }
+  .mb-ptr__tile-t {
+    position: relative;
+    margin-top: 10px;
+    font-size: 13.5px;
+    font-weight: 660;
+    letter-spacing: -0.02em;
+    color: var(--p-ink);
+  }
+  .mb-ptr__tile-s {
+    position: relative;
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: var(--p-ink2);
+  }
+  .mb-ptr__row2 {
+    margin-top: 22px;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px;
+    opacity: 0.72;
+    filter: saturate(0.85);
+  }
+  .mb-ptr__playbar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 60px;
+    padding: 0 28px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--p-bar);
+    border-top: 1px solid var(--p-line);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .mb-ptr__play-art {
+    width: 36px;
+    height: 36px;
+    border-radius: 7px;
+    flex: none;
+  }
+  .mb-ptr__play-meta {
+    width: 140px;
+  }
+  .mb-ptr__play-meta strong {
+    display: block;
+    font-size: 13px;
+    font-weight: 660;
+    letter-spacing: -0.015em;
+    color: var(--p-ink);
+  }
+  .mb-ptr__play-meta span {
+    display: block;
+    font-size: 11px;
+    color: var(--p-ink2);
+  }
+  .mb-ptr__play-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    background: var(--p-ink);
+    color: var(--p-bg);
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+  .mb-ptr__prog {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--p-ink3);
+  }
+  .mb-ptr__prog-track {
+    position: relative;
+    flex: 1;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--p-chip);
+    overflow: hidden;
+  }
+  .mb-ptr__prog-track i {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 38%;
+    border-radius: 999px;
+    background: var(--p-accent);
+  }
+
+  /* Ripple rings + CRT collapse pin */
+  .mb-ptr__ring,
+  .mb-ptr__ring-echo {
+    position: absolute;
+    left: 0;
+    top: 0;
+    border-radius: 999px;
+    box-sizing: border-box;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 8;
+  }
+  .mb-ptr__ring {
+    border: 2.5px solid hsl(20 100% 97% / 0.96);
+    box-shadow:
+      0 0 26px 5px color-mix(in srgb, var(--accent-warm, hsl(8 95% 64%)) 58%, transparent),
+      0 0 64px 14px color-mix(in srgb, var(--accent) 28%, transparent),
+      inset 0 0 20px hsl(0 0% 100% / 0.28);
+  }
+  .mb-ptr__ring-echo {
+    border: 1.5px solid color-mix(in srgb, var(--accent-warm, hsl(14 100% 80%)) 58%, hsl(0 0% 100% / 0.4));
+  }
+  .mb-ptr__streak {
+    position: absolute;
+    left: 462px;
+    top: 228px;
+    width: 380px;
+    height: 4px;
+    margin-left: -190px;
+    margin-top: -2px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--accent) 55%, transparent) 30%, hsl(25 100% 97%) 50%, color-mix(in srgb, var(--accent) 55%, transparent) 70%, transparent 100%);
+    filter: blur(1px);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 9;
+  }
+  .mb-ptr__dot {
+    position: absolute;
+    left: 462px;
+    top: 228px;
+    width: 14px;
+    height: 14px;
+    margin-left: -7px;
+    margin-top: -7px;
+    border-radius: 999px;
+    background: hsl(0 0% 100%);
+    box-shadow:
+      0 0 0 3px hsl(0 0% 100% / 0.36),
+      0 0 22px 8px color-mix(in srgb, var(--accent) 72%, transparent),
+      0 0 68px 20px hsl(0 0% 100% / 0.4);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  /* ⌘K Command Palette modal */
+  .mb-ptr__cmd {
+    position: absolute;
+    left: 462px;
+    top: 228px;
+    width: 446px;
+    height: 198px;
+    margin-left: -223px;
+    margin-top: -99px;
+    border-radius: 15px;
+    overflow: hidden;
+    background: linear-gradient(180deg, hsl(0 0% 100% / 0.98), hsl(210 25% 98% / 0.97));
+    color: hsl(220 20% 8%);
+    box-shadow:
+      inset 0 1px 0 hsl(0 0% 100%),
+      0 0 0 1px hsl(220 24% 12% / 0.09),
+      0 32px 64px -20px hsl(220 34% 4% / 0.56);
+    transform-origin: 50% 50%;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 11;
+    will-change: transform, opacity;
+  }
+  .mb-ptr__cmd-input {
+    height: 48px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid hsl(220 20% 12% / 0.08);
+    color: hsl(220 10% 58%);
+  }
+  .mb-ptr__cmd-text {
+    display: flex;
+    align-items: center;
+    font-size: 20px;
+    font-weight: 560;
+    letter-spacing: -0.025em;
+    color: hsl(220 20% 8%);
+  }
+  .mb-ptr__cmd-caret {
+    width: 2px;
+    height: 22px;
+    margin-left: 1px;
+    border-radius: 2px;
+    background: var(--accent);
+  }
+  .mb-ptr__cmd-ph {
+    margin-left: 4px;
+    font-size: 16px;
+    font-weight: 450;
+    color: hsl(220 10% 66%);
+  }
+  .mb-ptr__kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 21px;
+    padding: 0 6px;
+    border-radius: 5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 660;
+    color: hsl(220 10% 48%);
+    background: hsl(220 16% 93%);
+    box-shadow: inset 0 -1px 0 hsl(220 20% 12% / 0.1);
+  }
+  .mb-ptr__cmd-input .mb-ptr__kbd {
+    margin-left: auto;
+  }
+  .mb-ptr__cmd-list {
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .mb-ptr__cmd-row {
+    height: 37px;
+    padding: 0 10px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 520;
+    letter-spacing: -0.015em;
+    color: hsl(220 16% 20%);
+  }
+  .mb-ptr__cmd-ico {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    display: grid;
+    place-items: center;
+    background: hsl(220 16% 93%);
+    color: hsl(220 10% 40%);
+  }
+  .mb-ptr__cmd-keys {
+    margin-left: auto;
+    display: flex;
+    gap: 4px;
+  }
+  .mb-ptr__cmd-hint {
+    margin-left: auto;
+    font-size: 11px;
+    color: hsl(220 10% 60%);
+  }
+  .mb-ptr__cmd-foot {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 26px;
+    padding: 0 15px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 10px;
+    color: hsl(220 10% 58%);
+    background: hsl(220 16% 97%);
+    border-top: 1px solid hsl(220 20% 12% / 0.06);
+  }
+  .mb-ptr__cmd-brand {
+    margin-left: auto;
+  }
+
+  /* Interactive Palette Swatch Pill Bar */
+  .mb-ptr__swatches {
+    position: absolute;
+    right: 22px;
+    top: 20px;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 94%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 10px 26px -10px hsl(220 28% 4% / 0.25);
+    z-index: 20;
+  }
+  .mb-ptr__swatch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 620;
+    cursor: pointer;
+    transition: background-color 160ms ease, transform 140ms ease;
+  }
+  .mb-ptr__swatch:hover {
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+  }
+  .mb-ptr__swatch:active {
+    transform: scale(0.95);
+  }
+  .mb-ptr__swatch.is-active {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .mb-ptr__swatch--cmd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 0 9px;
+    border-left: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+    border-radius: 0 999px 999px 0;
+    margin-left: 2px;
+  }
+  .mb-ptr__sw-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    border: 1px solid hsl(0 0% 50% / 0.28);
+    flex: none;
+  }
+  .mb-ptr__sw-dot--mist {
+    background: linear-gradient(135deg, hsl(220 20% 97%), hsl(220 14% 84%));
+  }
+  .mb-ptr__sw-dot--obsidian {
+    background: linear-gradient(135deg, hsl(220 18% 12%), hsl(220 18% 30%));
+  }
+  .mb-ptr__sw-dot--warm {
+    background: linear-gradient(135deg, hsl(34 65% 86%), hsl(18 82% 58%));
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-ptr__cam,
+    .mb-ptr__layer--reveal,
+    .mb-ptr__cmd,
+    .mb-ptr__ring,
+    .mb-ptr__ring-echo,
+    .mb-ptr__dot,
+    .mb-ptr__streak {
+      transition: none !important;
+      filter: none !important;
+      will-change: auto;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-palette-theme-ripple">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-palette-theme-ripple"] = function mountPaletteThemeRipple(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const stage = root.querySelector("[data-stage]");
+    const world = root.querySelector("[data-world]");
+    const camEl = root.querySelector("[data-cam]");
+    const layerBase = root.querySelector("[data-layer-base]");
+    const layerReveal = root.querySelector("[data-layer-reveal]");
+    const ringEl = root.querySelector("[data-ring]");
+    const ringEcho = root.querySelector("[data-ring-echo]");
+    const streakEl = root.querySelector("[data-streak]");
+    const dotEl = root.querySelector("[data-dot]");
+    const cmdEl = root.querySelector("[data-cmd]");
+    const cmdInner = root.querySelector("[data-cmd-inner]");
+    const cmdChars = root.querySelector("[data-cmd-chars]");
+    const cmdCaret = root.querySelector("[data-cmd-caret]");
+    const cmdPh = root.querySelector("[data-cmd-ph]");
+    const cmdRow0 = root.querySelector("[data-cmd-row0]");
+    const cmdRow1 = root.querySelector("[data-cmd-row1]");
+    const cmdRow2 = root.querySelector("[data-cmd-row2]");
+    const cmdLabel0 = root.querySelector("[data-cmd-label0]");
+    const kbdMod = root.querySelector("[data-kbd-mod]");
+    const kbdRet = root.querySelector("[data-kbd-ret]");
+    const swatches = Array.from(root.querySelectorAll("[data-swatch]"));
+    const replayBtn = root.querySelector("[data-cmd-replay]");
+    if (!stage || !world || !layerBase || !layerReveal) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function cubicBezier(p1x, p1y, p2x, p2y) {
+      return (x) => {
+        if (x <= 0) return 0;
+        if (x >= 1) return 1;
+        let lo = 0;
+        let hi = 1;
+        for (let i = 0; i < 14; i++) {
+          const mid = (lo + hi) * 0.5;
+          const bx = 3 * (1 - mid) * (1 - mid) * mid * p1x + 3 * (1 - mid) * mid * mid * p2x + mid * mid * mid;
+          if (bx < x) lo = mid;
+          else hi = mid;
+        }
+        const t = (lo + hi) * 0.5;
+        return 3 * (1 - t) * (1 - t) * t * p1y + 3 * (1 - t) * t * t * p2y + t * t * t;
+      };
+    }
+
+    const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+    const easeIn = (t) => t * t * t;
+    const easeSmooth = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const easeSnappy = cubicBezier(0.16, 1, 0.3, 1);
+    const easeSwift = cubicBezier(0.32, 0, 0.16, 1);
+    const easeRipple = cubicBezier(0.2, 0.55, 0.3, 1);
+
+    const ramp = (f, start, dur, ease) => {
+      const u = clamp((f - start) / dur, 0, 1);
+      return ease ? ease(u) : u;
+    };
+
+    function springAt(f, start, { damping = 17, stiffness = 190 } = {}) {
+      if (f <= start) return 0;
+      const t = (f - start) / 30;
+      const w0 = Math.sqrt(stiffness);
+      const zeta = damping / (2 * w0);
+      if (zeta < 1) {
+        const wd = w0 * Math.sqrt(1 - zeta * zeta);
+        return 1 - Math.exp(-zeta * w0 * t) * (Math.cos(wd * t) + ((zeta * w0) / wd) * Math.sin(wd * t));
+      }
+      return 1 - Math.exp(-w0 * t) * (1 + w0 * t);
+    }
+
+    const ALBUMS = [
+      { t: "Horizon Push", a: "Camera · 2.5D", art: "mb-ptr__art--1", glow: "hsl(25 84% 69%)" },
+      { t: "Ink Press", a: "Opening", art: "mb-ptr__art--2", glow: "hsl(12 74% 60%)" },
+      { t: "Neon Marquee", a: "Outro", art: "mb-ptr__art--3", glow: "hsl(352 100% 68%)" },
+      { t: "Glow Bloom", a: "Effects", art: "mb-ptr__art--4", glow: "hsl(118 56% 66%)" },
+      { t: "Whip Pan", a: "Transition", art: "mb-ptr__art--5", glow: "hsl(222 100% 68%)" },
+    ];
+    const ROW2 = ["mb-ptr__art--5", "mb-ptr__art--4", "mb-ptr__art--1", "mb-ptr__art--3", "mb-ptr__art--2"];
+
+    function buildAppHTML() {
+      const tiles = ALBUMS.map(
+        (al) => `
+        <div class="mb-ptr__tile">
+          <div class="mb-ptr__tile-glow" style="--art-glow:${al.glow}"></div>
+          <div class="mb-ptr__art ${al.art}"></div>
+          <div class="mb-ptr__tile-t">${al.t}</div>
+          <div class="mb-ptr__tile-s">${al.a}</div>
+        </div>`,
+      ).join("");
+      const row2 = ROW2.map((cls) => `<div class="mb-ptr__art ${cls}"></div>`).join("");
+
+      return `
+      <div class="mb-ptr__app">
+        <aside class="mb-ptr__side">
+          <div class="mb-ptr__brand">
+            <span class="mb-ptr__mark" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2.4" y="2.4" width="11.2" height="11.2" rx="2.6"/><path d="M5.4 10.6 10.6 5.4"/></svg>
+            </span>
+            <span data-slot="brand">DesignPod</span>
+          </div>
+          <div class="mb-ptr__nav-item"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M5 3.5v9l7-4.5z"/></svg>Home</div>
+          <div class="mb-ptr__nav-item"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2.5 2.5h4.5v4.5h-4.5zM9 2.5h4.5v4.5h-4.5zM2.5 9h4.5v4.5h-4.5zM9 9h4.5v4.5h-4.5z"/></svg>Shot cards</div>
+          <div class="mb-ptr__nav-item"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4.5h11M2.5 11.5h11M5.5 2.5v4M10.5 9.5v4"/></svg>Workbench</div>
+          <div class="mb-ptr__nav-item is-on"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 2.5v11M6 2.5v11M9 3l3.5 10"/></svg>Gallery</div>
+          <div class="mb-ptr__nav-item"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/></svg>Renders</div>
+        </aside>
+        <div class="mb-ptr__main">
+          <h3 class="mb-ptr__heading" data-slot="heading">Gallery</h3>
+          <div class="mb-ptr__chips-row">
+            <div class="mb-ptr__chips">
+              <span class="mb-ptr__chip is-on">All shots</span>
+              <span class="mb-ptr__chip">Camera</span>
+              <span class="mb-ptr__chip">Outro</span>
+              <span class="mb-ptr__chip">Made for you</span>
+            </div>
+            <span class="mb-ptr__meta">1080p · 60fps · sorted by recent</span>
+          </div>
+          <div class="mb-ptr__tiles">${tiles}</div>
+          <div class="mb-ptr__row2">${row2}</div>
+        </div>
+        <div class="mb-ptr__playbar">
+          <div class="mb-ptr__play-art mb-ptr__art--6"></div>
+          <div class="mb-ptr__play-meta">
+            <strong>Launch Film</strong>
+            <span>Preview · Shot 04</span>
+          </div>
+          <span class="mb-ptr__play-btn" aria-hidden="true">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><rect x="4" y="3" width="2.8" height="10" rx="1"/><rect x="9.2" y="3" width="2.8" height="10" rx="1"/></svg>
+          </span>
+          <div class="mb-ptr__prog">
+            <span data-time>0:22</span>
+            <div class="mb-ptr__prog-track"><i data-prog></i></div>
+            <span>0:48</span>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    const appHTML = buildAppHTML();
+    layerBase.innerHTML = appHTML;
+    layerReveal.innerHTML = appHTML;
+
+    const timeEls = Array.from(root.querySelectorAll("[data-time]"));
+    const progEls = Array.from(root.querySelectorAll("[data-prog]"));
+
+    const WORLD_W = 924;
+    const WORLD_H = 520;
+    const ORIGIN = { x: 462, y: 228 };
+    const MAX_R = 640;
+
+    const TOTAL = 156;
+    const DIM0 = 10;
+    const PANEL_IN = 12;
+    const TYPE_FRAMES = [24, 28, 31, 37];
+    const QUERY = "dark";
+    const ENTER = 46;
+    const SQUASH = 48;
+    const LINE = 52;
+    const DOT = 56;
+    const RIPPLE = 61;
+    const RIPPLE_LEN = typeof opts.ripple_frames === "number" ? clamp(opts.ripple_frames, 18, 54) : 34;
+    const RIPPLE_END = RIPPLE + RIPPLE_LEN;
+    const DURATION_MS = typeof opts.duration_ms === "number" ? opts.duration_ms : 5200;
+    const HOLD_MS = 1400;
+    const CYCLE_MS = DURATION_MS + HOLD_MS;
+
+    function measure() {
+      const w = stage.clientWidth || WORLD_W;
+      const h = stage.clientHeight || WORLD_H;
+      const s = Math.min(w / WORLD_W, h / WORLD_H);
+      const ox = (w - WORLD_W * s) * 0.5;
+      const oy = (h - WORLD_H * s) * 0.5;
+      world.style.transform = `translate3d(${ox.toFixed(2)}px, ${oy.toFixed(2)}px, 0) scale(${s.toFixed(4)})`;
+    }
+
+    function setActiveSwatch(name) {
+      swatches.forEach((btn) => {
+        const on = btn.dataset.swatch === name;
+        btn.classList.toggle("is-active", on);
+        btn.setAttribute("aria-pressed", String(on));
+      });
+    }
+
+    function updateProgress(f) {
+      const sec = String(Math.floor(22 + f / 30)).padStart(2, "0");
+      const pct = (34 + f * 0.09).toFixed(2);
+      timeEls.forEach((el) => {
+        el.textContent = `0:${sec}`;
+      });
+      progEls.forEach((el) => {
+        el.style.width = `${pct}%`;
+      });
+    }
+
+    function renderRing(el, cx, cy, radius, opacity) {
+      if (!el) return;
+      if (opacity <= 0.005 || radius <= 0.5) {
+        el.style.opacity = "0";
+        return;
+      }
+      el.style.opacity = opacity.toFixed(3);
+      el.style.left = `${(cx - radius).toFixed(1)}px`;
+      el.style.top = `${(cy - radius).toFixed(1)}px`;
+      el.style.width = `${(radius * 2).toFixed(1)}px`;
+      el.style.height = `${(radius * 2).toFixed(1)}px`;
+    }
+
+    let currentPalette = "mist";
+    let lastFrame = 0;
+
+    function renderTimeline(f) {
+      lastFrame = f;
+      layerBase.setAttribute("data-palette", "mist");
+      layerReveal.setAttribute("data-palette", "obsidian");
+      updateProgress(f);
+
+      const dim = ramp(f, DIM0, 8, easeOut) * (1 - ramp(f, SQUASH, DOT - SQUASH, easeSwift));
+      const drop = f < PANEL_IN ? 0 : springAt(f, PANEL_IN, { damping: 17, stiffness: 190 });
+      const sy = f < SQUASH ? 1 : mix(1, 0.012, ramp(f, SQUASH, LINE - SQUASH, easeIn));
+      const sx = f < LINE ? 1 : mix(1, 0.008, ramp(f, LINE, DOT - LINE, easeIn));
+      const collapsing = f >= SQUASH;
+      const contentO = 1 - ramp(f, SQUASH, 3, (t) => t);
+      const panelMounted = f >= PANEL_IN && f < DOT;
+
+      const typed = TYPE_FRAMES.filter((t) => f >= t).length;
+      const selT = ramp(f, TYPE_FRAMES[3], 5, easeOut);
+      const enterPress = ramp(f, ENTER, 2, (t) => t) * (1 - ramp(f, ENTER + 2, 4, easeOut));
+
+      const dotOn = f >= LINE + 2 && f < RIPPLE + 4;
+      const dotA = f < DOT ? ramp(f, LINE + 2, DOT - LINE - 2, (t) => t) : 1 - ramp(f, RIPPLE, 4, (t) => t);
+      const dotPulse = 1 + 0.18 * Math.sin(Math.max(0, f - DOT) * 0.9) * (f >= DOT && f < RIPPLE ? 1 : 0);
+
+      const rAt = (fr, start) => mix(4, MAX_R, ramp(fr, start, RIPPLE_LEN, easeRipple));
+      const r = rAt(f, RIPPLE);
+      const r2 = rAt(f, RIPPLE + 4) * 0.96;
+      const rippling = f >= RIPPLE && f < RIPPLE_END;
+      const darkOn = f >= RIPPLE;
+      const done = f >= RIPPLE_END;
+      const ringO = 1 - ramp(f, RIPPLE + 6, RIPPLE_LEN - 6, easeOut);
+      const darkScale = mix(1.035, 1, ramp(f, RIPPLE, 26, easeSnappy));
+      const artGlow = ramp(f, RIPPLE_END, 17, easeOut);
+
+      const push = ramp(f, PANEL_IN, ENTER - PANEL_IN, easeSwift);
+      const exhale = ramp(f, RIPPLE, 30, easeSmooth);
+      const holdPush = ramp(f, RIPPLE_END, TOTAL - RIPPLE_END, easeSwift);
+      const z = 1 + 0.03 * push * (1 - exhale) + 0.012 * holdPush;
+
+      if (camEl) camEl.style.transform = `scale(${z.toFixed(4)})`;
+
+      layerBase.style.filter =
+        !reduced && dim > 0.01 ? `blur(${(dim * 3.8).toFixed(2)}px) brightness(${(1 - dim * 0.24).toFixed(3)}) saturate(${(1 - 0.24 * dim).toFixed(3)})` : "none";
+
+      if (darkOn) {
+        layerReveal.style.visibility = "visible";
+        layerReveal.style.clipPath = done ? "none" : `circle(${r.toFixed(1)}px at ${ORIGIN.x}px ${ORIGIN.y}px)`;
+        layerReveal.style.transform = done ? "none" : `scale(${darkScale.toFixed(4)})`;
+        layerReveal.style.setProperty("--art-glow-a", artGlow.toFixed(3));
+        setActiveSwatch("obsidian");
+        currentPalette = "obsidian";
+      } else {
+        layerReveal.style.visibility = "hidden";
+        setActiveSwatch("mist");
+        currentPalette = "mist";
+      }
+
+      if (!reduced && rippling) {
+        renderRing(ringEl, ORIGIN.x, ORIGIN.y, r, ringO);
+        renderRing(ringEcho, ORIGIN.x, ORIGIN.y, r2, ringO * 0.58);
+      } else {
+        renderRing(ringEl, 0, 0, 0, 0);
+        renderRing(ringEcho, 0, 0, 0, 0);
+      }
+
+      if (dotEl && streakEl) {
+        if (!reduced && dotOn) {
+          dotEl.style.opacity = dotA.toFixed(3);
+          dotEl.style.transform = `scale(${dotPulse.toFixed(3)})`;
+          streakEl.style.opacity = (dotA * 0.8).toFixed(3);
+          streakEl.style.transform = `scaleX(${(0.4 + 0.6 * (1 - ramp(f, DOT, RIPPLE - DOT + 4, easeOut))).toFixed(3)})`;
+        } else {
+          dotEl.style.opacity = "0";
+          streakEl.style.opacity = "0";
+        }
+      }
+
+      if (cmdEl && cmdInner) {
+        if (!reduced && panelMounted) {
+          const panelY = mix(-22, 0, drop);
+          const panelS = mix(0.94, 1, drop);
+          cmdEl.style.opacity = ramp(f, PANEL_IN, 4, (t) => t).toFixed(3);
+          cmdEl.style.transform = `translate3d(0, ${(collapsing ? 0 : panelY).toFixed(1)}px, 0) scale(${(collapsing ? sx : panelS).toFixed(4)}, ${(collapsing ? sy : panelS).toFixed(4)})`;
+          cmdInner.style.opacity = contentO.toFixed(3);
+          if (cmdChars) cmdChars.textContent = QUERY.slice(0, typed);
+          if (cmdPh) cmdPh.style.display = typed === 0 ? "inline" : "none";
+          const caretOn = f < TYPE_FRAMES[3] + 2 ? true : Math.floor((f - TYPE_FRAMES[3]) / 8) % 2 === 0;
+          if (cmdCaret) cmdCaret.style.opacity = caretOn ? "1" : "0";
+          if (cmdRow0) {
+            cmdRow0.style.background =
+              selT > 0.01 ? `color-mix(in srgb, var(--accent) ${(selT * 96).toFixed(1)}%, transparent)` : "transparent";
+            cmdRow0.style.color = selT > 0.5 ? "hsl(0 0% 100%)" : "hsl(220 16% 20%)";
+          }
+          if (cmdLabel0) cmdLabel0.style.fontWeight = typed === 4 ? "660" : "520";
+          if (kbdMod) {
+            kbdMod.style.background = selT > 0.5 ? "hsl(0 0% 100% / 0.22)" : "hsl(220 16% 93%)";
+            kbdMod.style.color = selT > 0.5 ? "hsl(0 0% 100%)" : "hsl(220 10% 48%)";
+          }
+          if (kbdRet) {
+            kbdRet.style.background = selT > 0.5 ? "hsl(0 0% 100% / 0.22)" : "hsl(220 16% 93%)";
+            kbdRet.style.color = selT > 0.5 ? "hsl(0 0% 100%)" : "hsl(220 10% 48%)";
+            kbdRet.style.transform = `translateY(${(enterPress * 1.5).toFixed(2)}px)`;
+          }
+          const dimRow = 1 - 0.4 * clamp(typed / 4, 0, 1);
+          if (cmdRow1) cmdRow1.style.opacity = dimRow.toFixed(3);
+          if (cmdRow2) cmdRow2.style.opacity = dimRow.toFixed(3);
+        } else {
+          cmdEl.style.opacity = "0";
+        }
+      }
+    }
+
+    let mode = "auto"; // auto | locked | swatch
+    let rafId = 0;
+    let startTs = performance.now();
+    let swStart = 0;
+    let swOrigin = { x: 820, y: 34 };
+    let swTarget = "obsidian";
+
+    function stopRaf() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function tickAuto(now) {
+      if (mode !== "auto" || reduced) {
+        rafId = 0;
+        return;
+      }
+      const elapsed = (now - startTs) % CYCLE_MS;
+      const f = elapsed <= DURATION_MS ? (elapsed / DURATION_MS) * TOTAL : TOTAL;
+      renderTimeline(f);
+      rafId = requestAnimationFrame(tickAuto);
+    }
+
+    function tickSwatch(now) {
+      const dur = 680;
+      const u = clamp((now - swStart) / dur, 0, 1);
+      const maxDist = Math.hypot(
+        Math.max(swOrigin.x, WORLD_W - swOrigin.x),
+        Math.max(swOrigin.y, WORLD_H - swOrigin.y),
+      );
+      const r = mix(4, maxDist * 1.08, easeRipple(u));
+      const r2 = mix(4, maxDist * 1.02, easeRipple(clamp(u - 0.06, 0, 1)));
+      const ringO = 1 - easeOut(clamp((u - 0.12) / 0.88, 0, 1));
+
+      layerReveal.style.visibility = "visible";
+      layerReveal.style.clipPath = u >= 1 ? "none" : `circle(${r.toFixed(1)}px at ${swOrigin.x.toFixed(1)}px ${swOrigin.y.toFixed(1)}px)`;
+      layerReveal.style.transform = `scale(${mix(1.025, 1, easeSnappy(u)).toFixed(4)})`;
+      layerReveal.style.setProperty("--art-glow-a", easeOut(u).toFixed(3));
+      renderRing(ringEl, swOrigin.x, swOrigin.y, r, u < 1 ? ringO : 0);
+      renderRing(ringEcho, swOrigin.x, swOrigin.y, r2, u < 1 ? ringO * 0.55 : 0);
+
+      if (u < 1) {
+        rafId = requestAnimationFrame(tickSwatch);
+      } else {
+        layerBase.setAttribute("data-palette", swTarget);
+        layerBase.style.setProperty("--art-glow-a", "1");
+        layerReveal.style.visibility = "hidden";
+        currentPalette = swTarget;
+        renderRing(ringEl, 0, 0, 0, 0);
+        renderRing(ringEcho, 0, 0, 0, 0);
+        rafId = 0;
+      }
+    }
+
+    function triggerSwatch(targetPalette, btn) {
+      if (targetPalette === currentPalette && mode === "swatch") return;
+      mode = "swatch";
+      stopRaf();
+      if (cmdEl) cmdEl.style.opacity = "0";
+      if (dotEl) dotEl.style.opacity = "0";
+      if (streakEl) streakEl.style.opacity = "0";
+      layerBase.style.filter = "none";
+      if (camEl) camEl.style.transform = "scale(1)";
+
+      const wRect = world.getBoundingClientRect();
+      const bRect = btn.getBoundingClientRect();
+      const scaleX = wRect.width / WORLD_W || 1;
+      const scaleY = wRect.height / WORLD_H || 1;
+      swOrigin = {
+        x: (bRect.left + bRect.width * 0.5 - wRect.left) / scaleX,
+        y: (bRect.top + bRect.height * 0.5 - wRect.top) / scaleY,
+      };
+      swTarget = targetPalette;
+      layerBase.setAttribute("data-palette", currentPalette);
+      layerReveal.setAttribute("data-palette", targetPalette);
+      setActiveSwatch(targetPalette);
+
+      if (reduced) {
+        layerBase.setAttribute("data-palette", targetPalette);
+        layerReveal.style.visibility = "hidden";
+        currentPalette = targetPalette;
+        return;
+      }
+      swStart = performance.now();
+      rafId = requestAnimationFrame(tickSwatch);
+    }
+
+    function setProgress(t) {
+      mode = "locked";
+      stopRaf();
+      measure();
+      renderTimeline(clamp(typeof t === "number" ? t : 0, 0, 1) * TOTAL);
+    }
+
+    const listeners = [];
+    swatches.forEach((btn) => {
+      const fn = () => triggerSwatch(btn.dataset.swatch, btn);
+      btn.addEventListener("click", fn);
+      listeners.push([btn, "click", fn]);
+    });
+    if (replayBtn) {
+      const onReplay = () => {
+        mode = "auto";
+        stopRaf();
+        startTs = performance.now();
+        if (!reduced) rafId = requestAnimationFrame(tickAuto);
+      };
+      replayBtn.addEventListener("click", onReplay);
+      listeners.push([replayBtn, "click", onReplay]);
+    }
+
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => {
+      measure();
+      if (mode !== "swatch") renderTimeline(lastFrame);
+    }) : null;
+    if (ro) ro.observe(stage);
+
+    measure();
+    renderTimeline(reduced ? TOTAL : 0);
+    if (!reduced && opts.auto !== false) {
+      rafId = requestAnimationFrame(tickAuto);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        stopRaf();
+        if (ro) ro.disconnect();
+        listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+      },
+    };
+  };
+</script>

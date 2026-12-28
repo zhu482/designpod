@@ -1,0 +1,101 @@
+<!-- MOTION BLOCK: mb-specular-border-sweep-optic -->
+<section class="mb-sp" data-motion-id="mb-specular-border-sweep-optic" aria-label="光学描边扫光镜面">
+  <div class="mb-sp__stage" data-slot="plates">
+    <article class="mb-sp__plate mb-sp__plate--frost" data-dp-specular>
+      <span>01 · FROST</span><h3>雾霜漫射</h3><p>低饱和边缘反射</p>
+    </article>
+    <article class="mb-sp__plate mb-sp__plate--obs" data-dp-specular>
+      <span>02 · OBSIDIAN</span><h3>黑曜镜面</h3><p>单像素掠光描边</p>
+    </article>
+  </div>
+</section>
+
+<!-- @dp-motion-kernel -->
+<style>
+  [data-dp-specular]{position:relative;isolation:isolate}
+  [data-dp-specular]::before,[data-dp-specular]::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:var(--dp-spec-alpha,0);will-change:opacity}
+  [data-dp-specular]::before{z-index:1;background:radial-gradient(var(--dp-spec-r,220px) circle at var(--dp-spec-x,50%) var(--dp-spec-y,50%),color-mix(in srgb,var(--dp-spec-tone,var(--ink)) 5.5%,transparent),transparent 72%)}
+  [data-dp-specular]::after{z-index:2;padding:1px;background:radial-gradient(var(--dp-spec-r,220px) circle at var(--dp-spec-x,50%) var(--dp-spec-y,50%),color-mix(in srgb,var(--dp-spec-tone,var(--ink)) 58%,transparent),transparent 68%);-webkit-mask:linear-gradient(var(--ink) 0 0) content-box,linear-gradient(var(--ink) 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+  @media(prefers-reduced-motion:reduce){[data-dp-specular]::before,[data-dp-specular]::after{opacity:0!important}}
+</style>
+<script>
+  function attachSpecularBorderSweep(el, opts = {}) {
+    if (!el) return { update() {}, destroy() {} };
+    const lerp = opts.lerp ?? 0.14, r = opts.radius ?? 220;
+    const red = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.setAttribute("data-dp-specular", "");
+    el.style.setProperty("--dp-spec-r", `${r}px`);
+    const cur = { x: 0, y: 0, a: 0 }, dst = { x: 0, y: 0, a: 0 };
+    let raf = 0;
+
+    const write = () => {
+      el.style.setProperty("--dp-spec-x", `${cur.x.toFixed(1)}px`);
+      el.style.setProperty("--dp-spec-y", `${cur.y.toFixed(1)}px`);
+      el.style.setProperty("--dp-spec-alpha", cur.a.toFixed(3));
+    };
+    const tick = () => {
+      cur.x += (dst.x - cur.x) * lerp; cur.y += (dst.y - cur.y) * lerp; cur.a += (dst.a - cur.a) * lerp;
+      write();
+      raf = Math.abs(dst.x - cur.x) > 0.3 || Math.abs(dst.y - cur.y) > 0.3 || Math.abs(dst.a - cur.a) > 0.008 ? requestAnimationFrame(tick) : 0;
+    };
+    const kick = () => { if (!red && !raf) raf = requestAnimationFrame(tick); };
+    const update = (p01) => {
+      if (red) return;
+      const rc = el.getBoundingClientRect(), a = ((((Number(p01) || 0) % 1) + 1) % 1) * Math.PI * 2 - Math.PI * 0.72;
+      cur.x = dst.x = rc.width * (0.5 + 0.54 * Math.cos(a));
+      cur.y = dst.y = rc.height * (0.5 + 0.54 * Math.sin(a));
+      cur.a = dst.a = opts.sweepAlpha ?? 0.94;
+      write();
+    };
+    const onMove = (e) => { if (red) return; opts.onInteract?.(el); const rc = el.getBoundingClientRect(); dst.x = e.clientX - rc.left; dst.y = e.clientY - rc.top; dst.a = 1; kick(); };
+    const onLeave = () => { opts.onLeave?.(el); dst.a = 0; kick(); };
+    el.addEventListener("pointermove", onMove);
+    el.addEventListener("pointerleave", onLeave);
+    return { update, destroy() { if (raf) cancelAnimationFrame(raf); el.removeEventListener("pointermove", onMove); el.removeEventListener("pointerleave", onLeave); } };
+  }
+</script>
+<!-- /@dp-motion-kernel -->
+
+<style data-motion-block="mb-specular-border-sweep-optic">
+  .mb-sp{position:relative;width:100%;max-width:960px;height:min(564px,calc(100vh - 36px));min-height:360px;margin:0 auto;border-radius:26px;overflow:hidden;background:var(--bg);color:var(--ink);border:1px solid var(--line);box-shadow:var(--shadow-card,none)}
+  .mb-sp__stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:clamp(16px,3vw,28px);padding:clamp(24px,5vw,56px)}
+  .mb-sp__plate{display:flex;flex-direction:column;justify-content:space-between;width:min(296px,44%);aspect-ratio:4/3;padding:24px 26px;border-radius:20px;border:1px solid var(--line)}
+  .mb-sp__plate--frost{background:var(--surface);color:var(--ink);--dp-spec-tone:var(--ink);box-shadow:0 12px 32px color-mix(in srgb,var(--ink) 6%,transparent)}
+  .mb-sp__plate--obs{background:var(--ink);color:var(--bg);--dp-spec-tone:var(--bg);border-color:color-mix(in srgb,var(--bg) 16%,transparent);box-shadow:0 18px 42px color-mix(in srgb,var(--ink) 18%,transparent)}
+  html[data-preview-theme="obsidian"] .mb-sp__plate--obs{background:var(--surface-subtle);color:var(--ink);--dp-spec-tone:var(--ink);border-color:color-mix(in srgb,var(--ink) 14%,transparent)}
+  .mb-sp__plate span{font:500 10.5px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.12em;opacity:.56}
+  .mb-sp__plate h3{margin:auto 0 6px;font-size:clamp(20px,2.5vw,26px);font-weight:500;letter-spacing:-.02em}
+  .mb-sp__plate p{margin:0;font-size:13px;opacity:.68}
+</style>
+<script data-motion-block="mb-specular-border-sweep-optic">
+  (() => {
+    const ID = "mb-specular-border-sweep-optic", CYCLE_MS = 3600;
+    function mount(root, opts = {}) {
+      const active = new Set();
+      let playing = false, raf = 0, t0 = 0;
+      const ks = Array.from(root.querySelectorAll("[data-dp-specular]")).map((el) =>
+        attachSpecularBorderSweep(el, { onInteract: (t) => active.add(t), onLeave: (t) => active.delete(t) }),
+      );
+      const render = (p) => ks.forEach((k, i) => k.update(p + i * 0.5));
+      const tick = (ts) => {
+        if (!playing) return;
+        if (!active.size) { if (!t0) t0 = ts; render(((ts - t0) % CYCLE_MS) / CYCLE_MS); }
+        raf = requestAnimationFrame(tick);
+      };
+      const api = {
+        ownsLoop: true,
+        setProgress(t) { api.pause(); render(t); },
+        play() { if (!playing) { playing = true; t0 = 0; raf = requestAnimationFrame(tick); } },
+        pause() { playing = false; if (raf) cancelAnimationFrame(raf); raf = 0; },
+        replay() { t0 = 0; render(0); api.play(); },
+        destroy() { api.pause(); ks.forEach((k) => k.destroy()); if (window.__MOTION_DEMO__ === api) delete window.__MOTION_DEMO__; },
+      };
+      window.__MOTION_DEMO__ = api;
+      render(0.18);
+      if (opts.autoplay !== false) api.play();
+      return api;
+    }
+    window.DesignPodMotion = window.DesignPodMotion || {};
+    window.DesignPodMotion[ID] = mount;
+  })();
+</script>

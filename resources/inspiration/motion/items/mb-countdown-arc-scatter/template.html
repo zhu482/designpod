@@ -1,0 +1,728 @@
+<!-- MOTION BLOCK: mb-countdown-arc-scatter | ShotCraft CountdownArcScatter (Apache-2.0) + radial arc scatter -->
+<section class="mb-cas" data-motion-id="mb-countdown-arc-scatter">
+  <div class="mb-cas__ambient" aria-hidden="true"></div>
+
+  <!-- Swiss editorial hairline header -->
+  <header class="mb-cas__head">
+    <span class="mb-cas__eyebrow" data-slot="eyebrow">COUNTDOWN · RELEASE</span>
+    <span class="mb-cas__brand">
+      <span class="mb-cas__brand-dot" aria-hidden="true"></span>
+      DESIGNPOD
+    </span>
+    <div class="mb-cas__rule" aria-hidden="true"></div>
+  </header>
+
+  <div class="mb-cas__stage">
+    <canvas class="mb-cas__canvas" aria-hidden="true"></canvas>
+
+    <!-- Crisp center digit for 3 -> 2 -> 1 ticks -->
+    <div class="mb-cas__digit-wrap" aria-live="polite">
+      <span class="mb-cas__digit">3</span>
+    </div>
+
+    <!-- Launch headline revealed as particles scatter outward -->
+    <div class="mb-cas__reveal">
+      <h2 class="mb-cas__headline" data-slot="headline">
+        <span class="mb-cas__word">Ready</span>
+        <span class="mb-cas__word">to</span>
+        <span class="mb-cas__word mb-cas__word--accent">launch</span>
+      </h2>
+      <div class="mb-cas__cmd" data-slot="command">
+        <span class="mb-cas__prompt">$</span>
+        <span>npx create-designpod</span>
+      </div>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-countdown-arc-scatter">
+  .mb-cas {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 24px;
+    overflow: hidden;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    font-family: "Helvetica Neue", -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, Arial, sans-serif;
+    user-select: none;
+  }
+  .mb-cas__ambient {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 64% 52% at 50% 48%, color-mix(in srgb, var(--accent-warm, var(--ink)) 12%, transparent), transparent 72%),
+      radial-gradient(ellipse 52% 40% at 20% 18%, color-mix(in srgb, var(--accent-soft, var(--muted)) 14%, transparent), transparent 74%);
+  }
+  .mb-cas__head {
+    position: absolute;
+    top: 28px;
+    left: 44px;
+    right: 44px;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 12px;
+    pointer-events: none;
+  }
+  .mb-cas__eyebrow {
+    font-size: 11.5px;
+    font-weight: 720;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink);
+    will-change: opacity;
+  }
+  .mb-cas__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-cas__brand-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--mb-cas-accent, var(--accent-warm, var(--ink)));
+  }
+  .mb-cas__rule {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background: color-mix(in srgb, var(--ink) 42%, transparent);
+    transform-origin: 0% 50%;
+    will-change: transform;
+  }
+  .mb-cas__stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-origin: 50% 50%;
+    will-change: transform;
+  }
+  .mb-cas__canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .mb-cas__digit-wrap {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-top: 28px;
+    box-sizing: border-box;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .mb-cas__digit {
+    font-size: clamp(76px, 14vw, 128px);
+    font-weight: 780;
+    letter-spacing: -0.045em;
+    line-height: 1;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    will-change: transform, opacity, filter;
+  }
+  .mb-cas__reveal {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 36px 28px 0;
+    box-sizing: border-box;
+    pointer-events: none;
+    z-index: 3;
+    text-align: center;
+  }
+  .mb-cas__headline {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.24em;
+    font-size: clamp(34px, 6.8vw, 68px);
+    font-weight: 780;
+    letter-spacing: -0.035em;
+    line-height: 1.02;
+    color: var(--ink);
+  }
+  .mb-cas__word {
+    display: inline-block;
+    will-change: transform, opacity, filter, color;
+  }
+  .mb-cas__cmd {
+    margin-top: 28px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 18px;
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+    background: color-mix(in srgb, var(--bg) 72%, var(--surface));
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 14px;
+    font-weight: 560;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+    will-change: transform, opacity;
+  }
+  .mb-cas__prompt {
+    color: var(--mb-cas-accent, var(--ink));
+    font-weight: 760;
+  }
+  @media (max-width: 620px) {
+    .mb-cas {
+      border-radius: 18px;
+      min-height: 340px;
+    }
+    .mb-cas__head {
+      top: 20px;
+      left: 20px;
+      right: 20px;
+    }
+    .mb-cas__cmd {
+      font-size: 12.5px;
+      padding: 8px 14px;
+      margin-top: 20px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-cas__stage,
+    .mb-cas__digit,
+    .mb-cas__word,
+    .mb-cas__cmd {
+      transform: none !important;
+      filter: none !important;
+    }
+    .mb-cas__digit-wrap {
+      opacity: 0 !important;
+    }
+    .mb-cas__word,
+    .mb-cas__cmd {
+      opacity: 1 !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-countdown-arc-scatter">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-countdown-arc-scatter"] = function mountCountdownArcScatter(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const stageEl = root.querySelector(".mb-cas__stage");
+    const canvas = root.querySelector(".mb-cas__canvas");
+    const ctx = canvas ? canvas.getContext("2d") : null;
+    const eyebrowEl = root.querySelector(".mb-cas__eyebrow");
+    const brandEl = root.querySelector(".mb-cas__brand");
+    const ruleEl = root.querySelector(".mb-cas__rule");
+    const digitEl = root.querySelector(".mb-cas__digit");
+    const wordEls = Array.from(root.querySelectorAll(".mb-cas__word"));
+    const cmdEl = root.querySelector(".mb-cas__cmd");
+
+    const TOTAL_FRAMES = 120;
+    const START_COUNT = typeof opts.start_count === "number" ? opts.start_count : 3;
+    const PARTICLE_COUNT = typeof opts.particle_count === "number" ? opts.particle_count : 120;
+    const TICK_LEN = 18;
+    const COUNT_END = START_COUNT * TICK_LEN; // 54f
+    const SHATTER_START = 60; // 6f anticipation coil (54..60)
+    const SHATTER_DUR = 34;
+
+    const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function bezier(x1, y1, x2, y2) {
+      const ax = 1 - 3 * x2 + 3 * x1;
+      const bx = 3 * x2 - 6 * x1;
+      const cx = 3 * x1;
+      const ay = 1 - 3 * y2 + 3 * y1;
+      const by = 3 * y2 - 6 * y1;
+      const cy = 3 * y1;
+      const sx = (u) => ((ax * u + bx) * u + cx) * u;
+      const sy = (u) => ((ay * u + by) * u + cy) * u;
+      const dx = (u) => (3 * ax * u + 2 * bx) * u + cx;
+      const solve = (x) => {
+        let u = x;
+        for (let i = 0; i < 8; i++) {
+          const err = sx(u) - x;
+          if (Math.abs(err) < 1e-6) return u;
+          const d = dx(u);
+          if (Math.abs(d) < 1e-6) break;
+          u -= err / d;
+        }
+        let lo = 0;
+        let hi = 1;
+        u = x;
+        for (let i = 0; i < 32; i++) {
+          const v = sx(u);
+          if (Math.abs(v - x) < 1e-6) break;
+          if (v < x) lo = u;
+          else hi = u;
+          u = (lo + hi) / 2;
+        }
+        return u;
+      };
+      return (t) => (t <= 0 ? 0 : t >= 1 ? 1 : sy(solve(t)));
+    }
+
+    const EASE = {
+      snappy: bezier(0.16, 1, 0.3, 1),
+      out: bezier(0.22, 1, 0.36, 1),
+      smooth: bezier(0.65, 0, 0.35, 1),
+      swift: bezier(0.4, 0, 0.2, 1),
+      exit: bezier(0.7, 0, 0.84, 0),
+    };
+    const ramp = (frame, start, dur, ease = EASE.snappy) => ease(clamp01((frame - start) / Math.max(1e-6, dur)));
+
+    // Exact ShotCraft damped spring (damping 12 / stiffness 60)
+    function springAt(frame, start, damping = 12, stiffness = 60, mass = 1) {
+      const dt = (frame - start) / 30;
+      if (dt <= 0) return 0;
+      const w0 = Math.sqrt(stiffness / mass);
+      const zeta = damping / (2 * Math.sqrt(stiffness * mass));
+      if (zeta < 1) {
+        const s = Math.sqrt(1 - zeta * zeta);
+        const wd = w0 * s;
+        const env = Math.exp(-zeta * w0 * dt);
+        return 1 - env * (Math.cos(wd * dt) + (zeta / s) * Math.sin(wd * dt));
+      }
+      const env = Math.exp(-w0 * dt);
+      return 1 - env * (1 + w0 * dt);
+    }
+
+    // Deterministic Mulberry32 PRNG so scrubbing produces identical particle scatter every time
+    function makePrng(seed) {
+      let a = seed >>> 0;
+      return () => {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    const rng = makePrng(20260420);
+    const PARTICLES = Array.from({ length: PARTICLE_COUNT }, (_, i) => {
+      const baseAngle = (i / PARTICLE_COUNT) * Math.PI * 2 + (rng() - 0.5) * 0.08;
+      const layer = i % 3;
+      const isAccent = i % 4 === 0;
+      const isShard = layer === 0;
+      const isDash = layer === 1;
+      return {
+        angle: baseAngle,
+        radialJitter: (rng() - 0.5) * 18,
+        speed: isShard ? 140 + rng() * 210 : (isDash ? 90 + rng() * 190 : 70 + rng() * 240),
+        tangentDrift: (rng() - 0.5) * 58,
+        size: isShard ? 5 + rng() * 9 : (isDash ? 4 + rng() * 7 : 1.6 + rng() * 2.8),
+        thickness: isShard ? 2.2 + rng() * 2.2 : 1.8,
+        spin: (rng() - 0.5) * 6.5,
+        delay: rng() * 4.5,
+        isAccent,
+        kind: isShard ? "shard" : (isDash ? "dash" : "dot"),
+      };
+    });
+
+    function parseColor(raw, fallback) {
+      const s = (raw || "").trim();
+      const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s);
+      if (hex) {
+        const h = hex[1].length === 3 ? hex[1].split("").map((c) => c + c).join("") : hex[1];
+        return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+      }
+      const rgb = /^rgba?\(([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(s);
+      if (rgb) return [Math.round(+rgb[1]), Math.round(+rgb[2]), Math.round(+rgb[3])];
+      return fallback;
+    }
+    const rgbStr = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`;
+    const mixRgb = (a, b, t) => [
+      Math.round(mix(a[0], b[0], t)),
+      Math.round(mix(a[1], b[1], t)),
+      Math.round(mix(a[2], b[2], t)),
+    ];
+
+    let palette = {
+      surface: [255, 255, 255],
+      ink: [20, 21, 24],
+      muted: [102, 104, 113],
+      accent: [229, 67, 45],
+      dark: false,
+    };
+
+    function refreshPalette() {
+      const cs = getComputedStyle(root);
+      const surface = parseColor(cs.getPropertyValue("--surface"), [255, 255, 255]);
+      const ink = parseColor(cs.getPropertyValue("--ink"), [20, 21, 24]);
+      const muted = parseColor(cs.getPropertyValue("--muted"), [102, 104, 113]);
+      const warm = parseColor(cs.getPropertyValue("--accent-warm"), [240, 182, 153]);
+      const lum = (0.299 * surface[0] + 0.587 * surface[1] + 0.114 * surface[2]) / 255;
+      const dark = lum < 0.5;
+      const accent = dark ? mixRgb(warm, [242, 148, 86], 0.35) : mixRgb(warm, [218, 62, 42], 0.72);
+      palette = { surface, ink, muted, accent, dark };
+      root.style.setProperty("--mb-cas-accent", rgbStr(accent, 1));
+    }
+
+    let g = { w: 924, h: 520, cx: 462, cy: 274, r: 128 };
+
+    function layout() {
+      const rect = root.getBoundingClientRect();
+      const w = Math.max(280, rect.width || 924);
+      const h = Math.max(320, rect.height || 520);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (canvas) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      g = {
+        w,
+        h,
+        cx: w / 2,
+        cy: h / 2 + 14,
+        r: Math.max(76, Math.min(w * 0.18, h * 0.275, 134)),
+      };
+    }
+
+    function renderFrame(rawFrame) {
+      if (!ctx) return;
+      const frame = reduced ? TOTAL_FRAMES : rawFrame;
+      const frameIn = reduced ? 1 : ramp(frame, 0, 14, EASE.out);
+      const push = reduced ? 1 : 1 + 0.012 * ramp(frame, 0, TOTAL_FRAMES, EASE.smooth);
+      const shatterP = reduced ? 1 : ramp(frame, SHATTER_START, SHATTER_DUR, EASE.out);
+      const dialFade = reduced ? 1 : ramp(frame, SHATTER_START - 2, 10, EASE.swift);
+
+      // Header hairline rule
+      if (ruleEl) ruleEl.style.transform = `scaleX(${frameIn.toFixed(4)})`;
+      if (eyebrowEl) eyebrowEl.style.opacity = frameIn.toFixed(3);
+      if (brandEl) brandEl.style.opacity = frameIn.toFixed(3);
+      if (stageEl) stageEl.style.transform = `scale(${push.toFixed(4)})`;
+
+      // Countdown digit 3 -> 2 -> 1
+      if (digitEl) {
+        if (reduced || frame >= SHATTER_START) {
+          digitEl.style.opacity = "0";
+        } else {
+          const stepIdx = Math.min(START_COUNT - 1, Math.floor(frame / TICK_LEN));
+          const stepLocal = frame - stepIdx * TICK_LEN;
+          const displayNum = START_COUNT - stepIdx;
+          const coil = frame >= COUNT_END ? ramp(frame, COUNT_END, SHATTER_START - COUNT_END, EASE.swift) : 0;
+          const popIn = ramp(stepLocal, 0, 6, EASE.snappy);
+          const sc = mix(1.16, 1.0, popIn) * mix(1, 0.88, coil);
+          const fadeOut = frame >= COUNT_END ? 1 - coil : 1;
+          const blur = !reduced && stepLocal < 5 ? (1 - popIn) * 6 : coil * 4;
+          digitEl.textContent = String(displayNum);
+          digitEl.style.opacity = (mix(0.35, 1, popIn) * fadeOut).toFixed(3);
+          digitEl.style.transform = `scale(${sc.toFixed(4)})`;
+          digitEl.style.filter = blur > 0.15 ? `blur(${blur.toFixed(2)}px)` : "none";
+          digitEl.style.color = displayNum === 1 && coil > 0.3
+            ? rgbStr(mixRgb(palette.ink, palette.accent, coil), 1)
+            : rgbStr(palette.ink, 1);
+        }
+      }
+
+      // Word-by-word overlapping blur reveal (ShotCraft CountdownArcScatter timing)
+      const wins = [
+        [64, 78],
+        [69, 83],
+        [74, 89],
+      ];
+      const tint = reduced ? 1 : ramp(frame, 86, 12, EASE.swift);
+      wordEls.forEach((el, idx) => {
+        const win = wins[idx] || [64 + idx * 5, 78 + idx * 5];
+        const p = reduced ? 1 : ramp(frame, win[0], win[1] - win[0], EASE.out);
+        const isLast = idx === wordEls.length - 1;
+        el.style.opacity = p.toFixed(3);
+        el.style.transform = `translateY(${((1 - p) * 0.14).toFixed(3)}em)`;
+        el.style.filter = !reduced && p < 0.999 ? `blur(${((1 - p) * 10).toFixed(2)}px)` : "none";
+        if (isLast) {
+          el.style.color = rgbStr(mixRgb(palette.ink, palette.accent, tint), 1);
+        }
+      });
+
+      if (cmdEl) {
+        const cp = reduced ? 1 : ramp(frame, 84, 16, EASE.snappy);
+        cmdEl.style.opacity = cp.toFixed(3);
+        cmdEl.style.transform = `translateY(${((1 - cp) * 14).toFixed(2)}px)`;
+      }
+
+      // ── High-DPI Canvas Radial Countdown Arc + Dial + Particle Scatter ──
+      ctx.clearRect(0, 0, g.w, g.h);
+
+      const { cx, cy, r } = g;
+      const coilP = frame >= COUNT_END && frame < SHATTER_START
+        ? ramp(frame, COUNT_END, SHATTER_START - COUNT_END, EASE.swift)
+        : 0;
+      const radiusNow = r * (1 - 0.045 * coilP);
+
+      // Large outer lingering hairline instrument arc + top index triangle (stays at 35% as memory)
+      const outerR = Math.min(g.w * 0.45, cy - 86, r * 1.42);
+      const outerOp = (1 - dialFade * 0.65) * frameIn;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR, -Math.PI * 0.5 - (72 * Math.PI) / 180, -Math.PI * 0.5 + (72 * Math.PI) / 180);
+      ctx.strokeStyle = rgbStr(palette.ink, (palette.dark ? 0.24 : 0.28) * outerOp);
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      // Top red/accent index marker
+      const topY = cy - outerR;
+      ctx.beginPath();
+      ctx.moveTo(cx - 6, topY - 12);
+      ctx.lineTo(cx + 6, topY - 12);
+      ctx.lineTo(cx, topY - 2);
+      ctx.closePath();
+      ctx.fillStyle = rgbStr(palette.accent, outerOp);
+      ctx.fill();
+      ctx.restore();
+
+      // Pre-shatter rotating dial ticks, differential needle & razor countdown arc
+      if (!reduced && dialFade < 0.999) {
+        const dialOp = 1 - dialFade;
+        // Spring sweep rotation across 3 ticks with +3° anticipation feel
+        const rotDeg = (() => {
+          if (frame < 4) return mix(96, 99, ramp(frame, 0, 4, EASE.swift));
+          return 99 * (1 - springAt(frame, 4, 12, 60)) - coilP * 6;
+        })();
+
+        // Fine rotating tick ring (every 4°)
+        ctx.save();
+        for (let k = 0; k < 90; k++) {
+          const deg = k * 4 + rotDeg;
+          const rad = (deg * Math.PI) / 180;
+          const major = k % 6 === 0;
+          const r0 = radiusNow - (major ? 22 : 15);
+          const r1 = radiusNow - 9;
+          ctx.beginPath();
+          ctx.moveTo(cx + r0 * Math.cos(rad), cy + r0 * Math.sin(rad));
+          ctx.lineTo(cx + r1 * Math.cos(rad), cy + r1 * Math.sin(rad));
+          ctx.strokeStyle = rgbStr(palette.ink, (major ? 0.62 : 0.24) * dialOp);
+          ctx.lineWidth = major ? 1.8 : 1;
+          ctx.lineCap = "round";
+          ctx.stroke();
+        }
+
+        // 0.35x differential-speed accent needle (ShotCraft dial vs needle depth)
+        const needleRad = ((rotDeg * 0.35 - 90) * Math.PI) / 180;
+        ctx.beginPath();
+        ctx.moveTo(cx + (radiusNow - 40) * Math.cos(needleRad), cy + (radiusNow - 40) * Math.sin(needleRad));
+        ctx.lineTo(cx + (radiusNow - 24) * Math.cos(needleRad), cy + (radiusNow - 24) * Math.sin(needleRad));
+        ctx.strokeStyle = rgbStr(palette.accent, 0.92 * dialOp);
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
+        ctx.stroke();
+
+        // Subtle track ring
+        ctx.beginPath();
+        ctx.arc(cx, cy, radiusNow, 0, Math.PI * 2);
+        ctx.strokeStyle = rgbStr(palette.ink, (palette.dark ? 0.12 : 0.09) * dialOp);
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        // Razor-sharp sweeping countdown arc (ticks 3 -> 2 -> 1 shrinking toward 0)
+        const stepIdx = Math.min(START_COUNT - 1, Math.floor(frame / TICK_LEN));
+        const localP = clamp01((frame - stepIdx * TICK_LEN) / TICK_LEN);
+        const sweepStart = stepIdx / START_COUNT;
+        const sweepEnd = (stepIdx + 1) / START_COUNT;
+        const fracPassed = frame >= COUNT_END
+          ? 1
+          : mix(sweepStart, sweepEnd, EASE.snappy(localP));
+        const remainAngle = (1 - fracPassed) * Math.PI * 2;
+        const arcStart = -Math.PI * 0.5;
+        const activeArcColor = frame >= COUNT_END - TICK_LEN
+          ? mixRgb(palette.ink, palette.accent, clamp01(coilP * 0.9 + 0.35))
+          : palette.ink;
+
+        // Glow halo on razor arc during final tick & coil
+        if (coilP > 0.01) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx, cy, radiusNow, arcStart, arcStart + Math.PI * 2 * (0.04 + 0.96 * coilP));
+          ctx.strokeStyle = rgbStr(palette.accent, 0.38 * coilP * dialOp);
+          ctx.lineWidth = 11;
+          ctx.shadowColor = rgbStr(palette.accent, 0.65);
+          ctx.shadowBlur = 18;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Countdown progress arc sweep
+        if (frame < COUNT_END && remainAngle > 0.02) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, radiusNow, arcStart + fracPassed * Math.PI * 2, arcStart + Math.PI * 2);
+          ctx.strokeStyle = rgbStr(palette.ink, 0.92 * dialOp);
+          ctx.lineWidth = 4.2;
+          ctx.lineCap = "round";
+          ctx.stroke();
+
+          // Leading sweep highlight wedge
+          ctx.beginPath();
+          ctx.arc(cx, cy, radiusNow, arcStart, arcStart + fracPassed * Math.PI * 2);
+          ctx.strokeStyle = rgbStr(palette.accent, 0.96 * dialOp);
+          ctx.lineWidth = 4.2;
+          ctx.lineCap = "round";
+          ctx.stroke();
+
+          // Crisp head spark dot riding the arc tip
+          const tipAngle = arcStart + fracPassed * Math.PI * 2;
+          ctx.beginPath();
+          ctx.arc(cx + radiusNow * Math.cos(tipAngle), cy + radiusNow * Math.sin(tipAngle), 4.6, 0, Math.PI * 2);
+          ctx.fillStyle = rgbStr(palette.accent, dialOp);
+          ctx.fill();
+        } else if (frame >= COUNT_END) {
+          // Charged full ring tightening before shatter
+          ctx.beginPath();
+          ctx.arc(cx, cy, radiusNow, 0, Math.PI * 2);
+          ctx.strokeStyle = rgbStr(activeArcColor, dialOp);
+          ctx.lineWidth = mix(4.2, 6.2, coilP);
+          ctx.stroke();
+        }
+
+        // Quick tick pulse ring at each 3 -> 2 -> 1 transition
+        if (frame < COUNT_END) {
+          const stepLocal = frame - stepIdx * TICK_LEN;
+          const pt = clamp01(stepLocal / 12);
+          if (pt < 1) {
+            ctx.beginPath();
+            ctx.arc(cx, cy, radiusNow + pt * 26, 0, Math.PI * 2);
+            ctx.strokeStyle = rgbStr(palette.accent, 0.42 * (1 - EASE.out(pt)) * dialOp);
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      // ── Kinetic Shatter & Outward Particle Scatter ──
+      if (!reduced && frame >= SHATTER_START && shatterP < 1) {
+        const sinceS = frame - SHATTER_START;
+
+        // Expanding crisp shockwave ring right at detonation
+        if (sinceS < 18) {
+          const sw = EASE.out(sinceS / 18);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx, cy, mix(radiusNow, outerR * 1.15, sw), 0, Math.PI * 2);
+          ctx.strokeStyle = rgbStr(palette.accent, 0.55 * (1 - sw));
+          ctx.lineWidth = mix(4.5, 0.8, sw);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 120 deterministic shards, dashes & dust particles bursting from arc circumference
+        for (let i = 0; i < PARTICLES.length; i++) {
+          const pt = PARTICLES[i];
+          const localF = sinceS - pt.delay;
+          if (localF <= 0) continue;
+          const lt = clamp01(localF / (SHATTER_DUR - pt.delay));
+          if (lt >= 1) continue;
+          const eased = EASE.out(lt);
+          const dist = radiusNow + pt.radialJitter + pt.speed * eased;
+          const ang = pt.angle + (pt.tangentDrift * 0.0025) * eased;
+          const px = cx + Math.cos(ang) * dist;
+          const py = cy + Math.sin(ang) * dist;
+          const alpha = (1 - EASE.exit(lt)) * (pt.isAccent ? 0.96 : 0.72);
+          const col = pt.isAccent ? palette.accent : palette.ink;
+
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(ang + pt.spin * eased);
+          ctx.fillStyle = rgbStr(col, alpha);
+          if (pt.kind === "shard") {
+            const stretch = 1 + (1 - lt) * 1.4;
+            ctx.fillRect((-pt.size * stretch) / 2, -pt.thickness / 2, pt.size * stretch, pt.thickness);
+          } else if (pt.kind === "dash") {
+            ctx.fillRect(-pt.size / 2, -0.9, pt.size, 1.8);
+          } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, pt.size * (1 - lt * 0.35), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+    }
+
+    let lastT = reduced ? 1 : 0;
+    let hostOwned = false;
+    let selfRaf = 0;
+    const selfStart = performance.now();
+
+    function stopSelfLoop() {
+      if (selfRaf) {
+        cancelAnimationFrame(selfRaf);
+        selfRaf = 0;
+      }
+    }
+
+    function setProgress(t) {
+      hostOwned = true;
+      stopSelfLoop();
+      lastT = clamp01(typeof t === "number" ? t : 0);
+      renderFrame(lastT * TOTAL_FRAMES);
+    }
+
+    function startSelfPreview() {
+      if (reduced || hostOwned) return;
+      const cycleMs = 4000;
+      const tick = (now) => {
+        if (hostOwned) return;
+        const p = ((now - selfStart) % cycleMs) / cycleMs;
+        lastT = p;
+        renderFrame(p * TOTAL_FRAMES);
+        selfRaf = requestAnimationFrame(tick);
+      };
+      selfRaf = requestAnimationFrame(tick);
+    }
+
+    const mo = typeof MutationObserver !== "undefined"
+      ? new MutationObserver(() => {
+          refreshPalette();
+          renderFrame(lastT * TOTAL_FRAMES);
+        })
+      : null;
+    if (mo) {
+      mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-preview-theme", "class", "style"] });
+      mo.observe(root, { attributes: true, attributeFilter: ["class", "style"] });
+    }
+
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          layout();
+          renderFrame(lastT * TOTAL_FRAMES);
+        })
+      : null;
+    if (ro) ro.observe(root);
+
+    refreshPalette();
+    layout();
+    renderFrame(lastT * TOTAL_FRAMES);
+    root.setMotionProgress = setProgress;
+    startSelfPreview();
+
+    return {
+      setProgress,
+      destroy() {
+        stopSelfLoop();
+        if (mo) mo.disconnect();
+        if (ro) ro.disconnect();
+      },
+    };
+  };
+</script>

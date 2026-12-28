@@ -1,0 +1,475 @@
+<!-- MOTION BLOCK: mb-blur-slide-headline | ShotCraft blur-slide (Apache-2.0) + DesignPod Ethereal Mist & Obsidian -->
+<section
+  class="mb-blurslide"
+  data-motion-id="mb-blur-slide-headline"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播光学逐词虚焦浮现标题动效"
+>
+  <div class="mb-blurslide__warmwash" aria-hidden="true"></div>
+  <div class="mb-blurslide__keylight" aria-hidden="true"></div>
+
+  <!-- Background oversized folio numeral drifting with subtle opposite parallax -->
+  <div class="mb-blurslide__folio" aria-hidden="true">07</div>
+
+  <!-- Masthead -->
+  <header class="mb-blurslide__masthead" aria-hidden="true">
+    <span class="mb-blurslide__brand">designpod</span>
+    <span class="mb-blurslide__issue">N° 07 — OCTOBER 2026</span>
+  </header>
+  <div class="mb-blurslide__rule mb-blurslide__rule--top" aria-hidden="true"></div>
+
+  <!-- Main optical word reveal stack -->
+  <div class="mb-blurslide__stage">
+    <div class="mb-blurslide__kicker" data-slot="eyebrow">
+      <span class="mb-blurslide__sq" aria-hidden="true"></span>
+      <span>RELEASE NOTES</span>
+    </div>
+
+    <h2 class="mb-blurslide__headline" data-slot="headline">
+      <span class="mb-blurslide__line mb-blurslide__line--a">
+        <span class="mb-blurslide__word" data-line="a" data-i="0">Make</span>
+        <span class="mb-blurslide__word" data-line="a" data-i="1">every</span>
+        <span class="mb-blurslide__word" data-line="a" data-i="2">launch</span>
+      </span>
+      <span class="mb-blurslide__line mb-blurslide__line--b">
+        <span class="mb-blurslide__word" data-line="b" data-i="0">feel</span>
+        <span class="mb-blurslide__word mb-blurslide__word--hero" data-line="b" data-i="1">cinematic.</span>
+      </span>
+    </h2>
+
+    <p class="mb-blurslide__sub" data-slot="subtitle">
+      <span class="mb-blurslide__sword">Shot</span>
+      <span class="mb-blurslide__sword">recipes</span>
+      <span class="mb-blurslide__sword">and</span>
+      <span class="mb-blurslide__sword">camera</span>
+      <span class="mb-blurslide__sword">moves,</span>
+      <span class="mb-blurslide__sword">crafted</span>
+      <span class="mb-blurslide__sword">with</span>
+      <span class="mb-blurslide__sword">precision.</span>
+    </p>
+
+    <div class="mb-blurslide__cta-wrap">
+      <span class="mb-blurslide__cta" data-slot="cta">
+        <span>Explore motion</span>
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+          <path d="M2.5 7h9M8 3.5 11.5 7 8 10.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </span>
+    </div>
+  </div>
+
+  <!-- Footer hairline -->
+  <div class="mb-blurslide__rule mb-blurslide__rule--bot" aria-hidden="true"></div>
+  <footer class="mb-blurslide__meta">
+    <span class="mb-blurslide__tag">BLUR SLIDE · 4F STAGGER</span>
+    <span class="mb-blurslide__cue">点击重播</span>
+  </footer>
+</section>
+<style data-motion-block="mb-blur-slide-headline">
+  .mb-blurslide {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+  }
+  .mb-blurslide:focus-visible {
+    box-shadow: 0 0 0 2px var(--ink), var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-blurslide__warmwash {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse 44% 56% at 96% 100%,
+      color-mix(in srgb, var(--accent-warm, var(--ink)) 16%, transparent),
+      transparent 72%
+    );
+  }
+  .mb-blurslide__keylight {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse 56% 48% at 28% 18%,
+      color-mix(in srgb, var(--accent-soft, var(--ink)) 16%, transparent),
+      transparent 70%
+    );
+  }
+  .mb-blurslide__folio {
+    position: absolute;
+    right: 48px;
+    top: 46px;
+    font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+    font-size: clamp(220px, 34vw, 350px);
+    font-weight: 400;
+    line-height: 0.92;
+    letter-spacing: -0.06em;
+    color: color-mix(in srgb, var(--ink) 5%, transparent);
+    pointer-events: none;
+    will-change: transform, opacity, filter;
+  }
+  .mb-blurslide__masthead {
+    position: absolute;
+    left: 64px;
+    right: 64px;
+    top: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .mb-blurslide__brand {
+    letter-spacing: 0.04em;
+    color: var(--ink);
+  }
+  .mb-blurslide__rule {
+    position: absolute;
+    left: 64px;
+    right: 64px;
+    height: 1px;
+    background: color-mix(in srgb, var(--ink) 18%, transparent);
+    pointer-events: none;
+    will-change: transform;
+  }
+  .mb-blurslide__rule--top {
+    top: 62px;
+    transform-origin: left center;
+    transform: scaleX(0);
+  }
+  .mb-blurslide__rule--bot {
+    bottom: 52px;
+    transform-origin: right center;
+    transform: scaleX(0);
+  }
+  .mb-blurslide__stage {
+    position: absolute;
+    left: 64px;
+    right: 64px;
+    top: 52%;
+    transform: translateY(-50%) scale(1);
+    transform-origin: 0% 50%;
+    pointer-events: none;
+    will-change: transform;
+  }
+  .mb-blurslide__kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    color: var(--accent-warm, var(--ink));
+    margin-bottom: 18px;
+    opacity: 0;
+    will-change: transform, opacity, filter;
+  }
+  .mb-blurslide__sq {
+    width: 8px;
+    height: 8px;
+    background: var(--accent-warm, var(--ink));
+    display: inline-block;
+  }
+  .mb-blurslide__headline {
+    margin: 0;
+    font-family: "Iowan Old Style", "Palatino Linotype", "Playfair Display", Georgia, serif;
+    font-size: clamp(44px, 7.6vw, 76px);
+    font-weight: 400;
+    line-height: 1.02;
+    letter-spacing: -0.035em;
+    color: var(--ink);
+  }
+  .mb-blurslide__line {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: nowrap;
+    gap: 0.24em;
+    white-space: nowrap;
+  }
+  .mb-blurslide__word {
+    display: inline-block;
+    opacity: 0;
+    will-change: transform, opacity, filter, letter-spacing;
+  }
+  .mb-blurslide__word--hero {
+    font-style: italic;
+    color: var(--accent-warm, var(--ink));
+  }
+  .mb-blurslide__sub {
+    margin: 22px 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.28em;
+    max-width: 600px;
+    font-size: clamp(16px, 2.2vw, 20px);
+    font-weight: 420;
+    line-height: 1.38;
+    letter-spacing: -0.012em;
+    color: var(--muted);
+  }
+  .mb-blurslide__sword {
+    display: inline-block;
+    opacity: 0;
+    will-change: transform, opacity, filter;
+  }
+  .mb-blurslide__cta-wrap {
+    margin-top: 26px;
+  }
+  .mb-blurslide__cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 10px 20px;
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--surface);
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--ink) 16%, transparent);
+    opacity: 0;
+    will-change: transform, opacity, filter;
+  }
+  .mb-blurslide__meta {
+    position: absolute;
+    left: 64px;
+    right: 64px;
+    bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .mb-blurslide__tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-blurslide__cue {
+    font-size: 11.5px;
+    color: var(--muted);
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+    border: 1px solid var(--line);
+  }
+  @media (max-width: 640px) {
+    .mb-blurslide {
+      border-radius: 20px;
+    }
+    .mb-blurslide__masthead,
+    .mb-blurslide__rule,
+    .mb-blurslide__stage,
+    .mb-blurslide__meta {
+      left: 24px;
+      right: 24px;
+    }
+    .mb-blurslide__folio {
+      display: none;
+    }
+    .mb-blurslide__headline {
+      font-size: clamp(34px, 9.4vw, 48px);
+    }
+    .mb-blurslide__sub {
+      font-size: 15px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-blurslide__folio,
+    .mb-blurslide__stage,
+    .mb-blurslide__kicker,
+    .mb-blurslide__word,
+    .mb-blurslide__sword,
+    .mb-blurslide__cta {
+      opacity: 1 !important;
+      transform: none !important;
+      filter: none !important;
+    }
+    .mb-blurslide__rule--top,
+    .mb-blurslide__rule--bot {
+      transform: scaleX(1) !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-blur-slide-headline">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-blur-slide-headline"] = function mountBlurSlideHeadline(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const stageEl = root.querySelector(".mb-blurslide__stage");
+    const folioEl = root.querySelector(".mb-blurslide__folio");
+    const mastheadEl = root.querySelector(".mb-blurslide__masthead");
+    const ruleTop = root.querySelector(".mb-blurslide__rule--top");
+    const ruleBot = root.querySelector(".mb-blurslide__rule--bot");
+    const kickerEl = root.querySelector(".mb-blurslide__kicker");
+    const h1Words = Array.from(root.querySelectorAll(".mb-blurslide__word"));
+    const subWords = Array.from(root.querySelectorAll(".mb-blurslide__sword"));
+    const ctaEl = root.querySelector(".mb-blurslide__cta");
+
+    const TOTAL_FRAMES = 120;
+    const STAGGER = typeof opts.stagger_frames === "number" ? opts.stagger_frames : 4;
+    const MAX_BLUR = typeof opts.max_blur_px === "number" ? opts.max_blur_px : 16;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp(u - x / dx, 0, 1);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    // Unified expo ease-out shared identically by translateY + blur + opacity
+    const easeOut = bezier(0.16, 1, 0.3, 1);
+    const easeSnappy = bezier(0.2, 0.9, 0.25, 1);
+    const easeSmooth = bezier(0.45, 0, 0.2, 1);
+
+    function ramp(f, start, dur, fn) {
+      return fn(clamp((f - start) / dur, 0, 1));
+    }
+
+    function applyOptical(el, p, dyEm, maxBlurPx) {
+      if (!el) return;
+      el.style.opacity = p.toFixed(3);
+      el.style.transform = `translateY(${((1 - p) * dyEm).toFixed(4)}em)`;
+      const b = (1 - p) * maxBlurPx;
+      el.style.filter = b > 0.14 ? `blur(${b.toFixed(2)}px)` : "none";
+    }
+
+    function applyFrame(f) {
+      if (reduced) return;
+
+      // Top & bottom hairline rules draw symmetrically
+      const ruleIn = ramp(f, 0, 24, easeSnappy);
+      if (ruleTop) ruleTop.style.transform = `scaleX(${ruleIn.toFixed(4)})`;
+      if (mastheadEl) mastheadEl.style.opacity = (0.4 + 0.6 * ruleIn).toFixed(3);
+      if (ruleBot) ruleBot.style.transform = `scaleX(${ramp(f, 70, 26, easeSnappy).toFixed(4)})`;
+
+      // Oversized background folio drifts slowly with opposite parallax
+      if (folioEl) {
+        const fp = ramp(f, 0, 48, easeOut);
+        const driftX = -18 * ramp(f, 0, TOTAL_FRAMES, easeSmooth);
+        const fb = (1 - fp) * 20;
+        folioEl.style.opacity = fp.toFixed(3);
+        folioEl.style.transform = `translateX(${driftX.toFixed(2)}px)`;
+        folioEl.style.filter = fb > 0.2 ? `blur(${fb.toFixed(2)}px)` : "none";
+      }
+
+      // Eyebrow kicker optical prep
+      applyOptical(kickerEl, ramp(f, 4, 18, easeOut), 0.72, 6);
+
+      // Headline word-by-word: single progress p binds y(0.38em->0) + blur(16px->0) + opacity(0->1)
+      h1Words.forEach((w) => {
+        const line = w.getAttribute("data-line");
+        const i = Number.parseInt(w.getAttribute("data-i") || "0", 10);
+        const isHero = w.classList.contains("mb-blurslide__word--hero");
+        const start = line === "b" ? 24 + i * STAGGER : 10 + i * STAGGER;
+        const dur = isHero ? 30 : 22;
+        const p = ramp(f, start, dur, easeOut);
+        applyOptical(w, p, 0.38, MAX_BLUR);
+        if (isHero) {
+          w.style.letterSpacing = `${(0.03 + (-0.055) * p).toFixed(4)}em`;
+        }
+      });
+
+      // Subtitle overlaps headline finish (starts 34f) with tighter 2.4f stagger & smaller amplitude
+      subWords.forEach((sw, i) => {
+        const p = ramp(f, 34 + i * 2.4, 20, easeOut);
+        applyOptical(sw, p, 0.44, Math.round(MAX_BLUR * 0.52));
+      });
+
+      // Pill CTA settles cleanly at the end of the reading arc
+      applyOptical(ctaEl, ramp(f, 54, 22, easeOut), 0.85, 8);
+
+      // Subtle hold camera push across the full 120f span
+      if (stageEl) {
+        const push = 1 + 0.022 * ramp(f, 0, TOTAL_FRAMES, easeSmooth);
+        stageEl.style.transform = `translateY(-50%) scale(${push.toFixed(5)})`;
+      }
+    }
+
+    let lastFrame = reduced ? TOTAL_FRAMES : 0;
+    let manualLock = false;
+    let replayRaf = 0;
+    let replayStartTs = 0;
+
+    function tickReplay(now) {
+      const elapsedF = ((now - replayStartTs) / 1000) * 30;
+      lastFrame = Math.min(TOTAL_FRAMES, elapsedF);
+      applyFrame(lastFrame);
+      if (elapsedF < TOTAL_FRAMES) {
+        replayRaf = requestAnimationFrame(tickReplay);
+      } else {
+        replayRaf = 0;
+      }
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      manualLock = true;
+      if (replayRaf) cancelAnimationFrame(replayRaf);
+      replayStartTs = performance.now();
+      lastFrame = 0;
+      applyFrame(0);
+      replayRaf = requestAnimationFrame(tickReplay);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+    applyFrame(lastFrame);
+
+    function setProgress(t) {
+      if (manualLock) return;
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastFrame = p * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        if (replayRaf) cancelAnimationFrame(replayRaf);
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+      },
+    };
+  };
+</script>

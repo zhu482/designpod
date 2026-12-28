@@ -1,0 +1,750 @@
+<!-- MOTION BLOCK: mb-text-morph-headline | 1:1 ibelick/motion-primitives TextMorph (MIT) shared-character FLIP spring (k=280, c=18, m=0.3) -->
+<section
+  class="mb-tmh"
+  data-motion-id="mb-text-morph-headline"
+  tabindex="0"
+  aria-label="共享字符弹簧变形标题"
+>
+  <div class="mb-tmh__glow" aria-hidden="true"></div>
+
+  <header class="mb-tmh__head">
+    <span class="mb-tmh__eyebrow">TYPOGRAPHY · TEXT MORPH</span>
+    <span class="mb-tmh__stats" data-role="stats">k280 · c18 · m0.3</span>
+  </header>
+
+  <div class="mb-tmh__arena" data-role="arena" title="点击切换短语">
+    <div class="mb-tmh__measure" data-role="measure" aria-hidden="true"></div>
+    <div class="mb-tmh__layer" data-role="layer" aria-live="polite"></div>
+    <div class="mb-tmh__baseline" aria-hidden="true"></div>
+    <div class="mb-tmh__delta" data-role="delta">点击标题或下方按钮，观察同名字符滑移归位</div>
+  </div>
+
+  <footer class="mb-tmh__foot">
+    <div class="mb-tmh__chips" role="tablist" aria-label="选择短语">
+      <button type="button" class="mb-tmh__chip is-active" role="tab" aria-selected="true" data-idx="0">Create Motion</button>
+      <button type="button" class="mb-tmh__chip" role="tab" aria-selected="false" data-idx="1">Master Control</button>
+      <button type="button" class="mb-tmh__chip" role="tab" aria-selected="false" data-idx="2">Confirm Action</button>
+      <button type="button" class="mb-tmh__chip" role="tab" aria-selected="false" data-idx="3">Continue Now</button>
+    </div>
+
+    <button type="button" class="mb-tmh__cta" data-role="cta" aria-label="切换动作文案">
+      <span class="mb-tmh__cta-measure" data-role="cta-measure" aria-hidden="true"></span>
+      <span class="mb-tmh__cta-layer" data-role="cta-layer"></span>
+    </button>
+  </footer>
+</section>
+<style data-motion-block="mb-text-morph-headline">
+  .mb-tmh {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    padding: 24px 26px 24px;
+    box-sizing: border-box;
+    border-radius: 28px;
+    border: 1px solid var(--line);
+    background:
+      radial-gradient(
+        ellipse 68% 54% at 50% 48%,
+        color-mix(in srgb, var(--surface) 94%, transparent),
+        transparent 74%
+      ),
+      var(--surface-subtle, var(--bg));
+    color: var(--ink);
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    outline: none;
+  }
+  .mb-tmh:focus-visible {
+    box-shadow: 0 0 0 2px var(--accent), var(--shadow-card);
+  }
+  .mb-tmh__glow {
+    position: absolute;
+    left: 50%;
+    top: 48%;
+    width: 520px;
+    height: 220px;
+    transform: translate(-50%, -50%);
+    border-radius: 999px;
+    background: radial-gradient(
+      ellipse at center,
+      color-mix(in srgb, var(--accent-soft, var(--ink)) 22%, transparent) 0%,
+      color-mix(in srgb, var(--accent-warm, var(--ink)) 10%, transparent) 52%,
+      transparent 78%
+    );
+    pointer-events: none;
+  }
+  .mb-tmh__head {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mb-tmh__eyebrow,
+  .mb-tmh__stats {
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.11em;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .mb-tmh__arena {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 12px 0;
+  }
+  .mb-tmh__measure,
+  .mb-tmh__layer {
+    font-family: "Inter Tight", "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: clamp(36px, 6.2vw, 66px);
+    font-weight: 620;
+    line-height: 1.12;
+    letter-spacing: -0.038em;
+    white-space: nowrap;
+  }
+  .mb-tmh__measure {
+    position: relative;
+    visibility: hidden;
+    pointer-events: none;
+    height: 1.2em;
+  }
+  .mb-tmh__measure span {
+    display: inline-block;
+  }
+  .mb-tmh__layer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 1.2em;
+    margin-top: -0.78em;
+    pointer-events: none;
+  }
+  .mb-tmh__glyph {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: inline-block;
+    transform-origin: 50% 62%;
+    color: var(--ink);
+    will-change: transform, opacity;
+  }
+  .mb-tmh__glyph.is-shared {
+    color: var(--ink);
+  }
+  .mb-tmh__glyph.is-entering {
+    color: color-mix(in srgb, var(--ink) 86%, var(--accent-soft, var(--ink)));
+  }
+  .mb-tmh__glyph.is-exiting {
+    color: var(--muted);
+  }
+  .mb-tmh__baseline {
+    width: min(440px, 74%);
+    height: 1px;
+    margin-top: 22px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--ink) 16%, transparent) 22%,
+      color-mix(in srgb, var(--ink) 16%, transparent) 78%,
+      transparent
+    );
+  }
+  .mb-tmh__delta {
+    margin-top: 14px;
+    font-size: 12px;
+    letter-spacing: -0.01em;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-tmh__foot {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .mb-tmh__chips {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    flex-wrap: wrap;
+  }
+  .mb-tmh__chip {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 560;
+    letter-spacing: -0.01em;
+    padding: 6px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 180ms cubic-bezier(0.23, 1, 0.32, 1),
+      color 180ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .mb-tmh__chip:hover {
+    color: var(--ink);
+  }
+  .mb-tmh__chip.is-active {
+    background: color-mix(in srgb, var(--ink) 10%, var(--surface));
+    color: var(--ink);
+    font-weight: 650;
+  }
+  .mb-tmh__cta {
+    position: relative;
+    appearance: none;
+    border: 0;
+    height: 40px;
+    min-width: 132px;
+    padding: 0 22px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--bg);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    overflow: hidden;
+    box-shadow: var(--shadow-card);
+    transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), opacity 160ms ease;
+  }
+  .mb-tmh__cta:hover {
+    opacity: 0.9;
+  }
+  .mb-tmh__cta:active {
+    transform: scale(0.96);
+  }
+  .mb-tmh__cta-measure {
+    visibility: hidden;
+    white-space: nowrap;
+    pointer-events: none;
+    display: inline-block;
+  }
+  .mb-tmh__cta-measure span {
+    display: inline-block;
+  }
+  .mb-tmh__cta-layer {
+    position: absolute;
+    inset: 0;
+    display: block;
+    pointer-events: none;
+  }
+  .mb-tmh__cta-glyph {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    line-height: 1;
+    margin-top: -0.5em;
+    display: inline-block;
+    color: var(--bg);
+    will-change: transform, opacity;
+  }
+  @media (max-width: 660px) {
+    .mb-tmh {
+      padding: 18px 16px;
+      border-radius: 22px;
+    }
+    .mb-tmh__measure,
+    .mb-tmh__layer {
+      font-size: clamp(28px, 7.6vw, 44px);
+    }
+    .mb-tmh__foot {
+      justify-content: center;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-tmh__glyph,
+    .mb-tmh__cta-glyph {
+      transform: translate3d(var(--rx, 0px), 0px, 0) !important;
+      transition: opacity 150ms ease;
+    }
+  }
+</style>
+<script data-motion-block="mb-text-morph-headline">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-text-morph-headline"] = function mountTextMorphHeadline(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const arena = root.querySelector('[data-role="arena"]');
+    const measureEl = root.querySelector('[data-role="measure"]');
+    const layerEl = root.querySelector('[data-role="layer"]');
+    const statsEl = root.querySelector('[data-role="stats"]');
+    const deltaEl = root.querySelector('[data-role="delta"]');
+    const chips = Array.from(root.querySelectorAll(".mb-tmh__chip"));
+    const ctaBtn = root.querySelector('[data-role="cta"]');
+    const ctaMeasure = root.querySelector('[data-role="cta-measure"]');
+    const ctaLayer = root.querySelector('[data-role="cta-layer"]');
+    if (!arena || !measureEl || !layerEl) return { setProgress() {}, destroy() {} };
+
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Exact upstream spring physics from ibelick/motion-primitives:text-morph (MIT)
+    const stiffness = typeof opts.stiffness === "number" ? opts.stiffness : 280;
+    const damping = typeof opts.damping === "number" ? opts.damping : 18;
+    const mass = typeof opts.mass === "number" ? opts.mass : 0.3;
+
+    const phrases = chips.length > 0
+      ? chips.map((c) => (c.textContent || "").trim())
+      : ["Create Motion", "Master Control", "Confirm Action", "Continue Now"];
+    const ctaLabels = ["Continue", "Confirm"];
+
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+
+    // Exact upstream shared-character ID generator: lowercase char + occurrence index
+    function tokenize(str) {
+      const counts = Object.create(null);
+      const out = [];
+      for (let i = 0; i < str.length; i++) {
+        const raw = str[i];
+        const lower = raw.toLowerCase();
+        counts[lower] = (counts[lower] || 0) + 1;
+        out.push({
+          id: `${lower}${counts[lower]}`,
+          label: raw === " " ? "\u00A0" : raw,
+          index: i,
+        });
+      }
+      return out;
+    }
+
+    // Measure exact character x positions relative to container center
+    function measureTokens(tokens, hostMeasure, hostLayer) {
+      hostMeasure.textContent = "";
+      const spans = tokens.map((tok) => {
+        const s = document.createElement("span");
+        s.textContent = tok.label;
+        hostMeasure.appendChild(s);
+        return s;
+      });
+      const layerRect = hostLayer.getBoundingClientRect();
+      const map = new Map();
+      for (let i = 0; i < tokens.length; i++) {
+        const sr = spans[i].getBoundingClientRect();
+        map.set(tokens[i].id, {
+          x: sr.left - layerRect.left,
+          label: tokens[i].label,
+        });
+      }
+      return map;
+    }
+
+    // Exact underdamped spring step response (0 -> 1 with authentic overshoot)
+    const omega0 = Math.sqrt(stiffness / mass);
+    const zeta = damping / (2 * Math.sqrt(stiffness * mass));
+    function springResponse(timeSec) {
+      if (timeSec <= 0) return 0;
+      if (zeta < 1) {
+        const omegaD = omega0 * Math.sqrt(1 - zeta * zeta);
+        const env = Math.exp(-zeta * omega0 * timeSec);
+        return 1 - env * (Math.cos(omegaD * timeSec) + ((zeta * omega0) / omegaD) * Math.sin(omegaD * timeSec));
+      }
+      const env = Math.exp(-omega0 * timeSec);
+      return 1 - env * (1 + omega0 * timeSec);
+    }
+
+    function createMorphEngine(hostMeasure, hostLayer, glyphClass, initialText) {
+      const nodes = new Map(); // id -> { el, x, vx, y, vy, o, vo, s, vs, tx, ty, to, ts, role }
+      let currentText = initialText;
+      let layoutCache = new Map();
+
+      function syncToText(nextText, instant = false) {
+        const prevTokens = tokenize(currentText);
+        const nextTokens = tokenize(nextText);
+        const nextMap = measureTokens(nextTokens, hostMeasure, hostLayer);
+        const prevSet = new Set(prevTokens.map((t) => t.id));
+        const nextSet = new Set(nextTokens.map((t) => t.id));
+        currentText = nextText;
+        layoutCache = nextMap;
+
+        let shared = 0;
+        let entering = 0;
+        let exiting = 0;
+
+        nextTokens.forEach((tok) => {
+          const target = nextMap.get(tok.id);
+          if (!target) return;
+          let node = nodes.get(tok.id);
+          if (node) {
+            shared++;
+            node.role = "shared";
+            node.el.textContent = target.label;
+            node.el.classList.remove("is-entering", "is-exiting");
+            node.el.classList.add("is-shared");
+            node.tx = target.x;
+            node.ty = 0;
+            node.to = 1;
+            node.ts = 1;
+            if (instant) {
+              node.x = target.x;
+              node.y = 0;
+              node.o = 1;
+              node.s = 1;
+              node.vx = node.vy = node.vo = node.vs = 0;
+            }
+          } else {
+            entering++;
+            const el = document.createElement("span");
+            el.className = `${glyphClass} is-entering`;
+            el.setAttribute("aria-hidden", "true");
+            el.textContent = target.label;
+            hostLayer.appendChild(el);
+            node = {
+              el,
+              x: target.x,
+              vx: 0,
+              y: instant ? 0 : 14,
+              vy: 0,
+              o: instant ? 1 : 0,
+              vo: 0,
+              s: instant ? 1 : 0.72,
+              vs: 0,
+              tx: target.x,
+              ty: 0,
+              to: 1,
+              ts: 1,
+              role: "entering",
+            };
+            nodes.set(tok.id, node);
+          }
+          if (reduced) {
+            node.el.style.setProperty("--rx", `${target.x.toFixed(1)}px`);
+          }
+        });
+
+        nodes.forEach((node, id) => {
+          if (!nextSet.has(id)) {
+            if (prevSet.has(id)) exiting++;
+            node.role = "exiting";
+            node.el.classList.remove("is-shared", "is-entering");
+            node.el.classList.add("is-exiting");
+            node.to = 0;
+            node.ty = -12;
+            node.ts = 0.68;
+            if (instant) {
+              node.el.remove();
+              nodes.delete(id);
+            }
+          }
+        });
+
+        hostLayer.setAttribute("aria-label", nextText);
+        paintNodes();
+        return { shared, entering, exiting };
+      }
+
+      function paintNodes() {
+        nodes.forEach((node) => {
+          if (reduced) {
+            node.el.style.opacity = clamp(node.o, 0, 1).toFixed(3);
+            node.el.style.transform = `translate3d(${node.tx.toFixed(1)}px, 0px, 0)`;
+          } else {
+            node.el.style.opacity = clamp(node.o, 0, 1).toFixed(3);
+            node.el.style.transform = `translate3d(${node.x.toFixed(2)}px, ${node.y.toFixed(2)}px, 0) scale(${clamp(node.s, 0.2, 1.4).toFixed(3)})`;
+          }
+        });
+      }
+
+      function stepPhysics(dt) {
+        let active = false;
+        const subSteps = Math.max(1, Math.ceil(dt / 0.008));
+        const h = dt / subSteps;
+        nodes.forEach((node, id) => {
+          for (let i = 0; i < subSteps; i++) {
+            const ax = (-stiffness * (node.x - node.tx) - damping * node.vx) / mass;
+            node.vx += ax * h;
+            node.x += node.vx * h;
+            const ay = (-stiffness * (node.y - node.ty) - damping * node.vy) / mass;
+            node.vy += ay * h;
+            node.y += node.vy * h;
+            const ao = (-stiffness * 1.15 * (node.o - node.to) - damping * 1.2 * node.vo) / mass;
+            node.vo += ao * h;
+            node.o += node.vo * h;
+            const as = (-stiffness * (node.s - node.ts) - damping * node.vs) / mass;
+            node.vs += as * h;
+            node.s += node.vs * h;
+          }
+          if (node.role === "exiting" && node.o < 0.015) {
+            node.el.remove();
+            nodes.delete(id);
+            return;
+          }
+          if (
+            Math.abs(node.x - node.tx) > 0.1 ||
+            Math.abs(node.vx) > 0.2 ||
+            Math.abs(node.y - node.ty) > 0.1 ||
+            Math.abs(node.o - node.to) > 0.01
+          ) {
+            active = true;
+          }
+        });
+        paintNodes();
+        return active;
+      }
+
+      // Deterministic pair interpolation for scrub / poster capture / autoplay timeline
+      function renderInterpolated(fromText, toText, localP) {
+        const fromTokens = tokenize(fromText);
+        const toTokens = tokenize(toText);
+        const fromMap = measureTokens(fromTokens, hostMeasure, hostLayer);
+        const toMap = measureTokens(toTokens, hostMeasure, hostLayer);
+        const allIds = new Set([...fromMap.keys(), ...toMap.keys()]);
+
+        const easedMove = reduced ? (localP >= 0.5 ? 1 : 0) : springResponse(localP * 0.20);
+        const easedFadeIn = clamp((localP - 0.12) / 0.58, 0, 1);
+        const easedFadeOut = clamp(localP / 0.45, 0, 1);
+
+        let shared = 0;
+        let entering = 0;
+        let exiting = 0;
+
+        // Clear unused ids
+        nodes.forEach((node, id) => {
+          if (!allIds.has(id)) {
+            node.el.remove();
+            nodes.delete(id);
+          }
+        });
+
+        allIds.forEach((id) => {
+          const fPos = fromMap.get(id);
+          const tPos = toMap.get(id);
+          let node = nodes.get(id);
+          if (!node) {
+            const el = document.createElement("span");
+            el.className = glyphClass;
+            el.setAttribute("aria-hidden", "true");
+            hostLayer.appendChild(el);
+            node = { el, x: 0, vx: 0, y: 0, vy: 0, o: 1, vo: 0, s: 1, vs: 0, tx: 0, ty: 0, to: 1, ts: 1, role: "shared" };
+            nodes.set(id, node);
+          }
+
+          if (fPos && tPos) {
+            shared++;
+            node.el.textContent = easedMove >= 0.5 ? tPos.label : fPos.label;
+            node.el.className = `${glyphClass} is-shared`;
+            node.x = fPos.x + (tPos.x - fPos.x) * easedMove;
+            node.y = reduced ? 0 : Math.sin(clamp(localP, 0, 1) * Math.PI) * -4;
+            node.o = 1;
+            node.s = 1;
+            node.tx = tPos.x;
+          } else if (tPos) {
+            entering++;
+            node.el.textContent = tPos.label;
+            node.el.className = `${glyphClass} is-entering`;
+            node.x = tPos.x;
+            node.y = reduced ? 0 : (1 - easedMove) * 14;
+            node.o = easedFadeIn;
+            node.s = reduced ? 1 : 0.72 + 0.28 * easedMove;
+            node.tx = tPos.x;
+          } else if (fPos) {
+            exiting++;
+            node.el.textContent = fPos.label;
+            node.el.className = `${glyphClass} is-exiting`;
+            node.x = fPos.x;
+            node.y = reduced ? 0 : -easedFadeOut * 14;
+            node.o = 1 - easedFadeOut;
+            node.s = reduced ? 1 : 1 - easedFadeOut * 0.28;
+            node.tx = fPos.x;
+          }
+          if (reduced) {
+            node.el.style.setProperty("--rx", `${node.tx.toFixed(1)}px`);
+          }
+        });
+
+        currentText = localP >= 0.5 ? toText : fromText;
+        hostLayer.setAttribute("aria-label", currentText);
+        paintNodes();
+        return { shared, entering, exiting };
+      }
+
+      function relayout() {
+        syncToText(currentText, true);
+      }
+
+      return { syncToText, stepPhysics, renderInterpolated, relayout };
+    }
+
+    let phraseIdx = 0;
+    let ctaIdx = 0;
+    let manualLocked = false;
+    let lastScrubT = null;
+    let rafId = 0;
+    let lastTs = 0;
+
+    const headlineEngine = createMorphEngine(measureEl, layerEl, "mb-tmh__glyph", phrases[0]);
+    const ctaEngine = ctaMeasure && ctaLayer
+      ? createMorphEngine(ctaMeasure, ctaLayer, "mb-tmh__cta-glyph", ctaLabels[0])
+      : null;
+
+    function updateChips(idx) {
+      chips.forEach((chip, i) => {
+        const active = i === idx;
+        chip.classList.toggle("is-active", active);
+        chip.setAttribute("aria-selected", active ? "true" : "false");
+      });
+    }
+
+    function updateDelta(info) {
+      if (deltaEl) {
+        deltaEl.textContent = `${info.shared} 共享滑移 · ${info.entering} 入场 · ${info.exiting} 退场`;
+      }
+      if (statsEl) {
+        statsEl.textContent = `k${Math.round(stiffness)} · c${Math.round(damping)} · m${mass}`;
+      }
+    }
+
+    function startSpringLoop() {
+      if (rafId || reduced) return;
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function tick(now) {
+      const dt = Math.min((now - lastTs) / 1000, 0.032);
+      lastTs = now;
+      const a1 = headlineEngine.stepPhysics(dt);
+      const a2 = ctaEngine ? ctaEngine.stepPhysics(dt) : false;
+      if (a1 || a2) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        rafId = 0;
+      }
+    }
+
+    function goToPhrase(idx, lock = true) {
+      if (lock) manualLocked = true;
+      const next = ((idx % phrases.length) + phrases.length) % phrases.length;
+      phraseIdx = next;
+      updateChips(next);
+      const info = headlineEngine.syncToText(phrases[next], reduced);
+      updateDelta(info);
+      ctaIdx = next % ctaLabels.length;
+      ctaEngine?.syncToText(ctaLabels[ctaIdx], reduced);
+      startSpringLoop();
+    }
+
+    function toggleCta() {
+      manualLocked = true;
+      ctaIdx = (ctaIdx + 1) % ctaLabels.length;
+      ctaEngine?.syncToText(ctaLabels[ctaIdx], reduced);
+      startSpringLoop();
+    }
+
+    function setProgress(t) {
+      if (manualLocked) return;
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastScrubT = p;
+      const n = phrases.length;
+      const scaled = p * n;
+      const seg = Math.min(n - 1, Math.floor(scaled));
+      const frac = scaled - seg;
+      const fromText = phrases[seg];
+      const toText = phrases[(seg + 1) % n];
+      // Wide morph window (0.18..0.82) so scrubbing/posters reveal mid-flight gliding clearly
+      const localP = clamp((frac - 0.14) / 0.72, 0, 1);
+      const info = headlineEngine.renderInterpolated(fromText, toText, localP);
+      updateChips(localP >= 0.5 ? (seg + 1) % n : seg);
+      updateDelta(info);
+      if (ctaEngine) {
+        ctaEngine.renderInterpolated(ctaLabels[seg % 2], ctaLabels[(seg + 1) % 2], localP);
+      }
+    }
+
+    root.setMotionProgress = setProgress;
+
+    const onArenaClick = () => goToPhrase(phraseIdx + 1, true);
+    const onCtaClick = (e) => {
+      e.stopPropagation();
+      toggleCta();
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        goToPhrase(phraseIdx + 1, true);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        goToPhrase(phraseIdx - 1, true);
+      }
+    };
+    const chipHandlers = chips.map((chip) => {
+      const fn = (e) => {
+        e.stopPropagation();
+        goToPhrase(Number(chip.dataset.idx || 0), true);
+      };
+      chip.addEventListener("click", fn);
+      return [chip, fn];
+    });
+
+    arena.addEventListener("click", onArenaClick);
+    ctaBtn?.addEventListener("click", onCtaClick);
+    root.addEventListener("keydown", onKeyDown);
+
+    const onResize = () => {
+      if (lastScrubT !== null && !manualLocked) {
+        setProgress(lastScrubT);
+      } else {
+        headlineEngine.relayout();
+        ctaEngine?.relayout();
+      }
+    };
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(onResize) : null;
+    ro?.observe(root);
+
+    // Initial render
+    const initInfo = headlineEngine.syncToText(phrases[0], true);
+    ctaEngine?.syncToText(ctaLabels[0], true);
+    updateDelta(initInfo);
+
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        if (!manualLocked) onResize();
+      });
+    }
+
+    return {
+      setProgress,
+      next: () => goToPhrase(phraseIdx + 1, true),
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        ro?.disconnect();
+        arena.removeEventListener("click", onArenaClick);
+        ctaBtn?.removeEventListener("click", onCtaClick);
+        root.removeEventListener("keydown", onKeyDown);
+        chipHandlers.forEach(([el, fn]) => el.removeEventListener("click", fn));
+        delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

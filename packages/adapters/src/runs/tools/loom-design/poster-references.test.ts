@@ -302,4 +302,62 @@ describe("poster-references (Phase B 6-candidate + 2x3 contact sheet + payload h
     expect(refs[0]?.id).toBe("rich_1");
     expect(refs[0]?.density).toBe("rich");
   });
+
+  it("runs 3 parallel feeling lanes (3x2 = 6) with silent subjectMode filtering and global cross-lane deduplication", async () => {
+    const tiny = await makeColoredJpeg(40, 80, 120, 120, 160);
+    const seenQueries: Array<Record<string, unknown>> = [];
+    const mockService = {
+      searchGallery: vi.fn(async (q: Record<string, unknown>) => {
+        seenQueries.push(q);
+        const tone = String(q.tone ?? "all");
+        const items =
+          tone === "light"
+            ? ["dir1_1", "shared_dup", "dir1_2"]
+            : tone === "dark"
+              ? ["dir3_1", "dir3_2", "dir3_3"]
+              : ["shared_dup", "dir2_1", "dir2_2"];
+        return {
+          searchId: `srch_${tone}`,
+          items: items.map((id) => ({
+            id,
+            source: "pinterest",
+            title: id,
+            thumbnailUrl: `https://assets.bezier.top/visual-gallery/images/${id}.webp`,
+            url: `https://assets.bezier.top/visual-gallery/images/${id}.webp`,
+            domain: "editorial_poster",
+            style: "摄影",
+          })),
+        };
+      }),
+      getOriginalImageBuffer: vi.fn(async () => ({ contentType: "image/jpeg", body: tiny })),
+    } as unknown as LoomInspirationService;
+
+    const refs = await searchPosterReferences({
+      inspirationService: mockService,
+      aspectRatio: "3:4",
+      userPrompt: "青柠冷萃乌龙夏日限定新品海报",
+      domain: "editorial_poster",
+      category: "commercial_poster",
+      referenceLanes: [
+        { query: "午后阳光洒下明快光斑的街头愉悦", subjectMode: "no_human", tone: "light" },
+        { query: "成双鲜活形体与飞溅水珠碰撞的促销热力", subjectMode: "no_human" },
+        { query: "夏夜霓虹边缘清冽水雾的冷暖反差", subjectMode: "no_human", tone: "dark" },
+      ],
+      maxRefs: 6,
+    });
+
+    expect(seenQueries).toHaveLength(3);
+    expect(seenQueries.map((q) => q.subjectMode)).toEqual(["no_human", "no_human", "no_human"]);
+    expect(seenQueries.map((q) => q.tone)).toEqual(["light", undefined, "dark"]);
+    // Cross-industry editorial search widens across editorial_poster without locking narrow purpose
+    expect(seenQueries.every((q) => q.purpose === undefined)).toBe(true);
+    expect(refs.map((r) => r.id)).toEqual([
+      "dir1_1",
+      "shared_dup",
+      "dir2_1",
+      "dir2_2",
+      "dir3_1",
+      "dir3_2",
+    ]);
+  });
 });

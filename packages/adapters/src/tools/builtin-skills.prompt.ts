@@ -60,7 +60,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
    - **Boundary Rule (CRITICAL)**:
      * **Visual Authority**: \`User explicit request > Bound DESIGN.md & Reference > Freeform craft\`. Never invent ad-hoc hex palettes, fixed font weights, border bans, or rigid 5-section box layouts inside \`design_brief\` when a \`DESIGN.md\` will drive the page — let \`DESIGN.md\` own palette, typography, weights, radii, layout skeleton, and native motion.
      * **Shared Master Handbook**: Aesthetic creativity (negative space, scale contrast, Z-axis layering, breaking boxy 50/50 splits), CJK typography legibility, Anti-AI-Slop redlines, and 60fps engineering live in ONE shared source (\`references/web-engineering-floor.md\`, auto-injected into the HTML generator).
-   - Single-source craft references (shared with the HTML generator; load via \`skill_read({ name: "DesignPod Web Design", file: "references/<file>" })\` when authoring HTML directly): \`web-engineering-floor.md\`, \`motion-and-scroll-narrative.md\`, \`svg-craft.md\`, \`layout-and-media-craft.md\`, \`design-brief.md\`.
+   - Single-source craft references (load via \`skill_read\` when authoring HTML directly): \`web-engineering-floor.md\`, \`layout-and-media-craft.md\`, \`design-brief.md\` (under \`DesignPod Web Design\`), plus the 3 layered cross-medium specialists (Web Lens only): \`DesignPod Visual Director\` (\`references/web.md\`), \`DesignPod Motion Craft\` (\`01\`–\`04\`), and \`DesignPod SVG Craft\` (\`references/web.md\`).
 
 2. Stage 2 · Author, Media Routing & On-Demand Specialist Sub-Skills:
    - **Media Discipline (\`media_tier: "auto" | "code-only" | "image-only" | "full-media"\`)**:
@@ -74,9 +74,9 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
      * **\`DesignPod SVG Craft\`** — ONLY when user explicitly asks for custom vector icons, isometric technical diagrams, or precision data SVGs (never for webpage scene illustrations when image models exist);
      * **\`DesignPod Design Review\`** — on-demand visual critique & DOM QA calibrated to bound \`DESIGN.md\`; **\`DesignPod Web QA\`** — live browser interactive UX walk.
 
-3. Stage 3 · Direct Delivery & On-Demand Iteration:
-   - **After \`loom_webpage(action: "generate")\` returns \`ok: true\` (or \`pending: true\`)**: deliver the canvas link \`[卡片标题](canvas:<projectId>/<cardId>)\` directly and stop — do not run an extra \`loom_webpage(action: "audit")\` or regenerate the same card in the same turn unless the user asks for review or changes.
-   - **When the user asks to inspect, critique, or refine a page** (or when debugging a directly authored HTML file): run \`loom_webpage(action: "audit")\` / \`DesignPod Design Review\` as needed and apply targeted edits via \`loom_webpage(action: "patch")\` while preserving existing strengths and image URLs.`,
+3. Stage 3 · Direct Delivery & In-Place Surgical Refinement:
+   - **After \`loom_webpage(action: "generate")\` returns \`ok: true\` (or \`pending: true\`)**: deliver the canvas link \`[卡片标题](canvas:<projectId>/<cardId>)\` directly and stop.
+   - **When inspecting, critiquing, or fixing defects**: run \`loom_webpage(action: "audit")\` / \`DesignPod Design Review\` and apply **strictly minimal in-place block edits** via \`loom_webpage(action: "patch")\` targeting ONLY the faulty section (NEVER regenerate the whole webpage) while preserving existing strengths, scripts, and image URLs.`,
   },
   {
     name: "DesignPod App Design",
@@ -98,24 +98,30 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
 - **Core gate**: One focal hero per screen, break monotonous 50/50 split-box habits, believable uneven sample data, one consistent icon family (no emoji chrome), and zero unmotivated purple-blue gradients / rainbow text / fake placeholder CDNs.`,
   },
   {
+    name: "DesignPod Visual Director",
+    description: "Visual & photography director (web/slides/video lenses)（视觉导演/摄影光位）",
+    body: `Cross-medium visual & media director (\`skills/dp-visual-director/SKILL.md\`) using a **thin universal kernel + medium-specific lens** split — load ONLY the matching medium lens via \`skill_read({ name: "DesignPod Visual Director", file: "references/web.md" | "references/slides.md" | "references/video.md" })\`.
+- **Universal floor**: Prioritize authentic owned assets (0ms direct-fill) over AI re-draws; lock one coherent key-light direction, lens depth, and authentic material texture across the whole piece; leave calm negative space per slot \`safe-zone\` for overlaid typography; strictly ZERO embedded text, watermarks, or fake UI chrome; ban plastic HDR and unmotivated neon glows.`,
+  },
+  {
     name: "DesignPod Motion Craft",
-    description: "Motion director: blocks, physics, 2.5D camera & optics（动效导演/动效库）",
-    body: `Dedicated high-craft cross-medium motion director (\`skills/dp-motion-director/SKILL.md\`) using a **Motion Library first → fixed-floor + flexible-ceiling** workflow (spine, arc, motion verb, shot scale, and 1 signature moment) that **100% inherits the active \`DESIGN.md\` palette/typography**.
-- **Stage 0 · Two-stage lossless Motion Library (\`loom_inspiration\`)**: First call \`loom_inspiration({ action: "search_motion", medium: "web" | "slides" | "video", q?, category?, driver?, available_assets?, supports_progress_t? })\` (pass real \`available_assets\` so blocks with missing assets are excluded); pick at most **1 signature block** (+ optional 1 micro block) and call \`loom_inspiration({ action: "get_motion", item_id })\` to pull verbatim \`templateHtml\` + \`slots\` + \`params\` + \`tokens_contract\`. Keep the core engine verbatim, bind \`DESIGN.md\` CSS vars, and drive \`setProgress(t ∈ [0, 1])\` directly for slides/video frame rendering.
-- **4 orthogonal specialist handbooks** (load only the 1–2 matching the scene via \`skill_read({ name: "DesignPod Motion Craft", file: "references/<file>" })\`): \`01-physics-and-rhythm.md\` (curves, weight, velocity coupling, interruptibility, anti-slop), \`02-scroll-and-layering.md\` (when to bind scroll, 2.5D camera storyboarding, pinning, horizontal reels, cutout handoff, masks & kinetic type), \`03-optics-fx-and-3d.md\` (Tier 1 optical materiality & real-image FX → Tier 2 surface shaders → Tier 3 strictly gated 3D camera & anti-tacky particle rules), \`04-tech-stack-map.md\` (CSS/GSAP+Lenis/SVG/Canvas/WebGL boundaries & single-file starters), plus baseline \`motion-and-scroll-narrative.md\`.
-- **Core floor**: Never override \`DESIGN.md\` colors; keep one consistent physics family (no uniform metronome \`fade-up\`); keep interactions interruptible and scrolls reverse-safe; pause offscreen loops; and guarantee static, touch, and \`prefers-reduced-motion: reduce\` fallbacks.`,
+    description: "Motion director: spine first, blocks & lenses（动效导演/动效库）",
+    body: `Dedicated high-craft cross-medium motion director (\`skills/dp-motion-director/SKILL.md\`) using a **lock direction under DESIGN.md first → query & adapt Motion Library → single-lens execution** workflow that **100% inherits active \`DESIGN.md\` tokens**.
+- **Step 1 · Lock Direction First**: Define Primary Spine, Choreography Arc, and one Motion Verb under the active \`DESIGN.md\` (for PPT load ONLY \`references/slides.md\`; for App UI load ONLY \`references/app.md\` \`micro-only\`).
+- **Step 2 · Restrained Casting & Fidelity-First Adaptation (\`loom_inspiration\`)**: Call \`plan_motion_cast\` (enforces max 1 signature + 1 choreographed + 2 micro, zero back-to-back heavy stages, and ≥40% quiet \`keep-static\` editorial sections) or \`search_motion\`, then \`get_motion({ item_id })\`. **Preserve the block's proven spatial proportions, visual rhythm, and physics choreography intact** (replace palette, typography, copy, and photography with the active \`DESIGN.md\` & subject — do NOT awkwardly mutate a signature block's balanced layout), while **stripping ONLY demo chrome** (960×600 preview card box, demo eyebrows, \`f/7.8\` / \`BEZIER\` / \`FPS\` badges, and replay buttons). Co-author directly inside the single HTML generator.
+- **Step 3 · Targeted Handbooks** (load ONLY the 1–2 needed via \`skill_read({ name: "DesignPod Motion Craft", file: "references/<file>" })\`): \`slides.md\` (PPT only), \`app.md\` (App UI only), or webpage handbooks \`01-physics-and-rhythm.md\`, \`02-scroll-and-layering.md\`, \`03-optics-fx-and-3d.md\`, \`04-tech-stack-map.md\`.`,
   },
   {
     name: "DesignPod SVG Craft",
-    description: "Small SVG icons, charts & slide/tech diagrams（精细小SVG图标/图表/PPT图解）",
-    body: `Publication-grade vector icons, data visualizations, acoustic/telemetry curves, and technical/isometric diagrams aligned to the active \`DESIGN.md\` CSS variables (usable across Web, Slides, Posters, and App UI).
-- **Single-source handbook** (shared with the webpage engine): \`skill_read({ name: "DesignPod SVG Craft", file: "references/svg-craft.md" })\`.
-- **Scope gate**: NEVER draw large SVGs to replace photography/hero/character/scene modules when image generation is available; DO craft crisp small icons, calibrated data charts with hover readouts, blueprint schematics with \`stroke-dashoffset\` draw-in, and 30° isometric diagrams with prefixed \`<defs>\` IDs.`,
+    description: "Cross-medium SVG icons, charts & diagrams（精密矢量/图表/PPT图解）",
+    body: `Publication-grade cross-medium vector icons, data visualizations, and technical/isometric diagrams (\`skills/dp-svg-craft/SKILL.md\`) aligned 100% to active \`DESIGN.md\` CSS variables.
+- **Layered medium lens** (load ONLY the matching lens via \`skill_read({ name: "DesignPod SVG Craft", file: "references/web.md" | "references/slides.md" })\`): Web Lens (micro-icon material stacks, interactive hover charts, \`stroke-dashoffset\` draw-in, 30° isometric) or Slides Lens (1280×720 \`data-loom-chart\`/\`data-loom-diagram\`, \`sN-\` prefixed IDs, no outer border \`<rect>\`, no duplicated HTML slide title).
+- **Scope gate**: NEVER draw large SVGs to replace photography/hero/character/map/scene modules when image generation is available.`,
   },
   {
     name: "DesignPod Slides",
     description: "Deck workflow: outline first, per-slide craft & export（演示文稿/PPT/幻灯片）",
-    body: `Create presentation decks on DesignPod's fixed 1280×720 stage that read from the back row, print cleanly, and export faithfully to editable PowerPoint. The 4 single-source handbooks live in \`skills/dp-slides-design/references/\` (\`slides-craft-core.md\`, \`slides-narrative-and-layouts.md\`, \`slides-svg-craft.md\`, \`slides-media-motion-export.md\`); load on demand via \`skill_read({ name: "DesignPod Slides", file: "references/<file>" })\`.
+    body: `Create presentation decks on DesignPod's fixed 1280×720 stage that read from the back row, print cleanly, and export faithfully to editable PowerPoint. Handbooks live in \`skills/dp-slides-design/references/\` (\`slides-craft-core.md\`, \`slides-narrative-and-layouts.md\`, \`slides-media-motion-export.md\`) plus cross-medium Slides Lenses (\`DesignPod SVG Craft\` \`references/slides.md\`, \`DesignPod Motion Craft\` \`references/slides.md\`, \`DesignPod Visual Director\` \`references/slides.md\`).
 
 1. Stage 0 · Occasion & outline gate (先问场合，不问术语):
    - If the user wants to review an outline or pick a visual style first, call \`loom_inspiration(action: "recommend_styles", channel: "slides", q)\` to fetch 3 real library cover thumbnails (\`imageUrl\` + binding \`id\`), then pass them with the outline into \`ask_user({ question, outline: [{ title, note? }, ...], options: [...askUserOptions, { id: "auto", label: "直接出示范稿", description: "..." }] })\` (never fake style options with bare color swatches). Forward the chosen \`itemRef\` into \`loom_slides(reference_images)\`.
@@ -297,8 +303,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "DesignPod Video Production",
-    description:
-      "End-to-end video flow: visual anchors, shot transitions, AI/code video & timeline（视觉锚点/分镜首尾帧/成片/时间轴）",
+    description: "Video flow: anchors, storyboards, AI/code video & timeline（分镜/成片/时间轴）",
     body: `Orchestrate consistent, director-grade video production on DesignPod Canvas using native primitive cards wired left-to-right into ONE unified Video Timeline card (\`kind: "clip"\`) — works identically for AI video models, LLM code-rendered video, and hybrid films.
 
 1. Canonical 4-Stage Video Pipeline (Visual Direction First → Real Storyboard Wall → Render → Timeline):

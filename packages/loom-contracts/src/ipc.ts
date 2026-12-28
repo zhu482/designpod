@@ -1200,6 +1200,8 @@ export interface LoomCliJobRecord {
   readonly logs: readonly string[];
   readonly verificationUrl?: string | undefined;
   readonly deviceCode?: string | undefined;
+  readonly awaitingInput?: boolean | undefined;
+  readonly inputPrompt?: string | undefined;
   readonly error?: string | undefined;
   readonly startedAt: string;
   readonly finishedAt?: string | undefined;

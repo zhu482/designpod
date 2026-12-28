@@ -23,10 +23,11 @@ description: Build runnable desktop SaaS workbenches, B2B dashboards, AI copilot
 
 ## Stage 2 · 统一规范换肤 + 按需组件拼装（L3 直线编排）
 
-阅读并按需加载本目录资源：
+阅读并按需加载本目录与跨媒介专职分册：
 - [references/app-craft-core.md](references/app-craft-core.md) — 应用工艺底线、光学质感还原配方、视口与真实数据纪律（已自动挂载）。
 - [references/app-components-and-states.md](references/app-components-and-states.md) — 16 套无样式组件契约、抽屉 vs 弹窗分工、键盘无障碍与 4 态完备性。
 - [components/primitives.css](components/primitives.css) — 16 套无样式组件原语（L3 按当前需求能用几个切几个自动注入，并附带统一 `DESIGN.md` 令牌桥接）。
+- **[dp-motion-director/references/app.md](../dp-motion-director/references/app.md)** — 软件界面专属 `micro-only` 瞬时状态反馈规范（禁用官网卷轴与氛围特效）。
 
 执行硬纪律：
 1. **唯一皮肤源（统一 `DESIGN.md` 或参考图）**：已绑定统一 `DESIGN.md` 时，原样贴入品牌 `:root` 变量，经令牌桥接自动驱动全套标准组件一键换肤；未绑定时，直接从所附参考图提炼真实底色、字阶、圆角与强调色写入 `:root`。
@@ -45,7 +46,7 @@ description: Build runnable desktop SaaS workbenches, B2B dashboards, AI copilot
 
 ---
 
-## Stage 4 · 直接交付与按需复核
+## Stage 4 · 直接交付与原地定点修补
 
-- 生成完成后直接交付画布链接，不自动追加二轮体检或返修。
-- 仅当用户主动要求评审、走查或排查明显渲染问题时，再调用 `loom_webpage(action: "audit", capture_screenshots: true, ...)` 查看桌面端 (`1440×900`) / 移动端 (`390×844`) 实机截图，并按需做定点 `patch` 修补。
+- 生成完成后直接交付画布链接，不额外整页重写。
+- 需要评审、走查或排查明显渲染问题时，调用 `loom_webpage(action: "audit", capture_screenshots: true, ...)` 查看桌面端 (`1440×900`) / 移动端 (`390×844`) 实机截图，并**只对出问题的具体控件或区块做原地最小 `patch` 修补**，绝不重新生成整页。

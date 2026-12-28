@@ -1,0 +1,143 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-hover-image-grid-reveal",
+  "name": "悬停定向显影光学作品网格",
+  "name_en": "Directional Hover Image Grid Reveal",
+  "category": "media-showcase",
+  "tags": [
+    "hover-grid",
+    "clip-path",
+    "editorial-gallery",
+    "directional-reveal",
+    "optical-zoom",
+    "sibling-dim",
+    "悬停显影",
+    "画廊网格",
+    "定向裁切",
+    "作品展示"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "focus-on-detail",
+    "reward-interaction"
+  ],
+  "energy_role": "choreographed",
+  "feel": "crisp",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides"
+  ],
+  "drivers": [
+    "pointer",
+    "timeline"
+  ],
+  "placements": [
+    "section",
+    "card"
+  ],
+  "intents": [
+    "showcase",
+    "reveal",
+    "feedback"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "quality_score": 9.0,
+  "risk_tier": "safe",
+  "summary": "四列画册级摄影网格。悬停任意作品或随进度 t 巡检时，对应卡片按预设方向（右/上/下/左）执行 clip-path 光学裁切显影、内图 1.24×→1.0× 景深回落与高光归位，同步叠现分层标题与编号并轻柔压暗其余兄弟卡片，曲线取自 power4.out（cubic-bezier(0.16, 1, 0.3, 1)）。",
+  "use_when": [
+    "品牌案例集、设计作品目录或系列单品的 4 项精选陈列",
+    "需要克制但手感锐利的悬停聚焦与视觉主次分离",
+    "画册感 Landing Page 或作品集首页的核心媒体展柜"
+  ],
+  "avoid_when": [
+    "单张主图或前后对比类双图叙事场景",
+    "需要同时展示大段参数表格或密集表单操作的卡片"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏自动重排为 2×2 双列网格，支持点击切换焦点卡片并保留定向显影",
+    "reduced_motion": "禁用 clip-path 扫入与缩放位移，聚焦状态改为干脆的高对比边框与明度切换"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-warm",
+    "--line",
+    "--shadow-card"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部眉题标签"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": false,
+      "desc": "网格章节主标题"
+    },
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "第 1 张作品摄影图（向右定向显影）"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "第 2 张作品摄影图（向上定向显影）"
+    },
+    {
+      "key": "photo_3",
+      "type": "image",
+      "required": true,
+      "desc": "第 3 张作品摄影图（向下定向显影）"
+    },
+    {
+      "key": "photo_4",
+      "type": "image",
+      "required": true,
+      "desc": "第 4 张作品摄影图（向左定向显影）"
+    }
+  ],
+  "params": {
+    "hover_delay_ms": {
+      "default": 30,
+      "range": [0, 120],
+      "desc": "鼠标进入时的防误触延迟（毫秒，对应上游 HoverGrid 30ms）"
+    },
+    "dim_opacity": {
+      "default": 0.44,
+      "range": [0.25, 0.75],
+      "desc": "焦点激活时其余兄弟卡片的柔暗透明度"
+    },
+    "zoom_from": {
+      "default": 1.24,
+      "range": [1.08, 1.5],
+      "desc": "定向显影内图的起始光学放大倍率"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "codrops/HoverGrid",
+    "license": "MIT"
+  }
+}

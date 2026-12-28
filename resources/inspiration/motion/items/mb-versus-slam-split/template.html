@@ -1,0 +1,865 @@
+<!-- MOTION BLOCK: mb-versus-slam-split | ShotCraft versus-slam (Apache-2.0) + DesignPod Token System -->
+<section
+  class="mb-vslam"
+  data-motion-id="mb-versus-slam-split"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播斜缝对撞开屏分屏转场"
+>
+  <div class="mb-vslam__camera">
+    <!-- Establish Stage: Question + Diagonal Seam Guide Line (masked across text band) -->
+    <div class="mb-vslam__pre">
+      <div class="mb-vslam__pre-copy">
+        <span class="mb-vslam__kicker">LAUNCH FILM · 对比实验</span>
+        <h2 class="mb-vslam__question" data-slot="headline">做出一条发布片要多久？</h2>
+      </div>
+      <div class="mb-vslam__guide" aria-hidden="true"></div>
+    </div>
+
+    <!-- Left Opposing Architectural Panel -->
+    <div class="mb-vslam__half mb-vslam__half--left">
+      <div class="mb-vslam__panel mb-vslam__panel--left">
+        <img class="mb-vslam__photo" data-slot="photo_1" alt="传统工作流对照组画面" />
+        <div class="mb-vslam__tint mb-vslam__tint--left" aria-hidden="true"></div>
+        <div class="mb-vslam__side mb-vslam__side--left">
+          <div class="mb-vslam__tag"><i class="mb-vslam__sq"></i>THE OLD WAY</div>
+          <div class="mb-vslam__metric mb-vslam__metric--left">
+            <span class="mb-vslam__big">14</span>
+            <span class="mb-vslam__unit">天</span>
+          </div>
+          <p class="mb-vslam__desc mb-vslam__desc--left">分镜、手K关键帧、三轮渲染返修。</p>
+          <div class="mb-vslam__list mb-vslam__list--left">
+            <span><em>01</em><s>分镜</s></span>
+            <span><em>02</em><s>关键帧</s></span>
+            <span><em>03</em><s>重渲</s></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Opposing Architectural Panel -->
+    <div class="mb-vslam__half mb-vslam__half--right">
+      <div class="mb-vslam__panel mb-vslam__panel--right">
+        <img class="mb-vslam__photo" data-slot="photo_2" alt="新工作流优胜组画面" />
+        <div class="mb-vslam__tint mb-vslam__tint--right" aria-hidden="true"></div>
+        <div class="mb-vslam__side mb-vslam__side--right">
+          <div class="mb-vslam__tag"><i class="mb-vslam__dot"></i>WITH DESIGNPOD</div>
+          <div class="mb-vslam__metric mb-vslam__metric--right">
+            <span class="mb-vslam__big">1</span>
+            <span class="mb-vslam__unit">句</span>
+          </div>
+          <p class="mb-vslam__desc mb-vslam__desc--right">选定镜头、对齐节拍，一气呵成成片。</p>
+          <div class="mb-vslam__list mb-vslam__list--right">
+            <span><em>✓</em>智能选镜</span>
+            <span><em>✓</em>拍点同步</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Post-Impact Layers -->
+    <div class="mb-vslam__seam" aria-hidden="true"></div>
+    <div class="mb-vslam__wave" aria-hidden="true"></div>
+    <div class="mb-vslam__rays" aria-hidden="true">
+      <span class="mb-vslam__ray"></span>
+      <span class="mb-vslam__ray"></span>
+      <span class="mb-vslam__ray"></span>
+      <span class="mb-vslam__ray"></span>
+      <span class="mb-vslam__ray"></span>
+      <span class="mb-vslam__ray"></span>
+      <span class="mb-vslam__ray"></span>
+      <span class="mb-vslam__ray"></span>
+      <span class="mb-vslam__ray"></span>
+      <span class="mb-vslam__ray"></span>
+      <span class="mb-vslam__ray"></span>
+      <span class="mb-vslam__ray"></span>
+    </div>
+
+    <div class="mb-vslam__stamp" aria-hidden="true">
+      <div class="mb-vslam__stamp-ring"></div>
+      <span>VS</span>
+    </div>
+
+    <div class="mb-vslam__verdict" data-slot="subtitle">
+      <span class="mb-vslam__vdot" aria-hidden="true"></span>
+      <span>你定方向，系统负责精准撞出成片。</span>
+    </div>
+  </div>
+
+  <!-- Independent Impact Flash (does not shake with camera) -->
+  <div class="mb-vslam__flash" aria-hidden="true"></div>
+  <div class="mb-vslam__cue">点击重播对撞</div>
+</section>
+<style data-motion-block="mb-versus-slam-split">
+  .mb-vslam {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 24px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, 0 24px 60px color-mix(in srgb, var(--ink) 12%, transparent));
+    user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif;
+  }
+  .mb-vslam:focus-visible {
+    box-shadow: 0 0 0 2px var(--ink), var(--shadow-elevated, 0 24px 60px color-mix(in srgb, var(--ink) 12%, transparent));
+  }
+  .mb-vslam__camera {
+    position: absolute;
+    inset: 0;
+    transform-origin: center center;
+    will-change: transform;
+  }
+  .mb-vslam__pre {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 68% 72% at 50% 18%, var(--surface) 0%, var(--bg) 68%, var(--surface-subtle, var(--bg)) 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .mb-vslam__pre-copy {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+    padding: 0 36px;
+  }
+  .mb-vslam__kicker {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    color: var(--accent-warm, var(--accent));
+    margin-bottom: 14px;
+  }
+  .mb-vslam__question {
+    margin: 0;
+    font-size: clamp(28px, 4.4vw, 48px);
+    font-weight: 840;
+    letter-spacing: -0.04em;
+    line-height: 1.08;
+    color: var(--ink);
+  }
+  .mb-vslam__guide {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 2px;
+    height: 160%;
+    background: var(--ink);
+    transform-origin: center center;
+    transform: translate(-50%, -50%) rotate(12deg) scaleY(0);
+    -webkit-mask-image: linear-gradient(180deg, var(--ink) 0%, var(--ink) 35%, transparent 38%, transparent 62%, var(--ink) 65%, var(--ink) 100%);
+    mask-image: linear-gradient(180deg, var(--ink) 0%, var(--ink) 35%, transparent 38%, transparent 62%, var(--ink) 65%, var(--ink) 100%);
+    will-change: transform, width;
+  }
+  .mb-vslam__half {
+    position: absolute;
+    inset: 0;
+    will-change: transform, filter;
+    pointer-events: none;
+  }
+  .mb-vslam__panel {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  .mb-vslam__panel--left {
+    background: radial-gradient(ellipse 80% 80% at 18% 10%, color-mix(in srgb, var(--ink) 88%, var(--surface)) 0%, var(--ink) 62%, color-mix(in srgb, var(--ink) 96%, var(--muted)) 100%);
+  }
+  .mb-vslam__panel--right {
+    background: radial-gradient(ellipse 80% 80% at 86% 10%, color-mix(in srgb, var(--accent-warm, var(--accent)) 84%, var(--surface)) 0%, var(--accent-warm, var(--accent)) 56%, color-mix(in srgb, var(--accent-warm, var(--accent)) 76%, var(--ink)) 100%);
+  }
+  .mb-vslam__photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+  }
+  .mb-vslam__photo:not([src]),
+  .mb-vslam__photo[src=""] {
+    opacity: 0;
+  }
+  .mb-vslam__tint--left {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--ink) 86%, transparent) 0%,
+        color-mix(in srgb, var(--ink) 66%, transparent) 55%,
+        color-mix(in srgb, var(--ink) 82%, transparent) 100%
+      );
+  }
+  .mb-vslam__tint--right {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(
+        225deg,
+        color-mix(in srgb, var(--accent-warm, var(--accent)) 76%, transparent) 0%,
+        color-mix(in srgb, var(--accent-warm, var(--accent)) 62%, transparent) 55%,
+        color-mix(in srgb, var(--accent-warm, var(--accent)) 84%, var(--ink)) 100%
+      );
+  }
+  .mb-vslam__side {
+    position: absolute;
+    top: 14%;
+    bottom: 18%;
+    display: flex;
+    flex-direction: column;
+    color: var(--bg);
+    z-index: 2;
+  }
+  .mb-vslam__side--left {
+    left: 6%;
+    width: 39%;
+  }
+  .mb-vslam__side--right {
+    right: 5%;
+    width: 38%;
+    align-items: flex-start;
+  }
+  .mb-vslam__tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    color: color-mix(in srgb, var(--bg) 82%, transparent);
+  }
+  .mb-vslam__sq {
+    width: 8px;
+    height: 8px;
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    display: inline-block;
+  }
+  .mb-vslam__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--bg);
+    display: inline-block;
+  }
+  .mb-vslam__metric {
+    margin-top: 12px;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    transform-origin: left bottom;
+    will-change: transform;
+  }
+  .mb-vslam__big {
+    font-size: clamp(78px, 12vw, 136px);
+    font-weight: 900;
+    letter-spacing: -0.07em;
+    line-height: 0.88;
+    font-variant-numeric: tabular-nums;
+    color: var(--bg);
+  }
+  .mb-vslam__unit {
+    font-size: clamp(24px, 3.6vw, 40px);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: color-mix(in srgb, var(--bg) 92%, transparent);
+  }
+  .mb-vslam__desc {
+    margin: 18px 0 0;
+    max-width: 280px;
+    font-size: clamp(14px, 1.8vw, 18px);
+    font-weight: 600;
+    line-height: 1.38;
+    color: color-mix(in srgb, var(--bg) 92%, transparent);
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-vslam__list {
+    margin-top: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 13px;
+    font-weight: 650;
+    color: color-mix(in srgb, var(--bg) 78%, transparent);
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-vslam__list span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .mb-vslam__list em {
+    font-style: normal;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    opacity: 0.65;
+  }
+  .mb-vslam__list s {
+    text-decoration-thickness: 1.5px;
+  }
+  .mb-vslam__seam {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 24px;
+    height: 160%;
+    transform: translate(-50%, -50%) rotate(12deg);
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in srgb, var(--ink) 32%, transparent) 34%,
+      var(--bg) 42%,
+      var(--bg) 58%,
+      color-mix(in srgb, var(--ink) 32%, transparent) 66%,
+      transparent 100%
+    );
+    opacity: 0;
+    pointer-events: none;
+    z-index: 4;
+  }
+  .mb-vslam__wave {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    border: 6px solid color-mix(in srgb, var(--bg) 88%, transparent);
+    transform: translate(-50%, -50%);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .mb-vslam__rays {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+    z-index: 5;
+    opacity: 0;
+  }
+  .mb-vslam__ray {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 54px;
+    height: 3.5px;
+    border-radius: 999px;
+    background: var(--bg);
+    transform-origin: left center;
+  }
+  .mb-vslam__stamp {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 112px;
+    height: 112px;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 4px solid var(--ink);
+    box-sizing: border-box;
+    box-shadow:
+      0 3px 0 color-mix(in srgb, var(--ink) 92%, transparent),
+      0 20px 42px color-mix(in srgb, var(--ink) 38%, transparent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: translate(-50%, -50%) rotate(12deg) scale(1.9);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 6;
+    will-change: transform, opacity;
+  }
+  .mb-vslam__stamp-ring {
+    position: absolute;
+    inset: 6px;
+    border-radius: 50%;
+    border: 1.5px solid color-mix(in srgb, var(--ink) 34%, transparent);
+  }
+  .mb-vslam__stamp span {
+    font-size: 50px;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: -0.07em;
+    color: var(--ink);
+    margin-left: -4px;
+    margin-top: -2px;
+  }
+  .mb-vslam__verdict {
+    position: absolute;
+    left: 50%;
+    bottom: 22px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 22px;
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: 0 14px 32px color-mix(in srgb, var(--ink) 28%, transparent);
+    font-size: 13.5px;
+    font-weight: 760;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    transform: translate(-50%, 24px);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 7;
+    will-change: transform, opacity;
+  }
+  .mb-vslam__vdot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent-warm, var(--accent));
+    flex: none;
+  }
+  .mb-vslam__flash {
+    position: absolute;
+    inset: 0;
+    background: var(--bg);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 8;
+  }
+  .mb-vslam__cue {
+    position: absolute;
+    right: 16px;
+    bottom: 14px;
+    z-index: 9;
+    font-size: 11px;
+    font-weight: 550;
+    color: color-mix(in srgb, var(--bg) 88%, transparent);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 42%, transparent);
+    border: 1px solid color-mix(in srgb, var(--bg) 22%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    pointer-events: none;
+  }
+  [data-preview-theme="obsidian"] .mb-vslam__panel--left {
+    background: radial-gradient(ellipse 80% 80% at 18% 10%, color-mix(in srgb, var(--surface) 78%, var(--muted)) 0%, var(--surface) 58%, var(--bg) 100%);
+  }
+  [data-preview-theme="obsidian"] .mb-vslam__tint--left {
+    background: linear-gradient(135deg, color-mix(in srgb, var(--bg) 86%, transparent) 0%, color-mix(in srgb, var(--bg) 62%, transparent) 55%, color-mix(in srgb, var(--bg) 82%, transparent) 100%);
+  }
+  [data-preview-theme="obsidian"] .mb-vslam__panel--right {
+    background: radial-gradient(ellipse 80% 80% at 86% 10%, color-mix(in srgb, var(--accent-warm, var(--accent)) 84%, var(--ink)) 0%, var(--accent-warm, var(--accent)) 56%, color-mix(in srgb, var(--accent-warm, var(--accent)) 72%, var(--bg)) 100%);
+  }
+  [data-preview-theme="obsidian"] .mb-vslam__tint--right {
+    background: linear-gradient(225deg, color-mix(in srgb, var(--accent-warm, var(--accent)) 74%, transparent) 0%, color-mix(in srgb, var(--accent-warm, var(--accent)) 58%, transparent) 55%, color-mix(in srgb, var(--accent-warm, var(--accent)) 80%, var(--bg)) 100%);
+  }
+  [data-preview-theme="obsidian"] .mb-vslam__side,
+  [data-preview-theme="obsidian"] .mb-vslam__big {
+    color: var(--ink);
+  }
+  [data-preview-theme="obsidian"] .mb-vslam__tag,
+  [data-preview-theme="obsidian"] .mb-vslam__unit,
+  [data-preview-theme="obsidian"] .mb-vslam__desc,
+  [data-preview-theme="obsidian"] .mb-vslam__list {
+    color: color-mix(in srgb, var(--ink) 88%, transparent);
+  }
+  [data-preview-theme="obsidian"] .mb-vslam__sq,
+  [data-preview-theme="obsidian"] .mb-vslam__dot,
+  [data-preview-theme="obsidian"] .mb-vslam__ray {
+    background: var(--ink);
+  }
+  [data-preview-theme="obsidian"] .mb-vslam__seam {
+    background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--bg) 52%, transparent) 34%, var(--ink) 42%, var(--ink) 58%, color-mix(in srgb, var(--bg) 52%, transparent) 66%, transparent 100%);
+  }
+  [data-preview-theme="obsidian"] .mb-vslam__wave {
+    border-color: color-mix(in srgb, var(--ink) 88%, transparent);
+  }
+  [data-preview-theme="obsidian"] .mb-vslam__stamp {
+    background: var(--ink);
+    border-color: var(--bg);
+    box-shadow: 0 3px 0 color-mix(in srgb, var(--bg) 92%, transparent), 0 20px 42px color-mix(in srgb, var(--bg) 68%, transparent);
+  }
+  [data-preview-theme="obsidian"] .mb-vslam__stamp-ring {
+    border-color: color-mix(in srgb, var(--bg) 34%, transparent);
+  }
+  [data-preview-theme="obsidian"] .mb-vslam__stamp span {
+    color: var(--bg);
+  }
+  [data-preview-theme="obsidian"] .mb-vslam__flash {
+    background: var(--ink);
+  }
+  [data-preview-theme="obsidian"] .mb-vslam__cue {
+    color: color-mix(in srgb, var(--ink) 86%, transparent);
+    background: color-mix(in srgb, var(--bg) 56%, transparent);
+    border-color: color-mix(in srgb, var(--ink) 20%, transparent);
+  }
+  @media (max-width: 640px) {
+    .mb-vslam {
+      border-radius: 18px;
+      min-height: 390px;
+    }
+    .mb-vslam__stamp {
+      width: 78px;
+      height: 78px;
+      border-width: 3px;
+    }
+    .mb-vslam__stamp span {
+      font-size: 34px;
+    }
+    .mb-vslam__side--left {
+      left: 5%;
+      width: 40%;
+    }
+    .mb-vslam__side--right {
+      right: 4%;
+      width: 40%;
+    }
+    .mb-vslam__desc {
+      font-size: 12.5px;
+    }
+    .mb-vslam__list {
+      gap: 8px;
+      font-size: 11.5px;
+    }
+    .mb-vslam__verdict {
+      font-size: 12px;
+      padding: 7px 14px;
+    }
+    .mb-vslam__cue {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-vslam__camera,
+    .mb-vslam__half--left,
+    .mb-vslam__half--right,
+    .mb-vslam__metric,
+    .mb-vslam__desc,
+    .mb-vslam__list,
+    .mb-vslam__stamp,
+    .mb-vslam__verdict {
+      transform: none !important;
+      filter: none !important;
+    }
+    .mb-vslam__wave,
+    .mb-vslam__rays,
+    .mb-vslam__flash {
+      opacity: 0 !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-versus-slam-split">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-versus-slam-split"] = function mountVersusSlamSplit(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const camera = root.querySelector(".mb-vslam__camera");
+    const pre = root.querySelector(".mb-vslam__pre");
+    const guide = root.querySelector(".mb-vslam__guide");
+    const halfL = root.querySelector(".mb-vslam__half--left");
+    const halfR = root.querySelector(".mb-vslam__half--right");
+    const metricL = root.querySelector(".mb-vslam__metric--left");
+    const metricR = root.querySelector(".mb-vslam__metric--right");
+    const descL = root.querySelector(".mb-vslam__desc--left");
+    const descR = root.querySelector(".mb-vslam__desc--right");
+    const listL = root.querySelector(".mb-vslam__list--left");
+    const listR = root.querySelector(".mb-vslam__list--right");
+    const seam = root.querySelector(".mb-vslam__seam");
+    const wave = root.querySelector(".mb-vslam__wave");
+    const raysWrap = root.querySelector(".mb-vslam__rays");
+    const rays = Array.from(root.querySelectorAll(".mb-vslam__ray"));
+    const stamp = root.querySelector(".mb-vslam__stamp");
+    const verdict = root.querySelector(".mb-vslam__verdict");
+    const flash = root.querySelector(".mb-vslam__flash");
+
+    const TOTAL_FRAMES = 105;
+    const RUSH = 18;
+    const IMPACT = 28;
+    const SEAM_DEG = typeof opts.seam_angle_deg === "number" ? opts.seam_angle_deg : 12;
+    const SHAKE_AMP = typeof opts.shake_amp === "number" ? opts.shake_amp : 15;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp(u - x / dx, 0, 1);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    const easeOut = bezier(0.16, 1, 0.3, 1);
+    const easeSnappy = bezier(0.2, 0.9, 0.25, 1);
+    const easeSmooth = bezier(0.45, 0, 0.2, 1);
+    const easeExit = bezier(0.4, 0, 1, 1);
+    const ramp = (f, start, dur, fn) => fn(clamp((f - start) / dur, 0, 1));
+
+    // Analytic damped spring step response (matches damping 12/14, stiffness 220/260)
+    function springAt(f, start, damping, stiffness) {
+      const t = (f - start) / 30;
+      if (t <= 0) return 0;
+      const w0 = Math.sqrt(stiffness);
+      const zeta = damping / (2 * w0);
+      if (zeta < 1) {
+        const wd = w0 * Math.sqrt(1 - zeta * zeta);
+        return 1 - Math.exp(-zeta * w0 * t) * (Math.cos(wd * t) + ((zeta * w0) / wd) * Math.sin(wd * t));
+      }
+      return 1 - Math.exp(-w0 * t) * (1 + w0 * t);
+    }
+
+    let g = { w: 924, h: 520, offsetPx: 620 };
+    function layout() {
+      const rect = root.getBoundingClientRect();
+      const w = Math.max(280, rect.width || 924);
+      const h = Math.max(300, rect.height || 520);
+      const tanA = Math.tan((SEAM_DEG * Math.PI) / 180);
+      const dx = (h / 2) * tanA;
+      const topPct = ((w / 2 + dx) / w) * 100;
+      const botPct = ((w / 2 - dx) / w) * 100;
+
+      g = { w, h, offsetPx: w * 0.72 };
+
+      if (halfL) {
+        halfL.style.clipPath = `polygon(0% 0%, ${topPct.toFixed(3)}% 0%, ${botPct.toFixed(3)}% 100%, 0% 100%)`;
+      }
+      if (halfR) {
+        halfR.style.clipPath = `polygon(${topPct.toFixed(3)}% 0%, 100% 0%, 100% 100%, ${botPct.toFixed(3)}% 100%)`;
+      }
+      if (seam) seam.style.transform = `translate(-50%, -50%) rotate(${SEAM_DEG}deg)`;
+    }
+
+    function applyFrame(f) {
+      if (reduced) {
+        if (pre) pre.style.opacity = "0";
+        if (halfL) halfL.style.transform = "translateX(0px)";
+        if (halfR) halfR.style.transform = "translateX(0px)";
+        if (seam) seam.style.opacity = "1";
+        if (stamp) {
+          stamp.style.opacity = "1";
+          stamp.style.transform = `translate(-50%, -50%) rotate(${SEAM_DEG}deg) scale(1)`;
+        }
+        [descL, descR, listL, listR, verdict].forEach((el) => {
+          if (el) el.style.opacity = "1";
+        });
+        return;
+      }
+
+      const impacted = f >= IMPACT;
+      const rushP = clamp((f - RUSH) / (IMPACT - RUSH), 0, 1);
+      const leftX = -g.offsetPx * (1 - Math.pow(rushP, 3));
+      const speedNorm = f >= RUSH && f < IMPACT ? 3 * rushP * rushP : 0;
+      const blurPx = Math.min(10, speedNorm * 4.5);
+
+      if (halfL) {
+        halfL.style.transform = `translateX(${leftX.toFixed(2)}px)`;
+        halfL.style.filter = blurPx > 0.35 ? `blur(${blurPx.toFixed(2)}px)` : "none";
+      }
+      if (halfR) {
+        halfR.style.transform = `translateX(${(-leftX).toFixed(2)}px)`;
+        halfR.style.filter = blurPx > 0.35 ? `blur(${blurPx.toFixed(2)}px)` : "none";
+      }
+
+      if (pre) pre.style.opacity = impacted ? "0" : "1";
+      if (!impacted && guide) {
+        const preGrow = ramp(f, 2, 14, easeSnappy);
+        const preW = mix(1.5, 4.5, ramp(f, RUSH, IMPACT - RUSH, easeExit));
+        guide.style.width = `${preW.toFixed(2)}px`;
+        guide.style.transform = `translate(-50%, -50%) rotate(${SEAM_DEG}deg) scaleY(${preGrow.toFixed(4)})`;
+      }
+
+      // Impact 3-piece: screen recoil shake + flash + VS spring stamp + shockwave + 12 CSS speed rays
+      const since = f - IMPACT;
+      const env = since >= 0 ? SHAKE_AMP * Math.exp(-since / 1.7) : 0;
+      const shakeX = env * Math.sin(since * 3.3);
+      const shakeY = env * 0.55 * Math.sin(since * 4.2 + 0.8);
+      const push = 1 + 0.015 * ramp(f, IMPACT + 10, TOTAL_FRAMES - IMPACT - 10, easeSmooth);
+
+      if (camera) {
+        camera.style.transform = `translate(${shakeX.toFixed(2)}px, ${shakeY.toFixed(2)}px) scale(${push.toFixed(5)})`;
+      }
+
+      if (flash) {
+        const fl = impacted ? 0.85 * (1 - ramp(f, IMPACT, 3, (x) => x)) : 0;
+        flash.style.opacity = fl.toFixed(3);
+      }
+
+      if (seam) seam.style.opacity = impacted ? "1" : "0";
+
+      const waveP = ramp(f, IMPACT, 16, easeOut);
+      if (wave) {
+        if (impacted && waveP < 1) {
+          const diam = mix(116, Math.max(g.w, g.h) * 0.92, waveP);
+          wave.style.width = `${diam.toFixed(1)}px`;
+          wave.style.height = `${diam.toFixed(1)}px`;
+          wave.style.borderWidth = `${mix(8, 1, waveP).toFixed(2)}px`;
+          wave.style.opacity = (0.85 * (1 - waveP)).toFixed(3);
+        } else {
+          wave.style.opacity = "0";
+        }
+      }
+
+      const linesP = ramp(f, IMPACT, 7, easeOut);
+      if (raysWrap) {
+        if (impacted && linesP < 1) {
+          raysWrap.style.opacity = (1 - linesP).toFixed(3);
+          const r0 = mix(72, 185, linesP);
+          const len = mix(46, 128, linesP);
+          const thick = mix(4.5, 1.4, linesP);
+          rays.forEach((ray, i) => {
+            const deg = (i / 12) * 360 + 15;
+            ray.style.width = `${len.toFixed(1)}px`;
+            ray.style.height = `${thick.toFixed(2)}px`;
+            ray.style.transform = `rotate(${deg}deg) translateX(${r0.toFixed(1)}px)`;
+          });
+        } else {
+          raysWrap.style.opacity = "0";
+        }
+      }
+
+      if (stamp) {
+        if (impacted) {
+          const st = springAt(f, IMPACT, 12, 260);
+          const rot = SEAM_DEG - 8 * (1 - st);
+          const sc = mix(1.9, 1, st);
+          stamp.style.opacity = Math.min(1, st * 4).toFixed(3);
+          stamp.style.transform = `translate(-50%, -50%) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(4)})`;
+        } else {
+          stamp.style.opacity = "0";
+        }
+      }
+
+      // Follow-through numerals rebound (delayed +2f)
+      const numSettle = impacted ? mix(1.06, 1, springAt(f, IMPACT + 2, 14, 220)) : 1;
+      if (metricL) metricL.style.transform = `scale(${numSettle.toFixed(4)})`;
+      if (metricR) metricR.style.transform = `scale(${numSettle.toFixed(4)})`;
+
+      const applyReveal = (el, start, dist) => {
+        if (!el) return;
+        const p = ramp(f, start, 18, easeSnappy);
+        el.style.opacity = p.toFixed(3);
+        el.style.transform = `translateY(${((1 - p) * dist).toFixed(2)}px)`;
+      };
+
+      applyReveal(descL, IMPACT + 8, 18);
+      applyReveal(descR, IMPACT + 12, 18);
+      applyReveal(listL, IMPACT + 14, 14);
+      applyReveal(listR, IMPACT + 18, 14);
+
+      if (verdict) {
+        const vp = ramp(f, IMPACT + 26, 18, easeSnappy);
+        verdict.style.opacity = vp.toFixed(3);
+        verdict.style.transform = `translate(-50%, ${((1 - vp) * 24).toFixed(2)}px)`;
+      }
+    }
+
+    let lastFrame = reduced ? TOTAL_FRAMES : 0;
+    let rafId = 0;
+    let externalControl = false;
+    let cycleStartTs = performance.now();
+
+    function tickAuto(now) {
+      if (externalControl || reduced) return;
+      const elapsedSec = (now - cycleStartTs) / 1000;
+      const cycleDurSec = 4.2;
+      const localSec = elapsedSec % cycleDurSec;
+      lastFrame = Math.min(TOTAL_FRAMES, localSec * 30);
+      applyFrame(lastFrame);
+      rafId = requestAnimationFrame(tickAuto);
+    }
+
+    function tickReplay(now) {
+      const f = ((now - cycleStartTs) / 1000) * 30;
+      lastFrame = Math.min(TOTAL_FRAMES, f);
+      applyFrame(lastFrame);
+      if (f < TOTAL_FRAMES) {
+        rafId = requestAnimationFrame(tickReplay);
+      } else {
+        rafId = 0;
+      }
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      externalControl = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      cycleStartTs = performance.now();
+      lastFrame = 0;
+      applyFrame(0);
+      rafId = requestAnimationFrame(tickReplay);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          layout();
+          applyFrame(lastFrame);
+        })
+      : null;
+    if (ro) ro.observe(root);
+
+    layout();
+    applyFrame(lastFrame);
+    if (!reduced) {
+      rafId = requestAnimationFrame(tickAuto);
+    }
+
+    function setProgress(t) {
+      externalControl = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastFrame = p * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+      },
+    };
+  };
+</script>

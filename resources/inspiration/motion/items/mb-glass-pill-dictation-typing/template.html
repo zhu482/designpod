@@ -1,0 +1,619 @@
+<!-- MOTION BLOCK: mb-glass-pill-dictation-typing | 1:1 ShotCraft glass-pill-dictation-typing (Apache-2.0) + DesignPod Ethereal Mist & Obsidian -->
+<section
+  class="mb-pilldict"
+  data-motion-id="mb-glass-pill-dictation-typing"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播磨砂玻璃胶囊语音听写转指令卡动效"
+>
+  <!-- Ambient warm & frosted-glass backlight orbs -->
+  <div class="mb-pilldict__stage-bg" aria-hidden="true">
+    <div class="mb-pilldict__sun"></div>
+    <div class="mb-pilldict__orb mb-pilldict__orb--a"></div>
+    <div class="mb-pilldict__orb mb-pilldict__orb--b"></div>
+    <div class="mb-pilldict__orb mb-pilldict__orb--c"></div>
+    <div class="mb-pilldict__floor"></div>
+  </div>
+
+  <div class="mb-pilldict__stack">
+    <!-- Fixed-width frosted glass dictation capsule -->
+    <div class="mb-pilldict__pill">
+      <div class="mb-pilldict__inner-glow" aria-hidden="true"></div>
+      <div class="mb-pilldict__spec" aria-hidden="true"></div>
+      <div class="mb-pilldict__topline" aria-hidden="true"></div>
+
+      <div class="mb-pilldict__text-wrap">
+        <span class="mb-pilldict__text" data-slot="prompt">Cut a launch film for my studio</span>
+        <span class="mb-pilldict__caret" aria-hidden="true"></span>
+      </div>
+
+      <div class="mb-pilldict__btn" aria-hidden="true">
+        <span class="mb-pilldict__bar"></span>
+        <span class="mb-pilldict__bar"></span>
+        <span class="mb-pilldict__bar"></span>
+        <span class="mb-pilldict__bar"></span>
+        <span class="mb-pilldict__bar"></span>
+      </div>
+    </div>
+
+    <!-- Executed command confirmation card snapping cleanly below -->
+    <div class="mb-pilldict__card">
+      <div class="mb-pilldict__check" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <path d="M3.5 8.2L6.6 11.2L12.5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </div>
+      <div class="mb-pilldict__card-body">
+        <strong data-slot="result_title">Storyboard assembled · 8 scenes ready</strong>
+        <span>16:10 · 60fps · Reduced-motion verified · Tokens bound</span>
+      </div>
+      <span class="mb-pilldict__card-meta" data-slot="result_meta">0.42s</span>
+    </div>
+  </div>
+
+  <div class="mb-pilldict__brand" data-slot="brand_caption">
+    <span class="mb-pilldict__brand-dot" aria-hidden="true"></span>
+    <strong>DesignPod</strong>
+    <span>· speak or type</span>
+  </div>
+
+  <footer class="mb-pilldict__meta">
+    <span class="mb-pilldict__tag">GLASS PILL · 130F</span>
+    <span class="mb-pilldict__cue">点击画面重播</span>
+  </footer>
+</section>
+<style data-motion-block="mb-glass-pill-dictation-typing">
+  .mb-pilldict {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 24px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+  }
+  .mb-pilldict:focus-visible {
+    box-shadow: 0 0 0 2px var(--ink), var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-pilldict__stage-bg {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .mb-pilldict__sun {
+    position: absolute;
+    left: 66%;
+    top: 40%;
+    width: 560px;
+    height: 460px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(
+      ellipse 50% 50% at 50% 50%,
+      color-mix(in srgb, var(--accent-warm, var(--accent)) 56%, transparent) 0%,
+      color-mix(in srgb, var(--accent-soft, var(--accent)) 28%, transparent) 38%,
+      transparent 74%
+    );
+    will-change: opacity;
+  }
+  .mb-pilldict__orb {
+    position: absolute;
+    border-radius: 50%;
+    will-change: transform;
+  }
+  .mb-pilldict__orb--a {
+    left: 20%;
+    top: 38%;
+    width: 240px;
+    height: 240px;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle, color-mix(in srgb, var(--surface) 90%, transparent), transparent 70%);
+  }
+  .mb-pilldict__orb--b {
+    left: 42%;
+    top: 66%;
+    width: 210px;
+    height: 210px;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle, color-mix(in srgb, var(--accent-warm, var(--accent)) 26%, transparent), transparent 72%);
+  }
+  .mb-pilldict__orb--c {
+    left: 80%;
+    top: 64%;
+    width: 250px;
+    height: 250px;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle, color-mix(in srgb, var(--accent-soft, var(--accent)) 36%, transparent), transparent 72%);
+  }
+  .mb-pilldict__floor {
+    position: absolute;
+    left: 52%;
+    top: 56%;
+    width: 480px;
+    height: 120px;
+    transform: translate(-50%, 0);
+    background: radial-gradient(
+      ellipse 52% 46% at 62% 24%,
+      color-mix(in srgb, var(--accent-warm, var(--accent)) 24%, transparent),
+      transparent 74%
+    );
+    will-change: opacity;
+  }
+  .mb-pilldict__stack {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 28px 34px;
+  }
+  .mb-pilldict__pill {
+    position: relative;
+    z-index: 2;
+    width: min(680px, 100%);
+    height: 76px;
+    border-radius: 999px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    padding: 0 12px 0 32px;
+    box-sizing: border-box;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--surface) 78%, transparent) 0%,
+      color-mix(in srgb, var(--surface) 58%, transparent) 60%,
+      color-mix(in srgb, var(--surface-subtle, var(--bg)) 68%, transparent) 100%
+    );
+    backdrop-filter: blur(26px) saturate(1.3);
+    -webkit-backdrop-filter: blur(26px) saturate(1.3);
+    border: 1.5px solid color-mix(in srgb, var(--surface) 76%, var(--ink) 14%);
+    box-shadow: var(--shadow-elevated, 0 24px 56px color-mix(in srgb, var(--ink) 14%, transparent));
+    transform-origin: center center;
+    will-change: transform, opacity, filter, box-shadow;
+  }
+  .mb-pilldict__inner-glow {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in srgb, var(--accent-warm, var(--accent)) 18%, transparent) 42%,
+      color-mix(in srgb, var(--accent-warm, var(--accent)) 48%, transparent) 80%,
+      color-mix(in srgb, var(--accent-soft, var(--accent)) 72%, transparent) 100%
+    );
+    will-change: opacity;
+  }
+  .mb-pilldict__spec {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse 36% 130% at 96% 96%,
+      color-mix(in srgb, var(--surface) 70%, transparent) 0%,
+      transparent 72%
+    );
+    will-change: opacity;
+  }
+  .mb-pilldict__topline {
+    position: absolute;
+    left: 38px;
+    right: 38px;
+    top: 1.5px;
+    height: 1.5px;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--surface) 92%, var(--ink) 8%) 22%,
+      color-mix(in srgb, var(--surface) 78%, transparent) 78%,
+      transparent
+    );
+  }
+  .mb-pilldict__text-wrap {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+  }
+  .mb-pilldict__text {
+    font-size: clamp(19px, 3vw, 27px);
+    font-weight: 520;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    white-space: pre;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mb-pilldict__caret {
+    flex: 0 0 auto;
+    width: 2.5px;
+    height: 28px;
+    margin-left: 3px;
+    border-radius: 2px;
+    background: var(--accent-warm, var(--accent));
+    opacity: 0;
+  }
+  .mb-pilldict__btn {
+    position: relative;
+    flex: 0 0 auto;
+    width: 52px;
+    height: 52px;
+    margin-left: 14px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3.5px;
+    border: 1.5px solid color-mix(in srgb, var(--ink) 16%, transparent);
+    background: color-mix(in srgb, var(--accent-warm, var(--accent)) 90%, transparent);
+    box-sizing: border-box;
+    will-change: background-color, border-color, box-shadow;
+  }
+  .mb-pilldict__bar {
+    width: 3px;
+    border-radius: 999px;
+    height: 14px;
+    background: var(--surface);
+    will-change: height, background-color;
+  }
+  .mb-pilldict__card {
+    position: absolute;
+    left: 50%;
+    top: calc(50% + 10px);
+    z-index: 1;
+    width: min(620px, calc(100% - 56px));
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 18px;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 34px color-mix(in srgb, var(--ink) 10%, transparent));
+    opacity: 0;
+    transform: translate(-50%, -8px) scale(0.96);
+    will-change: transform, opacity;
+  }
+  .mb-pilldict__check {
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    color: var(--accent);
+    border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+  }
+  .mb-pilldict__card-body {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .mb-pilldict__card-body strong {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 680;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+  .mb-pilldict__card-body span {
+    display: block;
+    margin-top: 2px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mb-pilldict__card-meta {
+    flex: 0 0 auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 650;
+    padding: 4px 10px;
+    border-radius: 999px;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--ink) 6%, var(--bg));
+    border: 1px solid var(--line);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-pilldict__brand {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .mb-pilldict__brand strong {
+    color: var(--ink);
+    font-weight: 660;
+    letter-spacing: -0.01em;
+  }
+  .mb-pilldict__brand-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+  }
+  .mb-pilldict__meta {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .mb-pilldict__tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-pilldict__cue {
+    font-size: 11.5px;
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+    border: 1px solid var(--line);
+  }
+  @media (max-width: 620px) {
+    .mb-pilldict {
+      border-radius: 20px;
+      min-height: 320px;
+    }
+    .mb-pilldict__pill {
+      height: 64px;
+      padding: 0 9px 0 22px;
+    }
+    .mb-pilldict__btn {
+      width: 44px;
+      height: 44px;
+    }
+    .mb-pilldict__card {
+      padding: 12px 14px;
+      gap: 10px;
+    }
+    .mb-pilldict__meta {
+      left: 16px;
+      right: 16px;
+      bottom: 14px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-pilldict__pill {
+      opacity: 1 !important;
+      transform: translateY(-42px) !important;
+      filter: none !important;
+    }
+    .mb-pilldict__card {
+      opacity: 1 !important;
+      transform: translate(-50%, 0) !important;
+      filter: none !important;
+    }
+    .mb-pilldict__inner-glow,
+    .mb-pilldict__spec,
+    .mb-pilldict__caret {
+      opacity: 0 !important;
+    }
+    .mb-pilldict__btn {
+      background: transparent !important;
+      border-color: var(--line) !important;
+    }
+    .mb-pilldict__bar {
+      background: var(--muted) !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-glass-pill-dictation-typing">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-glass-pill-dictation-typing"] = function mountGlassPillDictationTyping(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const pillEl = root.querySelector(".mb-pilldict__pill");
+    const innerGlowEl = root.querySelector(".mb-pilldict__inner-glow");
+    const specEl = root.querySelector(".mb-pilldict__spec");
+    const sunEl = root.querySelector(".mb-pilldict__sun");
+    const floorEl = root.querySelector(".mb-pilldict__floor");
+    const orbs = Array.from(root.querySelectorAll(".mb-pilldict__orb"));
+    const textEl = root.querySelector(".mb-pilldict__text");
+    const caretEl = root.querySelector(".mb-pilldict__caret");
+    const btnEl = root.querySelector(".mb-pilldict__btn");
+    const bars = Array.from(root.querySelectorAll(".mb-pilldict__bar"));
+    const cardEl = root.querySelector(".mb-pilldict__card");
+    const brandEl = root.querySelector(".mb-pilldict__brand");
+
+    const promptText = (textEl?.textContent || "Cut a launch film for my studio").trim();
+    const TOTAL_FRAMES = 130;
+    const ENTRY_SCALE = typeof opts.entry_scale === "number" ? opts.entry_scale : 1.22;
+    const GLOW_MULT = typeof opts.glow_intensity === "number" ? opts.glow_intensity : 1;
+    const BASE_BARS = [20, 11, 17, 9, 14];
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp(u - x / dx, 0, 1);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    const easeSnappy = bezier(0.18, 0.96, 0.28, 1);
+    const easeSmooth = bezier(0.45, 0, 0.2, 1);
+    const easeOut = bezier(0.16, 1, 0.3, 1);
+    const easeCard = bezier(0.2, 1.08, 0.3, 1);
+    const ramp = (f, start, dur, fn = easeOut) => fn(clamp((f - start) / Math.max(0.001, dur), 0, 1));
+
+    function applyFrame(f) {
+      if (reduced) {
+        if (textEl) textEl.textContent = promptText;
+        return;
+      }
+
+      // 1. Capsule lands quickly (opacity full in 2f, scale 1.22->1 snappy over 20f, defocus 5px->0 over 14f)
+      const appear = clamp(f / 2, 0, 1);
+      const land = ramp(f, 0, 20, easeSnappy);
+      const defocus = 5 * (1 - ramp(f, 0, 14, easeOut));
+
+      // 2. Dictation text types uniformly (f8 -> f70)
+      const typeStart = 8;
+      const typeDur = 62;
+      const typeP = clamp((f - typeStart) / typeDur, 0, 1);
+      const n = Math.floor(typeP * promptText.length + 1e-6);
+      if (textEl) textEl.textContent = promptText.slice(0, n);
+
+      // 3. Cursor leads early (f2) and gracefully retreats after typing finishes (f72..f80)
+      const caret = clamp((f - 2) / 2, 0, 1) * (1 - ramp(f, 72, 8, easeOut));
+      if (caretEl) caretEl.style.opacity = caret.toFixed(3);
+
+      // 4. Single causal glow variable g: 1 -> 0 across typing window (f10..f76)
+      const g = 1 - ramp(f, 10, 66, easeSmooth);
+      const cardPop = ramp(f, 80, 22, easeCard);
+      const stackLift = mix(0, -44, ramp(f, 78, 22, easeSmooth));
+
+      if (pillEl) {
+        const s = mix(ENTRY_SCALE, 1, land);
+        pillEl.style.opacity = appear.toFixed(3);
+        pillEl.style.transform = `translateY(${stackLift.toFixed(2)}px) scale(${s.toFixed(4)})`;
+        pillEl.style.filter = defocus > 0.1 ? `blur(${defocus.toFixed(2)}px)` : "none";
+        const glowBlur = (46 * g * GLOW_MULT).toFixed(1);
+        const glowPct = Math.round(clamp(40 * g * GLOW_MULT, 0, 58));
+        pillEl.style.boxShadow = [
+          `0 0 ${glowBlur}px color-mix(in srgb, var(--accent-warm, var(--accent)) ${glowPct}%, transparent)`,
+          `var(--shadow-elevated, 0 24px 56px color-mix(in srgb, var(--ink) 14%, transparent))`,
+        ].join(", ");
+      }
+      if (innerGlowEl) innerGlowEl.style.opacity = clamp(g * GLOW_MULT, 0, 1).toFixed(3);
+      if (specEl) specEl.style.opacity = clamp(0.72 * g * GLOW_MULT, 0, 1).toFixed(3);
+      if (sunEl) sunEl.style.opacity = clamp(0.24 + 0.76 * g * GLOW_MULT, 0, 1).toFixed(3);
+      if (floorEl) floorEl.style.opacity = clamp(appear * g * GLOW_MULT, 0, 1).toFixed(3);
+
+      // Gentle ambient drift behind frosted glass
+      orbs.forEach((orb, i) => {
+        const dx = Math.sin(f / 32 + i * 1.9) * 8;
+        orb.style.transform = `translate(-50%, -50%) translateX(${dx.toFixed(2)}px)`;
+      });
+
+      // 5. Reactive voice waveform bars + button transitioning solid warm -> crisp neutral outline
+      if (btnEl) {
+        const warmPct = Math.round(clamp(92 * g, 0, 100));
+        btnEl.style.background = `color-mix(in srgb, var(--accent-warm, var(--accent)) ${warmPct}%, transparent)`;
+        btnEl.style.borderColor = g > 0.35
+          ? "color-mix(in srgb, var(--surface) 45%, transparent)"
+          : "color-mix(in srgb, var(--ink) 18%, transparent)";
+      }
+      const activeWave = 0.25 + 0.75 * g;
+      bars.forEach((bar, i) => {
+        const h = BASE_BARS[i] + Math.sin(f * 0.48 + i * 1.6) * (4.6 * activeWave);
+        bar.style.height = `${Math.max(6, h).toFixed(1)}px`;
+        const fgPct = Math.round(clamp(g * 100, 0, 100));
+        bar.style.background = `color-mix(in srgb, var(--surface) ${fgPct}%, var(--muted))`;
+      });
+
+      // 6. Executed command card snaps cleanly below once dictation resolves
+      if (cardEl) {
+        const op = ramp(f, 80, 12, easeOut);
+        const y = mix(-18, 0, cardPop);
+        const sc = mix(0.95, 1, cardPop);
+        cardEl.style.opacity = op.toFixed(3);
+        cardEl.style.transform = `translate(-50%, ${y.toFixed(2)}px) scale(${sc.toFixed(4)})`;
+      }
+
+      if (brandEl) {
+        brandEl.style.opacity = (0.72 + 0.28 * ramp(f, 6, 18, easeOut)).toFixed(3);
+      }
+    }
+
+    let lastFrame = reduced ? TOTAL_FRAMES : 0;
+    let manualLock = false;
+    let replayRaf = 0;
+    let replayStartTs = 0;
+
+    function tickReplay(now) {
+      const elapsedF = ((now - replayStartTs) / 1000) * 30;
+      lastFrame = Math.min(TOTAL_FRAMES, elapsedF);
+      applyFrame(lastFrame);
+      if (elapsedF < TOTAL_FRAMES) {
+        replayRaf = requestAnimationFrame(tickReplay);
+      } else {
+        replayRaf = 0;
+        manualLock = false;
+      }
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      manualLock = true;
+      if (replayRaf) cancelAnimationFrame(replayRaf);
+      replayStartTs = performance.now();
+      lastFrame = 0;
+      applyFrame(0);
+      replayRaf = requestAnimationFrame(tickReplay);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+
+    applyFrame(lastFrame);
+
+    function setProgress(t) {
+      if (manualLock) return;
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastFrame = p * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        if (replayRaf) cancelAnimationFrame(replayRaf);
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+      },
+    };
+  };
+</script>

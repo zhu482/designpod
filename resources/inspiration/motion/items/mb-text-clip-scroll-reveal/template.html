@@ -1,0 +1,408 @@
+<!-- MOTION BLOCK: mb-text-clip-scroll-reveal | MIT adapted from codrops/TextClipScroll | Zero-SVG pure clip-path wipe + opposing giant display parallax + hero photo depth zoom | scroll & setProgress(t ∈ [0,1]) -->
+<section class="mb-tcs" data-motion-id="mb-text-clip-scroll-reveal">
+  <div class="mb-tcs__sticky">
+    <div class="mb-tcs__frame">
+      <div class="mb-tcs__top-bar">
+        <span class="mb-tcs__eyebrow" data-slot="eyebrow">ISSUE 04 · OPTICAL REVEAL</span>
+        <span class="mb-tcs__readout" aria-hidden="true">CLIP 00%</span>
+      </div>
+
+      <div class="mb-tcs__cinema">
+        <div class="mb-tcs__type-row mb-tcs__type-row--top">
+          <span class="mb-tcs__ghost" aria-hidden="true" data-ghost="top">OPTICS</span>
+          <h2 class="mb-tcs__display mb-tcs__display--top" data-slot="headline_top">OPTICS</h2>
+        </div>
+
+        <figure class="mb-tcs__aperture">
+          <img class="mb-tcs__media" data-slot="photo_2" src="" alt="现代建筑光学棱镜主视觉" />
+          <div class="mb-tcs__aperture-sheen" aria-hidden="true"></div>
+          <div class="mb-tcs__aperture-rim" aria-hidden="true"></div>
+        </figure>
+
+        <div class="mb-tcs__type-row mb-tcs__type-row--bottom">
+          <span class="mb-tcs__ghost" aria-hidden="true" data-ghost="bottom">MONOLITH</span>
+          <h2 class="mb-tcs__display mb-tcs__display--bottom" data-slot="headline_bottom">MONOLITH</h2>
+        </div>
+      </div>
+
+      <div class="mb-tcs__foot">
+        <p class="mb-tcs__sub" data-slot="subcopy">双行巨字反向视差擦除，同步驱动中央主视觉取景窗展开与景深回缩。</p>
+        <div class="mb-tcs__rule" aria-hidden="true"><i class="mb-tcs__rule-fill"></i></div>
+      </div>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-text-clip-scroll-reveal">
+  .mb-tcs {
+    position: relative;
+    height: 230vh;
+    width: 100%;
+    background: var(--bg);
+    color: var(--ink);
+  }
+  .mb-tcs.is-preview {
+    height: calc(100vh - 36px);
+    min-height: 240px;
+  }
+  .mb-tcs__sticky {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    width: 100%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(ellipse 68% 55% at 50% 50%, color-mix(in srgb, var(--surface) 70%, transparent), transparent 76%),
+      var(--bg);
+  }
+  .mb-tcs.is-preview .mb-tcs__sticky {
+    position: relative;
+    height: 100%;
+    border-radius: 20px;
+    border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  }
+  .mb-tcs__frame {
+    position: relative;
+    width: 100%;
+    max-width: 1080px;
+    height: 100%;
+    max-height: 760px;
+    padding: clamp(18px, 3.6vh, 38px) clamp(20px, 4vw, 48px);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: clamp(10px, 2vh, 18px);
+  }
+  .mb-tcs__top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    z-index: 5;
+  }
+  .mb-tcs__eyebrow {
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.13em;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 92%, transparent);
+  }
+  .mb-tcs__readout {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-tcs__cinema {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .mb-tcs__aperture {
+    position: relative;
+    width: min(780px, 94%);
+    height: clamp(190px, 50%, 340px);
+    margin: clamp(8px, 1.4vh, 14px) 0;
+    border-radius: 20px;
+    overflow: hidden;
+    background: var(--surface-subtle, var(--surface));
+    box-shadow: var(--shadow-elevated, 0 28px 64px color-mix(in srgb, var(--ink) 14%, transparent));
+    clip-path: inset(18% 12% 18% 12% round 22px);
+    z-index: 2;
+    will-change: clip-path, transform;
+  }
+  .mb-tcs__media {
+    position: absolute;
+    inset: -8%;
+    width: 116%;
+    height: 116%;
+    object-fit: cover;
+    display: block;
+    transform-origin: center center;
+    transform: scale(1.26) translate3d(-4%, -3%, 0);
+    will-change: transform;
+  }
+  .mb-tcs__aperture-sheen {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bg) 10%, transparent) 0%,
+      transparent 40%,
+      color-mix(in srgb, var(--bg) 18%, transparent) 100%
+    );
+  }
+  .mb-tcs__aperture-rim {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: 20px;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 95%, transparent);
+  }
+  .mb-tcs__type-row {
+    position: relative;
+    width: 100%;
+    display: grid;
+    place-items: center;
+    z-index: 4;
+    pointer-events: none;
+    line-height: 0.88;
+  }
+  .mb-tcs__ghost,
+  .mb-tcs__display {
+    grid-area: 1 / 1;
+    margin: 0;
+    font-size: clamp(42px, 9.2vw, 112px);
+    font-weight: 860;
+    letter-spacing: -0.055em;
+    line-height: 0.9;
+    text-transform: uppercase;
+    white-space: nowrap;
+    will-change: transform, clip-path;
+  }
+  .mb-tcs__ghost {
+    color: var(--ink);
+    opacity: 0.1;
+    user-select: none;
+  }
+  .mb-tcs__display {
+    color: var(--ink);
+    clip-path: inset(0 100% 0 0);
+  }
+  .mb-tcs__display--bottom {
+    clip-path: inset(0 0 0 100%);
+  }
+  .mb-tcs__foot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+    z-index: 5;
+  }
+  .mb-tcs__sub {
+    margin: 0;
+    font-size: clamp(12px, 1.3vw, 14px);
+    line-height: 1.5;
+    color: var(--muted);
+    max-width: 52ch;
+    will-change: opacity, transform;
+  }
+  .mb-tcs__rule {
+    width: min(280px, 55%);
+    height: 2px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--ink) 12%, transparent);
+  }
+  .mb-tcs__rule-fill {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--accent, var(--ink));
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
+  }
+  @media (max-width: 680px) {
+    .mb-tcs__ghost,
+    .mb-tcs__display {
+      font-size: clamp(34px, 12vw, 60px);
+    }
+    .mb-tcs__aperture {
+      width: 100%;
+      height: 44%;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-tcs {
+      height: auto !important;
+    }
+    .mb-tcs__sticky {
+      position: relative;
+      height: auto;
+      min-height: 500px;
+    }
+    .mb-tcs__aperture {
+      clip-path: none !important;
+      transform: none !important;
+    }
+    .mb-tcs__media {
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      transform: scale(1) !important;
+    }
+    .mb-tcs__display,
+    .mb-tcs__ghost,
+    .mb-tcs__sub {
+      clip-path: none !important;
+      transform: none !important;
+      opacity: 1 !important;
+    }
+    .mb-tcs__ghost {
+      display: none;
+    }
+  }
+</style>
+<script data-motion-block="mb-text-clip-scroll-reveal">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-text-clip-scroll-reveal"] = function mountTextClipScrollReveal(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const aperture = root.querySelector(".mb-tcs__aperture");
+    const media = root.querySelector(".mb-tcs__media");
+    const rim = root.querySelector(".mb-tcs__aperture-rim");
+    const topDisplay = root.querySelector(".mb-tcs__display--top");
+    const botDisplay = root.querySelector(".mb-tcs__display--bottom");
+    const topGhost = root.querySelector('[data-ghost="top"]');
+    const botGhost = root.querySelector('[data-ghost="bottom"]');
+    const sub = root.querySelector(".mb-tcs__sub");
+    const readout = root.querySelector(".mb-tcs__readout");
+    const ruleFill = root.querySelector(".mb-tcs__rule-fill");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const isPreview = opts.scroll === false;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+    // Sync ghost backdrop copy to live headline slots when edited externally
+    if (topDisplay && topGhost) topGhost.textContent = topDisplay.textContent || "";
+    if (botDisplay && botGhost) botGhost.textContent = botDisplay.textContent || "";
+
+    const parallaxPct = typeof opts.parallax_pct === "number" ? clamp(opts.parallax_pct, 6, 24) : 14;
+    if (isPreview) {
+      root.classList.add("is-preview");
+    } else if (typeof opts.runway_vh === "number" && !reduced) {
+      root.style.height = `${clamp(opts.runway_vh, 180, 300)}vh`;
+    }
+
+    // Exact cubic & expo easing curves replacing upstream GSAP timelines
+    const easeOutExpo = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
+    const easeInOutCubic = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+
+    function render(t) {
+      const p = clamp(t, 0, 1);
+      if (reduced) return;
+
+      const compact = window.innerWidth < 680;
+      const para = compact ? parallaxPct * 0.45 : parallaxPct;
+
+      // Phase-synchronized clip wipe for top (L→R) and bottom (R→L) monumental words
+      const topWipe = easeOutExpo(clamp(p / 0.62, 0, 1));
+      const botWipe = easeOutExpo(clamp((p - 0.1) / 0.62, 0, 1));
+      const glide = easeInOutCubic(p);
+
+      // Opposing horizontal drift echoing upstream Codrops TextClipScroll clipPath xPercent
+      const topX = para * (0.55 - glide * 1.1);
+      const botX = -para * (0.55 - glide * 1.1);
+
+      if (topGhost) topGhost.style.transform = `translate3d(${topX.toFixed(2)}%, 0, 0)`;
+      if (botGhost) botGhost.style.transform = `translate3d(${botX.toFixed(2)}%, 0, 0)`;
+
+      if (topDisplay) {
+        const rightInset = (1 - topWipe) * 100;
+        topDisplay.style.clipPath = `inset(0 ${rightInset.toFixed(2)}% 0 0)`;
+        topDisplay.style.transform = `translate3d(${topX.toFixed(2)}%, 0, 0)`;
+      }
+      if (botDisplay) {
+        const leftInset = (1 - botWipe) * 100;
+        botDisplay.style.clipPath = `inset(0 0 0 ${leftInset.toFixed(2)}%)`;
+        botDisplay.style.transform = `translate3d(${botX.toFixed(2)}%, 0, 0)`;
+      }
+
+      // Aperture expansion with subtle opposing tilt & inner depth zoom (1.28 → 1.0)
+      const open = easeInOutCubic(clamp(p / 0.72, 0, 1));
+      const iy = (1 - open) * (compact ? 12 : 17);
+      const ix = (1 - open) * (compact ? 6 : 13);
+      const rad = 22 - open * 6;
+      const tilt = (1 - open) * -1.4;
+
+      if (aperture) {
+        aperture.style.clipPath = `inset(${iy.toFixed(2)}% ${ix.toFixed(2)}% ${iy.toFixed(2)}% ${ix.toFixed(2)}% round ${rad.toFixed(1)}px)`;
+        aperture.style.transform = `perspective(1200px) rotateX(${tilt.toFixed(2)}deg) scale(${(0.95 + open * 0.05).toFixed(4)})`;
+      }
+      if (rim) {
+        rim.style.borderRadius = `${rad.toFixed(1)}px`;
+      }
+      if (media) {
+        // Upstream opposing inner motion + dramatic counter-zoom
+        const scale = 1.28 - p * 0.28;
+        const shiftX = -4.5 + p * 9.0;
+        const shiftY = -3.5 + p * 7.0;
+        media.style.transform = `scale(${scale.toFixed(4)}) translate3d(${shiftX.toFixed(2)}%, ${shiftY.toFixed(2)}%, 0)`;
+      }
+      if (sub) {
+        const subReveal = easeOutExpo(clamp((p - 0.14) / 0.48, 0, 1));
+        sub.style.opacity = (0.42 + subReveal * 0.58).toFixed(3);
+        sub.style.transform = `translate3d(0, ${((1 - subReveal) * 14).toFixed(1)}px, 0)`;
+      }
+      if (readout) {
+        readout.textContent = `CLIP ${String(Math.round(p * 100)).padStart(2, "0")}%`;
+      }
+      if (ruleFill) {
+        ruleFill.style.transform = `scaleX(${p.toFixed(4)})`;
+      }
+    }
+
+    let externalLocked = false;
+    function setProgress(t) {
+      externalLocked = true;
+      render(t);
+    }
+
+    let rafId = 0;
+    let active = true;
+    let smoothY = window.scrollY;
+    let last = performance.now();
+
+    const onScroll = () => {
+      externalLocked = false;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        active = entries[0].isIntersecting;
+      },
+      { rootMargin: "120px" },
+    );
+    io.observe(root);
+
+    render(isPreview ? 0.58 : 0);
+
+    if (!reduced && !isPreview) {
+      const frame = (now) => {
+        const dt = Math.min((now - last) / 1000, 1 / 30);
+        last = now;
+        if (active && !document.hidden && !externalLocked) {
+          smoothY += (window.scrollY - smoothY) * (1 - Math.exp(-11 * dt));
+          const span = Math.max(1, root.offsetHeight - window.innerHeight);
+          render((smoothY - root.offsetTop) / span);
+        }
+        rafId = requestAnimationFrame(frame);
+      };
+      rafId = requestAnimationFrame(frame);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        cancelAnimationFrame(rafId);
+        io.disconnect();
+        window.removeEventListener("scroll", onScroll);
+      },
+    };
+  };
+</script>

@@ -1,0 +1,130 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-whip-pan-transition",
+  "name": "急刹甩镜方向模糊转场",
+  "name_en": "Whip-Pan Directional Blur Transition",
+  "category": "transitions",
+  "tags": [
+    "whip-pan",
+    "whip-brake",
+    "motion-blur",
+    "directional-blur",
+    "speed-curve",
+    "mechanical-counter",
+    "甩镜转场",
+    "方向模糊",
+    "急刹落位",
+    "横向交棒"
+  ],
+  "content_shape": "single-hero-media",
+  "narrative_jobs": [
+    "reveal-payoff",
+    "organize-items"
+  ],
+  "energy_role": "choreographed",
+  "feel": "crisp",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "section",
+    "hero",
+    "full-bleed"
+  ],
+  "intents": [
+    "reveal",
+    "navigate",
+    "showcase"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "融合 ShotCraft WhipPanReal 与 WhipBrakeReal 的物理精髓：用连续速度积分曲线（3f 起步 + exp(-6u/60) 衰减）驱动整条横向画廊，前 12f 疾速甩出 70% 路程并按瞬时速度施加纯水平方向性运动模糊，后段长尾急刹阻尼回弹落定；同一位移曲线同步驱动机械滚轮索引器（Nº 01→02）与刻度播放头。",
+  "use_when": [
+    "快节奏功能段连打或摄影画册章节间的高能量横向交棒",
+    "落点需要观众立刻读清画面内容（长尾急刹提供视线缓冲坡道）",
+    "宣传片、作品集与产品发布页的动感切片切换"
+  ],
+  "avoid_when": [
+    "要求绝对安静克制、无水平位移感的文档正文区",
+    "多张图片同时需要静态并排对比的表格场景"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏缩减刻度密度并保持居中单画幅急刹甩镜体验",
+    "reduced_motion": "禁用水平甩镜与方向模糊，切换为干净的即时切帧与刻度归位"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部眉题文案"
+    },
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "甩镜起点的第 1 幕摄影画幅"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "急刹落定的第 2 幕摄影画幅"
+    }
+  ],
+  "params": {
+    "duration_ms": {
+      "default": 3400,
+      "range": [
+        1800,
+        5200
+      ],
+      "desc": "完整停留→急甩→长尾急刹周期时长（毫秒）"
+    },
+    "blur_gain": {
+      "default": 28,
+      "range": [
+        10,
+        48
+      ],
+      "desc": "峰值速度对应的水平方向模糊半径（像素）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:whip-pan",
+    "license": "Apache-2.0"
+  }
+}

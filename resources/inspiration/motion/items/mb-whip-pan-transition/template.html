@@ -1,0 +1,755 @@
+<!-- MOTION BLOCK: mb-whip-pan-transition | ShotCraft Apache-2.0 velocity-coupled whip-pan with directional motion blur & mechanical drum counter -->
+<section class="mb-wpt" data-motion-id="mb-whip-pan-transition">
+  <!-- Zero-dimension SVG filter def (no viewBox) for true horizontal-only directional motion blur -->
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute;pointer-events:none">
+    <defs>
+      <filter id="mb-wpt-hblur" x="-30%" y="-4%" width="160%" height="108%">
+        <feGaussianBlur class="mb-wpt__blur-node" in="SourceGraphic" stdDeviation="0 0" />
+      </filter>
+    </defs>
+  </svg>
+
+  <header class="mb-wpt__head">
+    <div class="mb-wpt__head-left">
+      <span class="mb-wpt__eyebrow" data-slot="eyebrow">
+        <span class="mb-wpt__dot" aria-hidden="true"></span>
+        WHIP PAN · 急刹甩镜交棒
+      </span>
+      <div class="mb-wpt__pills" role="tablist" aria-label="选择画幅">
+        <button type="button" class="mb-wpt__pill is-active" role="tab" aria-selected="true" data-idx="0">01</button>
+        <button type="button" class="mb-wpt__pill" role="tab" aria-selected="false" data-idx="1">02</button>
+      </div>
+    </div>
+
+    <!-- Synchronized mechanical drum index counter (ShotCraft WhipBrakeReal) -->
+    <div class="mb-wpt__counter" aria-live="polite">
+      <span class="mb-wpt__no">Nº</span>
+      <span class="mb-wpt__wheel-static">0</span>
+      <span class="mb-wpt__wheel" aria-hidden="true">
+        <span class="mb-wpt__wheel-strip">
+          <span>1</span><span>2</span><span>3</span>
+        </span>
+      </span>
+      <span class="mb-wpt__total">/ 02</span>
+    </div>
+  </header>
+
+  <div class="mb-wpt__stage" role="button" tabindex="0" aria-label="点击触发水平急刹甩镜转场">
+    <div class="mb-wpt__pool" aria-hidden="true">
+      <img data-pool="0" data-slot="photo_1" alt="前幕摄影画幅" />
+      <img data-pool="1" data-slot="photo_2" alt="后幕摄影画幅" />
+    </div>
+
+    <!-- Moving gallery rail with directional horizontal blur driven by instantaneous velocity -->
+    <div class="mb-wpt__blur-wrap">
+      <div class="mb-wpt__rail">
+        <article class="mb-wpt__panel mb-wpt__panel--0">
+          <div class="mb-wpt__plate mb-wpt__plate--a"></div>
+          <div class="mb-wpt__photo mb-wpt__photo--a"></div>
+          <div class="mb-wpt__veil"></div>
+          <div class="mb-wpt__cap">
+            <span class="mb-wpt__kicker">01 · DEPARTURE FRAME</span>
+            <h2 class="mb-wpt__title">疾速起势，甩出视野</h2>
+          </div>
+        </article>
+
+        <!-- Minimal tonal seam corridor between frames -->
+        <div class="mb-wpt__gap" aria-hidden="true">
+          <span class="mb-wpt__gap-mark"></span>
+        </div>
+
+        <article class="mb-wpt__panel mb-wpt__panel--1">
+          <div class="mb-wpt__plate mb-wpt__plate--b"></div>
+          <div class="mb-wpt__photo mb-wpt__photo--b"></div>
+          <div class="mb-wpt__veil"></div>
+          <div class="mb-wpt__cap">
+            <span class="mb-wpt__kicker">02 · BRAKE SETTLE</span>
+            <h2 class="mb-wpt__title">长尾急刹，稳稳落位</h2>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <!-- Speed telemetry chip -->
+    <div class="mb-wpt__speed" aria-hidden="true">
+      <span class="mb-wpt__speed-val">0</span>
+      <span>px/f</span>
+    </div>
+
+    <!-- Bottom synchronized precision ruler + fixed accent playhead needle -->
+    <div class="mb-wpt__ruler-wrap" aria-hidden="true">
+      <div class="mb-wpt__ruler">
+        <div class="mb-wpt__ticks"></div>
+      </div>
+      <div class="mb-wpt__playhead">
+        <span class="mb-wpt__head-tri"></span>
+        <span class="mb-wpt__head-stem"></span>
+      </div>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-whip-pan-transition">
+  .mb-wpt {
+    --wpt-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    padding: 8px 6px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    color: var(--ink);
+    box-sizing: border-box;
+  }
+  .mb-wpt__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .mb-wpt__head-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .mb-wpt__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .mb-wpt__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+  }
+  .mb-wpt__pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .mb-wpt__pill {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    padding: 3px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 220ms var(--wpt-ease), color 220ms var(--wpt-ease);
+  }
+  .mb-wpt__pill.is-active {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .mb-wpt__counter {
+    display: inline-flex;
+    align-items: baseline;
+    font-family: Georgia, "Times New Roman", serif;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    color: var(--ink);
+  }
+  .mb-wpt__no {
+    font-style: italic;
+    font-size: 14px;
+    color: var(--muted);
+    margin-right: 5px;
+  }
+  .mb-wpt__wheel-static,
+  .mb-wpt__wheel {
+    font-size: 32px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    display: inline-block;
+    height: 1em;
+    line-height: 1;
+  }
+  .mb-wpt__wheel {
+    position: relative;
+    width: 0.62em;
+    overflow: hidden;
+    vertical-align: bottom;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, var(--ink) 18%, var(--ink) 82%, transparent 100%);
+    mask-image: linear-gradient(180deg, transparent 0%, var(--ink) 18%, var(--ink) 82%, transparent 100%);
+  }
+  .mb-wpt__wheel-strip {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    will-change: transform, filter;
+  }
+  .mb-wpt__wheel-strip span {
+    height: 1em;
+    line-height: 1;
+    text-align: center;
+  }
+  .mb-wpt__total {
+    font-size: 14px;
+    color: var(--muted);
+    margin-left: 5px;
+  }
+  .mb-wpt__stage {
+    position: relative;
+    flex: 1;
+    min-height: 260px;
+    width: 100%;
+    border-radius: 22px;
+    overflow: hidden;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, var(--shadow-card));
+    cursor: pointer;
+    user-select: none;
+  }
+  .mb-wpt__stage:focus-visible,
+  .mb-wpt__pill:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .mb-wpt__pool {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .mb-wpt__blur-wrap {
+    position: absolute;
+    inset: 0 0 46px 0;
+    overflow: hidden;
+    will-change: filter;
+  }
+  .mb-wpt__rail {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: stretch;
+    width: calc(200% + 160px);
+    will-change: transform;
+  }
+  .mb-wpt__panel {
+    position: relative;
+    flex: 0 0 calc((100% - 160px) / 2);
+    height: 100%;
+    overflow: hidden;
+    will-change: transform, opacity;
+  }
+  .mb-wpt__gap {
+    flex: 0 0 160px;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--surface-subtle, var(--bg));
+  }
+  .mb-wpt__gap-mark {
+    width: 1px;
+    height: 44%;
+    background: color-mix(in srgb, var(--accent-warm, var(--ink)) 55%, transparent);
+  }
+  .mb-wpt__plate,
+  .mb-wpt__photo {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+  .mb-wpt__plate--a {
+    background:
+      radial-gradient(ellipse 72% 76% at 28% 30%, color-mix(in srgb, var(--accent-warm, var(--accent)) 48%, transparent), transparent 64%),
+      radial-gradient(ellipse 68% 72% at 80% 78%, color-mix(in srgb, var(--accent) 28%, transparent), transparent 68%),
+      linear-gradient(132deg, color-mix(in srgb, var(--surface) 76%, var(--bg)) 0%, color-mix(in srgb, var(--ink) 20%, var(--surface-subtle)) 100%);
+  }
+  .mb-wpt__plate--b {
+    background:
+      radial-gradient(ellipse 70% 74% at 68% 32%, color-mix(in srgb, var(--accent) 56%, transparent), transparent 62%),
+      radial-gradient(ellipse 62% 66% at 20% 76%, color-mix(in srgb, var(--accent-warm, var(--accent)) 36%, transparent), transparent 66%),
+      linear-gradient(156deg, color-mix(in srgb, var(--ink) 88%, var(--bg)) 0%, color-mix(in srgb, var(--ink) 68%, var(--accent)) 100%);
+  }
+  .mb-wpt__veil {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ink) 8%, transparent) 0%,
+      transparent 44%,
+      color-mix(in srgb, var(--ink) 62%, transparent) 100%
+    );
+  }
+  .mb-wpt__cap {
+    position: absolute;
+    left: clamp(22px, 3.6vw, 38px);
+    bottom: clamp(20px, 3.4vh, 32px);
+    right: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    pointer-events: none;
+  }
+  .mb-wpt__kicker {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 680;
+    letter-spacing: 0.16em;
+    color: color-mix(in srgb, var(--surface) 88%, transparent);
+  }
+  .mb-wpt__title {
+    margin: 0;
+    font-size: clamp(24px, 3.8vw, 38px);
+    font-weight: 760;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    color: var(--surface);
+  }
+  .mb-wpt__speed {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    z-index: 6;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 3px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .mb-wpt__speed-val {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .mb-wpt__ruler-wrap {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 46px;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .mb-wpt__ruler {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 100%;
+    will-change: transform;
+  }
+  .mb-wpt__ticks {
+    position: relative;
+    height: 100%;
+    display: flex;
+    align-items: flex-start;
+  }
+  .mb-wpt__tick {
+    flex: 0 0 auto;
+    position: relative;
+    width: 1px;
+    background: color-mix(in srgb, var(--ink) 26%, transparent);
+  }
+  .mb-wpt__tick--minor {
+    height: 9px;
+  }
+  .mb-wpt__tick--major {
+    height: 18px;
+    width: 1.5px;
+    background: color-mix(in srgb, var(--ink) 62%, transparent);
+  }
+  .mb-wpt__tick-num {
+    position: absolute;
+    top: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .mb-wpt__playhead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: none;
+    z-index: 7;
+  }
+  .mb-wpt__head-tri {
+    width: 0;
+    height: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 7px solid var(--accent-warm, var(--accent));
+  }
+  .mb-wpt__head-stem {
+    flex: 1;
+    width: 1.5px;
+    background: var(--accent-warm, var(--accent));
+  }
+  [data-preview-theme="obsidian"] .mb-wpt__plate--a {
+    background:
+      radial-gradient(ellipse 72% 76% at 28% 30%, color-mix(in srgb, var(--accent-warm, var(--accent)) 44%, transparent), transparent 64%),
+      radial-gradient(ellipse 68% 72% at 80% 78%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 68%),
+      linear-gradient(138deg, var(--surface) 0%, var(--bg) 100%);
+  }
+  [data-preview-theme="obsidian"] .mb-wpt__plate--b {
+    background:
+      radial-gradient(ellipse 70% 74% at 68% 32%, color-mix(in srgb, var(--accent) 52%, transparent), transparent 62%),
+      radial-gradient(ellipse 62% 66% at 20% 76%, color-mix(in srgb, var(--accent-warm, var(--accent)) 36%, transparent), transparent 66%),
+      linear-gradient(156deg, color-mix(in srgb, var(--accent) 18%, var(--bg)) 0%, var(--bg) 100%);
+  }
+  [data-preview-theme="obsidian"] .mb-wpt__kicker,
+  [data-preview-theme="obsidian"] .mb-wpt__title {
+    color: var(--ink);
+  }
+  [data-preview-theme="obsidian"] .mb-wpt__veil {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bg) 18%, transparent) 0%,
+      transparent 44%,
+      color-mix(in srgb, var(--bg) 78%, transparent) 100%
+    );
+  }
+  @media (max-width: 680px) {
+    .mb-wpt__speed { display: none; }
+    .mb-wpt__pills { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-wpt__blur-wrap,
+    .mb-wpt__wheel-strip {
+      filter: none !important;
+    }
+    .mb-wpt__pill {
+      transition: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-whip-pan-transition">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-whip-pan-transition"] = function mountWhipPanTransition(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const stage = root.querySelector(".mb-wpt__stage");
+    const blurWrap = root.querySelector(".mb-wpt__blur-wrap");
+    const blurNode = root.querySelector(".mb-wpt__blur-node");
+    const rail = root.querySelector(".mb-wpt__rail");
+    const panel0 = root.querySelector(".mb-wpt__panel--0");
+    const panel1 = root.querySelector(".mb-wpt__panel--1");
+    const photoA = root.querySelector(".mb-wpt__photo--a");
+    const photoB = root.querySelector(".mb-wpt__photo--b");
+    const wheelStrip = root.querySelector(".mb-wpt__wheel-strip");
+    const speedVal = root.querySelector(".mb-wpt__speed-val");
+    const ruler = root.querySelector(".mb-wpt__ruler");
+    const ticksEl = root.querySelector(".mb-wpt__ticks");
+    const pills = Array.from(root.querySelectorAll(".mb-wpt__pill"));
+    const poolImgs = Array.from(root.querySelectorAll(".mb-wpt__pool img"));
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const durationMs = typeof opts.duration_ms === "number" ? opts.duration_ms : 3400;
+    const blurGain = typeof opts.blur_gain === "number" ? opts.blur_gain : 28;
+    const GAP_PX = 160;
+    const TOTAL_F = 110;
+    const T0 = 22; // hold start
+    const WHIP_LEN = 60; // 12f fast blur burst (~70% distance) + 48f exponential brake tail
+
+    // Unique SVG filter ID per mounted instance so multiple cards never collide
+    const filterEl = root.querySelector("#mb-wpt-hblur");
+    const uid = `mb-wpt-hblur-${Math.random().toString(36).slice(2, 8)}`;
+    if (filterEl) filterEl.setAttribute("id", uid);
+
+    const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+
+    // ShotCraft WhipBrakeReal continuous velocity integral:
+    // v(u) = exp(-6u/60) * smoothstep(0, 3, u)
+    const STEP = 0.05;
+    const TABLE = (() => {
+      const n = Math.round(WHIP_LEN / STEP);
+      const vel = (u) => {
+        const r = clamp(u / 3, 0, 1);
+        return Math.exp((-6 * u) / WHIP_LEN) * r * r * (3 - 2 * r);
+      };
+      const out = new Float64Array(n + 1);
+      for (let i = 1; i <= n; i++) {
+        out[i] = out[i - 1] + ((vel((i - 1) * STEP) + vel(i * STEP)) * 0.5) * STEP;
+      }
+      const total = out[n] || 1;
+      for (let i = 0; i <= n; i++) out[i] /= total;
+      return out;
+    })();
+
+    function whipProgress(u) {
+      if (u <= 0) return 0;
+      if (u >= WHIP_LEN) return 1;
+      const x = u / STEP;
+      const i = Math.floor(x);
+      return TABLE[i] + (TABLE[i + 1] - TABLE[i]) * (x - i);
+    }
+
+    // Subtle damped overshoot settle at tail end of whip
+    function whipWithBrake(f) {
+      const base = whipProgress(f - T0);
+      const u = f - (T0 + WHIP_LEN);
+      if (u > 0 && u < 18) {
+        const damp = Math.exp(-u * 0.24) * Math.sin(u * 0.65) * 0.008;
+        return base + damp;
+      }
+      return base;
+    }
+
+    let stageW = 880;
+    const TICK_STEP = 36;
+
+    function buildRuler() {
+      if (!ticksEl) return;
+      ticksEl.innerHTML = "";
+      const totalTicks = 48;
+      const frag = document.createDocumentFragment();
+      for (let i = 0; i < totalTicks; i++) {
+        const isMajor = i % 5 === 0;
+        const tick = document.createElement("span");
+        tick.className = `mb-wpt__tick ${isMajor ? "mb-wpt__tick--major" : "mb-wpt__tick--minor"}`;
+        tick.style.marginRight = `${TICK_STEP}px`;
+        if (isMajor) {
+          const num = document.createElement("span");
+          num.className = "mb-wpt__tick-num";
+          const labelIdx = Math.round(i / 5);
+          num.textContent = String(labelIdx).padStart(2, "0");
+          tick.appendChild(num);
+        }
+        frag.appendChild(tick);
+      }
+      ticksEl.appendChild(frag);
+    }
+
+    function measure() {
+      if (!stage) return;
+      stageW = Math.max(240, stage.getBoundingClientRect().width);
+    }
+
+    function syncPhotos() {
+      [photoA, photoB].forEach((el, idx) => {
+        const img = poolImgs[idx];
+        const src = img ? img.getAttribute("src") || "" : "";
+        if (el && src && el.dataset.bgSrc !== src) {
+          el.dataset.bgSrc = src;
+          el.style.backgroundImage = `url("${src.replace(/"/g, '\\"')}")`;
+        }
+      });
+    }
+
+    function applyFrame(rawF, reverse = false) {
+      syncPhotos();
+      const f = clamp(rawF, 0, TOTAL_F);
+      const rawP = whipWithBrake(f);
+      const p = reverse ? 1 - rawP : rawP;
+      const travel = stageW + GAP_PX;
+
+      // Central-difference instantaneous velocity (px/frame) for SpeedBlur coupling
+      const pPrev = whipProgress(f - 0.5 - T0);
+      const pNext = whipProgress(f + 0.5 - T0);
+      const vPx = Math.abs(pNext - pPrev) * travel;
+      const blurSd = reduced ? 0 : Math.min(blurGain, vPx * 0.085);
+
+      const dx = p * travel;
+
+      if (reduced) {
+        const showB = p >= 0.5;
+        if (rail) rail.style.transform = `translate3d(${showB ? -travel : 0}px, 0, 0)`;
+        if (blurWrap) blurWrap.style.filter = "none";
+        if (wheelStrip) wheelStrip.style.transform = `translateY(${showB ? -1 : 0}em)`;
+        if (speedVal) speedVal.textContent = "0";
+        pills.forEach((pill, i) => {
+          const act = i === (showB ? 1 : 0);
+          pill.classList.toggle("is-active", act);
+          pill.setAttribute("aria-selected", act ? "true" : "false");
+        });
+        return;
+      }
+
+      if (rail) rail.style.transform = `translate3d(${(-dx).toFixed(2)}px, 0, 0)`;
+
+      // Apply pure horizontal directional SVG blur only during active whip velocity
+      if (blurNode && blurWrap) {
+        if (blurSd > 0.35) {
+          blurNode.setAttribute("stdDeviation", `${blurSd.toFixed(2)} 0`);
+          blurWrap.style.filter = `url(#${uid})`;
+        } else {
+          blurNode.setAttribute("stdDeviation", "0 0");
+          blurWrap.style.filter = "none";
+        }
+      }
+
+      // Subtle landing scale lift on settled target panel
+      const settledB = clamp((p - 0.85) / 0.15, 0, 1);
+      const settledA = clamp((0.15 - p) / 0.15, 0, 1);
+      if (panel0) panel0.style.transform = `scale(${(0.98 + 0.02 * settledA).toFixed(4)})`;
+      if (panel1) panel1.style.transform = `scale(${(0.98 + 0.02 * settledB).toFixed(4)})`;
+
+      // Mechanical drum wheel rolls continuously off the exact same camera curve
+      const wheelPos = clamp(p, 0, 1);
+      if (wheelStrip) {
+        const wBlur = Math.min(4, Math.abs(pNext - pPrev) * 26);
+        wheelStrip.style.transform = `translateY(${(-wheelPos).toFixed(4)}em)`;
+        wheelStrip.style.filter = wBlur > 0.25 ? `blur(${wBlur.toFixed(2)}px)` : "none";
+      }
+
+      // Precision ruler travels synchronously beneath fixed accent playhead needle
+      // Align tick group 01 at p=0 and tick group 02 at p=1 under stageW/2
+      const unitStride = (TICK_STEP + 1) * 5;
+      const startX = stageW * 0.5 - unitStride;
+      if (ruler) {
+        ruler.style.transform = `translate3d(${(startX - p * unitStride).toFixed(2)}px, 0, 0)`;
+      }
+
+      if (speedVal) speedVal.textContent = String(Math.round(vPx));
+      const activeIdx = p >= 0.5 ? 1 : 0;
+      pills.forEach((pill, i) => {
+        const act = i === activeIdx;
+        pill.classList.toggle("is-active", act);
+        pill.setAttribute("aria-selected", act ? "true" : "false");
+      });
+    }
+
+    let rafId = 0;
+    let startTs = 0;
+    let externalDriven = false;
+    let currentFrame = 0;
+    let currentReverse = false;
+
+    function stopLoop() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function playLoop(fromF = 0, reverse = false) {
+      stopLoop();
+      currentReverse = reverse;
+      if (reduced) {
+        applyFrame(reverse ? 0 : TOTAL_F, reverse);
+        return;
+      }
+      startTs = performance.now() - (fromF / TOTAL_F) * durationMs;
+      const tick = (now) => {
+        if (externalDriven) return;
+        let f = ((now - startTs) / durationMs) * TOTAL_F;
+        if (f >= TOTAL_F) {
+          f = f % TOTAL_F;
+          currentReverse = !currentReverse;
+          startTs = now - (f / TOTAL_F) * durationMs;
+        }
+        currentFrame = f;
+        applyFrame(f, currentReverse);
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function triggerWhipTo(targetIdx) {
+      externalDriven = false;
+      const wantReverse = targetIdx === 0;
+      playLoop(T0 - 4, wantReverse);
+    }
+
+    function setProgress(t) {
+      externalDriven = true;
+      stopLoop();
+      currentReverse = false;
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      currentFrame = p * TOTAL_F;
+      applyFrame(currentFrame, false);
+    }
+
+    const onStageClick = () => {
+      const next = currentReverse ? 1 : 0;
+      triggerWhipTo(next);
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        onStageClick();
+      }
+    };
+    if (stage) {
+      stage.addEventListener("click", onStageClick);
+      stage.addEventListener("keydown", onKeyDown);
+    }
+
+    const pillHandlers = pills.map((pill, i) => {
+      const fn = (e) => {
+        e.stopPropagation();
+        triggerWhipTo(i);
+      };
+      pill.addEventListener("click", fn);
+      return [pill, fn];
+    });
+
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          measure();
+          applyFrame(currentFrame, currentReverse);
+        })
+      : null;
+    if (ro && stage) ro.observe(stage);
+
+    const mo = new MutationObserver(() => applyFrame(currentFrame, currentReverse));
+    poolImgs.forEach((img) => mo.observe(img, { attributes: true, attributeFilter: ["src"] }));
+
+    buildRuler();
+    measure();
+    applyFrame(reduced ? TOTAL_F : 0, false);
+    if (!reduced) playLoop(0, false);
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        stopLoop();
+        mo.disconnect();
+        if (ro) ro.disconnect();
+        if (stage) {
+          stage.removeEventListener("click", onStageClick);
+          stage.removeEventListener("keydown", onKeyDown);
+        }
+        pillHandlers.forEach(([el, fn]) => el.removeEventListener("click", fn));
+      },
+    };
+  };
+</script>

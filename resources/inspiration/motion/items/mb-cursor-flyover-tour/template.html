@@ -1,0 +1,1206 @@
+<!-- MOTION BLOCK: mb-cursor-flyover-tour | Apache-2.0 adapted from Vincentwei1021/video-shotcraft:camera/cursor-flyover | decoupled cursor-leads/camera-follows tour + 8% flight hop + 22px constant screen-space pointer + ripple triggers | auto-preview & setProgress(t ∈ [0,1]) -->
+<section class="mb-cfly" data-motion-id="mb-cursor-flyover-tour" aria-label="光标导游四站巡览镜头">
+  <div class="mb-cfly__stage">
+    <div class="mb-cfly__blur">
+      <div class="mb-cfly__world">
+        <!-- App Shell -->
+        <div class="mb-cfly__shell">
+          <!-- Top Bar -->
+          <div class="mb-cfly__topbar">
+            <div class="mb-cfly__brand">
+              <span class="mb-cfly__mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="8"></circle>
+                  <path d="M12 4v8l5 3"></path>
+                </svg>
+              </span>
+              <span data-slot="eyebrow">designpod</span>
+            </div>
+            <nav class="mb-cfly__nav" aria-hidden="true">
+              <span class="is-active">Overview</span>
+              <span>Shots</span>
+              <span>Renders</span>
+              <span>Releases</span>
+            </nav>
+            <div class="mb-cfly__top-right">
+              <span class="mb-cfly__search" data-slot="subcopy">Search shots  ⌘K</span>
+              <span class="mb-cfly__avatar" aria-hidden="true"></span>
+            </div>
+          </div>
+
+          <!-- Module 1: Frames Rendered -->
+          <article class="mb-cfly__mod" data-mod="0" style="left:30px;top:76px;width:560px;height:320px;">
+            <h3 class="mb-cfly__mtitle" data-slot="headline">Frames rendered</h3>
+            <p class="mb-cfly__mmeta" data-m1-meta>Last 30 days</p>
+            <div class="mb-cfly__seg" aria-hidden="true">
+              <i class="mb-cfly__seg-thumb" data-m1-thumb></i>
+              <span>7D</span>
+              <span class="is-on" data-m1-30>30D</span>
+              <span data-m1-90>90D</span>
+            </div>
+            <div class="mb-cfly__big-wrap">
+              <div class="mb-cfly__big" data-m1-old>2.48M</div>
+              <div class="mb-cfly__big" data-m1-new>7.31M</div>
+            </div>
+            <span class="mb-cfly__delta" data-m1-delta>▲ 18.2%</span>
+            <div class="mb-cfly__bars" data-m1-bars aria-hidden="true"></div>
+          </article>
+
+          <!-- Module 2: Shot Previews (HiDPI Canvas Curve) -->
+          <article class="mb-cfly__mod" data-mod="1" style="left:610px;top:76px;width:560px;height:320px;">
+            <h3 class="mb-cfly__mtitle">Shot previews</h3>
+            <p class="mb-cfly__mmeta">Weekly · Sep</p>
+            <span class="mb-cfly__stat-r">48.2k</span>
+            <canvas class="mb-cfly__canvas" width="1120" height="640" data-m2-canvas></canvas>
+            <div class="mb-cfly__tooltip" data-m2-tip>
+              <span class="mb-cfly__tip-date">SEP 22</span>
+              <div class="mb-cfly__tip-row"><strong>51,204</strong><b>+12%</b></div>
+            </div>
+          </article>
+
+          <!-- Module 3: Top Shots (Left Bottom) -->
+          <article class="mb-cfly__mod" data-mod="3" style="left:30px;top:414px;width:560px;height:320px;">
+            <h3 class="mb-cfly__mtitle">Top shots</h3>
+            <p class="mb-cfly__mmeta">By renders this month</p>
+            <div class="mb-cfly__list">
+              <div class="mb-cfly__item">
+                <span class="mb-cfly__chk"></span>
+                <span class="mb-cfly__iname">Crash zoom</span>
+                <span class="mb-cfly__itag">Camera</span>
+                <span class="mb-cfly__ival">4,280</span>
+              </div>
+              <div class="mb-cfly__item is-target" data-m4-row>
+                <i class="mb-cfly__row-bar" data-m4-bar></i>
+                <span class="mb-cfly__chk" data-m4-chk>
+                  <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4.5 10.5 L8.3 14.2 L15.5 6.2" stroke-dasharray="20" stroke-dashoffset="20" data-m4-tick></path>
+                  </svg>
+                </span>
+                <span class="mb-cfly__iname">Cursor flyover</span>
+                <span class="mb-cfly__itag">Camera</span>
+                <span class="mb-cfly__ival">3,125</span>
+              </div>
+              <div class="mb-cfly__item">
+                <span class="mb-cfly__chk"></span>
+                <span class="mb-cfly__iname">Text as mask</span>
+                <span class="mb-cfly__itag">Opening</span>
+                <span class="mb-cfly__ival">1,890</span>
+              </div>
+              <div class="mb-cfly__item">
+                <span class="mb-cfly__chk"></span>
+                <span class="mb-cfly__iname">Logo sting</span>
+                <span class="mb-cfly__itag">Outro</span>
+                <span class="mb-cfly__ival">941</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Module 4: Release Flags (Right Bottom) -->
+          <article class="mb-cfly__mod" data-mod="2" style="left:610px;top:414px;width:560px;height:320px;">
+            <h3 class="mb-cfly__mtitle">Release · v4.2</h3>
+            <p class="mb-cfly__mmeta">Feature flags</p>
+            <div class="mb-cfly__flags">
+              <div class="mb-cfly__flag is-first">
+                <div>
+                  <strong>Beat-synced cuts</strong>
+                  <span>Snap every cut to the music grid</span>
+                </div>
+                <span class="mb-cfly__switch" data-m3-sw><i data-m3-knob></i></span>
+                <div class="mb-cfly__roll" data-m3-roll>
+                  <span class="mb-cfly__roll-track"><i data-m3-fill></i></span>
+                  <span class="mb-cfly__roll-lbl" data-m3-lbl>Rolling out · 0%</span>
+                </div>
+              </div>
+              <div class="mb-cfly__flag">
+                <div>
+                  <strong>Film-grade SFX</strong>
+                  <span>Layer whooshes and hits per shot</span>
+                </div>
+                <span class="mb-cfly__switch is-on"><i></i></span>
+              </div>
+              <div class="mb-cfly__flag">
+                <div>
+                  <strong>Draft export</strong>
+                  <span>Open edit timeline directly in studio</span>
+                </div>
+                <span class="mb-cfly__switch"><i></i></span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen-space Ripple + Constant 22px Pointer -->
+    <div class="mb-cfly__ripple" data-ripple aria-hidden="true"></div>
+    <div class="mb-cfly__cursor" data-cursor aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="22" height="22">
+        <path d="M4.5 2.5 L4.5 19.2 L8.9 15 L11.9 21.6 L14.9 20.3 L11.9 13.8 L18.2 13.4 Z" fill="currentColor" stroke="var(--bg)" stroke-width="1.8" stroke-linejoin="round"></path>
+      </svg>
+    </div>
+
+    <!-- Subtle Tour Progress Pills -->
+    <div class="mb-cfly__hud" role="tablist" aria-label="巡览站点">
+      <button type="button" data-stop="0" aria-label="总览">ALL</button>
+      <button type="button" data-stop="1" aria-label="第一站">01</button>
+      <button type="button" data-stop="2" aria-label="第二站">02</button>
+      <button type="button" data-stop="3" aria-label="第三站">03</button>
+      <button type="button" data-stop="4" aria-label="第四站">04</button>
+    </div>
+  </div>
+</section>
+
+<style data-motion-block="mb-cursor-flyover-tour">
+  .mb-cfly {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    color: var(--ink);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    user-select: none;
+  }
+  .mb-cfly__stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 20px;
+    background:
+      radial-gradient(ellipse 70% 56% at 50% -6%, color-mix(in srgb, var(--surface) 90%, transparent), transparent 70%),
+      radial-gradient(ellipse 52% 48% at 10% 96%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 72%),
+      var(--bg);
+    border: 1px solid color-mix(in srgb, var(--line) 94%, transparent);
+    box-shadow: var(--shadow-card, 0 18px 46px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-cfly__blur {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    will-change: filter;
+  }
+  .mb-cfly__world {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1200px;
+    height: 750px;
+    transform-origin: 0 0;
+    will-change: transform, opacity;
+  }
+  .mb-cfly__shell {
+    position: absolute;
+    left: -14px;
+    top: -12px;
+    width: 1228px;
+    height: 774px;
+    border-radius: 26px;
+    background: color-mix(in srgb, var(--surface-subtle, var(--bg)) 88%, var(--bg));
+    border: 1px solid color-mix(in srgb, var(--line) 98%, transparent);
+    box-shadow: var(--shadow-elevated, 0 28px 68px color-mix(in srgb, var(--ink) 12%, transparent));
+  }
+  .mb-cfly__topbar {
+    position: absolute;
+    left: 30px;
+    right: 30px;
+    top: 16px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+  }
+  .mb-cfly__brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 19px;
+    font-weight: 760;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+  }
+  .mb-cfly__mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .mb-cfly__nav {
+    margin-left: 34px;
+    display: flex;
+    gap: 8px;
+  }
+  .mb-cfly__nav span {
+    height: 30px;
+    padding: 0 13px;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    font-size: 14px;
+    font-weight: 560;
+    color: var(--muted);
+  }
+  .mb-cfly__nav span.is-active {
+    background: var(--surface);
+    color: var(--ink);
+    font-weight: 680;
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+  }
+  .mb-cfly__top-right {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .mb-cfly__search {
+    height: 30px;
+    width: 186px;
+    padding: 0 12px;
+    border-radius: 9px;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    font-size: 13px;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid color-mix(in srgb, var(--line) 95%, transparent);
+  }
+  .mb-cfly__avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent-warm, var(--accent)) 65%, var(--surface)), var(--accent-warm, var(--accent)));
+    border: 2px solid var(--surface);
+  }
+  .mb-cfly__mod {
+    position: absolute;
+    border-radius: 16px;
+    background: var(--surface);
+    border: 1.5px solid color-mix(in srgb, var(--line) 96%, transparent);
+    box-shadow: 0 8px 22px color-mix(in srgb, var(--ink) 5%, transparent);
+    overflow: hidden;
+    box-sizing: border-box;
+    will-change: border-color, box-shadow;
+  }
+  .mb-cfly__mtitle {
+    position: absolute;
+    left: 32px;
+    top: 26px;
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .mb-cfly__mmeta {
+    position: absolute;
+    left: 32px;
+    top: 50px;
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .mb-cfly__stat-r {
+    position: absolute;
+    right: 32px;
+    top: 26px;
+    font-size: 17px;
+    font-weight: 740;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .mb-cfly__seg {
+    position: absolute;
+    right: 20px;
+    top: 20px;
+    width: 180px;
+    height: 30px;
+    border-radius: 9px;
+    background: var(--surface-subtle, color-mix(in srgb, var(--ink) 5%, var(--surface)));
+    border: 1px solid color-mix(in srgb, var(--line) 92%, transparent);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    align-items: center;
+    text-align: center;
+    font-size: 12.5px;
+    font-weight: 660;
+    color: var(--muted);
+  }
+  .mb-cfly__seg span {
+    position: relative;
+    z-index: 1;
+  }
+  .mb-cfly__seg span.is-on {
+    color: var(--ink);
+  }
+  .mb-cfly__seg-thumb {
+    position: absolute;
+    top: 2px;
+    left: 3px;
+    width: 56px;
+    height: 24px;
+    border-radius: 7px;
+    background: var(--surface);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--ink) 10%, transparent);
+    will-change: transform;
+  }
+  .mb-cfly__big-wrap {
+    position: absolute;
+    left: 30px;
+    top: 84px;
+    width: 340px;
+    height: 86px;
+    overflow: hidden;
+  }
+  .mb-cfly__big {
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-size: 74px;
+    font-weight: 760;
+    letter-spacing: -0.048em;
+    line-height: 1.04;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    will-change: transform, opacity;
+  }
+  .mb-cfly__delta {
+    position: absolute;
+    right: 32px;
+    top: 118px;
+    height: 26px;
+    padding: 0 11px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    font-size: 13.5px;
+    font-weight: 720;
+    font-variant-numeric: tabular-nums;
+    background: color-mix(in srgb, var(--accent) 13%, transparent);
+    color: var(--accent);
+  }
+  .mb-cfly__bars {
+    position: absolute;
+    left: 32px;
+    right: 32px;
+    bottom: 28px;
+    height: 100px;
+    display: flex;
+    align-items: flex-end;
+    gap: 9px;
+  }
+  .mb-cfly__bar {
+    flex: 1;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    will-change: height, background-color;
+  }
+  .mb-cfly__bar.is-peak {
+    background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 68%, var(--ink)));
+  }
+  .mb-cfly__canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 560px;
+    height: 320px;
+    pointer-events: none;
+  }
+  .mb-cfly__tooltip {
+    position: absolute;
+    width: 146px;
+    height: 60px;
+    padding: 9px 12px;
+    border-radius: 11px;
+    box-sizing: border-box;
+    background: var(--ink);
+    color: var(--bg);
+    box-shadow: 0 14px 30px color-mix(in srgb, var(--ink) 28%, transparent);
+    transform-origin: 50% 100%;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-cfly__tip-date {
+    display: block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    opacity: 0.65;
+  }
+  .mb-cfly__tip-row {
+    margin-top: 3px;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-cfly__tip-row strong {
+    font-size: 20px;
+    font-weight: 760;
+    letter-spacing: -0.03em;
+  }
+  .mb-cfly__tip-row b {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent-soft, var(--bg));
+  }
+  .mb-cfly__flags {
+    position: absolute;
+    left: 32px;
+    right: 32px;
+    top: 96px;
+  }
+  .mb-cfly__flag {
+    position: relative;
+    height: 54px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid color-mix(in srgb, var(--line) 82%, transparent);
+  }
+  .mb-cfly__flag.is-first {
+    height: 76px;
+    border-top: 0;
+    align-items: flex-start;
+    padding-top: 4px;
+  }
+  .mb-cfly__flag strong {
+    display: block;
+    font-size: 16.5px;
+    font-weight: 680;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .mb-cfly__flag span {
+    display: block;
+    margin-top: 2px;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .mb-cfly__switch {
+    position: relative;
+    width: 46px;
+    height: 27px;
+    border-radius: 999px;
+    flex: none;
+    background: color-mix(in srgb, var(--ink) 16%, transparent);
+    overflow: hidden;
+  }
+  .mb-cfly__switch::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--accent);
+    opacity: var(--sw, 0);
+  }
+  .mb-cfly__switch.is-on {
+    --sw: 1;
+  }
+  .mb-cfly__switch i {
+    position: absolute;
+    top: 2.5px;
+    left: 2.5px;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: 0 2px 5px color-mix(in srgb, var(--ink) 26%, transparent);
+    transform: translateX(0);
+    will-change: transform;
+  }
+  .mb-cfly__switch.is-on i {
+    transform: translateX(19px);
+  }
+  .mb-cfly__roll {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    opacity: 0;
+  }
+  .mb-cfly__roll-track {
+    flex: 1;
+    height: 4px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--ink) 9%, transparent);
+  }
+  .mb-cfly__roll-track i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transform-origin: left center;
+    transform: scaleX(0);
+  }
+  .mb-cfly__roll-lbl {
+    font-size: 11.5px;
+    font-weight: 680;
+    color: var(--accent);
+    min-width: 96px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-cfly__list {
+    position: absolute;
+    left: 20px;
+    right: 20px;
+    top: 96px;
+  }
+  .mb-cfly__item {
+    position: relative;
+    height: 50px;
+    padding: 0 18px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    border-top: 1px solid color-mix(in srgb, var(--line) 74%, transparent);
+  }
+  .mb-cfly__item:first-child {
+    border-top: 0;
+  }
+  .mb-cfly__row-bar {
+    position: absolute;
+    left: 0;
+    top: 10px;
+    width: 3px;
+    height: 30px;
+    border-radius: 2px;
+    background: var(--accent);
+    transform: scaleY(0);
+    will-change: transform;
+  }
+  .mb-cfly__chk {
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    border: 1.5px solid color-mix(in srgb, var(--ink) 26%, transparent);
+    background: var(--surface);
+    color: var(--bg);
+  }
+  .mb-cfly__iname {
+    font-size: 16.5px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .mb-cfly__itag {
+    margin-left: auto;
+    height: 21px;
+    padding: 0 9px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 650;
+    color: var(--muted);
+    background: var(--surface-subtle, color-mix(in srgb, var(--ink) 5%, var(--surface)));
+  }
+  .mb-cfly__ival {
+    min-width: 58px;
+    text-align: right;
+    font-size: 16.5px;
+    font-weight: 680;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .mb-cfly__ripple {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 44px;
+    height: 44px;
+    margin-left: -22px;
+    margin-top: -22px;
+    border-radius: 999px;
+    border: 2px solid var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    pointer-events: none;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-cfly__cursor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    color: var(--ink);
+    pointer-events: none;
+    transform-origin: 4px 2px;
+    filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--ink) 28%, transparent)) drop-shadow(0 6px 10px color-mix(in srgb, var(--ink) 18%, transparent));
+    will-change: transform, opacity;
+  }
+  .mb-cfly__cursor svg {
+    display: block;
+    margin-left: -4px;
+    margin-top: -2px;
+  }
+  .mb-cfly__hud {
+    position: absolute;
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%);
+    display: inline-flex;
+    gap: 3px;
+    padding: 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 88%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    z-index: 4;
+  }
+  .mb-cfly__hud button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    height: 22px;
+    padding: 0 9px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+  .mb-cfly__hud button.is-active {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-cfly__cursor,
+    .mb-cfly__ripple {
+      display: none;
+    }
+    .mb-cfly__blur,
+    .mb-cfly__world {
+      filter: none !important;
+      will-change: auto;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-cursor-flyover-tour">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-cursor-flyover-tour"] = function mountCursorFlyoverTour(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const stage = root.querySelector(".mb-cfly__stage");
+    const blurWrap = root.querySelector(".mb-cfly__blur");
+    const world = root.querySelector(".mb-cfly__world");
+    const mods = Array.from(root.querySelectorAll(".mb-cfly__mod"));
+    const cursorEl = root.querySelector("[data-cursor]");
+    const rippleEl = root.querySelector("[data-ripple]");
+    const hudBtns = Array.from(root.querySelectorAll(".mb-cfly__hud button"));
+
+    // Module 1 refs
+    const m1Meta = root.querySelector("[data-m1-meta]");
+    const m1Thumb = root.querySelector("[data-m1-thumb]");
+    const m130 = root.querySelector("[data-m1-30]");
+    const m190 = root.querySelector("[data-m1-90]");
+    const m1Old = root.querySelector("[data-m1-old]");
+    const m1New = root.querySelector("[data-m1-new]");
+    const m1Delta = root.querySelector("[data-m1-delta]");
+    const m1BarsBox = root.querySelector("[data-m1-bars]");
+
+    // Module 2 refs (Canvas smooth curve)
+    const m2Canvas = root.querySelector("[data-m2-canvas]");
+    const m2Ctx = m2Canvas ? m2Canvas.getContext("2d") : null;
+    const m2Tip = root.querySelector("[data-m2-tip]");
+
+    // Module 3 refs
+    const m3Sw = root.querySelector("[data-m3-sw]");
+    const m3Knob = root.querySelector("[data-m3-knob]");
+    const m3Roll = root.querySelector("[data-m3-roll]");
+    const m3Fill = root.querySelector("[data-m3-fill]");
+    const m3Lbl = root.querySelector("[data-m3-lbl]");
+
+    // Module 4 refs
+    const m4Row = root.querySelector("[data-m4-row]");
+    const m4Bar = root.querySelector("[data-m4-bar]");
+    const m4Chk = root.querySelector("[data-m4-chk]");
+    const m4Tick = root.querySelector("[data-m4-tick]");
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function cubicBezier(p1x, p1y, p2x, p2y) {
+      return (x) => {
+        if (x <= 0) return 0;
+        if (x >= 1) return 1;
+        let lo = 0;
+        let hi = 1;
+        for (let i = 0; i < 16; i++) {
+          const mid = (lo + hi) * 0.5;
+          const bx = 3 * (1 - mid) * (1 - mid) * mid * p1x + 3 * (1 - mid) * mid * mid * p2x + mid * mid * mid;
+          if (bx < x) lo = mid;
+          else hi = mid;
+        }
+        const t = (lo + hi) * 0.5;
+        return 3 * (1 - t) * (1 - t) * t * p1y + 3 * (1 - t) * t * t * p2y + t * t * t;
+      };
+    }
+
+    const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+    const easeSmooth = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const easeSnappy = cubicBezier(0.16, 1, 0.3, 1);
+    const easeSwift = cubicBezier(0.32, 0, 0.16, 1);
+    const easeCam = cubicBezier(0.55, 0, 0.18, 1);
+    const easeOvershoot = cubicBezier(0.34, 1.56, 0.64, 1);
+
+    function ramp(f, start, dur, ease) {
+      const u = clamp((f - start) / dur, 0, 1);
+      return ease ? ease(u) : u;
+    }
+
+    function springAt(f, start, damping, stiffness) {
+      if (f <= start) return 0;
+      const t = (f - start) / 30;
+      const w0 = Math.sqrt(stiffness);
+      const zeta = damping / (2 * w0);
+      if (zeta < 1) {
+        const wd = w0 * Math.sqrt(1 - zeta * zeta);
+        return 1 - Math.exp(-zeta * w0 * t) * (Math.cos(wd * t) + ((zeta * w0) / wd) * Math.sin(wd * t));
+      }
+      return 1 - Math.exp(-w0 * t) * (1 + w0 * t);
+    }
+
+    const TOTAL = 240;
+    const WW = 1200;
+    const WH = 750;
+    const LEG0 = 22;
+    const LEG = 44;
+    const BACK = 198;
+    const legStart = (k) => LEG0 + k * LEG;
+    const clickAt = (k) => legStart(k) + 22;
+    const resp = (f, k, dur = 16, ease = easeSnappy) => ramp(f, clickAt(k) + 2, dur, ease);
+
+    const MOD = {
+      rev: { x: 30, y: 76, w: 560, h: 320 },
+      users: { x: 610, y: 76, w: 560, h: 320 },
+      flags: { x: 610, y: 414, w: 560, h: 320 },
+      accts: { x: 30, y: 414, w: 560, h: 320 },
+    };
+    const center = (m) => ({ x: m.x + m.w * 0.5, y: m.y + m.h * 0.5 });
+
+    const CH = { x: 32, y: 95, w: 496, h: 180 };
+    const LY = [0.62, 0.55, 0.58, 0.46, 0.5, 0.4, 0.44, 0.33, 0.37, 0.24, 0.3, 0.18];
+    const HOT = 9;
+    const ptX = (i) => CH.x + (i / (LY.length - 1)) * CH.w;
+    const ptY = (i) => CH.y + LY[i] * CH.h;
+
+    const CLOSEUP_S = typeof opts.closeup_scale === "number" ? clamp(opts.closeup_scale, 1.2, 1.9) : 1.56;
+    const HOP_RATIO = typeof opts.hop_ratio === "number" ? clamp(opts.hop_ratio, 0, 0.2) : 0.08;
+
+    const TARGETS = [
+      { x: MOD.rev.x + MOD.rev.w - 50, y: MOD.rev.y + 35 }, // 90D segment
+      { x: MOD.users.x + ptX(HOT), y: MOD.users.y + ptY(HOT) }, // Chart hot node
+      { x: MOD.flags.x + MOD.flags.w - 55, y: MOD.flags.y + 114 }, // Toggle #1
+      { x: MOD.accts.x + 48, y: MOD.accts.y + 171 }, // Row #2 checkbox
+    ];
+
+    const CAMS = [
+      { x: WW * 0.5, y: WH * 0.5 + 4, s: 0.96 },
+      { ...center(MOD.rev), s: CLOSEUP_S },
+      { ...center(MOD.users), s: CLOSEUP_S },
+      { ...center(MOD.flags), s: CLOSEUP_S },
+      { ...center(MOD.accts), s: CLOSEUP_S },
+    ];
+
+    // Bars setup
+    const BARS_A = [0.42, 0.5, 0.46, 0.58, 0.52, 0.6, 0.55, 0.64, 0.6, 0.7, 0.66, 0.74];
+    const BARS_B = [0.3, 0.38, 0.45, 0.42, 0.55, 0.62, 0.58, 0.7, 0.76, 0.82, 0.88, 0.96];
+    const barEls = BARS_A.map((a, i) => {
+      const b = document.createElement("i");
+      b.className = "mb-cfly__bar" + (i === BARS_A.length - 1 ? " is-peak" : "");
+      b.style.height = `${a * 100}%`;
+      m1BarsBox.appendChild(b);
+      return b;
+    });
+
+    // Position tooltip cleanly above hot point
+    const hx = ptX(HOT);
+    const hy = ptY(HOT);
+    if (m2Tip) {
+      m2Tip.style.left = `${hx - 73}px`;
+      m2Tip.style.top = `${hy - 82}px`;
+    }
+
+    function readVar(name, fallback) {
+      const val = getComputedStyle(root).getPropertyValue(name).trim();
+      return val || fallback;
+    }
+
+    function drawChart(guide, tip) {
+      if (!m2Ctx || !m2Canvas) return;
+      const ctx = m2Ctx;
+      const scale = 2; // HiDPI 1120x640 -> 560x320
+      ctx.save();
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      ctx.clearRect(0, 0, 560, 320);
+
+      const accent = readVar("--accent", "currentColor");
+      const line = readVar("--line", "rgba(128,128,128,0.25)");
+      const muted = readVar("--muted", "rgba(128,128,128,0.75)");
+      const surface = readVar("--surface", "white");
+
+      const base = CH.y + CH.h;
+
+      // Grid lines
+      ctx.strokeStyle = line;
+      ctx.lineWidth = 1;
+      for (let k = 0; k < 4; k++) {
+        const y = CH.y + (k * CH.h) / 3;
+        ctx.beginPath();
+        ctx.moveTo(CH.x, y);
+        ctx.lineTo(CH.x + CH.w, y);
+        ctx.stroke();
+      }
+
+      // Smooth Catmull-Rom curve
+      const pts = LY.map((_, i) => [ptX(i), ptY(i)]);
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[Math.max(0, i - 1)];
+        const p1 = pts[i];
+        const p2 = pts[i + 1];
+        const p3 = pts[Math.min(pts.length - 1, i + 2)];
+        ctx.bezierCurveTo(
+          p1[0] + (p2[0] - p0[0]) / 6,
+          p1[1] + (p2[1] - p0[1]) / 6,
+          p2[0] - (p3[0] - p1[0]) / 6,
+          p2[1] - (p3[1] - p1[1]) / 6,
+          p2[0],
+          p2[1],
+        );
+      }
+
+      // Area gradient
+      ctx.save();
+      ctx.lineTo(CH.x + CH.w, base);
+      ctx.lineTo(CH.x, base);
+      ctx.closePath();
+      const grad = ctx.createLinearGradient(0, CH.y, 0, base);
+      grad.addColorStop(0, accent);
+      grad.addColorStop(1, "transparent");
+      ctx.globalAlpha = 0.2;
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.restore();
+
+      // Stroke line
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[Math.max(0, i - 1)];
+        const p1 = pts[i];
+        const p2 = pts[i + 1];
+        const p3 = pts[Math.min(pts.length - 1, i + 2)];
+        ctx.bezierCurveTo(
+          p1[0] + (p2[0] - p0[0]) / 6,
+          p1[1] + (p2[1] - p0[1]) / 6,
+          p2[0] - (p3[0] - p1[0]) / 6,
+          p2[1] - (p3[1] - p1[1]) / 6,
+          p2[0],
+          p2[1],
+        );
+      }
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.stroke();
+
+      // Dashed guide line dropping down from hot point
+      if (guide > 0.01) {
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 1.4;
+        ctx.globalAlpha = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(hx, hy);
+        ctx.lineTo(hx, hy + (base - hy) * guide);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Active node ring
+      ctx.beginPath();
+      ctx.arc(hx, hy, 4.5 + 3.5 * tip, 0, Math.PI * 2);
+      ctx.fillStyle = surface;
+      ctx.fill();
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = accent;
+      ctx.stroke();
+
+      // X labels
+      ctx.fillStyle = muted;
+      ctx.font = "500 12px Inter, system-ui, sans-serif";
+      const labels = ["Sep 1", "Sep 8", "Sep 15", "Sep 22", "Sep 29"];
+      labels.forEach((lbl, i) => {
+        ctx.textAlign = i === 0 ? "left" : i === 4 ? "right" : "center";
+        ctx.fillText(lbl, CH.x + (i * CH.w) / 4, base + 24);
+      });
+
+      ctx.restore();
+    }
+
+    function camAt(f) {
+      let { x, y, s } = CAMS[0];
+      s *= mix(0.94, 1, ramp(f, 0, 22, easeSnappy));
+      let hop = 0;
+      for (let k = 0; k < 4; k++) {
+        const u = ramp(f, legStart(k) + 2, 20, easeCam);
+        const to = CAMS[k + 1];
+        x = mix(x, to.x, u);
+        y = mix(y, to.y, u);
+        s = mix(s, to.s, u);
+        if (k > 0 && u > 0 && u < 1) hop = HOP_RATIO * Math.sin(Math.PI * u);
+      }
+      const b = ramp(f, BACK, 24, easeSmooth);
+      x = mix(x, CAMS[0].x, b);
+      y = mix(y, CAMS[0].y, b);
+      s = mix(s, CAMS[0].s, b);
+      s *= (1 - hop) * (1 + 0.01 * ramp(f, 222, 18, easeSmooth));
+      return { x, y, s };
+    }
+
+    function cursorAt(f) {
+      let x = WW * 0.5 + 20;
+      let y = WH * 0.5 + 40;
+      for (let k = 0; k < 4; k++) {
+        const u = ramp(f, legStart(k), 16, easeSwift);
+        const to = TARGETS[k];
+        const dx = to.x - x;
+        const dy = to.y - y;
+        const len = Math.max(1, Math.hypot(dx, dy));
+        const bow = Math.sin(Math.PI * u) * Math.min(45, len * 0.12);
+        x = mix(x, to.x, u) + (-dy / len) * bow;
+        y = mix(y, to.y, u) + (dx / len) * bow;
+      }
+      return { x, y };
+    }
+
+    let stageW = 924;
+    let stageH = 520;
+    let baseScale = 1;
+    let lastFrame = 0;
+
+    function measure() {
+      const r = stage.getBoundingClientRect();
+      stageW = Math.max(1, r.width);
+      stageH = Math.max(1, r.height);
+      baseScale = Math.min(stageW / WW, stageH / WH) * 0.92;
+    }
+
+    function setActiveHud(stopIdx) {
+      hudBtns.forEach((btn) => {
+        btn.classList.toggle("is-active", Number(btn.dataset.stop) === stopIdx);
+      });
+    }
+
+    function renderFrame(rawF) {
+      const f = reduced ? TOTAL : clamp(rawF, 0, TOTAL);
+      lastFrame = f;
+      const cam = camAt(f);
+      const camPrev = camAt(Math.max(0, f - 1));
+      const effS = cam.s * baseScale;
+      const tx = stageW * 0.5 - cam.x * effS;
+      const ty = stageH * 0.5 - cam.y * effS;
+      const intro = reduced ? 1 : ramp(f, 0, 14, easeOut);
+
+      world.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${effS.toFixed(5)})`;
+      world.style.opacity = intro.toFixed(3);
+
+      // Subtle velocity blur during fast camera hops
+      if (!reduced) {
+        const vx = (cam.x - camPrev.x) * effS;
+        const vy = (cam.y - camPrev.y) * effS;
+        const speed = Math.hypot(vx, vy);
+        const blurPx = clamp((speed - 8) * 0.035, 0, 1.3);
+        blurWrap.style.filter = blurPx > 0.08 ? `blur(${blurPx.toFixed(2)}px)` : "none";
+      }
+
+      // Highlight active module border
+      mods.forEach((m) => {
+        const k = Number(m.dataset.mod);
+        const r = reduced ? 1 : resp(f, k);
+        m.style.borderColor = r > 0.01 ? `color-mix(in srgb, var(--accent) ${(26 * r).toFixed(1)}%, var(--line))` : "";
+        m.style.boxShadow = r > 0.01
+          ? `0 14px 34px color-mix(in srgb, var(--ink) ${(6 + 8 * r).toFixed(1)}%, transparent)`
+          : "";
+      });
+
+      // Module 1: Segmented control + rolling KPI + bar springs
+      const r1 = reduced ? 1 : resp(f, 0);
+      const sel1 = reduced ? 1 : ramp(f, clickAt(0), 8, easeSnappy);
+      if (m1Thumb) m1Thumb.style.transform = `translateX(${(mix(58, 117, sel1)).toFixed(1)}px)`;
+      if (m1Meta) m1Meta.textContent = sel1 > 0.5 ? "Last 90 days" : "Last 30 days";
+      if (m130) m130.classList.toggle("is-on", sel1 < 0.5);
+      if (m190) m190.classList.toggle("is-on", sel1 >= 0.5);
+      if (m1Delta) m1Delta.textContent = r1 > 0.5 ? "▲ 24.6%" : "▲ 18.2%";
+      if (m1Old) {
+        m1Old.style.transform = `translateY(${(-r1 * 82).toFixed(1)}px)`;
+        m1Old.style.opacity = clamp(1 - r1 * 0.95, 0, 1).toFixed(3);
+      }
+      if (m1New) {
+        m1New.style.transform = `translateY(${((1 - r1) * 82).toFixed(1)}px)`;
+        m1New.style.opacity = clamp(1 - (1 - r1) * 0.95, 0, 1).toFixed(3);
+      }
+      barEls.forEach((bar, i) => {
+        const sp = reduced ? 1 : f < clickAt(0) + 2 ? 0 : springAt(f, clickAt(0) + 2 + i * 1.4, 15, 190);
+        const h = mix(BARS_A[i], BARS_B[i], sp);
+        bar.style.height = `${(h * 100).toFixed(2)}%`;
+      });
+
+      // Module 2: Curve chart + drop guide + tooltip overshoot
+      const guide = reduced ? 1 : resp(f, 1, 12, easeSnappy);
+      const tip = reduced ? 1 : f < clickAt(1) + 2 ? 0 : springAt(f, clickAt(1) + 2, 14, 210);
+      drawChart(guide, tip);
+      if (m2Tip) {
+        m2Tip.style.opacity = clamp(tip * 2, 0, 1).toFixed(3);
+        m2Tip.style.transform = `translateY(${((1 - tip) * 10).toFixed(1)}px) scale(${(0.86 + 0.14 * tip).toFixed(3)})`;
+      }
+
+      // Module 3: Toggle spring + rollout progress bar
+      const on = reduced ? 1 : f < clickAt(2) + 1 ? 0 : springAt(f, clickAt(2) + 1, 16, 240);
+      const roll = reduced ? 1 : resp(f, 2, 26, easeOut);
+      if (m3Sw) m3Sw.style.setProperty("--sw", clamp(on, 0, 1).toFixed(3));
+      if (m3Knob) m3Knob.style.transform = `translateX(${(19 * on).toFixed(2)}px)`;
+      if (m3Roll) m3Roll.style.opacity = clamp(roll * 3, 0, 1).toFixed(3);
+      if (m3Fill) m3Fill.style.transform = `scaleX(${(roll * 0.25).toFixed(4)})`;
+      if (m3Lbl) m3Lbl.textContent = `Rolling out · ${Math.round(roll * 25)}%`;
+
+      // Module 4: Row tint + left accent bar + check stroke
+      const r4 = reduced ? 1 : resp(f, 3, 14);
+      const tick = reduced ? 1 : resp(f, 3, 12, easeOut);
+      if (m4Row) m4Row.style.background = r4 > 0.01 ? `color-mix(in srgb, var(--accent) ${(9 * r4).toFixed(1)}%, transparent)` : "transparent";
+      if (m4Bar) m4Bar.style.transform = `scaleY(${r4.toFixed(3)})`;
+      if (m4Chk) {
+        m4Chk.style.background = r4 > 0.3 ? "var(--accent)" : "var(--surface)";
+        m4Chk.style.borderColor = r4 > 0.3 ? "var(--accent)" : "color-mix(in srgb, var(--ink) 26%, transparent)";
+      }
+      if (m4Tick) m4Tick.setAttribute("stroke-dashoffset", (20 * (1 - tick)).toFixed(2));
+
+      // Constant screen-space pointer + click press + expanding ripple
+      const cur = cursorAt(f);
+      const cx = stageW * 0.5 + (cur.x - cam.x) * effS;
+      const cy = stageH * 0.5 + (cur.y - cam.y) * effS;
+
+      let press = 0;
+      let ripple = -1;
+      for (let k = 0; k < 4; k++) {
+        const pf = f - clickAt(k);
+        if (pf > -2 && pf < 8) {
+          press = Math.max(press, pf < 1 ? ramp(pf, -2, 3, easeSwift) : 1 - ramp(pf, 1, 6, easeOvershoot));
+        }
+        if (pf >= 0 && pf < 18) ripple = pf / 18;
+      }
+
+      if (cursorEl && !reduced) {
+        cursorEl.style.opacity = intro.toFixed(3);
+        cursorEl.style.transform = `translate3d(${cx.toFixed(2)}px, ${cy.toFixed(2)}px, 0) scale(${(1 - 0.16 * press).toFixed(3)})`;
+      }
+      if (rippleEl && !reduced) {
+        if (ripple >= 0) {
+          rippleEl.style.opacity = ((1 - ripple) * 0.9).toFixed(3);
+          rippleEl.style.transform = `translate3d(${cx.toFixed(2)}px, ${cy.toFixed(2)}px, 0) scale(${(0.3 + easeOut(ripple) * 1.2).toFixed(3)})`;
+        } else {
+          rippleEl.style.opacity = "0";
+        }
+      }
+
+      // Active HUD stop indicator
+      let stopIdx = 0;
+      if (f >= 24 && f < 68) stopIdx = 1;
+      else if (f >= 68 && f < 112) stopIdx = 2;
+      else if (f >= 112 && f < 156) stopIdx = 3;
+      else if (f >= 156 && f < 200) stopIdx = 4;
+      setActiveHud(stopIdx);
+    }
+
+    let externalLocked = false;
+    let rafId = 0;
+    let startTs = performance.now();
+    const LOOP_MS = 9000;
+    const PLAY_MS = 8000;
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      measure();
+      renderFrame(clamp(typeof t === "number" ? t : 0, 0, 1) * TOTAL);
+    }
+
+    const STOP_FRAMES = [235, 56, 100, 144, 188];
+    const listeners = [];
+    hudBtns.forEach((btn) => {
+      const fn = () => {
+        const idx = Number(btn.dataset.stop || 0);
+        externalLocked = true;
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        renderFrame(STOP_FRAMES[idx]);
+      };
+      btn.addEventListener("click", fn);
+      listeners.push([btn, "click", fn]);
+    });
+
+    function tick(now) {
+      if (externalLocked || reduced) {
+        rafId = 0;
+        return;
+      }
+      const elapsed = (now - startTs) % LOOP_MS;
+      const f = elapsed <= PLAY_MS ? (elapsed / PLAY_MS) * TOTAL : TOTAL;
+      renderFrame(f);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => {
+      measure();
+      renderFrame(lastFrame);
+    }) : null;
+    if (ro) ro.observe(stage);
+
+    measure();
+    renderFrame(reduced ? TOTAL : 0);
+
+    if (!reduced && opts.auto !== false) {
+      rafId = requestAnimationFrame(tick);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+      },
+    };
+  };
+</script>

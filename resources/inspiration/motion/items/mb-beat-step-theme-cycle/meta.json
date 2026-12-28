@@ -1,0 +1,122 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-beat-step-theme-cycle",
+  "name": "三通道节拍器换肤词轮",
+  "name_en": "Beat Step Theme Cycle",
+  "category": "typography",
+  "tags": [
+    "rhythm",
+    "metronome",
+    "theme-cycle",
+    "pill-lens",
+    "kinetic-type",
+    "beat-sync",
+    "节拍器",
+    "三通道联动",
+    "透镜胶囊",
+    "换肤词轮"
+  ],
+  "content_shape": "headline-only",
+  "narrative_jobs": [
+    "establish-atmosphere",
+    "reveal-payoff"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "reveal",
+    "showcase"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.4,
+  "risk_tier": "safe",
+  "summary": "三通道锁拍节拍器：右侧形容词词表每拍上移一行，中央固定透镜胶囊原地接住新词并同步切换主题色与字体气质，整场环境底色同帧跟换，配合拍头 6 帧陡峭跳变、体积守恒挤压回弹与色票计数回声，高密度呈现同一产品的多种风格气质。",
+  "use_when": [
+    "需要在一句核心陈述中高速展示同一产品的多种主题、风格或能力气质",
+    "宣传片或首屏节奏最密的高能卡点段落（约 100BPM）",
+    "希望通过同一时钟同步驱动位移、配色、字体与环境氛围"
+  ],
+  "avoid_when": [
+    "需要读者逐字细读长说明文案的段落",
+    "与单次深浅换肤仪式动效同屏重复出现"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏自动缩放词号与胶囊边距，保留透镜裁切换色换体与五枚色票联动",
+    "reduced_motion": "禁用词表滚轮跳变、胶囊挤压与背景色快切，直接呈现最终定格主题态"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "lead",
+      "type": "text",
+      "required": false,
+      "desc": "左侧静止引导短语（默认 Make it）"
+    },
+    {
+      "key": "tagline",
+      "type": "text",
+      "required": false,
+      "desc": "末拍后右下角升起的收束短句"
+    }
+  ],
+  "params": {
+    "beat_frames": {
+      "default": 18,
+      "range": [
+        12,
+        26
+      ],
+      "desc": "单拍帧长（30fps，18f 约合 100BPM）"
+    },
+    "jump_frames": {
+      "default": 6,
+      "range": [
+        4,
+        10
+      ],
+      "desc": "拍头跳变窗口帧数（其余帧保持完全静置）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:beat-step-list-theme-cycle",
+    "license": "Apache-2.0"
+  }
+}

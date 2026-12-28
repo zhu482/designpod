@@ -1,0 +1,124 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-line-carry-transition",
+  "name": "线条接力横移转场",
+  "name_en": "Line Carry Transition",
+  "category": "transitions",
+  "tags": [
+    "line-carry",
+    "continuous-line",
+    "pan-transition",
+    "saul-bass",
+    "drafting",
+    "match-geometry",
+    "线条接力",
+    "一镜到底",
+    "横移构框",
+    "制图转场"
+  ],
+  "content_shape": "before-after-pair",
+  "narrative_jobs": [
+    "reveal-payoff",
+    "unpack-steps",
+    "establish-atmosphere"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "reveal",
+    "morph",
+    "showcase"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "feel": "smooth",
+  "quality_score": 9.5,
+  "risk_tier": "safe",
+  "summary": "景 A 渲染进度条走满后末端冲出卡缘化作结构长线，镜头严格与线同速横移（笔头钉在画面约 77% 处），线经由直角硬拐围合为景 B 海报画框并成为左侧展签基线；全程零剪切、交接处速度连续，横移中段逐格显现制图刻度，闭合后笔头消散并浮现新景影像。",
+  "use_when": [
+    "从任务进度、指标条或下划线自然衔接至成片海报或结果展板",
+    "全片需要一次高记忆点的招牌无剪切图形接力转场",
+    "追求制图尺规感与极简平面海报气质的产品发布镜头"
+  ],
+  "avoid_when": [
+    "同一页面或短片内重复使用两次以上导致招牌感稀释",
+    "前后两景缺乏可自然延伸的线条构件或几何亲缘"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏等比缩收双屏世界坐标、线宽与展签字号，保留同速横移与直角构框",
+    "reduced_motion": "关闭横移追踪与动态生长，点击直接在景 A 进度完成态与景 B 成片框态间切换"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "景 A 渲染任务卡内缩略预览图"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "景 B 线条闭合画框后揭示的成片海报图"
+    }
+  ],
+  "params": {
+    "pan_frames": {
+      "default": 56,
+      "range": [
+        36,
+        78
+      ],
+      "desc": "镜头跟随长线横移的持续帧数（30fps 基准）"
+    },
+    "stroke_width": {
+      "default": 4,
+      "range": [
+        2,
+        6
+      ],
+      "desc": "接力结构线像素粗细"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:line-carry-transition",
+    "license": "Apache-2.0"
+  }
+}

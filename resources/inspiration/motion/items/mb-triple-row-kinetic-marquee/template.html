@@ -1,0 +1,513 @@
+<!-- MOTION BLOCK: mb-triple-row-kinetic-marquee | ShotCraft neon-triple-marquee (Apache-2.0) + DesignPod Mist/Obsidian | 3 tilted perspective counter-scrolling outline/solid typographic rows + 1/3 phase illumination relay + architectural reflection -->
+<section class="mb-tkm" data-motion-id="mb-triple-row-kinetic-marquee">
+  <div class="mb-tkm__slots" hidden>
+    <span data-slot="word_1">FRAME</span>
+    <span data-slot="word_2">CRAFT</span>
+    <span data-slot="word_3">SHIP</span>
+  </div>
+
+  <div class="mb-tkm__viewport">
+    <div class="mb-tkm__plane">
+      <!-- Subtle architectural masonry seam wall illuminated by row spill -->
+      <div class="mb-tkm__wall" aria-hidden="true"></div>
+
+      <!-- Ambient wall spill bands behind each row -->
+      <div class="mb-tkm__spills" aria-hidden="true">
+        <div class="mb-tkm__spill mb-tkm__spill--0"></div>
+        <div class="mb-tkm__spill mb-tkm__spill--1"></div>
+        <div class="mb-tkm__spill mb-tkm__spill--2"></div>
+      </div>
+
+      <!-- 3 counter-scrolling typographic rows -->
+      <div class="mb-tkm__rows">
+        <div class="mb-tkm__row mb-tkm__row--0" data-row="0">
+          <div class="mb-tkm__track mb-tkm__track--ghost"></div>
+          <div class="mb-tkm__track mb-tkm__track--lit" aria-hidden="true"></div>
+        </div>
+        <div class="mb-tkm__row mb-tkm__row--1" data-row="1">
+          <div class="mb-tkm__track mb-tkm__track--ghost"></div>
+          <div class="mb-tkm__track mb-tkm__track--lit" aria-hidden="true"></div>
+        </div>
+        <div class="mb-tkm__row mb-tkm__row--2" data-row="2">
+          <div class="mb-tkm__track mb-tkm__track--ghost"></div>
+          <div class="mb-tkm__track mb-tkm__track--lit" aria-hidden="true"></div>
+        </div>
+      </div>
+
+      <!-- Architectural floor plane + hairline seam + reflection of bottom row -->
+      <div class="mb-tkm__floor" aria-hidden="true">
+        <div class="mb-tkm__refl-mask">
+          <div class="mb-tkm__refl-flip">
+            <div class="mb-tkm__track mb-tkm__track--refl"></div>
+          </div>
+        </div>
+        <div class="mb-tkm__pool mb-tkm__pool--0"></div>
+        <div class="mb-tkm__pool mb-tkm__pool--1"></div>
+        <div class="mb-tkm__pool mb-tkm__pool--2"></div>
+      </div>
+      <div class="mb-tkm__seam" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <div class="mb-tkm__vignette" aria-hidden="true"></div>
+</section>
+<style data-motion-block="mb-triple-row-kinetic-marquee">
+  .mb-tkm {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 300px;
+    margin: 0 auto;
+    border-radius: 24px;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid color-mix(in srgb, var(--line) 94%, transparent);
+    box-shadow: var(--shadow-card, 0 18px 44px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+  }
+
+  .mb-tkm__viewport {
+    position: absolute;
+    inset: 0;
+    perspective: 1120px;
+    perspective-origin: 50% 44%;
+    overflow: hidden;
+  }
+
+  .mb-tkm__plane {
+    position: absolute;
+    left: 50%;
+    top: 14px;
+    width: 1380px;
+    height: 540px;
+    margin-left: -690px;
+    transform-origin: 50% 42%;
+    will-change: transform;
+  }
+
+  .mb-tkm__wall {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -40px;
+    height: 446px;
+    background-color: var(--bg);
+    background-image:
+      linear-gradient(to bottom, color-mix(in srgb, var(--line) 56%, transparent) 1px, transparent 1px),
+      linear-gradient(to right, color-mix(in srgb, var(--line) 42%, transparent) 1px, transparent 1px);
+    background-size: 100% 56px, 128px 56px;
+    opacity: 0.72;
+  }
+
+  .mb-tkm__spills {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .mb-tkm__spill {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 250px;
+    opacity: 0;
+    pointer-events: none;
+    will-change: opacity;
+  }
+  .mb-tkm__spill--0 {
+    top: -40px;
+    background: radial-gradient(ellipse 46% 48% at 50% 50%, color-mix(in srgb, var(--accent, var(--ink)) 26%, transparent), transparent 72%);
+  }
+  .mb-tkm__spill--1 {
+    top: 84px;
+    background: radial-gradient(ellipse 46% 48% at 50% 50%, color-mix(in srgb, var(--accent-warm, var(--accent)) 28%, transparent), transparent 72%);
+  }
+  .mb-tkm__spill--2 {
+    top: 208px;
+    background: radial-gradient(ellipse 46% 48% at 50% 50%, color-mix(in srgb, var(--accent-soft, var(--accent)) 30%, transparent), transparent 72%);
+  }
+
+  .mb-tkm__rows {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .mb-tkm__row {
+    position: absolute;
+    left: 0;
+    width: 1380px;
+    height: 118px;
+    overflow: hidden;
+  }
+  .mb-tkm__row--0 {
+    top: 26px;
+    --row-c: var(--accent, var(--ink));
+  }
+  .mb-tkm__row--1 {
+    top: 150px;
+    --row-c: var(--accent-warm, var(--accent));
+  }
+  .mb-tkm__row--2 {
+    top: 274px;
+    --row-c: color-mix(in srgb, var(--accent-soft, var(--accent)) 55%, var(--accent, var(--ink)) 45%);
+  }
+
+  .mb-tkm__track {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+    font-family: "Avenir Next Condensed", "DIN Condensed", "Helvetica Neue", "Arial Narrow", sans-serif;
+    font-size: 114px;
+    font-weight: 840;
+    letter-spacing: 0.02em;
+    line-height: 1;
+    text-transform: uppercase;
+    will-change: transform, opacity;
+  }
+
+  .mb-tkm__track--ghost {
+    color: transparent;
+    -webkit-text-stroke: 1.6px color-mix(in srgb, var(--ink) 24%, transparent);
+    opacity: 0.9;
+  }
+
+  .mb-tkm__track--lit {
+    color: var(--row-c);
+    -webkit-text-stroke: 1px color-mix(in srgb, var(--row-c) 82%, var(--surface) 18%);
+    opacity: 0;
+    text-shadow:
+      0 0 18px color-mix(in srgb, var(--row-c) 36%, transparent),
+      0 0 42px color-mix(in srgb, var(--row-c) 18%, transparent);
+  }
+
+  .mb-tkm__unit {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  .mb-tkm__diamond {
+    display: inline-block;
+    width: 24px;
+    height: 24px;
+    margin: 0 38px;
+    transform: rotate(45deg);
+    border-radius: 3px;
+    box-sizing: border-box;
+    border: 2px solid color-mix(in srgb, var(--ink) 26%, transparent);
+  }
+
+  .mb-tkm__track--lit .mb-tkm__diamond {
+    border-color: var(--row-c);
+    background: color-mix(in srgb, var(--row-c) 18%, transparent);
+  }
+
+  .mb-tkm__floor {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 406px;
+    height: 134px;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--surface-subtle, var(--bg)) 90%, var(--ink) 10%) 0%,
+      var(--bg) 100%
+    );
+    overflow: hidden;
+  }
+
+  .mb-tkm__refl-mask {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    filter: blur(2.6px);
+    mask-image: linear-gradient(180deg, color-mix(in srgb, var(--ink) 44%, transparent) 0%, transparent 72%);
+    -webkit-mask-image: linear-gradient(180deg, color-mix(in srgb, var(--ink) 44%, transparent) 0%, transparent 72%);
+  }
+
+  .mb-tkm__refl-flip {
+    position: absolute;
+    left: 0;
+    top: -12px;
+    width: 1380px;
+    height: 118px;
+    transform: scaleY(-1);
+    transform-origin: 50% 50%;
+    --row-c: color-mix(in srgb, var(--accent-soft, var(--accent)) 55%, var(--accent, var(--ink)) 45%);
+  }
+
+  .mb-tkm__track--refl {
+    color: var(--row-c);
+    opacity: 0.2;
+  }
+
+  .mb-tkm__track--refl .mb-tkm__diamond {
+    border-color: var(--row-c);
+  }
+
+  .mb-tkm__pool {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -20px;
+    height: 110px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .mb-tkm__pool--0 {
+    background: radial-gradient(ellipse 40% 42% at 50% 24%, color-mix(in srgb, var(--accent, var(--ink)) 18%, transparent), transparent 72%);
+  }
+  .mb-tkm__pool--1 {
+    background: radial-gradient(ellipse 40% 42% at 50% 24%, color-mix(in srgb, var(--accent-warm, var(--accent)) 22%, transparent), transparent 72%);
+  }
+  .mb-tkm__pool--2 {
+    background: radial-gradient(ellipse 44% 48% at 50% 24%, color-mix(in srgb, var(--accent-soft, var(--accent)) 28%, transparent), transparent 72%);
+  }
+
+  .mb-tkm__seam {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 406px;
+    height: 1px;
+    background: color-mix(in srgb, var(--line) 96%, transparent);
+    pointer-events: none;
+  }
+
+  .mb-tkm__vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(90deg, var(--bg) 0%, transparent 12%, transparent 88%, var(--bg) 100%),
+      radial-gradient(ellipse 84% 80% at 50% 48%, transparent 56%, color-mix(in srgb, var(--bg) 52%, transparent) 100%);
+  }
+
+  @media (max-width: 680px) {
+    .mb-tkm {
+      height: min(440px, calc(100vh - 28px));
+    }
+    .mb-tkm__track {
+      font-size: 86px;
+    }
+    .mb-tkm__row--0 {
+      top: 46px;
+    }
+    .mb-tkm__row--1 {
+      top: 152px;
+    }
+    .mb-tkm__row--2 {
+      top: 258px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mb-tkm__plane {
+      transform: rotateY(-6deg) scale(1) !important;
+    }
+    .mb-tkm__track--lit {
+      opacity: 0 !important;
+    }
+    .mb-tkm__row--1 .mb-tkm__track--lit {
+      opacity: 1 !important;
+    }
+    .mb-tkm__spill--1 {
+      opacity: 0.7 !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-triple-row-kinetic-marquee">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-triple-row-kinetic-marquee"] = function mountTripleRowKineticMarquee(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const planeEl = root.querySelector(".mb-tkm__plane");
+    const rowEls = [0, 1, 2].map((i) => root.querySelector(`.mb-tkm__row--${i}`));
+    const spillEls = [0, 1, 2].map((i) => root.querySelector(`.mb-tkm__spill--${i}`));
+    const poolEls = [0, 1, 2].map((i) => root.querySelector(`.mb-tkm__pool--${i}`));
+    const reflTrack = root.querySelector(".mb-tkm__track--refl");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const words = [
+      (root.querySelector('[data-slot="word_1"]')?.textContent || "FRAME").trim(),
+      (root.querySelector('[data-slot="word_2"]')?.textContent || "CRAFT").trim(),
+      (root.querySelector('[data-slot="word_3"]')?.textContent || "SHIP").trim(),
+    ];
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const DURATION_F = 150;
+    const FPS = 30;
+    const DURATION_SEC = DURATION_F / FPS;
+    const TILT_START = typeof opts.tilt_start_deg === "number" ? clamp(opts.tilt_start_deg, -24, -4) : -16;
+    const TILT_END = Math.min(-4, TILT_START + 8);
+    const PERIOD = typeof opts.period_frames === "number" ? clamp(opts.period_frames, 30, 72) : 42;
+    const SLOT = PERIOD / 3;
+
+    const ROW_META = [
+      { word: words[0], dir: 1, speed: 4.1 },
+      { word: words[1], dir: -1, speed: 5.0 },
+      { word: words[2], dir: 1, speed: 4.1 },
+    ];
+
+    const easeOut = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+    const easeExit = (t) => {
+      const x = clamp(t, 0, 1);
+      return x * x * x;
+    };
+    const easeSmooth = (t) => {
+      const x = clamp(t, 0, 1);
+      return x * x * (3 - 2 * x);
+    };
+    const ramp = (f, start, dur, fn) => fn((f - start) / Math.max(0.001, dur));
+
+    const IGNITE = [0, 1, 0.2, 0, 0.9, 0.65];
+    const ignite = (f, at) => {
+      const k = Math.floor(f - at);
+      if (k < 0) return 0;
+      return k < IGNITE.length ? IGNITE[k] : 1;
+    };
+    const KILL = [1, 0.25, 0.85, 0.12, 0.5, 0];
+    const kill = (f, at) => {
+      const k = Math.floor(f - at);
+      if (k < 0) return 1;
+      return k < KILL.length ? KILL[k] : 0;
+    };
+
+    function pulseAt(f, i) {
+      if (f < 18) return 0;
+      const ph = ((((f - 18) - i * SLOT) % PERIOD) + PERIOD) % PERIOD;
+      const len = SLOT + 2;
+      if (ph >= len) return 0;
+      const fl = ph < 1 ? 0.62 : ph < 2 ? 0.28 : 1;
+      const up = ramp(ph, 1, 3, easeOut);
+      const down = 1 - ramp(ph, len - 5, 5, easeExit);
+      return Math.max(up * down, 0) * fl;
+    }
+
+    function buildMarkup(word, copies) {
+      let html = "";
+      for (let i = 0; i < copies; i++) {
+        html += `<span class="mb-tkm__unit">${word}<span class="mb-tkm__diamond"></span></span>`;
+      }
+      return html;
+    }
+
+    const trackSets = ROW_META.map((meta, i) => {
+      const rowEl = rowEls[i];
+      const ghost = rowEl?.querySelector(".mb-tkm__track--ghost");
+      const lit = rowEl?.querySelector(".mb-tkm__track--lit");
+      const html = buildMarkup(meta.word, 8);
+      if (ghost) ghost.innerHTML = html;
+      if (lit) lit.innerHTML = html;
+      return { meta, ghost, lit, unitW: 360 };
+    });
+
+    if (reflTrack) {
+      reflTrack.innerHTML = buildMarkup(ROW_META[2].word, 8);
+    }
+
+    function measureUnits() {
+      trackSets.forEach((set) => {
+        const firstUnit = set.ghost?.querySelector(".mb-tkm__unit");
+        if (firstUnit) {
+          const w = firstUnit.getBoundingClientRect().width;
+          if (w > 40) set.unitW = w;
+        }
+      });
+    }
+
+    function paint(frame) {
+      const f = clamp(frame, 0, DURATION_F);
+      const cam = ramp(f, 0, DURATION_F, easeSmooth);
+      const rotY = TILT_START + (TILT_END - TILT_START) * cam;
+      const scale = 1.0 + 0.05 * cam;
+
+      if (planeEl) {
+        planeEl.style.transform = reduced
+          ? "rotateY(-6deg) scale(1)"
+          : `rotateY(${rotY.toFixed(3)}deg) scale(${scale.toFixed(4)})`;
+      }
+
+      const poolGain = [0.22, 0.34, 0.62];
+
+      trackSets.forEach((set, i) => {
+        const pwr = ignite(f, i * 5) * kill(f, 124 + i * 6);
+        const glass = Math.max(ignite(f, i * 5), f >= 124 ? 1 : 0) * (1 - 0.25 * ramp(f, 124 + i * 6 + 4, 8, easeOut));
+        const boot = f < 18 ? 0.72 * ignite(f, i * 5) * (1 - ramp(f, 12, 6, easeOut)) : 0;
+        const killFlash = f >= 124 && f >= 124 + i * 6 ? 0.52 * kill(f, 124 + i * 6) : 0;
+        const litVal = reduced ? (i === 1 ? 1 : 0) : Math.max(boot, pulseAt(f, i) * pwr, killFlash);
+
+        const raw = reduced ? 0 : (f * set.meta.speed) % set.unitW;
+        const offsetX = set.meta.dir === 1 ? -set.unitW + raw : -raw;
+        const tx = `translate3d(${offsetX.toFixed(2)}px, 0, 0)`;
+
+        if (set.ghost) {
+          set.ghost.style.transform = tx;
+          set.ghost.style.opacity = (0.36 + 0.64 * glass).toFixed(3);
+        }
+        if (set.lit) {
+          set.lit.style.transform = tx;
+          set.lit.style.opacity = clamp(litVal, 0, 1).toFixed(3);
+        }
+        if (spillEls[i]) {
+          spillEls[i].style.opacity = (0.08 * glass + litVal * 0.85).toFixed(3);
+        }
+        if (poolEls[i]) {
+          poolEls[i].style.opacity = (litVal * poolGain[i]).toFixed(3);
+        }
+        if (i === 2 && reflTrack) {
+          reflTrack.style.transform = tx;
+          reflTrack.style.opacity = (0.06 * glass + litVal * 0.34).toFixed(3);
+        }
+      });
+    }
+
+    let externalLocked = false;
+    let destroyed = false;
+    let rafId = 0;
+    const startTs = performance.now();
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      paint(p * DURATION_F);
+    }
+
+    function tick(now) {
+      if (destroyed || reduced || externalLocked) {
+        rafId = 0;
+        return;
+      }
+      const elapsedSec = ((now - startTs) / 1000) % (DURATION_SEC + 0.4);
+      paint(Math.min(DURATION_F, elapsedSec * FPS));
+      rafId = requestAnimationFrame(tick);
+    }
+
+    measureUnits();
+    root.setMotionProgress = setProgress;
+    if (reduced) {
+      paint(60);
+    } else {
+      paint(0);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

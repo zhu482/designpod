@@ -1,0 +1,383 @@
+<!-- MOTION BLOCK: mb-disclosure-curtain-card | 1:1 upstream ibelick/motion-primitives disclosure-card (spring stiffness 240, damping 24) | setProgress(t ∈ [0,1]) -->
+<div class="mb-disc" data-motion-id="mb-disclosure-curtain-card">
+  <article class="mb-disc__card" data-disc-card>
+    <div class="mb-disc__media" data-disc-media>
+      <img class="mb-disc__img" data-slot="photo_2" alt="DesignPod 建筑与光影研究摄影" draggable="false" />
+      <span class="mb-disc__badge" data-slot="eyebrow">DESIGNPOD · ARCHIVE</span>
+    </div>
+
+    <div class="mb-disc__curtain" data-disc-curtain>
+      <button
+        class="mb-disc__trigger"
+        type="button"
+        aria-expanded="false"
+        data-disc-trigger
+      >
+        <div class="mb-disc__trigger-copy">
+          <span class="mb-disc__title" data-slot="title">棱镜建筑光影研究</span>
+          <span class="mb-disc__meta">STUDIO · 02</span>
+        </div>
+        <span class="mb-disc__chevron" data-disc-chevron aria-hidden="true">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 10 8 6l4 4" />
+          </svg>
+        </span>
+      </button>
+
+      <div class="mb-disc__content-mask" data-disc-mask>
+        <div class="mb-disc__content" data-disc-content>
+          <p class="mb-disc__subtitle" data-disc-stagger data-slot="subtitle">空间光学与自然折射实验</p>
+          <p class="mb-disc__body" data-disc-stagger data-slot="body">
+            静默时仅呈现纯粹摄影构图与材质张力；展开后毛玻璃幕布按阻尼弹簧柔和抬升，主图同步退入浅景深，阅读重心自然落回文字与操作入口。
+          </p>
+          <div class="mb-disc__action-row" data-disc-stagger>
+            <button class="mb-disc__cta" type="button" data-disc-cta data-slot="cta">查看完整案例</button>
+            <span class="mb-disc__cta-note" data-disc-note>点击标题栏收起</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </article>
+</div>
+<style data-motion-block="mb-disclosure-curtain-card">
+  .mb-disc {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 28px 20px;
+    color: var(--ink);
+  }
+  .mb-disc__card {
+    position: relative;
+    width: min(332px, 100%);
+    height: 416px;
+    border-radius: 24px;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 18px 46px color-mix(in srgb, var(--ink) 10%, transparent));
+    user-select: none;
+  }
+  .mb-disc__card:hover {
+    box-shadow: var(--shadow-elevated, 0 24px 58px color-mix(in srgb, var(--ink) 15%, transparent));
+  }
+  .mb-disc__media {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    cursor: pointer;
+    background: var(--surface-subtle, var(--bg));
+  }
+  .mb-disc__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transform-origin: center center;
+    will-change: transform, filter;
+  }
+  .mb-disc__badge {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+    color: var(--ink);
+    pointer-events: none;
+  }
+  .mb-disc__curtain {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    border-radius: 20px 20px 0 0;
+    background: color-mix(in srgb, var(--surface) 86%, transparent);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid color-mix(in srgb, var(--line) 95%, transparent);
+    color: var(--ink);
+    will-change: transform;
+  }
+  .mb-disc__trigger {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 15px 18px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .mb-disc__trigger:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+    border-radius: 20px 20px 0 0;
+  }
+  .mb-disc__trigger-copy {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .mb-disc__title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+  .mb-disc__meta {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    letter-spacing: 0.09em;
+    color: var(--muted);
+  }
+  .mb-disc__chevron {
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+    color: var(--ink);
+    will-change: transform;
+  }
+  .mb-disc__content-mask {
+    height: 0;
+    overflow: hidden;
+    will-change: height;
+  }
+  .mb-disc__content {
+    padding: 0 18px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .mb-disc__subtitle {
+    margin: 0;
+    font-size: 12.5px;
+    font-weight: 650;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+    will-change: transform, opacity;
+  }
+  .mb-disc__body {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--muted);
+    will-change: transform, opacity;
+  }
+  .mb-disc__action-row {
+    margin-top: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    will-change: transform, opacity;
+  }
+  .mb-disc__cta {
+    height: 32px;
+    padding: 0 16px;
+    border-radius: 999px;
+    border: 0;
+    background: var(--ink);
+    color: var(--bg);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 160ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .mb-disc__cta:hover {
+    opacity: 0.88;
+  }
+  .mb-disc__cta:active {
+    transform: scale(0.96);
+  }
+  .mb-disc__cta-note {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-disc__img,
+    .mb-disc__curtain,
+    .mb-disc__chevron,
+    .mb-disc__content-mask,
+    .mb-disc__subtitle,
+    .mb-disc__body,
+    .mb-disc__action-row,
+    .mb-disc__cta {
+      transition: none !important;
+      transform: none !important;
+      filter: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-disclosure-curtain-card">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-disclosure-curtain-card"] = function mountDisclosureCurtainCard(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const media = root.querySelector("[data-disc-media]");
+    const img = root.querySelector(".mb-disc__img");
+    const trigger = root.querySelector("[data-disc-trigger]");
+    const chevron = root.querySelector("[data-disc-chevron]");
+    const mask = root.querySelector("[data-disc-mask]");
+    const content = root.querySelector("[data-disc-content]");
+    const staggerItems = Array.from(root.querySelectorAll("[data-disc-stagger]"));
+    const cta = root.querySelector("[data-disc-cta]");
+    const note = root.querySelector("[data-disc-note]");
+    if (!media || !img || !trigger || !mask || !content) {
+      return { setProgress() {}, destroy() {} };
+    }
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const stiffness = typeof opts.stiffness === "number" ? opts.stiffness : 240;
+    const damping = typeof opts.damping === "number" ? opts.damping : 24;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+    let isOpen = false;
+    let manual = false;
+    let progress = 0;
+    let velocity = 0;
+    let target = 0;
+    let rafId = 0;
+    let lastTs = 0;
+    let contentHeight = 0;
+
+    function measureHeight() {
+      contentHeight = content.scrollHeight || 168;
+    }
+
+    function apply(p) {
+      const visual = clamp(p, 0, 1);
+      if (reduced) {
+        const snap = visual >= 0.5 ? 1 : 0;
+        mask.style.height = snap ? "auto" : "0px";
+        chevron && (chevron.style.transform = snap ? "rotate(180deg)" : "rotate(0deg)");
+        staggerItems.forEach((el) => {
+          el.style.opacity = String(snap);
+          el.style.transform = "none";
+        });
+        img.style.transform = "none";
+        img.style.filter = "none";
+        return;
+      }
+
+      if (contentHeight <= 0) measureHeight();
+      const maskH = Math.max(0, contentHeight * p);
+      mask.style.height = `${maskH.toFixed(1)}px`;
+
+      // Matches upstream disclosure-card.tsx: scale 1 -> 1.1, blur 0 -> 3px
+      const scale = 1 + Math.max(0, p) * 0.09;
+      const blur = Math.max(0, p) * 3;
+      img.style.transform = `scale(${scale.toFixed(4)})`;
+      img.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : "none";
+
+      if (chevron) {
+        chevron.style.transform = `rotate(${(visual * 180).toFixed(1)}deg)`;
+      }
+
+      staggerItems.forEach((el, idx) => {
+        const start = idx * 0.12;
+        const local = clamp((p - start) / Math.max(0.25, 0.78 - start), 0, 1);
+        const eased = 1 - Math.pow(1 - local, 3);
+        el.style.opacity = eased.toFixed(3);
+        el.style.transform = `translate3d(0, ${((1 - eased) * 14).toFixed(1)}px, 0)`;
+      });
+    }
+
+    function step(ts) {
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.032, (ts - lastTs) / 1000);
+      lastTs = ts;
+      const acc = stiffness * (target - progress) - damping * velocity;
+      velocity += acc * dt;
+      progress += velocity * dt;
+      apply(progress);
+
+      if (Math.abs(target - progress) < 0.002 && Math.abs(velocity) < 0.008) {
+        progress = target;
+        velocity = 0;
+        lastTs = 0;
+        rafId = 0;
+        apply(progress);
+        return;
+      }
+      rafId = requestAnimationFrame(step);
+    }
+
+    function toggle() {
+      manual = true;
+      isOpen = !isOpen;
+      trigger.setAttribute("aria-expanded", String(isOpen));
+      measureHeight();
+      target = isOpen ? 1 : 0;
+      if (reduced) {
+        progress = target;
+        apply(progress);
+        return;
+      }
+      if (!rafId) {
+        lastTs = 0;
+        rafId = requestAnimationFrame(step);
+      }
+    }
+
+    const onMediaClick = () => toggle();
+    const onTriggerClick = () => toggle();
+    const onCtaClick = (e) => {
+      e.stopPropagation();
+      if (note) note.textContent = "已打开案例预览";
+    };
+    const onResize = () => {
+      measureHeight();
+      apply(progress);
+    };
+
+    media.addEventListener("click", onMediaClick);
+    trigger.addEventListener("click", onTriggerClick);
+    cta?.addEventListener("click", onCtaClick);
+    window.addEventListener("resize", onResize);
+
+    measureHeight();
+    apply(0);
+
+    function setProgress(t) {
+      if (manual) return;
+      const p = clamp(t, 0, 1);
+      // Smooth ramp: closed at t <= 0.14, fully expanded by t >= 0.68
+      const ramp = clamp((p - 0.14) / 0.54, 0, 1);
+      const eased = 1 - Math.pow(1 - ramp, 3);
+      isOpen = eased >= 0.5;
+      trigger.setAttribute("aria-expanded", String(isOpen));
+      progress = eased;
+      target = eased;
+      velocity = 0;
+      apply(eased);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        media.removeEventListener("click", onMediaClick);
+        trigger.removeEventListener("click", onTriggerClick);
+        cta?.removeEventListener("click", onCtaClick);
+        window.removeEventListener("resize", onResize);
+      },
+    };
+  };
+</script>

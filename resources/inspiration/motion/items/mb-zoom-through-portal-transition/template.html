@@ -1,0 +1,476 @@
+<!--
+  DesignPod Motion Block: mb-zoom-through-portal-transition
+  Act 02 from CurveStudio — pure vanilla HTML/CSS/JS reconstruction:
+  - Deep matte outer surround with subtle radial-masked crosshair grid
+  - Floating ceramic/obsidian window expanding via exact quintInOut:
+    inset(18% 20% 18% 20% round 24px) -> inset(0% 0% 0% 0% round 0px)
+  - Lagging +0.06 inner lens pull-through (scale 1.22 -> 1.0, quartOut)
+  - Staggered masked line reveal + readability scrim + subtle outer hairline rim
+  - 120Hz frame-rate-independent exponential damping: 1 - Math.exp(-dt * 7.8)
+-->
+<section
+  class="dp-mb mb-zp"
+  data-motion-id="mb-zoom-through-portal-transition"
+  data-full-bleed="true"
+  style="position: relative; width: 100%; height: 100vh; min-height: 314px; overflow: hidden;"
+  aria-label="视口穿门吞屏转场"
+>
+  <style>
+    .mb-zp {
+      --zp-outer-a: color-mix(in srgb, var(--ink) 88%, var(--bg) 12%);
+      --zp-outer-b: color-mix(in srgb, var(--ink) 96%, rgba(0, 0, 0, 1) 4%);
+      --zp-grid: rgba(255, 255, 255, 0.065);
+      --zp-outer-label: rgba(255, 255, 255, 0.56);
+      --zp-rim: rgba(255, 255, 255, 0.28);
+      --zp-portal-bg: var(--surface);
+      --zp-ink: var(--ink);
+      --zp-muted: var(--muted);
+      --zp-eyebrow: color-mix(in srgb, var(--ink) 56%, transparent);
+      --zp-scrim-strong: color-mix(in srgb, var(--surface) 95%, transparent);
+      --zp-scrim-mid: color-mix(in srgb, var(--surface) 80%, transparent);
+      --zp-scrim-low: color-mix(in srgb, var(--surface) 14%, transparent);
+      --zp-img-filter: grayscale(0.96) contrast(1.04) brightness(1.03);
+
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      min-height: 314px;
+      overflow: hidden;
+      background: var(--zp-outer-b);
+      color: var(--zp-ink);
+      font-family: "SF Pro Display", "PingFang SC", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    html[data-preview-theme="obsidian"] .mb-zp,
+    html[data-theme="obsidian"] .mb-zp,
+    [data-theme="obsidian"] .mb-zp {
+      --zp-outer-a: rgba(19, 20, 24, 1);
+      --zp-outer-b: rgba(7, 8, 10, 1);
+      --zp-grid: rgba(255, 255, 255, 0.05);
+      --zp-outer-label: rgba(255, 255, 255, 0.52);
+      --zp-rim: rgba(255, 255, 255, 0.24);
+      --zp-portal-bg: var(--surface);
+      --zp-ink: rgba(245, 245, 247, 1);
+      --zp-muted: rgba(245, 245, 247, 0.66);
+      --zp-eyebrow: rgba(245, 245, 247, 0.52);
+      --zp-scrim-strong: rgba(14, 15, 19, 0.92);
+      --zp-scrim-mid: rgba(14, 15, 19, 0.72);
+      --zp-scrim-low: rgba(14, 15, 19, 0.16);
+      --zp-img-filter: grayscale(0.92) contrast(1.08) brightness(0.76);
+    }
+
+    .mb-zp__mono {
+      font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mb-zp__stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--zp-outer-b);
+      will-change: opacity;
+    }
+
+    .mb-zp__backdrop {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 50%, var(--zp-outer-a) 0%, var(--zp-outer-b) 68%);
+    }
+
+    .mb-zp__crosshair {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, var(--zp-grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--zp-grid) 1px, transparent 1px);
+      background-size: clamp(56px, 9.5vw, 112px) clamp(56px, 9.5vw, 112px);
+      background-position: center center;
+      opacity: 0.5;
+      mask-image: radial-gradient(circle at 50% 50%, transparent 18%, rgba(0, 0, 0, 1) 75%, transparent 98%);
+      -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 18%, rgba(0, 0, 0, 1) 75%, transparent 98%);
+    }
+
+    .mb-zp__outer-label {
+      position: absolute;
+      left: 50%;
+      bottom: clamp(18px, 6.5%, 44px);
+      transform: translate3d(-50%, 0, 0);
+      font-size: clamp(9px, 1.05vw, 11px);
+      letter-spacing: 0.22em;
+      color: var(--zp-outer-label);
+      white-space: nowrap;
+      pointer-events: none;
+      will-change: opacity, transform;
+    }
+
+    .mb-zp__portal {
+      position: absolute;
+      inset: 0;
+      background: var(--zp-portal-bg);
+      clip-path: inset(18% 20% 18% 20% round 24px);
+      overflow: hidden;
+      will-change: clip-path;
+    }
+
+    .mb-zp__img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 64% 52%;
+      filter: var(--zp-img-filter);
+      transform-origin: 60% 48%;
+      will-change: transform;
+    }
+
+    .mb-zp__scrim {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(
+          90deg,
+          var(--zp-scrim-strong) 0%,
+          var(--zp-scrim-mid) 38%,
+          var(--zp-scrim-low) 70%,
+          transparent 100%
+        ),
+        linear-gradient(
+          to top,
+          color-mix(in srgb, var(--zp-scrim-strong) 76%, transparent) 0%,
+          color-mix(in srgb, var(--zp-scrim-mid) 32%, transparent) 14%,
+          transparent 28%
+        );
+      pointer-events: none;
+    }
+
+    .mb-zp__copy {
+      position: absolute;
+      left: calc(var(--zp-inset-x, 0%) + clamp(20px, 4.8vw, 64px));
+      top: 50%;
+      transform: translateY(-48%);
+      max-width: min(440px, 56vw);
+      color: var(--zp-ink);
+    }
+
+    .mb-zp__eyebrow {
+      display: inline-block;
+      font-size: clamp(8.5px, 1vw, 11px);
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--zp-eyebrow);
+    }
+
+    .mb-zp__title {
+      margin: clamp(8px, 1.8vh, 16px) 0 0;
+      font-size: clamp(28px, 6.2vw, 76px);
+      font-weight: 600;
+      letter-spacing: -0.04em;
+      line-height: 1.06;
+      color: var(--zp-ink);
+    }
+
+    .mb-zp__caption {
+      margin: clamp(10px, 2.2vh, 22px) 0 0;
+      font-size: clamp(11px, 1.4vw, 15px);
+      line-height: 1.65;
+      color: var(--zp-muted);
+      letter-spacing: -0.01em;
+    }
+
+    .mb-zp__mask {
+      display: block;
+      overflow: hidden;
+      padding: 1px 0;
+    }
+
+    .mb-zp__mask > span {
+      display: block;
+      will-change: transform, opacity;
+    }
+
+    .mb-zp__meta {
+      position: absolute;
+      right: calc(var(--zp-inset-x, 0%) + clamp(16px, 3vw, 40px));
+      bottom: calc(var(--zp-inset-y, 0%) + clamp(14px, 3.2%, 30px));
+      font-size: clamp(8.5px, 0.95vw, 11px);
+      letter-spacing: 0.08em;
+      color: var(--zp-eyebrow);
+      will-change: opacity, transform;
+    }
+
+    .mb-zp__rim {
+      position: absolute;
+      top: 18%;
+      bottom: 18%;
+      left: 20%;
+      right: 20%;
+      border-radius: 24px;
+      border: 1px solid var(--zp-rim);
+      box-shadow: 0 36px 96px rgba(0, 0, 0, 0.5);
+      pointer-events: none;
+      will-change: opacity, border-radius, top, bottom, left, right;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mb-zp__portal { clip-path: inset(0% 0% 0% 0% round 0px) !important; }
+      .mb-zp__img { transform: scale(1) !important; }
+      .mb-zp__rim { opacity: 0 !important; }
+      .mb-zp__mask > span { transform: none !important; opacity: 1 !important; }
+      .mb-zp__meta { opacity: 1 !important; transform: none !important; }
+    }
+  </style>
+
+  <div class="mb-zp__stage" data-role="stage">
+    <div class="mb-zp__backdrop" aria-hidden="true">
+      <div class="mb-zp__crosshair"></div>
+    </div>
+
+    <div class="mb-zp__outer-label mb-zp__mono" data-role="outerLabel">
+      02 · APERTURE TRANSITION
+    </div>
+
+    <div class="mb-zp__portal" data-role="portal">
+      <img
+        class="mb-zp__img"
+        data-slot="hero"
+        data-role="img"
+        alt="极简银灰铝制工作室静物"
+        draggable="false"
+      />
+      <div class="mb-zp__scrim" aria-hidden="true"></div>
+      <div class="mb-zp__copy">
+        <span class="mb-zp__eyebrow mb-zp__mono">02 · PORTAL APERTURE</span>
+        <h2 class="mb-zp__title">
+          <span class="mb-zp__mask"><span data-role="line1">静止之窗</span></span>
+          <span class="mb-zp__mask"><span data-role="line2">瞬间通透</span></span>
+        </h2>
+        <p class="mb-zp__caption">
+          <span class="mb-zp__mask"><span data-role="cap1">当边界以五次缓动向四周退去，画框内的光影</span></span>
+          <span class="mb-zp__mask"><span data-role="cap2">同步拉远对焦，完成从深渊到通透的物理切换。</span></span>
+        </p>
+      </div>
+      <div class="mb-zp__meta mb-zp__mono" data-role="meta">
+        quintInOut · lens pull-through
+      </div>
+    </div>
+
+    <div class="mb-zp__rim" data-role="rim" aria-hidden="true"></div>
+  </div>
+</section>
+
+<script>
+  (function () {
+    const BLOCK_ID = "mb-zoom-through-portal-transition";
+
+    // @dp-motion-kernel
+    const clamp = (v, min = 0, max = 1) => (v < min ? min : v > max ? max : v);
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const mapRange = (p, a, b) => (b === a ? 0 : clamp((p - a) / (b - a)));
+    const quintInOut = (t) => {
+      const x = clamp(t);
+      return x < 0.5 ? 16 * Math.pow(x, 5) : 1 - Math.pow(-2 * x + 2, 5) / 2;
+    };
+    const quartOut = (t) => 1 - Math.pow(1 - clamp(t), 4);
+    const expoOut = (t) => {
+      const x = clamp(t);
+      return x >= 1 ? 1 : 1 - Math.pow(2, -10 * x);
+    };
+    const power3InOut = (t) => {
+      const x = clamp(t);
+      return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    };
+
+    function applyProgress(nodes, u, reduced) {
+      const x = clamp(u);
+      const loopFade = reduced ? 1 : x < 0.05 ? quartOut(x / 0.05) : x > 0.91 ? 1 - power3InOut((x - 0.91) / 0.09) : 1;
+      nodes.stage.style.opacity = loopFade.toFixed(3);
+
+      // Tuned so t = 0.50 lands on the iconic floating mid-to-open portal (portalT ≈ 0.54, inset ~8.2% 9.2% round 11px)
+      // showing the dark crosshair surround framing the expanding lens with crisp emerging typography!
+      const portalT = reduced ? 1 : quintInOut(mapRange(x, 0.24, 0.78));
+      const imgT = reduced ? 1 : quartOut(mapRange(x, 0.30, 0.84)); // exact +0.06 lag
+      const outerFadeT = reduced ? 1 : quartOut(mapRange(x, 0.18, 0.44));
+
+      const line1T = reduced ? 1 : expoOut(mapRange(x, 0.34, 0.60));
+      const line2T = reduced ? 1 : expoOut(mapRange(x, 0.38, 0.64));
+      const cap1T = reduced ? 1 : expoOut(mapRange(x, 0.42, 0.68));
+      const cap2T = reduced ? 1 : expoOut(mapRange(x, 0.46, 0.72));
+      const metaT = reduced ? 1 : expoOut(mapRange(x, 0.40, 0.70));
+
+      const top = lerp(18, 0, portalT);
+      const right = lerp(20, 0, portalT);
+      const radius = lerp(24, 0, portalT);
+
+      nodes.portal.style.clipPath = `inset(${top.toFixed(3)}% ${right.toFixed(3)}% ${top.toFixed(3)}% ${right.toFixed(3)}% round ${radius.toFixed(2)}px)`;
+      nodes.portal.style.setProperty("--zp-inset-x", `${right.toFixed(3)}%`);
+      nodes.portal.style.setProperty("--zp-inset-y", `${top.toFixed(3)}%`);
+
+      nodes.rim.style.top = `${top.toFixed(3)}%`;
+      nodes.rim.style.bottom = `${top.toFixed(3)}%`;
+      nodes.rim.style.left = `${right.toFixed(3)}%`;
+      nodes.rim.style.right = `${right.toFixed(3)}%`;
+      nodes.rim.style.borderRadius = `${radius.toFixed(2)}px`;
+      nodes.rim.style.opacity = (1 - mapRange(portalT, 0.72, 1)).toFixed(3);
+
+      nodes.img.style.transform = `scale(${lerp(1.22, 1.0, imgT).toFixed(4)})`;
+
+      nodes.outerLabel.style.opacity = (1 - outerFadeT).toFixed(3);
+      nodes.outerLabel.style.transform = `translate3d(-50%, ${lerp(0, 14, outerFadeT).toFixed(2)}px, 0)`;
+
+      nodes.line1.style.transform = `translate3d(0, ${lerp(108, 0, line1T).toFixed(2)}%, 0)`;
+      nodes.line2.style.transform = `translate3d(0, ${lerp(108, 0, line2T).toFixed(2)}%, 0)`;
+      nodes.cap1.style.transform = `translate3d(0, ${lerp(108, 0, cap1T).toFixed(2)}%, 0)`;
+      nodes.cap1.style.opacity = cap1T.toFixed(3);
+      nodes.cap2.style.transform = `translate3d(0, ${lerp(108, 0, cap2T).toFixed(2)}%, 0)`;
+      nodes.cap2.style.opacity = cap2T.toFixed(3);
+      nodes.meta.style.opacity = metaT.toFixed(3);
+      nodes.meta.style.transform = `translate3d(0, ${lerp(12, 0, metaT).toFixed(2)}px, 0)`;
+    }
+    // /@dp-motion-kernel
+
+    function mount(root, opts) {
+      if (!root) return null;
+      if (root.__dpMounted && root.__dpApi) return root.__dpApi;
+
+      const nodes = {
+        stage: root.querySelector('[data-role="stage"]'),
+        portal: root.querySelector('[data-role="portal"]'),
+        rim: root.querySelector('[data-role="rim"]'),
+        img: root.querySelector('[data-role="img"]'),
+        outerLabel: root.querySelector('[data-role="outerLabel"]'),
+        line1: root.querySelector('[data-role="line1"]'),
+        line2: root.querySelector('[data-role="line2"]'),
+        cap1: root.querySelector('[data-role="cap1"]'),
+        cap2: root.querySelector('[data-role="cap2"]'),
+        meta: root.querySelector('[data-role="meta"]'),
+      };
+
+      const reduced = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+      const CYCLE_MS = 8600;
+
+      let playing = false;
+      let destroyed = false;
+      let rafId = 0;
+      let lastTs = 0;
+      let targetU = 0.5;
+      let smoothU = 0.5;
+      let manualMode = false;
+      let idleTimer = 0;
+
+      function render() {
+        applyProgress(nodes, smoothU, reduced);
+      }
+
+      function tick(now) {
+        if (destroyed) return;
+        const dt = lastTs ? Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000)) : 0.016;
+        lastTs = now;
+
+        if (!manualMode && playing && !reduced) {
+          targetU = (targetU + (dt * 1000) / CYCLE_MS) % 1;
+          if (targetU < smoothU - 0.5) smoothU = targetU;
+        }
+
+        const alpha = 1 - Math.exp(-dt * 7.8);
+        smoothU += (targetU - smoothU) * alpha;
+        if (Math.abs(targetU - smoothU) < 0.00012) smoothU = targetU;
+
+        render();
+
+        if (playing || manualMode) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+        }
+      }
+
+      function ensureRaf() {
+        if (!rafId && !destroyed) {
+          lastTs = 0;
+          rafId = requestAnimationFrame(tick);
+        }
+      }
+
+      function onWheel(ev) {
+        ev.preventDefault();
+        manualMode = true;
+        clearTimeout(idleTimer);
+        const step = (ev.deltaY || ev.deltaX) / 960;
+        targetU = clamp(targetU + step);
+        ensureRaf();
+        idleTimer = setTimeout(() => {
+          manualMode = false;
+          if (playing) ensureRaf();
+        }, 2400);
+      }
+
+      nodes.stage.addEventListener("wheel", onWheel, { passive: false });
+      render();
+
+      const api = {
+        ownsLoop: true,
+        setProgress(t) {
+          const val = clamp(Number(t) || 0);
+          playing = false;
+          manualMode = false;
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+          targetU = val;
+          smoothU = val;
+          render();
+        },
+        play() {
+          playing = true;
+          manualMode = false;
+          ensureRaf();
+        },
+        pause() {
+          playing = false;
+          manualMode = false;
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        },
+        replay() {
+          manualMode = false;
+          targetU = 0;
+          smoothU = 0;
+          render();
+          playing = true;
+          ensureRaf();
+        },
+        destroy() {
+          destroyed = true;
+          playing = false;
+          manualMode = false;
+          clearTimeout(idleTimer);
+          if (rafId) cancelAnimationFrame(rafId);
+          nodes.stage.removeEventListener("wheel", onWheel);
+          if (window.__MOTION_DEMO__ === api) delete window.__MOTION_DEMO__;
+          delete root.__dpMounted;
+          delete root.__dpApi;
+        },
+      };
+
+      root.__dpMounted = true;
+      root.__dpApi = api;
+      root.setMotionProgress = api.setProgress;
+      window.__MOTION_DEMO__ = api;
+
+      if (!opts || opts.autoplay !== false) api.play();
+      return api;
+    }
+
+    window.__DP_MOTION_BLOCK__ = { mount };
+    window.DesignPodMotion = window.DesignPodMotion || {};
+    window.DesignPodMotion[BLOCK_ID] = mount;
+  })();
+</script>

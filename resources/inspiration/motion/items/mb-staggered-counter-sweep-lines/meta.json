@@ -1,0 +1,110 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-staggered-counter-sweep-lines",
+  "name": "反向错峰水平掠入排印",
+  "name_en": "Staggered Counter-Sweep Display Lines",
+  "category": "typography",
+  "tags": [
+    "counter-sweep",
+    "staggered-lines",
+    "expo-out",
+    "editorial",
+    "typography",
+    "scroll-reveal",
+    "反向掠入",
+    "错峰排印",
+    "对向位移",
+    "标题揭示"
+  ],
+  "content_shape": "headline-only",
+  "narrative_jobs": [
+    "reveal-payoff",
+    "establish-atmosphere"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "inline-control",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "scroll",
+    "timeline"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "inline"
+  ],
+  "intents": [
+    "reveal",
+    "scroll-story"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.1,
+  "risk_tier": "safe",
+  "summary": "布局无关的纯排印行为原语：奇数与偶数行沿相反水平方向（-14% / +14% → 0%）按指数缓出 expoOut 与 0.12 错峰节奏收敛至原位，同时线性显影不透明度。零对齐与布局耦合，适用于左对齐、居中、右对齐及非对称编辑版式。",
+  "use_when": [
+    "品牌宣言、空间美学或章节开场的多行大字排印揭示",
+    "需要随滚动进度或时间轴确定性驱动的克制文字入场",
+    "希望为任意对齐方式的标题行注入轻量对向张力"
+  ],
+  "avoid_when": [
+    "长段落正文或超过 6 行的密集信息列表",
+    "容器窄到缺乏水平呼吸空间导致掠入阶段裁切"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "纯 transform/opacity GPU 合成，窄屏按字号 clamp 自适应并保持对向收敛",
+    "reduced_motion": "关闭水平位移与透明过渡，直接以静止清晰状态呈现全部文字行"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--shadow-card"
+  ],
+  "slots": [
+    {
+      "key": "lines",
+      "type": "list",
+      "required": true,
+      "desc": "带有 data-sweep-line 属性的任意展示文字行集合"
+    }
+  ],
+  "params": {
+    "distance_pct": {
+      "default": 14,
+      "range": [4, 28],
+      "desc": "奇偶行起始水平反向偏移百分比（%）"
+    },
+    "stagger": {
+      "default": 0.12,
+      "range": [0.04, 0.24],
+      "desc": "相邻文字行之间的错峰启动进度偏移"
+    },
+    "cycle_ms": {
+      "default": 3400,
+      "range": [1600, 8000],
+      "desc": "自动演示单次播放周期时长（毫秒）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "designpod-original",
+    "license": "Apache-2.0"
+  }
+}

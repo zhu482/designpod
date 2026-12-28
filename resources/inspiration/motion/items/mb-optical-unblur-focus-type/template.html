@@ -1,0 +1,136 @@
+<!--
+  DesignPod Motion Behavior Primitive: mb-optical-unblur-focus-type
+  Layout-agnostic pure physics kernel wrapped in @dp-motion-kernel markers.
+-->
+<section
+  class="dp-mb mb-focus"
+  data-motion-id="mb-optical-unblur-focus-type"
+  style="position: relative; width: 100%; height: min(564px, calc(100vh - 36px)); overflow: hidden;"
+  aria-label="光学散焦逐段合焦文字"
+>
+  <style>
+    .mb-focus {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Inter", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mb-focus__stage {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: clamp(32px, 7vw, 72px);
+      background: var(--bg);
+    }
+
+    .mb-focus__statement {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.42em;
+      text-align: center;
+      font-size: clamp(26px, 4.4vw, 44px);
+      font-weight: 500;
+      line-height: 1.32;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mb-focus__statement {
+        opacity: 1 !important;
+      }
+    }
+  </style>
+
+  <div class="mb-focus__stage">
+    <p class="mb-focus__statement" data-role="copy" data-slot="headline">
+      <span>光线落定之前</span>
+      <span>留白本身就在呼吸</span>
+      <span>每一处细节都刚刚好</span>
+    </p>
+  </div>
+</section>
+
+<!-- @dp-motion-kernel -->
+<style>
+[data-dp-focus-unit]{display:inline-block;will-change:filter,transform,opacity;filter:blur(var(--dp-fb,9px));transform:translate3d(0,var(--dp-fy,10px),0);opacity:var(--dp-fo,.24)}
+@media (prefers-reduced-motion:reduce){[data-dp-focus-unit]{filter:none!important;transform:none!important;opacity:1!important}}
+</style>
+<script>
+function attachOpticalFocus(el,o={}){
+  if(!el)return{update(){},bindScroll:()=>()=>{},destroy(){}};
+  const blur=o.maxBlur??9,lift=o.liftPx??10,minO=o.minOpacity??.24,spr=o.spread??.32,lerp=o.lerp??.12;
+  const red=!!window.matchMedia?.("(prefers-reduced-motion:reduce)").matches;
+  const cl=(v)=>v<0?0:v>1?1:v,p3=(t)=>1-(1-t)**4;
+  let saved=null,units=o.selector?Array.from(el.querySelectorAll(o.selector)):[];
+  if(!units.length){
+    saved=el.innerHTML;
+    (el.children.length?Array.from(el.children):[el]).forEach((ln)=>{
+      const txt=ln.textContent||"";ln.textContent="";
+      for(const ch of txt){
+        if(/\s/.test(ch)){ln.appendChild(document.createTextNode(ch));continue;}
+        const sp=document.createElement("span");sp.setAttribute("data-dp-focus-unit","");sp.textContent=ch;
+        ln.appendChild(sp);units.push(sp);
+      }
+    });
+  }else units.forEach((u)=>u.setAttribute("data-dp-focus-unit",""));
+  units.forEach((u)=>{u.style.setProperty("--dp-fb",`${blur}px`);u.style.setProperty("--dp-fy",`${lift}px`);u.style.setProperty("--dp-fo",String(minO));});
+  let raf=0,off=null,tgt=0,cur=0;const len=Math.max(1,units.length-1);
+  const update=(p)=>{
+    const t=red?1:cl(Number(p)||0);
+    units.forEach((u,i)=>{
+      const e=red?1:p3(cl((t-(units.length===1?0:(i/len)*(1-spr)))/spr));
+      u.style.filter=e>=.999?"none":`blur(${(blur*(1-e)).toFixed(2)}px)`;
+      u.style.transform=e>=.999?"translate3d(0,0,0)":`translate3d(0,${(lift*(1-e)).toFixed(2)}px,0)`;
+      u.style.opacity=e>=.999?"1":(minO+(1-minO)*e).toFixed(3);
+    });
+  };
+  const bindScroll=(s={})=>{
+    if(off)off();
+    const st=s.start??.9,en=s.end??.28,k=s.lerp??lerp;
+    const ms=()=>{const vh=window.innerHeight||1;return cl((vh*st-el.getBoundingClientRect().top)/Math.max(1,vh*(st-en)));};
+    const tk=()=>{cur+=(tgt-cur)*k;raf=Math.abs(tgt-cur)<.0005?(cur=tgt,0):requestAnimationFrame(tk);update(cur);};
+    const on=()=>{tgt=ms();if(red)return update(1);if(!raf)raf=requestAnimationFrame(tk);};
+    addEventListener("scroll",on,{passive:true});addEventListener("resize",on,{passive:true});
+    update(cur=tgt=ms());
+    return off=()=>{removeEventListener("scroll",on);removeEventListener("resize",on);if(raf){cancelAnimationFrame(raf);raf=0;}off=null;};
+  };
+  const destroy=()=>{
+    if(off)off();
+    if(saved!==null)el.innerHTML=saved;
+    else units.forEach((u)=>{u.removeAttribute("data-dp-focus-unit");u.style.filter=u.style.transform=u.style.opacity="";});
+  };
+  return{update,bindScroll,destroy};
+}
+</script>
+<!-- /@dp-motion-kernel -->
+
+<script>
+  (function () {
+    const ID = "mb-optical-unblur-focus-type";
+
+    function mount(root) {
+      if (!root) return null;
+      const copy = root.querySelector('[data-role="copy"]');
+      const ctrl = attachOpticalFocus(copy, { maxBlur: 9, liftPx: 10, minOpacity: 0.24, spread: 0.32 });
+      const api = {
+        setProgress(t) {
+          ctrl.update(t);
+        },
+        destroy() {
+          ctrl.destroy();
+          if (window.__MOTION_DEMO__ === api) delete window.__MOTION_DEMO__;
+        },
+      };
+      api.setProgress(0.75);
+      window.__MOTION_DEMO__ = api;
+      return api;
+    }
+
+    window.DesignPodMotion = window.DesignPodMotion || {};
+    window.DesignPodMotion[ID] = mount;
+  })();
+</script>

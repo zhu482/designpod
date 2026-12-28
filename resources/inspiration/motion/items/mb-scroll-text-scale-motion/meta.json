@@ -1,0 +1,140 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-scroll-text-scale-motion",
+  "name": "滚动速度错向缩放排版",
+  "name_en": "Scroll Velocity Scale Typography",
+  "category": "typography",
+  "tags": [
+    "scroll-velocity",
+    "kinetic-rows",
+    "skew",
+    "scale-pull",
+    "marquee-rows",
+    "oversized-type",
+    "滚动速度",
+    "错向位移",
+    "倾斜拉伸",
+    "巨型排版"
+  ],
+  "content_shape": "headline-only",
+  "narrative_jobs": [
+    "establish-atmosphere",
+    "reward-interaction"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "scroll",
+    "pointer",
+    "timeline"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "scroll-story",
+    "showcase",
+    "reveal"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "fluid",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "四行超大号实心与描边对比排版随滚轮速度与进度反向滑移，叠加实时速度驱动的水平倾斜（skewX）与中心缩放牵引（scale），在 paper 与 obsidian 双主题下均保持犀利海报张力。",
+  "use_when": [
+    "创意工作室、产品发布会或品牌主题页的巨型字体节奏带",
+    "需要让用户通过滚轮或拖拽直接感受动量与排版张力的交互区块",
+    "无图纯字场景下快速拉升视觉冲击力的过渡段落"
+  ],
+  "avoid_when": [
+    "需要逐字精确阅读的帮助文档或长文案段落",
+    "卡片内部空间过于局促的小尺寸组件"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "等比收敛字号与倾斜上限，支持触控左右拖拽驱动错向位移",
+    "reduced_motion": "取消错向滑动、缩放与倾斜变形，静态居中陈列四行排版"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--line",
+    "--shadow-card"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部微型编号与主题标签"
+    },
+    {
+      "key": "row_1",
+      "type": "text",
+      "required": true,
+      "desc": "第一行巨型实心主词"
+    },
+    {
+      "key": "row_2",
+      "type": "text",
+      "required": true,
+      "desc": "第二行巨型描边对比词"
+    },
+    {
+      "key": "row_3",
+      "type": "text",
+      "required": true,
+      "desc": "第三行巨型实心主词"
+    },
+    {
+      "key": "row_4",
+      "type": "text",
+      "required": false,
+      "desc": "第四行巨型描边收束词"
+    }
+  ],
+  "params": {
+    "drift_px": {
+      "default": 84,
+      "range": [
+        30,
+        140
+      ],
+      "desc": "错向水平位移幅度（像素）"
+    },
+    "max_skew_deg": {
+      "default": 11,
+      "range": [
+        4,
+        18
+      ],
+      "desc": "速度倾斜最大角度（度）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "codrops/ScrollTextMotion",
+    "license": "MIT"
+  }
+}

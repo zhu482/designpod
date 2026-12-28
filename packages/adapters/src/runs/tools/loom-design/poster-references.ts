@@ -1,5 +1,7 @@
 import type { AgentInputImage } from "@designpod/adapter-kit";
+import type { VisualSubjectMode } from "@designpod/canvas-contracts/inspiration";
 import type { LoomInspirationService } from "@designpod/studio-engine/inspiration/inspiration-service";
+import type { ReferenceSearchLaneSpec } from "@designpod/studio-engine/inspiration/visual-reference-lanes";
 import type { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
 import type { ReferenceOrigin, ReferenceStrategy } from "@designpod/studio-engine/reference-hub";
 import {
@@ -158,6 +160,10 @@ export interface SearchPosterReferencesInput {
   readonly hasText?: "all" | "yes" | "no" | undefined;
   /** Optional anti-aesthetic exclusion query subtracted in vector space. */
   readonly negQuery?: string | undefined;
+  /** Optional subject-mode bucket filter (`no_human` | `object` | `graphic` | `human`). */
+  readonly subjectMode?: VisualSubjectMode | undefined;
+  /** Optional 3-lane orthogonal search specs (`object` + `graphic` + `contrast`) run in parallel for 3×2 recall. */
+  readonly referenceLanes?: readonly ReferenceSearchLaneSpec[] | undefined;
   /** Concrete subject nouns to exclude from reference candidates (anti-copy). */
   readonly excludeWords?: readonly string[] | undefined;
   readonly archetype?: PosterRefArchetype | undefined;
@@ -399,6 +405,11 @@ export async function searchPosterReferences(
   const skeleton = input.skeleton;
   const hasText = input.hasText;
   const negQuery = input.negQuery?.trim() || undefined;
+  const subjectMode = input.subjectMode;
+  const referenceLanes =
+    input.referenceLanes && input.referenceLanes.length >= 2
+      ? input.referenceLanes.slice(0, 3)
+      : undefined;
   const excludeWords =
     input.excludeWords && input.excludeWords.length > 0
       ? [...new Set(input.excludeWords.map((w) => w.trim()).filter(Boolean))].slice(0, 6)
@@ -539,75 +550,136 @@ export async function searchPosterReferences(
       });
     };
 
-    // Pass 1: Full visual coordinates (domain + category + density + medium + tone + hue + skeleton + aspect + negQuery + anti-copy)
-    let pass1Items: readonly Parameters<typeof toMeta>[0][] = [];
-    try {
-      const primary = await service.searchGallery({
-        mode: "ai_reference",
-        q: queryText,
-        ...(negQuery ? { negQuery } : {}),
-        domain,
-        ...(category ? { purpose: category } : {}),
-        ...(density ? { density } : {}),
-        ...(medium ? { style: medium } : {}),
-        aspect,
-        ...(input.tone ? { tone: input.tone } : {}),
-        ...(hue ? { hue } : {}),
-        ...(skeleton ? { skeleton } : {}),
-        ...(hasText ? { hasText } : {}),
-        ...(excludeWords.length > 0 ? { excludeWords } : {}),
-        limit: Math.max(publicNeeded * 2, 12),
-      });
-      pass1Items = primary.items;
-      addItems(primary.items, primary.searchId);
-    } catch {
-      // Fall through to relaxed search below.
-    }
+    // Multi-lane orthogonal parallel search (`object` + `graphic` + `contrast` -> 3×2 = 6 diverse high-craft refs).
+    if (referenceLanes && publicNeeded >= 2) {
+      const laneCount = referenceLanes.length;
+      const baseQuota = Math.floor(publicNeeded / laneCount);
+      const remainder = publicNeeded % laneCount;
+      const laneQuotas = referenceLanes.map((_, idx) => baseQuota + (idx < remainder ? 1 : 0));
 
-    // 10ms Pre-Vision Data Gate: if top candidates clearly mismatch requested density (e.g. rich wanted
-    // but >=5/6 came back minimal) or top-1 relevance is weak (<0.34), run ONE fast cloud retry with
-    // strengthened opposing negQuery and relaxed secondary tags BEFORE downloading thumbnails or calling vision LLM.
-    const topCheck = pass1Items.slice(0, 6);
-    const minimalFlood =
-      density === "rich" &&
-      topCheck.length >= 4 &&
-      topCheck.filter((it) => it.density === "minimal").length >= Math.min(5, topCheck.length - 1);
-    const richFlood =
-      density === "minimal" &&
-      topCheck.length >= 4 &&
-      topCheck.filter((it) => it.density === "rich").length >= Math.min(5, topCheck.length - 1);
-    const top1Score = topCheck[0]?.vecScore;
-    const weakRelevance = typeof top1Score === "number" && top1Score < 0.34;
-    if (pass1Items.length > 0 && (minimalFlood || richFlood || weakRelevance)) {
-      const retryNeg = minimalFlood
-        ? [negQuery, "大面积留白 冷淡黑白 细线网格"].filter(Boolean).join(" ")
-        : richFlood
-          ? [negQuery, "高饱和杂乱 喧闹满版"].filter(Boolean).join(" ")
-          : negQuery;
+      const laneResults = await Promise.all(
+        referenceLanes.map(async (lane, idx) => {
+          const laneCategory =
+            lane.category ?? (domain === "editorial_poster" ? undefined : category);
+          try {
+            const res = await service.searchGallery({
+              mode: "ai_reference",
+              q: lane.query,
+              ...(lane.negQuery ? { negQuery: lane.negQuery } : negQuery ? { negQuery } : {}),
+              domain,
+              ...(laneCategory ? { purpose: laneCategory } : {}),
+              subjectMode: lane.subjectMode,
+              aspect,
+              ...(lane.tone ? { tone: lane.tone } : {}),
+              ...(lane.hue ? { hue: lane.hue } : {}),
+              ...(lane.density ? { density: lane.density } : {}),
+              ...(hasText ? { hasText } : {}),
+              ...(excludeWords.length > 0 ? { excludeWords } : {}),
+              limit: Math.max((laneQuotas[idx] ?? 2) * 3, 6),
+            });
+            return { items: res.items, searchId: res.searchId };
+          } catch {
+            return { items: [] as readonly Parameters<typeof toMeta>[0][], searchId: undefined };
+          }
+        }),
+      );
+
+      // Phase A: Take each lane's quota cleanly with strict global cross-lane ID dedup.
+      const overflow: CandidateMeta[] = [];
+      laneResults.forEach((lr, laneIdx) => {
+        const quota = laneQuotas[laneIdx] ?? 2;
+        let taken = 0;
+        lr.items.forEach((item, rankIdx) => {
+          const meta = toMeta(item, rankIdx, lr.searchId);
+          if (!meta || pool.has(meta.id)) return;
+          if (taken < quota) {
+            pool.set(meta.id, meta);
+            taken += 1;
+          } else {
+            overflow.push(meta);
+          }
+        });
+      });
+
+      // Phase B: Backfill any shortfall from overflow candidates before falling back to relaxed search.
+      for (const meta of overflow) {
+        if (pool.size >= publicNeeded + 3) break;
+        if (!pool.has(meta.id)) pool.set(meta.id, meta);
+      }
+    } else {
+      // Single-lane Pass 1: Full visual coordinates (domain + category + density + medium + tone + hue + skeleton + aspect + subjectMode + negQuery + anti-copy)
+      let pass1Items: readonly Parameters<typeof toMeta>[0][] = [];
       try {
-        const retried = await service.searchGallery({
+        const primary = await service.searchGallery({
           mode: "ai_reference",
           q: queryText,
-          ...(retryNeg ? { negQuery: retryNeg } : {}),
+          ...(negQuery ? { negQuery } : {}),
           domain,
           ...(category ? { purpose: category } : {}),
+          ...(subjectMode && subjectMode !== "all" ? { subjectMode } : {}),
           ...(density ? { density } : {}),
           ...(medium ? { style: medium } : {}),
-          ...(isScarceAspect ? { aspect } : {}),
+          aspect,
+          ...(input.tone ? { tone: input.tone } : {}),
+          ...(hue ? { hue } : {}),
+          ...(skeleton ? { skeleton } : {}),
           ...(hasText ? { hasText } : {}),
           ...(excludeWords.length > 0 ? { excludeWords } : {}),
           limit: Math.max(publicNeeded * 2, 12),
         });
-        const retryBetter =
-          retried.items.length > 0 &&
-          ((minimalFlood && retried.items.some((it) => it.density !== "minimal")) ||
-            (richFlood && retried.items.some((it) => it.density !== "rich")) ||
-            (weakRelevance &&
-              typeof retried.items[0]?.vecScore === "number" &&
-              retried.items[0].vecScore > (top1Score ?? 0) + 0.03));
-        addItems(retried.items, retried.searchId, retryBetter);
+        pass1Items = primary.items;
+        addItems(primary.items, primary.searchId);
       } catch {
-        // Non-blocking: keep Pass 1 items cleanly.
+        // Fall through to relaxed search below.
+      }
+
+      // 10ms Pre-Vision Data Gate: if top candidates clearly mismatch requested density (e.g. rich wanted
+      // but >=5/6 came back minimal) or top-1 relevance is weak (<0.34), run ONE fast cloud retry with
+      // strengthened opposing negQuery and relaxed secondary tags BEFORE downloading thumbnails or calling vision LLM.
+      const topCheck = pass1Items.slice(0, 6);
+      const minimalFlood =
+        density === "rich" &&
+        topCheck.length >= 4 &&
+        topCheck.filter((it) => it.density === "minimal").length >=
+          Math.min(5, topCheck.length - 1);
+      const richFlood =
+        density === "minimal" &&
+        topCheck.length >= 4 &&
+        topCheck.filter((it) => it.density === "rich").length >= Math.min(5, topCheck.length - 1);
+      const top1Score = topCheck[0]?.vecScore;
+      const weakRelevance = typeof top1Score === "number" && top1Score < 0.34;
+      if (pass1Items.length > 0 && (minimalFlood || richFlood || weakRelevance)) {
+        const retryNeg = minimalFlood
+          ? [negQuery, "大面积留白 冷淡黑白 细线网格"].filter(Boolean).join(" ")
+          : richFlood
+            ? [negQuery, "高饱和杂乱 喧闹满版"].filter(Boolean).join(" ")
+            : negQuery;
+        try {
+          const retried = await service.searchGallery({
+            mode: "ai_reference",
+            q: queryText,
+            ...(retryNeg ? { negQuery: retryNeg } : {}),
+            domain,
+            ...(category ? { purpose: category } : {}),
+            ...(subjectMode && subjectMode !== "all" ? { subjectMode } : {}),
+            ...(density ? { density } : {}),
+            ...(medium ? { style: medium } : {}),
+            ...(isScarceAspect ? { aspect } : {}),
+            ...(hasText ? { hasText } : {}),
+            ...(excludeWords.length > 0 ? { excludeWords } : {}),
+            limit: Math.max(publicNeeded * 2, 12),
+          });
+          const retryBetter =
+            retried.items.length > 0 &&
+            ((minimalFlood && retried.items.some((it) => it.density !== "minimal")) ||
+              (richFlood && retried.items.some((it) => it.density !== "rich")) ||
+              (weakRelevance &&
+                typeof retried.items[0]?.vecScore === "number" &&
+                retried.items[0].vecScore > (top1Score ?? 0) + 0.03));
+          addItems(retried.items, retried.searchId, retryBetter);
+        } catch {
+          // Non-blocking: keep Pass 1 items cleanly.
+        }
       }
     }
 
@@ -621,6 +693,7 @@ export async function searchPosterReferences(
           ...(negQuery ? { negQuery } : {}),
           domain,
           purpose: category,
+          ...(subjectMode && subjectMode !== "all" ? { subjectMode } : {}),
           ...(density ? { density } : {}),
           ...(isScarceAspect ? { aspect } : {}),
           ...(excludeWords.length > 0 ? { excludeWords } : {}),
@@ -640,6 +713,7 @@ export async function searchPosterReferences(
           q: queryText,
           ...(negQuery ? { negQuery } : {}),
           domain,
+          ...(subjectMode && subjectMode !== "all" ? { subjectMode } : {}),
           ...(density ? { density } : {}),
           ...(excludeWords.length > 0 ? { excludeWords } : {}),
           limit: Math.max(publicNeeded * 2, 12),
@@ -731,40 +805,43 @@ export async function buildReferenceContactSheet(
   const sheetW = pad * 2 + cols * cellW + (cols - 1) * gap;
   const sheetH = pad * 2 + rows * cellH + (rows - 1) * gap;
 
-  const composites: OverlayOptions[] = [];
+  const tileBatches = await Promise.all(
+    list.map(async (ref, i): Promise<OverlayOptions[]> => {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const left = pad + col * (cellW + gap);
+      const top = pad + row * (cellH + gap);
 
-  for (let i = 0; i < list.length; i += 1) {
-    const ref = list[i]!;
-    const col = i % cols;
-    const row = Math.floor(i / cols);
-    const left = pad + col * (cellW + gap);
-    const top = pad + row * (cellH + gap);
+      try {
+        const fitted = await sharp(Buffer.from(ref.image.data))
+          .resize({
+            width: cellW,
+            height: cellH,
+            fit: "contain",
+            background: { r: 242, g: 242, b: 245, alpha: 1 },
+          })
+          .jpeg({ quality: 82 })
+          .toBuffer();
 
-    try {
-      const fitted = await sharp(Buffer.from(ref.image.data))
-        .resize({
-          width: cellW,
-          height: cellH,
-          fit: "contain",
-          background: { r: 242, g: 242, b: 245, alpha: 1 },
-        })
-        .jpeg({ quality: 82 })
-        .toBuffer();
-      composites.push({ input: fitted, left, top });
-
-      // Crisp high-contrast circular badge `1..6` in top-left corner of each tile
-      const num = i + 1;
-      const badgeSvg = Buffer.from(
-        `<svg width="46" height="46" xmlns="http://www.w3.org/2000/svg">` +
-          `<circle cx="23" cy="23" r="20" fill="#111111" fill-opacity="0.88" stroke="#FFFFFF" stroke-width="2.5"/>` +
-          `<text x="23" y="30" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">${num}</text>` +
-          `</svg>`,
-      );
-      composites.push({ input: badgeSvg, left: left + 10, top: top + 10 });
-    } catch {
-      // Skip any unreadable candidate cleanly.
-    }
-  }
+        // Crisp high-contrast circular badge `1..6` in top-left corner of each tile
+        const num = i + 1;
+        const badgeSvg = Buffer.from(
+          `<svg width="46" height="46" xmlns="http://www.w3.org/2000/svg">` +
+            `<circle cx="23" cy="23" r="20" fill="#111111" fill-opacity="0.88" stroke="#FFFFFF" stroke-width="2.5"/>` +
+            `<text x="23" y="30" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">${num}</text>` +
+            `</svg>`,
+        );
+        return [
+          { input: fitted, left, top },
+          { input: badgeSvg, left: left + 10, top: top + 10 },
+        ];
+      } catch {
+        // Skip any unreadable candidate cleanly.
+        return [];
+      }
+    }),
+  );
+  const composites: OverlayOptions[] = tileBatches.flat();
 
   if (composites.length === 0) return null;
 
@@ -811,47 +888,45 @@ export async function hydrateChosenReference(
   let paletteSummary = chosen.paletteSummary;
   let hiResImage = chosen.image;
 
-  // 1. Fetch Step-2 payload (logs clean DPO pick telemetry for ONLY this winner!)
-  try {
-    const full =
-      typeof service.getGalleryItemAsync === "function"
-        ? await service.getGalleryItemAsync(chosen.id, chosen.searchId, chosen.rankPos)
-        : null;
-    if (full) {
-      dnaZh = full.dnaZh || full.description || dnaZh;
-      const params = full.params as Record<string, unknown> | undefined;
-      if (typeof params?.rawObject === "string" && params.rawObject.trim()) {
-        rawObject = params.rawObject.trim();
+  // Run Step-2 payload hydration (clean DPO telemetry + 9B DNA) and 1024px download in parallel
+  const [full, upgraded] = await Promise.all([
+    (async () => {
+      try {
+        return typeof service.getGalleryItemAsync === "function"
+          ? await service.getGalleryItemAsync(chosen.id, chosen.searchId, chosen.rankPos)
+          : null;
+      } catch {
+        return null;
       }
-      if (typeof params?.skeleton === "string" && params.skeleton.trim()) {
-        skeletonRaw = params.skeleton.trim();
+    })(),
+    (async () => {
+      if (!chosen.imageUrl) return null;
+      try {
+        const bufRes = await service.getOriginalImageBuffer({
+          url: chosen.imageUrl,
+          ...(chosen.fallbackUrl ? { fallbackUrl: chosen.fallbackUrl } : {}),
+        });
+        return await normalizeImageBuffer(bufRes.body, `visual-ref-${chosen.id}.jpg`, 1024, 88);
+      } catch {
+        return null;
       }
-      if (full.palette && full.palette.length > 0) {
-        paletteSummary = formatPaletteSummary(full.palette) ?? paletteSummary;
-      }
-    }
-  } catch {
-    // Non-blocking: proceed with available candidate metadata.
-  }
+    })(),
+  ]);
 
-  // 2. Upgrade the single winner to 1024px quality for the image generation model
-  if (chosen.imageUrl) {
-    try {
-      const bufRes = await service.getOriginalImageBuffer({
-        url: chosen.imageUrl,
-        ...(chosen.fallbackUrl ? { fallbackUrl: chosen.fallbackUrl } : {}),
-      });
-      const upgraded = await normalizeImageBuffer(
-        bufRes.body,
-        `visual-ref-${chosen.id}.jpg`,
-        1024,
-        88,
-      );
-      if (upgraded) hiResImage = upgraded;
-    } catch {
-      // Keep the already-downloaded 360px image rather than failing.
+  if (full) {
+    dnaZh = full.dnaZh || full.description || dnaZh;
+    const params = full.params as Record<string, unknown> | undefined;
+    if (typeof params?.rawObject === "string" && params.rawObject.trim()) {
+      rawObject = params.rawObject.trim();
+    }
+    if (typeof params?.skeleton === "string" && params.skeleton.trim()) {
+      skeletonRaw = params.skeleton.trim();
+    }
+    if (full.palette && full.palette.length > 0) {
+      paletteSummary = formatPaletteSummary(full.palette) ?? paletteSummary;
     }
   }
+  if (upgraded) hiResImage = upgraded;
 
   return {
     ...chosen,

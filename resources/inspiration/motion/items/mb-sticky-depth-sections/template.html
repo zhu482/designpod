@@ -1,0 +1,408 @@
+<!-- MOTION BLOCK: mb-sticky-depth-sections | MIT adapted from codrops/StickySections (demos 1, 2, 9) | sequential pinning chapters with outgoing scale/dim/blur recede + inner photo parallax | wheel, click, auto-preview & setMotionProgress(t) -->
+<section class="mb-sds" data-motion-id="mb-sticky-depth-sections">
+  <div class="mb-sds__stage" tabindex="0" aria-label="堆叠景深叙事章节屏，支持滚轮切换">
+    <div class="mb-sds__chapters">
+      <article class="mb-sds__chapter" data-chapter="0">
+        <div class="mb-sds__media">
+          <img class="mb-sds__img" data-slot="photo_1" alt="极简工作台自然光影" />
+        </div>
+        <div class="mb-sds__scrim" aria-hidden="true"></div>
+        <div class="mb-sds__content">
+          <span class="mb-sds__pill" data-slot="eyebrow">CHAPTER 01 / 04 · ORDER</span>
+          <h2 class="mb-sds__title" data-slot="headline">先立空间秩序，再演进叙事</h2>
+          <p class="mb-sds__copy">每一幕全幅铺展，下一章顺滑覆压而上，前序画面自动后撤至景深层。</p>
+        </div>
+      </article>
+
+      <article class="mb-sds__chapter" data-chapter="1">
+        <div class="mb-sds__media">
+          <img class="mb-sds__img" data-slot="photo_2" alt="现代建筑玻璃棱镜光影" />
+        </div>
+        <div class="mb-sds__scrim" aria-hidden="true"></div>
+        <div class="mb-sds__content">
+          <span class="mb-sds__pill">CHAPTER 02 / 04 · DEPTH</span>
+          <h2 class="mb-sds__title">退场缩放柔焦，让视线归位</h2>
+          <p class="mb-sds__copy">参照粘性章节缩放节奏，旧章节压暗收圆角并保持轻盈层次。</p>
+        </div>
+      </article>
+
+      <article class="mb-sds__chapter" data-chapter="2">
+        <div class="mb-sds__media">
+          <img class="mb-sds__img" data-slot="photo_3" alt="参数曲面雕塑光影" />
+        </div>
+        <div class="mb-sds__scrim" aria-hidden="true"></div>
+        <div class="mb-sds__content">
+          <span class="mb-sds__pill">CHAPTER 03 / 04 · PARALLAX</span>
+          <h2 class="mb-sds__title">内图微倾视差，赋予物理分量</h2>
+          <p class="mb-sds__copy">摄影主体随进度轴同步微移与舒缓回正，避免硬切带来的跳跃感。</p>
+        </div>
+      </article>
+
+      <article class="mb-sds__chapter" data-chapter="3">
+        <div class="mb-sds__media">
+          <img class="mb-sds__img" data-slot="photo_4" alt="雾紫极简雪坡留白" />
+        </div>
+        <div class="mb-sds__scrim" aria-hidden="true"></div>
+        <div class="mb-sds__content">
+          <span class="mb-sds__pill">CHAPTER 04 / 04 · RESOLUTION</span>
+          <h2 class="mb-sds__title">从起承到落幕，一镜贯通</h2>
+          <p class="mb-sds__copy">支持滚轮连续推进、侧栏点选直达与外部时间轴精确同步。</p>
+        </div>
+      </article>
+    </div>
+
+    <div class="mb-sds__hud" aria-hidden="true">
+      <span class="mb-sds__counter">01 / 04</span>
+      <span class="mb-sds__hint">WHEEL · CHAPTER STACK</span>
+    </div>
+
+    <nav class="mb-sds__rail" aria-label="章节切换">
+      <button class="mb-sds__pip is-active" type="button" data-idx="0" aria-label="第 1 章"></button>
+      <button class="mb-sds__pip" type="button" data-idx="1" aria-label="第 2 章"></button>
+      <button class="mb-sds__pip" type="button" data-idx="2" aria-label="第 3 章"></button>
+      <button class="mb-sds__pip" type="button" data-idx="3" aria-label="第 4 章"></button>
+    </nav>
+  </div>
+</section>
+<style data-motion-block="mb-sticky-depth-sections">
+  .mb-sds {
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    color: var(--ink);
+  }
+  .mb-sds__stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 22px;
+    overflow: hidden;
+    background: var(--bg);
+    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+    box-shadow: var(--shadow-elevated, var(--shadow-card));
+    outline: none;
+  }
+  .mb-sds__stage:focus-visible {
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink);
+  }
+  .mb-sds__chapters {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+  .mb-sds__chapter {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: 0;
+    background: var(--surface-subtle, var(--surface));
+    transform-origin: 50% 42%;
+    will-change: transform, filter, border-radius, opacity;
+  }
+  .mb-sds__media {
+    position: absolute;
+    inset: -6%;
+    overflow: hidden;
+  }
+  .mb-sds__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    color: transparent;
+    transform-origin: 50% 50%;
+    will-change: transform;
+  }
+  .mb-sds__scrim {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ink) 18%, transparent) 0%,
+      color-mix(in srgb, var(--ink) 10%, transparent) 38%,
+      color-mix(in srgb, var(--ink) 68%, transparent) 100%
+    );
+  }
+  .mb-sds__content {
+    position: absolute;
+    left: clamp(22px, 4vw, 44px);
+    right: 68px;
+    bottom: clamp(22px, 4.5vh, 42px);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+  .mb-sds__pill {
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 88%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .mb-sds__title {
+    margin: 0;
+    font-size: clamp(24px, 4vw, 44px);
+    font-weight: 780;
+    letter-spacing: -0.04em;
+    line-height: 1.06;
+    max-width: 16ch;
+    color: var(--surface);
+    text-shadow: 0 6px 24px color-mix(in srgb, var(--ink) 40%, transparent);
+  }
+  .mb-sds__copy {
+    margin: 0;
+    font-size: clamp(12.5px, 1.4vw, 14.5px);
+    line-height: 1.55;
+    max-width: 42ch;
+    color: color-mix(in srgb, var(--surface) 88%, transparent);
+  }
+  .mb-sds__hud {
+    position: absolute;
+    top: 18px;
+    left: clamp(20px, 3.6vw, 36px);
+    z-index: 20;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 88%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    pointer-events: none;
+  }
+  .mb-sds__counter {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--ink);
+  }
+  .mb-sds__hint {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+  }
+  .mb-sds__rail {
+    position: absolute;
+    right: 18px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 88%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .mb-sds__pip {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    background: color-mix(in srgb, var(--ink) 26%, transparent);
+    transition: height 260ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms ease;
+  }
+  .mb-sds__pip.is-active {
+    height: 24px;
+    background: var(--ink);
+  }
+  [data-preview-theme="obsidian"] .mb-sds__scrim {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bg) 34%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 16%, transparent) 38%,
+      color-mix(in srgb, var(--bg) 82%, transparent) 100%
+    );
+  }
+  [data-preview-theme="obsidian"] .mb-sds__title,
+  [data-preview-theme="obsidian"] .mb-sds__copy {
+    color: var(--ink);
+    text-shadow: 0 6px 24px color-mix(in srgb, var(--bg) 68%, transparent);
+  }
+  @media (max-width: 640px) {
+    .mb-sds__hint { display: none; }
+    .mb-sds__content { right: 54px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-sds__chapter,
+    .mb-sds__img,
+    .mb-sds__content {
+      transform: none !important;
+      filter: none !important;
+      border-radius: 0 !important;
+    }
+    .mb-sds__pip { transition: none !important; }
+  }
+</style>
+<script data-motion-block="mb-sticky-depth-sections">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-sticky-depth-sections"] = function mountStickyDepthSections(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const stage = root.querySelector(".mb-sds__stage");
+    const chapters = Array.from(root.querySelectorAll(".mb-sds__chapter"));
+    const imgs = chapters.map((c) => c.querySelector(".mb-sds__img"));
+    const contents = chapters.map((c) => c.querySelector(".mb-sds__content"));
+    const pips = Array.from(root.querySelectorAll(".mb-sds__pip"));
+    const counter = root.querySelector(".mb-sds__counter");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const easeInOut = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
+
+    const recedeScale = typeof opts.recede_scale === "number" ? clamp(opts.recede_scale, 0.78, 0.96) : 0.9;
+    const recedeBlur = typeof opts.recede_blur_px === "number" ? clamp(opts.recede_blur_px, 0, 10) : 4;
+    const recedeDim = typeof opts.recede_dim === "number" ? clamp(opts.recede_dim, 0.35, 0.85) : 0.56;
+
+    const segments = Math.max(1, chapters.length - 1);
+    let currentP = 0;
+    let targetP = 0;
+    let externalLocked = false;
+    let manualActive = false;
+    let rafId = 0;
+    let last = performance.now();
+    let autoPhase = 0;
+
+    function render(t) {
+      const p = clamp(t, 0, 1);
+      const cursor = p * segments;
+      const activeIdx = Math.min(chapters.length - 1, Math.round(cursor));
+
+      pips.forEach((pip, i) => pip.classList.toggle("is-active", i === activeIdx));
+      if (counter) counter.textContent = `0${activeIdx + 1} / 0${chapters.length}`;
+
+      if (reduced) {
+        chapters.forEach((ch, i) => {
+          ch.style.opacity = i === activeIdx ? "1" : "0";
+          ch.style.zIndex = String(i + 1);
+        });
+        return;
+      }
+
+      chapters.forEach((ch, i) => {
+        // Incoming factor: 0 while waiting below, 1 once pinned at top
+        const enterRaw = i === 0 ? 1 : clamp(cursor - (i - 1), 0, 1);
+        const enter = i === 0 ? 1 : easeInOut(enterRaw);
+        // Recede factor: 0 while active, climbs toward 1 as next chapter glides over
+        const recedeRaw = i === chapters.length - 1 ? 0 : clamp(cursor - i, 0, 1);
+        const recede = Math.min(1, recedeRaw);
+
+        const yEnter = (1 - enter) * 100;
+        const yRecede = -recede * 8;
+        const scale = 1 - recede * (1 - recedeScale);
+        const radius = recede * 28;
+        const brightness = 1 - recede * (1 - recedeDim);
+        const blur = recede * recedeBlur;
+
+        ch.style.zIndex = String(i + 1);
+        ch.style.opacity = i === 0 ? "1" : enterRaw <= 0.002 ? "0" : "1";
+        ch.style.borderRadius = `${radius.toFixed(1)}px`;
+        ch.style.transform = `translate3d(0, ${(yEnter + yRecede).toFixed(2)}%, 0) scale(${scale.toFixed(4)})`;
+        ch.style.filter = `brightness(${brightness.toFixed(3)}) blur(${blur.toFixed(2)}px)`;
+
+        const img = imgs[i];
+        if (img) {
+          // Codrops demo1/demo9 inner image parallax counter-motion
+          const imgY = (1 - enter) * 8 - recede * 10;
+          const imgScale = 1.06 + (1 - enter) * 0.08;
+          const imgRot = (1 - enter) * (i % 2 === 0 ? 2 : -2) - recede * (i % 2 === 0 ? 1.5 : -1.5);
+          img.style.transform = `translate3d(0, ${imgY.toFixed(2)}%, 0) scale(${imgScale.toFixed(4)}) rotate(${imgRot.toFixed(2)}deg)`;
+        }
+
+        const content = contents[i];
+        if (content) {
+          const cY = (1 - enter) * 28 - recede * 16;
+          const cOp = enterRaw <= 0.15 && i > 0 ? 0 : clamp(enter * (1 - recede * 0.85), 0, 1);
+          content.style.opacity = cOp.toFixed(3);
+          content.style.transform = `translate3d(0, ${cY.toFixed(1)}px, 0)`;
+        }
+      });
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      manualActive = false;
+      currentP = clamp(t, 0, 1);
+      targetP = currentP;
+      render(currentP);
+    }
+
+    root.setMotionProgress = (t) => setProgress(t);
+
+    const listeners = [];
+    const on = (el, ev, fn, opt) => {
+      el.addEventListener(ev, fn, opt);
+      listeners.push([el, ev, fn, opt]);
+    };
+
+    if (stage) {
+      on(stage, "wheel", (e) => {
+        if (reduced) return;
+        e.preventDefault();
+        externalLocked = false;
+        manualActive = true;
+        targetP = clamp(targetP + e.deltaY * 0.00075, 0, 1);
+      }, { passive: false });
+    }
+
+    pips.forEach((pip, i) => {
+      on(pip, "click", () => {
+        externalLocked = false;
+        manualActive = true;
+        targetP = i / segments;
+        if (reduced) render(targetP);
+      });
+    });
+
+    render(0.0);
+
+    if (!reduced) {
+      const tick = (now) => {
+        const dt = Math.min((now - last) / 1000, 1 / 30);
+        last = now;
+        if (!externalLocked && !document.hidden) {
+          if (manualActive) {
+            currentP += (targetP - currentP) * (1 - Math.exp(-9 * dt));
+            render(currentP);
+          } else if (opts.autoplay !== false) {
+            autoPhase = (autoPhase + dt / 11) % 1;
+            // Smooth triangle wave with gentle holds at chapter edges
+            const wave = autoPhase < 0.86 ? autoPhase / 0.86 : 1 - (autoPhase - 0.86) / 0.14;
+            currentP = wave;
+            targetP = wave;
+            render(currentP);
+          }
+        }
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        cancelAnimationFrame(rafId);
+        listeners.forEach(([el, ev, fn, opt]) => el.removeEventListener(ev, fn, opt));
+      },
+    };
+  };
+</script>

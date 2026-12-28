@@ -8,7 +8,6 @@
  * 3. Unified layout-declared video slot extraction & concurrent hydration + late non-blocking backfill.
  */
 
-import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { AgentInputImage } from "@designpod/adapter-kit";
 import type { LoomMediaService } from "@designpod/studio-engine/media/media-service";
@@ -26,7 +25,10 @@ import {
 } from "@designpod/studio-engine/web-design";
 import { normalizeReferenceImageSlicesForModel } from "../../../media/tool-result-image.js";
 import type { StagedExistingAsset } from "./design-packet.js";
-import { extractVerifiedCutoutPng, inspectGeneratedImageSurface } from "./image-surface-probe.js";
+
+const L4_VIDEO_INITIAL_WAIT_BUDGET_MS = 15_000;
+const L4_VIDEO_LATE_WAIT_TIMEOUT_MS = 300_000;
+
 import type { PersonalVisualAssetCandidate } from "./streaming-image-slots.js";
 
 const IMAGE_ASSET_EXT_RE = /\.(?:png|jpe?g|webp|gif|svg)(?:\?|$)/i;
@@ -123,11 +125,12 @@ export function buildWebpageImageSlotProtocol(options?: {
   return [
     "[按区块布局实时并发配图协议（流式闭合即并发出图，优先 0ms 直填个人库真图）]",
     '在需要视觉画面的位置声明 **1～6 个** `<img data-loom-image-prompt="..." ... />` 槽位（仅使用以下声明属性，画内严禁文字/水印/UI 框）：',
-    "- 核心属性：`data-loom-image-prompt`（主体/材质/光影/景别描述）、`data-loom-aspect`（按容器选 `16:9` / `21:9` / `4:3` / `3:2` / `1:1` / `4:5` / `3:4` / `2:3`）、`data-loom-bg-hex`（当前区块实际底色 Hex，便于光影自然融合）。",
+    "- **视觉导演级提示词铁律（`data-loom-image-prompt` 严禁敷衍短词）**：按当前 `DESIGN.md` 真实媒介（实景摄影 / 棚拍静物 / 出版版画插画 / 精工 3D）用简洁精准的英文写清 4 要素——① 主体形态与真实材质微纹理（如拉丝金属/哑光陶瓷/织物或纸面肌理）；② 机位构图与景深/画面比例（摄影写焦段景深，插画/版画写构图与线面层次）；③ **全页统一的主光源方向与色温气质**（所有槽位同源同光向，绝不首屏暖胶片、中屏白棚拍、尾屏赛博霓虹）；④ 氛围克制与文字呼吸留白（严禁塑料感 3D CGI、过度 HDR 或蓝紫霓虹雾）。",
+    "- 核心属性：`data-loom-aspect`（按容器选 `16:9` / `21:9` / `4:3` / `3:2` / `1:1` / `4:5` / `3:4` / `2:3`）、`data-loom-bg-hex`（当前区块实际底色 Hex，便于光影自然融合）。",
     "- 文字压图留白属性 `data-loom-safe-zone`：按文字真实落位选取 `center-clear` / `top-40` / `bottom-40` / `left-50` / `right-50` / `edge-frame` / `full-bleed-clean` / `atmosphere-backdrop`。",
     layoutDiscipline,
     "  1. **满屏出血 / 氛围底景**：铺满容器出血，大标题与主操作直接叠在安全区负空间上，零外框。",
-    '  2. **前后分层叠压 / 透明抠图悬浮**：声明 `data-loom-treatment="layered-depth"`（或 `data-loom-treatment="cutout"`）+ `data-loom-cutout="true"`，用于独立硬件、器物或前景元素与大字形成 Z 轴前后叠压（系统自动将任意生图模型产物后处理为真 RGBA 透明 PNG，配合 `object-fit: contain`）。',
+    '  2. **前后分层叠压 / 透明前景悬浮**：声明 `data-loom-treatment="layered-depth"`（或 `data-loom-treatment="cutout"`）+ `data-loom-cutout="true"`，用于独立硬件、器物或前景元素与大字形成 Z 轴前后叠压（由生图模型原生输出透明底或同页底纯色棚拍图，配合 `object-fit: contain`、四边羽化融底与底层静态接触影，绝不做易啃边打洞的算法色差硬抠）。',
     '  3. **同底无框融边**：声明 `data-loom-treatment="seamless-bleed"` + `data-loom-bg-hex`，配合 CSS 羽化 `mask-image` 让主体从底色自然长出。',
     "  4. **错落比例与动效裁切**：混用竖幅/宽幅比例与滚入 `clip-path` 揭开；**实景摄影/人物/建筑空间保留真实环境光影与景深，严禁误加 `data-loom-cutout` 把实景毁成纯色抠图**。",
     "- 严禁虚构本地图片路径，也严禁手绘大尺寸 `<svg>` 替代真实配图。",
@@ -143,52 +146,9 @@ export function buildWebpageVideoSlotProtocol(): string {
     "[实时 AI 视频路由与并发槽位协议（当前已具备真实视频生成能力）]",
     "先判断**何时用视频、何时用静态图**（克制精准，整页最多声明 **1 个**视频槽，尺寸与视觉样式完全遵循当前 `DESIGN.md`）：",
     '- **全幅氛围循环（`data-loom-video-role="ambient-loop"`）**：适合品牌旗舰首屏或核心故事幕的缓慢自然光影、材质流动或空间氛围动态背景；在 `<video>` 上声明 `data-loom-video-slot="hero-video"`、`data-loom-video-prompt`（连贯克制镜头，零文字水印蓝紫霓虹）、`data-loom-video-role="ambient-loop"`、`data-loom-aspect` 及 `autoplay muted loop playsinline`，外层配优雅底色兜底与轻量暂停/播放控制。',
-    '- **滚控拆帧舞台（`data-loom-video-role="scroll-scrub"`）**：适合硬件/工业产品/空间结构随滚动逐步演变的钉屏叙事幕；声明 `data-loom-video-role="scroll-scrub"` 与单镜匀速演变提示词，系统会自动抽取首帧 poster 与帧序列写入 `#loom-video-manifest`（有帧序列驱动 60fps Canvas 搓帧，未就绪或无帧时自动回退底色/首帧或原片循环，绝不黑屏）。',
+    '- **滚控拆帧舞台（`data-loom-video-role="scroll-scrub"`）**：适合硬件/工业产品/空间结构随滚动逐步演变的钉屏叙事幕；声明 `data-loom-video-role="scroll-scrub"` 与单镜匀速演变提示词，系统会自动抽取首帧 poster 与轻量 WebP 帧序列（≤45 帧，≤960px）写入 `#loom-video-manifest`（前端 Canvas 搓帧必须仅常驻当前进度前后 `±4` 帧 `ImageBitmap`、出窗调用 `.close()` 控内存 `<25MB`，移动端自动降级静帧 + CSS 2.5D 运镜，未就绪或无帧时自动回退底色/首帧或原片循环，绝不黑屏）。',
     '- **改用静态图而非视频**：人物特写、产品多图展陈、需要透明分层叠压（`layered-depth` / `cutout`）的前景物件、以及追求秒开静态构图张力的区块一律用 `<img data-loom-image-prompt="..." />`；纯工具/阅读/极简文字页不插视频。',
   ].join("\n");
-}
-
-/**
- * Converts an opaque studio-background cutout/layered-depth image into a verified RGBA PNG
- * when the active image model did not emit native alpha transparency (reusing the same
- * pixel-verified pipeline proven in slides). Fails open cleanly to the original image on error.
- */
-export async function materializeVerifiedCutoutForL4Slot(input: {
-  readonly relFileName: string;
-  readonly bgHex?: string | undefined;
-  readonly scopedKey: string;
-  readonly resolveSafeFilePath: (relPath: string) => Promise<string>;
-  readonly writeFile: (args: {
-    readonly agentId: string;
-    readonly path: string;
-    readonly base64: string;
-  }) => Promise<unknown>;
-}): Promise<string> {
-  try {
-    const absPath = await input.resolveSafeFilePath(input.relFileName);
-    const bytes = await readFile(absPath);
-    const report = await inspectGeneratedImageSurface(bytes, input.bgHex);
-    if (report.hasRealAlpha || report.hasCheckerboardArtifact) {
-      return input.relFileName;
-    }
-    const mattedPng = await extractVerifiedCutoutPng(bytes, report);
-    if (!mattedPng) {
-      return input.relFileName;
-    }
-    const ext = path.posix.extname(input.relFileName);
-    const stem = ext
-      ? input.relFileName.slice(0, input.relFileName.length - ext.length)
-      : input.relFileName;
-    const cutoutRelPath = `${stem}-cutout.png`;
-    await input.writeFile({
-      agentId: input.scopedKey,
-      path: cutoutRelPath,
-      base64: mattedPng.toString("base64"),
-    });
-    return cutoutRelPath;
-  } catch {
-    return input.relFileName;
-  }
 }
 
 /**
@@ -323,8 +283,9 @@ export interface HydrateL4VideoSlotsResult {
  * Unified L4 video-slot hydration shared by Canvas & Chat:
  * - Launches concurrent video generation for declared `data-loom-video-prompt` slots under `full-media`,
  * - Extracts crisp first-frame posters + scroll-scrub frames when `ffmpeg` is available,
- * - Waits until video generation finishes by default (`initialWaitBudgetMs = 0`, no artificial time cap);
- *   only falls back to `onLateVideoReady` if a caller explicitly sets a finite positive initial budget.
+ * - Uses a finite initial wait budget (`15_000ms` by default, never infinite `0`) so fast videos
+ *   land in v1 HTML while slow videos never deadlock delivery and instead backfill asynchronously
+ *   via `onLateVideoReady` (with a finite 5-minute ceiling).
  */
 export async function hydrateDeclaredVideoSlotsForL4(
   input: HydrateL4VideoSlotsInput,
@@ -344,7 +305,9 @@ export async function hydrateDeclaredVideoSlotsForL4(
   }
 
   const waitBudgetMs =
-    input.initialWaitBudgetMs !== undefined ? Math.max(0, input.initialWaitBudgetMs) : 0;
+    input.initialWaitBudgetMs !== undefined && input.initialWaitBudgetMs > 0
+      ? input.initialWaitBudgetMs
+      : L4_VIDEO_INITIAL_WAIT_BUDGET_MS;
   const resolvedMap = new Map<string, ResolvedArtifactVideoAsset>();
   const pendingTasks: Array<{ readonly spec: LoomVideoSlotSpec; readonly taskId: string }> = [];
 
@@ -419,7 +382,10 @@ export async function hydrateDeclaredVideoSlotsForL4(
     for (const late of lateTasks) {
       void (async () => {
         try {
-          const done = await input.mediaService!.waitForTask(late.taskId, 0);
+          const done = await input.mediaService!.waitForTask(
+            late.taskId,
+            L4_VIDEO_LATE_WAIT_TIMEOUT_MS,
+          );
           if (done.status === "done" && done.file?.name) {
             const asset = await materializeVideo(late.spec, done.file.name);
             if (input.readyToBackfill) {

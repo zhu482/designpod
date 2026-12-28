@@ -52,7 +52,11 @@ function sentence(text: string): string {
 }
 
 function cleanClause(text: string): string {
-  return text.trim().replace(/[。.；;，,！!\s]+$/u, "");
+  return text
+    .replace(/#[0-9a-fA-F]{3,8}\b/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+    .replace(/[。.；;，,！!\s]+$/u, "");
 }
 
 function buildCopyLines(card: PosterConceptCard): string[] {
@@ -95,7 +99,11 @@ export function buildMergedBanList(
 }
 
 /**
- * Targeted Figure-N reference adaptation prompt (`track === "adapt_reference"`).
+ * Universal Zero-Patch Figure-N Reference Adaptation Prompt (`track === "adapt_reference"`):
+ * Lets the multimodal image generator inherit global color grading, tonal curve, paper/film
+ * texture, typography craft, and text-image mask integration straight from Figure N's pixels,
+ * while giving minimal entity-replacement instructions and 1-to-1 text-slot mappings.
+ * Concrete `qaBanWords` stay strictly on the backend P0 QA Sentinel (zero pink-elephant leakage).
  */
 export function composeReferenceAdaptationPrompt(
   card: PosterConceptCard,
@@ -107,95 +115,66 @@ export function composeReferenceAdaptationPrompt(
 
   parts.push(
     noText
-      ? `生成一张${describeAspect(ctx.aspectRatio)}国际顶级视觉工作室水准的纯视觉作品（无任何文字）。`
-      : `生成一张${describeAspect(ctx.aspectRatio)}国际顶级视觉工作室水准的成品视觉海报，图字一体直出。`,
+      ? `基于图${refNum}进行创作，生成一张${describeAspect(ctx.aspectRatio)}的纯视觉作品（无任何文字）。`
+      : `基于图${refNum}进行创作，生成一张${describeAspect(ctx.aspectRatio)}的成品视觉海报，图字一体直出。`,
   );
 
-  // 1. Explicit Figure-N role assignment
-  const roleLines: string[] = [];
-  for (let i = 1; i <= ctx.userAssetCount; i += 1) {
-    roleLines.push(
-      `图${i}：用户提供的真实产品/品牌资产——外观、比例、Logo 必须忠实保留，并自然融入下方新画面的光影与材质，不得另画替代品。`,
-    );
+  // 1. Real user asset lock (only when user uploaded real product/brand assets)
+  if (ctx.userAssetCount > 0) {
+    const assetLines: string[] = [];
+    for (let i = 1; i <= ctx.userAssetCount; i += 1) {
+      assetLines.push(
+        `图${i}：用户真实产品/品牌素材——外观、比例、Logo 必须忠实保留，替换图${refNum}主体时自然融入图${refNum}原有光影与色偏，不得另画替代品。`,
+      );
+    }
+    parts.push(`实拍素材锁定：\n${assetLines.join("\n")}`);
   }
-  roleLines.push(
-    `图${refNum}：选定的视觉与构图母本（忠实保骨、彻底换血）——必须忠实继承图${refNum}的构图骨架、机位视角、光影打法、色彩张力、留白节奏与字图穿插关系；只把原图的主体物体、人物、原有文字和商标 100% 替换为下方全新主角与文案。`,
-  );
-  parts.push(`附图分工：\n${roleLines.join("\n")}`);
 
-  // 1b. Explicit concrete subjects lock FIRST so the image model never loses the user's real subjects
-  if (card.subjects.length > 0) {
+  // 2. Global pixel-accurate inheritance (zero conflicting tone/font over-description)
+  const toneGuard = card.toneAdjust?.trim()
+    ? `仅做以下克制影调微调：${cleanClause(card.toneAdjust)}。`
+    : "不要自动提亮底色、拉高对比度或改变整体色偏。";
+  const brandLine = ctx.brandPaletteHint?.trim()
+    ? ` 品牌色硬约束：${cleanClause(ctx.brandPaletteHint)}。`
+    : "";
+  const globalInherit = noText
+    ? `全局继承（严格对齐图${refNum}像素本身）：整张作品的大构图比例、画面分区、全局色调、白平衡、纸张/胶片底色、明暗反差与饱和度上限，全部直接沿用图${refNum}本身；${toneGuard}${brandLine}`
+    : `全局继承（严格对齐图${refNum}像素本身）：整张海报的大构图比例、画面分区、全局色调、白平衡、纸张/胶片底色、明暗反差、饱和度上限，以及每处文字的字体气质、字号比例、色彩深浅和与画面的融合/蒙版衔接方式，全部直接沿用图${refNum}本身；${toneGuard}${brandLine}`;
+  parts.push(globalInherit);
+
+  // 3. Minimal entity replacements inside Figure N's lighting & tone
+  const changes =
+    card.visualChanges && card.visualChanges.length > 0
+      ? card.visualChanges
+      : card.subjectScene
+        ? [card.subjectScene]
+        : [];
+  if (changes.length > 0) {
     parts.push(
-      `画面核心主角（必须以真实、清晰、一眼可辨的形态呈现在画面中）：${card.subjects.join("、")}。`,
+      `画面实体替换（大构图与受光影调不变，完全清除图${refNum}原有被替换物体，新元素全部融入图${refNum}原有光影与色偏）：\n${changes
+        .map((line, i) => `${i + 1}. ${sentence(cleanClause(line))}`)
+        .join("\n")}`,
     );
   }
 
-  // 2. What to borrow (note: cloud `dnaZh` is de-objectified; only borrow its layout/lighting skeleton!)
-  const borrowLines: string[] = [];
-  if (card.referenceEssence?.borrowFromRef) {
-    borrowLines.push(`- 必须还原的视觉精髓：${cleanClause(card.referenceEssence.borrowFromRef)}。`);
-  } else if (card.selectedRefReason) {
-    borrowLines.push(`- 必须还原的视觉精髓：${cleanClause(card.selectedRefReason)}。`);
-  }
-  if (ctx.chosenRef?.dnaZh) {
-    borrowLines.push(
-      `- 母本构图与光影骨架（严格按此布局/机位/光影关系执行，只把主体换成上方核心主角）：${cleanClause(ctx.chosenRef.dnaZh)}。`,
-    );
-  }
-  if (borrowLines.length > 0) {
-    parts.push(`参考图${refNum}的这些精髓（必须高度继承，严禁改回平庸摆拍）：\n${borrowLines.join("\n")}`);
-  }
-
-  // 3. What NOT to borrow (ONLY concrete objects/people/brands/text — NEVER lighting or composition!)
-  const banItems = buildMergedBanList(card, ctx.chosenRef);
-  const banLines: string[] = [];
-  if (card.referenceEssence?.banFromRef) {
-    banLines.push(`- 主体换血说明：${cleanClause(card.referenceEssence.banFromRef)}。`);
-  }
-  if (banItems.length > 0) {
-    banLines.push(
-      `- 仅清除以下原图物体/原文：${banItems.join("、")}，以及图${refNum}上的任何原有文字、人物肖像、Logo 或商标（清除上述原物体时，完整保留图${refNum}的构图骨架、光影与视觉张力）。`,
-    );
-  } else {
-    banLines.push(
-      `- 严禁保留图${refNum}上的任何原有物体、人物肖像、原有文字、Logo 或商标（同时完整保留图${refNum}的构图骨架、光影与视觉张力）。`,
-    );
-  }
-  if (ctx.brandPaletteHint?.trim()) {
-    banLines.push(`- 品牌配色硬约束：${cleanClause(ctx.brandPaletteHint)}。`);
-  }
-  parts.push(`绝不参考图${refNum}的原主体（只换主体，不毁构图与光影）：\n${banLines.join("\n")}`);
-
-  // 4. New creative subject, material, and palette
-  if (card.idea) {
-    parts.push(`创意核心：${sentence(card.idea)}`);
-  }
-  if (card.subjectScene) {
-    parts.push(`全新原创画面：${sentence(card.subjectScene)}`);
-  }
-  if (card.materialAndLight) {
-    parts.push(`镜头、光影与材质：${sentence(card.materialAndLight)}`);
-  }
-  if (card.palette) {
-    parts.push(`配色执行：${sentence(card.palette)}`);
-  }
-
-  // 5. Typography lock or pure no-text guard
+  // 4. 1-to-1 text-slot translation OR strict zero-text clearance
   if (noText) {
     if (ctx.wantsCutout) {
       parts.push("主体完整居中置于纯净均匀单色影棚背景中，轮廓边缘利落清晰，便于透明抠图。");
     } else if (ctx.pureNoText) {
-      parts.push("在构图负空间处自然留出至少 35% 干净低纹理标题安全区供后续排字。");
+      parts.push("在构图负空间处自然留出干净低纹理标题安全区供后续排字。");
     }
-    parts.push(`严格清除图${refNum}所有原有文字与标识，画面内严禁出现任何文字、字母、数字或水印。`);
+    parts.push(`完全清除图${refNum}所有原有文字与标识，画面内严禁出现任何文字、字母、数字或水印。`);
+  } else if (card.textSlots && card.textSlots.length > 0) {
+    const slotLines = card.textSlots.map((s) => `- ${cleanClause(s.slot)} → 「${s.text}」`);
+    parts.push(
+      `文字原位替换（完全清除图${refNum}原有全部文字与标识，直接沿用图${refNum}对应位置原本的字体风格、字号比例、色彩质感与字图融合方式，仅将内容逐字替换为以下简体中文/数字，笔画完整不增删）：\n${slotLines.join("\n")}`,
+    );
   } else {
-    if (card.copyPlacement) {
-      parts.push(`文字排版落位：${sentence(card.copyPlacement)}`);
-    }
     const copyLines = buildCopyLines(card);
     if (copyLines.length > 0) {
       parts.push(
-        `文字逐字锁定（画面中只允许出现以下简体中文/数字/英文，笔画完整清晰，网格或色块边不得劈开汉字笔画，不得增删改）：\n${copyLines.join("\n")}`,
+        `文字原位替换（完全清除图${refNum}原有全部文字与标识，直接沿用图${refNum}原有字体风格与版位，仅替换为以下简体中文/数字，笔画完整不增删）：\n${copyLines.join("\n")}`,
       );
     }
   }
@@ -229,8 +208,16 @@ export function composePosterImagePrompt(
     parts.push(`附图分工：\n${assetRoles.join("\n")}`);
   }
 
-  if (card.subjects.length > 0) {
-    parts.push(`画面核心主角（必须真实清晰可辨）：${card.subjects.join("、")}。`);
+  if (card.subjects.length > 0 || (card.visualProof && card.visualProof.length > 0)) {
+    const subjectLine =
+      card.subjects.length > 0
+        ? `画面核心主角（必须真实清晰可辨）：${card.subjects.join("、")}。`
+        : "";
+    const proofLine =
+      card.visualProof && card.visualProof.length > 0
+        ? `核心卖点感官细节（重点画透）：${card.visualProof.map(cleanClause).join("；")}。`
+        : "";
+    parts.push([subjectLine, proofLine].filter(Boolean).join("\n"));
   }
   if (card.idea) parts.push(`创意核心：${sentence(card.idea)}`);
   if (card.subjectScene) parts.push(`具体画面：${sentence(card.subjectScene)}`);

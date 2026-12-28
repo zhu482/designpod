@@ -6,6 +6,8 @@ import { classifyWebEntryChannel } from "./l1-entry-router.js";
 
 const WEB_DESIGN_REFS_REL = join("skills", "dp-web-design", "references");
 const MOTION_DIRECTOR_REFS_REL = join("skills", "dp-motion-director", "references");
+const SVG_CRAFT_DIR_REL = join("skills", "dp-svg-craft");
+const VISUAL_DIRECTOR_DIR_REL = join("skills", "dp-visual-director");
 const APP_DESIGN_REFS_REL = join("skills", "dp-app-design", "references");
 const APP_DESIGN_COMPONENTS_REL = join("skills", "dp-app-design", "components");
 const WEB_ENGINEERING_FLOOR_FILE = "web-engineering-floor.md";
@@ -15,12 +17,18 @@ export const SVG_CRAFT_FILE = "svg-craft.md";
 export const LAYOUT_MEDIA_CRAFT_FILE = "layout-and-media-craft.md";
 
 export type MotionDirectorRefId = "01" | "02" | "03" | "04";
+export type SpecialistMediumLens = "web" | "slides" | "app" | "video";
 
 export const MOTION_DIRECTOR_REF_FILES: Readonly<Record<MotionDirectorRefId, string>> = {
   "01": "01-physics-and-rhythm.md",
   "02": "02-scroll-and-layering.md",
   "03": "03-optics-fx-and-3d.md",
   "04": "04-tech-stack-map.md",
+};
+
+const MOTION_MEDIUM_LENS_FILES: Readonly<Record<"slides" | "app", string>> = {
+  slides: "slides.md",
+  app: "app.md",
 };
 
 const PLAY_TACTILE_INTENT_RE =
@@ -34,8 +42,46 @@ interface CachedFileEntry {
 const fileCache = new Map<string, CachedFileEntry>();
 let resolvedRefsDirCache: string | null | undefined;
 let resolvedMotionRefsDirCache: string | null | undefined;
+let resolvedSvgCraftDirCache: string | null | undefined;
+let resolvedVisualDirectorDirCache: string | null | undefined;
 let resolvedAppRefsDirCache: string | null | undefined;
 let resolvedAppComponentsDirCache: string | null | undefined;
+
+function stripFrontmatter(md: string): string {
+  return md.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n*/, "").trim();
+}
+
+/**
+ * Trims both the top `> **分层加载铁律**` routing callout and the trailing `## 按媒介路由`
+ * index table from a specialist `SKILL.md` kernel when a concrete single-medium lens is already
+ * being loaded, keeping resolved prompts 100% free of sibling-medium filenames or terms.
+ */
+function stripSkillRoutingSection(md: string): string {
+  return md
+    .replace(/^>\s*\*\*分层加载铁律\*\*[^\n]*\r?\n?/gim, "")
+    .replace(/\r?\n##\s+按媒介路由[\s\S]*$/i, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function readCachedMarkdownFile(absPath: string, stripFm = false): string | undefined {
+  try {
+    const stat = statSync(absPath);
+    if (!stat.isFile()) return undefined;
+    const cacheKey = stripFm ? `${absPath}#nofm` : absPath;
+    const cached = fileCache.get(cacheKey);
+    if (cached && cached.mtimeMs === stat.mtimeMs) {
+      return cached.content;
+    }
+    const raw = readFileSync(absPath, "utf8").trim();
+    const content = stripFm ? stripFrontmatter(raw) : raw;
+    if (!content) return undefined;
+    fileCache.set(cacheKey, { mtimeMs: stat.mtimeMs, content });
+    return content;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Resolves a skill's `references/` directory across local dev workspaces, Vitest runs,
@@ -97,6 +143,77 @@ export function loadMotionDirectorReferenceMarkdown(
   const refsDir = motionRefsDirOverride ?? resolveMotionDirectorReferencesDir();
   if (!refsDir) return undefined;
   return loadWebCraftReferenceMarkdown(MOTION_DIRECTOR_REF_FILES[refId], refsDir);
+}
+
+/**
+ * Loads the dedicated medium-specific motion lens (`slides` or `app`) from
+ * `skills/dp-motion-director/references/` so slides and App UI never ingest webpage scroll/WebGL bloat.
+ */
+export function loadMotionDirectorMediumLens(
+  medium: "slides" | "app",
+  motionRefsDirOverride?: string,
+): string | undefined {
+  const refsDir = motionRefsDirOverride ?? resolveMotionDirectorReferencesDir();
+  if (!refsDir) return undefined;
+  return loadWebCraftReferenceMarkdown(MOTION_MEDIUM_LENS_FILES[medium], refsDir);
+}
+
+export function resolveSvgCraftDir(explicitStartDir?: string): string | undefined {
+  if (!explicitStartDir && resolvedSvgCraftDirCache !== undefined) {
+    return resolvedSvgCraftDirCache ?? undefined;
+  }
+  const found = resolveSkillReferencesDir(SVG_CRAFT_DIR_REL, explicitStartDir);
+  if (!explicitStartDir) resolvedSvgCraftDirCache = found ?? null;
+  return found;
+}
+
+export function resolveVisualDirectorDir(explicitStartDir?: string): string | undefined {
+  if (!explicitStartDir && resolvedVisualDirectorDirCache !== undefined) {
+    return resolvedVisualDirectorDirCache ?? undefined;
+  }
+  const found = resolveSkillReferencesDir(VISUAL_DIRECTOR_DIR_REL, explicitStartDir);
+  if (!explicitStartDir) resolvedVisualDirectorDirCache = found ?? null;
+  return found;
+}
+
+/**
+ * Loads the layered cross-medium SVG Craft directive (`skills/dp-svg-craft/SKILL.md` kernel +
+ * the single matching medium lens `references/web.md` or `references/slides.md`).
+ * Falls back cleanly to a legacy `svg-craft.md` inside an isolated test `refsDirOverride`.
+ */
+export function loadSvgCraftDirective(
+  medium: "web" | "slides",
+  overrideDir?: string,
+): string | undefined {
+  const svgDir = resolveSvgCraftDir(overrideDir);
+  if (svgDir) {
+    const rawKernel = readCachedMarkdownFile(join(svgDir, "SKILL.md"), true);
+    const kernel = rawKernel ? stripSkillRoutingSection(rawKernel) : undefined;
+    const lens = readCachedMarkdownFile(join(svgDir, "references", `${medium}.md`));
+    const parts = [kernel, lens].filter((p): p is string => Boolean(p?.trim()));
+    if (parts.length > 0) return parts.join("\n\n");
+  }
+  if (overrideDir) {
+    return loadWebCraftReferenceMarkdown(SVG_CRAFT_FILE, overrideDir);
+  }
+  return undefined;
+}
+
+/**
+ * Loads the layered cross-medium Visual & Media Director directive (`skills/dp-visual-director/SKILL.md`
+ * kernel + the single matching medium lens `web` | `slides` | `video`).
+ */
+export function loadVisualDirectorDirective(
+  medium: "web" | "slides" | "video",
+  overrideDir?: string,
+): string | undefined {
+  const dir = resolveVisualDirectorDir(overrideDir);
+  if (!dir) return undefined;
+  const rawKernel = readCachedMarkdownFile(join(dir, "SKILL.md"), true);
+  const kernel = rawKernel ? stripSkillRoutingSection(rawKernel) : undefined;
+  const lens = readCachedMarkdownFile(join(dir, "references", `${medium}.md`));
+  const parts = [kernel, lens].filter((p): p is string => Boolean(p?.trim()));
+  return parts.length > 0 ? parts.join("\n\n") : undefined;
 }
 
 /**

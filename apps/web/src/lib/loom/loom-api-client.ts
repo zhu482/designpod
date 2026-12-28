@@ -25,6 +25,10 @@ import type {
   InspirationDetail,
   LoomInspirationFetchImageInput,
   LoomInspirationImageDataResult,
+  MotionInspirationItemDetail,
+  MotionInspirationPreviewTheme,
+  MotionInspirationSearchInput,
+  MotionInspirationSearchResponse,
   NativeAiDailyDigestResponse,
   NewsFeedQueryInput,
   NewsFeedResponse,
@@ -452,6 +456,12 @@ export const loomCliProvidersApi = {
   },
   getJob(jobId: string): Promise<LoomCliJobRecord> {
     return loomJsonFetch(`/api/loom/cli-providers/jobs/${encodeURIComponent(jobId)}`);
+  },
+  submitJobInput(jobId: string, input: string): Promise<LoomCliJobRecord> {
+    return loomJsonFetch(`/api/loom/cli-providers/jobs/${encodeURIComponent(jobId)}/input`, {
+      method: "POST",
+      body: JSON.stringify({ input }),
+    });
   },
   cancelJob(jobId: string): Promise<LoomCliJobRecord> {
     return loomJsonFetch(`/api/loom/cli-providers/jobs/${encodeURIComponent(jobId)}/cancel`, {
@@ -1015,6 +1025,54 @@ export const loomInspirationApi = {
     }>;
   }> {
     return loomJsonFetch("/api/loom/inspiration/schema");
+  },
+  searchMotion(input: MotionInspirationSearchInput = {}): Promise<MotionInspirationSearchResponse> {
+    const params = new URLSearchParams();
+    if (input.q) params.set("q", input.q);
+    if (input.category) params.set("category", input.category);
+    if (input.contentShape) params.set("contentShape", input.contentShape);
+    if (input.narrativeJob) params.set("narrativeJob", input.narrativeJob);
+    if (input.energyRole) params.set("energyRole", input.energyRole);
+    if (input.footprint) params.set("footprint", input.footprint);
+    if (input.feel) params.set("feel", input.feel);
+    if (input.driver) params.set("driver", input.driver);
+    if (input.limit !== undefined) params.set("limit", String(input.limit));
+    const qs = params.toString();
+    return loomJsonFetch(`/api/loom/inspiration/motion/search${qs ? `?${qs}` : ""}`);
+  },
+  getMotionItem(
+    id: string,
+    target?: "html" | "react" | "vue",
+  ): Promise<MotionInspirationItemDetail> {
+    const qs = target ? `?target=${encodeURIComponent(target)}` : "";
+    return loomJsonFetch(`/api/loom/inspiration/motion/item/${encodeURIComponent(id)}${qs}`);
+  },
+  getMotionPreviewUrl(
+    id: string,
+    options?: {
+      readonly theme?: MotionInspirationPreviewTheme | undefined;
+      readonly mode?: "card" | "inspect" | undefined;
+      readonly autoplay?: boolean | undefined;
+      readonly nonce?: number | undefined;
+    },
+  ): string {
+    const params = new URLSearchParams();
+    if (options?.theme) params.set("theme", options.theme);
+    if (options?.mode) params.set("mode", options.mode);
+    if (options?.autoplay === false) params.set("autoplay", "0");
+    if (options?.nonce !== undefined) params.set("v", String(options.nonce));
+    const qs = params.toString();
+    return scopeLoomHttpUrl(
+      `/api/loom/inspiration/motion/preview/${encodeURIComponent(id)}${qs ? `?${qs}` : ""}`,
+      selectedSpaceId(),
+    );
+  },
+  getMotionPosterUrl(id: string, theme: MotionInspirationPreviewTheme = "paper"): string {
+    const normalized = theme === "obsidian" ? "obsidian" : "paper";
+    return scopeLoomHttpUrl(
+      `/api/loom/inspiration/motion/poster/${encodeURIComponent(id)}?theme=${normalized}`,
+      selectedSpaceId(),
+    );
   },
   searchGallery(input: PromptGallerySearchInput = {}): Promise<PromptGallerySearchResponse> {
     const params = new URLSearchParams();

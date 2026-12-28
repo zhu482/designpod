@@ -280,6 +280,12 @@ function main() {
             `${dirName}: runtime.supports_progress_t is true, but template.html does not expose setProgress`,
           );
         }
+        const declaredCycleMs = Number(meta.params?.cycle_ms?.default ?? 0);
+        if (declaredCycleMs >= 4000 && !/ownsLoop\s*:\s*true/.test(html)) {
+          errors.push(
+            `${dirName}: declares long multi-beat cycle_ms=${declaredCycleMs}ms (>=4000ms) but template.html does not return "ownsLoop: true" (host preview would hijack it into a 2s ping-pong loop)`,
+          );
+        }
         // Layer 1 static code-vs-metadata consistency checks
         const imgCount = (html.match(/<img\b/gi) ?? []).length;
         if (meta.requires_assets?.includes("dual-aligned-image") && imgCount < 2) {

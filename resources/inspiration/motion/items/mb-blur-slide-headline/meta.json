@@ -1,0 +1,131 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-blur-slide-headline",
+  "name": "光学逐词虚焦浮现标题",
+  "name_en": "Optical Blur Slide Word Reveal",
+  "category": "typography",
+  "tags": [
+    "blur-slide",
+    "word-reveal",
+    "editorial",
+    "headline",
+    "expo-out",
+    "subtitle",
+    "虚焦浮现",
+    "逐词入场",
+    "杂志排版",
+    "首屏文案"
+  ],
+  "content_shape": "headline-only",
+  "narrative_jobs": [
+    "reveal-payoff",
+    "establish-atmosphere"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "reveal"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "smooth",
+  "quality_score": 9.0,
+  "risk_tier": "safe",
+  "summary": "每个词的纵向位移（0.38em→0）、高斯模糊（16px→0）与透明度（0→1）严格绑定同一条指数缓出进度 p 并按 4 帧错峰入场，如从虚焦中柔和显影；副标题在主标题收尾前重叠跟进，末拍落定胶囊行动按钮，支持点击重播与进度 t 驱动。",
+  "use_when": [
+    "产品页首屏文案、杂志感章节标题或版本发布说明的默认优雅揭示",
+    "画面内已有其他视觉重手法，主文案需要克制专业不抢戏的出场",
+    "衬线主标题与无衬线副标成对出现的编辑感排版"
+  ],
+  "avoid_when": [
+    "主标题词数超过 8 个导致错峰拖长挤占收尾静置时间",
+    "中文长句未按语义拆词直接整句淡入导致失去逐词节奏"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏自动缩放衬线主标字号并隐藏远景大刊号，保持三通道同步收敛动画",
+    "reduced_motion": "取消位移、模糊与刊号视差，直接以高对比清晰状态呈现完整标题、副标与按钮"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部栏目眉题文案"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": true,
+      "desc": "衬线主标题文案（末词默认斜体强调色）"
+    },
+    {
+      "key": "subtitle",
+      "type": "text",
+      "required": false,
+      "desc": "主标题下方的无衬线副标说明"
+    },
+    {
+      "key": "cta",
+      "type": "text",
+      "required": false,
+      "desc": "底部胶囊行动按钮文案"
+    }
+  ],
+  "params": {
+    "stagger_frames": {
+      "default": 4,
+      "range": [
+        2,
+        7
+      ],
+      "desc": "主标题相邻单词之间的入场错峰帧数"
+    },
+    "max_blur_px": {
+      "default": 16,
+      "range": [
+        6,
+        24
+      ],
+      "desc": "单词初始虚焦模糊半径（px）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:blur-slide",
+    "license": "Apache-2.0"
+  }
+}

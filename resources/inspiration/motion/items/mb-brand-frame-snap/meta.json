@@ -1,0 +1,129 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-brand-frame-snap",
+  "name": "品牌画框同帧硬翻色",
+  "name_en": "Brand Frame Snap",
+  "category": "transitions",
+  "tags": [
+    "brand-frame",
+    "mode-switch",
+    "hard-snap",
+    "polarity-flip",
+    "studio-viewport",
+    "品牌画框",
+    "硬翻色",
+    "模式切换",
+    "设计开发双态"
+  ],
+  "content_shape": "before-after-pair",
+  "narrative_jobs": [
+    "prove-contrast",
+    "focus-on-detail"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "card"
+  ],
+  "intents": [
+    "compare",
+    "morph",
+    "showcase"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.4,
+  "risk_tier": "safe",
+  "summary": "一圈厚实的结构化品牌画框先于内容长出并包住全舞台，工作台视窗随后以弹簧前倾落位框内；光标弧线滑至顶栏模式开关按下松开的那一帧，整圈画框色带、角标文字、开关状态与窗内双栏布局（设计检查器 ↔ 开发代码与标注线）同帧硬翻极性，叠加 3 帧径向白闪与框厚机械回弹。",
+  "use_when": [
+    "双模式或双章节产品演示需要极强的视觉换挡语义",
+    "展示设计态与开发态、预览态与源码态等一对一布局切换",
+    "希望用一层结构化外框承担章节导航、状态提示与品牌露出"
+  ],
+  "avoid_when": [
+    "单页内容频繁翻色超过两次导致注意力分散",
+    "两个模式的色相或明度对比过弱、翻色前后辨识度不足"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏自动隐藏侧边辅助栏并收窄画框厚度，保留画框生长、视窗落位与同帧翻色",
+    "reduced_motion": "关闭落位弹簧、光标位移与闪白回弹，保留点击顶栏开关直接切换双模式"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "mode_a",
+      "type": "text",
+      "required": false,
+      "desc": "初始模式角标名称（默认 DESIGN）"
+    },
+    {
+      "key": "mode_b",
+      "type": "text",
+      "required": false,
+      "desc": "切换后模式角标名称（默认 DEV MODE）"
+    },
+    {
+      "key": "card_title",
+      "type": "text",
+      "required": false,
+      "desc": "视窗中央卡片的定价或核心数字"
+    }
+  ],
+  "params": {
+    "flip_frame": {
+      "default": 84,
+      "range": [
+        52,
+        108
+      ],
+      "desc": "画框与视窗布局同帧硬翻色的触发帧号（30fps）"
+    },
+    "band_px": {
+      "default": 34,
+      "range": [
+        22,
+        46
+      ],
+      "desc": "四周结构化品牌画框的目标厚度（像素）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:brand-frame-snap",
+    "license": "Apache-2.0"
+  }
+}

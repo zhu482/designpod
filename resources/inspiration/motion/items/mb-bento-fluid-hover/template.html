@@ -1,0 +1,424 @@
+<!-- MOTION BLOCK: mb-bento-fluid-hover | 1:1 upstream ibelick/motion-primitives animated-background (spring bounce 0.2, 300ms) -->
+<section class="mb-bento" data-motion-id="mb-bento-fluid-hover">
+  <div class="mb-bento__header">
+    <div class="mb-bento__head-copy">
+      <span class="mb-bento__eyebrow">DESIGNPOD · INTERACTIONS</span>
+      <h3 class="mb-bento__heading" data-slot="heading">共享流体底板 · 交互组件矩阵</h3>
+    </div>
+    <span class="mb-bento__status" data-bento-status>悬停预览 · 点击锁定</span>
+  </div>
+
+  <div class="mb-bento__grid" data-bento-grid data-slot="items" role="list">
+    <div class="mb-bento__plate" data-bento-plate aria-hidden="true"></div>
+
+    <button class="mb-bento__card" type="button" data-id="card-1" role="listitem" aria-pressed="false">
+      <div class="mb-bento__card-top">
+        <span class="mb-bento__num">01</span>
+        <svg class="mb-bento__ico" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2.5" y="3" width="11" height="10" rx="2.2" />
+          <path d="M2.5 6.4h11" />
+        </svg>
+      </div>
+      <div class="mb-bento__title">浮层弹窗</div>
+      <p class="mb-bento__desc">共享元素原地展开，保持空间连续性。</p>
+    </button>
+
+    <button class="mb-bento__card" type="button" data-id="card-2" role="listitem" aria-pressed="false">
+      <div class="mb-bento__card-top">
+        <span class="mb-bento__num">02</span>
+        <svg class="mb-bento__ico" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 4.5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7l-3 2.3V11.5a2 2 0 0 1-1-1.7z" />
+        </svg>
+      </div>
+      <div class="mb-bento__title">气泡备注</div>
+      <p class="mb-bento__desc">从按钮坐标撑开轻量批注输入面板。</p>
+    </button>
+
+    <button class="mb-bento__card" type="button" data-id="card-3" role="listitem" aria-pressed="false">
+      <div class="mb-bento__card-top">
+        <span class="mb-bento__num">03</span>
+        <svg class="mb-bento__ico" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 4.5h10M3 8h10M3 11.5h6.5" />
+        </svg>
+      </div>
+      <div class="mb-bento__title">手风琴折层</div>
+      <p class="mb-bento__desc">阻尼弹簧控制高度与透明度的展开。</p>
+    </button>
+
+    <button class="mb-bento__card" type="button" data-id="card-4" role="listitem" aria-pressed="false">
+      <div class="mb-bento__card-top">
+        <span class="mb-bento__num">04</span>
+        <svg class="mb-bento__ico" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2.5" y="2.5" width="11" height="11" rx="2" />
+          <path d="M2.5 9.5h11" />
+        </svg>
+      </div>
+      <div class="mb-bento__title">幕布卡片</div>
+      <p class="mb-bento__desc">底部毛玻璃幕布升起，主图景深虚化。</p>
+    </button>
+
+    <button class="mb-bento__card" type="button" data-id="card-5" role="listitem" aria-pressed="false">
+      <div class="mb-bento__card-top">
+        <span class="mb-bento__num">05</span>
+        <svg class="mb-bento__ico" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 4.5h.01M10 4.5h.01M6 8h.01M10 8h.01M6 11.5h.01M10 11.5h.01" />
+        </svg>
+      </div>
+      <div class="mb-bento__title">拖拽排序</div>
+      <p class="mb-bento__desc">跟手拾起与实时避让的列表重组。</p>
+    </button>
+
+    <button class="mb-bento__card" type="button" data-id="card-6" role="listitem" aria-pressed="false">
+      <div class="mb-bento__card-top">
+        <span class="mb-bento__num">06</span>
+        <svg class="mb-bento__ico" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 8h10M9.5 4.8 12.8 8l-3.3 3.2" />
+        </svg>
+      </div>
+      <div class="mb-bento__title">滑动操作</div>
+      <p class="mb-bento__desc">惯性阈值判定与轻盈回弹手势条。</p>
+    </button>
+  </div>
+</section>
+<style data-motion-block="mb-bento-fluid-hover">
+  .mb-bento {
+    width: min(760px, 100%);
+    margin: 0 auto;
+    padding: 28px 20px;
+    color: var(--ink);
+  }
+  .mb-bento__header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+    padding: 0 6px;
+  }
+  .mb-bento__head-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .mb-bento__eyebrow {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-bento__heading {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+  .mb-bento__status {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--muted);
+    white-space: nowrap;
+    transition: color 180ms ease, border-color 180ms ease;
+  }
+  .mb-bento__status.is-locked {
+    color: var(--ink);
+    border-color: color-mix(in srgb, var(--ink) 28%, transparent);
+  }
+  .mb-bento__grid {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 10px;
+    border-radius: 26px;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 16px 42px color-mix(in srgb, var(--ink) 7%, transparent));
+  }
+  .mb-bento__plate {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 0;
+    width: 0;
+    height: 0;
+    border-radius: 18px;
+    pointer-events: none;
+    background: var(--surface-subtle, color-mix(in srgb, var(--ink) 6%, var(--bg)));
+    border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+    box-shadow: 0 6px 20px color-mix(in srgb, var(--ink) 6%, transparent);
+    opacity: 0;
+    will-change: transform, width, height, opacity;
+    transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease;
+  }
+  .mb-bento__plate.is-visible {
+    opacity: 1;
+  }
+  .mb-bento__plate.is-locked {
+    border-color: color-mix(in srgb, var(--ink) 28%, transparent);
+  }
+  .mb-bento__card {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 20px 18px 22px;
+    border-radius: 18px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    user-select: none;
+  }
+  .mb-bento__card:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .mb-bento__card-top {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .mb-bento__num {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    transition: color 180ms ease;
+  }
+  .mb-bento__ico {
+    color: var(--muted);
+    transition: color 180ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .mb-bento__card.is-active .mb-bento__num,
+  .mb-bento__card.is-active .mb-bento__ico {
+    color: var(--ink);
+  }
+  .mb-bento__card.is-active .mb-bento__ico {
+    transform: translateY(-1px);
+  }
+  .mb-bento__title {
+    font-size: 15.5px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .mb-bento__desc {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .mb-bento__card.is-locked::after {
+    content: "";
+    position: absolute;
+    bottom: 14px;
+    right: 16px;
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--ink);
+  }
+  @media (max-width: 680px) {
+    .mb-bento__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .mb-bento__header {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+    }
+  }
+  @media (max-width: 440px) {
+    .mb-bento__grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-bento__plate,
+    .mb-bento__status,
+    .mb-bento__num,
+    .mb-bento__ico {
+      transition: none !important;
+      transform: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-bento-fluid-hover">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-bento-fluid-hover"] = function mountBentoFluidHover(root, opts = {}) {
+    if (!root) return { destroy() {} };
+    const grid = root.querySelector("[data-bento-grid]");
+    const plate = root.querySelector("[data-bento-plate]");
+    const cards = Array.from(root.querySelectorAll(".mb-bento__card"));
+    const statusEl = root.querySelector("[data-bento-status]");
+    if (!grid || !plate || cards.length === 0) return { destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Exact damped spring tuned to bounce: 0.2, duration: 300ms
+    const durationMs = typeof opts.duration_ms === "number" ? opts.duration_ms : 300;
+    const bounce = typeof opts.bounce === "number" ? Math.max(0, Math.min(0.45, opts.bounce)) : 0.2;
+    const omega = (2 * Math.PI) / (Math.max(0.16, durationMs / 1000) * 1.12);
+    const stiffness = omega * omega;
+    const zeta = Math.max(0.5, 1 - bounce);
+    const damping = 2 * zeta * omega;
+
+    const state = { x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0, vw: 0, vh: 0 };
+    const target = { x: 0, y: 0, w: 0, h: 0 };
+    let hasPosition = false;
+    let lockedCard = null;
+    let activeCard = null;
+    let rafId = 0;
+    let lastTs = 0;
+
+    function writePlate() {
+      plate.style.transform = `translate3d(${state.x.toFixed(2)}px, ${state.y.toFixed(2)}px, 0)`;
+      plate.style.width = `${Math.max(0, state.w).toFixed(2)}px`;
+      plate.style.height = `${Math.max(0, state.h).toFixed(2)}px`;
+    }
+
+    function tick(ts) {
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.032, (ts - lastTs) / 1000);
+      lastTs = ts;
+
+      const keys = ["x", "y", "w", "h"];
+      const vKeys = ["vx", "vy", "vw", "vh"];
+      let done = true;
+      for (let i = 0; i < 4; i++) {
+        const k = keys[i];
+        const vk = vKeys[i];
+        const acc = stiffness * (target[k] - state[k]) - damping * state[vk];
+        state[vk] += acc * dt;
+        state[k] += state[vk] * dt;
+        if (Math.abs(target[k] - state[k]) > 0.15 || Math.abs(state[vk]) > 0.4) {
+          done = false;
+        }
+      }
+      writePlate();
+      if (done) {
+        state.x = target.x;
+        state.y = target.y;
+        state.w = target.w;
+        state.h = target.h;
+        state.vx = state.vy = state.vw = state.vh = 0;
+        writePlate();
+        rafId = 0;
+        lastTs = 0;
+        return;
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function moveTo(card) {
+      if (!card) {
+        activeCard = null;
+        cards.forEach((c) => c.classList.remove("is-active"));
+        plate.classList.remove("is-visible");
+        hasPosition = false;
+        return;
+      }
+      activeCard = card;
+      cards.forEach((c) => c.classList.toggle("is-active", c === card));
+      target.x = card.offsetLeft;
+      target.y = card.offsetTop;
+      target.w = card.offsetWidth;
+      target.h = card.offsetHeight;
+
+      if (reduced || !hasPosition) {
+        state.x = target.x;
+        state.y = target.y;
+        state.w = target.w;
+        state.h = target.h;
+        state.vx = state.vy = state.vw = state.vh = 0;
+        writePlate();
+        hasPosition = true;
+      } else if (!rafId) {
+        lastTs = 0;
+        rafId = requestAnimationFrame(tick);
+      }
+      plate.classList.add("is-visible");
+    }
+
+    function updateLockUI() {
+      cards.forEach((c) => {
+        const isLocked = c === lockedCard;
+        c.classList.toggle("is-locked", isLocked);
+        c.setAttribute("aria-pressed", String(isLocked));
+      });
+      plate.classList.toggle("is-locked", Boolean(lockedCard));
+      if (statusEl) {
+        if (lockedCard) {
+          const title = lockedCard.querySelector(".mb-bento__title")?.textContent || "已选卡片";
+          statusEl.textContent = `已锁定：${title}`;
+          statusEl.classList.add("is-locked");
+        } else {
+          statusEl.textContent = "悬停预览 · 点击锁定";
+          statusEl.classList.remove("is-locked");
+        }
+      }
+    }
+
+    const listeners = [];
+    cards.forEach((card) => {
+      const onEnter = () => moveTo(card);
+      const onFocus = () => moveTo(card);
+      const onClick = () => {
+        if (lockedCard === card) {
+          lockedCard = null;
+        } else {
+          lockedCard = card;
+        }
+        updateLockUI();
+        moveTo(card);
+      };
+      card.addEventListener("pointerenter", onEnter);
+      card.addEventListener("focus", onFocus);
+      card.addEventListener("click", onClick);
+      listeners.push([card, "pointerenter", onEnter]);
+      listeners.push([card, "focus", onFocus]);
+      listeners.push([card, "click", onClick]);
+    });
+
+    const onGridLeave = () => {
+      if (lockedCard) moveTo(lockedCard);
+      else moveTo(null);
+    };
+    const onResize = () => {
+      if (activeCard) {
+        target.x = activeCard.offsetLeft;
+        target.y = activeCard.offsetTop;
+        target.w = activeCard.offsetWidth;
+        target.h = activeCard.offsetHeight;
+        state.x = target.x;
+        state.y = target.y;
+        state.w = target.w;
+        state.h = target.h;
+        writePlate();
+      }
+    };
+
+    grid.addEventListener("pointerleave", onGridLeave);
+    window.addEventListener("resize", onResize);
+
+    return {
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        grid.removeEventListener("pointerleave", onGridLeave);
+        window.removeEventListener("resize", onResize);
+        listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+      },
+    };
+  };
+</script>

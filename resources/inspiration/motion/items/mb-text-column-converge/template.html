@@ -1,0 +1,560 @@
+<!-- MOTION BLOCK: mb-text-column-converge | ShotCraft Apache-2.0 (text-column-converge) + DesignPod Ethereal Mist & Obsidian | Edge-locked uneven hard-cut cycle + single ease-in-out cubic converge -->
+<section
+  class="mb-converge"
+  data-motion-id="mb-text-column-converge"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播双列对峙硬切收束合拢动效"
+>
+  <div class="mb-converge__backdrop" aria-hidden="true">
+    <div class="mb-converge__toplight"></div>
+    <div class="mb-converge__grid"></div>
+    <div class="mb-converge__center-glow"></div>
+    <span class="mb-converge__guide mb-converge__guide--left"></span>
+    <span class="mb-converge__guide mb-converge__guide--right"></span>
+  </div>
+
+  <div class="mb-converge__stage">
+    <!-- Hidden measurement span guarantees exact centered monospace lock across fonts -->
+    <div class="mb-converge__meas" aria-hidden="true">
+      <span class="mb-converge__m-left"></span>
+      <span class="mb-converge__m-space">&nbsp;</span>
+      <span class="mb-converge__m-right"></span>
+    </div>
+
+    <span class="mb-converge__word mb-converge__word--left" data-slot="anchor_left">NEW</span>
+    <span class="mb-converge__word mb-converge__word--right">SHOT RECIPE CARDS</span>
+    <span class="mb-converge__final-slot" data-slot="final_word" hidden>DesignPod</span>
+
+    <span class="mb-converge__sub" data-slot="subcaption">CRAFT THE SHOT.</span>
+  </div>
+
+  <footer class="mb-converge__meta">
+    <span class="mb-converge__tag">
+      <span class="mb-converge__dot" aria-hidden="true"></span>
+      <span class="mb-converge__counter">01 / 09 · LOCKED EDGES</span>
+    </span>
+    <span class="mb-converge__cue">点击画面重播</span>
+  </footer>
+</section>
+<style data-motion-block="mb-text-column-converge">
+  .mb-converge {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 340px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+  }
+  .mb-converge:focus-visible {
+    box-shadow:
+      0 0 0 2px var(--accent, var(--ink)),
+      var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-converge__backdrop {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .mb-converge__toplight {
+    position: absolute;
+    inset: -16% 6% auto;
+    height: 78%;
+    background: radial-gradient(
+      ellipse 58% 54% at 50% 24%,
+      color-mix(in srgb, var(--accent-soft, var(--accent)) 18%, transparent),
+      transparent 74%
+    );
+  }
+  .mb-converge__grid {
+    position: absolute;
+    inset: 0;
+    background-image: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--ink) 4%, transparent) 1px,
+      transparent 1px
+    );
+    background-size: 92px 100%;
+    -webkit-mask-image: radial-gradient(
+      ellipse 84% 70% at 50% 50%,
+      rgba(0, 0, 0, 0.72) 0%,
+      transparent 90%
+    );
+    mask-image: radial-gradient(
+      ellipse 84% 70% at 50% 50%,
+      rgba(0, 0, 0, 0.72) 0%,
+      transparent 90%
+    );
+  }
+  .mb-converge__center-glow {
+    position: absolute;
+    left: 50%;
+    top: 48%;
+    width: min(620px, 86%);
+    height: 220px;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(
+      ellipse 50% 50% at 50% 50%,
+      color-mix(in srgb, var(--accent-soft, var(--accent)) 28%, transparent),
+      color-mix(in srgb, var(--accent-warm, var(--accent)) 8%, transparent) 46%,
+      transparent 76%
+    );
+    opacity: 0;
+    will-change: opacity;
+  }
+  .mb-converge__guide {
+    position: absolute;
+    top: 26%;
+    bottom: 26%;
+    width: 1px;
+    background: linear-gradient(
+      180deg,
+      transparent,
+      color-mix(in srgb, var(--ink) 14%, transparent) 30%,
+      color-mix(in srgb, var(--ink) 14%, transparent) 70%,
+      transparent
+    );
+    will-change: opacity;
+  }
+  .mb-converge__stage {
+    position: relative;
+    height: 100%;
+    width: 100%;
+  }
+  .mb-converge__meas {
+    position: absolute;
+    visibility: hidden;
+    pointer-events: none;
+    height: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .mb-converge__word,
+  .mb-converge__meas span,
+  .mb-converge__sub {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: clamp(20px, 3.1vw, 32px);
+    font-weight: 540;
+    letter-spacing: 0.075em;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .mb-converge__word {
+    position: absolute;
+    top: 47%;
+    transform: translateY(-50%);
+    will-change: left, color, text-shadow, filter;
+  }
+  .mb-converge__word--left {
+    color: var(--muted);
+  }
+  .mb-converge__word--right {
+    color: var(--ink);
+  }
+  .mb-converge__sub {
+    position: absolute;
+    top: calc(47% + clamp(30px, 4.6vw, 48px));
+    font-style: italic;
+    color: var(--muted);
+    opacity: 0;
+    pointer-events: none;
+    will-change: opacity;
+  }
+  .mb-converge__meta {
+    position: absolute;
+    left: 22px;
+    right: 22px;
+    bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .mb-converge__tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-converge__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--muted);
+    transition: background-color 220ms ease, transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .mb-converge.is-merged .mb-converge__dot {
+    background: var(--accent-warm, var(--ink));
+    transform: scale(1.3);
+  }
+  .mb-converge__cue {
+    font-size: 11.5px;
+    color: var(--muted);
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+    border: 1px solid var(--line);
+  }
+  @media (max-width: 620px) {
+    .mb-converge {
+      border-radius: 20px;
+      min-height: 300px;
+    }
+    .mb-converge__word,
+    .mb-converge__meas span,
+    .mb-converge__sub {
+      font-size: clamp(14px, 4vw, 20px);
+      letter-spacing: 0.04em;
+    }
+    .mb-converge__sub {
+      top: calc(47% + 28px);
+    }
+    .mb-converge__meta {
+      left: 16px;
+      right: 16px;
+      bottom: 14px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-converge__word--left {
+      color: var(--ink) !important;
+    }
+    .mb-converge__sub {
+      opacity: 1 !important;
+    }
+    .mb-converge__guide {
+      opacity: 0 !important;
+    }
+    .mb-converge__center-glow {
+      opacity: 0.85 !important;
+    }
+    .mb-converge__dot {
+      transition: none;
+      background: var(--accent-warm, var(--ink)) !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-text-column-converge">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-text-column-converge"] = function mountTextColumnConverge(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const leftEl = root.querySelector(".mb-converge__word--left");
+    const rightEl = root.querySelector(".mb-converge__word--right");
+    const finalSlot = root.querySelector(".mb-converge__final-slot");
+    const subEl = root.querySelector(".mb-converge__sub");
+    const glowEl = root.querySelector(".mb-converge__center-glow");
+    const guideL = root.querySelector(".mb-converge__guide--left");
+    const guideR = root.querySelector(".mb-converge__guide--right");
+    const counterEl = root.querySelector(".mb-converge__counter");
+    const measL = root.querySelector(".mb-converge__m-left");
+    const measS = root.querySelector(".mb-converge__m-space");
+    const measR = root.querySelector(".mb-converge__m-right");
+
+    const finalWord = (finalSlot && finalSlot.textContent.trim()) || "DesignPod";
+    const leftWord = (leftEl && leftEl.textContent.trim()) || "NEW";
+
+    // Uneven machine-rhythm durations (matches ShotCraft raycast-teams cadence exactly)
+    const STEPS = [
+      { word: "SHOT RECIPE CARDS", dur: 16 },
+      { word: "PAGE CAPTURES", dur: 12 },
+      { word: "2.5D CAMERA MOVES", dur: 9 },
+      { word: "BEAT-SYNCED CUTS", dur: 8 },
+      { word: "FILM-GRADE SFX", dur: 7 },
+      { word: "MOTION WORKBENCH", dur: 8 },
+      { word: "KEYFRAME CURVES", dur: 10 },
+      { word: "LIVE EXPORT", dur: 12 },
+      { word: finalWord, dur: 999 },
+    ];
+
+    const CONVERGE_DELAY = 10; // Hold final word 10f before the single converge glide
+    const CONVERGE_DUR =
+      typeof opts.converge_frames === "number" ? Math.round(Math.max(24, Math.min(48, opts.converge_frames))) : 36;
+    const SUB_DELAY = 18;
+    const EDGE_PCT = typeof opts.edge_pct === "number" ? Math.max(6, Math.min(22, opts.edge_pct)) : 14;
+    const LAST_START = STEPS.slice(0, -1).reduce((a, s) => a + s.dur, 0);
+    const TOTAL_FRAMES = LAST_START + CONVERGE_DELAY + CONVERGE_DUR + SUB_DELAY + 34; // ~180f
+    const HOLD_FRAMES = 44;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+    const inOutCubic = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+
+    function cvAt(frame) {
+      return inOutCubic(clamp((frame - LAST_START - CONVERGE_DELAY) / CONVERGE_DUR, 0, 1));
+    }
+
+    // Color probe for crisp --muted → --ink brightening of left anchor during converge
+    const probe = document.createElement("canvas");
+    probe.width = 1;
+    probe.height = 1;
+    const pCtx = probe.getContext("2d", { willReadFrequently: true });
+    const colorCache = new Map();
+
+    function tokenRgb(name, fallback) {
+      const raw = getComputedStyle(root).getPropertyValue(name).trim();
+      if (!raw) return fallback;
+      if (colorCache.has(raw)) return colorCache.get(raw);
+      if (!pCtx) return fallback;
+      pCtx.clearRect(0, 0, 1, 1);
+      pCtx.fillStyle = "transparent";
+      pCtx.fillStyle = raw;
+      pCtx.fillRect(0, 0, 1, 1);
+      const d = pCtx.getImageData(0, 0, 1, 1).data;
+      const rgb = [d[0], d[1], d[2]];
+      colorCache.set(raw, rgb);
+      return rgb;
+    }
+
+    function mixRgb(a, b, t) {
+      return `rgb(${Math.round(mix(a[0], b[0], t))},${Math.round(mix(a[1], b[1], t))},${Math.round(mix(a[2], b[2], t))})`;
+    }
+
+    let metrics = {
+      stageW: 924,
+      edgePad: 118,
+      mergedLeft: 320,
+      mergedRight: 604,
+      finalRightX: 480,
+    };
+
+    function measure() {
+      const stageW = Math.max(280, root.getBoundingClientRect().width || 924);
+      const compact = stageW < 620;
+      const edgePad = Math.round(compact ? Math.max(18, stageW * 0.06) : clamp(stageW * (EDGE_PCT / 100), 56, 150));
+
+      if (measL) measL.textContent = leftWord;
+      if (measR) measR.textContent = finalWord;
+
+      const leftW = measL ? measL.getBoundingClientRect().width : 64;
+      const spaceW = measS ? measS.getBoundingClientRect().width : 16;
+      const rightW = measR ? measR.getBoundingClientRect().width : 180;
+      const totalW = leftW + spaceW + rightW;
+      const cx = stageW * 0.5;
+      const mergedLeft = cx - totalW * 0.5;
+      const mergedRight = cx + totalW * 0.5;
+
+      metrics = {
+        stageW,
+        edgePad,
+        mergedLeft,
+        mergedRight,
+        finalRightX: mergedRight - rightW,
+      };
+
+      if (guideL) guideL.style.left = `${edgePad}px`;
+      if (guideR) guideR.style.right = `${edgePad}px`;
+      if (subEl) subEl.style.left = `${mergedLeft.toFixed(1)}px`;
+    }
+
+    function stepAt(f) {
+      let acc = 0;
+      let idx = 0;
+      let stepStart = 0;
+      for (let i = 0; i < STEPS.length; i++) {
+        if (f >= acc) {
+          idx = i;
+          stepStart = acc;
+        }
+        acc += STEPS[i].dur;
+      }
+      return { idx, word: STEPS[idx].word, local: f - stepStart, isLast: idx === STEPS.length - 1 };
+    }
+
+    let lastWordRendered = "";
+
+    function applyFrame(f) {
+      const effectiveF = reduced ? TOTAL_FRAMES : f;
+      const { idx, word, local, isLast } = stepAt(effectiveF);
+
+      if (rightEl && lastWordRendered !== word) {
+        rightEl.textContent = word;
+        lastWordRendered = word;
+      }
+
+      const cvT = isLast ? local - CONVERGE_DELAY : -1;
+      const cv = cvAt(effectiveF);
+      const merged = cv >= 0.999;
+
+      root.classList.toggle("is-merged", merged);
+
+      const curLeftEdge = mix(metrics.edgePad, metrics.mergedLeft, cv);
+      const curRightEdge = mix(metrics.stageW - metrics.edgePad, metrics.mergedRight, cv);
+
+      // Horizontal velocity-driven motion blur only during converge glide (max 4px, 0 at rest)
+      const span = Math.abs(metrics.mergedLeft - metrics.edgePad);
+      const vx = Math.abs((cvAt(effectiveF + 0.5) - cvAt(effectiveF - 0.5)) * span);
+      const smear = Math.min(3.6, vx * 0.32);
+
+      // 1-frame crisp brightness lift on hard-cut capability changes (skip first frame & reduced motion)
+      const flash = !reduced && idx > 0 && local >= 0 && local < 1.2;
+
+      const mutedRgb = tokenRgb("--muted", [122, 124, 134]);
+      const inkRgb = tokenRgb("--ink", [24, 24, 28]);
+      const lift = clamp(cvT / (CONVERGE_DUR * 0.8), 0, 1);
+
+      if (leftEl) {
+        leftEl.style.left = `${curLeftEdge.toFixed(2)}px`;
+        leftEl.style.right = "auto";
+        leftEl.style.color = mixRgb(mutedRgb, inkRgb, reduced ? 1 : lift);
+        leftEl.style.filter = !reduced && smear > 0.2 ? `blur(${(smear * 0.45).toFixed(2)}px)` : "none";
+      }
+
+      if (rightEl) {
+        // Right-edge pinned rigidly throughout cycle & glide
+        rightEl.style.left = "auto";
+        rightEl.style.right = `${(metrics.stageW - curRightEdge).toFixed(2)}px`;
+        rightEl.style.textShadow = flash
+          ? `0 0 16px color-mix(in srgb, var(--accent-soft, var(--ink)) 62%, transparent)`
+          : "none";
+        rightEl.style.filter = !reduced && smear > 0.2 ? `blur(${(smear * 0.45).toFixed(2)}px)` : "none";
+      }
+
+      // Edge guides fade subtly as the columns leave their rails
+      const guideOp = (1 - clamp(cv * 1.4, 0, 1)) * 0.85;
+      if (guideL) guideL.style.opacity = guideOp.toFixed(3);
+      if (guideR) guideR.style.opacity = guideOp.toFixed(3);
+
+      // Soft ambient glow blooms behind unified phrase on lock
+      const glowOp = reduced ? 0.85 : clamp((cvT - (CONVERGE_DUR - 6)) / 24, 0, 1);
+      if (glowEl) glowEl.style.opacity = glowOp.toFixed(3);
+
+      // Italic subcaption: near-hard-cut 4f fade with zero displacement, 18f after lock
+      const subT = merged ? cvT - CONVERGE_DUR - SUB_DELAY : -1;
+      const subOp = reduced ? 1 : clamp(subT / 4, 0, 1);
+      if (subEl) {
+        subEl.style.opacity = subOp.toFixed(3);
+        subEl.style.left = `${metrics.mergedLeft.toFixed(1)}px`;
+      }
+
+      if (counterEl) {
+        const num = String(idx + 1).padStart(2, "0");
+        counterEl.textContent = merged
+          ? `${num} / 09 · CONVERGED`
+          : cv > 0.01
+            ? `${num} / 09 · CONVERGING`
+            : `${num} / 09 · LOCKED EDGES`;
+      }
+    }
+
+    let lastFrame = reduced ? TOTAL_FRAMES : 0;
+    let externalLocked = false;
+    let rafId = 0;
+    let startTs = performance.now();
+    let destroyed = false;
+
+    function tickLoop(now) {
+      if (destroyed || reduced || externalLocked) {
+        rafId = 0;
+        return;
+      }
+      const cycle = TOTAL_FRAMES + HOLD_FRAMES;
+      const elapsedF = (((now - startTs) / 1000) * 30) % cycle;
+      lastFrame = Math.min(TOTAL_FRAMES, elapsedF);
+      applyFrame(lastFrame);
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function startAuto() {
+      if (reduced || rafId) return;
+      startTs = performance.now();
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastFrame = p * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      externalLocked = false;
+      startTs = performance.now();
+      lastFrame = 0;
+      applyFrame(0);
+      if (!rafId) rafId = requestAnimationFrame(tickLoop);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+    root.setMotionProgress = setProgress;
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            measure();
+            applyFrame(lastFrame);
+          })
+        : null;
+    if (ro) ro.observe(root);
+
+    const mo =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => {
+            colorCache.clear();
+            applyFrame(lastFrame);
+          })
+        : null;
+    if (mo) {
+      mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
+      if (document.body) {
+        mo.observe(document.body, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
+      }
+    }
+
+    measure();
+    applyFrame(lastFrame);
+
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        if (destroyed) return;
+        measure();
+        applyFrame(lastFrame);
+      });
+    }
+
+    if (!reduced) startAuto();
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        if (mo) mo.disconnect();
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

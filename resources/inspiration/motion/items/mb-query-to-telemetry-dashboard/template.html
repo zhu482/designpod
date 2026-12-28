@@ -1,0 +1,2506 @@
+<!-- MOTION BLOCK: mb-query-to-telemetry-dashboard | 3-Act 13-Step Interactive Observability Choreography (MIT) -->
+<section class="mb-qtm" data-motion-id="mb-query-to-telemetry-dashboard" aria-label="可观测性查询与三幕联动看板演示">
+  <div class="mb-qtm__stage" data-role="stage">
+    <div class="mb-qtm__window" data-role="window">
+      <div class="mb-qtm__aura" aria-hidden="true"></div>
+
+      <!-- Minimal Chrome Top Bar -->
+      <div class="mb-qtm__chrome">
+        <div class="mb-qtm__chrome-left">
+          <span class="mb-qtm__dots" aria-hidden="true">
+            <i></i><i></i><i></i>
+          </span>
+          <span class="mb-qtm__crumb" data-slot="workspace">
+            <span class="mb-qtm__crumb-ns">acorn-cloud</span>
+            <span class="mb-qtm__crumb-sep">/</span>
+            <strong class="mb-qtm__crumb-env">production</strong>
+          </span>
+        </div>
+        <div class="mb-qtm__chrome-right">
+          <span class="mb-qtm__live-pill">
+            <i class="mb-qtm__live-dot" aria-hidden="true"></i>
+            <span>实时遥测</span>
+          </span>
+          <span class="mb-qtm__step-tag" data-role="step-tag">待命</span>
+        </div>
+      </div>
+
+      <!-- Main Shell: Minimal Icon Rail + Workspace Column -->
+      <div class="mb-qtm__shell">
+        <aside class="mb-qtm__rail" aria-hidden="true">
+          <span class="mb-qtm__rail-item">
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 2.2l1.6 3.5 3.6.7-2.6 2.5.6 3.6L8 10.7l-3.2 1.8.6-3.6-2.6-2.5 3.6-.7L8 2.2z" />
+            </svg>
+          </span>
+          <span class="mb-qtm__rail-item">
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="8" cy="3.5" r="1.5" />
+              <circle cx="4" cy="12" r="1.5" />
+              <circle cx="12" cy="12" r="1.5" />
+              <path d="M7.1 4.7L4.8 10.7M8.9 4.7l2.3 6" />
+            </svg>
+          </span>
+          <span class="mb-qtm__rail-item is-active">
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+              <path d="M3.5 12.5v-4M8 12.5v-9M12.5 12.5v-6" />
+            </svg>
+          </span>
+          <span class="mb-qtm__rail-item">
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8.8 2L3.8 9h3.9l-.6 5 5.1-7H8.3l.5-5z" />
+            </svg>
+          </span>
+          <span class="mb-qtm__rail-spacer"></span>
+          <span class="mb-qtm__rail-item">
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="8" cy="8" r="2.2" />
+              <path d="M8 2.2v1.3M8 12.5v1.3M2.2 8h1.3M12.5 8h1.3M3.9 3.9l.9.9M11.2 11.2l.9.9M12.1 3.9l-.9.9M4.8 11.2l-.9.9" />
+            </svg>
+          </span>
+        </aside>
+
+        <div class="mb-qtm__main">
+          <!-- Top Syntax-Highlighted Query Bar -->
+          <div class="mb-qtm__query-row">
+            <div class="mb-qtm__query-box" data-role="query-box" role="textbox" aria-readonly="true" aria-label="结构化查询表达式">
+              <div class="mb-qtm__query-stream" data-role="query-stream">
+                <span class="mb-qtm__q-placeholder">env:prod · 实时监听全部服务指标</span>
+              </div>
+              <span class="mb-qtm__caret" data-role="caret" aria-hidden="true"></span>
+              <span class="mb-qtm__query-meta" aria-hidden="true">
+                <span class="mb-qtm__meta-sep"></span>
+                <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+                  <circle cx="8" cy="8" r="5.5" />
+                  <path d="M8 5.2v3l2 1.2" />
+                </svg>
+                <span>最近 1 小时</span>
+              </span>
+              <div class="mb-qtm__shimmer" data-role="query-shimmer" aria-hidden="true"></div>
+            </div>
+
+            <div class="mb-qtm__run-wrap">
+              <span class="mb-qtm__run-ring" data-role="run-ring" aria-hidden="true"></span>
+              <button class="mb-qtm__run" type="button" data-role="run-btn" aria-label="运行查询">
+                <svg viewBox="0 0 16 16" width="10" height="10" fill="currentColor" aria-hidden="true">
+                  <path d="M4.2 2.9v10.2L12.6 8 4.2 2.9z" />
+                </svg>
+                <span>运行</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Mode Bar (Interactive Tabs synced to the 3 Acts) -->
+          <div class="mb-qtm__mode-row">
+            <div class="mb-qtm__modes" role="tablist" aria-label="观测查询模式" data-slot="presets">
+              <button class="mb-qtm__mode-pill" type="button" role="tab" data-act-btn="0" aria-selected="false">
+                <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+                  <path d="M3 12.5V8M8 12.5V3.5M13 12.5V6" />
+                </svg>
+                <span>指标 Metrics</span>
+              </button>
+              <button class="mb-qtm__mode-pill" type="button" role="tab" data-act-btn="1" aria-selected="false">
+                <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+                  <path d="M3 4.5h10M3 8h7.5M3 11.5h9" />
+                </svg>
+                <span>日志 Logs</span>
+              </button>
+              <button class="mb-qtm__mode-pill" type="button" role="tab" data-act-btn="2" aria-selected="false">
+                <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+                  <path d="M2.5 4.5h5M5.5 8h7M9 11.5h4.5" />
+                </svg>
+                <span>链路 Trace</span>
+              </button>
+            </div>
+            <div class="mb-qtm__dash-bar">
+              <span class="mb-qtm__dash-label">看板视图</span>
+              <span class="mb-qtm__dash-count" data-role="dash-count">4 个面板</span>
+            </div>
+          </div>
+
+          <!-- Content Arena: Persistent 2x2 Dashboard + Animated Query Result Overlays -->
+          <div class="mb-qtm__arena" data-role="arena">
+            <!-- Persistent 2x2 Live Telemetry Dashboard -->
+            <div class="mb-qtm__grid" data-role="grid" data-slot="metrics">
+              <!-- Slot 0: Log Rate Histogram -> Morphs into Pinned 5xx Error Card after Act 1 -->
+              <article class="mb-qtm__panel" data-panel="0" data-role="panel-tl">
+                <header class="mb-qtm__panel-head">
+                  <div class="mb-qtm__panel-title-wrap">
+                    <h3 class="mb-qtm__panel-title" data-role="tl-title">日志吞吐柱状图</h3>
+                    <span class="mb-qtm__pinned-badge" data-role="pinned-badge" aria-hidden="true">已固定</span>
+                  </div>
+                  <span class="mb-qtm__panel-stat" data-role="tl-stat">38.4k/m</span>
+                </header>
+                <div class="mb-qtm__canvas-wrap">
+                  <canvas class="mb-qtm__canvas" data-role="canvas-bars" aria-label="日志吞吐或 5xx 异常柱状图"></canvas>
+                </div>
+                <footer class="mb-qtm__legend">
+                  <span><i class="mb-qtm__swatch mb-qtm__swatch--a"></i>api</span>
+                  <span><i class="mb-qtm__swatch mb-qtm__swatch--b"></i>payments</span>
+                  <span><i class="mb-qtm__swatch mb-qtm__swatch--c"></i>worker</span>
+                </footer>
+              </article>
+
+              <!-- Slot 1: Request Latency Heatmap (Ripples 6ms/cell when card pins) -->
+              <article class="mb-qtm__panel" data-panel="1" data-role="panel-tr">
+                <header class="mb-qtm__panel-head">
+                  <h3 class="mb-qtm__panel-title">延迟像素热力图</h3>
+                  <span class="mb-qtm__panel-stat" data-role="stat-lat">p50 15ms · p99 233ms</span>
+                </header>
+                <div class="mb-qtm__canvas-wrap">
+                  <canvas class="mb-qtm__canvas" data-role="canvas-heatmap" aria-label="请求延迟像素热力矩阵"></canvas>
+                </div>
+                <footer class="mb-qtm__legend mb-qtm__legend--split">
+                  <span>count 28K</span>
+                  <span class="mb-qtm__heat-bar" aria-hidden="true"></span>
+                  <span>2.2s</span>
+                </footer>
+              </article>
+
+              <!-- Slot 2: Memory Trend Curves -->
+              <article class="mb-qtm__panel" data-panel="2">
+                <header class="mb-qtm__panel-head">
+                  <h3 class="mb-qtm__panel-title">内存趋势曲线</h3>
+                  <span class="mb-qtm__panel-stat" data-role="stat-mem">4.12 GB</span>
+                </header>
+                <div class="mb-qtm__canvas-wrap">
+                  <canvas class="mb-qtm__canvas" data-role="canvas-memory" aria-label="多服务内存占用趋势曲线"></canvas>
+                </div>
+                <footer class="mb-qtm__legend">
+                  <span><i class="mb-qtm__swatch mb-qtm__swatch--a"></i>api</span>
+                  <span><i class="mb-qtm__swatch mb-qtm__swatch--b"></i>payments</span>
+                  <span><i class="mb-qtm__swatch mb-qtm__swatch--c"></i>worker</span>
+                </footer>
+              </article>
+
+              <!-- Slot 3: Live Error Log Feed (5 compact rows) -->
+              <article class="mb-qtm__panel" data-panel="3">
+                <header class="mb-qtm__panel-head">
+                  <h3 class="mb-qtm__panel-title">实时异常日志</h3>
+                  <span class="mb-qtm__panel-stat">5 条</span>
+                </header>
+                <ul class="mb-qtm__mini-logs" data-slot="logs" aria-live="off">
+                  <li class="mb-qtm__mini-row"><span class="mb-qtm__ts">14:52:07</span><span class="mb-qtm__svc">api</span><span class="mb-qtm__msg">POST /api/checkout 502 Bad Gateway</span></li>
+                  <li class="mb-qtm__mini-row"><span class="mb-qtm__ts">14:52:07</span><span class="mb-qtm__svc">payments</span><span class="mb-qtm__msg">gateway timeout after 5000ms (2/3)</span></li>
+                  <li class="mb-qtm__mini-row"><span class="mb-qtm__ts">14:52:02</span><span class="mb-qtm__svc">api</span><span class="mb-qtm__msg">TimeoutError: upstream payments rpc</span></li>
+                  <li class="mb-qtm__mini-row"><span class="mb-qtm__ts">14:51:58</span><span class="mb-qtm__svc">worker</span><span class="mb-qtm__msg">job checkout.receipt: order missing</span></li>
+                  <li class="mb-qtm__mini-row"><span class="mb-qtm__ts">14:51:57</span><span class="mb-qtm__svc">api</span><span class="mb-qtm__msg">POST /api/checkout 502 in 5007ms</span></li>
+                </ul>
+              </article>
+            </div>
+
+            <!-- Whisper Scrim behind Active Query Drawer -->
+            <div class="mb-qtm__scrim" data-role="scrim" aria-hidden="true"></div>
+
+            <!-- Act 1 Overlay: Metric Query Result Panel (5xx Spike Chart + Add Button) -->
+            <section class="mb-qtm__drawer mb-qtm__drawer--metric" data-role="drawer-metric" aria-label="5xx 异常指标查询结果">
+              <header class="mb-qtm__drawer-head">
+                <div class="mb-qtm__drawer-title-group">
+                  <span class="mb-qtm__drawer-badge">指标结果</span>
+                  <h3 class="mb-qtm__drawer-title">HTTP 5xx 异常分布 · 按服务聚合</h3>
+                  <span class="mb-qtm__drawer-chip">http_status &gt;= 500</span>
+                </div>
+                <div class="mb-qtm__drawer-actions">
+                  <span class="mb-qtm__drawer-stat">总计 <strong>142</strong> · 峰值 18/m</span>
+                  <div class="mb-qtm__cta-wrap">
+                    <span class="mb-qtm__btn-ring" data-role="add-ring" aria-hidden="true"></span>
+                    <button class="mb-qtm__add-btn" type="button" data-role="add-btn" aria-label="添加到看板">
+                      <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                        <path d="M8 3.2v9.6M3.2 8h9.6" />
+                      </svg>
+                      <span>添加到看板</span>
+                    </button>
+                  </div>
+                </div>
+              </header>
+              <div class="mb-qtm__drawer-canvas-wrap">
+                <canvas class="mb-qtm__canvas" data-role="canvas-5xx" aria-label="5xx 错误峰值柱状图"></canvas>
+              </div>
+              <footer class="mb-qtm__drawer-foot">
+                <div class="mb-qtm__legend mb-qtm__legend--inline">
+                  <span><i class="mb-qtm__swatch mb-qtm__swatch--a"></i>api · 88</span>
+                  <span><i class="mb-qtm__swatch mb-qtm__swatch--b"></i>payments · 41</span>
+                  <span><i class="mb-qtm__swatch mb-qtm__swatch--c"></i>worker · 13</span>
+                </div>
+                <span class="mb-qtm__foot-hint">点击固定至看板左上角插槽</span>
+              </footer>
+            </section>
+
+            <!-- Act 2 Overlay: Filtered Error Log Stream -->
+            <section class="mb-qtm__drawer mb-qtm__drawer--logs" data-role="drawer-logs" aria-label="错误日志筛选结果">
+              <header class="mb-qtm__drawer-head">
+                <div class="mb-qtm__drawer-title-group">
+                  <span class="mb-qtm__drawer-badge">日志流</span>
+                  <h3 class="mb-qtm__drawer-title">错误日志筛选结果</h3>
+                  <span class="mb-qtm__drawer-chip">level = error</span>
+                  <span class="mb-qtm__drawer-chip mb-qtm__drawer-chip--soft">"checkout"</span>
+                </div>
+                <div class="mb-qtm__drawer-actions">
+                  <span class="mb-qtm__drawer-stat">匹配 <strong>5</strong> 条 · 42ms</span>
+                  <button class="mb-qtm__close-btn" type="button" data-role="logs-close-btn" aria-label="关闭日志面板">关闭</button>
+                </div>
+              </header>
+              <div class="mb-qtm__log-table-head">
+                <span>时间戳</span>
+                <span>服务</span>
+                <span>级别</span>
+                <span>消息摘要</span>
+              </div>
+              <ul class="mb-qtm__log-stream" data-role="log-stream">
+                <li class="mb-qtm__stream-row" data-log-row="0">
+                  <span class="mb-qtm__ts">14:52:07.412</span>
+                  <span class="mb-qtm__svc">api</span>
+                  <span class="mb-qtm__lvl mb-qtm__lvl--err">502</span>
+                  <span class="mb-qtm__msg">POST /api/<mark class="mb-qtm__hl">checkout</mark> 502 Bad Gateway in 5012ms</span>
+                </li>
+                <li class="mb-qtm__stream-row" data-log-row="1">
+                  <span class="mb-qtm__ts">14:52:07.189</span>
+                  <span class="mb-qtm__svc">payments</span>
+                  <span class="mb-qtm__lvl mb-qtm__lvl--err">504</span>
+                  <span class="mb-qtm__msg">gateway timed out during <mark class="mb-qtm__hl">checkout</mark> charge (2/3)</span>
+                </li>
+                <li class="mb-qtm__stream-row" data-log-row="2">
+                  <span class="mb-qtm__ts">14:52:02.904</span>
+                  <span class="mb-qtm__svc">api</span>
+                  <span class="mb-qtm__lvl mb-qtm__lvl--err">500</span>
+                  <span class="mb-qtm__msg">TimeoutError: <mark class="mb-qtm__hl">checkout</mark> upstream rpc exceeded deadline</span>
+                </li>
+                <li class="mb-qtm__stream-row" data-log-row="3">
+                  <span class="mb-qtm__ts">14:51:58.660</span>
+                  <span class="mb-qtm__svc">worker</span>
+                  <span class="mb-qtm__lvl">ERR</span>
+                  <span class="mb-qtm__msg">job <mark class="mb-qtm__hl">checkout</mark>.receipt failed: order record not found</span>
+                </li>
+                <li class="mb-qtm__stream-row" data-log-row="4">
+                  <span class="mb-qtm__ts">14:51:57.215</span>
+                  <span class="mb-qtm__svc">api</span>
+                  <span class="mb-qtm__lvl mb-qtm__lvl--err">502</span>
+                  <span class="mb-qtm__msg">POST /api/<mark class="mb-qtm__hl">checkout</mark> 502 Bad Gateway in 5007ms</span>
+                </li>
+              </ul>
+            </section>
+
+            <!-- Act 3 Overlay: Distributed Trace Waterfall Spans -->
+            <section class="mb-qtm__drawer mb-qtm__drawer--trace" data-role="drawer-trace" aria-label="分布式链路瀑布图">
+              <header class="mb-qtm__drawer-head">
+                <div class="mb-qtm__drawer-title-group">
+                  <span class="mb-qtm__drawer-badge">链路追踪</span>
+                  <h3 class="mb-qtm__drawer-title">请求瀑布流 · trace 4bf92f35...</h3>
+                  <span class="mb-qtm__drawer-chip">5 spans · 412ms</span>
+                </div>
+                <div class="mb-qtm__drawer-actions">
+                  <span class="mb-qtm__drawer-stat">瓶颈 <strong>payment.charge</strong></span>
+                  <div class="mb-qtm__cta-wrap">
+                    <span class="mb-qtm__btn-ring" data-role="close-ring" aria-hidden="true"></span>
+                    <button class="mb-qtm__close-btn mb-qtm__close-btn--primary" type="button" data-role="close-btn" aria-label="关闭链路面板">关闭</button>
+                  </div>
+                </div>
+              </header>
+              <div class="mb-qtm__wf-ruler">
+                <span class="mb-qtm__wf-label-col">服务 / 操作</span>
+                <div class="mb-qtm__wf-axis">
+                  <span>0ms</span>
+                  <span>100ms</span>
+                  <span>200ms</span>
+                  <span>300ms</span>
+                  <span>400ms</span>
+                </div>
+                <span class="mb-qtm__wf-dur-col">耗时</span>
+              </div>
+              <div class="mb-qtm__wf-body" data-role="waterfall">
+                <div class="mb-qtm__wf-gridlines" aria-hidden="true">
+                  <i></i><i></i><i></i><i></i><i></i>
+                </div>
+                <div class="mb-qtm__wf-row" data-span="0">
+                  <div class="mb-qtm__wf-name">
+                    <span class="mb-qtm__wf-svc">api</span>
+                    <strong>POST /checkout</strong>
+                  </div>
+                  <div class="mb-qtm__wf-track">
+                    <div class="mb-qtm__wf-bar mb-qtm__wf-bar--root" data-wf-bar="0" data-start="0" data-width="96.5"></div>
+                  </div>
+                  <span class="mb-qtm__wf-dur">412ms</span>
+                </div>
+                <div class="mb-qtm__wf-row" data-span="1">
+                  <div class="mb-qtm__wf-name mb-qtm__wf-name--indent1">
+                    <span class="mb-qtm__wf-svc">auth</span>
+                    <span>gateway.auth</span>
+                  </div>
+                  <div class="mb-qtm__wf-track">
+                    <div class="mb-qtm__wf-bar mb-qtm__wf-bar--mid" data-wf-bar="1" data-start="1" data-width="5.6"></div>
+                  </div>
+                  <span class="mb-qtm__wf-dur">22ms</span>
+                </div>
+                <div class="mb-qtm__wf-row" data-span="2">
+                  <div class="mb-qtm__wf-name mb-qtm__wf-name--indent1">
+                    <span class="mb-qtm__wf-svc">payments</span>
+                    <strong>payment.charge</strong>
+                  </div>
+                  <div class="mb-qtm__wf-track">
+                    <div class="mb-qtm__wf-bar mb-qtm__wf-bar--hot" data-wf-bar="2" data-start="6.5" data-width="89.5">
+                      <span class="mb-qtm__wf-tag">504</span>
+                    </div>
+                  </div>
+                  <span class="mb-qtm__wf-dur is-hot">401ms</span>
+                </div>
+                <div class="mb-qtm__wf-row" data-span="3">
+                  <div class="mb-qtm__wf-name mb-qtm__wf-name--indent2">
+                    <span class="mb-qtm__wf-svc">billing</span>
+                    <span>ledger.commit</span>
+                  </div>
+                  <div class="mb-qtm__wf-track">
+                    <div class="mb-qtm__wf-bar mb-qtm__wf-bar--mid" data-wf-bar="3" data-start="88" data-width="5.4"></div>
+                  </div>
+                  <span class="mb-qtm__wf-dur">19ms</span>
+                </div>
+                <div class="mb-qtm__wf-row" data-span="4">
+                  <div class="mb-qtm__wf-name mb-qtm__wf-name--indent2">
+                    <span class="mb-qtm__wf-svc">ledger-db</span>
+                    <span>db.write</span>
+                  </div>
+                  <div class="mb-qtm__wf-track">
+                    <div class="mb-qtm__wf-bar mb-qtm__wf-bar--soft" data-wf-bar="4" data-start="93" data-width="2.2"></div>
+                  </div>
+                  <span class="mb-qtm__wf-dur">4ms</span>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <!-- Minimal Ghost Pointer Cursor (20x20 SVG) + Click Ripple -->
+      <div class="mb-qtm__cursor" data-role="cursor" aria-hidden="true">
+        <span class="mb-qtm__cursor-ripple" data-role="cursor-ripple"></span>
+        <svg class="mb-qtm__cursor-icon" data-role="cursor-icon" viewBox="0 0 20 20" width="20" height="20">
+          <path class="mb-qtm__cursor-path" d="M3.2 2.4l13.2 6.8-6.1 1.6-2.8 5.9L3.2 2.4z" />
+        </svg>
+      </div>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-query-to-telemetry-dashboard">
+  .mb-qtm {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    margin: 0 auto;
+    overflow: hidden;
+    user-select: none;
+    box-sizing: border-box;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+
+  .mb-qtm__stage {
+    position: relative;
+    width: 924px;
+    height: 540px;
+    transform-origin: top left;
+    will-change: transform;
+  }
+
+  .mb-qtm__window {
+    position: relative;
+    width: 924px;
+    height: 540px;
+    border-radius: 24px;
+    overflow: hidden;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 18px 46px color-mix(in srgb, var(--ink) 8%, transparent));
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+  }
+
+  .mb-qtm__aura {
+    position: absolute;
+    top: -120px;
+    right: -100px;
+    width: 380px;
+    height: 280px;
+    border-radius: 9999px;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent-soft, var(--line)) 22%, transparent) 0%,
+      color-mix(in srgb, var(--accent-warm, var(--line)) 9%, transparent) 55%,
+      transparent 76%
+    );
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Minimal Chrome Top Bar */
+  .mb-qtm__chrome {
+    position: relative;
+    z-index: 2;
+    height: 36px;
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface-subtle, var(--bg)) 60%, var(--surface));
+    flex-shrink: 0;
+  }
+
+  .mb-qtm__chrome-left,
+  .mb-qtm__chrome-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .mb-qtm__dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .mb-qtm__dots i {
+    display: block;
+    width: 7px;
+    height: 7px;
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+
+  .mb-qtm__crumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    letter-spacing: -0.01em;
+    color: var(--muted);
+    margin-left: 6px;
+  }
+
+  .mb-qtm__crumb-sep {
+    opacity: 0.45;
+  }
+
+  .mb-qtm__crumb-env {
+    color: var(--ink);
+    font-weight: 620;
+  }
+
+  .mb-qtm__live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.5px;
+    color: var(--muted);
+    font-weight: 560;
+  }
+
+  .mb-qtm__live-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--ink) 78%, transparent);
+  }
+
+  .mb-qtm__step-tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--muted);
+    padding: 2px 8px;
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--ink) 5%, transparent);
+    border: 1px solid var(--line);
+    min-width: 56px;
+    text-align: center;
+  }
+
+  /* Shell Layout: Slim Icon Rail + Workspace */
+  .mb-qtm__shell {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+  }
+
+  .mb-qtm__rail {
+    width: 46px;
+    flex-shrink: 0;
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 14px 0;
+    gap: 8px;
+    background: color-mix(in srgb, var(--surface-subtle, var(--bg)) 45%, var(--surface));
+  }
+
+  .mb-qtm__rail-item {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: color-mix(in srgb, var(--muted) 72%, transparent);
+  }
+
+  .mb-qtm__rail-item.is-active {
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+    color: var(--ink);
+  }
+
+  .mb-qtm__rail-spacer {
+    flex: 1;
+  }
+
+  .mb-qtm__main {
+    flex: 1;
+    min-width: 0;
+    padding: 14px 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-sizing: border-box;
+  }
+
+  /* Top Syntax-Highlighted Query Bar */
+  .mb-qtm__query-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-shrink: 0;
+  }
+
+  .mb-qtm__query-box {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    padding: 0 12px 0 13px;
+    border-radius: 12px;
+    border: 1.5px solid var(--line);
+    background: var(--surface-subtle, var(--bg));
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow: hidden;
+    box-sizing: border-box;
+    transition: border-color 180ms ease, box-shadow 200ms ease, background-color 180ms ease;
+  }
+
+  .mb-qtm__query-box.is-focused {
+    border-color: var(--ink);
+    background: var(--surface);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 7%, transparent);
+  }
+
+  .mb-qtm__query-stream {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+
+  .mb-qtm__q-placeholder {
+    color: var(--muted);
+    font-size: 11.5px;
+  }
+
+  .mb-qtm__q-src {
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .mb-qtm__q-brace {
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .mb-qtm__q-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--accent-soft, var(--ink)) 20%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  }
+
+  .mb-qtm__q-chip--str {
+    background: color-mix(in srgb, var(--accent-warm, var(--ink)) 16%, var(--surface));
+  }
+
+  .mb-qtm__q-kw {
+    color: var(--muted);
+    font-weight: 540;
+  }
+
+  .mb-qtm__q-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 1.5px 6px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+    border: 1px solid var(--line);
+  }
+
+  .mb-qtm__caret {
+    width: 1.5px;
+    height: 15px;
+    border-radius: 1px;
+    background: var(--ink);
+    opacity: 0;
+    flex-shrink: 0;
+  }
+
+  .mb-qtm__caret.is-visible {
+    opacity: 0.9;
+  }
+
+  .mb-qtm__query-meta {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .mb-qtm__meta-sep {
+    width: 1px;
+    height: 16px;
+    background: var(--line);
+    margin-right: 4px;
+  }
+
+  .mb-qtm__query-shimmer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in srgb, var(--accent-soft, var(--ink)) 20%, transparent) 50%,
+      transparent 100%
+    );
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+
+  .mb-qtm__run-wrap,
+  .mb-qtm__cta-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .mb-qtm__run-ring,
+  .mb-qtm__btn-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    border: 1.5px solid var(--ink);
+    opacity: 0;
+    transform: scale(1);
+    pointer-events: none;
+  }
+
+  .mb-qtm__run {
+    position: relative;
+    z-index: 1;
+    height: 40px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 9999px;
+    background: var(--ink);
+    color: var(--bg);
+    font-size: 12px;
+    font-weight: 660;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 16%, transparent);
+    transform-origin: center;
+    will-change: transform;
+  }
+
+  .mb-qtm__run:focus-visible,
+  .mb-qtm__mode-pill:focus-visible,
+  .mb-qtm__add-btn:focus-visible,
+  .mb-qtm__close-btn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--ink) 30%, transparent);
+  }
+
+  /* Quick Mode Pills Row */
+  .mb-qtm__mode-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  .mb-qtm__modes {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .mb-qtm__mode-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 11px;
+    border-radius: 9999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+  }
+
+  .mb-qtm__mode-pill:hover {
+    color: var(--ink);
+    border-color: color-mix(in srgb, var(--ink) 22%, var(--line));
+  }
+
+  .mb-qtm__mode-pill[aria-selected="true"] {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+  }
+
+  .mb-qtm__dash-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .mb-qtm__dash-label {
+    font-weight: 620;
+    color: var(--ink);
+  }
+
+  .mb-qtm__dash-count {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 9999px;
+    border: 1px solid var(--line);
+    background: var(--surface-subtle, var(--bg));
+  }
+
+  /* Content Arena: Base 2x2 Dashboard + Floating Drawers */
+  .mb-qtm__arena {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .mb-qtm__grid {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 12px;
+    transform-origin: center;
+    will-change: transform, opacity;
+  }
+
+  .mb-qtm__panel {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--surface-subtle, var(--bg));
+    padding: 11px 14px 10px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    will-change: transform, border-color, box-shadow;
+  }
+
+  .mb-qtm__panel.is-pinned-glow {
+    border-color: color-mix(in srgb, var(--ink) 42%, var(--line));
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink) 10%, transparent), 0 10px 26px color-mix(in srgb, var(--ink) 8%, transparent);
+    background: var(--surface);
+  }
+
+  .mb-qtm__panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+    flex-shrink: 0;
+  }
+
+  .mb-qtm__panel-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .mb-qtm__panel-title {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 660;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .mb-qtm__pinned-badge {
+    display: none;
+    font-size: 9.5px;
+    font-weight: 660;
+    padding: 1px 6px;
+    border-radius: 9999px;
+    background: var(--ink);
+    color: var(--bg);
+    white-space: nowrap;
+  }
+
+  .mb-qtm__pinned-badge.is-shown {
+    display: inline-flex;
+  }
+
+  .mb-qtm__panel-stat {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .mb-qtm__canvas-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+  }
+
+  .mb-qtm__canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .mb-qtm__legend {
+    margin-top: 6px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  .mb-qtm__legend--inline {
+    margin-top: 0;
+  }
+
+  .mb-qtm__legend--split {
+    justify-content: space-between;
+  }
+
+  .mb-qtm__legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .mb-qtm__swatch {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+  }
+
+  .mb-qtm__swatch--a {
+    background: color-mix(in srgb, var(--ink) 92%, transparent);
+  }
+
+  .mb-qtm__swatch--b {
+    background: color-mix(in srgb, var(--ink) 46%, transparent);
+  }
+
+  .mb-qtm__swatch--c {
+    background: color-mix(in srgb, var(--ink) 18%, transparent);
+  }
+
+  .mb-qtm__heat-bar {
+    flex: 1;
+    max-width: 120px;
+    height: 4px;
+    border-radius: 9999px;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--ink) 6%, transparent),
+      color-mix(in srgb, var(--ink) 42%, transparent),
+      color-mix(in srgb, var(--ink) 92%, transparent)
+    );
+  }
+
+  /* Compact 5-Row Mini Log Feed inside Base Dashboard */
+  .mb-qtm__mini-logs {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .mb-qtm__mini-row {
+    display: grid;
+    grid-template-columns: 50px 54px 1fr;
+    align-items: center;
+    gap: 6px;
+    padding: 3.5px 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.8px;
+    line-height: 1.2;
+  }
+
+  .mb-qtm__mini-row:last-child {
+    border-bottom: 0;
+  }
+
+  .mb-qtm__ts {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .mb-qtm__svc {
+    color: var(--ink);
+    font-weight: 620;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mb-qtm__msg {
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Scrim + Query Result Drawers */
+  .mb-qtm__scrim {
+    position: absolute;
+    inset: -2px;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--bg) 56%, transparent);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    opacity: 0;
+    pointer-events: none;
+    will-change: opacity;
+    z-index: 4;
+  }
+
+  .mb-qtm__drawer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    margin: auto;
+    height: 316px;
+    border-radius: 18px;
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, var(--line));
+    background: var(--surface);
+    box-shadow: var(--shadow-elevated, 0 28px 64px color-mix(in srgb, var(--ink) 15%, transparent));
+    padding: 16px 20px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-sizing: border-box;
+    opacity: 0;
+    pointer-events: none;
+    transform-origin: center;
+    will-change: transform, opacity;
+    z-index: 6;
+  }
+
+  .mb-qtm__drawer--metric {
+    height: 320px;
+    transform-origin: top left;
+  }
+
+  .mb-qtm__drawer--logs {
+    height: 324px;
+  }
+
+  .mb-qtm__drawer--trace {
+    height: 322px;
+  }
+
+  .mb-qtm__drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  .mb-qtm__drawer-title-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .mb-qtm__drawer-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2.5px 7px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .mb-qtm__drawer-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 680;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .mb-qtm__drawer-chip {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--accent-soft, var(--ink)) 20%, var(--surface-subtle, var(--bg)));
+    border: 1px solid var(--line);
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .mb-qtm__drawer-chip--soft {
+    background: color-mix(in srgb, var(--accent-warm, var(--ink)) 16%, var(--surface-subtle, var(--bg)));
+  }
+
+  .mb-qtm__drawer-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .mb-qtm__drawer-stat {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .mb-qtm__drawer-stat strong {
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  .mb-qtm__add-btn {
+    position: relative;
+    z-index: 1;
+    height: 30px;
+    padding: 0 13px;
+    border: 0;
+    border-radius: 9999px;
+    background: var(--ink);
+    color: var(--bg);
+    font-size: 11.5px;
+    font-weight: 660;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--ink) 18%, transparent);
+    white-space: nowrap;
+    transform-origin: center;
+    will-change: transform;
+  }
+
+  .mb-qtm__close-btn {
+    position: relative;
+    z-index: 1;
+    height: 28px;
+    padding: 0 12px;
+    border-radius: 9999px;
+    border: 1px solid var(--line);
+    background: var(--surface-subtle, var(--bg));
+    color: var(--ink);
+    font-size: 11px;
+    font-weight: 620;
+    cursor: pointer;
+    white-space: nowrap;
+    transform-origin: center;
+    will-change: transform;
+  }
+
+  .mb-qtm__close-btn--primary {
+    border-color: color-mix(in srgb, var(--ink) 26%, var(--line));
+    background: var(--surface);
+  }
+
+  .mb-qtm__drawer-canvas-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    border-radius: 10px;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+    padding: 8px 10px;
+    box-sizing: border-box;
+  }
+
+  .mb-qtm__drawer-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  .mb-qtm__foot-hint {
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+
+  /* Act 2: Filtered Error Log Table */
+  .mb-qtm__log-table-head {
+    display: grid;
+    grid-template-columns: 92px 86px 50px 1fr;
+    gap: 10px;
+    padding: 0 10px 6px;
+    border-bottom: 1px solid var(--line);
+    font-size: 10px;
+    font-weight: 620;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+    flex-shrink: 0;
+  }
+
+  .mb-qtm__log-stream {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .mb-qtm__stream-row {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 92px 86px 50px 1fr;
+    align-items: center;
+    gap: 10px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    will-change: transform, opacity;
+  }
+
+  .mb-qtm__stream-row:nth-child(odd) {
+    background: color-mix(in srgb, var(--surface-subtle, var(--bg)) 60%, transparent);
+  }
+
+  .mb-qtm__stream-row:last-child {
+    border-bottom: 0;
+  }
+
+  .mb-qtm__lvl {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 6px;
+    border-radius: 9999px;
+    font-size: 9.5px;
+    font-weight: 700;
+    background: color-mix(in srgb, var(--ink) 10%, transparent);
+    color: var(--ink);
+  }
+
+  .mb-qtm__lvl--err {
+    background: var(--ink);
+    color: var(--bg);
+  }
+
+  .mb-qtm__hl {
+    background: color-mix(in srgb, var(--accent-soft, var(--ink)) 30%, var(--surface));
+    color: var(--ink);
+    font-weight: 700;
+    padding: 1px 4px;
+    border-radius: 4px;
+    border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  }
+
+  /* Act 3: Distributed Trace Waterfall */
+  .mb-qtm__wf-ruler {
+    display: grid;
+    grid-template-columns: 186px 1fr 58px;
+    align-items: center;
+    gap: 14px;
+    padding: 0 8px 6px;
+    border-bottom: 1px solid var(--line);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  .mb-qtm__wf-axis {
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .mb-qtm__wf-dur-col {
+    text-align: right;
+  }
+
+  .mb-qtm__wf-body {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 4px 8px;
+  }
+
+  .mb-qtm__wf-gridlines {
+    position: absolute;
+    left: 208px;
+    right: 80px;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+
+  .mb-qtm__wf-gridlines i {
+    display: block;
+    width: 1px;
+    height: 100%;
+    background: color-mix(in srgb, var(--line) 80%, transparent);
+  }
+
+  .mb-qtm__wf-row {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    display: grid;
+    grid-template-columns: 186px 1fr 58px;
+    align-items: center;
+    gap: 14px;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+    will-change: opacity, transform;
+  }
+
+  .mb-qtm__wf-row:last-child {
+    border-bottom: 0;
+  }
+
+  .mb-qtm__wf-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .mb-qtm__wf-name--indent1 {
+    padding-left: 14px;
+  }
+
+  .mb-qtm__wf-name--indent2 {
+    padding-left: 28px;
+  }
+
+  .mb-qtm__wf-svc {
+    font-size: 9.5px;
+    font-weight: 620;
+    color: var(--muted);
+    padding: 1.5px 5px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
+    flex-shrink: 0;
+  }
+
+  .mb-qtm__wf-track {
+    position: relative;
+    height: 20px;
+    display: flex;
+    align-items: center;
+  }
+
+  .mb-qtm__wf-bar {
+    position: absolute;
+    height: 16px;
+    border-radius: 5px;
+    transform-origin: left center;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-right: 6px;
+    box-sizing: border-box;
+    will-change: transform, opacity;
+  }
+
+  .mb-qtm__wf-bar--root {
+    background: color-mix(in srgb, var(--ink) 88%, transparent);
+  }
+
+  .mb-qtm__wf-bar--hot {
+    background: var(--ink);
+    box-shadow: 0 2px 10px color-mix(in srgb, var(--ink) 20%, transparent);
+  }
+
+  .mb-qtm__wf-bar--mid {
+    background: color-mix(in srgb, var(--ink) 44%, transparent);
+  }
+
+  .mb-qtm__wf-bar--soft {
+    background: color-mix(in srgb, var(--ink) 22%, transparent);
+  }
+
+  .mb-qtm__wf-tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--bg);
+    letter-spacing: 0.02em;
+  }
+
+  .mb-qtm__wf-dur {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--muted);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mb-qtm__wf-dur.is-hot {
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  /* Minimal Ghost Pointer Cursor (20x20 SVG) */
+  .mb-qtm__cursor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 24px;
+    height: 24px;
+    pointer-events: none;
+    z-index: 20;
+    opacity: 0;
+    transform: translate3d(460px, 270px, 0);
+    will-change: transform, opacity;
+  }
+
+  .mb-qtm__cursor-ripple {
+    position: absolute;
+    left: -10px;
+    top: -10px;
+    width: 24px;
+    height: 24px;
+    border-radius: 9999px;
+    border: 1.5px solid var(--ink);
+    background: color-mix(in srgb, var(--accent-soft, var(--ink)) 26%, transparent);
+    opacity: 0;
+    transform: scale(0.4);
+    transform-origin: center;
+  }
+
+  .mb-qtm__cursor-icon {
+    position: relative;
+    display: block;
+    transform-origin: 3px 2px;
+    filter: drop-shadow(0 3px 6px color-mix(in srgb, var(--ink) 28%, transparent));
+    will-change: transform;
+  }
+
+  .mb-qtm__cursor-path {
+    fill: var(--ink);
+    stroke: var(--surface);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mb-qtm__query-box,
+    .mb-qtm__mode-pill {
+      transition: none !important;
+    }
+    .mb-qtm__cursor {
+      display: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-query-to-telemetry-dashboard">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-query-to-telemetry-dashboard"] = function mountQueryTelemetry(root, opts = {}) {
+    if (!root) return { setProgress() {}, replay() {}, pause() {}, play() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const stageEl = root.querySelector('[data-role="stage"]');
+    const queryBox = root.querySelector('[data-role="query-box"]');
+    const queryStream = root.querySelector('[data-role="query-stream"]');
+    const caretEl = root.querySelector('[data-role="caret"]');
+    const queryShimmer = root.querySelector('[data-role="query-shimmer"]');
+    const runBtn = root.querySelector('[data-role="run-btn"]');
+    const runRing = root.querySelector('[data-role="run-ring"]');
+    const stepTag = root.querySelector('[data-role="step-tag"]');
+    const dashCount = root.querySelector('[data-role="dash-count"]');
+    const modeBtns = Array.from(root.querySelectorAll("[data-act-btn]"));
+    const gridEl = root.querySelector('[data-role="grid"]');
+    const scrimEl = root.querySelector('[data-role="scrim"]');
+
+    const panelTL = root.querySelector('[data-role="panel-tl"]');
+    const tlTitle = root.querySelector('[data-role="tl-title"]');
+    const tlStat = root.querySelector('[data-role="tl-stat"]');
+    const pinnedBadge = root.querySelector('[data-role="pinned-badge"]');
+
+    const drawerMetric = root.querySelector('[data-role="drawer-metric"]');
+    const drawerLogs = root.querySelector('[data-role="drawer-logs"]');
+    const drawerTrace = root.querySelector('[data-role="drawer-trace"]');
+
+    const addBtn = root.querySelector('[data-role="add-btn"]');
+    const addRing = root.querySelector('[data-role="add-ring"]');
+    const closeBtn = root.querySelector('[data-role="close-btn"]');
+    const closeRing = root.querySelector('[data-role="close-ring"]');
+    const logsCloseBtn = root.querySelector('[data-role="logs-close-btn"]');
+
+    const logRows = Array.from(root.querySelectorAll("[data-log-row]"));
+    const wfRows = Array.from(root.querySelectorAll("[data-span]"));
+    const wfBars = Array.from(root.querySelectorAll("[data-wf-bar]"));
+
+    const cursorEl = root.querySelector('[data-role="cursor"]');
+    const cursorIcon = root.querySelector('[data-role="cursor-icon"]');
+    const cursorRipple = root.querySelector('[data-role="cursor-ripple"]');
+
+    const canvasBars = root.querySelector('[data-role="canvas-bars"]');
+    const canvas5xx = root.querySelector('[data-role="canvas-5xx"]');
+    const canvasHeat = root.querySelector('[data-role="canvas-heatmap"]');
+    const canvasMem = root.querySelector('[data-role="canvas-memory"]');
+
+    const STAGE_W = 924;
+    const STAGE_H = 540;
+    const TOTAL_MS = typeof opts.cycle_ms === "number" ? opts.cycle_ms : 18000;
+    const HEAT_COLS = typeof opts.heatmap_cols === "number" ? opts.heatmap_cols : 28;
+    const HEAT_ROWS = 7;
+    const BAR_COUNT = 26;
+    const SPIKE_COUNT = 30;
+    const MEM_POINTS = 30;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+    const segP = (t, start, end) => clamp((t - start) / Math.max(0.0001, end - start), 0, 1);
+
+    function makeCubicBezier(x1, y1, x2, y2) {
+      const cx = 3 * x1;
+      const bx = 3 * (x2 - x1) - cx;
+      const ax = 1 - cx - bx;
+      const cy = 3 * y1;
+      const by = 3 * (y2 - y1) - cy;
+      const ay = 1 - cy - by;
+      const sx = (u) => ((ax * u + bx) * u + cx) * u;
+      const dx = (u) => (3 * ax * u + 2 * bx) * u + cx;
+      const sy = (u) => ((ay * u + by) * u + cy) * u;
+      return (t) => {
+        const x = clamp(t, 0, 1);
+        if (x === 0 || x === 1) return x;
+        let u = x;
+        for (let i = 0; i < 6; i++) {
+          const e = sx(u) - x;
+          const d = dx(u);
+          if (Math.abs(e) < 1e-5 || Math.abs(d) < 1e-6) break;
+          u = clamp(u - e / d, 0, 1);
+        }
+        return sy(u);
+      };
+    }
+
+    const easePanel = makeCubicBezier(0.22, 1, 0.36, 1);
+    const easeCursor = makeCubicBezier(0.3, 0.7, 0.2, 1);
+    const easePop = makeCubicBezier(0.34, 1.56, 0.64, 1);
+
+    function seeded(n) {
+      const x = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+      return x - Math.floor(x);
+    }
+
+    // Deterministic Datasets (Monochrome Obsidian luminance tiers)
+    const BASE_BARS = Array.from({ length: BAR_COUNT }, (_, i) => {
+      const spike = i === 6 || i === 12 || i === 18 || i === 20 ? 0.28 : 0;
+      return [
+        0.20 + spike + 0.14 * seeded(i * 3 + 1),
+        0.13 + spike * 0.4 + 0.10 * seeded(i * 3 + 2),
+        0.08 + 0.08 * seeded(i * 3 + 3),
+      ];
+    });
+
+    const ERR_5XX_BARS = Array.from({ length: SPIKE_COUNT }, (_, i) => {
+      const burstA = Math.exp(-Math.pow((i - 10) / 1.8, 2)) * 0.42;
+      const burstB = Math.exp(-Math.pow((i - 22) / 2.2, 2)) * 0.64;
+      return [
+        0.08 + burstA * 0.65 + burstB * 0.68 + 0.07 * seeded(i * 5 + 7),
+        0.04 + burstA * 0.30 + burstB * 0.36 + 0.05 * seeded(i * 5 + 8),
+        0.02 + burstB * 0.14 + 0.04 * seeded(i * 5 + 9),
+      ];
+    });
+
+    const HEAT_DATA = Array.from({ length: HEAT_ROWS * HEAT_COLS }, (_, idx) => {
+      const c = idx % HEAT_COLS;
+      const r = Math.floor(idx / HEAT_COLS);
+      const wave = 1.6 + Math.sin(c * 0.34) * 0.7;
+      const burst = c >= 18 && c <= 23 ? Math.exp(-Math.pow((r - 4.4) / 1.5, 2)) * 0.75 : 0;
+      const band = Math.exp(-Math.pow((r - wave) / 1.45, 2));
+      return clamp(band * (0.45 + 0.55 * seeded(idx + 17)) + burst * (0.55 + 0.45 * seeded(idx + 53)), 0.05, 1);
+    });
+
+    const MEM_SERIES = [
+      Array.from({ length: MEM_POINTS }, (_, i) => 0.48 + (i / MEM_POINTS) * 0.18 + 0.09 * Math.sin(i * 0.35) + 0.04 * seeded(i + 2)),
+      Array.from({ length: MEM_POINTS }, (_, i) => 0.31 + (i > 16 ? 0.09 : 0) + 0.07 * Math.cos(i * 0.32) + 0.04 * seeded(i + 32)),
+      Array.from({ length: MEM_POINTS }, (_, i) => 0.17 + 0.05 * Math.sin(i * 0.25 + 1.1) + 0.03 * seeded(i + 62)),
+    ];
+
+    // Structured Query Chip Token Specs for the 3 Acts
+    const QUERY_SPECS = [
+      [
+        { cls: "mb-qtm__q-src", text: "http" },
+        { cls: "mb-qtm__q-brace", text: "{" },
+        { cls: "mb-qtm__q-chip", text: "http_status >= 500" },
+        { cls: "mb-qtm__q-brace", text: "}" },
+        { cls: "mb-qtm__q-kw", text: "rollup" },
+        { cls: "mb-qtm__q-pill", text: "count" },
+        { cls: "mb-qtm__q-kw", text: "by service" },
+      ],
+      [
+        { cls: "mb-qtm__q-src", text: "logs" },
+        { cls: "mb-qtm__q-brace", text: "{" },
+        { cls: "mb-qtm__q-chip", text: "level = error" },
+        { cls: "mb-qtm__q-chip mb-qtm__q-chip--str", text: '"checkout"' },
+        { cls: "mb-qtm__q-brace", text: "}" },
+      ],
+      [
+        { cls: "mb-qtm__q-src", text: "spans" },
+        { cls: "mb-qtm__q-brace", text: "{" },
+        { cls: "mb-qtm__q-chip", text: "trace_id = 4bf92f35..." },
+        { cls: "mb-qtm__q-brace", text: "}" },
+      ],
+    ];
+
+    // Theme Palette Resolution
+    const probe = document.createElement("canvas");
+    probe.width = 1;
+    probe.height = 1;
+    const pctx = probe.getContext("2d");
+
+    function resolveRgb(val, fallback) {
+      if (!pctx || !val) return fallback;
+      pctx.clearRect(0, 0, 1, 1);
+      pctx.fillStyle = "rgba(128,128,128,1)";
+      pctx.fillStyle = val.trim();
+      pctx.fillRect(0, 0, 1, 1);
+      const d = pctx.getImageData(0, 0, 1, 1).data;
+      return [d[0], d[1], d[2]];
+    }
+
+    function blend(a, b, t) {
+      return [
+        Math.round(mix(a[0], b[0], t)),
+        Math.round(mix(a[1], b[1], t)),
+        Math.round(mix(a[2], b[2], t)),
+      ];
+    }
+
+    function rgba(rgb, alpha) {
+      return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${clamp(alpha, 0, 1).toFixed(3)})`;
+    }
+
+    let palette = {
+      ink: [20, 21, 24],
+      muted: [102, 104, 113],
+      surface: [255, 255, 255],
+      peak: [76, 72, 98],
+      isDark: false,
+    };
+
+    function readTheme() {
+      const cs = getComputedStyle(root);
+      const ink = resolveRgb(cs.getPropertyValue("--ink"), [20, 21, 24]);
+      const muted = resolveRgb(cs.getPropertyValue("--muted"), [102, 104, 113]);
+      const surface = resolveRgb(cs.getPropertyValue("--surface"), [255, 255, 255]);
+      const soft = resolveRgb(cs.getPropertyValue("--accent-soft"), ink);
+      const luma = 0.2126 * surface[0] + 0.7152 * surface[1] + 0.0722 * surface[2];
+      palette = {
+        ink,
+        muted,
+        surface,
+        peak: blend(ink, soft, 0.36),
+        isDark: luma < 120,
+      };
+    }
+
+    // Virtual Stage Scaling (Locked 924x540 -> zero collapse/overflow across 560px..1200px)
+    let stageScale = 1;
+    function updateScale() {
+      if (!stageEl) return;
+      const availW = root.clientWidth || STAGE_W;
+      const winH = window.innerHeight || STAGE_H;
+      const maxH = opts.fitViewport === false ? 9999 : Math.max(240, winH - 24);
+      const s = clamp(Math.min(availW / STAGE_W, maxH / STAGE_H), 0.35, 1.25);
+      stageScale = s;
+      const scaledW = Math.round(STAGE_W * s);
+      const scaledH = Math.round(STAGE_H * s);
+      root.style.height = `${scaledH}px`;
+      const offsetX = Math.max(0, Math.round((availW - scaledW) * 0.5));
+      stageEl.style.transform = `translate3d(${offsetX}px, 0, 0) scale(${s.toFixed(4)})`;
+    }
+
+    // High-DPI Canvases (sized in virtual stage CSS coordinates so scaling stays razor sharp)
+    const canvasStates = new Map();
+    function sizeCanvas(cv) {
+      if (!cv || !cv.parentElement) return null;
+      const w = Math.max(120, Math.round(cv.parentElement.clientWidth));
+      const h = Math.max(60, Math.round(cv.parentElement.clientHeight));
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+        cv.width = Math.round(w * dpr);
+        cv.height = Math.round(h * dpr);
+      }
+      const ctx = cv.getContext("2d");
+      if (!ctx) return null;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const st = { ctx, w, h };
+      canvasStates.set(cv, st);
+      return st;
+    }
+
+    function resizeAllCanvases() {
+      sizeCanvas(canvasBars);
+      sizeCanvas(canvas5xx);
+      sizeCanvas(canvasHeat);
+      sizeCanvas(canvasMem);
+    }
+
+    // Query Stream Renderer (structured syntax pills streamed char-by-char)
+    let lastQuerySignature = "";
+    function renderQuery(actIdx, typeFrac, isIdle) {
+      if (isIdle || actIdx < 0) {
+        const sig = "idle";
+        if (lastQuerySignature !== sig) {
+          lastQuerySignature = sig;
+          queryStream.innerHTML = '<span class="mb-qtm__q-placeholder">env:prod · 实时监听全部服务指标</span>';
+        }
+        return;
+      }
+
+      const tokens = QUERY_SPECS[actIdx];
+      const totalChars = tokens.reduce((sum, tk) => sum + tk.text.length, 0);
+      const visibleChars = reduced ? totalChars : Math.max(1, Math.round(clamp(typeFrac, 0, 1) * totalChars));
+      const sig = `${actIdx}:${visibleChars}`;
+      if (lastQuerySignature === sig) return;
+      lastQuerySignature = sig;
+
+      queryStream.innerHTML = "";
+      let remaining = visibleChars;
+      for (const tk of tokens) {
+        if (remaining <= 0) break;
+        const slice = tk.text.slice(0, remaining);
+        remaining -= slice.length;
+        const span = document.createElement("span");
+        span.className = tk.cls;
+        span.textContent = slice;
+        queryStream.appendChild(span);
+      }
+    }
+
+    // Drawers & Dashboard Chart Drawing
+    function drawHistogram(cv, rows, growProgress, isErrorVariant, wave, customYLabels) {
+      const st = canvasStates.get(cv);
+      if (!st) return;
+      const { ctx, w, h } = st;
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = isErrorVariant ? 30 : 24;
+      const padR = 6;
+      const padT = isErrorVariant ? 12 : 4;
+      const padB = isErrorVariant ? 20 : 2;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      ctx.font = "9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      const ticks = [0, 0.5, 1];
+      const yLabels = customYLabels || (isErrorVariant ? ["0", "10", "20"] : ["0", "20", "40"]);
+      for (let i = 0; i < ticks.length; i++) {
+        const y = padT + plotH * (1 - ticks[i]);
+        ctx.strokeStyle = rgba(palette.ink, palette.isDark ? 0.09 : 0.065);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        ctx.fillStyle = rgba(palette.muted, 0.72);
+        ctx.fillText(yLabels[i], padL - 6, y);
+      }
+
+      if (isErrorVariant) {
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        const xTicks = [
+          { idx: 0, label: "14:00" },
+          { idx: 0.33, label: "14:20" },
+          { idx: 0.66, label: "14:40" },
+          { idx: 0.96, label: "14:55" },
+        ];
+        xTicks.forEach((tk) => {
+          ctx.fillStyle = rgba(palette.muted, 0.68);
+          ctx.fillText(tk.label, padL + tk.idx * plotW, padT + plotH + 6);
+        });
+      }
+
+      const n = rows.length;
+      const step = plotW / n;
+      const barW = Math.max(3, step * (isErrorVariant ? 0.64 : 0.66));
+      const alphas = [0.92, 0.46, 0.18];
+      let peakX = 0;
+      let peakY = padT + plotH;
+      let peakSum = 0;
+
+      for (let i = 0; i < n; i++) {
+        // 8ms per-bar ripple stagger mapped smoothly across growProgress
+        const staggerSpan = isErrorVariant ? 0.44 : 0.24;
+        const barDelay = (i / n) * staggerSpan;
+        const local = reduced ? 1 : easePanel(clamp((growProgress - barDelay) / (1 - staggerSpan), 0, 1));
+        const x = padL + i * step + (step - barW) * 0.5;
+        let yCursor = padT + plotH;
+        const breathe = reduced ? 0 : Math.sin(wave * 1.9 + i * 0.45) * 0.01;
+        let sum = 0;
+
+        for (let s = 0; s < 3; s++) {
+          const val = clamp(rows[i][s] + breathe, 0.01, 0.96) * local;
+          sum += rows[i][s];
+          const segH = Math.max(0, val * plotH);
+          if (segH < 0.8) continue;
+          const yTop = yCursor - segH;
+          const r = s === 2 ? Math.min(3, barW * 0.38) : 0;
+
+          ctx.fillStyle = rgba(palette.ink, alphas[s]);
+          ctx.beginPath();
+          if (r > 0) {
+            ctx.roundRect(x, yTop, barW, Math.max(1, segH - 1.2), [r, r, 0, 0]);
+          } else {
+            ctx.rect(x, yTop, barW, Math.max(1, segH - 1.2));
+          }
+          ctx.fill();
+          yCursor = yTop;
+        }
+
+        if (isErrorVariant && sum > peakSum) {
+          peakSum = sum;
+          peakX = x + barW * 0.5;
+          peakY = yCursor;
+        }
+      }
+
+      if (isErrorVariant && growProgress > 0.72) {
+        const markAlpha = clamp((growProgress - 0.72) / 0.25, 0, 1);
+        ctx.fillStyle = rgba(palette.ink, markAlpha * 0.92);
+        ctx.beginPath();
+        ctx.arc(peakX, peakY - 7, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("18/m", Math.min(w - 34, peakX + 6), peakY - 7);
+      }
+    }
+
+    function drawHeatmap(rippleProgress, wave) {
+      const st = canvasStates.get(canvasHeat);
+      if (!st) return;
+      const { ctx, w, h } = st;
+      ctx.clearRect(0, 0, w, h);
+
+      const gap = 2.5;
+      const cellW = (w - gap * (HEAT_COLS - 1)) / HEAT_COLS;
+      const cellH = (h - gap * (HEAT_ROWS - 1)) / HEAT_ROWS;
+      const radius = Math.min(2.6, Math.min(cellW, cellH) * 0.32);
+
+      const totalCells = HEAT_ROWS * HEAT_COLS;
+      let maxVal = 0;
+      let maxIdx = -1;
+      for (let i = 0; i < totalCells; i++) {
+        if (HEAT_DATA[i] > maxVal) {
+          maxVal = HEAT_DATA[i];
+          maxIdx = i;
+        }
+      }
+
+      for (let r = 0; r < HEAT_ROWS; r++) {
+        for (let c = 0; c < HEAT_COLS; c++) {
+          const idx = r * HEAT_COLS + c;
+          const base = HEAT_DATA[idx];
+          const breathe = reduced ? 0 : Math.sin(wave * 1.7 - c * 0.28 + r * 0.22) * 0.025;
+
+          // 6ms/cell diagonal wave stagger when Act 1 pins the card
+          let waveBoost = 0;
+          if (!reduced && rippleProgress > 0 && rippleProgress < 1) {
+            const cellPhase = (c * 0.72 + (HEAT_ROWS - 1 - r) * 0.28) / (HEAT_COLS * 0.72 + HEAT_ROWS * 0.28);
+            const dist = Math.abs(rippleProgress - cellPhase);
+            waveBoost = Math.max(0, 1 - dist / 0.16) * 0.34;
+          }
+
+          const v = clamp(base + breathe, 0.04, 1);
+          let fill;
+          if (idx === maxIdx) {
+            fill = rgba(palette.peak, 0.96);
+          } else if (v < 0.16) {
+            fill = rgba(palette.ink, 0.06 + waveBoost);
+          } else if (v < 0.44) {
+            fill = rgba(palette.ink, 0.18 + ((v - 0.16) / 0.28) * 0.18 + waveBoost);
+          } else if (v < 0.74) {
+            fill = rgba(palette.ink, 0.44 + ((v - 0.44) / 0.30) * 0.22 + waveBoost * 0.8);
+          } else {
+            fill = rgba(palette.ink, 0.76 + ((v - 0.74) / 0.26) * 0.18);
+          }
+
+          const x = c * (cellW + gap);
+          const y = (HEAT_ROWS - 1 - r) * (cellH + gap);
+          ctx.fillStyle = fill;
+          ctx.beginPath();
+          ctx.roundRect(x, y, cellW, cellH, radius);
+          ctx.fill();
+        }
+      }
+    }
+
+    function drawSmoothCurve(ctx, pts) {
+      if (pts.length < 2) return;
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[i];
+        const p1 = pts[i + 1];
+        ctx.quadraticCurveTo(p0.x, p0.y, (p0.x + p1.x) * 0.5, (p0.y + p1.y) * 0.5);
+      }
+      ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+    }
+
+    function drawMemory(wave) {
+      const st = canvasStates.get(canvasMem);
+      if (!st) return;
+      const { ctx, w, h } = st;
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 26;
+      const padR = 8;
+      const padT = 6;
+      const padB = 3;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      ctx.font = "9px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      const labels = ["0G", "3G", "6G"];
+      [0, 0.5, 1].forEach((tk, i) => {
+        const y = padT + plotH * (1 - tk);
+        ctx.strokeStyle = rgba(palette.ink, palette.isDark ? 0.09 : 0.065);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        ctx.fillStyle = rgba(palette.muted, 0.72);
+        ctx.fillText(labels[i], padL - 6, y);
+      });
+
+      const lineAlphas = [0.92, 0.46, 0.18];
+      for (let s = 2; s >= 0; s--) {
+        const series = MEM_SERIES[s];
+        const pts = [];
+        for (let i = 0; i < MEM_POINTS; i++) {
+          const drift = reduced ? 0 : Math.sin(wave * 1.4 + i * 0.34 + s * 1.2) * 0.01;
+          const v = clamp(series[i] + drift, 0.05, 0.94);
+          pts.push({
+            x: padL + (i / (MEM_POINTS - 1)) * plotW,
+            y: padT + plotH * (1 - v),
+          });
+        }
+
+        if (s === 0) {
+          const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+          grad.addColorStop(0, rgba(palette.ink, palette.isDark ? 0.13 : 0.08));
+          grad.addColorStop(1, rgba(palette.ink, 0));
+          ctx.beginPath();
+          drawSmoothCurve(ctx, pts);
+          ctx.lineTo(pts[pts.length - 1].x, padT + plotH);
+          ctx.lineTo(pts[0].x, padT + plotH);
+          ctx.closePath();
+          ctx.fillStyle = grad;
+          ctx.fill();
+        }
+
+        ctx.beginPath();
+        drawSmoothCurve(ctx, pts);
+        ctx.strokeStyle = rgba(palette.ink, lineAlphas[s]);
+        ctx.lineWidth = s === 0 ? 1.9 : s === 1 ? 1.4 : 1.15;
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        ctx.stroke();
+
+        const tip = pts[pts.length - 1];
+        if (s === 0) {
+          const pulse = reduced ? 1 : 1 + Math.sin(wave * 3.2) * 0.2;
+          ctx.fillStyle = rgba(palette.peak, 0.22);
+          ctx.beginPath();
+          ctx.arc(tip.x, tip.y, 5 * pulse, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = rgba(palette.peak, 1);
+          ctx.beginPath();
+          ctx.arc(tip.x, tip.y, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = rgba(palette.ink, lineAlphas[s]);
+          ctx.beginPath();
+          ctx.arc(tip.x, tip.y, 1.9, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // Dynamic Cursor Anchor Coordinates in Virtual 924x540 Space
+    function getButtonCenterInStage(el, fallbackX, fallbackY) {
+      if (!el || !stageEl) return { x: fallbackX, y: fallbackY };
+      let x = el.offsetLeft + el.offsetWidth * 0.5;
+      let y = el.offsetTop + el.offsetHeight * 0.5;
+      let cur = el.offsetParent;
+      while (cur && cur !== stageEl) {
+        x += cur.offsetLeft;
+        y += cur.offsetTop;
+        cur = cur.offsetParent;
+      }
+      if (!Number.isFinite(x) || !Number.isFinite(y) || x === 0 || y === 0) {
+        return { x: fallbackX, y: fallbackY };
+      }
+      return { x, y };
+    }
+
+    function applyButtonPress(btn, ring, pressFrac) {
+      if (!btn) return;
+      if (reduced || pressFrac <= 0 || pressFrac >= 1) {
+        btn.style.transform = "scale(1)";
+        if (ring) {
+          ring.style.opacity = "0";
+          ring.style.transform = "scale(1)";
+        }
+        return;
+      }
+      // Crisp 80ms depress down to 0.85, then spring rebound
+      let sc = 1;
+      if (pressFrac < 0.28) {
+        sc = mix(1, 0.85, pressFrac / 0.28);
+      } else {
+        sc = mix(0.85, 1, easePop(clamp((pressFrac - 0.28) / 0.72, 0, 1)));
+      }
+      btn.style.transform = `scale(${sc.toFixed(4)})`;
+      if (ring) {
+        const rp = easePanel(pressFrac);
+        ring.style.opacity = ((1 - rp) * 0.55).toFixed(3);
+        ring.style.transform = `scale(${mix(0.96, 1.46, rp).toFixed(3)})`;
+      }
+    }
+
+    function setWfBarLayout() {
+      wfBars.forEach((bar) => {
+        const start = Number(bar.dataset.start || 0);
+        const width = Number(bar.dataset.width || 10);
+        bar.style.left = `${start}%`;
+        bar.style.width = `${width}%`;
+      });
+    }
+
+    // Core Deterministic 13-Step State Machine Renderer (t in [0, 1])
+    let currentT = 0;
+    let ambientWave = 0;
+
+    function renderAt(t, wave) {
+      const p = clamp(t, 0, 1);
+      currentT = p;
+
+      // Determine Active Act & Step Label
+      let activeAct = -1;
+      let label = "待命";
+      if (p >= 0.04 && p < 0.42) {
+        activeAct = 0;
+        label = p < 0.16 ? "输入查询" : p < 0.20 ? "执行中" : p < 0.28 ? "指标结果" : p < 0.35 ? "添加看板" : "已固定";
+      } else if (p >= 0.42 && p < 0.68) {
+        activeAct = 1;
+        label = p < 0.51 ? "输入日志" : p < 0.54 ? "执行中" : "日志流";
+      } else if (p >= 0.68) {
+        activeAct = 2;
+        label = p < 0.77 ? "输入链路" : p < 0.80 ? "执行中" : p < 0.91 ? "链路瀑布" : "关闭面板";
+      }
+      if (stepTag) stepTag.textContent = label;
+
+      // Sync Quick Mode Pills
+      modeBtns.forEach((btn, i) => {
+        btn.setAttribute("aria-selected", String(i === activeAct));
+      });
+
+      // 1) Top Syntax Query Bar Typing + Focus + Shimmer
+      let qFocused = false;
+      let caretOn = false;
+      let shimmerP = 0;
+      if (p < 0.04) {
+        renderQuery(-1, 0, true);
+      } else if (p < 0.42) {
+        renderQuery(0, segP(p, 0.04, 0.155), false);
+        qFocused = p >= 0.04 && p < 0.20;
+        caretOn = qFocused && (Math.floor(p * 120) % 2 === 0);
+        shimmerP = segP(p, 0.16, 0.20);
+      } else if (p < 0.68) {
+        renderQuery(1, segP(p, 0.42, 0.505), false);
+        qFocused = p >= 0.42 && p < 0.54;
+        caretOn = qFocused && (Math.floor(p * 120) % 2 === 0);
+        shimmerP = segP(p, 0.51, 0.54);
+      } else {
+        renderQuery(2, segP(p, 0.68, 0.765), false);
+        qFocused = p >= 0.68 && p < 0.80;
+        caretOn = qFocused && (Math.floor(p * 120) % 2 === 0);
+        shimmerP = segP(p, 0.77, 0.80);
+      }
+
+      if (queryBox) queryBox.classList.toggle("is-focused", qFocused);
+      if (caretEl) caretEl.classList.toggle("is-visible", !reduced && caretOn);
+      if (queryShimmer) {
+        if (!reduced && shimmerP > 0 && shimmerP < 1) {
+          queryShimmer.style.opacity = Math.sin(shimmerP * Math.PI).toFixed(3);
+          queryShimmer.style.transform = `translateX(${mix(-100, 100, shimmerP).toFixed(1)}%)`;
+        } else {
+          queryShimmer.style.opacity = "0";
+        }
+      }
+
+      // 2) Run Button Press / Rebound (fires at 0.16, 0.51, 0.77)
+      let runPress = 0;
+      if (p >= 0.16 && p < 0.20) runPress = segP(p, 0.16, 0.20);
+      else if (p >= 0.51 && p < 0.54) runPress = segP(p, 0.51, 0.54);
+      else if (p >= 0.77 && p < 0.80) runPress = segP(p, 0.77, 0.80);
+      applyButtonPress(runBtn, runRing, runPress);
+
+      // 3) Pinned State for Top-Left Card (pinned from 0.36 through 0.99)
+      const isPinned = p >= 0.36 && p < 0.985;
+      const pinSettle = isPinned ? easePanel(segP(p, 0.36, 0.40)) : 0;
+      const pinGlowActive = p >= 0.36 && p < 0.425;
+      if (tlTitle) tlTitle.textContent = isPinned ? "HTTP 5xx 异常计数" : "日志吞吐柱状图";
+      if (tlStat) tlStat.textContent = isPinned ? "142 errors · 峰值 18/m" : "38.4k/m";
+      if (pinnedBadge) pinnedBadge.classList.toggle("is-shown", isPinned);
+      if (dashCount) dashCount.textContent = isPinned ? "4 个面板 · 已更新" : "4 个面板";
+      if (panelTL) {
+        panelTL.classList.toggle("is-pinned-glow", pinGlowActive);
+        if (pinGlowActive && !reduced) {
+          const sc = mix(0.955, 1, easePop(segP(p, 0.36, 0.41)));
+          panelTL.style.transform = `scale(${sc.toFixed(4)})`;
+        } else {
+          panelTL.style.transform = "scale(1)";
+        }
+      }
+
+      // Base Dashboard Canvases
+      const heatRipple = p >= 0.36 && p < 0.42 ? segP(p, 0.36, 0.42) : 0;
+      drawHistogram(
+        canvasBars,
+        isPinned ? ERR_5XX_BARS.slice(0, BAR_COUNT) : BASE_BARS,
+        isPinned ? mix(0.7, 1, pinSettle) : 1,
+        false,
+        wave,
+        isPinned ? ["0", "10", "20"] : ["0", "20", "40"],
+      );
+      drawHeatmap(heatRipple, wave);
+      drawMemory(wave);
+
+      // 4) Act 1 Metric Drawer (0.20 open -> 0.35 morph/pin into top-left slot)
+      let mVis = 0;
+      let mScale = 1;
+      let mTX = 0;
+      let mTY = 0;
+      let mGrow = 1;
+      if (p >= 0.20 && p < 0.35) {
+        const enter = easePanel(segP(p, 0.20, 0.235));
+        mVis = enter;
+        mScale = mix(0.94, 1, enter);
+        mTY = mix(18, 0, enter);
+        mGrow = segP(p, 0.205, 0.285);
+      } else if (p >= 0.35 && p < 0.39) {
+        const morph = easePanel(segP(p, 0.35, 0.39));
+        mVis = 1 - morph;
+        mScale = mix(1, 0.47, morph);
+        mTX = mix(0, 0, morph);
+        mTY = mix(0, -14, morph);
+        mGrow = 1;
+      }
+      if (drawerMetric) {
+        drawerMetric.style.opacity = mVis.toFixed(3);
+        drawerMetric.style.transform = `translate3d(${mTX.toFixed(1)}px, ${mTY.toFixed(1)}px, 0) scale(${mScale.toFixed(4)})`;
+        drawerMetric.style.pointerEvents = mVis > 0.6 ? "auto" : "none";
+      }
+      if (mVis > 0.01) {
+        drawHistogram(canvas5xx, ERR_5XX_BARS, mGrow, true, wave);
+      }
+      applyButtonPress(addBtn, addRing, p >= 0.325 && p < 0.355 ? segP(p, 0.325, 0.355) : 0);
+
+      // 5) Act 2 Error Logs Drawer (0.54 open -> 0.68 exit)
+      let lVis = 0;
+      let lScale = 1;
+      let lTY = 0;
+      if (p >= 0.54 && p < 0.655) {
+        const enter = easePanel(segP(p, 0.54, 0.575));
+        lVis = enter;
+        lScale = mix(0.96, 1, enter);
+        lTY = mix(16, 0, enter);
+      } else if (p >= 0.655 && p < 0.685) {
+        const exit = easePanel(segP(p, 0.655, 0.685));
+        lVis = 1 - exit;
+        lScale = mix(1, 0.96, exit);
+        lTY = mix(0, -12, exit);
+      }
+      if (drawerLogs) {
+        drawerLogs.style.opacity = lVis.toFixed(3);
+        drawerLogs.style.transform = `translate3d(0, ${lTY.toFixed(1)}px, 0) scale(${lScale.toFixed(4)})`;
+        drawerLogs.style.pointerEvents = lVis > 0.6 ? "auto" : "none";
+      }
+      logRows.forEach((row, i) => {
+        if (reduced) {
+          row.style.opacity = "1";
+          row.style.transform = "translate3d(0,0,0)";
+          return;
+        }
+        // 40ms per-row stagger ~= 0.0025 at 16s; widen slightly to 0.009 so each beat reads crisp
+        const start = 0.555 + i * 0.009;
+        const rt = easePanel(segP(p, start, start + 0.022));
+        row.style.opacity = rt.toFixed(3);
+        row.style.transform = `translate3d(0, ${((1 - rt) * 6).toFixed(2)}px, 0)`;
+      });
+
+      // 6) Act 3 Trace Waterfall Drawer (0.80 open -> 0.955 close)
+      let tVis = 0;
+      let tScale = 1;
+      let tTY = 0;
+      if (p >= 0.80 && p < 0.955) {
+        const enter = easePanel(segP(p, 0.80, 0.835));
+        tVis = enter;
+        tScale = mix(0.96, 1, enter);
+        tTY = mix(16, 0, enter);
+      } else if (p >= 0.955 && p < 0.99) {
+        const exit = easePanel(segP(p, 0.955, 0.99));
+        tVis = 1 - exit;
+        tScale = mix(1, 0.94, exit);
+        tTY = mix(0, 12, exit);
+      }
+      if (drawerTrace) {
+        drawerTrace.style.opacity = tVis.toFixed(3);
+        drawerTrace.style.transform = `translate3d(0, ${tTY.toFixed(1)}px, 0) scale(${tScale.toFixed(4)})`;
+        drawerTrace.style.pointerEvents = tVis > 0.6 ? "auto" : "none";
+      }
+      wfRows.forEach((row, i) => {
+        const start = 0.808 + i * 0.007;
+        const rt = reduced ? 1 : easePanel(segP(p, start, start + 0.02));
+        row.style.opacity = rt.toFixed(3);
+        row.style.transform = `translate3d(0, ${((1 - rt) * 4).toFixed(2)}px, 0)`;
+      });
+      wfBars.forEach((bar, i) => {
+        const start = 0.812 + i * 0.0075;
+        const bt = reduced ? 1 : easePanel(segP(p, start, start + 0.024));
+        bar.style.transform = `scaleX(${Math.max(0.001, bt).toFixed(4)})`;
+      });
+      applyButtonPress(closeBtn, closeRing, p >= 0.938 && p < 0.968 ? segP(p, 0.938, 0.968) : 0);
+
+      // 7) Scrim & Slight Background Depth Recession
+      const scrimOp = clamp(Math.max(mVis, lVis, tVis), 0, 1);
+      if (scrimEl) scrimEl.style.opacity = scrimOp.toFixed(3);
+      if (gridEl) {
+        const gs = reduced ? 1 : mix(1, 0.985, scrimOp);
+        gridEl.style.transform = `scale(${gs.toFixed(4)})`;
+        gridEl.style.opacity = mix(1, 0.62, scrimOp).toFixed(3);
+      }
+
+      // 8) Ghost Pointer Cursor Choreography (Act 1 Add Button + Act 3 Close Button)
+      if (!cursorEl || reduced) return;
+      let cOp = 0;
+      let cX = 520;
+      let cY = 300;
+      let cScale = 1;
+      let cRip = 0;
+
+      if (p >= 0.27 && p < 0.365) {
+        const target = getButtonCenterInStage(addBtn, 822, 198);
+        const startX = target.x - 140;
+        const startY = target.y + 92;
+        const move = easeCursor(segP(p, 0.272, 0.312));
+        cX = mix(startX, target.x + 12, move);
+        cY = mix(startY, target.y + 5, move);
+        if (p < 0.285) cOp = segP(p, 0.27, 0.285);
+        else if (p > 0.35) cOp = 1 - segP(p, 0.35, 0.365);
+        else cOp = 1;
+
+        if (p >= 0.325 && p < 0.345) {
+          const cp = segP(p, 0.325, 0.345);
+          cScale = cp < 0.4 ? mix(1, 0.85, cp / 0.4) : mix(0.85, 1, (cp - 0.4) / 0.6);
+        }
+        if (p >= 0.328 && p < 0.36) {
+          cRip = segP(p, 0.328, 0.36);
+        }
+      } else if (p >= 0.905 && p < 0.978) {
+        const target = getButtonCenterInStage(closeBtn, 848, 196);
+        const startX = target.x - 190;
+        const startY = target.y + 120;
+        const move = easeCursor(segP(p, 0.908, 0.94));
+        cX = mix(startX, target.x, move);
+        cY = mix(startY, target.y, move);
+        if (p < 0.916) cOp = segP(p, 0.905, 0.916);
+        else if (p > 0.962) cOp = 1 - segP(p, 0.962, 0.978);
+        else cOp = 1;
+
+        if (p >= 0.938 && p < 0.958) {
+          const cp = segP(p, 0.938, 0.958);
+          cScale = cp < 0.4 ? mix(1, 0.85, cp / 0.4) : mix(0.85, 1, (cp - 0.4) / 0.6);
+        }
+        if (p >= 0.94 && p < 0.975) {
+          cRip = segP(p, 0.94, 0.975);
+        }
+      }
+
+      cursorEl.style.opacity = cOp.toFixed(3);
+      cursorEl.style.transform = `translate3d(${cX.toFixed(1)}px, ${cY.toFixed(1)}px, 0)`;
+      if (cursorIcon) cursorIcon.style.transform = `scale(${cScale.toFixed(3)})`;
+      if (cursorRipple) {
+        if (cRip > 0 && cRip < 1) {
+          const re = easePanel(cRip);
+          cursorRipple.style.opacity = ((1 - re) * 0.72).toFixed(3);
+          cursorRipple.style.transform = `scale(${mix(0.4, 1.85, re).toFixed(3)})`;
+        } else {
+          cursorRipple.style.opacity = "0";
+        }
+      }
+    }
+
+    // Internal Seamless Loop & Control API
+    let paused = false;
+    let manualControl = false;
+    let destroyed = false;
+    let elapsed = 0;
+    let rafId = 0;
+    let lastTs = 0;
+
+    function tick(now) {
+      rafId = 0;
+      if (destroyed) return;
+      if (!lastTs) lastTs = now;
+      const dt = Math.min(now - lastTs, 50);
+      lastTs = now;
+
+      if (!paused && !manualControl && !reduced) {
+        ambientWave += dt / 1000;
+        elapsed = (elapsed + dt) % TOTAL_MS;
+        renderAt(elapsed / TOTAL_MS, ambientWave);
+        rafId = requestAnimationFrame(tick);
+      } else {
+        lastTs = 0;
+      }
+    }
+
+    function ensureLoop() {
+      if (!rafId && !destroyed && !reduced && !paused && !manualControl) {
+        lastTs = 0;
+        rafId = requestAnimationFrame(tick);
+      }
+    }
+
+    function setProgress(t) {
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      manualControl = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastTs = 0;
+      elapsed = p * TOTAL_MS;
+      ambientWave = p * Math.PI * 4;
+      renderAt(p, ambientWave);
+    }
+
+    function jumpTo(targetT) {
+      manualControl = false;
+      paused = false;
+      elapsed = clamp(targetT, 0, 0.99) * TOTAL_MS;
+      renderAt(targetT, ambientWave);
+      ensureLoop();
+    }
+
+    function replay() {
+      jumpTo(0);
+    }
+
+    function pause() {
+      paused = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastTs = 0;
+    }
+
+    function play() {
+      if (reduced) return;
+      manualControl = false;
+      paused = false;
+      ensureLoop();
+    }
+
+    // Real User Interactivity
+    const listeners = [];
+    const bind = (el, ev, fn) => {
+      if (!el) return;
+      el.addEventListener(ev, fn);
+      listeners.push([el, ev, fn]);
+    };
+
+    const ACT_JUMP_TS = [0.04, 0.42, 0.68];
+    modeBtns.forEach((btn, i) => {
+      bind(btn, "click", () => jumpTo(ACT_JUMP_TS[i]));
+    });
+    bind(runBtn, "click", () => {
+      if (currentT < 0.42) jumpTo(0.16);
+      else if (currentT < 0.68) jumpTo(0.51);
+      else jumpTo(0.77);
+    });
+    bind(addBtn, "click", () => jumpTo(0.35));
+    bind(closeBtn, "click", () => jumpTo(0.955));
+    bind(logsCloseBtn, "click", () => jumpTo(0.655));
+
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          updateScale();
+          resizeAllCanvases();
+          renderAt(currentT, ambientWave);
+        })
+      : null;
+    if (ro) ro.observe(root);
+
+    const mo = typeof MutationObserver !== "undefined"
+      ? new MutationObserver(() => {
+          readTheme();
+          renderAt(currentT, ambientWave);
+        })
+      : null;
+    if (mo) {
+      mo.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["data-theme", "data-preview-theme", "class", "style"],
+      });
+      mo.observe(root, {
+        attributes: true,
+        attributeFilter: ["data-theme", "data-preview-theme", "class", "style"],
+      });
+    }
+
+    setWfBarLayout();
+    readTheme();
+    updateScale();
+    resizeAllCanvases();
+
+    if (reduced) {
+      renderAt(0.29, 0);
+    } else if (typeof opts.initialProgress === "number") {
+      setProgress(opts.initialProgress);
+    } else {
+      elapsed = 0.0;
+      renderAt(0.0, 0.0);
+      if (opts.autoDemo !== false) {
+        ensureLoop();
+      } else {
+        paused = true;
+      }
+    }
+
+    const api = {
+      ownsLoop: true,
+      setProgress,
+      replay,
+      pause,
+      play,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        if (mo) mo.disconnect();
+        listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+
+    root.setMotionProgress = setProgress;
+    window.__MOTION_DEMO__ = { setProgress, replay, pause, play };
+    return api;
+  };
+</script>

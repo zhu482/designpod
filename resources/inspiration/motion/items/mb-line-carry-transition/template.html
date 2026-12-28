@@ -1,0 +1,898 @@
+<!-- MOTION BLOCK: mb-line-carry-transition | ShotCraft line-carry-transition (Apache-2.0) + DesignPod tokens -->
+<section
+  class="mb-lct"
+  data-motion-id="mb-line-carry-transition"
+  tabindex="0"
+  role="button"
+  aria-label="线条接力横移转场，点击切换景 A 与景 B"
+>
+  <div class="mb-lct__stage">
+    <!-- World Content Layer (panned horizontally, softened slightly at peak pan speed) -->
+    <div class="mb-lct__world mb-lct__world--content">
+      <div class="mb-lct__dots" aria-hidden="true"></div>
+
+      <!-- Scene A: Export Progress Card -->
+      <div class="mb-lct__a-eyebrow">
+        <span class="mb-lct__num">01</span>
+        <span>RENDER</span>
+      </div>
+
+      <article class="mb-lct__card">
+        <div class="mb-lct__card-top">
+          <div class="mb-lct__thumb">
+            <img class="mb-lct__img" data-slot="photo_1" alt="待渲染成片缩略图" draggable="false" />
+          </div>
+          <div class="mb-lct__file">
+            <strong>launch-film.mp4</strong>
+            <span>1920 × 1080 · 30 fps · h264</span>
+          </div>
+        </div>
+
+        <div class="mb-lct__metric-row">
+          <div>
+            <div class="mb-lct__status">
+              <span class="mb-lct__chk" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24">
+                  <path d="M5 12.5 10 17.5 19.5 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+              <span class="mb-lct__status-text">正在渲染…</span>
+            </div>
+            <div class="mb-lct__pct"><span class="mb-lct__pct-num">0</span><small>%</small></div>
+          </div>
+          <div class="mb-lct__mb">0.0 / 48 MB</div>
+        </div>
+
+        <div class="mb-lct__track" aria-hidden="true"></div>
+      </article>
+
+      <!-- Scene B: Editorial Label (outside frame, enters during pan arrival) -->
+      <div class="mb-lct__b-copy">
+        <div class="mb-lct__b-eyebrow">
+          <span class="mb-lct__num">02</span>
+          <span>PREMIERE</span>
+        </div>
+        <h2 class="mb-lct__b-title">
+          <span class="mb-lct__mask"><span class="mb-lct__bline" data-bl="0">成片</span></span>
+          <span class="mb-lct__mask"><span class="mb-lct__bline" data-bl="1">发布。</span></span>
+        </h2>
+        <p class="mb-lct__b-sub">由同一条结构线牵引至此，零剪切落地。</p>
+      </div>
+
+      <!-- Scene B: Framed Poster (reveals strictly after carry line closes the frame) -->
+      <div class="mb-lct__poster-frame">
+        <div class="mb-lct__poster-bg">
+          <img class="mb-lct__img mb-lct__poster-img" data-slot="photo_2" alt="首映成片海报摄影" draggable="false" />
+          <div class="mb-lct__poster-sun" aria-hidden="true"></div>
+          <div class="mb-lct__poster-hill" aria-hidden="true"></div>
+          <div class="mb-lct__poster-scrim" aria-hidden="true"></div>
+          <div class="mb-lct__poster-title">
+            <span>FRAME</span>
+            <span>MOTION</span>
+          </div>
+          <div class="mb-lct__poster-foot">CRAFT THE SHOT.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sharp Line Carry Overlay (outside motion-blur layer, always razor crisp) -->
+    <div class="mb-lct__world mb-lct__world--line" aria-hidden="true">
+      <div class="mb-lct__ticks"></div>
+      <div class="mb-lct__seg mb-lct__seg--0"></div>
+      <div class="mb-lct__seg mb-lct__seg--1"></div>
+      <div class="mb-lct__seg mb-lct__seg--2"></div>
+      <div class="mb-lct__seg mb-lct__seg--3"></div>
+      <div class="mb-lct__seg mb-lct__seg--4"></div>
+      <div class="mb-lct__nib">
+        <span class="mb-lct__nib-halo"></span>
+        <span class="mb-lct__nib-dot"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="mb-lct__cue">点击切换景 A / 景 B</div>
+</section>
+<style data-motion-block="mb-line-carry-transition">
+  .mb-lct {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 24px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    background:
+      radial-gradient(ellipse 62% 64% at 24% 4%, color-mix(in srgb, var(--surface) 74%, transparent) 0%, transparent 66%),
+      radial-gradient(ellipse 68% 66% at 92% 96%, color-mix(in srgb, var(--accent-soft) 36%, transparent) 0%, transparent 72%),
+      var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, 0 22px 56px color-mix(in srgb, var(--ink) 12%, transparent));
+    user-select: none;
+    font-family: "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  }
+  .mb-lct:focus-visible {
+    box-shadow: 0 0 0 2px var(--accent-warm), var(--shadow-elevated, 0 22px 56px color-mix(in srgb, var(--ink) 12%, transparent));
+  }
+  .mb-lct__stage {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  .mb-lct__world {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    will-change: transform;
+  }
+  .mb-lct__world--content {
+    will-change: transform, filter;
+  }
+  .mb-lct__world--line {
+    pointer-events: none;
+    z-index: 4;
+  }
+  .mb-lct__dots {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 14%, transparent) 1.2px, transparent 1.7px);
+    background-size: 32px 32px;
+    -webkit-mask-image: linear-gradient(180deg, transparent 4%, currentColor 26%, currentColor 82%, transparent 98%);
+    mask-image: linear-gradient(180deg, transparent 4%, currentColor 26%, currentColor 82%, transparent 98%);
+    pointer-events: none;
+  }
+  .mb-lct__a-eyebrow,
+  .mb-lct__b-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+  }
+  .mb-lct__a-eyebrow {
+    position: absolute;
+  }
+  .mb-lct__num {
+    color: var(--accent-warm);
+  }
+  .mb-lct__card {
+    position: absolute;
+    box-sizing: border-box;
+    border-radius: 20px;
+    background: linear-gradient(
+      180deg,
+      var(--surface) 0%,
+      color-mix(in srgb, var(--surface-subtle, var(--bg)) 68%, var(--surface)) 100%
+    );
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, 0 20px 44px color-mix(in srgb, var(--ink) 12%, transparent));
+    display: flex;
+    flex-direction: column;
+  }
+  .mb-lct__card-top {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .mb-lct__thumb {
+    position: relative;
+    width: 64px;
+    height: 44px;
+    border-radius: 7px;
+    overflow: hidden;
+    flex: none;
+    border: 1px solid var(--line);
+    background: linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--accent-warm) 54%, var(--surface)) 0%,
+      color-mix(in srgb, var(--accent) 44%, var(--ink)) 100%
+    );
+  }
+  .mb-lct__img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+  }
+  .mb-lct__img:not([src]) {
+    opacity: 0;
+  }
+  .mb-lct__file {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .mb-lct__file strong {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .mb-lct__file span {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .mb-lct__metric-row {
+    margin-top: auto;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mb-lct__status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    font-weight: 650;
+    color: var(--muted);
+  }
+  .mb-lct__chk {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent-warm);
+    color: var(--surface);
+    transform: scale(0);
+    will-change: transform;
+  }
+  .mb-lct__pct {
+    margin-top: 2px;
+    font-size: clamp(50px, 7.2vw, 72px);
+    font-weight: 800;
+    letter-spacing: -0.055em;
+    line-height: 0.92;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .mb-lct__pct small {
+    font-size: clamp(18px, 2.4vw, 24px);
+    font-weight: 680;
+    color: var(--muted);
+    margin-left: 3px;
+  }
+  .mb-lct__mb {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    color: var(--muted);
+    padding-bottom: 8px;
+    white-space: nowrap;
+  }
+  .mb-lct__track {
+    position: absolute;
+    height: 4px;
+    background: color-mix(in srgb, var(--ink) 12%, transparent);
+    pointer-events: none;
+  }
+  .mb-lct__b-copy {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .mb-lct__b-title {
+    margin: 14px 0 0;
+    font-size: clamp(42px, 6.2vw, 64px);
+    font-weight: 840;
+    letter-spacing: -0.045em;
+    line-height: 0.96;
+    color: var(--ink);
+  }
+  .mb-lct__mask {
+    display: block;
+    overflow: hidden;
+    padding: 0.04em 0 0.08em;
+    margin: -0.04em 0 -0.08em;
+  }
+  .mb-lct__bline {
+    display: block;
+    will-change: transform;
+  }
+  .mb-lct__b-sub {
+    margin: 14px 0 0;
+    max-width: 240px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--muted);
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-lct__poster-frame {
+    position: absolute;
+    overflow: hidden;
+    opacity: 0;
+    will-change: opacity, box-shadow;
+  }
+  .mb-lct__poster-bg {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: linear-gradient(
+      165deg,
+      color-mix(in srgb, var(--accent-soft) 72%, var(--surface)) 0%,
+      color-mix(in srgb, var(--accent-warm) 28%, var(--bg)) 100%
+    );
+  }
+  .mb-lct__poster-img {
+    z-index: 2;
+    will-change: transform;
+  }
+  .mb-lct__poster-sun {
+    position: absolute;
+    right: 12%;
+    top: 22%;
+    width: 34%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--accent-warm);
+    z-index: 1;
+    will-change: transform;
+  }
+  .mb-lct__poster-hill {
+    position: absolute;
+    left: -12%;
+    right: -12%;
+    bottom: -24%;
+    height: 54%;
+    border-radius: 50% 50% 0 0;
+    background: color-mix(in srgb, var(--ink) 88%, var(--accent) 12%);
+    z-index: 1;
+    will-change: transform;
+  }
+  .mb-lct__poster-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--ink) 28%, transparent) 0%, transparent 45%, color-mix(in srgb, var(--ink) 56%, transparent) 100%);
+    pointer-events: none;
+  }
+  .mb-lct__poster-title {
+    position: absolute;
+    left: 20px;
+    top: 18px;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    font-size: clamp(24px, 3.6vw, 34px);
+    font-weight: 880;
+    letter-spacing: -0.04em;
+    line-height: 0.9;
+    color: var(--surface);
+    will-change: transform, opacity;
+  }
+  .mb-lct__poster-foot {
+    position: absolute;
+    left: 20px;
+    bottom: 14px;
+    z-index: 4;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--surface);
+    opacity: 0;
+  }
+  .mb-lct__ticks {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .mb-lct__tick {
+    position: absolute;
+    width: 1.5px;
+    background: color-mix(in srgb, var(--ink) 38%, transparent);
+    opacity: 0;
+  }
+  .mb-lct__tick.is-major {
+    background: color-mix(in srgb, var(--ink) 58%, transparent);
+  }
+  .mb-lct__tick-label {
+    position: absolute;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--muted);
+    white-space: nowrap;
+    opacity: 0;
+  }
+  .mb-lct__seg {
+    position: absolute;
+    background: var(--ink);
+    pointer-events: none;
+  }
+  .mb-lct__nib {
+    position: absolute;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+    z-index: 6;
+  }
+  .mb-lct__nib-halo {
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: color-mix(in srgb, var(--accent-warm) 22%, transparent);
+  }
+  .mb-lct__nib-dot {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: var(--accent-warm);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--accent-warm) 55%, transparent);
+  }
+  .mb-lct__cue {
+    position: absolute;
+    right: 16px;
+    bottom: 14px;
+    z-index: 8;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 550;
+    color: var(--muted);
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    pointer-events: none;
+  }
+  @media (max-width: 600px) {
+    .mb-lct__card-top {
+      gap: 10px;
+    }
+    .mb-lct__thumb {
+      width: 48px;
+      height: 34px;
+    }
+    .mb-lct__file strong {
+      font-size: 14px;
+    }
+    .mb-lct__b-sub {
+      max-width: 160px;
+      font-size: 11.5px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-lct__world--content,
+    .mb-lct__world--line,
+    .mb-lct__bline,
+    .mb-lct__b-sub,
+    .mb-lct__poster-img,
+    .mb-lct__poster-title {
+      filter: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-line-carry-transition">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-line-carry-transition"] = function mountLineCarryTransition(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const worldContent = root.querySelector(".mb-lct__world--content");
+    const worldLine = root.querySelector(".mb-lct__world--line");
+    const aEyebrow = root.querySelector(".mb-lct__a-eyebrow");
+    const card = root.querySelector(".mb-lct__card");
+    const track = root.querySelector(".mb-lct__track");
+    const chk = root.querySelector(".mb-lct__chk");
+    const statusText = root.querySelector(".mb-lct__status-text");
+    const statusRow = root.querySelector(".mb-lct__status");
+    const pctNum = root.querySelector(".mb-lct__pct-num");
+    const mbEl = root.querySelector(".mb-lct__mb");
+    const bCopy = root.querySelector(".mb-lct__b-copy");
+    const bEyebrow = root.querySelector(".mb-lct__b-eyebrow");
+    const bLines = Array.from(root.querySelectorAll(".mb-lct__bline"));
+    const bSub = root.querySelector(".mb-lct__b-sub");
+    const posterFrame = root.querySelector(".mb-lct__poster-frame");
+    const posterImg = root.querySelector(".mb-lct__poster-img");
+    const posterSun = root.querySelector(".mb-lct__poster-sun");
+    const posterHill = root.querySelector(".mb-lct__poster-hill");
+    const posterTitle = root.querySelector(".mb-lct__poster-title");
+    const posterFoot = root.querySelector(".mb-lct__poster-foot");
+    const ticksLayer = root.querySelector(".mb-lct__ticks");
+    const segEls = [0, 1, 2, 3, 4].map((i) => root.querySelector(`.mb-lct__seg--${i}`));
+    const nib = root.querySelector(".mb-lct__nib");
+
+    const TOTAL_FRAMES = 190;
+    const PAN0 = 56;
+    const PAN_FRAMES = clamp(typeof opts.pan_frames === "number" ? opts.pan_frames : 56, 36, 78);
+    const PAN1 = PAN0 + PAN_FRAMES;
+    const SW = clamp(typeof opts.stroke_width === "number" ? opts.stroke_width : 4, 2, 6);
+    const AUTO_MS = 6600;
+
+    function clamp(v, a, b) {
+      return Math.max(a, Math.min(b, v));
+    }
+    const mix = (a, b, t) => a + (b - a) * t;
+    const ramp = (f, s, d, fn) => fn(clamp((f - s) / d, 0, 1));
+
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp(u - x / dx, 0, 1);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    const easeOut = bezier(0.16, 1, 0.3, 1);
+    const easeSnappy = bezier(0.2, 0.9, 0.25, 1);
+    const easeSwift = bezier(0.4, 0, 0.2, 1);
+    const easeSmooth = bezier(0.65, 0, 0.35, 1);
+
+    function springAt(frame, start, stiffness, damping) {
+      const t = (frame - start) / 30;
+      if (t <= 0) return 0;
+      const w0 = Math.sqrt(stiffness);
+      const zeta = damping / (2 * w0);
+      const wd = w0 * Math.sqrt(Math.max(0.01, 1 - zeta * zeta));
+      return 1 - Math.exp(-zeta * w0 * t) * (Math.cos(wd * t) + ((zeta * w0) / wd) * Math.sin(wd * t));
+    }
+
+    let g = {};
+    let ticks = [];
+
+    function layout() {
+      const rect = root.getBoundingClientRect();
+      const W = Math.max(300, rect.width || 924);
+      const H = Math.max(340, rect.height || 520);
+      const narrow = W < 600;
+
+      const worldW = W * 2;
+      const lineY = Math.round(H * 0.72);
+      const cardL = Math.round(W * (narrow ? 0.08 : 0.14));
+      const cardW = Math.round(W * (narrow ? 0.78 : 0.44));
+      const cardH = Math.round(H * 0.48);
+      const cardT = Math.round(H * 0.29);
+      const padX = narrow ? 20 : 28;
+      const padY = narrow ? 18 : 26;
+      const x0 = cardL + padX;
+      const bar = cardW - padX * 2;
+      const tipX = Math.round(W * 0.77);
+      const lead = tipX - x0;
+
+      const fx0 = W + Math.round(W * (narrow ? 0.46 : 0.49));
+      const fx1 = W + Math.round(W * (narrow ? 0.92 : 0.89));
+      const fy0 = Math.round(H * 0.24);
+
+      const segs = [
+        [x0, lineY, fx0, lineY],
+        [fx0, lineY, fx0, fy0],
+        [fx0, fy0, fx1, fy0],
+        [fx1, fy0, fx1, lineY],
+        [fx1, lineY, fx0, lineY],
+      ];
+      const lens = segs.map(([a, b, c, d]) => Math.hypot(c - a, d - b));
+      const totalLen = lens.reduce((s, x) => s + x, 0);
+
+      g = { W, H, worldW, lineY, x0, bar, lead, fx0, fx1, fy0, segs, lens, totalLen };
+
+      if (worldContent) worldContent.style.width = `${worldW}px`;
+      if (worldLine) worldLine.style.width = `${worldW}px`;
+
+      if (aEyebrow) {
+        aEyebrow.style.left = `${cardL}px`;
+        aEyebrow.style.top = `${Math.max(18, cardT - 34)}px`;
+      }
+      if (card) {
+        card.style.left = `${cardL}px`;
+        card.style.top = `${cardT}px`;
+        card.style.width = `${cardW}px`;
+        card.style.height = `${cardH}px`;
+        card.style.padding = `${padY}px ${padX}px ${Math.max(20, cardT + cardH - lineY)}px`;
+      }
+      if (track) {
+        track.style.left = `${padX}px`;
+        track.style.top = `${lineY - cardT - 2}px`;
+        track.style.width = `${bar}px`;
+      }
+      if (bCopy) {
+        bCopy.style.left = `${W + Math.round(W * (narrow ? 0.08 : 0.11))}px`;
+        bCopy.style.top = `${Math.round(H * 0.28)}px`;
+        bCopy.style.width = `${Math.round(W * 0.34)}px`;
+      }
+      if (posterFrame) {
+        posterFrame.style.left = `${fx0}px`;
+        posterFrame.style.top = `${fy0}px`;
+        posterFrame.style.width = `${fx1 - fx0}px`;
+        posterFrame.style.height = `${lineY - fy0}px`;
+      }
+
+      if (ticksLayer) {
+        ticksLayer.innerHTML = "";
+        ticks = [];
+        const startX = Math.round(W * 0.62);
+        const endX = fx0 - 20;
+        const step = Math.max(36, Math.round((endX - startX) / 12));
+        let idx = 0;
+        for (let x = startX; x <= endX; x += step) {
+          const major = idx % 4 === 0;
+          const tk = document.createElement("div");
+          tk.className = major ? "mb-lct__tick is-major" : "mb-lct__tick";
+          tk.style.left = `${x}px`;
+          tk.style.top = `${lineY + 7}px`;
+          tk.style.height = `${major ? 16 : 9}px`;
+          ticksLayer.appendChild(tk);
+          let lbl = null;
+          if (major) {
+            lbl = document.createElement("div");
+            lbl.className = "mb-lct__tick-label";
+            lbl.style.left = `${x + 5}px`;
+            lbl.style.top = `${lineY + 26}px`;
+            lbl.textContent = `${(idx / 4 + 1) * 12} cm`;
+            ticksLayer.appendChild(lbl);
+          }
+          ticks.push({ x, tk, lbl });
+          idx++;
+        }
+      }
+    }
+
+    function camAt(f) {
+      return g.W * ramp(f, PAN0, PAN_FRAMES, easeSmooth);
+    }
+
+    function drawnAt(f) {
+      if (f < 46) return g.bar * ramp(f, 4, 36, easeOut);
+      if (f < PAN0) return mix(g.bar, g.lead, ramp(f, 46, PAN0 - 46, easeSwift));
+      if (f < PAN1) return g.lead + camAt(f);
+      return mix(g.lead + g.W, g.totalLen, ramp(f, PAN1, 24, easeSmooth));
+    }
+
+    function applyFrame(f) {
+      if (!g.W) layout();
+
+      const ef = reduced ? (f < 90 ? 42 : TOTAL_FRAMES) : f;
+      const cam = camAt(ef);
+      const drawn = drawnAt(ef);
+      const pct = Math.min(100, (Math.min(drawn, g.bar) / g.bar) * 100);
+      const done = pct >= 99.95;
+
+      if (worldContent) {
+        worldContent.style.transform = `translateX(${(-cam).toFixed(2)}px)`;
+        const vx = reduced ? 0 : Math.abs(camAt(ef + 0.5) - camAt(ef - 0.5));
+        const blurPx = clamp(vx * 0.08, 0, 2.0);
+        worldContent.style.filter = blurPx > 0.14 ? `blur(${blurPx.toFixed(2)}px)` : "none";
+      }
+      if (worldLine) {
+        worldLine.style.transform = `translateX(${(-cam).toFixed(2)}px)`;
+      }
+
+      if (pctNum) pctNum.textContent = String(Math.round(pct));
+      if (mbEl) mbEl.textContent = `${(pct * 0.48).toFixed(1)} / 48 MB`;
+      if (statusText) statusText.textContent = done ? "就绪，可交付" : "正在渲染…";
+      if (statusRow) statusRow.style.color = done ? "var(--accent-warm)" : "var(--muted)";
+      if (chk) {
+        const sc = done ? (reduced ? 1 : springAt(ef, 40, 220, 14)) : 0;
+        chk.style.transform = `scale(${Math.max(0, sc).toFixed(3)})`;
+      }
+
+      // 5 mitered CSS line segments driven by cumulative drawn length
+      let rem = clamp(drawn, 0, g.totalLen);
+      let tipX = g.segs[0][0];
+      let tipY = g.segs[0][1];
+      const half = SW / 2;
+
+      for (let i = 0; i < 5; i++) {
+        const [ax, ay, bx, by] = g.segs[i];
+        const len = g.lens[i];
+        const segLen = clamp(rem, 0, len);
+        rem -= segLen;
+        const el = segEls[i];
+        if (!el) continue;
+
+        if (segLen <= 0.1) {
+          el.style.opacity = "0";
+          continue;
+        }
+        el.style.opacity = "1";
+        if (Math.abs(by - ay) < 0.5) {
+          // Horizontal segment
+          const dir = bx >= ax ? 1 : -1;
+          const xStart = dir > 0 ? ax - half : ax - segLen - half;
+          el.style.left = `${xStart.toFixed(2)}px`;
+          el.style.top = `${(ay - half).toFixed(2)}px`;
+          el.style.width = `${(segLen + SW).toFixed(2)}px`;
+          el.style.height = `${SW}px`;
+          if (segLen > 0 && rem <= 0.001) {
+            tipX = ax + dir * segLen;
+            tipY = ay;
+          }
+        } else {
+          // Vertical segment
+          const dir = by >= ay ? 1 : -1;
+          const yStart = dir > 0 ? ay - half : ay - segLen - half;
+          el.style.left = `${(ax - half).toFixed(2)}px`;
+          el.style.top = `${yStart.toFixed(2)}px`;
+          el.style.width = `${SW}px`;
+          el.style.height = `${(segLen + SW).toFixed(2)}px`;
+          if (segLen > 0 && rem <= 0.001) {
+            tipX = ax;
+            tipY = ay + dir * segLen;
+          }
+        }
+      }
+
+      // Drafting ruler ticks appear strictly after line head passes
+      ticks.forEach(({ x, tk, lbl }) => {
+        const on = reduced ? (ef >= 136 ? 1 : 0) : ramp(g.x0 + drawn, x, 28, easeOut);
+        tk.style.opacity = on.toFixed(3);
+        if (lbl) lbl.style.opacity = (on * 0.78).toFixed(3);
+      });
+
+      // Active nib dissipates cleanly after box closes (136-142f)
+      const closeFrame = PAN1 + 24;
+      const tipO = reduced ? 0 : 1 - ramp(ef, closeFrame, 6, (t) => t);
+      if (nib) {
+        nib.style.left = `${tipX.toFixed(2)}px`;
+        nib.style.top = `${tipY.toFixed(2)}px`;
+        nib.style.opacity = tipO.toFixed(3);
+      }
+
+      // Scene B outside label enters around pan arrival
+      const bIn = (k) => (reduced ? (ef >= 100 ? 1 : 0) : ramp(ef, PAN1 - 12 + k * 6, 20, easeSnappy));
+      if (bEyebrow) bEyebrow.style.opacity = bIn(0).toFixed(3);
+      bLines.forEach((ln, k) => {
+        ln.style.transform = `translateY(${((1 - bIn(k + 0.5)) * 112).toFixed(2)}%)`;
+      });
+      if (bSub) {
+        const sp = bIn(2.1);
+        bSub.style.opacity = sp.toFixed(3);
+        bSub.style.transform = `translateY(${((1 - sp) * 10).toFixed(2)}px)`;
+      }
+
+      // Scene B framed poster reveals strictly after line closes box
+      const closed = ef >= closeFrame - 2;
+      const fillIn = reduced ? (ef >= 100 ? 1 : 0) : closed ? ramp(ef, closeFrame - 2, 12, easeOut) : 0;
+      if (posterFrame) {
+        posterFrame.style.opacity = fillIn.toFixed(3);
+        posterFrame.style.boxShadow =
+          fillIn > 0.02
+            ? `0 ${Math.round(14 * fillIn)}px ${Math.round(32 * fillIn)}px color-mix(in srgb, var(--ink) ${Math.round(18 * fillIn)}%, transparent)`
+            : "none";
+      }
+      const pSun = reduced ? 1 : ramp(ef, closeFrame + 4, 22, easeSnappy);
+      const pHill = reduced ? 1 : ramp(ef, closeFrame + 10, 20, easeSnappy);
+      const pTxt = reduced ? 1 : ramp(ef, closeFrame + 16, 18, easeSnappy);
+      if (posterSun) posterSun.style.transform = `translateY(${((1 - pSun) * 90).toFixed(1)}%)`;
+      if (posterHill) posterHill.style.transform = `translateY(${((1 - pHill) * 70).toFixed(1)}%)`;
+      if (posterImg) posterImg.style.transform = `scale(${mix(1.06, 1, fillIn).toFixed(4)})`;
+      if (posterTitle) {
+        posterTitle.style.opacity = pTxt.toFixed(3);
+        posterTitle.style.transform = `translateY(${((1 - pTxt) * 16).toFixed(1)}px)`;
+      }
+      if (posterFoot) posterFoot.style.opacity = pTxt.toFixed(3);
+    }
+
+    let lastFrame = reduced ? TOTAL_FRAMES : 0;
+    let externalLocked = false;
+    let destroyed = false;
+    let rafId = 0;
+    let autoStart = 0;
+    let toggleRaf = 0;
+
+    function stopAuto() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function tickAuto(now) {
+      if (destroyed || externalLocked) return;
+      const elapsed = (now - autoStart) % (AUTO_MS + 900);
+      lastFrame = clamp(elapsed / AUTO_MS, 0, 1) * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+      rafId = requestAnimationFrame(tickAuto);
+    }
+
+    function onToggle() {
+      stopAuto();
+      externalLocked = true;
+      const toB = lastFrame < PAN1;
+      const target = toB ? TOTAL_FRAMES : 24;
+      if (reduced) {
+        lastFrame = target;
+        applyFrame(lastFrame);
+        return;
+      }
+      if (toggleRaf) cancelAnimationFrame(toggleRaf);
+      const from = lastFrame;
+      const start = performance.now();
+      const dur = toB ? 1850 : 720;
+      const run = (now) => {
+        if (destroyed) return;
+        const p = clamp((now - start) / dur, 0, 1);
+        lastFrame = mix(from, target, toB ? p : easeSmooth(p));
+        applyFrame(lastFrame);
+        if (p < 1) {
+          toggleRaf = requestAnimationFrame(run);
+        } else {
+          toggleRaf = 0;
+        }
+      };
+      toggleRaf = requestAnimationFrame(run);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        onToggle();
+      }
+    };
+
+    root.addEventListener("click", onToggle);
+    root.addEventListener("keydown", onKeyDown);
+
+    function setProgress(t) {
+      externalLocked = true;
+      stopAuto();
+      if (toggleRaf) {
+        cancelAnimationFrame(toggleRaf);
+        toggleRaf = 0;
+      }
+      lastFrame = clamp(typeof t === "number" ? t : 0, 0, 1) * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            layout();
+            applyFrame(lastFrame);
+          })
+        : null;
+    if (ro) ro.observe(root);
+
+    layout();
+    applyFrame(lastFrame);
+    if (!reduced) {
+      autoStart = performance.now();
+      rafId = requestAnimationFrame(tickAuto);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        stopAuto();
+        if (toggleRaf) cancelAnimationFrame(toggleRaf);
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", onToggle);
+        root.removeEventListener("keydown", onKeyDown);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

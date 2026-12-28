@@ -1,0 +1,730 @@
+<!-- MOTION BLOCK: mb-changelog-scroll-brake | ShotCraft changelog-scroll-brake (Apache-2.0) -->
+<section class="mb-csb" data-motion-id="mb-changelog-scroll-brake" tabindex="0" aria-label="Changelog Scroll Brake">
+  <svg width="0" height="0" aria-hidden="true" class="mb-csb__defs">
+    <defs>
+      <filter id="mb-csb-blur-default" x="-5%" y="-40%" width="110%" height="180%">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="0 0" />
+      </filter>
+    </defs>
+  </svg>
+
+  <div class="mb-csb__ambient" aria-hidden="true"></div>
+
+  <div class="mb-csb__viewport">
+    <div class="mb-csb__blur-wrap">
+      <div class="mb-csb__track"></div>
+    </div>
+  </div>
+
+  <div class="mb-csb__center-guide" aria-hidden="true"></div>
+
+  <header class="mb-csb__head">
+    <div class="mb-csb__brand">
+      <span class="mb-csb__mark" aria-hidden="true">
+        <span class="mb-csb__mark-dot"></span>
+      </span>
+      <span class="mb-csb__title" data-slot="headline">Changelog</span>
+      <span class="mb-csb__eyebrow" data-slot="eyebrow">DesignPod</span>
+    </div>
+    <div class="mb-csb__status" aria-live="polite">
+      <span class="mb-csb__sdot" aria-hidden="true"></span>
+      <span class="mb-csb__stext">READY</span>
+    </div>
+  </header>
+
+  <footer class="mb-csb__foot">
+    <span class="mb-csb__foot-meta">34 releases · cubic-bezier(0.45, 0, 0.06, 1)</span>
+    <span class="mb-csb__cue">Click to replay</span>
+  </footer>
+
+  <!-- Hidden editable slot anchors for host hydration -->
+  <span class="mb-csb__sr" data-slot="target_version">v2.41</span>
+  <span class="mb-csb__sr" data-slot="target_title">Motion workbench</span>
+</section>
+
+<style data-motion-block="mb-changelog-scroll-brake">
+  .mb-csb {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+    user-select: none;
+    cursor: pointer;
+    outline: none;
+  }
+  .mb-csb:focus-visible {
+    box-shadow: 0 0 0 2px var(--accent), var(--shadow-elevated);
+  }
+  .mb-csb__defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .mb-csb__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .mb-csb__ambient {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 68% 48% at 50% 16%, color-mix(in srgb, var(--accent-soft) 20%, transparent), transparent 72%),
+      radial-gradient(ellipse 56% 42% at 50% 52%, color-mix(in srgb, var(--accent-warm) 8%, transparent), transparent 70%);
+  }
+  .mb-csb__viewport {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(180deg, transparent 58px, var(--ink) 118px, var(--ink) calc(100% - 76px), transparent calc(100% - 14px));
+    mask-image: linear-gradient(180deg, transparent 58px, var(--ink) 118px, var(--ink) calc(100% - 76px), transparent calc(100% - 14px));
+  }
+  .mb-csb__blur-wrap {
+    position: absolute;
+    inset: 0;
+    will-change: filter;
+  }
+  .mb-csb__track {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: min(740px, calc(100% - 48px));
+    transform: translate3d(-50%, 0, 0);
+    will-change: transform;
+  }
+  .mb-csb__center-guide {
+    position: absolute;
+    left: 28px;
+    right: 28px;
+    top: 52%;
+    height: 1px;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--accent) 18%, transparent) 0%,
+      transparent 12%,
+      transparent 88%,
+      color-mix(in srgb, var(--accent) 18%, transparent) 100%
+    );
+    opacity: 0;
+  }
+  .mb-csb__row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    box-sizing: border-box;
+    border-radius: 13px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 20px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent), inset 0 1px 0 color-mix(in srgb, var(--surface) 75%, transparent);
+    transform-origin: center center;
+    will-change: transform, opacity, box-shadow;
+  }
+  .mb-csb__row--planned {
+    background: color-mix(in srgb, var(--surface-subtle) 72%, transparent);
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--ink) 14%, transparent);
+    box-shadow: none;
+  }
+  .mb-csb__row--target {
+    z-index: 3;
+    background: linear-gradient(
+      180deg,
+      var(--surface) 0%,
+      color-mix(in srgb, var(--accent-soft) 14%, var(--surface)) 100%
+    );
+  }
+  .mb-csb__ver {
+    width: 48px;
+    flex-shrink: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-csb__kind {
+    flex-shrink: 0;
+    height: 22px;
+    padding: 0 9px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0.01em;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface-subtle));
+    color: var(--muted);
+  }
+  .mb-csb__kind--feature {
+    background: color-mix(in srgb, var(--accent-soft) 34%, transparent);
+    color: var(--ink);
+  }
+  .mb-csb__kind--improved {
+    background: color-mix(in srgb, var(--accent-warm) 30%, transparent);
+    color: var(--ink);
+  }
+  .mb-csb__kind--fix {
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+    color: var(--muted);
+  }
+  .mb-csb__kind--planned {
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--muted);
+  }
+  .mb-csb__kind--launch {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .mb-csb__body {
+    flex: 1;
+    min-width: 0;
+  }
+  .mb-csb__rtitle {
+    font-size: 14.5px;
+    font-weight: 620;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mb-csb__row--planned .mb-csb__rtitle {
+    color: var(--muted);
+  }
+  .mb-csb__row--target .mb-csb__rtitle {
+    font-size: 18px;
+    font-weight: 760;
+    letter-spacing: -0.028em;
+  }
+  .mb-csb__rdesc {
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mb-csb__row--target .mb-csb__rdesc {
+    font-size: 13px;
+    color: color-mix(in srgb, var(--ink) 72%, var(--muted));
+  }
+  .mb-csb__new {
+    flex-shrink: 0;
+    height: 21px;
+    padding: 0 8px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    background: color-mix(in srgb, var(--accent-warm) 36%, transparent);
+    color: var(--ink);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: 0.09em;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-csb__date {
+    flex-shrink: 0;
+    width: 56px;
+    text-align: right;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-csb__row--target .mb-csb__date {
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .mb-csb__head {
+    position: absolute;
+    top: 22px;
+    left: 30px;
+    right: 30px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    pointer-events: none;
+  }
+  .mb-csb__brand {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .mb-csb__mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    align-self: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 16%, transparent);
+  }
+  .mb-csb__mark-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--bg);
+  }
+  .mb-csb__title {
+    font-size: clamp(20px, 2.5vw, 26px);
+    font-weight: 760;
+    letter-spacing: -0.032em;
+    color: var(--ink);
+  }
+  .mb-csb__eyebrow {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .mb-csb__status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 26px;
+    padding: 0 11px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+  .mb-csb__sdot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--muted);
+  }
+  .mb-csb__status.is-locked {
+    color: var(--ink);
+    border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
+  }
+  .mb-csb__status.is-locked .mb-csb__sdot {
+    background: var(--accent-warm);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-warm) 30%, transparent);
+  }
+  .mb-csb__foot {
+    position: absolute;
+    left: 30px;
+    right: 30px;
+    bottom: 16px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .mb-csb__foot-meta {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+  .mb-csb__cue {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    border: 1px solid var(--line);
+  }
+  @media (max-width: 600px) {
+    .mb-csb {
+      border-radius: 20px;
+    }
+    .mb-csb__head {
+      left: 18px;
+      right: 18px;
+      top: 18px;
+    }
+    .mb-csb__foot {
+      left: 18px;
+      right: 18px;
+      bottom: 12px;
+    }
+    .mb-csb__track {
+      width: calc(100% - 28px);
+    }
+    .mb-csb__row {
+      padding: 0 13px;
+      gap: 9px;
+    }
+    .mb-csb__date,
+    .mb-csb__rdesc,
+    .mb-csb__foot-meta {
+      display: none;
+    }
+    .mb-csb__ver {
+      width: 42px;
+      font-size: 11px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-csb__blur-wrap {
+      filter: none !important;
+    }
+    .mb-csb__row--target {
+      transform: scale(1.02) !important;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-changelog-scroll-brake">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-changelog-scroll-brake"] = function mountChangelogScrollBrake(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const blurWrap = root.querySelector(".mb-csb__blur-wrap");
+    const track = root.querySelector(".mb-csb__track");
+    const centerGuide = root.querySelector(".mb-csb__center-guide");
+    const statusBox = root.querySelector(".mb-csb__status");
+    const statusText = root.querySelector(".mb-csb__stext");
+    const targetVerSlot = root.querySelector('[data-slot="target_version"]');
+    const targetTitleSlot = root.querySelector('[data-slot="target_title"]');
+
+    const blurAmount = typeof opts.blur_amount === "number" ? opts.blur_amount : 0.32;
+    const dimTarget = typeof opts.dim_opacity === "number" ? opts.dim_opacity : 0.38;
+
+    // Unique SVG filter ID so multiple mounted instances never collide
+    const filterEl = root.querySelector("filter");
+    const gaussEl = root.querySelector("feGaussianBlur");
+    const uid = `mb-csb-blur-${Math.random().toString(36).slice(2, 9)}`;
+    if (filterEl) filterEl.id = uid;
+
+    // Exact ShotCraft timeline (30fps, 150 frames)
+    const TOTAL_FRAMES = 150;
+    const SCROLL0 = 14;
+    const SCROLL1 = 64;
+    const LIFT0 = 68;
+    const LIFT1 = 82;
+    const N = 34;
+    const TARGET = 28;
+    const GAP = 10;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+    const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+
+    // Exact cubic-bezier(0.45, 0, 0.06, 1) solver (fast ramp-up + long exponential brake tail)
+    function makeCubicBezier(x1, y1, x2, y2) {
+      const cx = 3 * x1;
+      const bx = 3 * (x2 - x1) - cx;
+      const ax = 1 - cx - bx;
+      const cy = 3 * y1;
+      const by = 3 * (y2 - y1) - cy;
+      const ay = 1 - cy - by;
+      const sampleX = (u) => ((ax * u + bx) * u + cx) * u;
+      const sampleY = (u) => ((ay * u + by) * u + cy) * u;
+      const slopeX = (u) => (3 * ax * u + 2 * bx) * u + cx;
+      return (x) => {
+        if (x <= 0) return 0;
+        if (x >= 1) return 1;
+        let u = x;
+        for (let i = 0; i < 6; i++) {
+          const dx = sampleX(u) - x;
+          const sx = slopeX(u);
+          if (Math.abs(dx) < 1e-5 || Math.abs(sx) < 1e-5) break;
+          u -= dx / sx;
+        }
+        return clamp(sampleY(clamp(u, 0, 1)), 0, 1);
+      };
+    }
+
+    const brakeEase = makeCubicBezier(0.45, 0, 0.06, 1);
+
+    const TITLES = [
+      "Crash zoom shot card", "Faster frame renders", "Fix: audio drift on long exports",
+      "Beat grid from any track", "Dolly zoom shot card", "Real page captures", "Fix: caption timing at 60 fps",
+      "Gallery style filters", "Whip pans", "Ink Press template", "Improved SFX ducking", "Fix: blur seam on 4K export",
+      "Storyboard from a prompt", "Inline shot previews", "Poster frame picker", "Parallax depth layers", "Fix: font fallback in titles",
+      "Beat-synced flash cuts", "Film grain overlay", "Lower thirds", "Faster cold render", "Fix: mask edge on Safari",
+      "Showcase gallery", "Light leaks", "Per-shot color looks", "Offline asset cache", "Fix: cursor path smoothing", "Batch preset export",
+    ];
+    const ROADMAP = [
+      "Vertical 9:16 cuts", "Brand kit import", "Shot A/B compare", "Multi-track SFX", "Batch renders",
+    ];
+    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep"];
+    const targetVersion = (targetVerSlot?.textContent || "v2.41").trim();
+    const targetTitle = (targetTitleSlot?.textContent || "Motion workbench").trim();
+
+    // Deterministic staggered row heights (46 / 58 / 70 scaled from ShotCraft 72 / 94 / 116)
+    const rowH = (i) => (i === TARGET ? 74 : 46 + ((i * 29) % 3) * 12);
+    const rowY = [];
+    {
+      let y = 0;
+      for (let i = 0; i < N; i++) {
+        rowY.push(y);
+        y += rowH(i) + GAP;
+      }
+    }
+    const targetCy = rowY[TARGET] + rowH(TARGET) / 2;
+
+    const rowEls = [];
+    let newBadgeEl = null;
+
+    if (track) {
+      track.innerHTML = "";
+      for (let i = 0; i < N; i++) {
+        const isTarget = i === TARGET;
+        const planned = i > TARGET;
+        const h = rowH(i);
+        const tall = h >= 58;
+
+        let ver = `v2.${13 + i}`;
+        let kind = "Feature";
+        let kindMod = "feature";
+        let title = TITLES[i] || "Performance tuning";
+        let desc = "Rolled out to every project with no action required.";
+        let date = `${MONTHS[Math.min(8, Math.floor((i / TARGET) * 9))]} ${1 + ((i * 11) % 27)}`;
+
+        if (isTarget) {
+          ver = targetVersion;
+          kind = "Launch";
+          kindMod = "launch";
+          title = targetTitle;
+          desc = "Every shot, tuned in one place.";
+          date = "Today";
+        } else if (planned) {
+          ver = "—";
+          kind = "Planned";
+          kindMod = "planned";
+          title = ROADMAP[(i - TARGET - 1) % ROADMAP.length];
+          desc = "Scheduled on the Q4 roadmap.";
+          date = "Q4";
+        } else if (title.startsWith("Fix:")) {
+          kind = "Fix";
+          kindMod = "fix";
+          title = title.replace(/^Fix:\s*(.)/, (_, c) => c.toUpperCase());
+        } else if (i % 2 === 1) {
+          kind = "Improved";
+          kindMod = "improved";
+        }
+
+        const row = document.createElement("article");
+        row.className = `mb-csb__row${isTarget ? " mb-csb__row--target" : ""}${planned ? " mb-csb__row--planned" : ""}`;
+        row.style.top = `${rowY[i]}px`;
+        row.style.height = `${h}px`;
+
+        const verEl = document.createElement("div");
+        verEl.className = "mb-csb__ver";
+        verEl.textContent = ver;
+
+        const kindEl = document.createElement("div");
+        kindEl.className = `mb-csb__kind mb-csb__kind--${kindMod}`;
+        kindEl.textContent = kind;
+
+        const bodyEl = document.createElement("div");
+        bodyEl.className = "mb-csb__body";
+        const rtitle = document.createElement("div");
+        rtitle.className = "mb-csb__rtitle";
+        rtitle.textContent = title;
+        bodyEl.appendChild(rtitle);
+        if (tall) {
+          const rdesc = document.createElement("div");
+          rdesc.className = "mb-csb__rdesc";
+          rdesc.textContent = desc;
+          bodyEl.appendChild(rdesc);
+        }
+
+        row.appendChild(verEl);
+        row.appendChild(kindEl);
+        row.appendChild(bodyEl);
+
+        if (isTarget) {
+          const badge = document.createElement("span");
+          badge.className = "mb-csb__new";
+          badge.textContent = "NEW";
+          row.appendChild(badge);
+          newBadgeEl = badge;
+        }
+
+        const dateEl = document.createElement("div");
+        dateEl.className = "mb-csb__date";
+        dateEl.textContent = date;
+        row.appendChild(dateEl);
+
+        track.appendChild(row);
+        rowEls.push(row);
+      }
+    }
+
+    let stageH = 520;
+    let startT = 96;
+    let endT = stageH * 0.52 - targetCy;
+
+    function measure() {
+      const rect = root.getBoundingClientRect();
+      stageH = Math.max(320, rect.height || 520);
+      startT = 88;
+      endT = stageH * 0.52 - targetCy;
+    }
+
+    function scrollAt(f) {
+      if (f <= SCROLL0) return startT;
+      if (f >= SCROLL1) return endT;
+      const p = (f - SCROLL0) / (SCROLL1 - SCROLL0);
+      return mix(startT, endT, brakeEase(p));
+    }
+
+    function applyFrame(f) {
+      const evalF = reduced ? TOTAL_FRAMES : f;
+      const T = scrollAt(evalF);
+      const v = reduced ? 0 : Math.abs(scrollAt(evalF + 0.5) - scrollAt(evalF - 0.5));
+      const blurY = reduced ? 0 : Math.min(18, v * blurAmount);
+
+      if (track) {
+        track.style.transform = `translate3d(-50%, ${T.toFixed(2)}px, 0)`;
+      }
+      if (blurWrap && gaussEl) {
+        if (blurY > 0.35) {
+          gaussEl.setAttribute("stdDeviation", `0 ${blurY.toFixed(2)}`);
+          blurWrap.style.filter = `url(#${uid})`;
+        } else {
+          blurWrap.style.filter = "none";
+        }
+      }
+
+      const liftT = clamp((evalF - LIFT0) / (LIFT1 - LIFT0), 0, 1);
+      const lift = easeOut(liftT);
+      const dimAlpha = 1 - (1 - dimTarget) * lift;
+
+      for (let i = 0; i < rowEls.length; i++) {
+        const el = rowEls[i];
+        if (i === TARGET) {
+          const sc = 1 + 0.032 * lift;
+          el.style.transform = `scale(${sc.toFixed(4)})`;
+          el.style.opacity = "1";
+          el.style.borderColor = lift > 0.02
+            ? `color-mix(in srgb, var(--accent) ${(26 + 52 * lift).toFixed(0)}%, var(--line))`
+            : "var(--line)";
+          el.style.boxShadow = lift > 0.02
+            ? `0 0 0 ${(2 * lift).toFixed(2)}px color-mix(in srgb, var(--accent) ${(72 * lift).toFixed(0)}%, transparent), 0 0 ${(20 * lift).toFixed(1)}px color-mix(in srgb, var(--accent-soft) ${(45 * lift).toFixed(0)}%, transparent), var(--shadow-elevated)`
+            : "var(--shadow-card)";
+        } else {
+          el.style.transform = "scale(1)";
+          el.style.opacity = dimAlpha.toFixed(3);
+        }
+      }
+
+      if (newBadgeEl) {
+        newBadgeEl.style.opacity = lift.toFixed(3);
+        newBadgeEl.style.transform = `translateX(${((1 - lift) * 8).toFixed(2)}px)`;
+      }
+      if (centerGuide) {
+        centerGuide.style.opacity = lift.toFixed(3);
+      }
+
+      if (statusBox && statusText) {
+        const locked = evalF >= SCROLL1;
+        const rolling = evalF > SCROLL0 && evalF < SCROLL1;
+        statusBox.classList.toggle("is-locked", locked);
+        statusText.textContent = locked
+          ? `LOCKED · ${targetVersion}`
+          : rolling
+            ? `BRAKING ${Math.round(v * 2.1)}px/f`
+            : "STANDBY";
+      }
+    }
+
+    let lastFrame = reduced ? TOTAL_FRAMES : 0;
+    let manualLock = false;
+    let replayRaf = 0;
+    let replayStartTs = 0;
+
+    function tickReplay(now) {
+      const elapsedF = ((now - replayStartTs) / 1000) * 30;
+      lastFrame = Math.min(TOTAL_FRAMES, elapsedF);
+      applyFrame(lastFrame);
+      if (elapsedF < TOTAL_FRAMES) {
+        replayRaf = requestAnimationFrame(tickReplay);
+      } else {
+        replayRaf = 0;
+        manualLock = false;
+      }
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      manualLock = true;
+      if (replayRaf) cancelAnimationFrame(replayRaf);
+      replayStartTs = performance.now();
+      lastFrame = 0;
+      applyFrame(0);
+      replayRaf = requestAnimationFrame(tickReplay);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          measure();
+          applyFrame(lastFrame);
+        })
+      : null;
+    if (ro) ro.observe(root);
+
+    measure();
+    applyFrame(lastFrame);
+
+    function setProgress(t) {
+      if (manualLock) return;
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastFrame = p * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        if (replayRaf) cancelAnimationFrame(replayRaf);
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+      },
+    };
+  };
+</script>

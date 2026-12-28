@@ -25,11 +25,13 @@ import { buildOnDemandAppComponentBundle } from "./app-component-kit.js";
 import type { MotionDirectorRefId } from "./craft-directives.js";
 import {
   LAYOUT_MEDIA_CRAFT_FILE,
+  loadMotionDirectorMediumLens,
   loadMotionDirectorReferenceMarkdown,
+  loadSvgCraftDirective,
+  loadVisualDirectorDirective,
   loadWebCraftMarkdownSection,
   loadWebCraftReferenceMarkdown,
   MOTION_CRAFT_FILE,
-  SVG_CRAFT_FILE,
   shouldAttachPlayTactileCraft,
 } from "./craft-directives.js";
 import type { L1AppViewport } from "./l1-entry-router.js";
@@ -283,13 +285,20 @@ export function orchestrateWebpageL3(input: L3OrchestrationInput): L3Orchestrati
       APP_DATAVIZ_SIGNAL_RE.test(fullContext)
     ) {
       enabledSkills.push("precision-svg");
-      const svgDoc = loadWebCraftReferenceMarkdown(SVG_CRAFT_FILE, input.refsDirOverride);
+      const svgDoc = loadSvgCraftDirective("web", input.refsDirOverride);
       if (svgDoc) {
         skillBlocks.push(
           `[协同工艺 · 矢量微图表与精细图标（严格贴合参考图密度与色板，不加戏）]\n${svgDoc}`,
         );
       }
       reasons.push("app-skill:precision-svg (micro-charts & data visuals)");
+    }
+
+    if (!isEdit) {
+      const appMotionLens = loadMotionDirectorMediumLens("app", input.motionRefsDirOverride);
+      if (appMotionLens) {
+        skillBlocks.push(`[协同工艺 · 软件界面专属微交互动效分册（micro-only）]\n${appMotionLens}`);
+      }
     }
 
     if (APP_OPTICAL_SIGNAL_RE.test(fullContext)) {
@@ -532,8 +541,12 @@ export function orchestrateWebpageL3(input: L3OrchestrationInput): L3Orchestrati
       "## 2.",
       input.refsDirOverride,
     );
-    if (mediaDoc) {
-      skillBlocks.push(`[协同工艺 · 媒体分层、透明抠图与三层空间景深（绝不改色）]\n${mediaDoc}`);
+    const visualLens = !input.refsDirOverride ? loadVisualDirectorDirective("web") : undefined;
+    const combinedMediaBlock = [visualLens, mediaDoc].filter(Boolean).join("\n\n");
+    if (combinedMediaBlock) {
+      skillBlocks.push(
+        `[协同工艺 · 视觉与媒体导演（网页分册）+ 空间景深与分层（绝不改色）]\n${combinedMediaBlock}`,
+      );
     }
     reasons.push(
       CLEAN_PLATE_DEPTH_RE.test(combinedText)
@@ -542,10 +555,10 @@ export function orchestrateWebpageL3(input: L3OrchestrationInput): L3Orchestrati
     );
   }
 
-  // Dynamic High-Order Skill Gate 4: Precision SVG Craft (shared `svg-craft.md`, Route A & B)
+  // Dynamic High-Order Skill Gate 4: Precision SVG Craft (layered `dp-svg-craft` Web Lens, Route A & B)
   if (PRECISION_SVG_INTENT_RE.test(combinedText) || isCodeOnly) {
     enabledSkills.push("precision-svg");
-    const svgDoc = loadWebCraftReferenceMarkdown(SVG_CRAFT_FILE, input.refsDirOverride);
+    const svgDoc = loadSvgCraftDirective("web", input.refsDirOverride);
     if (svgDoc) {
       skillBlocks.push(`[协同工艺 · 精细矢量图标、出版级图表与技术图解（绝不改色）]\n${svgDoc}`);
     }

@@ -1,0 +1,133 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-text-mask-zoom-portal",
+  "name": "巨型字形镂空缩放穿门转场",
+  "name_en": "Text Mask Exponential Zoom Portal",
+  "category": "transitions",
+  "tags": [
+    "text-mask",
+    "knockout",
+    "zoom-portal",
+    "opening",
+    "typography",
+    "hero-transition",
+    "文字遮罩",
+    "字形镂空",
+    "冲入转场",
+    "开场标题"
+  ],
+  "content_shape": "single-hero-media",
+  "narrative_jobs": [
+    "reveal-payoff",
+    "establish-atmosphere"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "full-bleed"
+  ],
+  "intents": [
+    "reveal",
+    "morph",
+    "showcase"
+  ],
+  "requires_assets": [
+    "single-image"
+  ],
+  "feel": "heavy",
+  "quality_score": 9.4,
+  "risk_tier": "safe",
+  "summary": "超粗巨型标题镂空为实时视口窗，窗内透出缓慢平移的摄影与实时面板画面；短暂吸气蓄力（1→0.965）后沿笔画实心锚点对数指数冲入（t^1.8 至 42×），内部画面同步反向缩放接管全屏，支持点击重播与进度 t 驱动。",
+  "use_when": [
+    "品牌词、核心口号与产品视觉画面合一的开场首屏或章节转场",
+    "需要制造“从文字走进产品世界”一镜到底穿门感的发布会高潮",
+    "窗内拥有高对比摄影或丰富面板质感的主视觉场景"
+  ],
+  "avoid_when": [
+    "窗内画面过于苍白或缺少视觉层次导致笔画内看不出内容",
+    "同一页面或短片内已使用同类穿字腔/光圈穿门转场"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏自动缩放巨字字号并调整视口锚点，保留完整镂空缩放与点击切换",
+    "reduced_motion": "跳过缩放冲入动画，稳定展示镂空标题视窗，点击直接切换全屏画面"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm"
+  ],
+  "slots": [
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "字形镂空窗内透出并在冲入后接管全屏的主视觉摄影图"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": true,
+      "desc": "作为镂空视口窗的短促超粗标题词（建议 4-6 个字母）"
+    },
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "字形上方的品牌眉题文案"
+    },
+    {
+      "key": "subtitle",
+      "type": "text",
+      "required": false,
+      "desc": "字形下方的单句副标题说明"
+    }
+  ],
+  "params": {
+    "max_zoom": {
+      "default": 42,
+      "range": [
+        20,
+        60
+      ],
+      "desc": "冲入阶段的最终对数放大倍率"
+    },
+    "rush_exponent": {
+      "default": 1.8,
+      "range": [
+        1.2,
+        2.5
+      ],
+      "desc": "对数缩放加速指数（越大后段冲入越猛）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:text-as-mask",
+    "license": "Apache-2.0"
+  }
+}

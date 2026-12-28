@@ -1,0 +1,863 @@
+<!-- MOTION BLOCK: mb-word-relay-geometry | ShotCraft word-relay-geometry (Apache-2.0) + High-DPI Canvas + DesignPod Mist & Obsidian -->
+<section
+  class="mb-wrelay"
+  data-motion-id="mb-word-relay-geometry"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播三词几何接力电影字卡动效"
+>
+  <div class="mb-wrelay__stage-light" aria-hidden="true"></div>
+  <canvas class="mb-wrelay__canvas" aria-hidden="true"></canvas>
+
+  <div class="mb-wrelay__cam">
+    <div class="mb-wrelay__horizon" aria-hidden="true"></div>
+
+    <!-- Slot 0: Faster -->
+    <div class="mb-wrelay__slot" data-slot-idx="0">
+      <div class="mb-wrelay__word-box">
+        <div class="mb-wrelay__text mb-wrelay__text--outline" data-slot="word_1">Faster</div>
+        <div class="mb-wrelay__text mb-wrelay__text--fill">Faster</div>
+      </div>
+      <p class="mb-wrelay__sub">One prompt to a finished promo.</p>
+    </div>
+
+    <!-- Slot 1: Tighter -->
+    <div class="mb-wrelay__slot" data-slot-idx="1">
+      <div class="mb-wrelay__word-box">
+        <div class="mb-wrelay__text mb-wrelay__text--outline" data-slot="word_2">Tighter</div>
+        <div class="mb-wrelay__text mb-wrelay__text--fill">Tighter</div>
+      </div>
+      <p class="mb-wrelay__sub mb-wrelay__sub--low">Every cut locked to the beat.</p>
+    </div>
+
+    <!-- Slot 2: Stronger (Finale sheen + bloom) -->
+    <div class="mb-wrelay__slot" data-slot-idx="2">
+      <div class="mb-wrelay__word-box">
+        <div class="mb-wrelay__text mb-wrelay__text--outline" data-slot="word_3">Stronger</div>
+        <div class="mb-wrelay__text mb-wrelay__text--metal">Stronger</div>
+        <div class="mb-wrelay__text mb-wrelay__text--sheen">Stronger</div>
+        <div class="mb-wrelay__text mb-wrelay__text--solid">Stronger</div>
+      </div>
+      <p class="mb-wrelay__sub">Launch films that feel studio-made.</p>
+    </div>
+  </div>
+
+  <!-- Fixed frame chrome -->
+  <div class="mb-wrelay__count">
+    <strong class="mb-wrelay__count-cur">01</strong>
+    <span> / 03</span>
+  </div>
+  <div class="mb-wrelay__brand">
+    <span class="mb-wrelay__brand-dot" aria-hidden="true"></span>
+    KINETIC RELAY
+  </div>
+
+  <div class="mb-wrelay__bars" aria-hidden="true">
+    <div class="mb-wrelay__bar" data-bar="0">
+      <div class="mb-wrelay__track"><span class="mb-wrelay__prog"></span></div>
+      <div class="mb-wrelay__lbl">01  FASTER</div>
+    </div>
+    <div class="mb-wrelay__bar" data-bar="1">
+      <div class="mb-wrelay__track"><span class="mb-wrelay__prog"></span></div>
+      <div class="mb-wrelay__lbl">02  TIGHTER</div>
+    </div>
+    <div class="mb-wrelay__bar" data-bar="2">
+      <div class="mb-wrelay__track"><span class="mb-wrelay__prog"></span></div>
+      <div class="mb-wrelay__lbl">03  STRONGER</div>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-word-relay-geometry">
+  .mb-wrelay {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 320px;
+    margin: 0 auto;
+    border-radius: 24px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    color: var(--ink);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+    font-family: "Helvetica Neue", Helvetica, Arial, -apple-system, sans-serif;
+  }
+  .mb-wrelay:focus-visible {
+    box-shadow: 0 0 0 2px var(--accent, var(--ink)), var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-wrelay__stage-light {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(
+        ellipse 66% 52% at 50% 34%,
+        color-mix(in srgb, var(--accent-soft, var(--ink)) 20%, transparent),
+        transparent 72%
+      ),
+      radial-gradient(
+        ellipse 60% 40% at 50% 106%,
+        color-mix(in srgb, var(--accent-warm, var(--ink)) 10%, transparent),
+        transparent 68%
+      );
+    opacity: 0.72;
+    will-change: opacity;
+  }
+  .mb-wrelay__canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+  }
+  .mb-wrelay__cam {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 46%;
+    will-change: transform;
+    pointer-events: none;
+  }
+  .mb-wrelay__horizon {
+    position: absolute;
+    left: 50%;
+    top: calc(46% + clamp(54px, 11vh, 72px));
+    width: 68%;
+    height: 2px;
+    transform: translateX(-50%) scaleX(0.2);
+    border-radius: 99px;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in srgb, var(--ink) 72%, transparent) 50%,
+      transparent 100%
+    );
+    box-shadow: 0 0 22px color-mix(in srgb, var(--accent-soft, var(--ink)) 42%, transparent);
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-wrelay__slot {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding-bottom: 36px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .mb-wrelay__word-box {
+    position: relative;
+    will-change: transform, opacity, filter;
+  }
+  .mb-wrelay__text {
+    font-size: clamp(58px, 11.4vw, 108px);
+    font-weight: 800;
+    letter-spacing: -0.045em;
+    line-height: 1;
+    white-space: nowrap;
+    padding: 0.08em 0.1em 0.24em;
+  }
+  .mb-wrelay__text--outline {
+    color: transparent;
+    -webkit-text-stroke: 1.8px color-mix(in srgb, var(--ink) 56%, transparent);
+  }
+  .mb-wrelay__text--fill {
+    position: absolute;
+    inset: 0;
+    color: var(--ink);
+  }
+  .mb-wrelay__text--metal {
+    position: absolute;
+    inset: 0;
+    color: transparent;
+    background-image: linear-gradient(
+      180deg,
+      var(--ink) 8%,
+      color-mix(in srgb, var(--ink) 64%, var(--surface)) 40%,
+      color-mix(in srgb, var(--ink) 28%, var(--bg)) 52%,
+      color-mix(in srgb, var(--ink) 58%, var(--muted)) 64%,
+      var(--ink) 90%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    opacity: 0;
+  }
+  .mb-wrelay__text--sheen {
+    position: absolute;
+    inset: 0;
+    color: transparent;
+    background-image: linear-gradient(
+      100deg,
+      transparent 38%,
+      color-mix(in srgb, var(--accent-warm, var(--accent)) 76%, transparent) 45%,
+      var(--surface) 50%,
+      color-mix(in srgb, var(--accent-warm, var(--accent)) 76%, transparent) 55%,
+      transparent 62%
+    );
+    background-size: 300% 100%;
+    background-position: 100% 0;
+    -webkit-background-clip: text;
+    background-clip: text;
+    opacity: 0;
+  }
+  .mb-wrelay__text--solid {
+    position: absolute;
+    inset: 0;
+    color: var(--ink);
+    opacity: 0;
+  }
+  .mb-wrelay__sub {
+    margin: -4px 0 0;
+    font-size: clamp(13px, 1.8vw, 17px);
+    font-weight: 450;
+    letter-spacing: -0.01em;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.28em;
+    will-change: opacity, filter;
+  }
+  .mb-wrelay__sub--low {
+    margin-top: 12px;
+  }
+  .mb-wrelay__sub-w {
+    display: inline-block;
+    will-change: transform, opacity;
+  }
+  .mb-wrelay__count {
+    position: absolute;
+    left: 28px;
+    top: 22px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  .mb-wrelay__count-cur {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .mb-wrelay__brand {
+    position: absolute;
+    right: 28px;
+    top: 22px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .mb-wrelay__brand-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 99px;
+    background: var(--accent-warm, var(--ink));
+  }
+  .mb-wrelay__bars {
+    position: absolute;
+    left: 28px;
+    right: 28px;
+    bottom: 22px;
+    display: flex;
+    gap: 14px;
+    pointer-events: none;
+  }
+  .mb-wrelay__bar {
+    flex: 1;
+    min-width: 0;
+  }
+  .mb-wrelay__track {
+    position: relative;
+    height: 2px;
+    background: color-mix(in srgb, var(--ink) 12%, transparent);
+    overflow: hidden;
+    border-radius: 2px;
+  }
+  .mb-wrelay__prog {
+    position: absolute;
+    inset: 0;
+    background: var(--ink);
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform, opacity;
+  }
+  .mb-wrelay__lbl {
+    margin-top: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mb-wrelay__bar.is-active .mb-wrelay__lbl {
+    color: var(--ink);
+  }
+  @media (max-width: 620px) {
+    .mb-wrelay {
+      border-radius: 18px;
+      min-height: 280px;
+    }
+    .mb-wrelay__count,
+    .mb-wrelay__brand {
+      top: 16px;
+    }
+    .mb-wrelay__count { left: 18px; }
+    .mb-wrelay__brand { right: 18px; }
+    .mb-wrelay__bars {
+      left: 18px;
+      right: 18px;
+      bottom: 16px;
+      gap: 8px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-wrelay__cam,
+    .mb-wrelay__word-box,
+    .mb-wrelay__sub-w {
+      transform: none !important;
+      filter: none !important;
+    }
+    .mb-wrelay__slot {
+      opacity: 0 !important;
+    }
+    .mb-wrelay__slot[data-slot-idx="2"] {
+      opacity: 1 !important;
+    }
+    .mb-wrelay__text--outline,
+    .mb-wrelay__text--metal,
+    .mb-wrelay__text--sheen {
+      opacity: 0 !important;
+    }
+    .mb-wrelay__text--solid {
+      opacity: 1 !important;
+      text-shadow: none !important;
+    }
+    .mb-wrelay__prog {
+      transform: scaleX(1) !important;
+    }
+    .mb-wrelay__canvas {
+      opacity: 0.2 !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-word-relay-geometry">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-word-relay-geometry"] = function mountWordRelayGeometry(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const canvas = root.querySelector(".mb-wrelay__canvas");
+    const camEl = root.querySelector(".mb-wrelay__cam");
+    const lightEl = root.querySelector(".mb-wrelay__stage-light");
+    const horizonEl = root.querySelector(".mb-wrelay__horizon");
+    const countCurEl = root.querySelector(".mb-wrelay__count-cur");
+    const barEls = Array.from(root.querySelectorAll(".mb-wrelay__bar"));
+
+    const TOTAL_FRAMES = 180;
+    const CAM_PUSH = typeof opts.camera_push === "number" ? opts.camera_push : 0.025;
+
+    const SLOTS = [
+      { in0: 2, out0: 52 },
+      { in0: 56, out0: 112 },
+      { in0: 116, out0: null },
+    ];
+
+    const slotNodes = Array.from(root.querySelectorAll(".mb-wrelay__slot")).map((el, idx) => {
+      const subEl = el.querySelector(".mb-wrelay__sub");
+      const subWords = [];
+      if (subEl) {
+        const raw = (subEl.textContent || "").trim().split(/\s+/).filter(Boolean);
+        subEl.textContent = "";
+        raw.forEach((w) => {
+          const sp = document.createElement("span");
+          sp.className = "mb-wrelay__sub-w";
+          sp.textContent = w;
+          subEl.appendChild(sp);
+          subWords.push(sp);
+        });
+      }
+      return {
+        el,
+        wordBox: el.querySelector(".mb-wrelay__word-box"),
+        outline: el.querySelector(".mb-wrelay__text--outline"),
+        fill: el.querySelector(".mb-wrelay__text--fill"),
+        metal: el.querySelector(".mb-wrelay__text--metal"),
+        sheen: el.querySelector(".mb-wrelay__text--sheen"),
+        solid: el.querySelector(".mb-wrelay__text--solid"),
+        subEl,
+        subWords,
+        cfg: SLOTS[idx],
+      };
+    });
+
+    const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp(u - x / dx, 0, 1);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    const easeOut = bezier(0.16, 1, 0.3, 1);
+    const easeSnappy = bezier(0.2, 0.9, 0.25, 1);
+    const easeSwift = bezier(0.32, 0, 0.12, 1);
+    const easeExit = bezier(0.55, 0, 0.9, 0.35);
+    const easeSmooth = bezier(0.45, 0, 0.2, 1);
+    const easeOvershoot = bezier(0.3, 1.45, 0.5, 1);
+    const ramp = (f, start, dur, fn) => fn(clamp01((f - start) / dur));
+
+    // Deterministic dust particles
+    const seedFrac = (n) => {
+      const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+      return s - Math.floor(s);
+    };
+    const DUST = Array.from({ length: 24 }, (_, i) => ({
+      x: seedFrac(i * 3.1 + 7),
+      y: seedFrac(i * 5.7 + 13),
+      r: 0.7 + seedFrac(i * 2.3 + 19) * 1.4,
+      vy: 0.0005 + seedFrac(i * 7.9 + 3) * 0.001,
+      a: 0.08 + seedFrac(i * 4.3 + 29) * 0.18,
+    }));
+
+    function env(f, cfg) {
+      const tin = ramp(f, cfg.in0, 14, easeSnappy);
+      const tout = cfg.out0 === null ? 0 : ramp(f, cfg.out0, 10, easeExit);
+      return { tin, tout, alive: f >= cfg.in0 - 1 && tout < 1 };
+    }
+
+    function readPalette() {
+      const cs = getComputedStyle(root);
+      const ink = cs.getPropertyValue("--ink").trim() || "currentColor";
+      const muted = cs.getPropertyValue("--muted").trim() || ink;
+      const accentWarm = cs.getPropertyValue("--accent-warm").trim() || ink;
+      return { ink, muted, accentWarm };
+    }
+
+    function drawGeometry(f, camScale) {
+      if (!canvas) return;
+      const rect = root.getBoundingClientRect();
+      const w = Math.max(280, rect.width || 924);
+      const h = Math.max(220, rect.height || 520);
+      const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+      const tw = Math.round(w * dpr);
+      const th = Math.round(h * dpr);
+      if (canvas.width !== tw || canvas.height !== th) {
+        canvas.width = tw;
+        canvas.height = th;
+      }
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      const { ink, muted } = readPalette();
+      const cx = w / 2;
+      const cy = h * 0.46;
+      const unit = Math.min(w / 924, h / 520);
+
+      // Subtle atmospheric dust
+      DUST.forEach((d) => {
+        const px = d.x * w;
+        const py = ((d.y - f * d.vy + 10) % 1) * h;
+        ctx.save();
+        ctx.globalAlpha = d.a;
+        ctx.fillStyle = ink;
+        ctx.beginPath();
+        ctx.arc(px, py, d.r * unit, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // Apply camera scale matching DOM layer
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(camScale, camScale);
+
+      const e0 = env(f, SLOTS[0]);
+      const e1 = env(f, SLOTS[1]);
+
+      // ---- 1. FASTER: Decelerating dashed flywheel ring + 120-tick dial + comet arc ----
+      if (e0.alive) {
+        const fade = 1 - e0.tout;
+        const grow = ramp(f, 0, 22, easeSnappy);
+        const s = mix(0.4, 1, grow);
+        const R = 186 * unit;
+        const RT = 212 * unit;
+        const spin = ((-90 - 160 * (1 - grow) + f * 0.9) * Math.PI) / 180;
+        const spinTicks = ((40 * (1 - grow) - f * 0.35) * Math.PI) / 180;
+        const headDeg = -90 + f * 7.5 - 220 * (1 - grow);
+
+        ctx.save();
+        ctx.scale(s, s);
+        ctx.globalAlpha = fade * mix(0.35, 1, grow);
+
+        // Dashed main circle
+        ctx.save();
+        ctx.rotate(spin);
+        ctx.setLineDash([6 * unit, 10 * unit]);
+        ctx.strokeStyle = muted;
+        ctx.globalAlpha *= 0.56;
+        ctx.lineWidth = 1.6 * unit;
+        ctx.beginPath();
+        ctx.arc(0, 0, R, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Outer 120-tick dial ring rotating opposite direction
+        ctx.save();
+        ctx.rotate(spinTicks);
+        ctx.strokeStyle = muted;
+        for (let k = 0; k < 120; k++) {
+          const a = (k / 120) * Math.PI * 2;
+          const isLong = k % 10 === 0;
+          const r0 = RT - (isLong ? 10 : 4.5) * unit;
+          ctx.globalAlpha = fade * mix(0.35, 1, grow) * (isLong ? 0.55 : 0.22);
+          ctx.lineWidth = (isLong ? 1.4 : 0.9) * unit;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+          ctx.lineTo(Math.cos(a) * RT, Math.sin(a) * RT);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Inner hairline ring
+        ctx.save();
+        ctx.globalAlpha = fade * mix(0.35, 1, grow) * 0.14;
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1 * unit;
+        ctx.beginPath();
+        ctx.arc(0, 0, R - 28 * unit, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // 16-segment tapering comet arc
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.strokeStyle = ink;
+        ctx.shadowColor = ink;
+        ctx.shadowBlur = 10 * unit;
+        for (let k = 0; k < 16; k++) {
+          const a0 = ((headDeg - k * 4.2) * Math.PI) / 180;
+          const a1 = ((headDeg - (k + 1) * 4.2) * Math.PI) / 180;
+          const segAlpha = Math.pow(1 - k / 16, 1.6) * grow * fade;
+          if (segAlpha < 0.01) continue;
+          ctx.globalAlpha = segAlpha;
+          ctx.lineWidth = Math.max(0.8, (3.2 - k * 0.15) * unit);
+          ctx.beginPath();
+          ctx.arc(0, 0, R, a1, a0);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        ctx.restore();
+      }
+
+      // ---- 2. TIGHTER: 3 solid circles trimming -> pulling inward & locking with diamond rivets ----
+      if (e1.alive) {
+        const fade = clamp01(e1.tin * 2) * (1 - e1.tout);
+        const ts = mix(1.04, 1, e1.tin) * mix(1, 0.9, e1.tout);
+        const R = 104 * unit;
+        const tight = ramp(f, 92, 14, easeSwift);
+        const gap = mix(164, 140, tight) * unit;
+        const click = Math.sin(clamp01((f - 100) / 12) * Math.PI);
+
+        ctx.save();
+        ctx.scale(ts, ts);
+        ctx.globalAlpha = fade;
+
+        [-1, 0, 1].forEach((k, i) => {
+          const grow = ramp(f, 58 + i * 6, 22, easeOut);
+          const back = SLOTS[1].out0 === null ? 0 : ramp(f, SLOTS[1].out0 - 4, 12, easeExit);
+          const tr = Math.max(0, grow - back);
+          if (tr <= 0.002) return;
+          const ox = k * gap;
+          const startA = -Math.PI / 2;
+          const endA = startA + tr * Math.PI * 2;
+
+          ctx.save();
+          ctx.strokeStyle = ink;
+          ctx.globalAlpha = fade * (0.34 + 0.36 * click);
+          ctx.lineWidth = 1.8 * unit;
+          ctx.beginPath();
+          ctx.arc(ox, 0, R, startA, endA);
+          ctx.stroke();
+
+          // Drawing tip nib dot while circle is still trimming
+          const tip = grow < 1 ? 1 - clamp01((grow - 0.85) / 0.15) : 0;
+          if (tip > 0.01) {
+            ctx.globalAlpha = fade * tip;
+            ctx.fillStyle = ink;
+            ctx.shadowColor = ink;
+            ctx.shadowBlur = 12 * unit;
+            ctx.beginPath();
+            ctx.arc(ox + Math.cos(endA) * R, Math.sin(endA) * R, 4.2 * unit, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        });
+
+        // 4 diamond rivet glints at the exact circle-circle intersections
+        const halfGap = gap / 2;
+        if (R > halfGap) {
+          const hInt = Math.sqrt(R * R - halfGap * halfGap);
+          [-1, 1].forEach((k) => {
+            [-1, 1].forEach((sy) => {
+              const on = ramp(f, 100 + (k + 1) * 1.5 + (sy + 1), 10, easeOvershoot);
+              if (on <= 0.02) return;
+              ctx.save();
+              ctx.translate(k * halfGap, sy * hInt);
+              ctx.rotate(Math.PI / 4);
+              ctx.scale(on, on);
+              ctx.globalAlpha = fade * clamp01(on);
+              ctx.fillStyle = ink;
+              ctx.shadowColor = ink;
+              ctx.shadowBlur = 10 * unit;
+              const rs = 4.6 * unit;
+              ctx.fillRect(-rs, -rs, rs * 2, rs * 2);
+              ctx.restore();
+            });
+          });
+        }
+
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function applyFrame(fRaw) {
+      const f = clamp(fRaw, 0, TOTAL_FRAMES);
+      if (reduced) return;
+
+      const camScale = mix(1, 1 + CAM_PUSH, ramp(f, 0, TOTAL_FRAMES, easeSmooth));
+      if (camEl) {
+        camEl.style.transform = `scale(${camScale.toFixed(5)})`;
+      }
+
+      const active = f < 56 ? 0 : f < 116 ? 1 : 2;
+      if (countCurEl) countCurEl.textContent = `0${active + 1}`;
+
+      // Stage light lift on Stronger bloom
+      const flare = Math.sin(clamp01((f - 146) / 26) * Math.PI);
+      if (lightEl) {
+        lightEl.style.opacity = (0.68 + flare * 0.32).toFixed(3);
+      }
+
+      // Horizon ribbon beneath finale word
+      if (horizonEl) {
+        const hop = ramp(f, 148, 14, easeOut) * 0.85;
+        const hsc = mix(0.2, 1, ramp(f, 146, 22, easeSnappy));
+        horizonEl.style.opacity = hop.toFixed(3);
+        horizonEl.style.transform = `translateX(-50%) scaleX(${hsc.toFixed(4)})`;
+      }
+
+      // 3-segment progress bar
+      barEls.forEach((bar, i) => {
+        bar.classList.toggle("is-active", i === active);
+        const start = SLOTS[i].in0;
+        const end = SLOTS[i].out0 ?? 158;
+        const p = clamp01((f - start) / (end - start));
+        const prog = bar.querySelector(".mb-wrelay__prog");
+        if (prog) {
+          prog.style.transform = `scaleX(${p.toFixed(4)})`;
+          prog.style.opacity = i === active ? "1" : "0.45";
+        }
+      });
+
+      // Slot typography layers
+      slotNodes.forEach((node, idx) => {
+        const { tin, tout, alive } = env(f, node.cfg);
+        if (!alive) {
+          node.el.style.opacity = "0";
+          return;
+        }
+        node.el.style.opacity = "1";
+
+        const scale = mix(1.06, 1, tin) * mix(1, 0.86, tout);
+        const defocus = (1 - tin) * 10 + tout * 12;
+        const boxOp = clamp01(tin * 1.6) * (1 - tout);
+        if (node.wordBox) {
+          node.wordBox.style.opacity = boxOp.toFixed(3);
+          node.wordBox.style.transform = `scale(${scale.toFixed(4)})`;
+          node.wordBox.style.filter = defocus > 0.08 ? `blur(${defocus.toFixed(2)}px)` : "none";
+        }
+
+        const isLast = idx === 2;
+        if (!isLast) {
+          const fillp = ramp(f, node.cfg.in0 + 10, 18, easeSwift);
+          if (node.outline) {
+            node.outline.style.opacity = (1 - fillp * 0.8).toFixed(3);
+          }
+          if (node.fill) {
+            const FE = 7;
+            const edge = fillp * (100 + FE * 2) - FE;
+            const mask = `linear-gradient(90deg, rgba(0,0,0,1) ${(edge - FE).toFixed(2)}%, rgba(0,0,0,0) ${(edge + FE).toFixed(2)}%)`;
+            node.fill.style.opacity = fillp > 0 ? "1" : "0";
+            node.fill.style.webkitMaskImage = mask;
+            node.fill.style.maskImage = mask;
+          }
+        } else {
+          // Stronger finale: outline -> brushed metal -> warm sheen sweep -> crisp solid + bloom
+          const sh = ramp(f, 120, 10, easeOut);
+          const sweep = ramp(f, 124, 24, easeSmooth);
+          const white = ramp(f, 146, 12, easeOut);
+          const bloom = Math.sin(clamp01((f - 146) / 22) * Math.PI) * 0.9 + white * 0.35;
+
+          if (node.outline) node.outline.style.opacity = (1 - sh * 0.85).toFixed(3);
+          if (node.metal) node.metal.style.opacity = (sh * (1 - white)).toFixed(3);
+          if (node.sheen) {
+            node.sheen.style.backgroundPosition = `${mix(100, 0, sweep).toFixed(2)}% 0`;
+            node.sheen.style.opacity = (sh * (1 - white) * (sweep > 0 && sweep < 1 ? 1 : 0)).toFixed(3);
+          }
+          if (node.solid) {
+            node.solid.style.opacity = white.toFixed(3);
+            node.solid.style.textShadow = bloom > 0.02
+              ? `0 0 ${(22 * bloom).toFixed(1)}px color-mix(in srgb, var(--ink) ${Math.round(28 * bloom)}%, transparent), ` +
+                `0 0 ${(58 * bloom).toFixed(1)}px color-mix(in srgb, var(--accent-soft, var(--ink)) ${Math.round(22 * bloom)}%, transparent)`
+              : "none";
+          }
+        }
+
+        // Word-by-word subtitle rise
+        if (node.subEl) {
+          node.subEl.style.opacity = (1 - tout).toFixed(3);
+          node.subEl.style.filter = tout > 0.02 ? `blur(${(tout * 6).toFixed(2)}px)` : "none";
+        }
+        const subStart = node.cfg.in0 + (isLast ? 34 : 16);
+        node.subWords.forEach((sp, wi) => {
+          const wp = ramp(f, subStart + wi * 2.2, 16, easeOut);
+          sp.style.opacity = wp.toFixed(3);
+          sp.style.transform = `translate3d(0, ${((1 - wp) * 10).toFixed(2)}px, 0)`;
+        });
+      });
+
+      drawGeometry(f, camScale);
+    }
+
+    let lastFrame = reduced ? TOTAL_FRAMES : 0;
+    let hostDriven = false;
+    let autoRaf = 0;
+    let autoStartTs = 0;
+    let replayRaf = 0;
+    let replayStartTs = 0;
+
+    function stopAuto() {
+      if (autoRaf) {
+        cancelAnimationFrame(autoRaf);
+        autoRaf = 0;
+      }
+    }
+
+    function stopReplay() {
+      if (replayRaf) {
+        cancelAnimationFrame(replayRaf);
+        replayRaf = 0;
+      }
+    }
+
+    function tickAuto(now) {
+      if (hostDriven || reduced) return;
+      const elapsedSec = (now - autoStartTs) / 1000;
+      const loopDur = TOTAL_FRAMES / 30 + 1.0;
+      const f = Math.min(TOTAL_FRAMES, (elapsedSec % loopDur) * 30);
+      lastFrame = f;
+      applyFrame(f);
+      autoRaf = requestAnimationFrame(tickAuto);
+    }
+
+    function tickReplay(now) {
+      const elapsedF = ((now - replayStartTs) / 1000) * 30;
+      lastFrame = Math.min(TOTAL_FRAMES, elapsedF);
+      applyFrame(lastFrame);
+      if (elapsedF < TOTAL_FRAMES) {
+        replayRaf = requestAnimationFrame(tickReplay);
+      } else {
+        replayRaf = 0;
+      }
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      stopAuto();
+      stopReplay();
+      replayStartTs = performance.now();
+      lastFrame = 0;
+      applyFrame(0);
+      replayRaf = requestAnimationFrame(tickReplay);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => applyFrame(lastFrame))
+      : null;
+    if (ro) ro.observe(root);
+
+    applyFrame(lastFrame);
+
+    if (!reduced && opts.autoplay !== false) {
+      autoStartTs = performance.now() - 800;
+      autoRaf = requestAnimationFrame(tickAuto);
+    }
+
+    function setProgress(t) {
+      hostDriven = true;
+      stopAuto();
+      stopReplay();
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastFrame = p * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        stopAuto();
+        stopReplay();
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+        if (root.setMotionProgress === setProgress) {
+          delete root.setMotionProgress;
+        }
+      },
+    };
+  };
+</script>

@@ -1,0 +1,686 @@
+<!-- MOTION BLOCK: mb-light-leak-burn | ShotCraft light-leak-burn (Apache-2.0) + DesignPod Token System -->
+<section
+  class="mb-leak"
+  data-motion-id="mb-light-leak-burn"
+  tabindex="0"
+  role="button"
+  aria-label="点击切换暖色胶片漏光烧穿转场"
+>
+  <!-- Underlying Photographic Scene (receives burn-through filter) -->
+  <div class="mb-leak__stage">
+    <div class="mb-leak__media">
+      <div class="mb-leak__plate mb-leak__plate--a">
+        <img class="mb-leak__photo" data-slot="photo_1" alt="暗场起镜摄影场景" />
+        <div class="mb-leak__scrim mb-leak__scrim--a" aria-hidden="true"></div>
+      </div>
+      <div class="mb-leak__plate mb-leak__plate--b">
+        <img class="mb-leak__photo" data-slot="photo_2" alt="黄金时刻落幅摄影场景" />
+        <div class="mb-leak__scrim mb-leak__scrim--b" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <!-- Bottom editorial legibility wash -->
+    <div class="mb-leak__wash" aria-hidden="true"></div>
+
+    <!-- Scene Titles (burned smoothly across peak cut) -->
+    <div class="mb-leak__copy mb-leak__copy--a">
+      <span class="mb-leak__eyebrow">01 — NIGHT · 暗场起镜</span>
+      <h2 class="mb-leak__title" data-slot="subtitle">捕捉光影。</h2>
+    </div>
+    <div class="mb-leak__copy mb-leak__copy--b">
+      <span class="mb-leak__eyebrow mb-leak__eyebrow--warm">02 — GOLDEN HOUR · 黄金时刻</span>
+      <h2 class="mb-leak__title" data-slot="headline">定格这一帧。</h2>
+    </div>
+
+    <!-- Viewfinder HUD Chrome -->
+    <div class="mb-leak__hud" aria-hidden="true">
+      <span class="mb-leak__corner mb-leak__corner--tl"></span>
+      <span class="mb-leak__corner mb-leak__corner--tr"></span>
+      <span class="mb-leak__corner mb-leak__corner--bl"></span>
+      <span class="mb-leak__corner mb-leak__corner--br"></span>
+
+      <div class="mb-leak__topbar">
+        <span class="mb-leak__brand"><i class="mb-leak__rec"></i>OPTICS · 24FPS</span>
+        <span class="mb-leak__expo">ISO 3200 · 1/8 · f/1.6</span>
+        <span class="mb-leak__fmt">RAW · 24</span>
+      </div>
+
+      <div class="mb-leak__dial">
+        <div class="mb-leak__pill"></div>
+        <span class="mb-leak__mode mb-leak__mode--0">NIGHT</span>
+        <span class="mb-leak__mode mb-leak__mode--1">GOLDEN</span>
+        <span class="mb-leak__mode mb-leak__mode--2">PORTRAIT</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Analog Organic Light-Leak Burn Layer (screen blend) -->
+  <div class="mb-leak__fx" aria-hidden="true">
+    <div class="mb-leak__gate"></div>
+    <div class="mb-leak__blob mb-leak__blob--deep"></div>
+    <div class="mb-leak__blob mb-leak__blob--mid"></div>
+    <div class="mb-leak__blob mb-leak__blob--amber"></div>
+    <div class="mb-leak__core"></div>
+    <div class="mb-leak__veil"></div>
+  </div>
+
+  <div class="mb-leak__vignette" aria-hidden="true"></div>
+  <div class="mb-leak__cue">点击切换暗场 / 黄金时刻</div>
+</section>
+<style data-motion-block="mb-light-leak-burn">
+  .mb-leak {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 24px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, 0 24px 60px color-mix(in srgb, var(--ink) 12%, transparent));
+    user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif;
+  }
+  .mb-leak:focus-visible {
+    box-shadow: 0 0 0 2px var(--ink), var(--shadow-elevated, 0 24px 60px color-mix(in srgb, var(--ink) 12%, transparent));
+  }
+  .mb-leak__stage {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    will-change: filter;
+  }
+  .mb-leak__media {
+    position: absolute;
+    inset: 0;
+    transform-origin: center center;
+    will-change: transform;
+  }
+  .mb-leak__plate {
+    position: absolute;
+    inset: 0;
+  }
+  .mb-leak__plate--a {
+    background:
+      radial-gradient(circle at 74% 26%, color-mix(in srgb, var(--surface) 24%, transparent) 0%, transparent 18%),
+      linear-gradient(180deg, color-mix(in srgb, var(--ink) 92%, var(--accent-soft)) 0%, color-mix(in srgb, var(--ink) 80%, var(--bg)) 60%, var(--ink) 100%);
+  }
+  .mb-leak__plate--b {
+    opacity: 0;
+    background:
+      radial-gradient(ellipse 64% 58% at 68% 58%, color-mix(in srgb, var(--accent-warm, var(--surface)) 76%, var(--surface)) 0%, transparent 62%),
+      linear-gradient(180deg, color-mix(in srgb, var(--ink) 78%, var(--accent-warm, var(--accent))) 0%, color-mix(in srgb, var(--accent-warm, var(--accent)) 68%, var(--ink)) 46%, color-mix(in srgb, var(--accent-soft, var(--accent-warm)) 78%, var(--surface)) 100%);
+  }
+  .mb-leak__photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+  }
+  .mb-leak__photo:not([src]),
+  .mb-leak__photo[src=""] {
+    opacity: 0;
+  }
+  .mb-leak__scrim--a {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--ink) 36%, transparent) 0%, transparent 32%, color-mix(in srgb, var(--ink) 52%, transparent) 100%);
+  }
+  .mb-leak__scrim--b {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent-warm, var(--accent)) 18%, transparent) 0%, transparent 36%, color-mix(in srgb, var(--ink) 44%, transparent) 100%);
+  }
+  .mb-leak__wash {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--ink) 34%, transparent) 0%, transparent 24%, transparent 50%, color-mix(in srgb, var(--ink) 72%, transparent) 100%);
+    pointer-events: none;
+  }
+  .mb-leak__copy {
+    position: absolute;
+    left: 44px;
+    bottom: 92px;
+    right: 44px;
+    z-index: 2;
+    pointer-events: none;
+    will-change: opacity, transform;
+  }
+  .mb-leak__copy--b {
+    opacity: 0;
+  }
+  .mb-leak__eyebrow {
+    display: block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    color: color-mix(in srgb, var(--surface) 74%, transparent);
+    margin-bottom: 10px;
+  }
+  .mb-leak__eyebrow--warm {
+    color: var(--accent-warm, var(--surface));
+  }
+  .mb-leak__title {
+    margin: 0;
+    font-size: clamp(34px, 5.6vw, 62px);
+    font-weight: 780;
+    letter-spacing: -0.04em;
+    line-height: 1.04;
+    color: var(--surface);
+  }
+  .mb-leak__hud {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+  }
+  .mb-leak__corner {
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    border-color: color-mix(in srgb, var(--surface) 78%, transparent);
+    border-style: solid;
+    border-width: 0;
+  }
+  .mb-leak__corner--tl { left: 24px; top: 24px; border-top-width: 2px; border-left-width: 2px; }
+  .mb-leak__corner--tr { right: 24px; top: 24px; border-top-width: 2px; border-right-width: 2px; }
+  .mb-leak__corner--bl { left: 24px; bottom: 24px; border-bottom-width: 2px; border-left-width: 2px; }
+  .mb-leak__corner--br { right: 24px; bottom: 24px; border-bottom-width: 2px; border-right-width: 2px; }
+  .mb-leak__topbar {
+    position: absolute;
+    left: 44px;
+    right: 44px;
+    top: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0.1em;
+    color: color-mix(in srgb, var(--surface) 84%, transparent);
+  }
+  .mb-leak__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .mb-leak__rec {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent-warm, var(--accent));
+    display: inline-block;
+  }
+  .mb-leak__dial {
+    position: absolute;
+    left: 50%;
+    bottom: 30px;
+    transform: translateX(-50%);
+    width: 296px;
+    height: 32px;
+    display: grid;
+    grid-template-columns: 88px 112px 96px;
+    align-items: center;
+  }
+  .mb-leak__pill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 88px;
+    height: 32px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 56%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent-warm, var(--surface)) 68%, transparent);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--accent-warm, var(--accent)) 28%, transparent);
+    will-change: transform, width;
+  }
+  .mb-leak__mode {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: color-mix(in srgb, var(--surface) 62%, transparent);
+  }
+  .mb-leak__fx {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 4;
+    opacity: 0;
+    will-change: opacity;
+  }
+  .mb-leak__gate {
+    position: absolute;
+    inset: 0;
+    mix-blend-mode: screen;
+    background: linear-gradient(
+      250deg,
+      color-mix(in srgb, var(--accent-warm, var(--accent)) 92%, var(--surface)) 0%,
+      color-mix(in srgb, var(--accent-warm, var(--accent)) 62%, transparent) 16%,
+      color-mix(in srgb, var(--accent-soft, var(--accent-warm)) 26%, transparent) 32%,
+      transparent 48%
+    );
+  }
+  .mb-leak__blob {
+    position: absolute;
+    border-radius: 50%;
+    mix-blend-mode: screen;
+    transform: translate(-50%, -50%) rotate(-34deg);
+    will-change: left, top, opacity;
+  }
+  .mb-leak__blob--deep {
+    width: 1200px;
+    height: 880px;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--accent-warm, var(--accent)) 85%, var(--ink)) 0%, color-mix(in srgb, var(--accent-warm, var(--accent)) 48%, transparent) 38%, transparent 100%);
+  }
+  .mb-leak__blob--mid {
+    width: 940px;
+    height: 690px;
+    background: radial-gradient(closest-side, var(--accent-warm, var(--accent)) 0%, color-mix(in srgb, var(--accent-soft, var(--accent-warm)) 64%, transparent) 36%, transparent 100%);
+  }
+  .mb-leak__blob--amber {
+    width: 720px;
+    height: 520px;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--accent-soft, var(--accent-warm)) 82%, var(--surface)) 0%, color-mix(in srgb, var(--accent-warm, var(--accent)) 56%, transparent) 38%, transparent 100%);
+  }
+  .mb-leak__core {
+    position: absolute;
+    width: 860px;
+    height: 560px;
+    border-radius: 50%;
+    mix-blend-mode: screen;
+    transform: translate(-50%, -50%) rotate(-34deg);
+    background: radial-gradient(closest-side, var(--surface) 0%, color-mix(in srgb, var(--surface) 84%, var(--accent-soft, var(--accent-warm))) 42%, transparent 100%);
+  }
+  .mb-leak__veil {
+    position: absolute;
+    inset: 0;
+    mix-blend-mode: screen;
+    background: color-mix(in srgb, var(--accent-warm, var(--accent)) 68%, var(--surface));
+    opacity: 0;
+  }
+  .mb-leak__vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+    background: radial-gradient(ellipse 76% 74% at 50% 50%, transparent 48%, color-mix(in srgb, var(--ink) 42%, transparent) 100%);
+  }
+  .mb-leak__cue {
+    position: absolute;
+    right: 16px;
+    bottom: 14px;
+    z-index: 6;
+    font-size: 11px;
+    font-weight: 550;
+    color: color-mix(in srgb, var(--surface) 86%, transparent);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 46%, transparent);
+    border: 1px solid color-mix(in srgb, var(--surface) 22%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    pointer-events: none;
+  }
+  [data-preview-theme="obsidian"] .mb-leak__plate--a {
+    background:
+      radial-gradient(circle at 74% 26%, color-mix(in srgb, var(--ink) 16%, transparent) 0%, transparent 20%),
+      linear-gradient(180deg, var(--bg) 0%, color-mix(in srgb, var(--surface) 88%, var(--accent-soft)) 60%, var(--bg) 100%);
+  }
+  [data-preview-theme="obsidian"] .mb-leak__plate--b {
+    background:
+      radial-gradient(ellipse 64% 58% at 68% 58%, color-mix(in srgb, var(--accent-warm, var(--ink)) 72%, var(--ink)) 0%, transparent 62%),
+      linear-gradient(180deg, color-mix(in srgb, var(--bg) 78%, var(--accent-warm, var(--accent))) 0%, color-mix(in srgb, var(--accent-warm, var(--accent)) 62%, var(--bg)) 48%, color-mix(in srgb, var(--accent-soft, var(--accent-warm)) 68%, var(--ink)) 100%);
+  }
+  [data-preview-theme="obsidian"] .mb-leak__scrim--a {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 48%, transparent) 0%, transparent 32%, color-mix(in srgb, var(--bg) 68%, transparent) 100%);
+  }
+  [data-preview-theme="obsidian"] .mb-leak__scrim--b {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent-warm, var(--accent)) 18%, transparent) 0%, transparent 36%, color-mix(in srgb, var(--bg) 62%, transparent) 100%);
+  }
+  [data-preview-theme="obsidian"] .mb-leak__wash {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 44%, transparent) 0%, transparent 24%, transparent 50%, color-mix(in srgb, var(--bg) 78%, transparent) 100%);
+  }
+  [data-preview-theme="obsidian"] .mb-leak__title {
+    color: var(--ink);
+  }
+  [data-preview-theme="obsidian"] .mb-leak__eyebrow {
+    color: color-mix(in srgb, var(--ink) 74%, transparent);
+  }
+  [data-preview-theme="obsidian"] .mb-leak__corner {
+    border-color: color-mix(in srgb, var(--ink) 72%, transparent);
+  }
+  [data-preview-theme="obsidian"] .mb-leak__topbar {
+    color: color-mix(in srgb, var(--ink) 84%, transparent);
+  }
+  [data-preview-theme="obsidian"] .mb-leak__pill {
+    background: color-mix(in srgb, var(--bg) 62%, transparent);
+  }
+  [data-preview-theme="obsidian"] .mb-leak__mode {
+    color: color-mix(in srgb, var(--ink) 62%, transparent);
+  }
+  [data-preview-theme="obsidian"] .mb-leak__core {
+    background: radial-gradient(closest-side, var(--ink) 0%, color-mix(in srgb, var(--ink) 80%, var(--accent-soft, var(--accent-warm))) 42%, transparent 100%);
+  }
+  [data-preview-theme="obsidian"] .mb-leak__vignette {
+    background: radial-gradient(ellipse 76% 74% at 50% 50%, transparent 48%, color-mix(in srgb, var(--bg) 62%, transparent) 100%);
+  }
+  [data-preview-theme="obsidian"] .mb-leak__cue {
+    color: color-mix(in srgb, var(--ink) 86%, transparent);
+    background: color-mix(in srgb, var(--bg) 56%, transparent);
+    border-color: color-mix(in srgb, var(--ink) 20%, transparent);
+  }
+  @media (max-width: 640px) {
+    .mb-leak {
+      border-radius: 18px;
+      min-height: 390px;
+    }
+    .mb-leak__topbar {
+      left: 24px;
+      right: 24px;
+      font-size: 9.5px;
+    }
+    .mb-leak__expo {
+      display: none;
+    }
+    .mb-leak__copy {
+      left: 24px;
+      right: 24px;
+      bottom: 84px;
+    }
+    .mb-leak__cue {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-leak__stage,
+    .mb-leak__media,
+    .mb-leak__copy,
+    .mb-leak__pill {
+      transform: none !important;
+      filter: none !important;
+    }
+    .mb-leak__fx {
+      opacity: 0 !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-light-leak-burn">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-light-leak-burn"] = function mountLightLeakBurn(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const stage = root.querySelector(".mb-leak__stage");
+    const media = root.querySelector(".mb-leak__media");
+    const plateA = root.querySelector(".mb-leak__plate--a");
+    const plateB = root.querySelector(".mb-leak__plate--b");
+    const copyA = root.querySelector(".mb-leak__copy--a");
+    const copyB = root.querySelector(".mb-leak__copy--b");
+    const expoEl = root.querySelector(".mb-leak__expo");
+    const fmtEl = root.querySelector(".mb-leak__fmt");
+    const pill = root.querySelector(".mb-leak__pill");
+    const mode0 = root.querySelector(".mb-leak__mode--0");
+    const mode1 = root.querySelector(".mb-leak__mode--1");
+    const fx = root.querySelector(".mb-leak__fx");
+    const gate = root.querySelector(".mb-leak__gate");
+    const blobDeep = root.querySelector(".mb-leak__blob--deep");
+    const blobMid = root.querySelector(".mb-leak__blob--mid");
+    const blobAmber = root.querySelector(".mb-leak__blob--amber");
+    const coreEl = root.querySelector(".mb-leak__core");
+    const veilEl = root.querySelector(".mb-leak__veil");
+    const vigEl = root.querySelector(".mb-leak__vignette");
+
+    const TOTAL_FRAMES = 130;
+    const LEAK_IN = 24;
+    const PEAK = 52;
+    const LEAK_OUT = 95;
+    const LEAK_ANGLE = typeof opts.leak_angle_deg === "number" ? opts.leak_angle_deg : -34;
+    const PEAK_INT = typeof opts.peak_intensity === "number" ? opts.peak_intensity : 1;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp(u - x / dx, 0, 1);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    const easeOut = bezier(0.16, 1, 0.3, 1);
+    const easeSmooth = bezier(0.45, 0, 0.2, 1);
+    const easeSwift = bezier(0.4, 0, 0.2, 1);
+    const ramp = (f, start, dur, fn) => fn(clamp((f - start) / dur, 0, 1));
+
+    let g = { w: 924, h: 520 };
+    function layout() {
+      const rect = root.getBoundingClientRect();
+      g = { w: Math.max(280, rect.width || 924), h: Math.max(300, rect.height || 520) };
+      [blobDeep, blobMid, blobAmber, coreEl].forEach((el) => {
+        if (el) el.style.transform = `translate(-50%, -50%) rotate(${LEAK_ANGLE}deg)`;
+      });
+    }
+
+    function applyFrame(f) {
+      const golden = f > PEAK;
+      const slide = reduced ? (golden ? 1 : 0) : ramp(f, PEAK + 2, 14, easeSwift);
+
+      if (plateA) plateA.style.opacity = golden ? "0" : "1";
+      if (plateB) plateB.style.opacity = golden ? "1" : "0";
+      if (expoEl) expoEl.textContent = golden ? "ISO 100 · 1/500 · f/2.8" : "ISO 3200 · 1/8 · f/1.6";
+      if (fmtEl) fmtEl.textContent = golden ? "4K · 24" : "RAW · 24";
+
+      if (pill) {
+        const px = mix(0, 88, slide);
+        const pw = mix(88, 112, slide);
+        pill.style.transform = `translateX(${px.toFixed(2)}px)`;
+        pill.style.width = `${pw.toFixed(2)}px`;
+      }
+      const isDark = root.closest('[data-preview-theme="obsidian"]') !== null;
+      const hiTok = isDark ? "var(--ink)" : "var(--surface)";
+      if (mode0) mode0.style.color = slide < 0.5 ? `var(--accent-warm, ${hiTok})` : `color-mix(in srgb, ${hiTok} 62%, transparent)`;
+      if (mode1) mode1.style.color = slide >= 0.5 ? `var(--accent-warm, ${hiTok})` : `color-mix(in srgb, ${hiTok} 62%, transparent)`;
+
+      if (reduced) {
+        if (copyA) copyA.style.opacity = golden ? "0" : "1";
+        if (copyB) copyB.style.opacity = golden ? "1" : "0";
+        return;
+      }
+
+      // Intensity envelope: t^2 ease-in climb -> peak cut -> ease-out warm tail
+      const rawInt =
+        f <= PEAK
+          ? ramp(f, LEAK_IN, PEAK - LEAK_IN, (t) => t * t)
+          : 1 - ramp(f, PEAK, LEAK_OUT - PEAK, easeOut);
+      const intensity = clamp(rawInt * PEAK_INT, 0, 1.2);
+      const clampedInt = clamp(rawInt, 0, 1);
+
+      // Diagonal sweep top-right -> bottom-left
+      const sweep = ramp(f, LEAK_IN, LEAK_OUT - LEAK_IN, (t) => 1 - Math.pow(1 - t, 1.2));
+      const cx = mix(g.w * 1.18, -g.w * 0.28, sweep);
+      const cy = mix(-g.h * 0.34, g.h * 1.28, sweep);
+
+      // Counter-motion zoom across cut
+      const zoom = golden
+        ? 1 + 0.04 * (1 - ramp(f, PEAK, 44, easeOut))
+        : 1 + 0.02 * ramp(f, 0, PEAK, easeSmooth);
+      if (media) media.style.transform = `scale(${zoom.toFixed(5)})`;
+
+      // Real film burn-through washout
+      if (stage) {
+        if (clampedInt > 0.01) {
+          stage.style.filter = `brightness(${(1 + intensity * 0.78).toFixed(3)}) contrast(${(1 - clampedInt * 0.46).toFixed(3)}) saturate(${(1 - clampedInt * 0.25).toFixed(3)})`;
+        } else {
+          stage.style.filter = "none";
+        }
+      }
+
+      // Title burn & reveal
+      if (copyA) {
+        if (!golden) {
+          const rise = ramp(f, 2, 18, easeOut);
+          const wash = 1 - 0.78 * Math.pow(clampedInt, 1.5);
+          copyA.style.opacity = (rise * wash).toFixed(3);
+          copyA.style.transform = `translateY(${((1 - rise) * 20).toFixed(2)}px)`;
+        } else {
+          copyA.style.opacity = "0";
+        }
+      }
+      if (copyB) {
+        if (golden) {
+          const rise = ramp(f, PEAK + 8, 22, easeOut);
+          copyB.style.opacity = rise.toFixed(3);
+          copyB.style.transform = `translateY(${((1 - rise) * 20).toFixed(2)}px)`;
+        } else {
+          copyB.style.opacity = "0";
+        }
+      }
+
+      // Layered analog light leak
+      if (fx) {
+        if (clampedInt > 0.004) {
+          fx.style.opacity = "1";
+          if (gate) gate.style.opacity = clampedInt.toFixed(3);
+
+          const placeBlob = (el, offsetPx, alphaBase) => {
+            if (!el) return;
+            el.style.left = `${(cx + offsetPx * 0.42).toFixed(1)}px`;
+            el.style.top = `${(cy - offsetPx * 0.31).toFixed(1)}px`;
+            el.style.opacity = (alphaBase * clampedInt).toFixed(3);
+          };
+
+          placeBlob(blobDeep, 175, 0.6);
+          placeBlob(blobMid, 78, 0.8);
+          placeBlob(blobAmber, 0, 0.94);
+
+          if (coreEl) {
+            coreEl.style.left = `${cx.toFixed(1)}px`;
+            coreEl.style.top = `${cy.toFixed(1)}px`;
+            coreEl.style.opacity = Math.pow(clampedInt, 3).toFixed(3);
+          }
+
+          const cutFlash = f >= PEAK && f <= PEAK + 1.5 ? 0.26 : 0;
+          if (veilEl) {
+            veilEl.style.opacity = Math.min(0.85, 0.38 * clampedInt * clampedInt + cutFlash).toFixed(3);
+          }
+        } else {
+          fx.style.opacity = "0";
+        }
+      }
+
+      if (vigEl) {
+        vigEl.style.opacity = (1 - 0.55 * clampedInt).toFixed(3);
+      }
+    }
+
+    let lastFrame = reduced ? 105 : 0;
+    let rafId = 0;
+    let externalControl = false;
+    let cycleStartTs = performance.now();
+
+    function tickAuto(now) {
+      if (externalControl || reduced) return;
+      const elapsedSec = (now - cycleStartTs) / 1000;
+      const cycleDurSec = 4.6;
+      lastFrame = Math.min(TOTAL_FRAMES, (elapsedSec % cycleDurSec) * 30);
+      applyFrame(lastFrame);
+      rafId = requestAnimationFrame(tickAuto);
+    }
+
+    function tickToggle(now, startF, endF, startTs) {
+      const p = clamp((now - startTs) / 1650, 0, 1);
+      lastFrame = mix(startF, endF, p);
+      applyFrame(lastFrame);
+      if (p < 1) {
+        rafId = requestAnimationFrame((ts) => tickToggle(ts, startF, endF, startTs));
+      } else {
+        rafId = 0;
+      }
+    }
+
+    function onToggle() {
+      externalControl = true;
+      const showB = lastFrame <= PEAK;
+      if (reduced) {
+        lastFrame = showB ? 105 : 18;
+        applyFrame(lastFrame);
+        return;
+      }
+      if (rafId) cancelAnimationFrame(rafId);
+      const startF = showB ? 18 : 105;
+      const endF = showB ? 105 : 18;
+      const ts = performance.now();
+      rafId = requestAnimationFrame((now) => tickToggle(now, startF, endF, ts));
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        onToggle();
+      }
+    };
+
+    root.addEventListener("click", onToggle);
+    root.addEventListener("keydown", onKeyDown);
+
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          layout();
+          applyFrame(lastFrame);
+        })
+      : null;
+    if (ro) ro.observe(root);
+
+    layout();
+    applyFrame(lastFrame);
+    if (!reduced) {
+      rafId = requestAnimationFrame(tickAuto);
+    }
+
+    function setProgress(t) {
+      externalControl = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastFrame = p * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", onToggle);
+        root.removeEventListener("keydown", onKeyDown);
+      },
+    };
+  };
+</script>

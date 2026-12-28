@@ -131,7 +131,11 @@ describe("poster-director (4-Node Creative Visual Closed Loop)", () => {
 
     const mockRuntime = {
       run: vi.fn((req: { runId: string; prompt: string; currentTurnImages?: unknown[] }) => {
-        const label = req.runId.startsWith("visual-creative-spark") ? "spark" : "select";
+        const label = req.runId.startsWith("visual-creative-spark")
+          ? "spark"
+          : req.runId.startsWith("visual-ref-judge")
+            ? "judge"
+            : "adapt";
         llmCalls.push({
           label,
           imageCount: req.currentTurnImages?.length ?? 0,
@@ -140,32 +144,51 @@ describe("poster-director (4-Node Creative Visual Closed Loop)", () => {
         const text =
           label === "spark"
             ? JSON.stringify({
+                goal: "激发中秋礼赠客群的审美共鸣与早鸟下单",
+                tone: "克制温润的东方轻奢礼赠格调",
                 subjects: ["黑金中秋月饼礼盒", "切面月饼"],
-                creativeIdea: "将月饼切面化作悬置在暖白宣纸上的微缩月相日晷，侧光拉出修长月影",
+                visualProof: ["手工宣纸纤维与柔和侧窗长影", "哑光黑金礼盒触感"],
+                clicheToAvoid: "大红背景飘桂花配金色爆炸贴",
                 aestheticQuery:
                   "严格中轴对称构图，高留白暖白宣纸占65%，极简克制单束柔和侧窗光，古典细衬线竖排",
                 domain: "editorial_poster",
-                tone: "light",
+                toneHint: "light",
                 excludeWords: ["月饼", "礼盒"],
                 wantsText: true,
                 aspectHint: "3:4",
               })
-            : JSON.stringify({
-                track: "adapt_reference",
-                selectedRefIndex: 2,
-                selectedRefReason: "编号2的暖白宣纸中轴构图与单束斜影最能放大月相日晷的东方仪式感",
-                borrowFromRef: "借鉴编号2的65%暖白宣纸负空间、中轴对称秩序与纤细竖排衬线字阶",
-                banFromRef: "彻底清除原图器物与红印，保持高调暖白但将台座改为阶梯薄石",
-                forbiddenFromRef: ["青瓷花瓶"],
-                subjectScene:
-                  "一枚月饼切面化作悬置月相日晷置于暖白宣纸阶梯中央，侧窗光投下修长月影",
-                materialAndLight: "85mm中长焦棚拍，柔和侧窗光与手工宣纸细腻纤维",
-                palette: "暖白65% 墨炭25% 哑金10%",
-                headline: "月相归圆",
-                subhead: "中秋限定礼盒",
-                microText: ["2026 MID-AUTUMN", "早鸟价198元"],
-                copyPlacement: "顶部居中竖排纤细宋体主标题，底部留白克制排布价格与年份",
-              });
+            : label === "judge"
+              ? JSON.stringify({
+                  items: [
+                    {
+                      index: 2,
+                      score: 91,
+                      pros: "暖白宣纸中轴构图与单束斜影契合东方仪式感",
+                      cons: "需清空青瓷花瓶与旧印章",
+                      howToUse: "保留暖白宣纸大留白与中轴阶梯，换黑金月饼礼盒与切面月饼",
+                    },
+                    {
+                      index: 1,
+                      score: 74,
+                      pros: "留白规整易排版",
+                      cons: "氛围偏喧闹",
+                      howToUse: "收紧色调改为克制暖白",
+                    },
+                  ],
+                  summary: "首选2号宣纸中轴构图，次选1号备选",
+                })
+              : JSON.stringify({
+                  toneAdjust: "",
+                  changes: [
+                    "将原台面上的旧器物与印章整体替换为黑金中秋月饼礼盒与切面月饼，保持原图受光方向与柔和影调",
+                  ],
+                  textSlots: [
+                    { slot: "顶部居中主竖排大字位", text: "月相归圆" },
+                    { slot: "主标题旁侧副标题位", text: "中秋限定礼盒" },
+                    { slot: "底部留白横排小字位", text: "早鸟价198元" },
+                  ],
+                  qaBanWords: ["青瓷花瓶"],
+                });
         return (async function* () {
           yield { type: "text", text };
           yield { type: "done", text };
@@ -181,39 +204,139 @@ describe("poster-director (4-Node Creative Visual Closed Loop)", () => {
       enableInTests: true,
     });
 
-    // 1. Exactly 2 LLM calls: Beat 1 (pure text, 0 images) + Beat 3 (ONE 2×3 contact sheet!)
+    // 1. Clean 3-Block LLM chain: Block 1 (0 images) -> Block 2 Judge (1 contact sheet) -> Block 3 Hi-Res Adapt (1 hi-res winner!)
     expect(llmCalls.map((c) => [c.label, c.imageCount])).toEqual([
       ["spark", 0],
-      ["select", 1],
+      ["judge", 1],
+      ["adapt", 1],
     ]);
 
-    // 2. Search used Beat 1's pure-aesthetic query + domain + excludeWords
+    // 2. Search used Beat 1's pure-aesthetic query + domain + silent no_human + excludeWords
     expect(searches[0]).toMatchObject({
       mode: "ai_reference",
       domain: "editorial_poster",
-      tone: "light",
+      subjectMode: "no_human",
       excludeWords: ["月饼", "礼盒"],
     });
 
-    // 3. Hydrated ONLY the single chosen winner (#2) with exact searchId & rankPos (clean DPO!)
+    // 3. Hydrated ONLY the single chosen winner (#2) BEFORE Block 3 and relayed Block 2 pros/cons!
     expect(getGalleryItemAsync).toHaveBeenCalledTimes(1);
     expect(getGalleryItemAsync).toHaveBeenCalledWith("vis_2", "srch_live_999", 2);
+    expect(llmCalls[2]?.prompt).toContain(
+      "优点（默认原样保住）：暖白宣纸中轴构图与单束斜影契合东方仪式感",
+    );
+    expect(llmCalls[2]?.prompt).toContain(
+      "缺点（按需在实体替换或 toneAdjust 中修掉）：需清空青瓷花瓶与旧印章",
+    );
 
-    // 4. Final prompt + QA use Beat 3's concise object-only ban list without rawObject sentence leakage
+    // 4. Final prompt inherits pixel tone + textSlots with ZERO pink-elephant ban leakage, while QA keeps forbiddenFromRef!
     expect(res.track).toBe("adapt_reference");
     expect(res.candidateRefCount).toBe(6);
+    expect(res.rankedReferences?.map((r) => [r.index, r.score])).toEqual([
+      [2, 91],
+      [1, 74],
+    ]);
     expect(res.references).toHaveLength(1);
     expect(res.references[0]?.id).toBe("vis_2");
-    expect(res.prompt).toContain(
-      "画面核心主角（必须以真实、清晰、一眼可辨的形态呈现在画面中）：黑金中秋月饼礼盒、切面月饼",
-    );
-    expect(res.prompt).toContain("仅清除以下原图物体/原文：青瓷花瓶");
-    expect(res.prompt).toContain("母本构图与光影骨架");
-    expect(res.prompt).toContain("主标题「月相归圆」");
+    expect(res.prompt).toContain("全局继承（严格对齐图1像素本身）");
+    expect(res.prompt).toContain("- 顶部居中主竖排大字位 → 「月相归圆」");
+    expect(res.prompt).not.toContain("青瓷花瓶");
     expect(res.qaPlan?.expectedCopy).toEqual(
       expect.arrayContaining(["月相归圆", "中秋限定礼盒", "早鸟价198元"]),
     );
     expect(res.qaPlan?.referenceEssence?.forbiddenFromRef).toEqual(["青瓷花瓶"]);
+  });
+
+  it("falls back cleanly to standalone original authoring (skipping hydration) when Block 2 judge returns 0", async () => {
+    const tinyJpeg = await makeTinyJpeg(180, 210, 220);
+    const getGalleryItemAsync = vi.fn();
+    const mockInsp = {
+      searchGallery: vi.fn(async () => ({
+        searchId: "srch_reject_all",
+        items: Array.from({ length: 3 }, (_, idx) => ({
+          id: `bad_${idx + 1}`,
+          source: "pinterest",
+          title: `不搭的图 ${idx + 1}`,
+          thumbnailUrl: `https://example.test/bad_${idx + 1}.webp`,
+          url: `https://example.test/bad_${idx + 1}.webp`,
+          domain: "editorial_poster",
+          style: "摄影",
+        })),
+      })),
+      getGalleryItemAsync,
+      getOriginalImageBuffer: vi.fn(async () => ({ contentType: "image/jpeg", body: tinyJpeg })),
+    } as unknown as LoomInspirationService;
+
+    const llmLabels: string[] = [];
+    const mockRuntime = {
+      run: vi.fn((req: { runId: string }) => {
+        let text: string;
+        if (req.runId.startsWith("visual-creative-spark")) {
+          llmLabels.push("spark");
+          text = JSON.stringify({
+            goal: "激发夏日清爽下单",
+            tone: "明快亲切的新茶饮氛围",
+            subjects: ["青柠冷萃乌龙冰杯"],
+            visualProof: ["杯壁细密冷凝水珠"],
+            aestheticQuery: "夏日明快日光清爽商业感",
+            domain: "editorial_poster",
+            excludeWords: ["青柠", "乌龙"],
+            wantsText: true,
+          });
+        } else if (req.runId.startsWith("visual-ref-judge")) {
+          llmLabels.push("judge");
+          text = JSON.stringify({
+            items: [
+              {
+                index: 1,
+                score: 54,
+                pros: "构图规整",
+                cons: "暗黑工业风格调割裂",
+                howToUse: "改造成本太高不建议用",
+              },
+              {
+                index: 2,
+                score: 41,
+                pros: "色调明快",
+                cons: "画面过满放不下字",
+                howToUse: "不建议用",
+              },
+            ],
+            summary: "候选全部低于及格线，弃选转原创",
+          });
+        } else {
+          llmLabels.push("original");
+          text = JSON.stringify({
+            idea: "午后日光穿透挂满水珠的青柠冷萃冰杯",
+            scene: "明亮户外木桌上两杯挂满细密水珠的青柠冷萃乌龙，阳光打透冰块与茶汤",
+            light: "明快夏日侧逆自然日光",
+            palette: "晴空蓝40% 明黄30% 琥珀茶色30%",
+            headline: "青柠冷萃乌龙",
+            subhead: "第二杯半价",
+            microText: ["清爽解腻"],
+            copyPlacement: "顶部留白排主标题，底部居中醒目排第二杯半价",
+          });
+        }
+        return (async function* () {
+          yield { type: "text", text };
+          yield { type: "done", text };
+        })();
+      }),
+    } as unknown as AgentRuntime;
+
+    const res = await directPosterPrompt({
+      prompt: "做一张青柠冷萃乌龙海报，第二杯半价",
+      inspirationService: mockInsp,
+      runtime: mockRuntime,
+      runModel: { provider: "google", model: "gemini-4-hydrogen" } as unknown as AgentRunModel,
+      enableInTests: true,
+    });
+
+    expect(llmLabels).toEqual(["spark", "judge", "original"]);
+    expect(getGalleryItemAsync).not.toHaveBeenCalled();
+    expect(res.track).toBe("original_concept");
+    expect(res.references).toEqual([]);
+    expect(res.prompt).toContain("主标题「青柠冷萃乌龙」");
   });
 
   it("handles non-poster pure visual (3D icon) cleanly with wantsText=false and zero forced headlines", async () => {
@@ -242,6 +365,7 @@ describe("poster-director (4-Node Creative Visual Closed Loop)", () => {
       run: vi.fn((req: { runId: string }) => {
         const text = req.runId.startsWith("visual-creative-spark")
           ? JSON.stringify({
+              subjects: ["磨砂玻璃耳机3D图标"],
               creativeIdea: "将降噪耳机抽象为悬浮半透光学棱镜环，折射一缕冷青焦散光",
               aestheticQuery:
                 "极简纯白浅灰居中孤立3D玻璃折射物体，柔和棚拍漫射光，无文字干净负空间",
@@ -251,17 +375,27 @@ describe("poster-director (4-Node Creative Visual Closed Loop)", () => {
               wantsText: false,
               aspectHint: "1:1",
             })
-          : JSON.stringify({
-              track: "adapt_reference",
-              selectedRefIndex: 1,
-              selectedRefReason: "玻璃折射焦散与浅灰留白质感极佳",
-              borrowFromRef: "借鉴图1的半透磨砂玻璃折射光学与纯净浅灰负空间",
-              banFromRef: "彻底替换原几何体，严禁保留任何原图标轮廓",
-              forbiddenFromRef: ["原透明立方体"],
-              subjectScene: "一枚半透磨砂玻璃与阳极氧化银融合的耳机立体图标悬浮于浅灰柔光空间正中",
-              materialAndLight: "100mm微距棚拍漫射柔光与微妙冷青焦散光斑",
-              palette: "浅灰白80% 冰川银15% 淡青5%",
-            });
+          : req.runId.startsWith("visual-ref-judge")
+            ? JSON.stringify({
+                items: [
+                  {
+                    index: 1,
+                    score: 89,
+                    pros: "玻璃折射焦散与浅灰留白质感极佳",
+                    cons: "需清空原几何体轮廓",
+                    howToUse: "保留半透玻璃光学折射与浅灰负空间，替换为降噪耳机立体图标",
+                  },
+                ],
+                summary: "首选1号玻璃折射留白",
+              })
+            : JSON.stringify({
+                toneAdjust: "",
+                changes: [
+                  "将原图中央几何体替换为一枚半透磨砂玻璃与阳极氧化银融合的耳机立体图标，保持同等受光与柔和阴影",
+                ],
+                textSlots: [],
+                qaBanWords: ["原透明立方体"],
+              });
         return (async function* () {
           yield { type: "text", text };
           yield { type: "done", text };

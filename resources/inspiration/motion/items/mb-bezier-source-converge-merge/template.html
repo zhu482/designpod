@@ -1,0 +1,687 @@
+<!-- MOTION BLOCK: mb-bezier-source-converge-merge | ShotCraft Apache-2.0 (bezier-source-converge-merge) + DesignPod Ethereal Mist & Obsidian | High-DPI Canvas Bezier arc-length convergence -->
+<section
+  class="mb-bscm"
+  data-motion-id="mb-bezier-source-converge-merge"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播多源贝塞尔曲线汇流吞并动效"
+>
+  <div class="mb-bscm__backdrop" aria-hidden="true">
+    <div class="mb-bscm__glow"></div>
+    <div class="mb-bscm__dots"></div>
+  </div>
+
+  <!-- High-DPI Canvas renders the 4 Bezier curves, reverse erase, comet packets & receiving ripple -->
+  <canvas class="mb-bscm__canvas" aria-hidden="true"></canvas>
+
+  <!-- Synchronized DOM layer for crisp ceramic source nodes, hub disc, KPI burst & word-by-word caption -->
+  <div class="mb-bscm__dom-layer">
+    <div class="mb-bscm__node" data-node="0" aria-label="截图来源">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3.5" y="5" width="17" height="14" rx="2.4" />
+        <path d="M3.5 9h17" />
+        <path d="M6.2 7h.01M8.4 7h.01" />
+      </svg>
+    </div>
+    <div class="mb-bscm__node" data-node="1" aria-label="镜头卡来源">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="6.5" y="7.5" width="12" height="13" rx="2.2" />
+        <path d="M9.5 4.5h7.8c1.2 0 2.2 1 2.2 2.2v9.8" />
+        <path d="M9.3 12h6.4M9.3 15.5h4" />
+      </svg>
+    </div>
+    <div class="mb-bscm__node" data-node="2" aria-label="代码来源">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M8.5 7 3.8 12l4.7 5M15.5 7l4.7 5-4.7 5" />
+        <path d="M13.2 5.5 10.8 18.5" />
+      </svg>
+    </div>
+    <div class="mb-bscm__node" data-node="3" aria-label="声音来源">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 12h.01M7.4 9.2v5.6M10.6 5.8v12.4M13.8 8.4v7.2M17 10.4v3.2M20 12h.01" />
+      </svg>
+    </div>
+
+    <div class="mb-bscm__hub" aria-hidden="true">
+      <div class="mb-bscm__hub-mark">
+        <span class="mb-bscm__frame mb-bscm__frame--tl"></span>
+        <span class="mb-bscm__frame mb-bscm__frame--tr"></span>
+        <span class="mb-bscm__frame mb-bscm__frame--bl"></span>
+        <span class="mb-bscm__frame mb-bscm__frame--br"></span>
+        <span class="mb-bscm__hub-core"></span>
+      </div>
+    </div>
+
+    <div class="mb-bscm__kpi" data-slot="kpi_label">4 → 1 UNIFIED</div>
+
+    <div class="mb-bscm__caption" data-slot="caption">
+      <span>From</span><span>screenshot</span><span>to</span><span>showreel</span>
+    </div>
+  </div>
+
+  <footer class="mb-bscm__meta">
+    <span class="mb-bscm__tag">BEZIER CONVERGE · 4 → 1 · ARC-LENGTH</span>
+    <span class="mb-bscm__cue">点击画面重播</span>
+  </footer>
+</section>
+<style data-motion-block="mb-bezier-source-converge-merge">
+  .mb-bscm {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+  }
+  .mb-bscm:focus-visible {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-bscm__backdrop {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .mb-bscm__glow {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 52% 58% at 68% 48%, color-mix(in srgb, var(--accent) 14%, transparent) 0%, transparent 72%),
+      radial-gradient(ellipse 46% 42% at 24% 26%, color-mix(in srgb, var(--surface) 84%, transparent) 0%, transparent 72%);
+  }
+  .mb-bscm__dots {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 9%, transparent) 1px, transparent 1.25px);
+    background-size: 28px 28px;
+    -webkit-mask-image: radial-gradient(ellipse 76% 68% at 50% 50%, color-mix(in srgb, var(--ink) 66%, transparent), transparent 88%);
+    mask-image: radial-gradient(ellipse 76% 68% at 50% 50%, color-mix(in srgb, var(--ink) 66%, transparent), transparent 88%);
+  }
+  .mb-bscm__canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .mb-bscm__dom-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .mb-bscm__node {
+    position: absolute;
+    left: 0;
+    top: 0;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    background: linear-gradient(
+      180deg,
+      var(--surface) 0%,
+      color-mix(in srgb, var(--surface) 82%, var(--surface-subtle, var(--bg))) 100%
+    );
+    border: 1px solid color-mix(in srgb, var(--ink) 12%, var(--line));
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--surface) 96%, transparent),
+      var(--shadow-card, 0 10px 26px color-mix(in srgb, var(--ink) 10%, transparent));
+    will-change: transform, width, height, opacity;
+  }
+  .mb-bscm__node[data-node="0"] { color: var(--ink); }
+  .mb-bscm__node[data-node="1"] { color: color-mix(in srgb, var(--ink) 80%, var(--muted)); }
+  .mb-bscm__node[data-node="2"] { color: color-mix(in srgb, var(--ink) 56%, var(--muted)); }
+  .mb-bscm__node[data-node="3"] { color: var(--muted); }
+  .mb-bscm__node svg {
+    display: block;
+    width: 46%;
+    height: 46%;
+  }
+  .mb-bscm__hub {
+    position: absolute;
+    left: 0;
+    top: 0;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    background: linear-gradient(
+      180deg,
+      var(--surface) 0%,
+      color-mix(in srgb, var(--surface) 84%, var(--surface-subtle, var(--bg))) 100%
+    );
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, var(--line));
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--surface) 96%, transparent),
+      var(--shadow-elevated, 0 20px 44px color-mix(in srgb, var(--ink) 14%, transparent));
+    will-change: transform, opacity;
+  }
+  .mb-bscm__hub-mark {
+    position: relative;
+    width: 56%;
+    height: 56%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mb-bscm__frame {
+    position: absolute;
+    width: 34%;
+    height: 34%;
+    border-color: var(--ink);
+    border-style: solid;
+    border-width: 0;
+    border-radius: 3px;
+  }
+  .mb-bscm__frame--tl { top: 0; left: 0; border-top-width: 2.8px; border-left-width: 2.8px; }
+  .mb-bscm__frame--tr { top: 0; right: 0; border-top-width: 2.8px; border-right-width: 2.8px; }
+  .mb-bscm__frame--bl { bottom: 0; left: 0; border-bottom-width: 2.8px; border-left-width: 2.8px; }
+  .mb-bscm__frame--br { bottom: 0; right: 0; border-bottom-width: 2.8px; border-right-width: 2.8px; }
+  .mb-bscm__hub-core {
+    width: 28%;
+    height: 28%;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 58%, transparent);
+  }
+  .mb-bscm__kpi {
+    position: absolute;
+    left: 0;
+    top: 0;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line));
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 16%, transparent);
+    will-change: transform, opacity;
+  }
+  .mb-bscm__caption {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 7px;
+    white-space: nowrap;
+    font-size: clamp(19px, 2.5vw, 25px);
+    font-weight: 660;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    will-change: transform, opacity;
+  }
+  .mb-bscm__caption span {
+    display: inline-block;
+    color: var(--muted);
+    will-change: color, letter-spacing;
+  }
+  .mb-bscm__meta {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .mb-bscm__tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-bscm__cue {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    border: 1px solid var(--line);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-bscm__node {
+      opacity: 0 !important;
+    }
+    .mb-bscm__hub,
+    .mb-bscm__kpi,
+    .mb-bscm__caption {
+      opacity: 1 !important;
+    }
+    .mb-bscm__caption span {
+      color: var(--ink) !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-bezier-source-converge-merge">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-bezier-source-converge-merge"] = function mountBezierConverge(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const canvas = root.querySelector(".mb-bscm__canvas");
+    const ctx = canvas ? canvas.getContext("2d") : null;
+    const nodeEls = Array.from(root.querySelectorAll(".mb-bscm__node"));
+    const hubEl = root.querySelector(".mb-bscm__hub");
+    const kpiEl = root.querySelector(".mb-bscm__kpi");
+    const captionEl = root.querySelector(".mb-bscm__caption");
+    const capWords = Array.from(root.querySelectorAll(".mb-bscm__caption span"));
+
+    // Exact logical ShotCraft stage coordinates (480x270 viewport, 440x240 centered grid)
+    const LOG_W = 480;
+    const LOG_H = 270;
+    const BOX_X = 20;
+    const BOX_Y = 15;
+    const XC = 332;
+    const YC = 120;
+    const SRC_Y = [36, 92, 148, 204];
+    const BADGE_SIZE = 46;
+    const SHIFT = 352 - 240; // Pans hub (20+332) to exact horizontal center (240)
+    const LINE_LEN = 96; // -22 -> 74
+    const SAMPLES = 1600;
+    const TAIL = 9;
+    const TAIL_GAP = 0.0055;
+    const CYCLES = Math.max(1, Math.round(typeof opts.packet_cycles === "number" ? opts.packet_cycles : 2));
+    const PIVOT = Math.max(0.55, Math.min(0.88, typeof opts.suction_pivot === "number" ? opts.suction_pivot : 0.75));
+
+    const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    const lerp = (t, a, b) => a + (b - a) * t;
+    const outQuad = (t) => t * (2 - t);
+    const outCubic = (t) => 1 - Math.pow(1 - t, 3);
+    const inOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const outBack = (t, s = 1.70158) => 1 + (s + 1) * Math.pow(t - 1, 3) + s * Math.pow(t - 1, 2);
+
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp01(u - x / dx);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    const E_OUT = bezier(0.22, 1, 0.36, 1);
+    const E_SMOOTH = bezier(0.65, 0, 0.35, 1);
+    const E_OVER = bezier(0.34, 1.45, 0.64, 1);
+    const seg = (t, t0, t1, fn = (x) => x) => fn(clamp01((t - t0) / Math.max(0.0001, t1 - t0)));
+
+    function cubicPt(y0, u) {
+      const v = 1 - u;
+      return {
+        x: v * v * v * 74 + 3 * v * v * u * 186 + 3 * v * u * u * 214 + u * u * u * XC,
+        y: v * v * v * y0 + 3 * v * v * u * y0 + 3 * v * u * u * YC + u * u * u * YC,
+      };
+    }
+
+    // Build exact arc-length lookup tables once (zero DOM dependency, deterministic)
+    const GEOMS = SRC_Y.map((y0) => {
+      const cum = [0];
+      let px = 74;
+      let py = y0;
+      let acc = 0;
+      for (let k = 1; k <= SAMPLES; k++) {
+        const p = cubicPt(y0, k / SAMPLES);
+        acc += Math.hypot(p.x - px, p.y - py);
+        cum.push(acc);
+        px = p.x;
+        py = p.y;
+      }
+      const len = LINE_LEN + acc;
+      const pointAt = (s) => {
+        const sc = Math.max(0, Math.min(len, s));
+        if (sc <= LINE_LEN) return { x: -22 + sc, y: y0 };
+        const target = sc - LINE_LEN;
+        let lo = 0;
+        let hi = SAMPLES;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (cum[mid] < target) lo = mid + 1;
+          else hi = mid;
+        }
+        const i = Math.max(1, lo);
+        const s0 = cum[i - 1];
+        const s1 = cum[i];
+        const u = (i - 1 + (s1 > s0 ? (target - s0) / (s1 - s0) : 0)) / SAMPLES;
+        return cubicPt(y0, u);
+      };
+      return { y0, len, pointAt, f0: LINE_LEN / len };
+    });
+
+    const probe = document.createElement("span");
+    probe.style.cssText = "position:absolute;width:0;height:0;visibility:hidden;pointer-events:none;";
+    root.appendChild(probe);
+
+    function parseRgb(str) {
+      const m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(str || "");
+      return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [91, 99, 211];
+    }
+
+    function readPalette() {
+      const getCol = (expr) => {
+        probe.style.color = "";
+        probe.style.color = expr;
+        return parseRgb(getComputedStyle(probe).color);
+      };
+      const bg = getCol("var(--bg)");
+      const lum = (0.2126 * bg[0] + 0.7152 * bg[1] + 0.0722 * bg[2]) / 255;
+      const ink = getCol("var(--ink)");
+      const muted = getCol("var(--muted)");
+      const accent = getCol("var(--accent)");
+      const accentHi = [
+        lerp(0.32, accent[0], 255),
+        lerp(0.32, accent[1], 255),
+        lerp(0.32, accent[2], 255),
+      ];
+      return { isDark: lum < 0.45, ink, muted, accent, accentHi };
+    }
+
+    const rgba = (c, a) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${clamp01(a).toFixed(3)})`;
+    const mixRgb = (q, a, b) =>
+      `rgb(${Math.round(lerp(q, a[0], b[0]))},${Math.round(lerp(q, a[1], b[1]))},${Math.round(lerp(q, a[2], b[2]))})`;
+
+    let viewW = 924;
+    let viewH = 520;
+    let dpr = 1;
+    let scale = 1.9;
+    let offsetX = 0;
+    let offsetY = 0;
+
+    function measure() {
+      const rect = root.getBoundingClientRect();
+      viewW = Math.max(280, rect.width || 924);
+      viewH = Math.max(280, rect.height || 520);
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (canvas) {
+        canvas.width = Math.round(viewW * dpr);
+        canvas.height = Math.round(viewH * dpr);
+      }
+      // Uniformly fit 480x270 stage with breathing room
+      scale = Math.min((viewW * 0.96) / LOG_W, (viewH * 0.9) / LOG_H);
+      offsetX = (viewW - LOG_W * scale) / 2;
+      offsetY = (viewH - LOG_H * scale) / 2;
+    }
+
+    function applyProgress(t) {
+      const tt = reduced ? 1 : clamp01(t);
+      const pal = readPalette();
+
+      const conv = seg(tt, 0.34, 0.74, inOutCubic);
+      const erase = seg(tt, 0.78, 0.9, outQuad);
+      const pkCycle = (seg(tt, 0.1, 0.74, (x) => x) * CYCLES) % 1;
+      const pan = seg(tt, 0.76, 0.93, E_SMOOTH);
+      const shiftX = -pan * SHIFT;
+
+      const toPxX = (lx) => offsetX + (BOX_X + shiftX + lx) * scale;
+      const toPxY = (ly) => offsetY + (BOX_Y + ly) * scale;
+
+      // ── High-DPI Canvas pass: curves, comet packets & receiving ripple ──
+      if (ctx) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, viewW, viewH);
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        // 1. Curves with ink-gradient stroke (left light -> hub strong)
+        const strokeGrad = ctx.createLinearGradient(toPxX(-22), 0, toPxX(XC), 0);
+        strokeGrad.addColorStop(0, rgba(pal.muted, pal.isDark ? 0.3 : 0.42));
+        strokeGrad.addColorStop(0.5, rgba(pal.muted, pal.isDark ? 0.62 : 0.75));
+        strokeGrad.addColorStop(1, rgba(pal.ink, pal.isDark ? 0.88 : 0.92));
+
+        GEOMS.forEach((geom, i) => {
+          const draw = seg(tt, 0.04 + i * 0.045, 0.04 + i * 0.045 + 0.17, outQuad);
+          const alpha = draw * (1 - clamp01((erase - 0.85) / 0.15));
+          if (alpha <= 0.002) return;
+
+          // Visible arc interval [sStart, sEnd]
+          const sStart = erase > 0 ? erase * geom.len : 0;
+          const sEnd = erase > 0 ? geom.len : draw * geom.len;
+          if (sEnd <= sStart + 0.5) return;
+
+          const steps = Math.max(16, Math.ceil((sEnd - sStart) / 3));
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.strokeStyle = strokeGrad;
+          ctx.lineWidth = Math.max(1, 1.05 * scale);
+          ctx.beginPath();
+          for (let k = 0; k <= steps; k++) {
+            const p = geom.pointAt(lerp(k / steps, sStart, sEnd));
+            const px = toPxX(p.x);
+            const py = toPxY(p.y);
+            if (k === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // 2. Comet-tail accent data packets along each curve
+        const pkOn = seg(tt, 0.1, 0.16) * (1 - seg(tt, 0.7, 0.76));
+        if (pkOn > 0.01) {
+          GEOMS.forEach((geom, i) => {
+            const ph = (pkCycle + i * 0.13) % 1;
+            const pkOp = pkOn * (1 - Math.abs(ph - 0.5) * 0.6);
+            if (pkOp <= 0.01) return;
+
+            for (let j = TAIL; j >= 1; j--) {
+              const pj = ph - j * TAIL_GAP;
+              if (pj < 0) continue;
+              const q = geom.pointAt(geom.len * (geom.f0 + (1 - geom.f0) * pj));
+              const r = 2.6 * (1 - j / (TAIL + 1)) * scale;
+              ctx.fillStyle = rgba(pal.accent, pkOp * 0.42 * (1 - j / (TAIL + 1)));
+              ctx.beginPath();
+              ctx.arc(toPxX(q.x), toPxY(q.y), r, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            const head = geom.pointAt(geom.len * (geom.f0 + (1 - geom.f0) * ph));
+            const hx = toPxX(head.x);
+            const hy = toPxY(head.y);
+            const hr = 3.2 * scale;
+            const grad = ctx.createRadialGradient(hx - hr * 0.3, hy - hr * 0.3, hr * 0.1, hx, hy, hr);
+            grad.addColorStop(0, rgba(pal.accentHi, pkOp));
+            grad.addColorStop(1, rgba(pal.accent, pkOp));
+            ctx.save();
+            ctx.shadowColor = rgba(pal.accent, 0.55 * pkOp);
+            ctx.shadowBlur = 5 * scale;
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(hx, hy, hr, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          });
+        }
+
+        // 3. Receiving accent ripple ring at merge peak
+        const ripple = seg(tt, 0.72, 0.86, E_OUT);
+        if (ripple > 0.002 && ripple < 0.998) {
+          const rx = toPxX(XC);
+          const ry = toPxY(YC);
+          const rr = (BADGE_SIZE / 2) * lerp(ripple, 1, 2.25) * scale;
+          ctx.save();
+          ctx.strokeStyle = rgba(pal.accent, (1 - ripple) * 0.65);
+          ctx.lineWidth = Math.max(1.2, 1.3 * (1 - ripple * 0.5) * scale);
+          ctx.beginPath();
+          ctx.arc(rx, ry, rr, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // ── DOM Layer: source nodes glide along true arc-length curve ──
+      GEOMS.forEach((geom, i) => {
+        const el = nodeEls[i];
+        if (!el) return;
+        const frac = geom.f0 + (1 - geom.f0) * conv;
+        const pt = geom.pointAt(geom.len * frac);
+        const sizeLog = conv < PIVOT
+          ? lerp(conv / PIVOT, 44, 15)
+          : lerp((conv - PIVOT) / (1 - PIVOT), 15, 0);
+        const sizePx = Math.max(0.1, sizeLog * scale);
+        const appear = seg(tt, 0.02 + i * 0.04, 0.02 + i * 0.04 + 0.1, E_OVER);
+        const appearOp = seg(tt, 0.02 + i * 0.04, 0.02 + i * 0.04 + 0.06, E_OUT);
+        const nodeOp = appearOp * (conv > 0.92 ? clamp01((1 - conv) / 0.08) : 1);
+
+        el.style.width = `${sizePx.toFixed(2)}px`;
+        el.style.height = `${sizePx.toFixed(2)}px`;
+        el.style.opacity = nodeOp.toFixed(3);
+        el.style.transform = `translate(${(toPxX(pt.x) - sizePx / 2).toFixed(2)}px, ${(toPxY(pt.y) - sizePx / 2).toFixed(2)}px) scale(${appear.toFixed(3)})`;
+      });
+
+      // Hub badge breathing & merge pulse
+      const bp = seg(tt, 0.16, 0.26, outCubic);
+      const badgeScale =
+        lerp(bp, 0.7, 1) *
+        (1 + seg(tt, 0.7, 0.78, outBack) * 0.14 - seg(tt, 0.78, 0.86, outQuad) * 0.14);
+      if (hubEl) {
+        const hSize = BADGE_SIZE * scale;
+        hubEl.style.width = `${hSize.toFixed(2)}px`;
+        hubEl.style.height = `${hSize.toFixed(2)}px`;
+        hubEl.style.opacity = bp.toFixed(3);
+        hubEl.style.transform = `translate(${(toPxX(XC) - hSize / 2).toFixed(2)}px, ${(toPxY(YC) - hSize / 2).toFixed(2)}px) scale(${badgeScale.toFixed(4)})`;
+      }
+
+      // Unified KPI burst pill popping just above hub on merge
+      const kpiIn = seg(tt, 0.73, 0.82, E_OVER);
+      const kpiOp = seg(tt, 0.72, 0.79, E_OUT);
+      if (kpiEl) {
+        const kx = toPxX(XC);
+        const ky = toPxY(YC - 38);
+        kpiEl.style.opacity = kpiOp.toFixed(3);
+        kpiEl.style.transform = `translate(-50%, -50%) translate(${kx.toFixed(2)}px, ${(ky + (1 - kpiOp) * 10).toFixed(2)}px) scale(${lerp(kpiIn, 0.8, 1).toFixed(3)})`;
+      }
+
+      // Word-by-word darkening caption beneath the centered hub
+      const capShow = seg(tt, 0.83, 0.9, E_OUT);
+      const capInn = seg(tt, 0.84, 0.96);
+      const capSt = 0.78 / Math.max(1, capWords.length);
+      const capWin = capSt * 1.5;
+      if (captionEl) {
+        const cx = toPxX(XC);
+        const cy = toPxY(YC + 42);
+        captionEl.style.opacity = capShow.toFixed(3);
+        captionEl.style.transform = `translate(-50%, -50%) translate(${cx.toFixed(2)}px, ${(cy + (1 - capShow) * 8).toFixed(2)}px)`;
+      }
+      capWords.forEach((span, i) => {
+        const q = clamp01((capInn - i * capSt) / capWin);
+        span.style.color = mixRgb(q, pal.muted, pal.ink);
+        span.style.letterSpacing = `${(-0.012 - 0.02 * (1 - q)).toFixed(4)}em`;
+      });
+    }
+
+    let destroyed = false;
+    let rafId = 0;
+    let externalLocked = false;
+    let lastT = reduced ? 1 : 0;
+    let startTs = performance.now();
+    const RUN_MS = 5600;
+    const LOOP_MS = 6300;
+
+    function tickLoop(now) {
+      if (destroyed || externalLocked) {
+        rafId = 0;
+        return;
+      }
+      const elapsed = (now - startTs) % LOOP_MS;
+      lastT = Math.min(1, elapsed / RUN_MS);
+      applyProgress(lastT);
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function startAuto() {
+      if (reduced || rafId) return;
+      startTs = performance.now();
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastT = clamp01(typeof t === "number" ? t : 0);
+      applyProgress(lastT);
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      externalLocked = false;
+      startTs = performance.now();
+      lastT = 0;
+      applyProgress(0);
+      if (!rafId) rafId = requestAnimationFrame(tickLoop);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+    root.setMotionProgress = setProgress;
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            measure();
+            applyProgress(lastT);
+          })
+        : null;
+    if (ro) ro.observe(root);
+
+    const mo =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => applyProgress(lastT))
+        : null;
+    if (mo) mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+
+    measure();
+    applyProgress(lastT);
+    if (!reduced) startAuto();
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        if (mo) mo.disconnect();
+        if (probe.parentNode) probe.parentNode.removeChild(probe);
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

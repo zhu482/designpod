@@ -1,0 +1,128 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-crash-zoom-punch",
+  "name": "战术锁定急推撞停聚焦",
+  "name_en": "Ballistic Crash Zoom Impact Punch",
+  "category": "camera-spatial",
+  "tags": [
+    "crash-zoom",
+    "impact",
+    "target-lock",
+    "hud",
+    "shockwave",
+    "screen-shake",
+    "急推撞停",
+    "取景锁定",
+    "冲击波",
+    "重点特写"
+  ],
+  "content_shape": "single-hero-media",
+  "narrative_jobs": [
+    "focus-on-detail",
+    "reveal-payoff"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "callout",
+    "reveal",
+    "showcase"
+  ],
+  "requires_assets": [
+    "single-image"
+  ],
+  "feel": "heavy",
+  "quality_score": 9.4,
+  "risk_tier": "safe",
+  "summary": "纯 CSS 取景框在全景监视网格中 snappy 跳格扫描并锁定目标卡片（LOCK 04），经 8 帧预备微退后执行 6 帧对数空间急推（0.76× → 2.4×），撞停瞬间零回弹触发冲击帧、双道扩散冲击波环与高频指数衰减震屏（6 帧收干），随后单次扫描线掠过画面并错峰落位左右 HUD 参数读数。",
+  "use_when": [
+    "需要用强重量感把观众视线一拍按到核心模块或关键实拍画面",
+    "产品亮点点名、优先级 P0 宣告或工程级参数特写镜头",
+    "配合高清单图营造监视器锁定与战术聚焦氛围"
+  ],
+  "avoid_when": [
+    "需要柔和舒缓呼吸感的品牌情绪展示",
+    "目标图片分辨率过低难以支撑 2.4× 特写放大"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏下将左右 HUD 读数收拢至底部紧凑条，保留锁定跳格与撞停聚焦",
+    "reduced_motion": "关闭跳格急推、震屏与冲击波，直接呈现高清锁定终态与 HUD 读数"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "全景与急推锁定特写的高清主体摄影图"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": false,
+      "desc": "右侧主聚焦大号代号（默认 P0）"
+    },
+    {
+      "key": "subtitle",
+      "type": "text",
+      "required": false,
+      "desc": "右侧说明文案"
+    }
+  ],
+  "params": {
+    "target_zoom": {
+      "default": 2.4,
+      "range": [
+        1.8,
+        2.8
+      ],
+      "desc": "急推撞停目标放大倍率"
+    },
+    "shake_amp": {
+      "default": 14,
+      "range": [
+        0,
+        20
+      ],
+      "desc": "撞停瞬间高频抖动初始幅度（px）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:crash-impact",
+    "license": "Apache-2.0"
+  }
+}

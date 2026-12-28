@@ -3,9 +3,10 @@ import type { AgentInputImage } from "@designpod/adapter-kit";
 import type {
   LoomImageRole,
   LoomImageSafeZone,
+  LoomImageShotRole,
   LoomImageTreatment,
 } from "@designpod/studio-engine/web-design";
-import { isLoomImageTreatment } from "@designpod/studio-engine/web-design";
+import { isLoomImageShotRole, isLoomImageTreatment } from "@designpod/studio-engine/web-design";
 
 export interface StreamingHtmlImageSlot {
   readonly slot: string;
@@ -13,6 +14,7 @@ export interface StreamingHtmlImageSlot {
   readonly aspectRatio: string;
   readonly safeZone?: LoomImageSafeZone | undefined;
   readonly role?: LoomImageRole | undefined;
+  readonly shotRole?: LoomImageShotRole | undefined;
   readonly treatment?: LoomImageTreatment | undefined;
   readonly cutout: boolean;
   readonly bgHex?: string | undefined;
@@ -63,6 +65,25 @@ function escapeAttrValue(raw: string): string {
     .replaceAll('"', "&quot;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;");
+}
+
+/**
+ * Returns true when an `<img src="data:image/...">` is merely a tiny blank/transparent
+ * placeholder (such as a 1×1 transparent GIF `R0lGODlh...` or tiny SVG stub emitted while
+ * streaming) rather than a real embedded raster photograph.
+ */
+function isPlaceholderDataImageSrc(src: string): boolean {
+  if (!/^data:image\//i.test(src)) return false;
+  if (src.length < 512) return true;
+  if (/^data:image\/gif;base64,R0lGOD/i.test(src)) return true;
+  return false;
+}
+
+function hasRealHydratedImageSrc(attrs: string): boolean {
+  const existingSrc = readHtmlAttr(attrs, "src");
+  if (!existingSrc) return false;
+  if (isPlaceholderDataImageSrc(existingSrc)) return false;
+  return /^(?:https?:|\/api\/|data:image\/)/i.test(existingSrc);
 }
 
 export function normalizeImageAspectRatio(raw?: string): string {
@@ -244,9 +265,8 @@ export function extractDeclaredImageSlotsFromHtml(
     const prompt = (match[3] ?? match[4] ?? "").trim();
     if (!prompt) continue;
 
-    // Skip slots that already have a real non-empty http/api/data src
-    const existingSrc = readHtmlAttr(attrs, "src");
-    if (existingSrc && /^(?:https?:|\/api\/|data:image\/)/i.test(existingSrc)) continue;
+    // Skip slots that already have a real non-placeholder http/api/data src
+    if (hasRealHydratedImageSrc(attrs)) continue;
 
     const existingSlotId = readHtmlAttr(attrs, "data-loom-img-slot");
     let slotId = existingSlotId || `stream-slot-${slots.length + 1}`;
@@ -261,6 +281,10 @@ export function extractDeclaredImageSlotsFromHtml(
     const rawRole = readHtmlAttr(attrs, "data-loom-image-role");
     const role: LoomImageRole | undefined =
       rawRole === "atmosphere" || rawRole === "subject" ? rawRole : undefined;
+    const rawShotRole = readHtmlAttr(attrs, "data-loom-shot-role");
+    const shotRole: LoomImageShotRole | undefined = isLoomImageShotRole(rawShotRole)
+      ? rawShotRole
+      : undefined;
     const rawTreatment = readHtmlAttr(attrs, "data-loom-treatment");
     const treatment: LoomImageTreatment | undefined = isLoomImageTreatment(rawTreatment)
       ? rawTreatment
@@ -278,6 +302,7 @@ export function extractDeclaredImageSlotsFromHtml(
       aspectRatio,
       ...(safeZone ? { safeZone } : {}),
       ...(role ? { role } : {}),
+      ...(shotRole ? { shotRole } : {}),
       ...(treatment ? { treatment } : {}),
       cutout,
       ...(bgHex ? { bgHex } : {}),
@@ -307,8 +332,7 @@ export function stampStreamingImageSlotIds(
     (full, tag: string, attrs: string, dqPrompt?: string, sqPrompt?: string) => {
       const prompt = (dqPrompt ?? sqPrompt ?? "").trim();
       if (!prompt || cursor >= cap) return full;
-      const existingSrc = readHtmlAttr(attrs, "src");
-      if (existingSrc && /^(?:https?:|\/api\/|data:image\/)/i.test(existingSrc)) return full;
+      if (hasRealHydratedImageSrc(attrs)) return full;
 
       cursor += 1;
       const existingSlotId = readHtmlAttr(attrs, "data-loom-img-slot");
@@ -374,6 +398,10 @@ export function finalizeDeclaredImageSlotsInHtml(
       .replace(/\s*\bdata-loom-aspect\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
       .replace(/\s*\bdata-loom-safe-zone\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
       .replace(/\s*\bdata-loom-image-role\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
+      .replace(/\s*\bdata-loom-shot-role\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
+      .replace(/\s*\bdata-loom-placement\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
+      .replace(/\s*\bdata-loom-fusion\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
+      .replace(/\s*\bdata-loom-intent\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
       .replace(/\s*\bdata-loom-cutout\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
       .replace(/\s*\bdata-loom-bg-hex\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
       .replace(/\s*\bsrc\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")

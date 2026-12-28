@@ -14,7 +14,12 @@ const ACP_FOLDER = "antigravity-acp";
  * (macOS keeps it in the keychain instead) and the settings that say which sign-in it uses. Only
  * linked, never read.
  */
-const SIGN_IN_FILES = ["acp_token.json", "acp_business_token.json", "settings.json"];
+const SIGN_IN_FILES = [
+  "acp_token.json",
+  "acp_business_token.json",
+  "antigravity-oauth-token",
+  "settings.json",
+];
 
 /**
  * The CLI's home for bots: a private folder of DesignPod's in place of `~/.gemini`, so the operator's

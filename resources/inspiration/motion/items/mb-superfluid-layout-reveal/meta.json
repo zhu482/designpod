@@ -1,0 +1,133 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-superfluid-layout-reveal",
+  "name": "超流体排版遮罩与双层图版切换",
+  "name_en": "Superfluid Layout Reveal",
+  "category": "transitions",
+  "tags": [
+    "superfluid",
+    "masked-text",
+    "rotated-reveal",
+    "split-curtain",
+    "editorial-switcher",
+    "遮罩显影",
+    "排版切换",
+    "双层裁切",
+    "画册布局",
+    "流变动画"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "unpack-steps",
+    "reveal-payoff"
+  ],
+  "energy_role": "choreographed",
+  "feel": "fluid",
+  "footprint": "full-viewport",
+  "mediums": [
+    "web",
+    "slides"
+  ],
+  "drivers": [
+    "click",
+    "timeline"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "reveal",
+    "navigate",
+    "showcase"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "quality_score": 9.1,
+  "risk_tier": "safe",
+  "summary": "流变式画册排版切换器。选择任意项目行或随进度 t 推进时，超大标题与说明文案按上游 SuperfluidLayout 物理参数执行遮罩旋转掀出（y: 150%、rotate: 15° → 0°，expo 缓动），右侧双层切缝摄影图版同步完成反向平移幕布升降与元信息滑入。",
+  "use_when": [
+    "品牌故事页、设计宣言或系列作品的沉浸式图文切换展示",
+    "需要优雅克制但富有物理惯性的文字逐行掀开体验",
+    "左侧索引目录配右侧大幅画册摄影的经典 2 栏编辑布局"
+  ],
+  "avoid_when": [
+    "需要同屏并排横向比较 4 张以上图片的画廊场景",
+    "极简工具栏或空间受限的单行小卡片"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏自动重排为图版在上、标题与项目切换列表在下的纵向布局，保留遮罩显影",
+    "reduced_motion": "禁用旋转掀出与双层幕布位移，切换项目时直接更新文案与摄影图版"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部眉题标签"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": false,
+      "desc": "初始主标题"
+    },
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "第 1 个项目伴生摄影图版"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "第 2 个项目伴生摄影图版"
+    },
+    {
+      "key": "photo_3",
+      "type": "image",
+      "required": true,
+      "desc": "第 3 个项目伴生摄影图版"
+    }
+  ],
+  "params": {
+    "tilt_deg": {
+      "default": 15,
+      "range": [6, 22],
+      "desc": "文字掀出时的起始旋转角度（对应上游 rotate: 15）"
+    },
+    "line_stagger": {
+      "default": 0.04,
+      "range": [0.02, 0.08],
+      "desc": "标题与正文行的错峰间隔（对应上游 0.04s）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "codrops/SuperfluidLayout",
+    "license": "MIT"
+  }
+}

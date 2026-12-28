@@ -1992,6 +1992,20 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                       }, 60);
                       toast.success(t`Attached design system "${asset.name}" to chat`);
                     }}
+                    onUseMotion={(motion) => {
+                      setInspirationOpen(false);
+                      handleWorkspaceModeChange("chat");
+                      window.setTimeout(() => {
+                        emitLoomCanvasEvent("loom:stage-composer-context", {
+                          id: `motion:${motion.id}`,
+                          kind: "canvas",
+                          label: t`Motion · ${motion.name.slice(0, 24)}`,
+                          hiddenContext: `[Motion inspiration reference: name="${motion.name}", motion_id="${motion.id}"${motion.summary ? `, summary="${motion.summary}"` : ""}. Call loom_inspiration({ action: "get_motion", item_id: "${motion.id}" }) to load the lossless HTML/CSS/JS template and bind it cleanly to the active DESIGN.md tokens.]`,
+                        });
+                        focusComposer();
+                      }, 60);
+                      toast.success(t`Attached motion "${motion.name}" to chat`);
+                    }}
                     onChatAboutReportItem={(payload) => {
                       setInspirationOpen(false);
                       handleWorkspaceModeChange("chat");

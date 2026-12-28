@@ -1,0 +1,123 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-unit-dot-swarm-regroup",
+  "name": "单位点阵群簇迁徙与比例重组",
+  "name_en": "Unit Dot Swarm Regroup",
+  "category": "data-callouts",
+  "tags": [
+    "dot-plot",
+    "swarm",
+    "canvas",
+    "regroup",
+    "ratio",
+    "clusters",
+    "kpi",
+    "点阵图",
+    "群簇迁徙",
+    "比例对比",
+    "数据叙事"
+  ],
+  "content_shape": "metric-series",
+  "narrative_jobs": [
+    "elevate-number",
+    "prove-contrast"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "section"
+  ],
+  "intents": [
+    "callout",
+    "compare",
+    "showcase"
+  ],
+  "requires_assets": [
+    "data-series"
+  ],
+  "feel": "fluid",
+  "quality_score": 9.6,
+  "risk_tier": "safe",
+  "summary": "144 颗高 DPI Canvas 立体圆珠（每颗代表 ≈90 次渲染）经四幕物理弹簧迁徙（stiffness 150 / damping 13，速度方向拉成胶囊形变）在矩阵散布、三组向日葵螺旋比例簇、堆叠柱状对比与等弧长点阵大数字“12,847”之间无缝归队，同步驱动抬头叙事文案、KPI 计数器与构成图例；支持点击底部标签直跳任意阵型。",
+  "use_when": [
+    "用“每一颗点代表真实用户或任务”讲清总量与构成的年度报告/发布会",
+    "需要同一批数据无缝切换网格分解、比例聚类与柱状对比的叙事段落",
+    "替代枯燥静态饼图的高品质信息图区块"
+  ],
+  "avoid_when": [
+    "需要精确到小数点后多位的财务审计明细表格",
+    "分组超过 6 类导致视觉噪点过高的复杂分类维度"
+  ],
+  "runtime": {
+    "engine": "canvas-2d",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏自动缩放簇间距与圆珠直径，保留四幕弹簧迁徙与底部点击切换阵型",
+    "reduced_motion": "跳过飞行拖尾与弹簧错峰，直接清晰切换各阶段最终阵型与数值"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部眉题来源与周期"
+    },
+    {
+      "key": "unit_note",
+      "type": "text",
+      "required": false,
+      "desc": "单颗圆珠代表的单位说明"
+    }
+  ],
+  "params": {
+    "dot_count": {
+      "default": 144,
+      "range": [
+        120,
+        160
+      ],
+      "desc": "画布单位圆珠总数（默认 144 颗）"
+    },
+    "stiffness": {
+      "default": 150,
+      "range": [
+        100,
+        240
+      ],
+      "desc": "迁徙弹簧刚度系数"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:unit-dot-swarm-regroup-v2",
+    "license": "Apache-2.0"
+  }
+}

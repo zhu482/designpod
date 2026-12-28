@@ -9,22 +9,19 @@
  *     1. `Deck DESIGN.md` owns visual skin (palette, polarity, typography, surface craft, weights).
  *     2. Slide outline & content structure owns zones & layout skeleton.
  *     3. Per-slide reference image is strictly optional detail/chart craft inspiration (100% re-skinned).
- * - Co-mounts shared specialist craft skills orthogonally (NEVER skipped just because `DESIGN.md`
- *   is bound):
- *     - Shared SVG Craft base (`skills/dp-web-design/references/svg-craft.md`) + PPT 1280×720 delta
- *       (`skills/dp-slides-design/references/slides-svg-craft.md`)
- *     - Shared Motion Director (`skills/dp-motion-director/SKILL.md`, fallback to
- *       `skills/dp-web-design/references/motion-and-scroll-narrative.md`) + PPT export-safe motion rules
+ * - Co-mounts layered cross-medium specialist lenses orthogonally (NEVER skipped just because
+ *   `DESIGN.md` is bound, and NEVER polluted with webpage scroll/WebGL rules):
+ *     - `dp-svg-craft` Kernel + Slides Lens (`skills/dp-svg-craft/SKILL.md` + `references/slides.md`)
+ *     - `dp-motion-director` Slides Lens (`skills/dp-motion-director/references/slides.md`)
  *     - Slide Media Craft (`skills/dp-slides-design/references/slides-media-motion-export.md` §1–§2)
  */
 
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
+  loadMotionDirectorMediumLens,
+  loadSvgCraftDirective,
+  loadVisualDirectorDirective,
   loadWebCraftReferenceMarkdown,
   MOTION_CRAFT_FILE,
-  SVG_CRAFT_FILE,
 } from "./craft-directives.js";
 import { buildCompactFontMenuPrompt } from "./font-catalog.js";
 import {
@@ -40,87 +37,18 @@ const SINGLE_SLIDE_SHELL_HEADER = [
   "AUTHORITY ORDER: (1) Locked `Deck DESIGN.md` & shared `<head>` `:root` tokens own 100% of palette, polarity, font families, surface materiality, border radius, and headline weight; (2) `<target-slide>` content & role own information hierarchy and zone split (1 clear focal point, <=2 zones); (3) any attached per-slide reference image is optional geometry/diagram detail craft only — strip its original colors/text and never force empty columns.",
 ].join("\n");
 
-const PPT_MOTION_GUARDRAIL_BLOCK = [
-  "[协同工艺 · 演示文稿翻页动效与导出安全红线（严禁覆盖 Deck DESIGN.md 配色与材质）]",
-  "- 用 `.loom-slide.is-active` 触发本页专属入场与微动效（速度感与节奏按题材与 `Deck DESIGN.md` 材质定制，优先用位移、裁切揭示、景深分层、SVG 路径描绘与聚焦强调，拒绝全员机械淡入淡出）。",
-  "- 每页动效严格用 GPU 合成属性（`transform` / `opacity` / `clip-path` / `stroke-dashoffset`），严禁阻塞翻页或留下 `opacity: 0` 死坑。",
-  '- 必须保证导出与审计安全：在 `@media (prefers-reduced-motion: reduce), print` 与 `html[data-loom-audit="1"]` 下全部元素立刻锁定为最终清晰态（`animation: none !important; opacity: 1 !important; transform: none !important;`）。',
-].join("\n");
-
-interface CachedMarkdown {
-  readonly mtimeMs: number;
-  readonly content: string;
-}
-
-const motionDirectorCache = new Map<string, CachedMarkdown>();
-let motionDirectorPathCache: string | null | undefined;
-
-function resolveMotionDirectorSkillPath(explicitStartDir?: string): string | undefined {
-  if (!explicitStartDir && motionDirectorPathCache !== undefined) {
-    return motionDirectorPathCache ?? undefined;
-  }
-  const startDirs = explicitStartDir
-    ? [explicitStartDir]
-    : [dirname(fileURLToPath(import.meta.url)), process.cwd()];
-  for (const start of startDirs) {
-    let cur = resolve(start);
-    for (let i = 0; i < 8; i += 1) {
-      const candidate = join(cur, "skills", "dp-motion-director", "SKILL.md");
-      if (existsSync(candidate)) {
-        if (!explicitStartDir) motionDirectorPathCache = candidate;
-        return candidate;
-      }
-      const parent = dirname(cur);
-      if (parent === cur) break;
-      cur = parent;
-    }
-  }
-  if (!explicitStartDir) motionDirectorPathCache = null;
-  return undefined;
-}
-
-function stripFrontmatter(md: string): string {
-  return md.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n*/, "").trim();
-}
-
 /**
- * Loads the shared Motion Director brain (`skills/dp-motion-director/SKILL.md`, with fallback to
- * `skills/dp-web-design/references/motion-and-scroll-narrative.md`) combined with PPT-specific
- * slide-transition & export-safety rules. Bounded cleanly for prompt-cache friendliness.
+ * Loads the dedicated PPT motion lens (`skills/dp-motion-director/references/slides.md`) paired
+ * with slide-specific export rules — zero webpage scroll/WebGL truncation hacks, bounded cleanly
+ * for prompt-cache friendliness.
  */
 export function loadSlidesMotionCraftDirective(options?: {
   readonly refsDirOverride?: string | undefined;
   readonly webRefsDirOverride?: string | undefined;
 }): string | undefined {
-  let sharedMotion = "";
-  const directorPath = resolveMotionDirectorSkillPath(options?.webRefsDirOverride);
-  if (directorPath) {
-    try {
-      const stat = statSync(directorPath);
-      if (stat.isFile()) {
-        const cached = motionDirectorCache.get(directorPath);
-        if (cached && cached.mtimeMs === stat.mtimeMs) {
-          sharedMotion = cached.content;
-        } else {
-          const raw = stripFrontmatter(readFileSync(directorPath, "utf8"));
-          const bounded = raw.slice(0, 3_600).trim();
-          if (bounded) {
-            motionDirectorCache.set(directorPath, { mtimeMs: stat.mtimeMs, content: bounded });
-            sharedMotion = bounded;
-          }
-        }
-      }
-    } catch {
-      // Fall back cleanly to web motion handbook below
-    }
-  }
-  if (!sharedMotion) {
-    sharedMotion =
-      loadWebCraftReferenceMarkdown(MOTION_CRAFT_FILE, options?.webRefsDirOverride)?.slice(
-        0,
-        3_200,
-      ) ?? "";
-  }
+  const slidesMotionLens =
+    loadMotionDirectorMediumLens("slides", options?.webRefsDirOverride) ??
+    loadWebCraftReferenceMarkdown(MOTION_CRAFT_FILE, options?.webRefsDirOverride)?.slice(0, 2_400);
   const mediaExportDoc = loadSlidesMediaMotionExportDirective(options?.refsDirOverride);
   const pptMotionSection = (() => {
     if (!mediaExportDoc) return "";
@@ -133,31 +61,34 @@ export function loadSlidesMotionCraftDirective(options?: {
   })();
 
   const parts = [
-    PPT_MOTION_GUARDRAIL_BLOCK,
-    pptMotionSection,
-    sharedMotion
-      ? `[共享动效导演核心 · 按演示文稿 1280×720 翻页场景择要执行，仅借节奏、曲线与层次设计，忽略网页滚轮/WebGL 大场景规则]\n${sharedMotion}`
+    slidesMotionLens
+      ? `[协同工艺 · 共享动效导演核心 · 演示文稿翻页动效与导出安全红线（绝不覆盖 Deck DESIGN.md 配色与材质）]\n${slidesMotionLens}`
       : "",
+    pptMotionSection,
   ].filter(Boolean);
   return parts.length > 0 ? parts.join("\n\n") : undefined;
 }
 
 /**
- * Loads the unified SVG Craft directive for PPT: shared cross-product base
- * (`skills/dp-web-design/references/svg-craft.md`) + PPT 1280×720 specialized delta
- * (`skills/dp-slides-design/references/slides-svg-craft.md`).
+ * Loads the unified layered SVG Craft directive for PPT (`skills/dp-svg-craft/SKILL.md` kernel +
+ * `references/slides.md` lens). Supports isolated test `refsDirOverride` cleanly.
  */
 export function loadCombinedSlidesSvgCraftDirective(options?: {
   readonly refsDirOverride?: string | undefined;
   readonly webRefsDirOverride?: string | undefined;
 }): string | undefined {
-  const sharedBase = loadWebCraftReferenceMarkdown(SVG_CRAFT_FILE, options?.webRefsDirOverride);
-  const pptDelta = loadSlidesSvgCraftDirective(options?.refsDirOverride);
-  const parts = [
-    sharedBase ? `[共享矢量工艺底座 · DesignPod SVG Craft]\n${sharedBase}` : "",
-    pptDelta ? `[演示文稿 1280×720 专属 SVG 增量规范]\n${pptDelta}` : "",
-  ].filter(Boolean);
-  return parts.length > 0 ? parts.join("\n\n") : undefined;
+  if (options?.refsDirOverride) {
+    const overrideDelta = loadSlidesSvgCraftDirective(options.refsDirOverride);
+    if (overrideDelta) {
+      return `[演示文稿 1280×720 专属 SVG 工艺规范]\n${overrideDelta}`;
+    }
+  }
+  const layered = loadSvgCraftDirective("slides", options?.webRefsDirOverride);
+  if (layered) {
+    return `[共享矢量工艺底座 · DesignPod SVG Craft · 演示文稿 1280×720 专属 SVG 增量规范]\n${layered}`;
+  }
+  const fallbackDelta = loadSlidesSvgCraftDirective(options?.refsDirOverride);
+  return fallbackDelta ? `[演示文稿 1280×720 专属 SVG 工艺规范]\n${fallbackDelta}` : undefined;
 }
 
 /**
@@ -256,9 +187,13 @@ export function loadDeckSpecialistDirectives(
       endIdx > startIdx ? mediaExportDoc.slice(startIdx, endIdx) : mediaExportDoc.slice(startIdx)
     ).trim();
   })();
+  const slidesVisualLens = !opts.refsDirOverride
+    ? loadVisualDirectorDirective("slides", opts.webRefsDirOverride)
+    : undefined;
+  const combinedMediaCraft = [slidesVisualLens, mediaSlotCraft].filter(Boolean).join("\n\n");
   return {
     svgCraft: loadCombinedSlidesSvgCraftDirective(opts),
-    mediaSlotCraft,
+    mediaSlotCraft: combinedMediaCraft || undefined,
     motionCraft:
       opts.enableMotionCraft === false ? undefined : loadSlidesMotionCraftDirective(opts),
   };

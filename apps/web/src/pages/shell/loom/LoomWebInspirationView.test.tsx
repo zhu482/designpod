@@ -176,7 +176,7 @@ describe("LoomWebInspirationView brand launch sync cache resilience", () => {
   });
 
   it("folds charts & diagrams inside the renamed 演示 channel and toggles between slides and dataviz feeds", async () => {
-    expect(GALLERY_CHANNEL_OPTIONS.map((o) => o.id)).toEqual(["visual", "web", "slides"]);
+    expect(GALLERY_CHANNEL_OPTIONS.map((o) => o.id)).toEqual(["visual", "web", "slides", "motion"]);
 
     searchSlidesInspirationMock.mockResolvedValueOnce({
       ...emptySyncResponse(false),

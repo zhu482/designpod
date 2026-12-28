@@ -1,0 +1,740 @@
+<!--
+  DesignPod Motion Block: mb-isometric-layer-explode-3d
+  Act 03 from CurveStudio — pure vanilla HTML/CSS/JS reconstruction:
+  - 3 monochrome optical glass plates: BASE (12-col hairline grid), PHYSICS (DPR-crisp <canvas> cubic-bezier),
+    OPTICS (120 Hz dark glass compositor plate)
+  - Two-stage power3InOut isometric tilt (rotateX 54deg, rotateZ -20deg) + lagging quartOut Z-separation
+  - Staggered right-side horizontal leader lines (scaleX 0->1, expoOut) + crisp callouts
+  - Zero <svg> > 32px, zero hardcoded hex in <style>, 120Hz exponential damping (1 - Math.exp(-dt * 7.8))
+-->
+<section
+  class="dp-mb mb-iso"
+  data-motion-id="mb-isometric-layer-explode-3d"
+  data-full-bleed="true"
+  style="position: relative; width: 100%; height: 100vh; min-height: 314px; overflow: hidden;"
+  aria-label="3D 轴测光学板材分层拆解"
+>
+  <style>
+    .mb-iso {
+      --iso-bg: var(--bg);
+      --iso-ink: var(--ink);
+      --iso-muted: var(--muted);
+      --iso-eyebrow: color-mix(in srgb, var(--ink) 52%, transparent);
+      --iso-wm: color-mix(in srgb, var(--ink) 4%, transparent);
+      --iso-plate-base: color-mix(in srgb, var(--surface) 96%, transparent);
+      --iso-plate-mid: color-mix(in srgb, var(--surface) 78%, transparent);
+      --iso-plate-border: color-mix(in srgb, var(--ink) 13%, transparent);
+      --iso-grid-fill: color-mix(in srgb, var(--ink) 4%, transparent);
+      --iso-grid-line: color-mix(in srgb, var(--ink) 8%, transparent);
+      --iso-shadow-col: rgba(12, 13, 16, 0.34);
+      --iso-plate-shadow: 0 18px 46px rgba(12, 13, 16, 0.08);
+      --iso-top-a: rgba(24, 26, 32, 0.96);
+      --iso-top-b: rgba(8, 9, 11, 0.99);
+      --iso-top-border: rgba(255, 255, 255, 0.16);
+      --iso-top-ink: rgba(255, 255, 255, 1);
+      --iso-top-muted: rgba(255, 255, 255, 0.5);
+      --iso-leader: color-mix(in srgb, var(--ink) 34%, transparent);
+
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      min-height: 314px;
+      overflow: hidden;
+      background: var(--iso-bg);
+      color: var(--iso-ink);
+      font-family: "SF Pro Display", "PingFang SC", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    html[data-preview-theme="obsidian"] .mb-iso,
+    html[data-theme="obsidian"] .mb-iso,
+    [data-theme="obsidian"] .mb-iso {
+      --iso-bg: var(--bg);
+      --iso-ink: rgba(245, 245, 247, 1);
+      --iso-muted: rgba(245, 245, 247, 0.58);
+      --iso-eyebrow: rgba(245, 245, 247, 0.48);
+      --iso-wm: rgba(255, 255, 255, 0.032);
+      --iso-plate-base: rgba(34, 36, 42, 0.94);
+      --iso-plate-mid: rgba(44, 47, 56, 0.72);
+      --iso-plate-border: rgba(255, 255, 255, 0.14);
+      --iso-grid-fill: rgba(255, 255, 255, 0.04);
+      --iso-grid-line: rgba(255, 255, 255, 0.09);
+      --iso-shadow-col: rgba(0, 0, 0, 0.62);
+      --iso-plate-shadow: 0 22px 54px rgba(0, 0, 0, 0.45);
+      --iso-top-a: rgba(246, 247, 250, 0.96);
+      --iso-top-b: rgba(214, 217, 224, 0.94);
+      --iso-top-border: rgba(255, 255, 255, 0.5);
+      --iso-top-ink: rgba(12, 13, 16, 1);
+      --iso-top-muted: rgba(12, 13, 16, 0.54);
+      --iso-leader: rgba(245, 245, 247, 0.36);
+    }
+
+    .mb-iso__mono {
+      font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mb-iso__stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--iso-bg);
+      will-change: opacity;
+    }
+
+    .mb-iso__wm {
+      position: absolute;
+      left: -12px;
+      bottom: clamp(-38px, -5vh, -18px);
+      font-size: clamp(130px, 26vw, 310px);
+      font-weight: 600;
+      line-height: 0.82;
+      letter-spacing: -0.06em;
+      color: var(--iso-wm);
+      pointer-events: none;
+    }
+
+    .mb-iso__header {
+      position: absolute;
+      top: clamp(20px, 5.5vh, 52px);
+      left: clamp(20px, 4.8vw, 56px);
+      z-index: 5;
+    }
+
+    .mb-iso__eyebrow {
+      display: inline-block;
+      font-size: clamp(8.5px, 1vw, 10.5px);
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--iso-eyebrow);
+    }
+
+    .mb-iso__title {
+      margin: clamp(4px, 1vh, 8px) 0 0;
+      font-size: clamp(22px, 3.6vw, 44px);
+      font-weight: 600;
+      letter-spacing: -0.04em;
+      line-height: 1.06;
+      color: var(--iso-ink);
+    }
+
+    .mb-iso__desc {
+      margin: clamp(4px, 0.9vh, 8px) 0 0;
+      font-size: clamp(10px, 1.3vw, 13.5px);
+      color: var(--iso-muted);
+    }
+
+    .mb-iso__viewport {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      perspective: var(--iso-persp, 1280px);
+      perspective-origin: 48% 50%;
+      pointer-events: none;
+    }
+
+    .mb-iso__stack {
+      position: relative;
+      width: var(--iso-pw, 340px);
+      height: var(--iso-ph, 206px);
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    .mb-iso__shadow {
+      position: absolute;
+      inset: 6%;
+      border-radius: 18px;
+      background: radial-gradient(ellipse at center, var(--iso-shadow-col) 0%, transparent 72%);
+      filter: blur(20px);
+      opacity: 0.1;
+      pointer-events: none;
+      will-change: transform, opacity;
+    }
+
+    .mb-iso__plate {
+      position: absolute;
+      inset: 0;
+      border-radius: clamp(10px, 1.6vw, 16px);
+      padding: clamp(10px, 2vw, 20px) clamp(12px, 2.2vw, 22px);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      will-change: transform;
+      backface-visibility: hidden;
+    }
+
+    .mb-iso__plate--base {
+      background: var(--iso-plate-base);
+      border: 1px solid var(--iso-plate-border);
+      box-shadow: var(--iso-plate-shadow);
+    }
+
+    .mb-iso__grid {
+      position: absolute;
+      inset: clamp(12px, 2vw, 20px) clamp(12px, 2.2vw, 22px) clamp(24px, 4.4vh, 38px);
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: clamp(3px, 0.5vw, 7px);
+    }
+
+    .mb-iso__grid span {
+      background: var(--iso-grid-fill);
+      border-left: 1px solid var(--iso-grid-line);
+      border-right: 1px solid var(--iso-grid-line);
+    }
+
+    .mb-iso__tick {
+      position: absolute;
+      font-size: clamp(8px, 0.9vw, 10px);
+      color: var(--iso-eyebrow);
+      opacity: 0.55;
+      line-height: 1;
+    }
+    .mb-iso__tl { top: 6px; left: 8px; }
+    .mb-iso__tr { top: 6px; right: 8px; }
+    .mb-iso__bl { bottom: 6px; left: 8px; }
+    .mb-iso__br { bottom: 6px; right: 8px; }
+
+    .mb-iso__plate--mid {
+      background: var(--iso-plate-mid);
+      backdrop-filter: blur(14px) saturate(120%);
+      -webkit-backdrop-filter: blur(14px) saturate(120%);
+      border: 1px solid var(--iso-plate-border);
+      box-shadow: var(--iso-plate-shadow);
+    }
+
+    .mb-iso__canvas-wrap {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mb-iso__canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .mb-iso__plate--top {
+      background: linear-gradient(150deg, var(--iso-top-a) 0%, var(--iso-top-b) 100%);
+      border: 1px solid var(--iso-top-border);
+      box-shadow: 0 24px 60px rgba(8, 9, 11, 0.28);
+      overflow: hidden;
+    }
+
+    .mb-iso__sheen {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        125deg,
+        rgba(255, 255, 255, 0.14) 0%,
+        rgba(255, 255, 255, 0.03) 34%,
+        transparent 58%
+      );
+      pointer-events: none;
+    }
+
+    .mb-iso__top-center {
+      position: relative;
+      margin: auto 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: clamp(3px, 0.7vh, 7px);
+    }
+
+    .mb-iso__top-num {
+      font-size: clamp(26px, 5vw, 54px);
+      font-weight: 500;
+      letter-spacing: -0.05em;
+      line-height: 1;
+      color: var(--iso-top-ink);
+    }
+
+    .mb-iso__top-sub {
+      font-size: clamp(7.5px, 0.85vw, 9.5px);
+      letter-spacing: 0.18em;
+      color: var(--iso-top-muted);
+    }
+
+    .mb-iso__foot {
+      position: relative;
+      margin-top: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: clamp(7px, 0.85vw, 9.5px);
+      letter-spacing: 0.08em;
+      color: var(--iso-muted);
+    }
+
+    .mb-iso__foot--top {
+      color: var(--iso-top-muted);
+    }
+
+    .mb-iso__callouts {
+      position: absolute;
+      right: clamp(16px, 4.8vw, 68px);
+      top: 52%;
+      transform: translateY(-50%);
+      width: clamp(150px, 24vw, 250px);
+      display: flex;
+      flex-direction: column;
+      gap: clamp(24px, 7.5vh, 58px);
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    .mb-iso__row {
+      display: flex;
+      align-items: center;
+      gap: clamp(8px, 1.3vw, 14px);
+    }
+
+    .mb-iso__leader {
+      width: clamp(28px, 5.2vw, 64px);
+      height: 1px;
+      background: var(--iso-leader);
+      transform-origin: left center;
+      transform: scaleX(0);
+      flex-shrink: 0;
+      will-change: transform;
+    }
+
+    .mb-iso__label {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      opacity: 0;
+      will-change: transform, opacity;
+      min-width: 0;
+    }
+
+    .mb-iso__label-title {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 6px;
+      font-size: clamp(10.5px, 1.45vw, 14px);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--iso-ink);
+      white-space: nowrap;
+    }
+
+    .mb-iso__code {
+      font-size: clamp(8.5px, 0.95vw, 10.5px);
+      font-weight: 400;
+      color: var(--iso-eyebrow);
+    }
+
+    .mb-iso__note {
+      font-size: clamp(8.5px, 1.05vw, 11.5px);
+      color: var(--iso-muted);
+      white-space: nowrap;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mb-iso__leader { transform: scaleX(1) !important; }
+      .mb-iso__label { opacity: 1 !important; transform: none !important; }
+    }
+  </style>
+
+  <div class="mb-iso__stage" data-role="stage">
+    <div class="mb-iso__wm mb-iso__mono" aria-hidden="true">03</div>
+
+    <div class="mb-iso__header">
+      <span class="mb-iso__eyebrow mb-iso__mono">03 · ISOMETRIC STACK</span>
+      <h2 class="mb-iso__title">分层物理</h2>
+      <p class="mb-iso__desc">三层单色光学板材，沿景深依次剥离</p>
+    </div>
+
+    <div class="mb-iso__viewport">
+      <div class="mb-iso__stack" data-role="stack">
+        <div class="mb-iso__shadow" data-role="shadow" aria-hidden="true"></div>
+
+        <!-- Plate 01 · Base Architectural Grid -->
+        <div class="mb-iso__plate mb-iso__plate--base" data-role="p1">
+          <div class="mb-iso__grid" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <span class="mb-iso__tick mb-iso__tl mb-iso__mono" aria-hidden="true">+</span>
+          <span class="mb-iso__tick mb-iso__tr mb-iso__mono" aria-hidden="true">+</span>
+          <span class="mb-iso__tick mb-iso__bl mb-iso__mono" aria-hidden="true">+</span>
+          <span class="mb-iso__tick mb-iso__br mb-iso__mono" aria-hidden="true">+</span>
+          <div class="mb-iso__foot mb-iso__mono">
+            <span>BASE · 网格基座</span>
+            <span>12 COL · 1PX</span>
+          </div>
+        </div>
+
+        <!-- Plate 02 · Frosted Glass Physics Curve (DPR Canvas, zero SVG > 32px) -->
+        <div class="mb-iso__plate mb-iso__plate--mid" data-role="p2">
+          <div class="mb-iso__canvas-wrap">
+            <canvas class="mb-iso__canvas" data-role="curveCanvas" aria-hidden="true"></canvas>
+          </div>
+          <div class="mb-iso__foot mb-iso__mono">
+            <span>PHYSICS · 阻尼物理</span>
+            <span>QUINT IN-OUT</span>
+          </div>
+        </div>
+
+        <!-- Plate 03 · Obsidian/Ceramic Optical Compositor Top -->
+        <div class="mb-iso__plate mb-iso__plate--top" data-role="p3">
+          <div class="mb-iso__sheen" aria-hidden="true"></div>
+          <div class="mb-iso__top-center">
+            <span class="mb-iso__top-num">120 Hz</span>
+            <span class="mb-iso__top-sub mb-iso__mono">PRO MOTION COMPOSITOR</span>
+          </div>
+          <div class="mb-iso__foot mb-iso__foot--top mb-iso__mono">
+            <span>OPTICS · 合成表层</span>
+            <span>0.00 MS JANK</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mb-iso__callouts">
+      <div class="mb-iso__row">
+        <div class="mb-iso__leader" data-line="0" aria-hidden="true"></div>
+        <div class="mb-iso__label" data-label="0">
+          <span class="mb-iso__label-title"><span class="mb-iso__code mb-iso__mono">03</span>合成表层</span>
+          <span class="mb-iso__note">纯 GPU 变换 · 零重排</span>
+        </div>
+      </div>
+      <div class="mb-iso__row">
+        <div class="mb-iso__leader" data-line="1" aria-hidden="true"></div>
+        <div class="mb-iso__label" data-label="1">
+          <span class="mb-iso__label-title"><span class="mb-iso__code mb-iso__mono">02</span>阻尼物理</span>
+          <span class="mb-iso__note">指数衰减 · 帧率无关</span>
+        </div>
+      </div>
+      <div class="mb-iso__row">
+        <div class="mb-iso__leader" data-line="2" aria-hidden="true"></div>
+        <div class="mb-iso__label" data-label="2">
+          <span class="mb-iso__label-title"><span class="mb-iso__code mb-iso__mono">01</span>网格基座</span>
+          <span class="mb-iso__note">十二列基准 · 亚像素对齐</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  (function () {
+    const BLOCK_ID = "mb-isometric-layer-explode-3d";
+
+    // @dp-motion-kernel
+    const clamp = (v, min = 0, max = 1) => (v < min ? min : v > max ? max : v);
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const mapRange = (p, a, b) => (b === a ? 0 : clamp((p - a) / (b - a)));
+    const power3InOut = (t) => {
+      const x = clamp(t);
+      return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    };
+    const quartOut = (t) => 1 - Math.pow(1 - clamp(t), 4);
+    const expoOut = (t) => {
+      const x = clamp(t);
+      return x >= 1 ? 1 : 1 - Math.pow(2, -10 * x);
+    };
+
+    function drawBezierCanvas(canvas, isDark) {
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(120, Math.round(rect.width || 280));
+      const h = Math.max(60, Math.round(rect.height || 130));
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      const padX = w * 0.06;
+      const topY = h * 0.24;
+      const botY = h * 0.88;
+      const x0 = padX;
+      const x1 = w - padX;
+      const c1x = x0 + (x1 - x0) * 0.34;
+      const c2x = x0 + (x1 - x0) * 0.52;
+
+      const ink = isDark ? "rgba(245, 245, 247, 0.96)" : "rgba(12, 13, 16, 0.94)";
+      const axis = isDark ? "rgba(255, 255, 255, 0.18)" : "rgba(12, 13, 16, 0.16)";
+      const handle = isDark ? "rgba(255, 255, 255, 0.36)" : "rgba(12, 13, 16, 0.34)";
+      const hollowFill = isDark ? "rgba(44, 47, 56, 1)" : "rgba(255, 255, 255, 1)";
+
+      ctx.strokeStyle = axis;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x0, botY);
+      ctx.lineTo(x1, botY);
+      ctx.moveTo(x0, topY);
+      ctx.lineTo(x0, botY);
+      ctx.stroke();
+
+      ctx.save();
+      ctx.setLineDash([3, 4]);
+      ctx.strokeStyle = handle;
+      ctx.beginPath();
+      ctx.moveTo(x0, botY);
+      ctx.lineTo(c1x, botY);
+      ctx.moveTo(x1, topY);
+      ctx.lineTo(c2x, topY);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(x0, botY);
+      ctx.bezierCurveTo(c1x, botY, c2x, topY, x1, topY);
+      ctx.stroke();
+
+      const drawDot = (cx, cy, r, fill, stroke) => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = fill;
+        ctx.fill();
+        if (stroke) {
+          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = stroke;
+          ctx.stroke();
+        }
+      };
+
+      drawDot(x0, botY, 3.2, ink, null);
+      drawDot(x1, topY, 3.2, ink, null);
+      drawDot(c1x, botY, 2.6, hollowFill, ink);
+      drawDot(c2x, topY, 2.6, hollowFill, ink);
+    }
+
+    function applyProgress(nodes, metrics, u, timeSec, reduced) {
+      const x = clamp(u);
+      const loopFade = reduced ? 1 : x < 0.05 ? quartOut(x / 0.05) : x > 0.90 ? 1 - power3InOut((x - 0.90) / 0.10) : 1;
+      nodes.stage.style.opacity = loopFade.toFixed(3);
+
+      // Tuned so t = 0.50 lands on the iconic fully exploded 3D stack with all 3 leader callouts visible!
+      const tiltT = reduced ? 1 : power3InOut(mapRange(x, 0.04, 0.30));
+      const sepT = reduced ? 1 : quartOut(mapRange(x, 0.10, 0.38));
+      const breathe = reduced ? 0 : Math.sin(timeSec * 1.6) * (2.6 * metrics.zScale) * mapRange(x, 0.42, 0.92);
+
+      const rx = lerp(0, 54, tiltT);
+      const rz = lerp(0, -20, tiltT);
+      const tx = lerp(0, -metrics.shiftX, tiltT);
+      const ty = lerp(0, metrics.shiftY, tiltT);
+      const sc = lerp(1.0, 0.94, tiltT);
+      nodes.stack.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${sc.toFixed(4)}) rotateX(${rx.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg)`;
+
+      const zBase = -118 * metrics.zScale;
+      const zMid = 4 * metrics.zScale;
+      const zTop = 166 * metrics.zScale;
+
+      nodes.p1.style.transform = `translate3d(0, 0, ${lerp(0, zBase, sepT).toFixed(2)}px)`;
+      nodes.p2.style.transform = `translate3d(0, 0, ${(lerp(0, zMid, sepT) + breathe * 0.4).toFixed(2)}px)`;
+      nodes.p3.style.transform = `translate3d(0, 0, ${(lerp(0, zTop, sepT) + breathe).toFixed(2)}px)`;
+
+      nodes.shadow.style.opacity = lerp(0.08, 0.24, sepT).toFixed(3);
+      nodes.shadow.style.transform = `translate3d(0, 0, ${lerp(-6, zBase - 24 * metrics.zScale, sepT).toFixed(2)}px) scale(${lerp(0.94, 1.12, sepT).toFixed(4)})`;
+
+      for (let idx = 0; idx < 3; idx++) {
+        const lineStart = 0.22 + idx * 0.05;
+        const lineEnd = lineStart + 0.14;
+        const lineT = reduced ? 1 : expoOut(mapRange(x, lineStart, lineEnd));
+        const lblT = reduced ? 1 : expoOut(mapRange(x, lineStart + 0.04, lineEnd + 0.04));
+        if (nodes.lines[idx]) nodes.lines[idx].style.transform = `scaleX(${lineT.toFixed(4)})`;
+        if (nodes.labels[idx]) {
+          nodes.labels[idx].style.opacity = lblT.toFixed(3);
+          nodes.labels[idx].style.transform = `translate3d(${lerp(12, 0, lblT).toFixed(2)}px, 0, 0)`;
+        }
+      }
+    }
+    // /@dp-motion-kernel
+
+    function detectDark() {
+      const h = document.documentElement;
+      return h.getAttribute("data-preview-theme") === "obsidian" || h.getAttribute("data-theme") === "obsidian";
+    }
+
+    function mount(root, opts) {
+      if (!root) return null;
+      if (root.__dpMounted && root.__dpApi) return root.__dpApi;
+
+      const nodes = {
+        stage: root.querySelector('[data-role="stage"]'),
+        stack: root.querySelector('[data-role="stack"]'),
+        shadow: root.querySelector('[data-role="shadow"]'),
+        p1: root.querySelector('[data-role="p1"]'),
+        p2: root.querySelector('[data-role="p2"]'),
+        p3: root.querySelector('[data-role="p3"]'),
+        canvas: root.querySelector('[data-role="curveCanvas"]'),
+        lines: [0, 1, 2].map((i) => root.querySelector(`[data-line="${i}"]`)),
+        labels: [0, 1, 2].map((i) => root.querySelector(`[data-label="${i}"]`)),
+      };
+
+      const reduced = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+      const CYCLE_MS = 9200;
+      const metrics = { zScale: 0.72, shiftX: 78, shiftY: 16 };
+
+      function measure() {
+        const rect = nodes.stage.getBoundingClientRect();
+        const w = Math.max(320, rect.width || 960);
+        const h = Math.max(260, rect.height || 600);
+        const pw = Math.round(clamp(Math.min(w * 0.39, h * 0.58), 196, 460));
+        const ph = Math.round(pw * 0.608);
+        root.style.setProperty("--iso-pw", pw + "px");
+        root.style.setProperty("--iso-ph", ph + "px");
+        root.style.setProperty("--iso-persp", Math.round(Math.max(820, w * 1.18)) + "px");
+        metrics.zScale = clamp(h / 760, 0.44, 1.05);
+        metrics.shiftX = Math.round(w * 0.088);
+        metrics.shiftY = Math.round(h * 0.045);
+        drawBezierCanvas(nodes.canvas, detectDark());
+      }
+
+      let playing = false;
+      let destroyed = false;
+      let rafId = 0;
+      let lastTs = 0;
+      let targetU = 0.5;
+      let smoothU = 0.5;
+      let manualMode = false;
+      let idleTimer = 0;
+
+      function render(nowSec) {
+        applyProgress(nodes, metrics, smoothU, nowSec, reduced);
+      }
+
+      function tick(now) {
+        if (destroyed) return;
+        const dt = lastTs ? Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000)) : 0.016;
+        lastTs = now;
+
+        if (!manualMode && playing && !reduced) {
+          targetU = (targetU + (dt * 1000) / CYCLE_MS) % 1;
+          if (targetU < smoothU - 0.5) smoothU = targetU;
+        }
+
+        const alpha = 1 - Math.exp(-dt * 7.8);
+        smoothU += (targetU - smoothU) * alpha;
+        if (Math.abs(targetU - smoothU) < 0.00012) smoothU = targetU;
+
+        render(now / 1000);
+
+        if (playing || manualMode) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+        }
+      }
+
+      function ensureRaf() {
+        if (!rafId && !destroyed) {
+          lastTs = 0;
+          rafId = requestAnimationFrame(tick);
+        }
+      }
+
+      function onWheel(ev) {
+        ev.preventDefault();
+        manualMode = true;
+        clearTimeout(idleTimer);
+        const step = (ev.deltaY || ev.deltaX) / 960;
+        targetU = clamp(targetU + step);
+        ensureRaf();
+        idleTimer = setTimeout(() => {
+          manualMode = false;
+          if (playing) ensureRaf();
+        }, 2400);
+      }
+
+      const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => {
+        measure();
+        render(performance.now() / 1000);
+      }) : null;
+      if (ro) ro.observe(nodes.stage);
+
+      const mo = typeof MutationObserver !== "undefined" ? new MutationObserver(() => {
+        drawBezierCanvas(nodes.canvas, detectDark());
+      }) : null;
+      if (mo) mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-preview-theme", "data-theme"] });
+
+      nodes.stage.addEventListener("wheel", onWheel, { passive: false });
+
+      measure();
+      render(0);
+
+      const api = {
+        ownsLoop: true,
+        setProgress(t) {
+          const val = clamp(Number(t) || 0);
+          playing = false;
+          manualMode = false;
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+          targetU = val;
+          smoothU = val;
+          render(val * 3.14);
+        },
+        play() {
+          playing = true;
+          manualMode = false;
+          ensureRaf();
+        },
+        pause() {
+          playing = false;
+          manualMode = false;
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        },
+        replay() {
+          manualMode = false;
+          targetU = 0;
+          smoothU = 0;
+          render(0);
+          playing = true;
+          ensureRaf();
+        },
+        destroy() {
+          destroyed = true;
+          playing = false;
+          manualMode = false;
+          clearTimeout(idleTimer);
+          if (rafId) cancelAnimationFrame(rafId);
+          if (ro) ro.disconnect();
+          if (mo) mo.disconnect();
+          nodes.stage.removeEventListener("wheel", onWheel);
+          if (window.__MOTION_DEMO__ === api) delete window.__MOTION_DEMO__;
+          delete root.__dpMounted;
+          delete root.__dpApi;
+        },
+      };
+
+      root.__dpMounted = true;
+      root.__dpApi = api;
+      root.setMotionProgress = api.setProgress;
+      window.__MOTION_DEMO__ = api;
+
+      if (!opts || opts.autoplay !== false) api.play();
+      return api;
+    }
+
+    window.__DP_MOTION_BLOCK__ = { mount };
+    window.DesignPodMotion = window.DesignPodMotion || {};
+    window.DesignPodMotion[BLOCK_ID] = mount;
+  })();
+</script>

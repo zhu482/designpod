@@ -1,0 +1,962 @@
+<!-- MOTION BLOCK: mb-elastic-replica-scale | Original DesignPod Elastic Cluster Choreography (MIT) -->
+<section class="mb-scale" data-motion-id="mb-elastic-replica-scale" data-phase="expansion" aria-label="弹性扩缩容：单卡三阶硬件展开、纵横裂变九宫格阵列与磁吸聚合回弹演示">
+  <div class="mb-scale__card">
+    <div
+      class="mb-scale__stage"
+      data-role="stage"
+      role="button"
+      tabindex="0"
+      aria-label="点击暂停或继续播放弹性扩容动画"
+    >
+      <div class="mb-scale__grid-bg" aria-hidden="true"></div>
+      <div class="mb-scale__wash" aria-hidden="true"></div>
+
+      <!-- Scaled Virtual Canvas -->
+      <div class="mb-scale__canvas" data-role="canvas">
+        <div class="mb-scale__aura" data-role="aura" aria-hidden="true"></div>
+
+        <!-- 3 Stacked Hardware Accordion Rows (tucked invisibly behind Center Card at rest) -->
+        <div class="mb-scale__hw-row" data-hw="0" aria-hidden="true">
+          <div class="mb-scale__bank mb-scale__bank--ram">
+            <span class="mb-scale__dimm"></span>
+            <span class="mb-scale__dimm"></span>
+            <span class="mb-scale__dimm"></span>
+            <span class="mb-scale__dimm"></span>
+          </div>
+          <div class="mb-scale__bank mb-scale__bank--cpu">
+            <span class="mb-scale__die"></span>
+            <span class="mb-scale__die"></span>
+            <span class="mb-scale__die"></span>
+            <span class="mb-scale__die"></span>
+          </div>
+        </div>
+
+        <div class="mb-scale__hw-row" data-hw="1" aria-hidden="true">
+          <div class="mb-scale__bank mb-scale__bank--ram">
+            <span class="mb-scale__dimm"></span>
+            <span class="mb-scale__dimm"></span>
+            <span class="mb-scale__dimm"></span>
+            <span class="mb-scale__dimm"></span>
+          </div>
+          <div class="mb-scale__bank mb-scale__bank--cpu">
+            <span class="mb-scale__die"></span>
+            <span class="mb-scale__die"></span>
+            <span class="mb-scale__die"></span>
+            <span class="mb-scale__die"></span>
+          </div>
+        </div>
+
+        <div class="mb-scale__hw-row" data-hw="2" aria-hidden="true">
+          <div class="mb-scale__bank mb-scale__bank--ram">
+            <span class="mb-scale__dimm"></span>
+            <span class="mb-scale__dimm"></span>
+            <span class="mb-scale__dimm"></span>
+            <span class="mb-scale__dimm"></span>
+          </div>
+          <div class="mb-scale__bank mb-scale__bank--cpu">
+            <span class="mb-scale__die"></span>
+            <span class="mb-scale__die"></span>
+            <span class="mb-scale__die"></span>
+            <span class="mb-scale__die"></span>
+          </div>
+        </div>
+
+        <!-- 3x3 Uniform Service Card Array (cardW=212, cardH=108, gapX=16, gapY=14) -->
+        <!-- Diagonal Corner Replicas (z=10) -->
+        <article class="mb-scale__node mb-scale__node--corner" data-cell="lt" aria-hidden="true">
+          <div class="mb-scale__head">
+            <span class="mb-scale__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3.2L19.6 7.6v8.8L12 20.8l-7.6-4.4V7.6L12 3.2z" />
+                <path d="M12 12l7.6-4.4M12 12v8.8M12 12L4.4 7.6" />
+              </svg>
+            </span>
+            <span class="mb-scale__title">compute-core</span>
+          </div>
+          <div class="mb-scale__status"><span class="mb-scale__dot"></span><span>在线</span></div>
+        </article>
+
+        <article class="mb-scale__node mb-scale__node--corner" data-cell="rt" aria-hidden="true">
+          <div class="mb-scale__head">
+            <span class="mb-scale__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3.2L19.6 7.6v8.8L12 20.8l-7.6-4.4V7.6L12 3.2z" />
+                <path d="M12 12l7.6-4.4M12 12v8.8M12 12L4.4 7.6" />
+              </svg>
+            </span>
+            <span class="mb-scale__title">compute-core</span>
+          </div>
+          <div class="mb-scale__status"><span class="mb-scale__dot"></span><span>在线</span></div>
+        </article>
+
+        <article class="mb-scale__node mb-scale__node--corner" data-cell="lb" aria-hidden="true">
+          <div class="mb-scale__head">
+            <span class="mb-scale__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3.2L19.6 7.6v8.8L12 20.8l-7.6-4.4V7.6L12 3.2z" />
+                <path d="M12 12l7.6-4.4M12 12v8.8M12 12L4.4 7.6" />
+              </svg>
+            </span>
+            <span class="mb-scale__title">compute-core</span>
+          </div>
+          <div class="mb-scale__status"><span class="mb-scale__dot"></span><span>在线</span></div>
+        </article>
+
+        <article class="mb-scale__node mb-scale__node--corner" data-cell="rb" aria-hidden="true">
+          <div class="mb-scale__head">
+            <span class="mb-scale__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3.2L19.6 7.6v8.8L12 20.8l-7.6-4.4V7.6L12 3.2z" />
+                <path d="M12 12l7.6-4.4M12 12v8.8M12 12L4.4 7.6" />
+              </svg>
+            </span>
+            <span class="mb-scale__title">compute-core</span>
+          </div>
+          <div class="mb-scale__status"><span class="mb-scale__dot"></span><span>在线</span></div>
+        </article>
+
+        <!-- Cross Replicas: Top / Bottom / Left / Right (z=14) -->
+        <article class="mb-scale__node mb-scale__node--cross" data-cell="mt" aria-hidden="true">
+          <div class="mb-scale__head">
+            <span class="mb-scale__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3.2L19.6 7.6v8.8L12 20.8l-7.6-4.4V7.6L12 3.2z" />
+                <path d="M12 12l7.6-4.4M12 12v8.8M12 12L4.4 7.6" />
+              </svg>
+            </span>
+            <span class="mb-scale__title">compute-core</span>
+          </div>
+          <div class="mb-scale__status"><span class="mb-scale__dot"></span><span>在线</span></div>
+        </article>
+
+        <article class="mb-scale__node mb-scale__node--cross" data-cell="mb" aria-hidden="true">
+          <div class="mb-scale__head">
+            <span class="mb-scale__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3.2L19.6 7.6v8.8L12 20.8l-7.6-4.4V7.6L12 3.2z" />
+                <path d="M12 12l7.6-4.4M12 12v8.8M12 12L4.4 7.6" />
+              </svg>
+            </span>
+            <span class="mb-scale__title">compute-core</span>
+          </div>
+          <div class="mb-scale__status"><span class="mb-scale__dot"></span><span>在线</span></div>
+        </article>
+
+        <article class="mb-scale__node mb-scale__node--cross" data-cell="lm" aria-hidden="true">
+          <div class="mb-scale__head">
+            <span class="mb-scale__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3.2L19.6 7.6v8.8L12 20.8l-7.6-4.4V7.6L12 3.2z" />
+                <path d="M12 12l7.6-4.4M12 12v8.8M12 12L4.4 7.6" />
+              </svg>
+            </span>
+            <span class="mb-scale__title">compute-core</span>
+          </div>
+          <div class="mb-scale__status"><span class="mb-scale__dot"></span><span>在线</span></div>
+        </article>
+
+        <article class="mb-scale__node mb-scale__node--cross" data-cell="rm" aria-hidden="true">
+          <div class="mb-scale__head">
+            <span class="mb-scale__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3.2L19.6 7.6v8.8L12 20.8l-7.6-4.4V7.6L12 3.2z" />
+                <path d="M12 12l7.6-4.4M12 12v8.8M12 12L4.4 7.6" />
+              </svg>
+            </span>
+            <span class="mb-scale__title">compute-core</span>
+          </div>
+          <div class="mb-scale__status"><span class="mb-scale__dot"></span><span>在线</span></div>
+        </article>
+
+        <!-- Primary Center Card (z=20) -->
+        <article class="mb-scale__node mb-scale__node--center" data-cell="mc" data-slot="nodes">
+          <div class="mb-scale__head">
+            <span class="mb-scale__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3.2L19.6 7.6v8.8L12 20.8l-7.6-4.4V7.6L12 3.2z" />
+                <path d="M12 12l7.6-4.4M12 12v8.8M12 12L4.4 7.6" />
+              </svg>
+            </span>
+            <h3 class="mb-scale__title">compute-core</h3>
+          </div>
+          <div class="mb-scale__status"><span class="mb-scale__dot mb-scale__dot--hero"></span><span>在线</span></div>
+        </article>
+      </div>
+
+      <!-- Subtle Edge Vignette strictly inside the outer breathing margin so all 9 cards stay razor-sharp -->
+      <div class="mb-scale__vignette" aria-hidden="true"></div>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-elastic-replica-scale">
+  .mb-scale {
+    width: 100%;
+    height: 100%;
+    margin: 0 auto;
+    padding: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    user-select: none;
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+
+  .mb-scale__card {
+    position: relative;
+    width: 100%;
+    max-width: 912px;
+    height: min(512px, calc(100vh - 44px));
+    min-height: 220px;
+    padding: clamp(10px, 1.8vh, 14px);
+    border-radius: 26px;
+    box-sizing: border-box;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 18px 46px color-mix(in srgb, var(--ink) 8%, transparent));
+    display: flex;
+  }
+
+  .mb-scale__stage {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    border-radius: 20px;
+    background: color-mix(in srgb, var(--surface-subtle, var(--bg)) 52%, var(--bg) 48%);
+    border: 1px solid color-mix(in srgb, var(--line) 82%, transparent);
+    cursor: pointer;
+    outline: none;
+  }
+
+  .mb-scale__stage:focus-visible {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink) 32%, transparent);
+  }
+
+  .mb-scale__grid-bg {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(color-mix(in srgb, var(--ink) 10%, transparent) 0.85px, transparent 0.85px);
+    background-size: 22px 22px;
+    mask-image: radial-gradient(ellipse 84% 80% at 50% 50%, var(--ink) 28%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse 84% 80% at 50% 50%, var(--ink) 28%, transparent 100%);
+    opacity: 0.6;
+  }
+
+  .mb-scale__wash {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 64% 58% at 50% 50%, color-mix(in srgb, var(--surface) 46%, transparent) 0%, transparent 72%),
+      radial-gradient(ellipse 46% 42% at 88% 12%, color-mix(in srgb, var(--accent-soft, var(--line)) 16%, transparent) 0%, transparent 75%),
+      radial-gradient(ellipse 44% 38% at 14% 92%, color-mix(in srgb, var(--accent-warm, var(--line)) 12%, transparent) 0%, transparent 78%);
+  }
+
+  /* Scaled virtual coordinate stage (origin dead-center) */
+  .mb-scale__canvas {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0;
+    height: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+
+  /* Soft impulse ring behind Center Card during vertical/horizontal fissure pops */
+  .mb-scale__aura {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 244px;
+    height: 136px;
+    margin-left: -122px;
+    margin-top: -68px;
+    border-radius: 20px;
+    pointer-events: none;
+    z-index: 6;
+    background: radial-gradient(
+      ellipse closest-side at 50% 50%,
+      color-mix(in srgb, var(--ink) 12%, transparent) 0%,
+      transparent 100%
+    );
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+
+  /* 3 Stacked Hardware Expansion Rows (212x28) tucked beneath Center Card */
+  .mb-scale__hw-row {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 212px;
+    height: 28px;
+    margin-left: -106px;
+    margin-top: -14px;
+    padding: 3px 5px;
+    border-radius: 9px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 8px 20px color-mix(in srgb, var(--ink) 6%, transparent));
+    opacity: 0;
+    transform-origin: 50% 50%;
+    will-change: transform, opacity;
+  }
+
+  .mb-scale__hw-row[data-hw="0"] { z-index: 13; }
+  .mb-scale__hw-row[data-hw="1"] { z-index: 12; }
+  .mb-scale__hw-row[data-hw="2"] { z-index: 11; }
+
+  .mb-scale__bank {
+    flex: 1;
+    height: 100%;
+    border-radius: 5px;
+    padding: 2px 3px;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+    align-items: center;
+    background: color-mix(in srgb, var(--ink) 4.5%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
+  }
+
+  /* Machined monochrome RAM DIMM modules (fine micro-pin notch pattern) */
+  .mb-scale__dimm {
+    position: relative;
+    height: 12px;
+    border-radius: 2px;
+    background:
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--ink) 88%, transparent) 0%,
+        color-mix(in srgb, var(--ink) 74%, transparent) 72%,
+        transparent 72%
+      ),
+      repeating-linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--ink) 56%, transparent) 0 2px,
+        transparent 2px 3.5px
+      );
+    background-size: 100% 100%, calc(100% - 4px) 3px;
+    background-position: 0 0, 2px 100%;
+    background-repeat: no-repeat, no-repeat;
+    border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+    box-sizing: border-box;
+    will-change: opacity;
+  }
+
+  /* Machined monochrome CPU die sockets */
+  .mb-scale__die {
+    position: relative;
+    height: 12px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--ink) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ink) 32%, transparent);
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    will-change: opacity;
+  }
+
+  .mb-scale__die::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 1.5px;
+    background: var(--ink);
+  }
+
+  /* Uniform 212x108 Service Replica Cards */
+  .mb-scale__node {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 212px;
+    height: 108px;
+    margin-left: -106px;
+    margin-top: -54px;
+    padding: 16px 18px;
+    border-radius: 13px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 12px 32px color-mix(in srgb, var(--ink) 7%, transparent));
+    transform-origin: 50% 50%;
+    will-change: transform, opacity;
+  }
+
+  .mb-scale__node--corner { z-index: 10; opacity: 0; }
+  .mb-scale__node--cross { z-index: 14; opacity: 0; }
+  .mb-scale__node--center {
+    z-index: 20;
+    opacity: 1;
+    border-color: color-mix(in srgb, var(--ink) 13%, var(--line));
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+
+  .mb-scale__head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .mb-scale__icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--ink) 5.5%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  }
+
+  .mb-scale__title {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 660;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mb-scale__status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    letter-spacing: -0.01em;
+  }
+
+  .mb-scale__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--ink) 78%, transparent);
+    flex-shrink: 0;
+  }
+
+  .mb-scale__dot--hero {
+    background: var(--ink);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 9%, transparent);
+  }
+
+  /* Subtle vignette strictly confined to the outer breathing margin so all 9 cards stay 100% crisp */
+  .mb-scale__vignette {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    pointer-events: none;
+    border-radius: inherit;
+    background:
+      linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--bg) 26%, transparent) 0%,
+        transparent 3.5%,
+        transparent 96.5%,
+        color-mix(in srgb, var(--bg) 26%, transparent) 100%
+      ),
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--bg) 20%, transparent) 0%,
+        transparent 5%,
+        transparent 95%,
+        color-mix(in srgb, var(--bg) 20%, transparent) 100%
+      );
+  }
+
+  @media (max-width: 640px), (max-height: 430px) {
+    .mb-scale__card {
+      border-radius: 22px;
+      padding: 8px;
+    }
+    .mb-scale__stage {
+      border-radius: 16px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mb-scale__canvas,
+    .mb-scale__aura,
+    .mb-scale__hw-row,
+    .mb-scale__node,
+    .mb-scale__dimm,
+    .mb-scale__die {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-elastic-replica-scale">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-elastic-replica-scale"] = function mountElasticReplicaScale(root) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const stageEl = root.querySelector('[data-role="stage"]');
+    const canvasEl = root.querySelector('[data-role="canvas"]');
+    const auraEl = root.querySelector('[data-role="aura"]');
+
+    const hwEls = [0, 1, 2].map((i) => root.querySelector(`[data-hw="${i}"]`));
+    const hwBanks = hwEls.map((el) => (el ? Array.from(el.querySelectorAll(".mb-scale__dimm, .mb-scale__die")) : []));
+
+    const cellEls = {
+      mc: root.querySelector('[data-cell="mc"]'),
+      mt: root.querySelector('[data-cell="mt"]'),
+      mb: root.querySelector('[data-cell="mb"]'),
+      lm: root.querySelector('[data-cell="lm"]'),
+      rm: root.querySelector('[data-cell="rm"]'),
+      lt: root.querySelector('[data-cell="lt"]'),
+      rt: root.querySelector('[data-cell="rt"]'),
+      lb: root.querySelector('[data-cell="lb"]'),
+      rb: root.querySelector('[data-cell="rb"]'),
+    };
+
+    const DEFAULT_CYCLE_MS = 4800;
+    const CARD_W = 212;
+    const CARD_H = 108;
+    const GAP_X = 16;
+    const GAP_Y = 14;
+    const PITCH_X = CARD_W + GAP_X;
+    const PITCH_Y = CARD_H + GAP_Y;
+    const RIG_W = 760;
+    const RIG_H = 440;
+    const DEFAULT_POSTER_T = 0.72;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const lerp = (a, b, u) => a + (b - a) * u;
+    const seg = (ms, start, end) => clamp((ms - start) / (end - start), 0, 1);
+
+    function makeBezier(x1, y1, x2, y2) {
+      const cx = 3 * x1;
+      const bx = 3 * (x2 - x1) - cx;
+      const ax = 1 - cx - bx;
+      const cy = 3 * y1;
+      const by = 3 * (y2 - y1) - cy;
+      const ay = 1 - cy - by;
+      const sx = (u) => ((ax * u + bx) * u + cx) * u;
+      const dx = (u) => (3 * ax * u + 2 * bx) * u + cx;
+      const sy = (u) => ((ay * u + by) * u + cy) * u;
+      return function bezier(t) {
+        const x = clamp(t, 0, 1);
+        if (x === 0 || x === 1) return x;
+        let u = x;
+        for (let i = 0; i < 6; i++) {
+          const err = sx(u) - x;
+          const d = dx(u);
+          if (Math.abs(err) < 1e-5 || Math.abs(d) < 1e-6) break;
+          u = clamp(u - err / d, 0, 1);
+        }
+        return sy(u);
+      };
+    }
+
+    // Crisp damped expo-out + magnetic implosion curves
+    const easeOut = makeBezier(0.22, 1, 0.36, 1);
+    const easeOutBack = makeBezier(0.24, 1.09, 0.36, 1);
+    const easeInOut = makeBezier(0.4, 0, 0.2, 1);
+    const easeInAccel = makeBezier(0.5, 0, 0.8, 0.45);
+
+    // Smooth overshoot curve reaching 1 + peak beyond 1 then settling cleanly to 1
+    function overshootToOne(u, ratio) {
+      if (u <= 0) return 0;
+      if (u >= 1) return 1;
+      const base = easeOut(Math.min(1, u / 0.72));
+      const bump = Math.sin(clamp((u - 0.36) / 0.64, 0, 1) * Math.PI);
+      const decay = 1 - clamp((u - 0.56) / 0.44, 0, 1);
+      return base + ratio * bump * (0.45 + 0.55 * decay);
+    }
+
+    // Smooth single bell pulse 0 -> peak -> 0
+    function bell(u) {
+      if (u <= 0 || u >= 1) return 0;
+      return Math.sin(u * Math.PI) * Math.pow(Math.sin(u * Math.PI), 0.35);
+    }
+
+    function measure() {
+      if (!stageEl || !canvasEl) return;
+      const r = stageEl.getBoundingClientRect();
+      const sw = Math.max(260, r.width || 888);
+      const sh = Math.max(180, r.height || 524);
+      const scale = Math.min(sw / RIG_W, sh / RIG_H);
+      canvasEl.style.transform = `translate3d(0, 0, 0) scale(${scale.toFixed(4)})`;
+    }
+
+    function placeNode(el, x, y, sc, op) {
+      if (!el) return;
+      el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${sc.toFixed(4)})`;
+      el.style.opacity = op.toFixed(3);
+    }
+
+    function paintHwRow(idx, y, op, power) {
+      const el = hwEls[idx];
+      if (!el) return;
+      el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
+      el.style.opacity = op.toFixed(3);
+      const cells = hwBanks[idx];
+      if (!cells.length) return;
+      const clampedP = clamp(power, 0, 1);
+      const cellOp = lerp(0.28, 1, clampedP).toFixed(3);
+      for (let i = 0; i < cells.length; i++) {
+        cells[i].style.opacity = cellOp;
+      }
+    }
+
+    function renderAt(t) {
+      const normT = ((t % 1) + 1) % 1;
+      const ms = normT * DEFAULT_CYCLE_MS;
+
+      // Semantic phase marker for accessibility & debugging
+      const phase =
+        ms < 1300 ? "accordion" :
+        ms < 1750 ? "collapse" :
+        ms < 2350 ? "vertical-split" :
+        ms < 4100 ? "matrix" :
+        "implode";
+      if (root.dataset.phase !== phase) root.dataset.phase = phase;
+
+      // ------------------------------------------------------------------
+      // 1) 0-1300ms: 3-Step Vertical Hardware Accordion (1 -> 2 -> 3 rows)
+      //    2) 1300-1750ms: Crisp Elastic Snap-Collapse (+2.5px recoil)
+      //    Row height 28px + 6px gap = 34px pitch (half = 17px per step)
+      // ------------------------------------------------------------------
+      const s1 = easeOut(seg(ms, 0, 290));
+      const s2 = easeOut(seg(ms, 390, 690));
+      const s3 = easeOut(seg(ms, 810, 1110));
+
+      let centerY = -(17 * s1 + 17 * s2 + 17 * s3);
+      let row1Y = 23 + 34 * s1 - 17 * s2 - 17 * s3;
+      let row2Y = 23 + 34 * s1 + 17 * s2 - 17 * s3;
+      let row3Y = 23 + 34 * s1 + 17 * s2 + 17 * s3;
+
+      let row1Op = easeOut(seg(ms, 15, 200));
+      let row2Op = easeOut(seg(ms, 405, 580));
+      let row3Op = easeOut(seg(ms, 825, 1000));
+
+      let row1Pow = easeOut(seg(ms, 80, 340));
+      let row2Pow = easeOut(seg(ms, 470, 730));
+      let row3Pow = easeOut(seg(ms, 890, 1160));
+
+      let accordionScale = 1;
+
+      if (ms >= 1300 && ms < 1780) {
+        const ret = easeInOut(seg(ms, 1300, 1620));
+        const recoil = bell(seg(ms, 1520, 1750));
+        centerY = lerp(-51, 0, ret) + 2.5 * recoil;
+
+        const rFade = 1 - easeInAccel(seg(ms, 1320, 1560));
+        row1Y = lerp(23, 20, ret);
+        row2Y = lerp(57, 20, ret);
+        row3Y = lerp(91, 20, ret);
+        row1Op = rFade;
+        row2Op = rFade;
+        row3Op = rFade;
+
+        const powFade = 1 - ret;
+        row1Pow *= powFade;
+        row2Pow *= powFade;
+        row3Pow *= powFade;
+        accordionScale = 1 - 0.01 * bell(seg(ms, 1500, 1740));
+      } else if (ms >= 1780) {
+        centerY = 0;
+        row1Y = 20;
+        row2Y = 20;
+        row3Y = 20;
+        row1Op = 0;
+        row2Op = 0;
+        row3Op = 0;
+        row1Pow = 0;
+        row2Pow = 0;
+        row3Pow = 0;
+      }
+
+      paintHwRow(0, row1Y, row1Op, row1Pow);
+      paintHwRow(1, row2Y, row2Op, row2Pow);
+      paintHwRow(2, row3Y, row3Op, row3Pow);
+
+      // ------------------------------------------------------------------
+      // Center Card Impulse Pops & Magnetic Recoil
+      //   - 1800-2120ms: scale 1 -> 1.05 -> 1 (vertical split launch)
+      //   - 2350-2670ms: scale 1 -> 1.03 -> 1 (horizontal split launch)
+      //   - 4500-4780ms: scale 1 -> 0.945 -> 1 (implosion absorption recoil)
+      // ------------------------------------------------------------------
+      const popV = 0.05 * bell(seg(ms, 1800, 2120));
+      const popH = 0.03 * bell(seg(ms, 2350, 2670));
+      const recoilAbsorb = -0.055 * bell(seg(ms, 4500, 4780));
+      const centerScale = accordionScale + popV + popH + recoilAbsorb;
+
+      placeNode(cellEls.mc, 0, centerY, centerScale, 1);
+
+      // Whisper-subtle aura pulse synced to the two fissure pops
+      if (auraEl) {
+        const pulse = Math.max(bell(seg(ms, 1800, 2180)), bell(seg(ms, 2350, 2730)) * 0.78);
+        auraEl.style.opacity = (pulse * 0.85).toFixed(3);
+        auraEl.style.transform = `scale(${lerp(0.96, 1.24, pulse).toFixed(3)})`;
+      }
+
+      // ------------------------------------------------------------------
+      // 3) 1800-2300ms: Vertical Fissure Split (Top & Bottom +-122px, 5px overshoot)
+      // 4) 2350-3150ms: Horizontal Fissure Split (Left & Right +-228px, 5px overshoot)
+      //                 + 4 Diagonal Corners emerge (+-32px -> 0)
+      //    3150-4100ms: Generous 950ms showcase hold on the full 9-card 3x3 grid
+      // 5) 4100-4800ms: Magnetic Implosion straight back behind Center Card
+      // ------------------------------------------------------------------
+      const vRaw = seg(ms, 1800, 2300);
+      const vE = overshootToOne(vRaw, 5 / PITCH_Y);
+      const vOpIn = easeOut(seg(ms, 1800, 1940));
+
+      const hRaw = seg(ms, 2350, 2860);
+      const hE = overshootToOne(hRaw, 5 / PITCH_X);
+      const hOpIn = easeOut(seg(ms, 2350, 2490));
+
+      const cRaw = seg(ms, 2680, 3150);
+      const cE = easeOutBack(cRaw);
+      const cOpIn = easeOut(seg(ms, 2680, 2910));
+
+      // Magnetic implosion (4100-4600ms, cubic-bezier(0.4, 0, 0.2, 1))
+      const impE = easeInOut(seg(ms, 4100, 4600));
+      const impCornerE = easeInOut(seg(ms, 4100, 4560));
+      const impCrossFade = 1 - easeInAccel(seg(ms, 4380, 4595));
+      const impCornerFade = 1 - easeInAccel(seg(ms, 4300, 4530));
+
+      const activeCrossOp = ms < 4100 ? 1 : impCrossFade;
+      const activeCornerOp = ms < 4100 ? 1 : impCornerFade;
+
+      // Cross: Top / Bottom
+      const vTravelOut = lerp(PITCH_Y, 0, vE);
+      const vYTop = -PITCH_Y + vTravelOut + lerp(0, PITCH_Y + 4, impE);
+      const vYBot = PITCH_Y - vTravelOut - lerp(0, PITCH_Y + 4, impE);
+      const vOp = vOpIn * activeCrossOp;
+      const vSc = lerp(0.95, 1, Math.min(1, vRaw * 1.4)) * lerp(1, 0.94, impE);
+
+      placeNode(cellEls.mt, 0, vYTop, vSc, vOp);
+      placeNode(cellEls.mb, 0, vYBot, vSc, vOp);
+
+      // Cross: Left / Right
+      const hTravelOut = lerp(PITCH_X, 0, hE);
+      const hXLeft = -PITCH_X + hTravelOut + lerp(0, PITCH_X + 4, impE);
+      const hXRight = PITCH_X - hTravelOut - lerp(0, PITCH_X + 4, impE);
+      const hOp = hOpIn * activeCrossOp;
+      const hSc = lerp(0.95, 1, Math.min(1, hRaw * 1.4)) * lerp(1, 0.94, impE);
+
+      placeNode(cellEls.lm, hXLeft, 0, hSc, hOp);
+      placeNode(cellEls.rm, hXRight, 0, hSc, hOp);
+
+      // 4 Diagonal Corners: emerge diagonally (+-32px -> 0) and implode straight into Center
+      const cDxIn = lerp(32, 0, cE);
+      const cDyIn = lerp(32, 0, cE);
+      const cOp = cOpIn * activeCornerOp;
+      const cSc = lerp(0.94, 1, Math.min(1, cRaw * 1.2)) * lerp(1, 0.9, impCornerE);
+
+      placeNode(
+        cellEls.lt,
+        -PITCH_X + cDxIn + lerp(0, PITCH_X + 4, impCornerE),
+        -PITCH_Y + cDyIn + lerp(0, PITCH_Y + 4, impCornerE),
+        cSc,
+        cOp
+      );
+      placeNode(
+        cellEls.rt,
+        PITCH_X - cDxIn - lerp(0, PITCH_X + 4, impCornerE),
+        -PITCH_Y + cDyIn + lerp(0, PITCH_Y + 4, impCornerE),
+        cSc,
+        cOp
+      );
+      placeNode(
+        cellEls.lb,
+        -PITCH_X + cDxIn + lerp(0, PITCH_X + 4, impCornerE),
+        PITCH_Y - cDyIn - lerp(0, PITCH_Y + 4, impCornerE),
+        cSc,
+        cOp
+      );
+      placeNode(
+        cellEls.rb,
+        PITCH_X - cDxIn - lerp(0, PITCH_X + 4, impCornerE),
+        PITCH_Y - cDyIn - lerp(0, PITCH_Y + 4, impCornerE),
+        cSc,
+        cOp
+      );
+    }
+
+    let progress = DEFAULT_POSTER_T;
+    let paused = false;
+    let userPaused = false;
+    let externalScrub = false;
+    let lastTs = 0;
+    let rafId = 0;
+    let destroyed = false;
+
+    function tick(now) {
+      if (destroyed || paused || externalScrub || reduced) {
+        rafId = 0;
+        lastTs = 0;
+        return;
+      }
+      const dt = lastTs ? Math.min(50, Math.max(0, now - lastTs)) : 16.67;
+      lastTs = now;
+      progress = (progress + dt / DEFAULT_CYCLE_MS) % 1;
+      renderAt(progress);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function ensureLoop() {
+      if (destroyed || rafId || paused || externalScrub || reduced) {
+        if (reduced) renderAt(progress);
+        return;
+      }
+      lastTs = 0;
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function stopLoop() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastTs = 0;
+    }
+
+    function setProgress(t, vel) {
+      if (userPaused && typeof vel === "number") return;
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      if (typeof vel === "number" && vel !== 0 && !paused && !reduced) {
+        externalScrub = false;
+        ensureLoop();
+        return;
+      }
+      externalScrub = true;
+      stopLoop();
+      progress = p;
+      renderAt(progress);
+    }
+
+    const demoApi = {
+      setProgress(t) {
+        paused = true;
+        externalScrub = true;
+        stopLoop();
+        progress = clamp(typeof t === "number" ? t : 0, 0, 1);
+        renderAt(progress);
+      },
+      replay() {
+        paused = false;
+        userPaused = false;
+        externalScrub = false;
+        progress = 0;
+        renderAt(0);
+        ensureLoop();
+      },
+      pause() {
+        paused = true;
+        userPaused = true;
+        stopLoop();
+      },
+      play() {
+        paused = false;
+        userPaused = false;
+        externalScrub = false;
+        ensureLoop();
+      },
+    };
+
+    const togglePlay = () => {
+      if (reduced) return;
+      if (userPaused || paused || externalScrub) {
+        demoApi.play();
+      } else {
+        demoApi.pause();
+      }
+    };
+
+    const listeners = [];
+    const on = (el, ev, fn) => {
+      if (!el) return;
+      el.addEventListener(ev, fn);
+      listeners.push([el, ev, fn]);
+    };
+
+    on(stageEl, "click", togglePlay);
+    on(stageEl, "keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        togglePlay();
+      }
+    });
+
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          measure();
+          renderAt(progress);
+        })
+      : null;
+    if (ro && stageEl) ro.observe(stageEl);
+
+    root.setMotionProgress = setProgress;
+    root.__dpMounted = true;
+    window.__MOTION_DEMO__ = demoApi;
+
+    measure();
+    if (reduced) {
+      progress = DEFAULT_POSTER_T;
+      renderAt(progress);
+    } else {
+      progress = 0;
+      renderAt(0);
+      ensureLoop();
+    }
+
+    return {
+      ownsLoop: true,
+      setProgress,
+      replay: demoApi.replay,
+      pause: demoApi.pause,
+      play: demoApi.play,
+      destroy() {
+        destroyed = true;
+        stopLoop();
+        if (ro) ro.disconnect();
+        listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+        if (window.__MOTION_DEMO__ === demoApi) delete window.__MOTION_DEMO__;
+        delete root.__dpMounted;
+      },
+    };
+  };
+
+  if (!window.__MOTION_DEMO__) {
+    const _lazyMount = () => {
+      const el = document.querySelector('[data-motion-id="mb-elastic-replica-scale"]');
+      if (el && !el.__dpMounted && typeof window.DesignPodMotion["mb-elastic-replica-scale"] === "function") {
+        window.DesignPodMotion["mb-elastic-replica-scale"](el);
+      }
+      return window.__MOTION_DEMO__;
+    };
+    window.__MOTION_DEMO__ = {
+      setProgress(t) { const api = _lazyMount(); if (api && api !== this) api.setProgress(t); },
+      replay() { const api = _lazyMount(); if (api && api !== this) api.replay(); },
+      pause() { const api = _lazyMount(); if (api && api !== this) api.pause(); },
+      play() { const api = _lazyMount(); if (api && api !== this) api.play(); },
+    };
+  }
+</script>

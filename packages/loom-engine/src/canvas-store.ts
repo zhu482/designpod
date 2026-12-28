@@ -5156,7 +5156,13 @@ export class LoomCanvasStore {
     }) => void
   >();
   private readonly fileWrittenListeners = new Set<
-    (event: { agentId: string; path: string; mtimeMs: number; size: number }) => void
+    (event: {
+      agentId: string;
+      path: string;
+      mtimeMs: number;
+      size: number;
+      skipThumbnailPrewarm?: boolean;
+    }) => void
   >();
   private readonly activeAiGenerations = new Map<string, number>();
 
@@ -5240,7 +5246,13 @@ export class LoomCanvasStore {
   }
 
   onFileWritten(
-    listener: (event: { agentId: string; path: string; mtimeMs: number; size: number }) => void,
+    listener: (event: {
+      agentId: string;
+      path: string;
+      mtimeMs: number;
+      size: number;
+      skipThumbnailPrewarm?: boolean;
+    }) => void,
   ): () => void {
     this.fileWrittenListeners.add(listener);
     return () => {
@@ -5926,6 +5938,7 @@ export class LoomCanvasStore {
     path: string;
     base64?: string | undefined;
     text?: string | undefined;
+    skipThumbnailPrewarm?: boolean | undefined;
   }): Promise<LoomCanvasFileEntry> {
     const cleanRel = sanitizeWorkspaceRelativePath(input.path);
     if (!cleanRel) throw new LoomPathForbiddenError();
@@ -5955,6 +5968,7 @@ export class LoomCanvasStore {
         path: cleanRel,
         mtimeMs: info.mtimeMs,
         size: info.size,
+        ...(input.skipThumbnailPrewarm ? { skipThumbnailPrewarm: true } : {}),
       };
       for (const listener of this.fileWrittenListeners) {
         try {

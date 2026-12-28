@@ -1,0 +1,566 @@
+<!-- MOTION BLOCK: mb-text-block-wipe-transition | MIT adapted from codrops/TextBlockTransitions | Dual-tone solid/accent block wipes (scaleX origin flip 0→1→0) with expo easing -->
+<section class="mb-tbw" data-motion-id="mb-text-block-wipe-transition">
+  <div class="mb-tbw__frame">
+    <header class="mb-tbw__head">
+      <span class="mb-tbw__eyebrow" data-slot="eyebrow">
+        <span class="mb-tbw__dot" aria-hidden="true"></span>
+        EDITORIAL CHAPTERS · <span class="mb-tbw__cidx">02</span> / 03
+      </span>
+      <div class="mb-tbw__controls">
+        <div class="mb-tbw__tabs" role="tablist" aria-label="章节切换">
+          <button type="button" class="mb-tbw__tab" role="tab" data-go="0" aria-selected="false">01</button>
+          <button type="button" class="mb-tbw__tab is-active" role="tab" data-go="1" aria-selected="true">02</button>
+          <button type="button" class="mb-tbw__tab" role="tab" data-go="2" aria-selected="false">03</button>
+        </div>
+        <button type="button" class="mb-tbw__next" aria-label="切换下一章">
+          <span>下一章</span>
+          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3.5 8h9M8.5 4l4 4-4 4" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="mb-tbw__stage" data-slot="chapters" tabindex="0" role="region" aria-label="点击切换章节标题">
+      <div class="mb-tbw__line-box">
+        <div class="mb-tbw__mask">
+          <h2 class="mb-tbw__display mb-tbw__display--1">秩序先行</h2>
+        </div>
+        <span class="mb-tbw__bar mb-tbw__bar--accent" data-bar="0a" aria-hidden="true"></span>
+        <span class="mb-tbw__bar mb-tbw__bar--ink" data-bar="0b" aria-hidden="true"></span>
+      </div>
+
+      <div class="mb-tbw__line-box">
+        <div class="mb-tbw__mask">
+          <h2 class="mb-tbw__display mb-tbw__display--2">让细节自行发声</h2>
+        </div>
+        <span class="mb-tbw__bar mb-tbw__bar--accent" data-bar="1a" aria-hidden="true"></span>
+        <span class="mb-tbw__bar mb-tbw__bar--ink" data-bar="1b" aria-hidden="true"></span>
+      </div>
+
+      <div class="mb-tbw__cap-box">
+        <div class="mb-tbw__mask">
+          <p class="mb-tbw__caption">通过主色与暖色双层块面左进右出翻转擦除，完成章节标题与导语的干净交接。</p>
+        </div>
+        <span class="mb-tbw__bar mb-tbw__bar--soft" data-bar="2a" aria-hidden="true"></span>
+        <span class="mb-tbw__bar mb-tbw__bar--ink" data-bar="2b" aria-hidden="true"></span>
+      </div>
+    </div>
+
+    <footer class="mb-tbw__foot">
+      <div class="mb-tbw__meta">
+        <span class="mb-tbw__tag">CHAPTER 02</span>
+        <span class="mb-tbw__sep" aria-hidden="true">·</span>
+        <span class="mb-tbw__scope">PRECISION MOTION SYSTEM</span>
+      </div>
+      <div class="mb-tbw__progress" aria-hidden="true">
+        <i class="mb-tbw__progress-fill"></i>
+      </div>
+      <span class="mb-tbw__metric">EXPO WIPE</span>
+    </footer>
+  </div>
+</section>
+<style data-motion-block="mb-text-block-wipe-transition">
+  .mb-tbw {
+    --tbw-ease: cubic-bezier(0.16, 1, 0.3, 1);
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mb-tbw__frame {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: clamp(22px, 3.6vh, 34px) clamp(24px, 4vw, 44px);
+    border-radius: 22px;
+    background:
+      radial-gradient(ellipse 68% 52% at 88% 14%, color-mix(in srgb, var(--accent-soft, var(--line)) 26%, transparent), transparent 65%),
+      radial-gradient(ellipse 56% 48% at 10% 88%, color-mix(in srgb, var(--accent-warm, var(--line)) 22%, transparent), transparent 68%),
+      var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+  .mb-tbw__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .mb-tbw__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-tbw__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--ink));
+  }
+  .mb-tbw__cidx {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .mb-tbw__controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .mb-tbw__tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+  }
+  .mb-tbw__tab {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 650;
+    min-width: 32px;
+    text-align: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 260ms var(--tbw-ease), color 260ms var(--tbw-ease);
+  }
+  .mb-tbw__tab.is-active {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .mb-tbw__tab:focus-visible,
+  .mb-tbw__next:focus-visible,
+  .mb-tbw__stage:focus-visible {
+    outline: 2px solid var(--accent-warm, var(--ink));
+    outline-offset: 2px;
+  }
+  .mb-tbw__next {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 13px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--ink);
+    color: var(--bg);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 240ms var(--tbw-ease), opacity 240ms var(--tbw-ease);
+  }
+  .mb-tbw__next:hover {
+    transform: translateY(-1px);
+    opacity: 0.92;
+  }
+  .mb-tbw__stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: clamp(12px, 2.2vh, 22px);
+    cursor: pointer;
+    perspective: 900px;
+    padding: 12px 0;
+  }
+  .mb-tbw__line-box,
+  .mb-tbw__cap-box {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    border-radius: 6px;
+  }
+  .mb-tbw__cap-box {
+    margin-top: 6px;
+    max-width: 100%;
+  }
+  .mb-tbw__mask {
+    overflow: hidden;
+    padding: 4px 10px 6px 4px;
+  }
+  .mb-tbw__display {
+    margin: 0;
+    font-size: clamp(34px, 6.2vw, 66px);
+    font-weight: 820;
+    letter-spacing: -0.04em;
+    line-height: 1.06;
+    color: var(--ink);
+    will-change: transform, opacity;
+  }
+  .mb-tbw__display--2 {
+    color: color-mix(in srgb, var(--ink) 88%, var(--muted));
+  }
+  .mb-tbw__caption {
+    margin: 0;
+    font-size: clamp(13.5px, 1.55vw, 16px);
+    line-height: 1.58;
+    color: var(--muted);
+    will-change: transform, opacity;
+  }
+  .mb-tbw__bar {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
+  }
+  .mb-tbw__bar--ink {
+    background: var(--ink);
+    z-index: 3;
+  }
+  .mb-tbw__bar--accent {
+    background: var(--accent-warm, var(--accent-soft, var(--muted)));
+    z-index: 2;
+  }
+  .mb-tbw__bar--soft {
+    background: var(--accent-soft, var(--accent-warm, var(--muted)));
+    z-index: 2;
+  }
+  .mb-tbw__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+  }
+  .mb-tbw__meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+  .mb-tbw__tag {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .mb-tbw__sep {
+    color: color-mix(in srgb, var(--muted) 48%, transparent);
+  }
+  .mb-tbw__progress {
+    flex: 1;
+    max-width: 240px;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--line);
+    overflow: hidden;
+  }
+  .mb-tbw__progress-fill {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--accent-warm, var(--ink));
+    border-radius: 999px;
+    transform-origin: left center;
+    transform: scaleX(0.33);
+    will-change: transform;
+  }
+  .mb-tbw__metric {
+    white-space: nowrap;
+  }
+  @media (max-width: 680px) {
+    .mb-tbw__head {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .mb-tbw__display {
+      font-size: clamp(28px, 8.8vw, 44px);
+    }
+    .mb-tbw__scope,
+    .mb-tbw__sep {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-tbw__bar {
+      display: none !important;
+    }
+    .mb-tbw__display,
+    .mb-tbw__caption,
+    .mb-tbw__tab,
+    .mb-tbw__next,
+    .mb-tbw__progress-fill {
+      transition: none !important;
+      animation: none !important;
+      transform: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-text-block-wipe-transition">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-text-block-wipe-transition"] = function mountTextBlockWipeTransition(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const line1 = root.querySelector(".mb-tbw__display--1");
+    const line2 = root.querySelector(".mb-tbw__display--2");
+    const caption = root.querySelector(".mb-tbw__caption");
+    const cIdx = root.querySelector(".mb-tbw__cidx");
+    const tagEl = root.querySelector(".mb-tbw__tag");
+    const scopeEl = root.querySelector(".mb-tbw__scope");
+    const metricEl = root.querySelector(".mb-tbw__metric");
+    const progressFill = root.querySelector(".mb-tbw__progress-fill");
+    const stage = root.querySelector(".mb-tbw__stage");
+    const nextBtn = root.querySelector(".mb-tbw__next");
+    const tabs = Array.from(root.querySelectorAll(".mb-tbw__tab"));
+    const bars = {
+      b0a: root.querySelector('[data-bar="0a"]'),
+      b0b: root.querySelector('[data-bar="0b"]'),
+      b1a: root.querySelector('[data-bar="1a"]'),
+      b1b: root.querySelector('[data-bar="1b"]'),
+      b2a: root.querySelector('[data-bar="2a"]'),
+      b2b: root.querySelector('[data-bar="2b"]'),
+    };
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const wipeMs = typeof opts.wipe_ms === "number" ? Math.max(360, opts.wipe_ms) : 880;
+    const staggerRatio = typeof opts.stagger_ms === "number" ? Math.min(0.22, opts.stagger_ms / wipeMs) : 0.1;
+
+    const CHAPTERS = [
+      {
+        idx: "01",
+        line1: "剥离冗余",
+        line2: "让信息直抵焦点",
+        caption: "双色块面左进右出翻转擦除，干净利落地完成旧句封存与新章节落位。",
+        tag: "CHAPTER 01",
+        scope: "CLARITY & STRUCTURE",
+        metric: "SCALE-X 0→1→0",
+      },
+      {
+        idx: "02",
+        line1: "秩序先行",
+        line2: "让细节自行发声",
+        caption: "主色与暖色块面以指数级缓动错峰扫掠，带出极具节奏感的标题交接。",
+        tag: "CHAPTER 02",
+        scope: "PRECISION MOTION SYSTEM",
+        metric: "EXPO WIPE",
+      },
+      {
+        idx: "03",
+        line1: "节奏克制",
+        line2: "每一帧都经得起停驻",
+        caption: "零摄影依赖，仅靠纯排版与双色块翻转即可构建发布会级章节转场。",
+        tag: "CHAPTER 03",
+        scope: "TIMELINE CHOREOGRAPHY",
+        metric: "ORIGIN FLIP",
+      },
+    ];
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const easeInOutExpo = (x) => {
+      if (x <= 0) return 0;
+      if (x >= 1) return 1;
+      return x < 0.5 ? Math.pow(2, 20 * x - 10) / 2 : (2 - Math.pow(2, -20 * x + 10)) / 2;
+    };
+    const easeOutExpo = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
+
+    let currentChapter = 1;
+    let shownChapter = -1;
+
+    function setChapterCopy(idx) {
+      if (shownChapter === idx) return;
+      shownChapter = idx;
+      const ch = CHAPTERS[idx];
+      if (!ch) return;
+      if (line1) line1.textContent = ch.line1;
+      if (line2) line2.textContent = ch.line2;
+      if (caption) caption.textContent = ch.caption;
+      if (cIdx) cIdx.textContent = ch.idx;
+      if (tagEl) tagEl.textContent = ch.tag;
+      if (scopeEl) scopeEl.textContent = ch.scope;
+      if (metricEl) metricEl.textContent = ch.metric;
+      tabs.forEach((btn, i) => {
+        const active = i === idx;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-selected", String(active));
+      });
+    }
+
+    function driveBar(el, localT, isLeadAccent) {
+      if (!el) return;
+      const p = clamp(localT, 0, 1);
+      if (p <= 0.01 || p >= 0.99) {
+        el.style.transform = "scaleX(0)";
+        return;
+      }
+      // Lead accent bar enters slightly earlier and lingers on exit so the dual-tone ribbon is unmistakable
+      const coverEnd = isLeadAccent ? 0.44 : 0.48;
+      const exitEnd = isLeadAccent ? 0.98 : 0.84;
+      if (p >= exitEnd) {
+        el.style.transform = "scaleX(0)";
+        return;
+      }
+      if (p < coverEnd) {
+        const s = easeInOutExpo(p / coverEnd);
+        el.style.transformOrigin = "left center";
+        el.style.transform = `scaleX(${s.toFixed(4)})`;
+      } else {
+        const s = 1 - easeOutExpo((p - coverEnd) / (exitEnd - coverEnd));
+        el.style.transformOrigin = "right center";
+        el.style.transform = `scaleX(${Math.max(0, s).toFixed(4)})`;
+      }
+    }
+
+    function driveTextLine(el, localT, fromIdx, toIdx) {
+      if (!el) return;
+      if (reduced) {
+        el.style.transform = "none";
+        el.style.opacity = "1";
+        return;
+      }
+      const p = clamp(localT, 0, 1);
+      if (p < 0.48) {
+        const out = easeInOutExpo(p / 0.48);
+        el.style.transform = `translate3d(${(-out * 14).toFixed(2)}%, 0, 0) rotateX(${(-out * 18).toFixed(1)}deg)`;
+        el.style.opacity = (1 - out * 0.45).toFixed(3);
+      } else {
+        const inn = easeOutExpo((p - 0.48) / 0.52);
+        el.style.transform = `translate3d(${((1 - inn) * 16).toFixed(2)}%, 0, 0) rotateX(${((1 - inn) * 20).toFixed(1)}deg)`;
+        el.style.opacity = (0.55 + inn * 0.45).toFixed(3);
+      }
+      void fromIdx;
+      void toIdx;
+    }
+
+    function renderTransition(fromIdx, toIdx, localP) {
+      const p = clamp(localP, 0, 1);
+      if (reduced) {
+        setChapterCopy(p >= 0.5 ? toIdx : fromIdx);
+        return;
+      }
+      const d1 = clamp(p / (1 - staggerRatio * 1.4), 0, 1);
+      const d2 = clamp((p - staggerRatio * 0.7) / (1 - staggerRatio * 1.4), 0, 1);
+      const d3 = clamp((p - staggerRatio * 1.4) / (1 - staggerRatio * 1.4), 0, 1);
+
+      const copyIdx = d1 >= 0.48 ? toIdx : fromIdx;
+      setChapterCopy(copyIdx);
+
+      driveBar(bars.b0a, clamp(d1 * 1.08, 0, 1), true);
+      driveBar(bars.b0b, d1, false);
+      driveBar(bars.b1a, clamp(d2 * 1.08, 0, 1), true);
+      driveBar(bars.b1b, d2, false);
+      driveBar(bars.b2a, clamp(d3 * 1.08, 0, 1), true);
+      driveBar(bars.b2b, d3, false);
+
+      driveTextLine(line1, d1, fromIdx, toIdx);
+      driveTextLine(line2, d2, fromIdx, toIdx);
+      driveTextLine(caption, d3, fromIdx, toIdx);
+
+      if (progressFill) {
+        const total = ((toIdx + 1) / CHAPTERS.length);
+        progressFill.style.transform = `scaleX(${total.toFixed(4)})`;
+      }
+    }
+
+    let rafId = 0;
+    let manualLocked = false;
+    let isAnimating = false;
+
+    function triggerChapter(nextIdx) {
+      if (isAnimating) cancelAnimationFrame(rafId);
+      const target = ((nextIdx % CHAPTERS.length) + CHAPTERS.length) % CHAPTERS.length;
+      const from = currentChapter;
+      currentChapter = target;
+      manualLocked = true;
+      isAnimating = true;
+      const start = performance.now();
+
+      const step = (now) => {
+        const p = clamp((now - start) / wipeMs, 0, 1);
+        renderTransition(from, target, p);
+        if (p < 1 && !reduced) {
+          rafId = requestAnimationFrame(step);
+        } else {
+          renderTransition(from, target, 1);
+          isAnimating = false;
+        }
+      };
+      rafId = requestAnimationFrame(step);
+    }
+
+    function setProgress(t) {
+      if (manualLocked && isAnimating) return;
+      const p = clamp(t, 0, 1);
+      const segments = CHAPTERS.length;
+      const scaled = p * segments;
+      const fromIdx = Math.min(segments - 1, Math.floor(scaled));
+      const toIdx = (fromIdx + 1) % segments;
+      const local = scaled - fromIdx;
+
+      // In each segment: brief dwell (0..0.14), bold dual-tone wipe (0.14..0.58), crisp readable hold (0.58..1.0)
+      const wipeLocal = clamp((local - 0.14) / 0.44, 0, 1);
+      currentChapter = wipeLocal >= 0.48 ? toIdx : fromIdx;
+      renderTransition(fromIdx, toIdx, wipeLocal);
+      if (progressFill) {
+        progressFill.style.transform = `scaleX(${Math.max(0.08, p).toFixed(4)})`;
+      }
+    }
+
+    const listeners = [];
+    const on = (el, ev, fn) => {
+      el.addEventListener(ev, fn);
+      listeners.push([el, ev, fn]);
+    };
+
+    tabs.forEach((btn, i) => {
+      on(btn, "click", (e) => {
+        e.stopPropagation();
+        triggerChapter(i);
+      });
+    });
+    if (nextBtn) {
+      on(nextBtn, "click", (e) => {
+        e.stopPropagation();
+        triggerChapter(currentChapter + 1);
+      });
+    }
+    if (stage) {
+      on(stage, "click", () => triggerChapter(currentChapter + 1));
+      on(stage, "keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          triggerChapter(currentChapter + 1);
+        }
+      });
+    }
+
+    root.setMotionProgress = setProgress;
+    // Default golden frame: clean readable chapter 2 reveal
+    setChapterCopy(1);
+    setProgress(0.62);
+
+    return {
+      setProgress,
+      destroy() {
+        cancelAnimationFrame(rafId);
+        listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+      },
+    };
+  };
+</script>

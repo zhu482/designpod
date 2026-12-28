@@ -1,0 +1,943 @@
+<!-- MOTION BLOCK: mb-product-card-assemble | 1:1 ShotCraft product-card-progressive-assemble (Apache-2.0) + DesignPod Ethereal Mist & Obsidian -->
+<section class="mb-pca" data-motion-id="mb-product-card-assemble" tabindex="0" role="button" aria-label="点击重播详情卡逐字段自建动画">
+  <div class="mb-pca__ambient" aria-hidden="true"></div>
+
+  <article class="mb-pca__card">
+    <!-- Left column: Studio product frame (data-slot="photo_1", no src) -->
+    <div class="mb-pca__media" data-field="img">
+      <div class="mb-pca__studio-bg" aria-hidden="true">
+        <div class="mb-pca__studio-floor"></div>
+        <div class="mb-pca__plinth">
+          <div class="mb-pca__plinth-shadow"></div>
+          <div class="mb-pca__monolith">
+            <span class="mb-pca__mono-cap">DP</span>
+            <span class="mb-pca__mono-line"></span>
+          </div>
+        </div>
+      </div>
+      <img class="mb-pca__img" data-slot="photo_1" alt="工作室商品棚拍主视觉" />
+      <span class="mb-pca__index">01 / 06</span>
+    </div>
+
+    <!-- Right column: Self-assembling fields -->
+    <div class="mb-pca__col">
+      <!-- Title block -->
+      <div class="mb-pca__block mb-pca__block--title" data-field="title">
+        <div class="mb-pca__skel" data-skel="title" aria-hidden="true">
+          <span style="width:42%;height:11px"></span>
+          <span style="width:76%;height:34px;border-radius:10px"></span>
+        </div>
+        <div class="mb-pca__title-inner">
+          <div class="mb-pca__eyebrow" data-slot="eyebrow">DESIGNPOD · MOTION KIT</div>
+          <h2 class="mb-pca__title" data-slot="title">Shotcraft</h2>
+        </div>
+      </div>
+
+      <!-- Category pills -->
+      <div class="mb-pca__block mb-pca__block--pills" data-field="pills">
+        <div class="mb-pca__skel" data-skel="pills" aria-hidden="true">
+          <span style="width:58%;height:22px;border-radius:999px"></span>
+        </div>
+        <div class="mb-pca__pills">
+          <span class="mb-pca__pill" data-pop="0">Motion blocks</span>
+          <span class="mb-pca__pill" data-pop="1">Apache-2.0</span>
+          <span class="mb-pca__pill mb-pca__pill--active" data-pop="2">60fps ready</span>
+        </div>
+      </div>
+
+      <!-- Price row: hold -> strike downgrade + spring pop new price -->
+      <div class="mb-pca__block mb-pca__block--price" data-field="price">
+        <div class="mb-pca__skel" data-skel="price" aria-hidden="true">
+          <span style="width:36%;height:36px;border-radius:10px"></span>
+        </div>
+        <div class="mb-pca__price-row">
+          <span class="mb-pca__old-price" data-slot="old_price">
+            $449
+            <span class="mb-pca__strike" aria-hidden="true"></span>
+          </span>
+          <span class="mb-pca__new-price" data-slot="new_price">Free</span>
+          <span class="mb-pca__open-chip">OPEN SOURCE</span>
+        </div>
+      </div>
+
+      <!-- Body lines with marker highlight brush -->
+      <div class="mb-pca__block mb-pca__block--body" data-field="body">
+        <div class="mb-pca__skel" data-skel="body" aria-hidden="true">
+          <span style="width:94%;height:12px"></span>
+          <span style="width:86%;height:12px"></span>
+          <span style="width:62%;height:12px"></span>
+        </div>
+        <div class="mb-pca__body">
+          <div class="mb-pca__line" data-line="0">
+            物理配方驱动每一次
+            <span class="mb-pca__mark-wrap"><span class="mb-pca__mark" data-mark="0" aria-hidden="true"></span><b>焦点跳转与落位</b></span>
+          </div>
+          <div class="mb-pca__line" data-line="1">
+            原生绑定语义变量，
+            <span class="mb-pca__mark-wrap"><span class="mb-pca__mark" data-mark="1" aria-hidden="true"></span><b>双主题零损耗直出</b></span>
+          </div>
+          <div class="mb-pca__line" data-line="2">支持进度 t 逐帧还原与一键重播检视。</div>
+        </div>
+      </div>
+
+      <!-- Color swatches -->
+      <div class="mb-pca__block mb-pca__block--swatch" data-field="swatch">
+        <div class="mb-pca__skel" data-skel="swatch" aria-hidden="true">
+          <span style="width:48%;height:22px;border-radius:999px"></span>
+        </div>
+        <div class="mb-pca__swatches">
+          <span class="mb-pca__sw mb-pca__sw--ink is-sel" data-sw="0" aria-hidden="true"></span>
+          <span class="mb-pca__sw mb-pca__sw--paper" data-sw="1" aria-hidden="true"></span>
+          <span class="mb-pca__sw mb-pca__sw--accent" data-sw="2" aria-hidden="true"></span>
+          <span class="mb-pca__sw mb-pca__sw--warm" data-sw="3" aria-hidden="true"></span>
+          <span class="mb-pca__sw-label">Theme · <strong>Adaptive</strong></span>
+        </div>
+      </div>
+
+      <!-- CTA button: left-to-right solid fill -->
+      <div class="mb-pca__block mb-pca__block--cta" data-field="cta">
+        <div class="mb-pca__skel" data-skel="cta" aria-hidden="true">
+          <span style="width:100%;height:40px;border-radius:999px"></span>
+        </div>
+        <div class="mb-pca__cta-btn">
+          <div class="mb-pca__cta-fill" aria-hidden="true"></div>
+          <span class="mb-pca__cta-text" data-slot="cta">获取动效积木 <span class="mb-pca__cta-sep">—</span> Free</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Single hero effect: Morphing autofill focus cursor -->
+    <div class="mb-pca__cursor" aria-hidden="true">
+      <span class="mb-pca__cursor-tag">
+        <span class="mb-pca__cursor-dot"></span>
+        AUTOFILL
+      </span>
+    </div>
+  </article>
+</section>
+<style data-motion-block="mb-product-card-assemble">
+  .mb-pca {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 400px;
+    margin: 0 auto;
+    padding: 20px;
+    box-sizing: border-box;
+    border-radius: 26px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    cursor: pointer;
+    user-select: none;
+    outline: none;
+  }
+  .mb-pca:focus-visible {
+    box-shadow: 0 0 0 2px var(--ink);
+  }
+  .mb-pca__ambient {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 64% 56% at 24% 12%, color-mix(in srgb, var(--accent-soft, var(--ink)) 16%, transparent), transparent 72%),
+      radial-gradient(ellipse 52% 48% at 86% 88%, color-mix(in srgb, var(--accent, var(--ink)) 10%, transparent), transparent 72%);
+  }
+  .mb-pca__card {
+    position: relative;
+    width: 100%;
+    max-width: 816px;
+    height: 100%;
+    max-height: 446px;
+    padding: 26px;
+    box-sizing: border-box;
+    border-radius: 24px;
+    display: grid;
+    grid-template-columns: minmax(220px, 312px) minmax(0, 1fr);
+    gap: 28px;
+    background: linear-gradient(
+      180deg,
+      var(--surface) 0%,
+      color-mix(in srgb, var(--surface-subtle, var(--bg)) 30%, var(--surface)) 100%
+    );
+    border: 1px solid var(--line);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--surface) 92%, transparent),
+      var(--shadow-elevated, 0 24px 56px color-mix(in srgb, var(--ink) 12%, transparent));
+    transform-origin: 50% 54%;
+    will-change: transform, opacity;
+  }
+  .mb-pca__media {
+    position: relative;
+    border-radius: 18px;
+    overflow: hidden;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+    will-change: transform, opacity, filter;
+  }
+  .mb-pca__studio-bg {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      115% 85% at 38% 24%,
+      var(--surface) 0%,
+      color-mix(in srgb, var(--surface-subtle, var(--bg)) 72%, var(--surface)) 54%,
+      color-mix(in srgb, var(--ink) 9%, var(--surface-subtle, var(--bg))) 100%
+    );
+  }
+  .mb-pca__studio-floor {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 72%;
+    bottom: 0;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ink) 6%, transparent),
+      transparent
+    );
+  }
+  .mb-pca__plinth {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    will-change: transform;
+  }
+  .mb-pca__plinth-shadow {
+    position: absolute;
+    width: 62%;
+    height: 22px;
+    top: 71%;
+    border-radius: 50%;
+    background: radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--ink) 24%, transparent),
+      transparent
+    );
+  }
+  .mb-pca__monolith {
+    position: relative;
+    width: 146px;
+    height: 174px;
+    border-radius: 26px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    background: linear-gradient(
+      160deg,
+      var(--ink) 0%,
+      color-mix(in srgb, var(--ink) 80%, var(--accent, var(--ink))) 100%
+    );
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--surface) 32%, transparent),
+      0 22px 44px -14px color-mix(in srgb, var(--ink) 34%, transparent);
+  }
+  .mb-pca__mono-cap {
+    font-size: 46px;
+    font-weight: 800;
+    letter-spacing: -0.06em;
+    color: var(--bg);
+    line-height: 1;
+  }
+  .mb-pca__mono-line {
+    width: 44px;
+    height: 3px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent-soft, var(--bg)));
+  }
+  .mb-pca__img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .mb-pca__img:not([src]),
+  .mb-pca__img[src=""] {
+    display: none;
+  }
+  .mb-pca__index {
+    position: absolute;
+    left: 14px;
+    top: 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 76%, transparent);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .mb-pca__col {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+  }
+  .mb-pca__block {
+    position: relative;
+  }
+  .mb-pca__skel {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 7px;
+    pointer-events: none;
+  }
+  .mb-pca__skel span {
+    display: block;
+    border-radius: 7px;
+    background: color-mix(in srgb, var(--ink) 8%, var(--surface-subtle, var(--bg)));
+  }
+  .mb-pca__title-inner {
+    will-change: transform, opacity, filter;
+  }
+  .mb-pca__eyebrow {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.16em;
+    color: var(--muted);
+  }
+  .mb-pca__title {
+    margin: 2px 0 0;
+    font-size: clamp(36px, 5vw, 52px);
+    font-weight: 760;
+    letter-spacing: -0.045em;
+    line-height: 1.02;
+    color: var(--ink);
+  }
+  .mb-pca__pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .mb-pca__pill {
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+    transform-origin: left center;
+    will-change: transform, opacity;
+  }
+  .mb-pca__pill--active {
+    color: var(--ink);
+    background: var(--surface);
+    border-color: color-mix(in srgb, var(--ink) 20%, transparent);
+  }
+  .mb-pca__price-row {
+    position: relative;
+    height: 58px;
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    will-change: transform, opacity, filter;
+  }
+  .mb-pca__old-price {
+    position: relative;
+    display: inline-block;
+    font-size: 50px;
+    font-weight: 760;
+    line-height: 1;
+    letter-spacing: -0.045em;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    transform-origin: 0% 80%;
+    will-change: transform, color;
+  }
+  .mb-pca__strike {
+    position: absolute;
+    left: -4px;
+    right: -4px;
+    top: 52%;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--muted);
+    transform: scaleX(0);
+    transform-origin: left center;
+    will-change: transform;
+  }
+  .mb-pca__new-price {
+    position: absolute;
+    left: 64px;
+    bottom: 6px;
+    font-size: 50px;
+    font-weight: 780;
+    line-height: 1;
+    letter-spacing: -0.045em;
+    color: var(--accent, var(--ink));
+    opacity: 0;
+    transform-origin: 0% 80%;
+    will-change: transform, opacity;
+  }
+  .mb-pca__open-chip {
+    position: absolute;
+    left: 178px;
+    top: 19px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--accent, var(--ink));
+    background: color-mix(in srgb, var(--accent, var(--ink)) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent, var(--ink)) 28%, transparent);
+    white-space: nowrap;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-pca__body {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13.5px;
+    line-height: 1.48;
+    color: var(--muted);
+  }
+  .mb-pca__line {
+    will-change: transform, opacity, filter;
+  }
+  .mb-pca__mark-wrap {
+    position: relative;
+    display: inline-block;
+    padding: 0 3px;
+  }
+  .mb-pca__mark-wrap b {
+    position: relative;
+    z-index: 1;
+    color: var(--ink);
+    font-weight: 650;
+  }
+  .mb-pca__mark {
+    position: absolute;
+    left: -1px;
+    right: -1px;
+    top: 2px;
+    bottom: 1px;
+    border-radius: 4px 7px 5px 3px;
+    background: color-mix(in srgb, var(--accent, var(--ink)) 18%, transparent);
+    transform: scaleX(0);
+    transform-origin: left center;
+    will-change: transform;
+  }
+  .mb-pca__swatches {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .mb-pca__sw {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    will-change: transform, opacity;
+  }
+  .mb-pca__sw--ink {
+    background: var(--ink);
+  }
+  .mb-pca__sw--paper {
+    background: var(--surface-subtle, var(--bg));
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .mb-pca__sw--accent {
+    background: var(--accent, var(--ink));
+  }
+  .mb-pca__sw--warm {
+    background: var(--accent-warm, var(--muted));
+  }
+  .mb-pca__sw.is-sel {
+    box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--ink);
+  }
+  .mb-pca__sw-label {
+    margin-left: 4px;
+    font-size: 12px;
+    color: var(--muted);
+    will-change: transform, opacity;
+  }
+  .mb-pca__sw-label strong {
+    color: var(--ink);
+    font-weight: 650;
+  }
+  .mb-pca__cta-btn {
+    position: relative;
+    height: 42px;
+    border-radius: 999px;
+    overflow: hidden;
+    opacity: 0;
+  }
+  .mb-pca__cta-fill {
+    position: absolute;
+    inset: 0;
+    background: var(--ink);
+    transform: scaleX(0);
+    transform-origin: left center;
+    will-change: transform;
+  }
+  .mb-pca__cta-text {
+    position: relative;
+    z-index: 1;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 660;
+    color: var(--bg);
+    opacity: 0;
+    will-change: opacity;
+  }
+  .mb-pca__cta-sep {
+    opacity: 0.45;
+  }
+  .mb-pca__cursor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100px;
+    height: 40px;
+    border-radius: 14px;
+    border: 2px solid var(--accent, var(--ink));
+    background: color-mix(in srgb, var(--accent, var(--ink)) 5%, transparent);
+    box-shadow:
+      0 0 0 4px color-mix(in srgb, var(--accent, var(--ink)) 10%, transparent),
+      0 10px 26px color-mix(in srgb, var(--accent, var(--ink)) 18%, transparent);
+    pointer-events: none;
+    opacity: 0;
+    will-change: left, top, width, height, opacity;
+  }
+  .mb-pca__cursor-tag {
+    position: absolute;
+    right: 8px;
+    top: -12px;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 6px;
+    background: var(--accent, var(--ink));
+    color: var(--bg);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    white-space: nowrap;
+  }
+  .mb-pca__cursor-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--bg);
+  }
+  @media (max-width: 660px) {
+    .mb-pca {
+      padding: 12px;
+      border-radius: 20px;
+    }
+    .mb-pca__card {
+      grid-template-columns: 1fr;
+      grid-template-rows: 132px minmax(0, 1fr);
+      gap: 14px;
+      padding: 16px;
+      max-height: none;
+    }
+    .mb-pca__monolith {
+      width: 78px;
+      height: 92px;
+      border-radius: 16px;
+    }
+    .mb-pca__mono-cap {
+      font-size: 28px;
+    }
+    .mb-pca__old-price,
+    .mb-pca__new-price {
+      font-size: 38px;
+    }
+    .mb-pca__new-price {
+      left: 50px;
+    }
+    .mb-pca__open-chip {
+      left: 140px;
+      top: 16px;
+    }
+    .mb-pca__body {
+      font-size: 12.5px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-pca__cursor,
+    .mb-pca__skel {
+      display: none !important;
+    }
+    .mb-pca__card,
+    .mb-pca__media,
+    .mb-pca__title-inner,
+    .mb-pca__line,
+    .mb-pca__price-row {
+      opacity: 1 !important;
+      transform: none !important;
+      filter: none !important;
+    }
+    .mb-pca__new-price,
+    .mb-pca__open-chip,
+    .mb-pca__cta-btn,
+    .mb-pca__cta-text {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    .mb-pca__cta-fill,
+    .mb-pca__strike,
+    .mb-pca__mark {
+      transform: scaleX(1) !important;
+    }
+    .mb-pca__old-price {
+      transform: scale(0.46) !important;
+      color: var(--muted) !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-product-card-assemble">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-product-card-assemble"] = function mountProductCardAssemble(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const card = root.querySelector(".mb-pca__card");
+    const mediaEl = root.querySelector(".mb-pca__media");
+    const plinthEl = root.querySelector(".mb-pca__plinth");
+    const titleInner = root.querySelector(".mb-pca__title-inner");
+    const pills = Array.from(root.querySelectorAll(".mb-pca__pill"));
+    const priceRow = root.querySelector(".mb-pca__price-row");
+    const oldPriceEl = root.querySelector(".mb-pca__old-price");
+    const strikeEl = root.querySelector(".mb-pca__strike");
+    const newPriceEl = root.querySelector(".mb-pca__new-price");
+    const openChipEl = root.querySelector(".mb-pca__open-chip");
+    const lines = Array.from(root.querySelectorAll(".mb-pca__line"));
+    const marks = Array.from(root.querySelectorAll(".mb-pca__mark"));
+    const swatches = Array.from(root.querySelectorAll(".mb-pca__sw"));
+    const swLabel = root.querySelector(".mb-pca__sw-label");
+    const ctaBtn = root.querySelector(".mb-pca__cta-btn");
+    const ctaFill = root.querySelector(".mb-pca__cta-fill");
+    const ctaText = root.querySelector(".mb-pca__cta-text");
+    const cursorEl = root.querySelector(".mb-pca__cursor");
+    const cursorDot = root.querySelector(".mb-pca__cursor-dot");
+    const skels = {};
+    root.querySelectorAll("[data-skel]").forEach((el) => {
+      skels[el.dataset.skel] = el;
+    });
+
+    const TOTAL_FRAMES = 172;
+    const HOLD_FRAMES = 44;
+    const HOP = 6;
+    const LAND = 2;
+    const PRICE_DROP = typeof opts.price_drop_frame === "number" ? opts.price_drop_frame : 62;
+    const PUSH_SCALE = typeof opts.push_scale === "number" ? opts.push_scale : 0.035;
+
+    const ORDER = ["img", "title", "pills", "price", "body", "swatch", "cta"];
+    const AT = {
+      img: 8,
+      title: 20,
+      pills: 30,
+      price: 42,
+      body: 76,
+      swatch: 96,
+      cta: 114,
+    };
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function cubicBezier(x1, y1, x2, y2) {
+      const sx = (u) => ((1 - 3 * x2 + 3 * x1) * u + (3 * x2 - 6 * x1)) * u * u + 3 * x1 * u;
+      const sy = (u) => ((1 - 3 * y2 + 3 * y1) * u + (3 * y2 - 6 * y1)) * u * u + 3 * y1 * u;
+      const dx = (u) => 3 * (1 - 3 * x2 + 3 * x1) * u * u + 2 * (3 * x2 - 6 * x1) * u + 3 * x1;
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const d = dx(u);
+          if (Math.abs(d) < 1e-6) break;
+          u = clamp(u - (sx(u) - t) / d, 0, 1);
+        }
+        return sy(u);
+      };
+    }
+
+    const SNAPPY = cubicBezier(0.2, 0.85, 0.25, 1);
+    const SWIFT = cubicBezier(0.4, 0, 0.2, 1);
+    const OUT = cubicBezier(0.22, 1, 0.36, 1);
+    const EXIT = cubicBezier(0.4, 0, 1, 1);
+
+    function ramp(f, start, len, ease) {
+      const u = clamp((f - start) / len, 0, 1);
+      return ease ? ease(u) : u;
+    }
+
+    function springAt(f, start, damping = 13, stiffness = 260) {
+      const dt = (f - start) / 30;
+      if (dt <= 0) return 0;
+      const w0 = Math.sqrt(stiffness);
+      const zeta = damping / (2 * w0);
+      if (zeta < 1) {
+        const s = Math.sqrt(1 - zeta * zeta);
+        const wd = w0 * s;
+        return 1 - Math.exp(-zeta * w0 * dt) * (Math.cos(wd * dt) + (zeta / s) * Math.sin(wd * dt));
+      }
+      return 1 - Math.exp(-w0 * dt) * (1 + w0 * dt);
+    }
+
+    function applyRise(el, p, dist = 16) {
+      if (!el) return;
+      el.style.opacity = clamp(p * 1.8, 0, 1).toFixed(3);
+      el.style.transform = `translateY(${((1 - p) * dist).toFixed(2)}px)`;
+      el.style.filter = p < 0.98 && !reduced ? `blur(${((1 - p) * 5).toFixed(2)}px)` : "none";
+    }
+
+    function applyPop(el, f, start) {
+      if (!el) return;
+      const s = springAt(f, start, 13, 260);
+      el.style.opacity = clamp((f - start) / 4, 0, 1).toFixed(3);
+      el.style.transform = `scale(${mix(0.4, 1, s).toFixed(4)})`;
+    }
+
+    // Measure untransformed slot coordinates relative to card (immune to scale())
+    let boxes = {};
+    function measure() {
+      if (!card) return;
+      const next = {};
+      ORDER.forEach((key) => {
+        const el = card.querySelector(`[data-field="${key}"]`);
+        if (!el) return;
+        let x = 0;
+        let y = 0;
+        let cur = el;
+        while (cur && cur !== card) {
+          x += cur.offsetLeft;
+          y += cur.offsetTop;
+          cur = cur.offsetParent;
+        }
+        next[key] = { x, y, w: el.offsetWidth, h: el.offsetHeight };
+      });
+      boxes = next;
+    }
+
+    function cursorBox(f) {
+      const first = boxes.img || { x: 26, y: 26, w: 280, h: 360 };
+      let prev = first;
+      for (let i = 0; i < ORDER.length; i++) {
+        const key = ORDER[i];
+        const at = AT[key];
+        const b = boxes[key] || prev;
+        if (f < at) {
+          const k = i === 0 ? 1 : ramp(f, at - HOP, HOP, SWIFT);
+          return {
+            x: mix(prev.x, b.x, k),
+            y: mix(prev.y, b.y, k),
+            w: mix(prev.w, b.w, k),
+            h: mix(prev.h, b.h, k),
+          };
+        }
+        prev = b;
+      }
+      return prev;
+    }
+
+    function applyFrame(f) {
+      const ff = reduced ? TOTAL_FRAMES : clamp(f, 0, TOTAL_FRAMES);
+      const enter = reduced ? 1 : ramp(ff, 0, 14, SNAPPY);
+      const push = reduced ? 1 : 1 + PUSH_SCALE * ramp(ff, 0, 132, SWIFT);
+
+      if (card) {
+        card.style.opacity = clamp(enter * 1.6, 0, 1).toFixed(3);
+        card.style.transform =
+          `translateY(${((1 - enter) * 24).toFixed(2)}px) scale(${(mix(0.96, 1, enter) * push).toFixed(5)})`;
+      }
+
+      const pImg = ramp(ff, AT.img + LAND, 14, SNAPPY);
+      const pTitle = ramp(ff, AT.title + LAND, 14, SNAPPY);
+      const pPills = ramp(ff, AT.pills + LAND, 14, SNAPPY);
+      const pPrice = ramp(ff, AT.price + LAND, 14, SNAPPY);
+      const pBody = ramp(ff, AT.body + LAND, 14, SNAPPY);
+      const pSw = ramp(ff, AT.swatch + LAND, 14, SNAPPY);
+      const pCta = ramp(ff, AT.cta + LAND, 12, OUT);
+
+      Object.entries({
+        title: pTitle,
+        pills: pPills,
+        price: pPrice,
+        body: pBody,
+        swatch: pSw,
+        cta: pCta,
+      }).forEach(([k, p]) => {
+        if (skels[k]) skels[k].style.opacity = (1 - p).toFixed(3);
+      });
+
+      if (mediaEl) {
+        mediaEl.style.opacity = clamp(pImg * 1.5, 0, 1).toFixed(3);
+        mediaEl.style.transform = `translateY(${((1 - pImg) * 18).toFixed(2)}px)`;
+        mediaEl.style.filter = pImg < 0.98 && !reduced ? `blur(${((1 - pImg) * 8).toFixed(2)}px)` : "none";
+      }
+      if (plinthEl) {
+        plinthEl.style.transform = `scale(${mix(1.08, 1, ramp(ff, 10, 40, OUT)).toFixed(4)})`;
+      }
+
+      applyRise(titleInner, ramp(ff, AT.title + LAND + 2, 14, SNAPPY), 18);
+      pills.forEach((pill, i) => applyPop(pill, ff, AT.pills + LAND + i * 3));
+
+      // Price downgrade: $449 holds 18f, then shrinks/fades + strikes over 6f while Free springs in
+      applyRise(priceRow, pPrice, 12);
+      const cut = ramp(ff, PRICE_DROP, 6, SNAPPY);
+      const strike = ramp(ff, PRICE_DROP, 5, OUT);
+      const newSpring = springAt(ff, PRICE_DROP + 1, 14, 240);
+      const chip = ramp(ff, PRICE_DROP + 7, 10, SNAPPY);
+
+      if (oldPriceEl) {
+        oldPriceEl.style.transform = `scale(${mix(1, 0.46, cut).toFixed(4)})`;
+        oldPriceEl.style.color = cut > 0.5 ? "var(--muted)" : "var(--ink)";
+      }
+      if (strikeEl) strikeEl.style.transform = `scaleX(${strike.toFixed(4)})`;
+      if (newPriceEl) {
+        newPriceEl.style.opacity = clamp((ff - PRICE_DROP - 1) / 3, 0, 1).toFixed(3);
+        newPriceEl.style.transform = `scale(${mix(1.18, 1, newSpring).toFixed(4)})`;
+      }
+      if (openChipEl) {
+        openChipEl.style.opacity = chip.toFixed(3);
+        openChipEl.style.transform = `translateX(${((1 - chip) * -14).toFixed(2)}px)`;
+      }
+
+      lines.forEach((ln, i) => applyRise(ln, ramp(ff, AT.body + LAND + i * 3, 14, SNAPPY), 12));
+      marks.forEach((mk, i) => {
+        mk.style.transform = `scaleX(${ramp(ff, 86 + i * 4, 6, OUT).toFixed(4)})`;
+      });
+
+      swatches.forEach((sw, i) => applyPop(sw, ff, AT.swatch + LAND + i * 3));
+      applyRise(swLabel, ramp(ff, AT.swatch + 12, 12, SNAPPY), 8);
+
+      if (ctaBtn) ctaBtn.style.opacity = clamp(pCta * 4, 0, 1).toFixed(3);
+      if (ctaFill) ctaFill.style.transform = `scaleX(${pCta.toFixed(4)})`;
+      if (ctaText) ctaText.style.opacity = ramp(ff, AT.cta + 8, 8, OUT).toFixed(3);
+
+      // Focus cursor morphing cleanly between measured field boxes
+      if (cursorEl) {
+        const cIn = ramp(ff, 2, 6, OUT);
+        const cOut = ramp(ff, AT.cta + 8, 8, EXIT);
+        const cOp = reduced ? 0 : cIn * (1 - cOut);
+        const pad = 7 * (1 - cOut);
+        const cb = cursorBox(ff);
+        cursorEl.style.opacity = cOp.toFixed(3);
+        cursorEl.style.left = `${(cb.x - pad).toFixed(1)}px`;
+        cursorEl.style.top = `${(cb.y - pad).toFixed(1)}px`;
+        cursorEl.style.width = `${(cb.w + pad * 2).toFixed(1)}px`;
+        cursorEl.style.height = `${(cb.h + pad * 2).toFixed(1)}px`;
+        if (cursorDot) {
+          cursorDot.style.opacity = (0.6 + 0.4 * Math.sin(ff / 3)).toFixed(3);
+        }
+      }
+    }
+
+    let lastFrame = reduced ? TOTAL_FRAMES : 0;
+    let externalLocked = false;
+    let destroyed = false;
+    let rafId = 0;
+    let startTs = performance.now();
+
+    function tick(now) {
+      if (destroyed || reduced || externalLocked) {
+        rafId = 0;
+        return;
+      }
+      const cycle = TOTAL_FRAMES + HOLD_FRAMES;
+      const elapsedF = (((now - startTs) / 1000) * 30) % cycle;
+      lastFrame = Math.min(TOTAL_FRAMES, elapsedF);
+      applyFrame(lastFrame);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastFrame = p * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    function replay() {
+      if (reduced) return;
+      externalLocked = false;
+      startTs = performance.now();
+      lastFrame = 0;
+      applyFrame(0);
+      if (!rafId) rafId = requestAnimationFrame(tick);
+    }
+
+    const onKey = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        replay();
+      }
+    };
+
+    root.addEventListener("click", replay);
+    root.addEventListener("keydown", onKey);
+    root.setMotionProgress = setProgress;
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            measure();
+            applyFrame(lastFrame);
+          })
+        : null;
+    if (ro) ro.observe(root);
+
+    measure();
+    applyFrame(lastFrame);
+
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        if (destroyed) return;
+        measure();
+        applyFrame(lastFrame);
+      });
+    }
+
+    if (!reduced) rafId = requestAnimationFrame(tick);
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", replay);
+        root.removeEventListener("keydown", onKey);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

@@ -1,0 +1,141 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-service-mesh-pulse",
+  "name": "服务网格双向点阵流光走廊",
+  "name_en": "Service Mesh Bidirectional Stipple Corridor",
+  "category": "surfaces-optics",
+  "tags": [
+    "service-mesh",
+    "network",
+    "telemetry",
+    "canvas",
+    "stipple",
+    "infinite-loop",
+    "optics",
+    "cloud",
+    "微服务",
+    "双向点阵",
+    "无限循环",
+    "光学通道"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "unpack-steps",
+    "focus-on-detail",
+    "establish-atmosphere"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "card-unit",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "pointer",
+    "click"
+  ],
+  "placements": [
+    "section",
+    "card"
+  ],
+  "intents": [
+    "showcase",
+    "callout",
+    "reveal"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "smooth",
+  "quality_score": 9.8,
+  "risk_tier": "safe",
+  "summary": "444×486 比例的剪裁画框内纵向锚定双层服务与数据库卡片（analytics-edge / postgres-primary），中部留白光廊以高分屏 Canvas 60fps 无限循环驱动 260+ 细密双向对流点阵微粒（上下两股无缝重叠传送带配合中心虚线轴与两端三次方羽化渐隐）。全宽悬浮毛玻璃协议胶囊（TCP :5432 | Private | Encrypted | <1ms）横跨光廊折射背后流动微粒并带柔和呼吸扫光；悬停或点击胶囊经阻尼弹簧平滑加速点阵流速，无需额外底部切换栏。",
+  "use_when": [
+    "云原生/后端产品展示零配置私有网络、加密直连与低延迟双向数据流动",
+    "需要以克制、催眠感的无限循环点阵光廊作为特性卡片或产品主视觉",
+    "展示上下游服务与主数据库之间的持续实时同步状态"
+  ],
+  "avoid_when": [
+    "包含超过 6 个网状拓扑节点和复杂交叉路由的完整系统架构图",
+    "纯文字说明、没有上下游数据交换概念的内容区块"
+  ],
+  "runtime": {
+    "engine": "canvas-2d",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "等比收紧画框内边距、光廊高度与胶囊字号，在 560×350 及窄屏下保持无滚动条完整呈现",
+    "reduced_motion": "禁用无限滚动与扫光动画，静止呈现完整双卡结构、悬浮毛玻璃协议胶囊与柔和光学点阵"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "upstream",
+      "type": "node",
+      "required": true,
+      "desc": "顶部上游服务卡片（名称、内部域名、在线状态）"
+    },
+    {
+      "key": "bridge",
+      "type": "text",
+      "required": false,
+      "desc": "中部悬浮毛玻璃协议胶囊（协议端口、内网、加密、延迟）"
+    },
+    {
+      "key": "downstream",
+      "type": "node",
+      "required": true,
+      "desc": "底部下游数据库卡片（名称、同步时间）"
+    }
+  ],
+  "params": {
+    "burst_speed": {
+      "default": 2.35,
+      "range": [
+        1.4,
+        4.0
+      ],
+      "desc": "点击悬浮胶囊后双向点阵流速的加速倍率"
+    },
+    "particle_count": {
+      "default": 264,
+      "range": [
+        160,
+        420
+      ],
+      "desc": "双向对流点阵粒子总数（上下两股各占一半）"
+    },
+    "base_speed_px": {
+      "default": 46,
+      "range": [
+        24,
+        84
+      ],
+      "desc": "默认巡航状态下的每秒像素流速"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "original",
+    "license": "MIT",
+    "reference": "monumental dual-node bidirectional stipple corridor study v3"
+  }
+}

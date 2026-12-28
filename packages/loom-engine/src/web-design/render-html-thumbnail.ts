@@ -100,12 +100,23 @@ async function runAgentBrowserCommand(
   }
 }
 
+let exitHookRegistered = false;
+function ensureThumbnailPoolExitHook(): void {
+  if (exitHookRegistered || typeof process === "undefined") return;
+  exitHookRegistered = true;
+  process.once("beforeExit", () => {
+    exitHookRegistered = false;
+    void disposeThumbnailWorkers().catch(() => undefined);
+  });
+}
+
 function scheduleWorkerIdleClose(slot: ThumbnailWorkerSlot, runner: ThumbnailBrowserRunner): void {
   if (slot.idleTimer) {
     clearTimeout(slot.idleTimer);
     slot.idleTimer = null;
   }
   if (!slot.alive) return;
+  ensureThumbnailPoolExitHook();
   slot.idleTimer = setTimeout(() => {
     slot.idleTimer = null;
     if (slot.busy || !slot.alive) return;
@@ -189,6 +200,106 @@ export async function disposeThumbnailWorkers(
   );
 }
 
+export interface WarmBrowserCommandResult {
+  readonly ok: boolean;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+export interface WarmBrowserSessionHandle {
+  readonly sessionId: string;
+  readonly run: (args: string[], timeoutMs?: number) => Promise<WarmBrowserCommandResult>;
+  readonly markAlive: () => void;
+  readonly markUnhealthy: () => void;
+}
+
+/**
+ * Runs a headless `agent-browser` task (thumbnail render or DOM/visual audit) on a pooled
+ * persistent warm session so consecutive audits & thumbnails avoid cold Chromium startups.
+ * Automatically tracks session liveness, resets clean sessions to `about:blank` on release,
+ * and force-closes unhealthy/timed-out/errored sessions so no daemon or dirty tab leaks.
+ */
+export async function withWarmBrowserSession<T>(
+  options: {
+    readonly priority?: ThumbnailRenderPriority | undefined;
+    readonly signal?: AbortSignal | undefined;
+    readonly defaultTimeoutMs?: number | undefined;
+  },
+  work: (session: WarmBrowserSessionHandle) => Promise<T>,
+): Promise<T | null> {
+  const slot = await acquireWorkerSlot(options.priority ?? "high", options.signal);
+  if (!slot) return null;
+
+  let unhealthy = false;
+  let invoked = false;
+  const run = async (args: string[], timeoutMs?: number): Promise<WarmBrowserCommandResult> => {
+    invoked = true;
+    try {
+      const env = { ...process.env, PATH: `/opt/homebrew/bin:${process.env.PATH ?? ""}` };
+      const { stdout, stderr } = await execFileAsync(
+        resolveAgentBrowserBin(env),
+        ["--session", slot.sessionId, ...args],
+        {
+          encoding: "utf8",
+          timeout: timeoutMs ?? options.defaultTimeoutMs ?? 20_000,
+          maxBuffer: 16 * 1024 * 1024,
+          env,
+        },
+      );
+      if (args[0] !== "close") {
+        slot.alive = true;
+      }
+      return { ok: true, stdout: stdout ?? "", stderr: stderr ?? "" };
+    } catch (err) {
+      const e = err as {
+        stdout?: string;
+        stderr?: string;
+        message?: string;
+        killed?: boolean;
+        signal?: string | null;
+      };
+      if (e.killed || e.signal) {
+        unhealthy = true;
+      }
+      return { ok: false, stdout: e.stdout ?? "", stderr: e.stderr ?? e.message ?? "" };
+    }
+  };
+
+  try {
+    return await work({
+      sessionId: slot.sessionId,
+      run,
+      markAlive: () => {
+        slot.alive = true;
+      },
+      markUnhealthy: () => {
+        unhealthy = true;
+      },
+    });
+  } catch (err) {
+    unhealthy = true;
+    throw err;
+  } finally {
+    if (unhealthy) {
+      slot.alive = false;
+      if (invoked) {
+        await run(["close"], 5_000).catch(() => undefined);
+      }
+    } else if (slot.alive) {
+      const resetRes = await run(["open", "about:blank"], 5_000).catch(() => ({
+        ok: false,
+        stdout: "",
+        stderr: "",
+      }));
+      if (!resetRes.ok) {
+        slot.alive = false;
+        await run(["close"], 5_000).catch(() => undefined);
+      }
+    }
+    releaseWorkerSlot(slot, runAgentBrowserCommand);
+  }
+}
+
 export interface RenderHtmlThumbnailOptions {
   /** Absolute path of the HTML file on disk (used as `<base>` and relative asset root). */
   readonly absPath: string;
@@ -245,7 +356,34 @@ const THUMBNAIL_SCROLL_REVEAL_CSS = [
  * `getContext('webgl2', { alpha: true })` without `premultipliedAlpha: false` and output
  * `vec4(rgb, 0.55)`) from blowing out to solid `#FFFFFF` white over light backgrounds.
  */
-const THUMBNAIL_WEBGL_PREMULTIPLIED_GUARD_SCRIPT = `<script data-loom-thumb-webgl-guard="1">(function(){try{var p=HTMLCanvasElement.prototype,o=p.getContext;if(!o||o.__loomWglGuard)return;var w=function(t,a){if((t==="webgl"||t==="webgl2"||t==="experimental-webgl")&&a&&typeof a==="object"&&a.alpha!==false&&a.premultipliedAlpha===undefined){var n=Object.assign({},a,{premultipliedAlpha:false});return o.call(this,t,n);}return o.call(this,t,a);};w.__loomWglGuard=true;p.getContext=w;}catch(_){}})();</script>`;
+export const THUMBNAIL_WEBGL_PREMULTIPLIED_GUARD_SCRIPT = `<script data-loom-thumb-webgl-guard="1">(function(){try{var p=HTMLCanvasElement.prototype,o=p.getContext;if(!o||o.__loomWglGuard)return;var w=function(t,a){if((t==="webgl"||t==="webgl2"||t==="experimental-webgl")&&a&&typeof a==="object"&&a.alpha!==false&&a.premultipliedAlpha===undefined){var n=Object.assign({},a,{premultipliedAlpha:false});return o.call(this,t,n);}return o.call(this,t,a);};w.__loomWglGuard=true;p.getContext=w;}catch(_){}})();</script>`;
+
+/**
+ * Rewrites `/api/loom[/spaces/:spaceId]/files/(agent|group)/:id/:relPath` asset URLs to local
+ * `file://` URLs when the target file exists in `workspaceDir`, shared across thumbnail rendering
+ * and headless webpage/deck audits.
+ */
+export function rewriteWorkspaceFileUrlsForHeadlessHtml(
+  html: string,
+  workspaceDir: string | undefined,
+): string {
+  if (!html || !workspaceDir) return html;
+  return html.replace(
+    /\/api\/loom(?:\/spaces\/[^/"'\s)]+)?\/files\/(?:agent|group)\/[^/"'\s)]+\/([^"'\s)?]+)(?:\?[^"'\s)]*)?/gi,
+    (match, rawRel: string) => {
+      try {
+        const decodedRel = decodeURIComponent(rawRel).replace(/^\/+/, "");
+        const resolved = join(workspaceDir, decodedRel);
+        if (existsSync(resolved)) {
+          return pathToFileURL(resolved).href;
+        }
+      } catch {
+        // Leave original URL if decoding fails.
+      }
+      return match;
+    },
+  );
+}
 
 function convertExternalStyleImports(html: string): { html: string; importLinks: string[] } {
   const seen = new Set<string>();
@@ -281,21 +419,7 @@ function convertExternalStyleImports(html: string): { html: string; importLinks:
  */
 export function prepareThumbnailHtml(html: string, options: PrepareThumbnailHtmlOptions): string {
   const baseDir = dirname(options.absPath);
-  const rewrittenUrls = html.replace(
-    /\/api\/loom(?:\/spaces\/[^/"'\s)]+)?\/files\/(?:agent|group)\/[^/"'\s)]+\/([^"'\s)?]+)(?:\?[^"'\s)]*)?/gi,
-    (match, rawRel: string) => {
-      try {
-        const decodedRel = decodeURIComponent(rawRel).replace(/^\/+/, "");
-        const resolved = join(options.workspaceDir, decodedRel);
-        if (existsSync(resolved)) {
-          return pathToFileURL(resolved).href;
-        }
-      } catch {
-        // Leave original URL if decoding fails.
-      }
-      return match;
-    },
-  );
+  const rewrittenUrls = rewriteWorkspaceFileUrlsForHeadlessHtml(html, options.workspaceDir);
 
   // Static attributes like loading="lazy" and decoding="async" cause headless full-page captures
   // at scroll y=0 to leave below-the-fold images blank until scrolled into view.
@@ -644,16 +768,9 @@ export async function renderHtmlThumbnailsToBuffers(
   options: RenderHtmlThumbnailsOptions,
   runner: ThumbnailBrowserRunner = runAgentBrowserCommand,
 ): Promise<RenderedHtmlThumbnails> {
-  const priority = options.priority ?? "high";
-  const slot = await acquireWorkerSlot(priority, options.signal);
-  if (!slot) {
+  if (options.signal?.aborted) {
     return { hero: null, canvas: null };
   }
-
-  const dir = await mkdtemp(join(tmpdir(), "loom-web-thumb-"));
-  const htmlPath = join(dir, "thumb-target.html");
-  const outHeroPath = join(dir, "thumb-hero.jpg");
-  const outCanvasPath = join(dir, "thumb-canvas.jpg");
 
   const isPresentation = Boolean(options.isPresentation);
   const requestedVw = Math.max(360, Math.min(4096, Math.round(options.viewportWidth ?? 1440)));
@@ -664,18 +781,30 @@ export async function renderHtmlThumbnailsToBuffers(
   const wantFullPage = !isPresentation && Boolean(options.fullPage || options.alsoFullPage);
   const wantHero = isPresentation || !options.fullPage || Boolean(options.alsoFullPage);
 
+  // Prepare HTML before acquiring a browser worker slot so prep failures never leak `slot.busy`.
   const preparedHtml = prepareThumbnailHtml(html, {
     absPath: options.absPath,
     workspaceDir: options.workspaceDir,
     isPresentation,
   });
 
+  const priority = options.priority ?? "high";
+  const slot = await acquireWorkerSlot(priority, options.signal);
+  if (!slot) {
+    return { hero: null, canvas: null };
+  }
+
   const run = (args: string[], quiet = false): Promise<boolean> =>
     runner(slot.sessionId, args, { quiet });
 
+  let dir: string | null = null;
   let healthy = false;
   try {
     if (options.signal?.aborted) return { hero: null, canvas: null };
+    dir = await mkdtemp(join(tmpdir(), "loom-web-thumb-"));
+    const htmlPath = join(dir, "thumb-target.html");
+    const outHeroPath = join(dir, "thumb-hero.jpg");
+    const outCanvasPath = join(dir, "thumb-canvas.jpg");
     await writeFile(htmlPath, preparedHtml, "utf8");
     if (!(await run(["set", "viewport", String(vw), String(vh)]))) {
       return { hero: null, canvas: null };
@@ -799,7 +928,9 @@ export async function renderHtmlThumbnailsToBuffers(
         await run(["close"], true).catch(() => undefined);
       }
     }
-    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    if (dir) {
+      await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    }
     releaseWorkerSlot(slot, runner);
   }
 }

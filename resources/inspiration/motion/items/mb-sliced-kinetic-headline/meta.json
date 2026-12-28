@@ -1,0 +1,125 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-sliced-kinetic-headline",
+  "name": "水平切片咬合动能标题",
+  "name_en": "Sliced Horizontal Kinetic Headline",
+  "category": "typography",
+  "tags": [
+    "sliced",
+    "clip-path",
+    "kinetic",
+    "headline",
+    "editorial",
+    "typography",
+    "切片",
+    "咬合",
+    "标题",
+    "字体"
+  ],
+  "content_shape": "headline-only",
+  "narrative_jobs": [
+    "reveal-payoff",
+    "establish-atmosphere"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "pointer",
+    "scroll"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "reveal",
+    "showcase",
+    "callout"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.1,
+  "risk_tier": "safe",
+  "summary": "将主标题沿水平方向裁切为多层 clip-path inset 切片，按上下对称错位剪切偏移与指数缓出曲线在悬停或时间轴 t∈[0,1] 推进时干脆咬合对齐。",
+  "use_when": [
+    "纯文字高张力开屏、品牌声明或章节转场落版",
+    "无需图片素材即可凭字体物理剪切制造招牌高潮",
+    "Keynote 与宣传片标题从错位切片瞬间锁死成型的卡点镜头"
+  ],
+  "avoid_when": [
+    "超长多行段落正文",
+    "需要长时间静止阅读的工具型数据面板"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "等比收窄切片水平剪切距离，避免窄屏边缘文字裁切溢出",
+    "reduced_motion": "隐藏切片复制层，直接呈现单层锋利静态主标题"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
+  "slots": [
+    {
+      "key": "kicker",
+      "type": "text",
+      "required": false,
+      "desc": "顶部微型编号或英文分类标识"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": true,
+      "desc": "核心巨型展示词（建议 4~12 字符）"
+    },
+    {
+      "key": "caption",
+      "type": "text",
+      "required": false,
+      "desc": "底部精炼说明或交互提示文案"
+    }
+  ],
+  "params": {
+    "slices": {
+      "default": 6,
+      "range": [
+        4,
+        10
+      ],
+      "desc": "水平切片数量"
+    },
+    "shear_pct": {
+      "default": 13,
+      "range": [
+        4,
+        24
+      ],
+      "desc": "初始单步水平剪切偏移基准（%）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "codrops/SlicedTextEffect#effect-1",
+    "license": "MIT"
+  }
+}

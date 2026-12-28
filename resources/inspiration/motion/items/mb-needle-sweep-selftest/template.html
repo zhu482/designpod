@@ -1,0 +1,723 @@
+<!-- MOTION BLOCK: mb-needle-sweep-selftest | 1:1 ShotCraft NeedleSweepSelftest (Apache-2.0) + DesignPod tokens -->
+<section class="mb-nss" data-motion-id="mb-needle-sweep-selftest">
+  <div class="mb-nss__ambient" aria-hidden="true"></div>
+
+  <div class="mb-nss__card">
+    <header class="mb-nss__head">
+      <div class="mb-nss__brand">
+        <div class="mb-nss__mark" aria-hidden="true">
+          <span class="mb-nss__mark-ring"></span>
+          <span class="mb-nss__mark-dot"></span>
+        </div>
+        <div>
+          <h2 class="mb-nss__title" data-slot="headline">Render node health</h2>
+          <p class="mb-nss__sub" data-slot="subtitle">render-node-02 · 3 sensors</p>
+        </div>
+      </div>
+
+      <div class="mb-nss__status" role="status" aria-live="polite">
+        <span class="mb-nss__status-dot" aria-hidden="true"></span>
+        <span class="mb-nss__status-txt">Running self-test…</span>
+      </div>
+    </header>
+
+    <div class="mb-nss__rule" aria-hidden="true"></div>
+
+    <div class="mb-nss__body" data-slot="gauges">
+      <canvas class="mb-nss__canvas" aria-hidden="true"></canvas>
+      <div class="mb-nss__readouts">
+        <div class="mb-nss__readout" data-g="0">
+          <div class="mb-nss__val"><span class="mb-nss__num">70</span><span class="mb-nss__unit">%</span></div>
+          <div class="mb-nss__name">CPU</div>
+        </div>
+        <div class="mb-nss__readout" data-g="1">
+          <div class="mb-nss__val"><span class="mb-nss__num">44</span><span class="mb-nss__unit">%</span></div>
+          <div class="mb-nss__name">GPU</div>
+        </div>
+        <div class="mb-nss__readout" data-g="2">
+          <div class="mb-nss__val"><span class="mb-nss__num">87</span><span class="mb-nss__unit">%</span></div>
+          <div class="mb-nss__name">Network</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-needle-sweep-selftest">
+  .mb-nss {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    padding: 20px;
+    box-sizing: border-box;
+    border-radius: 24px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Inter, Arial, sans-serif;
+    user-select: none;
+  }
+  .mb-nss__ambient {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 68% 48% at 50% 12%, color-mix(in srgb, var(--accent-warm, var(--ink)) 14%, transparent), transparent 72%),
+      radial-gradient(ellipse 52% 40% at 86% 88%, color-mix(in srgb, var(--accent-soft, var(--muted)) 14%, transparent), transparent 74%);
+  }
+  .mb-nss__card {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    border-radius: 20px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, 0 24px 56px color-mix(in srgb, var(--ink) 10%, transparent));
+    overflow: hidden;
+    will-change: transform, opacity;
+  }
+  .mb-nss__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 22px 26px 18px;
+    flex-shrink: 0;
+  }
+  .mb-nss__brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+  }
+  .mb-nss__mark {
+    position: relative;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--ink) 5%, var(--surface-subtle, var(--bg)));
+    border: 1px solid var(--line);
+  }
+  .mb-nss__mark-ring {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid color-mix(in srgb, var(--ink) 28%, transparent);
+    border-top-color: var(--mb-nss-amber, var(--accent-warm, var(--ink)));
+    box-sizing: border-box;
+    transform: rotate(-35deg);
+  }
+  .mb-nss__mark-dot {
+    position: absolute;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--mb-nss-amber, var(--accent-warm, var(--ink)));
+  }
+  .mb-nss__title {
+    margin: 0;
+    font-size: clamp(18px, 2.5vw, 22px);
+    font-weight: 680;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    color: var(--ink);
+  }
+  .mb-nss__sub {
+    margin: 4px 0 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mb-nss__status {
+    height: 32px;
+    padding: 0 13px 0 11px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    font-size: 12px;
+    font-weight: 650;
+    white-space: nowrap;
+    background: color-mix(in srgb, var(--accent-warm, var(--ink)) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent-warm, var(--ink)) 34%, transparent);
+    color: var(--ink);
+    transition: background-color 220ms ease, border-color 220ms ease, color 220ms ease;
+  }
+  .mb-nss__status.is-ready {
+    background: color-mix(in srgb, var(--mb-nss-ready, var(--accent-soft, var(--ink))) 14%, transparent);
+    border-color: color-mix(in srgb, var(--mb-nss-ready, var(--accent-soft, var(--ink))) 38%, transparent);
+  }
+  .mb-nss__status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--mb-nss-amber, var(--accent-warm, var(--ink)));
+  }
+  .mb-nss__status.is-ready .mb-nss__status-dot {
+    background: var(--mb-nss-ready, var(--ink));
+  }
+  .mb-nss__rule {
+    height: 1px;
+    margin: 0 26px;
+    background: var(--line);
+    flex-shrink: 0;
+  }
+  .mb-nss__body {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+  .mb-nss__canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .mb-nss__readouts {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: 0;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    pointer-events: none;
+  }
+  .mb-nss__readout {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    padding-bottom: 28px;
+  }
+  .mb-nss__val {
+    display: inline-flex;
+    align-items: baseline;
+    line-height: 1;
+    will-change: transform, opacity;
+  }
+  .mb-nss__num {
+    font-size: clamp(30px, 5vw, 46px);
+    font-weight: 760;
+    letter-spacing: -0.04em;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-nss__unit {
+    margin-left: 3px;
+    font-size: clamp(14px, 2vw, 20px);
+    font-weight: 620;
+    color: var(--muted);
+  }
+  .mb-nss__name {
+    margin-top: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 680;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    will-change: transform, opacity;
+  }
+  @media (max-width: 620px) {
+    .mb-nss {
+      padding: 12px;
+      border-radius: 18px;
+    }
+    .mb-nss__card {
+      border-radius: 14px;
+    }
+    .mb-nss__head {
+      padding: 16px 16px 14px;
+      flex-wrap: wrap;
+    }
+    .mb-nss__rule {
+      margin: 0 16px;
+    }
+    .mb-nss__readout {
+      padding-bottom: 22px;
+    }
+    .mb-nss__name {
+      font-size: 10.5px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-nss__card,
+    .mb-nss__val,
+    .mb-nss__name {
+      transform: none !important;
+      opacity: 1 !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-needle-sweep-selftest">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-needle-sweep-selftest"] = function mountNeedleSweepSelftest(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const cardEl = root.querySelector(".mb-nss__card");
+    const bodyEl = root.querySelector(".mb-nss__body");
+    const canvas = root.querySelector(".mb-nss__canvas");
+    const ctx = canvas ? canvas.getContext("2d") : null;
+    const statusEl = root.querySelector(".mb-nss__status");
+    const statusDot = root.querySelector(".mb-nss__status-dot");
+    const statusTxt = root.querySelector(".mb-nss__status-txt");
+    const readoutEls = Array.from(root.querySelectorAll(".mb-nss__readout"));
+
+    const TOTAL_FRAMES = 140;
+    const STAGGER = typeof opts.stagger_frames === "number" ? opts.stagger_frames : 4;
+    const OVERSHOOT = typeof opts.overshoot_deg === "number" ? opts.overshoot_deg : 8;
+    const STIFF = 120;
+
+    const GAUGES = [
+      { start: 12, target: 190, name: "CPU" },
+      { start: 12 + STAGGER, target: 120, name: "GPU" },
+      { start: 12 + STAGGER * 2, target: 235, name: "Network" },
+    ];
+
+    const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+    const mix = (a, b, t) => a + (b - a) * t;
+    const easeOutCubic = (x) => 1 - Math.pow(1 - clamp01(x), 3);
+
+    function bezier(x1, y1, x2, y2) {
+      const ax = 1 - 3 * x2 + 3 * x1;
+      const bx = 3 * x2 - 6 * x1;
+      const cx = 3 * x1;
+      const ay = 1 - 3 * y2 + 3 * y1;
+      const by = 3 * y2 - 6 * y1;
+      const cy = 3 * y1;
+      const sx = (u) => ((ax * u + bx) * u + cx) * u;
+      const sy = (u) => ((ay * u + by) * u + cy) * u;
+      const dx = (u) => (3 * ax * u + 2 * bx) * u + cx;
+      const solve = (x) => {
+        let u = x;
+        for (let i = 0; i < 8; i++) {
+          const err = sx(u) - x;
+          if (Math.abs(err) < 1e-6) return u;
+          const d = dx(u);
+          if (Math.abs(d) < 1e-6) break;
+          u -= err / d;
+        }
+        let lo = 0;
+        let hi = 1;
+        u = x;
+        for (let i = 0; i < 32; i++) {
+          const v = sx(u);
+          if (Math.abs(v - x) < 1e-6) break;
+          if (v < x) lo = u;
+          else hi = u;
+          u = (lo + hi) / 2;
+        }
+        return u;
+      };
+      return (t) => (t <= 0 ? 0 : t >= 1 ? 1 : sy(solve(t)));
+    }
+
+    const EASE = {
+      snappy: bezier(0.16, 1, 0.3, 1),
+      out: bezier(0.22, 1, 0.36, 1),
+      smooth: bezier(0.65, 0, 0.35, 1),
+      overshoot: bezier(0.34, 1.45, 0.64, 1),
+    };
+    const ramp = (frame, start, dur, ease = EASE.snappy) => ease(clamp01((frame - start) / Math.max(1e-6, dur)));
+
+    // Exact analytical damping back-solved so needle overshoots target by OVERSHOOT degrees
+    function dampingFor(target) {
+      const span = Math.max(12, 270 - target);
+      const p = Math.min(0.5, OVERSHOOT / span);
+      const lp = Math.log(p);
+      const zeta = -lp / Math.sqrt(Math.PI * Math.PI + lp * lp);
+      return 2 * zeta * Math.sqrt(STIFF);
+    }
+
+    function springResponse(frameDelta, damping, stiffness = STIFF, mass = 1) {
+      const dt = frameDelta / 30;
+      if (dt <= 0) return 0;
+      const w0 = Math.sqrt(stiffness / mass);
+      const zeta = damping / (2 * Math.sqrt(stiffness * mass));
+      if (zeta < 1) {
+        const s = Math.sqrt(1 - zeta * zeta);
+        const wd = w0 * s;
+        const env = Math.exp(-zeta * w0 * dt);
+        return 1 - env * (Math.cos(wd * dt) + (zeta / s) * Math.sin(wd * dt));
+      }
+      const env = Math.exp(-w0 * dt);
+      return 1 - env * (1 + w0 * dt);
+    }
+
+    function needleAngle(frame, s, target) {
+      if (reduced) return target;
+      if (frame <= s) return 0;
+      if (frame <= s + 12) return 270 * easeOutCubic((frame - s) / 12);
+      if (frame >= s + 46) return target;
+      const k = springResponse(frame - (s + 12), dampingFor(target));
+      return mix(270, target, k);
+    }
+
+    function parseColor(raw, fallback) {
+      const s = (raw || "").trim();
+      const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s);
+      if (hex) {
+        const h = hex[1].length === 3 ? hex[1].split("").map((c) => c + c).join("") : hex[1];
+        return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+      }
+      const rgb = /^rgba?\(([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(s);
+      if (rgb) return [Math.round(+rgb[1]), Math.round(+rgb[2]), Math.round(+rgb[3])];
+      return fallback;
+    }
+    const rgbStr = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`;
+    const mixRgb = (a, b, t) => [
+      Math.round(mix(a[0], b[0], t)),
+      Math.round(mix(a[1], b[1], t)),
+      Math.round(mix(a[2], b[2], t)),
+    ];
+
+    let palette = {
+      surface: [255, 255, 255],
+      ink: [20, 21, 24],
+      muted: [102, 104, 113],
+      amber: [217, 130, 28],
+      amberHi: [248, 204, 96],
+      amberLo: [176, 86, 12],
+      red: [220, 62, 58],
+      ready: [28, 152, 116],
+      dark: false,
+    };
+
+    function refreshPalette() {
+      const cs = getComputedStyle(root);
+      const surface = parseColor(cs.getPropertyValue("--surface"), [255, 255, 255]);
+      const ink = parseColor(cs.getPropertyValue("--ink"), [20, 21, 24]);
+      const muted = parseColor(cs.getPropertyValue("--muted"), [102, 104, 113]);
+      const warm = parseColor(cs.getPropertyValue("--accent-warm"), [240, 182, 153]);
+      const lum = (0.299 * surface[0] + 0.587 * surface[1] + 0.114 * surface[2]) / 255;
+      const dark = lum < 0.5;
+      const amber = dark ? mixRgb(warm, [245, 158, 11], 0.55) : mixRgb(warm, [212, 116, 14], 0.72);
+      const amberHi = dark ? mixRgb(amber, [254, 232, 152], 0.65) : mixRgb(amber, [245, 178, 62], 0.45);
+      const amberLo = dark ? mixRgb(amber, [160, 72, 6], 0.55) : mixRgb(amber, [142, 58, 6], 0.62);
+      const red = dark ? [239, 83, 80] : [206, 52, 48];
+      const ready = dark ? [52, 211, 153] : [18, 148, 108];
+      palette = { surface, ink, muted, amber, amberHi, amberLo, red, ready, dark };
+      root.style.setProperty("--mb-nss-amber", rgbStr(amber, 1));
+      root.style.setProperty("--mb-nss-ready", rgbStr(ready, 1));
+    }
+
+    let size = { w: 884, h: 392 };
+
+    function layout() {
+      if (!bodyEl || !canvas || !ctx) return;
+      const rect = bodyEl.getBoundingClientRect();
+      const w = Math.max(280, rect.width || 884);
+      const h = Math.max(220, rect.height || 392);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      size = { w, h };
+    }
+
+    function drawNeedleShape(cx, cy, len, deg, opacity, blurGlow) {
+      if (!ctx) return;
+      const rad = ((135 + deg) * Math.PI) / 180;
+      const tail = len * 0.24;
+      const wBase = Math.max(2.6, len * 0.04);
+      const wTip = Math.max(1.0, len * 0.013);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rad);
+      ctx.globalAlpha = opacity;
+      if (blurGlow) {
+        ctx.shadowColor = rgbStr(palette.amber, palette.dark ? 0.85 : 0.45);
+        ctx.shadowBlur = 12;
+      }
+      const grad = ctx.createLinearGradient(-tail, 0, len, 0);
+      grad.addColorStop(0, rgbStr(palette.amberLo, 1));
+      grad.addColorStop(0.55, rgbStr(palette.amber, 1));
+      grad.addColorStop(1, rgbStr(palette.amberHi, 1));
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(-tail, -wBase);
+      ctx.lineTo(len, -wTip);
+      ctx.quadraticCurveTo(len + 3.5, 0, len, wTip);
+      ctx.lineTo(-tail, wBase);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawGauge(idx, gauge, frame) {
+      if (!ctx) return;
+      const cellW = size.w / 3;
+      const cx = cellW * (idx + 0.5);
+      const cy = size.h * 0.455;
+      const R = Math.max(54, Math.min(cellW * 0.37, size.h * 0.355, 114));
+
+      const d = needleAngle(frame, gauge.start, gauge.target);
+      const dPrev = needleAngle(frame - 1, gauge.start, gauge.target);
+      const dv = d - dPrev;
+      const on = reduced ? 1 : ramp(frame, gauge.start - 4, 10, EASE.out);
+      const swept = reduced ? gauge.target : (frame <= gauge.start + 12 ? d : 270);
+      const calm = reduced ? 1 : ramp(frame, gauge.start + 12, 24, EASE.smooth);
+
+      const startRad = (135 * Math.PI) / 180;
+      const toRad = (deg) => ((135 + deg) * Math.PI) / 180;
+      const trackW = Math.max(4.5, R * 0.056);
+
+      // Subtle dial face + outer hairline ring
+      ctx.save();
+      ctx.globalAlpha = on;
+      const faceGrad = ctx.createRadialGradient(cx, cy - R * 0.14, R * 0.08, cx, cy, R * 1.15);
+      faceGrad.addColorStop(0, rgbStr(palette.ink, palette.dark ? 0.055 : 0.032));
+      faceGrad.addColorStop(1, rgbStr(palette.ink, palette.dark ? 0.01 : 0.008));
+      ctx.beginPath();
+      ctx.arc(cx, cy, R + Math.max(10, R * 0.14), 0, Math.PI * 2);
+      ctx.fillStyle = faceGrad;
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = rgbStr(palette.ink, palette.dark ? 0.08 : 0.075);
+      ctx.stroke();
+      ctx.restore();
+
+      // Base arc track
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, startRad, toRad(270));
+      ctx.strokeStyle = rgbStr(palette.ink, palette.dark ? 0.09 : 0.085);
+      ctx.lineWidth = trackW;
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      // Redline zone (225°..270°)
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, toRad(225), toRad(270));
+      ctx.strokeStyle = rgbStr(palette.red, (palette.dark ? 0.5 : 0.38) * on);
+      ctx.lineWidth = trackW;
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      // Swept glowing arc following needle
+      if (d > 0.5) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, R, startRad, toRad(d));
+        ctx.strokeStyle = rgbStr(palette.amber, palette.dark ? 0.42 : 0.25);
+        ctx.lineWidth = trackW + 4;
+        ctx.lineCap = "round";
+        ctx.shadowColor = rgbStr(palette.amber, palette.dark ? 0.7 : 0.38);
+        ctx.shadowBlur = 12;
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, R, startRad, toRad(d));
+        ctx.strokeStyle = rgbStr(palette.amber, 1);
+        ctx.lineWidth = trackW;
+        ctx.lineCap = "round";
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 31 radial ticks + 0..100 scale numerals
+      const showNums = R >= 68;
+      for (let k = 0; k <= 30; k++) {
+        const dd = k * 9;
+        const major = k % 3 === 0;
+        const a = toRad(dd);
+        const rOut = R - Math.max(7, R * 0.085);
+        const rIn = R - (major ? Math.max(17, R * 0.21) : Math.max(12, R * 0.145));
+        const lit = !reduced && swept >= dd - 0.5 ? 1 - calm : 0;
+        const isRed = dd >= 225;
+        const baseA = isRed ? 0.52 : (palette.dark ? 0.24 : 0.26);
+        const op = (baseA + (isRed ? 0.42 : 0.58) * lit) * on;
+
+        ctx.beginPath();
+        ctx.moveTo(cx + rOut * Math.cos(a), cy + rOut * Math.sin(a));
+        ctx.lineTo(cx + rIn * Math.cos(a), cy + rIn * Math.sin(a));
+        ctx.strokeStyle = rgbStr(isRed ? palette.red : palette.ink, Math.min(1, op));
+        ctx.lineWidth = major ? 2.2 : 1.25;
+        ctx.lineCap = "round";
+        ctx.stroke();
+
+        if (major && showNums) {
+          const rLbl = R - R * 0.35;
+          const lx = cx + rLbl * Math.cos(a);
+          const ly = cy + rLbl * Math.sin(a);
+          ctx.font = `600 ${Math.round(Math.max(9.5, R * 0.11))}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = rgbStr(
+            isRed ? palette.red : palette.ink,
+            Math.min(1, (isRed ? 0.72 : 0.42 + 0.44 * lit) * on),
+          );
+          ctx.fillText(String((k / 3) * 10), lx, ly);
+        }
+      }
+
+      // Motion-blur angular ghost needles during fast sweep
+      const needleLen = R - Math.max(9, R * 0.095);
+      if (!reduced && Math.abs(dv) > 4) {
+        for (let g = 1; g <= 4; g++) {
+          drawNeedleShape(cx, cy, needleLen, d - (dv * g) / 4, 0.18 * (1 - g / 5), false);
+        }
+      }
+      drawNeedleShape(cx, cy, needleLen, d, 0.48, true);
+      drawNeedleShape(cx, cy, needleLen, d, 1, false);
+
+      // Metallic hub cap + warm center pin
+      const hubR = Math.max(9, R * 0.125);
+      ctx.save();
+      const hubGrad = ctx.createRadialGradient(cx - hubR * 0.25, cy - hubR * 0.28, hubR * 0.1, cx, cy, hubR);
+      if (palette.dark) {
+        hubGrad.addColorStop(0, "rgb(112,116,132)");
+        hubGrad.addColorStop(1, "rgb(28,30,36)");
+      } else {
+        hubGrad.addColorStop(0, "rgb(255,255,255)");
+        hubGrad.addColorStop(1, "rgb(202,206,216)");
+      }
+      ctx.beginPath();
+      ctx.arc(cx, cy, hubR, 0, Math.PI * 2);
+      ctx.fillStyle = hubGrad;
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = rgbStr(palette.ink, palette.dark ? 0.18 : 0.16);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(3, hubR * 0.32), 0, Math.PI * 2);
+      ctx.fillStyle = rgbStr(palette.amber, 1);
+      ctx.fill();
+      ctx.restore();
+
+      // Update synced DOM numeric readout below dial
+      const rEl = readoutEls[idx];
+      if (rEl) {
+        const settle = gauge.start + 32;
+        const pop = reduced ? 1 : ramp(frame, settle, 9, EASE.overshoot);
+        const popOp = reduced ? 1 : ramp(frame, settle, 4, EASE.out);
+        const nameOp = reduced ? 1 : ramp(frame, settle + 3, 10, EASE.out);
+        const valWrap = rEl.querySelector(".mb-nss__val");
+        const numSpan = rEl.querySelector(".mb-nss__num");
+        const nameEl = rEl.querySelector(".mb-nss__name");
+        if (numSpan) numSpan.textContent = String(Math.round((gauge.target / 270) * 100));
+        if (nameEl) {
+          nameEl.textContent = gauge.name;
+          nameEl.style.opacity = nameOp.toFixed(3);
+          nameEl.style.transform = `translateY(${mix(5, 0, nameOp).toFixed(2)}px)`;
+        }
+        if (valWrap) {
+          valWrap.style.opacity = popOp.toFixed(3);
+          valWrap.style.transform = `scale(${mix(0.45, 1, pop).toFixed(4)})`;
+        }
+      }
+    }
+
+    function renderFrame(rawFrame) {
+      if (!ctx) return;
+      const frame = reduced ? TOTAL_FRAMES : rawFrame;
+      const inP = reduced ? 1 : ramp(frame, 0, 12, EASE.snappy);
+      const done = reduced ? 1 : ramp(frame, 60, 8, EASE.out);
+      const pulse = 0.5 + 0.5 * Math.cos((frame / 14) * Math.PI);
+
+      if (cardEl) {
+        cardEl.style.opacity = inP.toFixed(3);
+        cardEl.style.transform = `translateY(${mix(12, 0, inP).toFixed(2)}px)`;
+      }
+      if (statusEl && statusDot && statusTxt) {
+        const isReady = done > 0.5;
+        statusEl.classList.toggle("is-ready", isReady);
+        statusTxt.textContent = isReady ? "Ready to render" : "Running self-test…";
+        statusDot.style.opacity = isReady ? "1" : (0.45 + 0.55 * pulse).toFixed(3);
+      }
+
+      ctx.clearRect(0, 0, size.w, size.h);
+      GAUGES.forEach((g, i) => drawGauge(i, g, frame));
+    }
+
+    let lastT = reduced ? 1 : 0;
+    let hostOwned = false;
+    let selfRaf = 0;
+    const selfStart = performance.now();
+
+    function stopSelfLoop() {
+      if (selfRaf) {
+        cancelAnimationFrame(selfRaf);
+        selfRaf = 0;
+      }
+    }
+
+    function setProgress(t) {
+      hostOwned = true;
+      stopSelfLoop();
+      lastT = clamp01(typeof t === "number" ? t : 0);
+      renderFrame(lastT * TOTAL_FRAMES);
+    }
+
+    function startSelfPreview() {
+      if (reduced || hostOwned) return;
+      const cycleMs = 4660;
+      const tick = (now) => {
+        if (hostOwned) return;
+        const p = ((now - selfStart) % cycleMs) / cycleMs;
+        lastT = p;
+        renderFrame(p * TOTAL_FRAMES);
+        selfRaf = requestAnimationFrame(tick);
+      };
+      selfRaf = requestAnimationFrame(tick);
+    }
+
+    const mo = typeof MutationObserver !== "undefined"
+      ? new MutationObserver(() => {
+          refreshPalette();
+          renderFrame(lastT * TOTAL_FRAMES);
+        })
+      : null;
+    if (mo) {
+      mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-preview-theme", "class", "style"] });
+      mo.observe(root, { attributes: true, attributeFilter: ["class", "style"] });
+    }
+
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          layout();
+          renderFrame(lastT * TOTAL_FRAMES);
+        })
+      : null;
+    if (ro && bodyEl) ro.observe(bodyEl);
+
+    refreshPalette();
+    layout();
+    renderFrame(lastT * TOTAL_FRAMES);
+    root.setMotionProgress = setProgress;
+    startSelfPreview();
+
+    return {
+      setProgress,
+      destroy() {
+        stopSelfLoop();
+        if (mo) mo.disconnect();
+        if (ro) ro.disconnect();
+      },
+    };
+  };
+</script>

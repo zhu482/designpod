@@ -1,0 +1,336 @@
+<!-- MOTION BLOCK: mb-scroll-text-highlight | Codrops OnScrollTextHighlight MIT staggered marker wipe -->
+<section class="mb-thl" data-motion-id="mb-scroll-text-highlight">
+  <div class="mb-thl__sheet">
+    <header class="mb-thl__head">
+      <span class="mb-thl__eyebrow" data-slot="eyebrow">
+        <span class="mb-thl__dot" aria-hidden="true"></span>
+        DESIGN MANIFESTO · 01–05
+      </span>
+      <span class="mb-thl__pct" aria-live="polite">0%</span>
+    </header>
+
+    <div class="mb-thl__body">
+      <p class="mb-thl__copy" data-slot="manifesto">
+        好的界面从不靠喧闹吸引目光，而是先把
+        <mark class="mb-thl__mark mb-thl__mark--warm" data-step="0" tabindex="0">秩序与留白</mark>
+        立在第一拍。当真正重要的内容出现时，再以
+        <mark class="mb-thl__mark mb-thl__mark--soft" data-step="1" tabindex="0">克制的物理节奏</mark>
+        引导视线前行——每一次反馈都应该
+        <mark class="mb-thl__mark mb-thl__mark--warm" data-step="2" tabindex="0">干净、可预测且有分量</mark>。
+        剥离所有多余装饰后，留下的不是空旷，而是
+        <mark class="mb-thl__mark mb-thl__mark--soft" data-step="3" tabindex="0">一眼看懂的呼吸感</mark>
+        与让人愿意反复停留的
+        <mark class="mb-thl__mark mb-thl__mark--warm" data-step="4" tabindex="0">器物级完成度</mark>。
+      </p>
+    </div>
+
+    <footer class="mb-thl__foot">
+      <div class="mb-thl__track" aria-hidden="true">
+        <div class="mb-thl__bar"></div>
+      </div>
+      <div class="mb-thl__steps" role="tablist" aria-label="跳转高亮要点">
+        <button type="button" class="mb-thl__chip" data-jump="0">01 秩序</button>
+        <button type="button" class="mb-thl__chip" data-jump="1">02 节奏</button>
+        <button type="button" class="mb-thl__chip" data-jump="2">03 分量</button>
+        <button type="button" class="mb-thl__chip" data-jump="3">04 呼吸</button>
+        <button type="button" class="mb-thl__chip" data-jump="4">05 完成度</button>
+      </div>
+    </footer>
+  </div>
+</section>
+<style data-motion-block="mb-scroll-text-highlight">
+  .mb-thl {
+    --thl-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    width: 100%;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: clamp(18px, 3vh, 36px) 8px;
+    color: var(--ink);
+  }
+  .mb-thl__sheet {
+    position: relative;
+    padding: clamp(28px, 4.8vh, 52px) clamp(26px, 5vw, 56px) clamp(22px, 3.6vh, 36px);
+    border-radius: 26px;
+    background:
+      radial-gradient(ellipse 72% 48% at 10% 0%, color-mix(in srgb, var(--accent-warm, var(--line)) 12%, transparent), transparent 64%),
+      radial-gradient(ellipse 68% 48% at 96% 100%, color-mix(in srgb, var(--accent-soft, var(--line)) 14%, transparent), transparent 62%),
+      var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    gap: clamp(22px, 3.6vh, 38px);
+  }
+  .mb-thl__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .mb-thl__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .mb-thl__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+  }
+  .mb-thl__pct {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-thl__body {
+    max-width: 34em;
+  }
+  .mb-thl__copy {
+    margin: 0;
+    font-size: clamp(21px, 3.1vw, 31px);
+    font-weight: 560;
+    line-height: 1.62;
+    letter-spacing: -0.025em;
+    color: color-mix(in srgb, var(--ink) 74%, var(--muted));
+    text-wrap: pretty;
+  }
+  .mb-thl__mark {
+    --wipe: 0;
+    position: relative;
+    display: inline;
+    background-color: transparent;
+    background-repeat: no-repeat;
+    background-position: left 62%;
+    background-size: calc(var(--wipe) * 100%) 92%;
+    border-radius: 6px;
+    padding: 0.04em 0.22em 0.08em;
+    margin: 0 -0.04em;
+    color: color-mix(in srgb, var(--ink) calc(48% + var(--wipe) * 52%), var(--muted));
+    font-weight: 680;
+    cursor: pointer;
+    outline: none;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+    background-image: linear-gradient(
+      to right,
+      var(--mark-fill, color-mix(in srgb, var(--accent-warm, var(--accent)) 36%, transparent)),
+      var(--mark-fill, color-mix(in srgb, var(--accent-warm, var(--accent)) 36%, transparent))
+    );
+    transition: box-shadow 220ms var(--thl-ease);
+  }
+  .mb-thl__mark--warm {
+    --mark-fill: color-mix(in srgb, var(--accent-warm, var(--accent)) 42%, transparent);
+    --mark-line: color-mix(in srgb, var(--accent-warm, var(--accent)) 88%, transparent);
+    background-image:
+      linear-gradient(to right, var(--mark-line), var(--mark-line)),
+      linear-gradient(to right, var(--mark-fill), var(--mark-fill));
+    background-position: left 98%, left 58%;
+    background-size: calc(var(--wipe) * 100%) 2px, calc(var(--wipe) * 100%) 88%;
+  }
+  .mb-thl__mark--soft {
+    --mark-fill: color-mix(in srgb, var(--accent-soft, var(--accent)) 44%, transparent);
+    --mark-line: color-mix(in srgb, var(--accent-soft, var(--accent)) 88%, transparent);
+    background-image:
+      linear-gradient(to right, var(--mark-line), var(--mark-line)),
+      linear-gradient(to right, var(--mark-fill), var(--mark-fill));
+    background-position: left 98%, left 58%;
+    background-size: calc(var(--wipe) * 100%) 2px, calc(var(--wipe) * 100%) 88%;
+  }
+  [data-preview-theme="obsidian"] .mb-thl__mark--warm {
+    --mark-fill: color-mix(in srgb, var(--accent-warm, var(--accent)) 28%, transparent);
+    --mark-line: color-mix(in srgb, var(--accent-warm, var(--accent)) 78%, transparent);
+  }
+  [data-preview-theme="obsidian"] .mb-thl__mark--soft {
+    --mark-fill: color-mix(in srgb, var(--accent-soft, var(--accent)) 30%, transparent);
+    --mark-line: color-mix(in srgb, var(--accent-soft, var(--accent)) 78%, transparent);
+  }
+  .mb-thl__mark.is-lit {
+    color: var(--ink);
+  }
+  .mb-thl__mark:focus-visible {
+    box-shadow: 0 0 0 2px var(--ink);
+  }
+  .mb-thl__foot {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .mb-thl__track {
+    width: 100%;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--line);
+    overflow: hidden;
+  }
+  .mb-thl__bar {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(
+      90deg,
+      var(--accent-warm, var(--ink)),
+      var(--accent-soft, var(--ink))
+    );
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
+  }
+  .mb-thl__steps {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .mb-thl__chip {
+    border: 1px solid var(--line);
+    background: var(--surface-subtle, var(--bg));
+    color: var(--muted);
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 560;
+    cursor: pointer;
+    transition: background-color 260ms var(--thl-ease), color 260ms var(--thl-ease), border-color 260ms var(--thl-ease);
+  }
+  .mb-thl__chip.is-active {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+  }
+  .mb-thl__chip:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  @media (max-width: 680px) {
+    .mb-thl__sheet { padding: 24px 20px 20px; border-radius: 20px; }
+    .mb-thl__copy { font-size: 19px; line-height: 1.65; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-thl__mark {
+      --wipe: 1 !important;
+      color: var(--ink) !important;
+      transition: none !important;
+    }
+    .mb-thl__chip { transition: none !important; }
+    .mb-thl__bar { transform: scaleX(1) !important; }
+  }
+</style>
+<script data-motion-block="mb-scroll-text-highlight">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-scroll-text-highlight"] = function mountScrollTextHighlight(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const marks = Array.from(root.querySelectorAll(".mb-thl__mark"));
+    const chips = Array.from(root.querySelectorAll(".mb-thl__chip"));
+    const bar = root.querySelector(".mb-thl__bar");
+    const pct = root.querySelector(".mb-thl__pct");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const overlap = typeof opts.sweep_overlap === "number" ? opts.sweep_overlap : 0.35;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    // Smooth editorial marker sweep derived from OnScrollTextHighlight's power4 wipe
+    const easeOutQuart = (t) => (t >= 1 ? 1 : 1 - Math.pow(1 - t, 4));
+
+    const total = Math.max(1, marks.length);
+    const span = 1 / (total - overlap * (total - 1));
+    const step = span * (1 - overlap);
+
+    let manualLocked = false;
+    let currentP = 0;
+    let rafId = 0;
+
+    function applyProgress(p) {
+      currentP = p;
+      let latestLit = -1;
+      marks.forEach((mark, i) => {
+        const start = i * step;
+        const local = reduced ? 1 : clamp((p - start) / span, 0, 1);
+        const eased = easeOutQuart(local);
+        mark.style.setProperty("--wipe", eased.toFixed(4));
+        const lit = eased > 0.18;
+        mark.classList.toggle("is-lit", lit);
+        if (lit) latestLit = i;
+      });
+      chips.forEach((chip, i) => {
+        chip.classList.toggle("is-active", i === latestLit);
+      });
+      if (bar) bar.style.transform = `scaleX(${clamp(p, 0, 1).toFixed(4)})`;
+      if (pct) pct.textContent = `${Math.round(clamp(p, 0, 1) * 100)}%`;
+    }
+
+    function setProgress(t) {
+      if (manualLocked) return;
+      applyProgress(clamp(t, 0, 1));
+    }
+
+    function jumpTo(index) {
+      manualLocked = true;
+      const target = clamp((index * step + span * 0.92), 0, 1);
+      if (rafId) cancelAnimationFrame(rafId);
+      if (reduced) {
+        applyProgress(target);
+        return;
+      }
+      const from = currentP;
+      const startTs = performance.now();
+      const dur = 520;
+      const tick = (now) => {
+        const u = clamp((now - startTs) / dur, 0, 1);
+        applyProgress(from + (target - from) * easeOutQuart(u));
+        if (u < 1) rafId = requestAnimationFrame(tick);
+        else rafId = 0;
+      };
+      rafId = requestAnimationFrame(tick);
+    }
+
+    const listeners = [];
+    const on = (el, ev, fn) => {
+      el.addEventListener(ev, fn);
+      listeners.push([el, ev, fn]);
+    };
+
+    chips.forEach((chip, i) => {
+      on(chip, "click", () => jumpTo(i));
+    });
+    marks.forEach((mark, i) => {
+      on(mark, "click", () => jumpTo(i));
+    });
+
+    // Bind native scroll progress automatically when mounted in a live scrollable page
+    let onScroll = null;
+    if (opts.scroll !== false && !reduced) {
+      onScroll = () => {
+        if (manualLocked) return;
+        const rect = root.getBoundingClientRect();
+        const vh = window.innerHeight || 800;
+        const p = clamp((vh * 0.88 - rect.top) / (vh * 0.68 + rect.height * 0.25), 0, 1);
+        applyProgress(p);
+      };
+      window.addEventListener("scroll", onScroll, { passive: true });
+      onScroll();
+    } else {
+      applyProgress(reduced ? 1 : 0.66);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        if (onScroll) window.removeEventListener("scroll", onScroll);
+        listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+      },
+    };
+  };
+</script>

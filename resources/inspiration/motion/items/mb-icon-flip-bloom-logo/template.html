@@ -1,0 +1,712 @@
+<!-- MOTION BLOCK: mb-icon-flip-bloom-logo | ShotCraft Apache-2.0 (ui-to-brand-morph: icon-flip-bloom) + DesignPod Ethereal Mist & Obsidian -->
+<section
+  class="mb-ifbl"
+  data-motion-id="mb-icon-flip-bloom-logo"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播图标竖轴翻扁绽放品牌标志动效"
+>
+  <div class="mb-ifbl__backdrop" aria-hidden="true">
+    <div class="mb-ifbl__keylight"></div>
+    <div class="mb-ifbl__horizon"></div>
+    <div class="mb-ifbl__pulse"></div>
+  </div>
+
+  <div class="mb-ifbl__stage">
+    <!-- Grounded contact shadow (tracks wobble & narrows during flip, fades once planar mark lands) -->
+    <div class="mb-ifbl__shadow" aria-hidden="true"></div>
+
+    <!-- Sharp vertical seam light at razor-thin flip crossover -->
+    <div class="mb-ifbl__slit" aria-hidden="true"></div>
+
+    <!-- Entity container (shared center point for UI icon card -> pure-CSS brand mark) -->
+    <div class="mb-ifbl__entity" aria-hidden="true">
+      <div class="mb-ifbl__ghosts">
+        <div class="mb-ifbl__ghost mb-ifbl__ghost--1">
+          <div class="mb-ifbl__card-body"></div>
+        </div>
+        <div class="mb-ifbl__ghost mb-ifbl__ghost--2">
+          <div class="mb-ifbl__card-body"></div>
+        </div>
+      </div>
+
+      <!-- Minimal UI icon card (flips along Y-axis until razor-thin) -->
+      <div class="mb-ifbl__card">
+        <div class="mb-ifbl__card-inner">
+          <div class="mb-ifbl__card-sheen"></div>
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="mb-ifbl__glyph">
+            <rect x="4" y="5" width="20" height="15" rx="3.5" />
+            <circle cx="14" cy="12.5" r="3.4" />
+            <path d="M9 23.5h10" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- Architectural brand mark (blooms horizontally straight out of the vertical edge) -->
+      <div class="mb-ifbl__mark">
+        <span class="mb-ifbl__m-stem"></span>
+        <span class="mb-ifbl__m-top"></span>
+        <span class="mb-ifbl__m-bot"></span>
+        <span class="mb-ifbl__m-cut"></span>
+      </div>
+    </div>
+
+    <!-- Wordmark headline (each char settles 1.9x -> 1x with blur clearing) -->
+    <div class="mb-ifbl__wordwrap">
+      <h2 class="mb-ifbl__word" data-slot="headline">DesignPod</h2>
+    </div>
+
+    <p class="mb-ifbl__sub" data-slot="subtitle">Every tool you touch unfolds into the brand.</p>
+  </div>
+
+  <footer class="mb-ifbl__meta">
+    <span class="mb-ifbl__tag">
+      <span class="mb-ifbl__dot" aria-hidden="true"></span>
+      Y-FLIP BLOOM · EDGE SWAP
+    </span>
+    <span class="mb-ifbl__cue">点击重播</span>
+  </footer>
+</section>
+<style data-motion-block="mb-icon-flip-bloom-logo">
+  .mb-ifbl {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Avenir Next", "PingFang SC", "Helvetica Neue", sans-serif;
+  }
+  .mb-ifbl:focus-visible {
+    box-shadow: 0 0 0 2px var(--ink), var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-ifbl__backdrop {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .mb-ifbl__keylight {
+    position: absolute;
+    inset: -24% 8% auto;
+    height: 82%;
+    background: radial-gradient(
+      ellipse 56% 52% at 50% 34%,
+      color-mix(in srgb, var(--accent-warm, var(--accent-soft)) 18%, transparent) 0%,
+      color-mix(in srgb, var(--accent-soft, var(--accent)) 10%, transparent) 46%,
+      transparent 74%
+    );
+  }
+  .mb-ifbl__horizon {
+    position: absolute;
+    left: 10%;
+    right: 10%;
+    top: calc(47% + 66px);
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--ink) 10%, transparent) 24%,
+      color-mix(in srgb, var(--ink) 10%, transparent) 76%,
+      transparent
+    );
+  }
+  .mb-ifbl__pulse {
+    position: absolute;
+    left: 50%;
+    top: 47%;
+    width: 110px;
+    height: 110px;
+    border-radius: 999px;
+    transform: translate(-50%, -50%) scale(0.4);
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent-warm, var(--accent)) 44%, transparent) 0%,
+      color-mix(in srgb, var(--accent-warm, var(--accent)) 16%, transparent) 44%,
+      transparent 72%
+    );
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-ifbl__stage {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .mb-ifbl__shadow {
+    position: absolute;
+    left: 50%;
+    top: calc(47% + 58px);
+    width: 96px;
+    height: 14px;
+    border-radius: 999px;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(
+      ellipse at center,
+      color-mix(in srgb, var(--ink) 26%, transparent) 0%,
+      transparent 72%
+    );
+    opacity: 0;
+    will-change: transform, opacity, width;
+  }
+  .mb-ifbl__slit {
+    position: absolute;
+    left: 50%;
+    top: 47%;
+    width: 4px;
+    height: 118px;
+    border-radius: 999px;
+    transform: translate(-50%, -50%);
+    background: linear-gradient(
+      180deg,
+      transparent 0%,
+      color-mix(in srgb, var(--accent-warm, var(--accent)) 85%, var(--surface)) 50%,
+      transparent 100%
+    );
+    box-shadow: 0 0 22px 4px color-mix(in srgb, var(--accent-warm, var(--accent)) 48%, transparent);
+    opacity: 0;
+    will-change: opacity, transform;
+  }
+  .mb-ifbl__entity {
+    position: absolute;
+    left: 50%;
+    top: 47%;
+    width: 96px;
+    height: 96px;
+    margin: -48px 0 0 -48px;
+    transform-origin: center center;
+    will-change: transform;
+  }
+  .mb-ifbl__ghosts {
+    position: absolute;
+    inset: 0;
+  }
+  .mb-ifbl__ghost {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    filter: blur(5px);
+    will-change: transform, opacity;
+  }
+  .mb-ifbl__card-body {
+    width: 88px;
+    height: 88px;
+    border-radius: 24px;
+    background: color-mix(in srgb, var(--ink) 16%, var(--surface-subtle, var(--bg)));
+    border: 1.5px solid color-mix(in srgb, var(--ink) 22%, transparent);
+  }
+  .mb-ifbl__card {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: center 78%;
+    will-change: transform, opacity, filter;
+  }
+  .mb-ifbl__card-inner {
+    position: relative;
+    width: 88px;
+    height: 88px;
+    border-radius: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink);
+    background: linear-gradient(
+      155deg,
+      var(--surface) 0%,
+      color-mix(in srgb, var(--surface-subtle, var(--bg)) 88%, var(--ink) 6%) 100%
+    );
+    border: 1.5px solid color-mix(in srgb, var(--ink) 16%, var(--line));
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--surface) 88%, transparent),
+      var(--shadow-elevated, 0 16px 34px color-mix(in srgb, var(--ink) 14%, transparent));
+    overflow: hidden;
+  }
+  .mb-ifbl__card-sheen {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      circle at 26% 18%,
+      color-mix(in srgb, var(--surface) 72%, transparent) 0%,
+      transparent 56%
+    );
+  }
+  .mb-ifbl__glyph {
+    position: relative;
+    width: 40px;
+    height: 40px;
+  }
+  /* Crisp pure-CSS architectural brand mark (Frame + angled warm chisel slash) */
+  .mb-ifbl__mark {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 78px;
+    height: 78px;
+    transform: translate(-50%, -50%) scaleX(0.04);
+    transform-origin: center center;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-ifbl__m-stem {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 20px;
+    height: 78px;
+    background: var(--ink);
+  }
+  .mb-ifbl__m-top {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 72px;
+    height: 20px;
+    background: var(--ink);
+  }
+  .mb-ifbl__m-bot {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 72px;
+    height: 20px;
+    background: var(--ink);
+  }
+  .mb-ifbl__m-cut {
+    position: absolute;
+    left: 32px;
+    top: 25px;
+    width: 52px;
+    height: 28px;
+    background: var(--accent-warm, var(--accent));
+    clip-path: polygon(54% 0%, 100% 0%, 46% 100%, 0% 100%);
+    will-change: clip-path, opacity;
+  }
+  .mb-ifbl__wordwrap {
+    position: absolute;
+    left: 50%;
+    top: 47%;
+    transform: translateY(-50%);
+    white-space: nowrap;
+  }
+  .mb-ifbl__word {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    font-size: clamp(34px, 6vw, 56px);
+    font-weight: 740;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .mb-ifbl__ch {
+    display: inline-block;
+    white-space: pre;
+    opacity: 0;
+    transform-origin: 50% 78%;
+    will-change: transform, opacity, filter;
+  }
+  .mb-ifbl__sub {
+    margin: 0;
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    top: calc(47% + 86px);
+    text-align: center;
+    font-size: clamp(13px, 1.7vw, 15.5px);
+    font-weight: 460;
+    letter-spacing: -0.005em;
+    color: var(--muted);
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-ifbl__meta {
+    position: absolute;
+    left: 22px;
+    right: 22px;
+    bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .mb-ifbl__tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-ifbl__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+  }
+  .mb-ifbl__cue {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+    border: 1px solid var(--line);
+  }
+  @media (max-width: 600px) {
+    .mb-ifbl {
+      border-radius: 20px;
+      min-height: 320px;
+    }
+    .mb-ifbl__entity {
+      transform: scale(0.76);
+    }
+    .mb-ifbl__horizon {
+      top: calc(47% + 52px);
+    }
+    .mb-ifbl__sub {
+      top: calc(47% + 68px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-ifbl__card,
+    .mb-ifbl__ghosts,
+    .mb-ifbl__shadow,
+    .mb-ifbl__slit,
+    .mb-ifbl__pulse {
+      display: none !important;
+    }
+    .mb-ifbl__entity {
+      transform: translateX(-146px) scale(0.72) !important;
+    }
+    .mb-ifbl__mark {
+      opacity: 1 !important;
+      transform: translate(-50%, -50%) scaleX(1) !important;
+    }
+    .mb-ifbl__wordwrap {
+      left: calc(50% - 92px) !important;
+    }
+    .mb-ifbl__ch,
+    .mb-ifbl__sub {
+      opacity: 1 !important;
+      transform: none !important;
+      filter: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-icon-flip-bloom-logo">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-icon-flip-bloom-logo"] = function mountIconFlipBloomLogo(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const entityEl = root.querySelector(".mb-ifbl__entity");
+    const cardEl = root.querySelector(".mb-ifbl__card");
+    const ghost1 = root.querySelector(".mb-ifbl__ghost--1");
+    const ghost2 = root.querySelector(".mb-ifbl__ghost--2");
+    const shadowEl = root.querySelector(".mb-ifbl__shadow");
+    const slitEl = root.querySelector(".mb-ifbl__slit");
+    const pulseEl = root.querySelector(".mb-ifbl__pulse");
+    const markEl = root.querySelector(".mb-ifbl__mark");
+    const cutEl = root.querySelector(".mb-ifbl__m-cut");
+    const wordWrap = root.querySelector(".mb-ifbl__wordwrap");
+    const wordEl = root.querySelector(".mb-ifbl__word");
+    const subEl = root.querySelector(".mb-ifbl__sub");
+
+    const rawWord = (wordEl && wordEl.textContent ? wordEl.textContent : "DesignPod").trim();
+    let chars = [];
+    if (wordEl) {
+      wordEl.textContent = "";
+      chars = Array.from(rawWord).map((ch) => {
+        const s = document.createElement("span");
+        s.className = "mb-ifbl__ch";
+        s.textContent = ch;
+        wordEl.appendChild(s);
+        return s;
+      });
+    }
+
+    const TOTAL_FRAMES = 130;
+    const FLIP_START = 34;
+    const FLIP_MID = 46;
+    const WORD_START = 66;
+    const BLOOM_DAMP = Math.max(7, Math.min(20, typeof opts.bloom_damping === "number" ? opts.bloom_damping : 11));
+    const BLOOM_STIFF = Math.max(80, Math.min(220, typeof opts.bloom_stiffness === "number" ? opts.bloom_stiffness : 130));
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const lerp = (k, a, b) => a + (b - a) * k;
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp(u - x / dx, 0, 1);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    const E_OUT = bezier(0.16, 1, 0.3, 1);
+    const E_SNAPPY = bezier(0.2, 0.9, 0.25, 1);
+    const E_IN_CUBIC = (x) => x * x * x;
+    const E_IN_OUT_SIN = (x) => -(Math.cos(Math.PI * x) - 1) / 2;
+    const ramp = (f, s, d, fn) => fn(clamp((f - s) / Math.max(0.001, d), 0, 1));
+
+    function springAt(f, startF, damping, stiffness, mass = 1) {
+      const dt = (f - startF) / 30;
+      if (dt <= 0) return 0;
+      const w0 = Math.sqrt(stiffness / mass);
+      const zeta = damping / (2 * Math.sqrt(stiffness * mass));
+      if (zeta < 1) {
+        const s = Math.sqrt(1 - zeta * zeta);
+        const wd = w0 * s;
+        const env = Math.exp(-zeta * w0 * dt);
+        return 1 - env * (Math.cos(wd * dt) + (zeta / s) * Math.sin(wd * dt));
+      }
+      const env = Math.exp(-w0 * dt);
+      return 1 - env * (1 + w0 * dt);
+    }
+
+    function wobbleAt(f) {
+      const pts = [
+        [12, 0],
+        [18, -12],
+        [24, 14],
+        [30, -18],
+        [FLIP_START, 0],
+      ];
+      if (f <= pts[0][0] || f >= pts[pts.length - 1][0]) return 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [f0, v0] = pts[i];
+        const [f1, v1] = pts[i + 1];
+        if (f >= f0 && f <= f1) {
+          return lerp(E_IN_OUT_SIN((f - f0) / (f1 - f0)), v0, v1);
+        }
+      }
+      return 0;
+    }
+
+    let layout = { markW: 78, shiftX: -140, wordLeftOffset: -90, baseScale: 1 };
+    function measure() {
+      const stageW = Math.max(280, root.getBoundingClientRect().width || 924);
+      const narrow = stageW < 600;
+      const baseScale = narrow ? 0.72 : 0.92;
+      const markW = 84 * baseScale;
+      const gap = narrow ? 16 : 24;
+      const wordW = wordWrap ? wordWrap.getBoundingClientRect().width || 260 : 260;
+      const totalW = markW + gap + wordW;
+      const shiftX = -totalW / 2 + markW / 2;
+      const wordLeftOffset = shiftX + markW / 2 + gap;
+      layout = { markW, shiftX, wordLeftOffset, baseScale };
+    }
+
+    function applyFrame(f) {
+      if (reduced) return;
+
+      const inT = springAt(f, 0, 13, 140, 0.8);
+      const wobble = wobbleAt(f);
+      const flipIn = ramp(f, FLIP_START, FLIP_MID - FLIP_START, E_IN_CUBIC);
+      const iconScaleX = lerp(flipIn, 1, 0.04);
+
+      const bloom = f < FLIP_MID ? 0 : springAt(f, FLIP_MID, BLOOM_DAMP, BLOOM_STIFF, 0.9);
+      const markScaleX = Math.max(0.04, lerp(bloom, 0.04, 1));
+      const cut = f < FLIP_MID + 7 ? 0 : clamp(springAt(f, FLIP_MID + 7, 16, 170, 1), 0, 1.05);
+
+      const shift = ramp(f, WORD_START - 2, 18, E_OUT);
+      const markX = lerp(shift, 0, layout.shiftX);
+      const showIcon = f < FLIP_MID;
+
+      // Grounded shadow tracks wobble & narrows tightly with flip, fades for flat logo mark
+      if (shadowEl) {
+        const activeSX = showIcon ? iconScaleX : markScaleX;
+        const shOp = clamp(inT, 0, 1) * (1 - ramp(f, FLIP_MID, 16, E_OUT));
+        shadowEl.style.opacity = shOp.toFixed(3);
+        shadowEl.style.width = `${(96 * layout.baseScale * Math.max(0.16, activeSX)).toFixed(1)}px`;
+        shadowEl.style.transform = `translate(calc(-50% + ${(markX + wobble * 1.1).toFixed(2)}px), -50%)`;
+      }
+
+      // Razor-thin vertical edge flash strictly around FLIP_MID
+      if (slitEl) {
+        const slitDist = Math.abs(f - FLIP_MID);
+        const slitOp = slitDist < 6 ? Math.pow(1 - slitDist / 6, 1.8) : 0;
+        slitEl.style.opacity = slitOp.toFixed(3);
+        slitEl.style.transform = `translate(-50%, -50%) scaleY(${(0.75 + 0.35 * (1 - slitDist / 6)).toFixed(3)})`;
+      }
+
+      // Warm luminous radial pulse blooming outward as mark opens
+      if (pulseEl) {
+        const pk = ramp(f, FLIP_MID - 1, 28, E_OUT);
+        const pOp = f < FLIP_MID - 1 || f > FLIP_MID + 28 ? 0 : Math.sin(pk * Math.PI) * 0.85;
+        pulseEl.style.opacity = pOp.toFixed(3);
+        pulseEl.style.left = `calc(50% + ${markX.toFixed(2)}px)`;
+        pulseEl.style.transform = `translate(-50%, -50%) scale(${lerp(pk, 0.38, 2.5).toFixed(3)})`;
+      }
+
+      if (entityEl) {
+        entityEl.style.transform = `translateX(${markX.toFixed(2)}px) scale(${layout.baseScale.toFixed(3)})`;
+      }
+
+      // Ghost trails strictly during acceleration flip
+      const showGhosts = f >= FLIP_START && f < FLIP_MID;
+      [
+        [ghost1, 0.12, 0.24],
+        [ghost2, 0.24, 0.14],
+      ].forEach(([el, lag, opBase]) => {
+        if (!el) return;
+        if (showGhosts) {
+          el.style.opacity = (opBase * Math.min(1, flipIn * 1.4)).toFixed(3);
+          el.style.transform = `scaleX(${Math.min(1, iconScaleX + lag).toFixed(4)})`;
+        } else {
+          el.style.opacity = "0";
+        }
+      });
+
+      if (cardEl) {
+        if (showIcon) {
+          cardEl.style.opacity = clamp(inT, 0, 1).toFixed(3);
+          cardEl.style.transform = `scale(${Math.max(0.01, inT).toFixed(4)}) rotate(${wobble.toFixed(2)}deg) scaleX(${iconScaleX.toFixed(4)})`;
+          cardEl.style.filter = flipIn > 0.25 ? `blur(${(flipIn * 4.5).toFixed(2)}px)` : "none";
+        } else {
+          cardEl.style.opacity = "0";
+        }
+      }
+
+      if (markEl) {
+        if (!showIcon) {
+          markEl.style.opacity = "1";
+          markEl.style.transform = `translate(-50%, -50%) scaleX(${markScaleX.toFixed(4)})`;
+        } else {
+          markEl.style.opacity = "0";
+        }
+      }
+
+      // Second beat: diagonal 45-degree warm chisel slash wipes in
+      if (cutEl) {
+        const c = clamp(cut, 0, 1);
+        cutEl.style.opacity = c > 0.01 ? "1" : "0";
+        const edge = (1 - c) * 100;
+        cutEl.style.clipPath = `polygon(54% ${edge.toFixed(1)}%, 100% ${edge.toFixed(1)}%, 46% 100%, 0% 100%)`;
+      }
+
+      // Wordmark position couples strictly to shifted mark
+      if (wordWrap) {
+        wordWrap.style.left = `calc(50% + ${(layout.wordLeftOffset + (markX - layout.shiftX)).toFixed(2)}px)`;
+      }
+      chars.forEach((ch, i) => {
+        const st = WORD_START + i * 2.5;
+        const cT = ramp(f, st, 12, E_SNAPPY);
+        const op = ramp(f, st, 5, E_OUT);
+        ch.style.opacity = op.toFixed(3);
+        ch.style.transform = `scale(${(1.88 - 0.88 * cT).toFixed(4)})`;
+        const b = (1 - cT) * 12;
+        ch.style.filter = b > 0.1 ? `blur(${b.toFixed(2)}px)` : "none";
+      });
+
+      if (subEl) {
+        const sp = ramp(f, 92, 18, E_OUT);
+        subEl.style.opacity = sp.toFixed(3);
+        subEl.style.transform = `translateY(${((1 - sp) * 8).toFixed(2)}px)`;
+      }
+    }
+
+    let destroyed = false;
+    let rafId = 0;
+    let externalLocked = false;
+    let lastT = reduced ? 1 : 0;
+    let startTs = performance.now();
+    const RUN_MS = 4330;
+    const LOOP_MS = 5700;
+
+    function tickLoop(now) {
+      if (destroyed || externalLocked) {
+        rafId = 0;
+        return;
+      }
+      const elapsed = (now - startTs) % LOOP_MS;
+      lastT = Math.min(1, elapsed / RUN_MS);
+      applyFrame(lastT * TOTAL_FRAMES);
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function startAuto() {
+      if (reduced || rafId) return;
+      startTs = performance.now();
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastT = clamp(typeof t === "number" ? t : 0, 0, 1);
+      applyFrame(lastT * TOTAL_FRAMES);
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      externalLocked = false;
+      startTs = performance.now();
+      lastT = 0;
+      applyFrame(0);
+      if (!rafId) rafId = requestAnimationFrame(tickLoop);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+    root.setMotionProgress = setProgress;
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            measure();
+            applyFrame(lastT * TOTAL_FRAMES);
+          })
+        : null;
+    if (ro) ro.observe(root);
+
+    measure();
+    applyFrame(lastT * TOTAL_FRAMES);
+    if (!reduced) startAuto();
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

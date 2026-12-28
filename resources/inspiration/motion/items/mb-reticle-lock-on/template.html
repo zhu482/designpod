@@ -1,0 +1,920 @@
+<!-- MOTION BLOCK: mb-reticle-lock-on | Adapted from Vincentwei1021/video-shotcraft:reticle-lock-on (Apache-2.0) -->
+<section class="mb-rlo" data-motion-id="mb-reticle-lock-on" aria-label="光学准星飞入咬合锁定">
+  <div class="mb-rlo__viewport" data-role="viewport">
+    <div class="mb-rlo__camera" data-role="camera">
+      <!-- Subtle studio viewfinder grid -->
+      <div class="mb-rlo__grid" aria-hidden="true"></div>
+
+      <!-- Quiet flanking workspace cards so focus dimming creates unmistakable subject separation -->
+      <div class="mb-rlo__workspace" aria-hidden="true">
+        <aside class="mb-rlo__side mb-rlo__side--left">
+          <div class="mb-rlo__side-head">
+            <span class="mb-rlo__side-dot"></span>
+            <span>OPTICS</span>
+          </div>
+          <div class="mb-rlo__metric">
+            <span class="mb-rlo__metric-k">FOCAL</span>
+            <span class="mb-rlo__metric-v">50 mm</span>
+          </div>
+          <div class="mb-rlo__metric">
+            <span class="mb-rlo__metric-k">APERTURE</span>
+            <span class="mb-rlo__metric-v">f/1.8</span>
+          </div>
+          <div class="mb-rlo__metric">
+            <span class="mb-rlo__metric-k">SHUTTER</span>
+            <span class="mb-rlo__metric-v">1/250</span>
+          </div>
+          <div class="mb-rlo__side-bars">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+        </aside>
+
+        <!-- Primary target card: centered photography slot (NO src attribute) -->
+        <article class="mb-rlo__target" data-role="target">
+          <div class="mb-rlo__frame">
+            <div class="mb-rlo__media-bg" aria-hidden="true">
+              <div class="mb-rlo__orb mb-rlo__orb--a"></div>
+              <div class="mb-rlo__orb mb-rlo__orb--b"></div>
+              <div class="mb-rlo__horizon"></div>
+              <span class="mb-rlo__placeholder-mark">FRAME 02 · SUBJECT</span>
+            </div>
+            <img class="mb-rlo__img" data-slot="photo_1" alt="居中锁定摄影主体" />
+            <div class="mb-rlo__target-sheen" aria-hidden="true"></div>
+          </div>
+          <div class="mb-rlo__target-foot">
+            <div class="mb-rlo__target-copy">
+              <span class="mb-rlo__target-name">Key Visual · Studio</span>
+              <span class="mb-rlo__target-sub">Center-weighted subject capture</span>
+            </div>
+            <span class="mb-rlo__target-idx">02 / 04</span>
+          </div>
+          <!-- Focus flash clipped inside rounded card corners -->
+          <div class="mb-rlo__glow" data-role="glow" aria-hidden="true"></div>
+        </article>
+
+        <aside class="mb-rlo__side mb-rlo__side--right">
+          <div class="mb-rlo__side-head">
+            <span class="mb-rlo__side-dot"></span>
+            <span>TRACKER</span>
+          </div>
+          <div class="mb-rlo__track-rows">
+            <div class="mb-rlo__track-row">
+              <span>Frame 01</span>
+              <span class="mb-rlo__pill-muted">IDLE</span>
+            </div>
+            <div class="mb-rlo__track-row is-target">
+              <span>Frame 02</span>
+              <span class="mb-rlo__pill-active" data-role="trackState">SEEK</span>
+            </div>
+            <div class="mb-rlo__track-row">
+              <span>Frame 03</span>
+              <span class="mb-rlo__pill-muted">IDLE</span>
+            </div>
+          </div>
+          <div class="mb-rlo__hist" aria-hidden="true">
+            <i style="--h: 34%"></i>
+            <i style="--h: 56%"></i>
+            <i style="--h: 72%"></i>
+            <i style="--h: 92%"></i>
+            <i style="--h: 64%"></i>
+            <i style="--h: 48%"></i>
+            <i style="--h: 30%"></i>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Focus dimming ring cut cleanly around target card -->
+      <div class="mb-rlo__dim" data-role="dim" aria-hidden="true"></div>
+      <!-- Accent crisp rim when locked -->
+      <div class="mb-rlo__rim" data-role="rim" aria-hidden="true"></div>
+
+      <!-- Flying optical viewfinder reticle: 4 L-shaped CSS corner brackets + center crosshair -->
+      <div class="mb-rlo__reticle" data-role="reticle" aria-hidden="true">
+        <div class="mb-rlo__corner" data-corner="tl">
+          <span class="mb-rlo__bar-h is-under"></span>
+          <span class="mb-rlo__bar-v is-under"></span>
+          <span class="mb-rlo__bar-h is-core"></span>
+          <span class="mb-rlo__bar-v is-core"></span>
+        </div>
+        <div class="mb-rlo__corner" data-corner="tr">
+          <span class="mb-rlo__bar-h is-under"></span>
+          <span class="mb-rlo__bar-v is-under"></span>
+          <span class="mb-rlo__bar-h is-core"></span>
+          <span class="mb-rlo__bar-v is-core"></span>
+        </div>
+        <div class="mb-rlo__corner" data-corner="bl">
+          <span class="mb-rlo__bar-h is-under"></span>
+          <span class="mb-rlo__bar-v is-under"></span>
+          <span class="mb-rlo__bar-h is-core"></span>
+          <span class="mb-rlo__bar-v is-core"></span>
+        </div>
+        <div class="mb-rlo__corner" data-corner="br">
+          <span class="mb-rlo__bar-h is-under"></span>
+          <span class="mb-rlo__bar-v is-under"></span>
+          <span class="mb-rlo__bar-h is-core"></span>
+          <span class="mb-rlo__bar-v is-core"></span>
+        </div>
+        <div class="mb-rlo__cross" data-role="cross">
+          <span class="mb-rlo__cross-h"></span>
+          <span class="mb-rlo__cross-v"></span>
+        </div>
+      </div>
+
+      <!-- Floating lock confirmation pill popped above top-left bracket -->
+      <div class="mb-rlo__label" data-role="label">
+        <span class="mb-rlo__label-dot" aria-hidden="true"></span>
+        <span class="mb-rlo__label-text" data-slot="target_label">Hero Subject</span>
+        <span class="mb-rlo__label-code" data-slot="lock_code">LOCK 02</span>
+      </div>
+    </div>
+
+    <!-- Bottom corner live coordinate telemetry readout -->
+    <div class="mb-rlo__hud-top" aria-hidden="true">
+      <span class="mb-rlo__hud-chip">
+        <span class="mb-rlo__hud-dot" data-role="statusDot"></span>
+        <span data-role="statusText">ACQUIRING</span>
+      </span>
+      <span class="mb-rlo__hud-chip is-mono">AF · CONTINUOUS</span>
+    </div>
+    <div class="mb-rlo__hud-bottom" aria-hidden="true">
+      <span class="mb-rlo__coords" data-role="coords">X 0462 · Y 0260 · SCALE 2.15×</span>
+      <span class="mb-rlo__focus-ring" data-role="pulse">LOCK CONFIRMED</span>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-reticle-lock-on">
+  .mb-rlo {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    color: var(--ink);
+  }
+  .mb-rlo *,
+  .mb-rlo *::before,
+  .mb-rlo *::after {
+    box-sizing: border-box;
+  }
+  .mb-rlo__viewport {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 22px;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 75% 65% at 50% 48%, var(--surface) 0%, var(--bg) 72%),
+      var(--bg);
+    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+    box-shadow: var(--shadow-elevated, var(--shadow-card));
+  }
+  .mb-rlo__camera {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 50%;
+    will-change: transform;
+  }
+  .mb-rlo__grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(to right, color-mix(in srgb, var(--line) 42%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--line) 42%, transparent) 1px, transparent 1px);
+    background-size: 48px 48px;
+    opacity: 0.45;
+    pointer-events: none;
+  }
+  .mb-rlo__workspace {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 340px) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(14px, 2.4vw, 28px);
+    padding: 58px clamp(18px, 3.2vw, 36px) 52px;
+  }
+  .mb-rlo__side {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--surface) 78%, var(--bg));
+    border: 1px solid color-mix(in srgb, var(--line) 82%, transparent);
+    box-shadow: var(--shadow-card);
+  }
+  .mb-rlo__side-head {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-rlo__side-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--muted) 65%, transparent);
+  }
+  .mb-rlo__metric {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding-bottom: 8px;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  }
+  .mb-rlo__metric-k {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-rlo__metric-v {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12.5px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .mb-rlo__side-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 2px;
+  }
+  .mb-rlo__side-bars span {
+    display: block;
+    height: 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--line) 75%, transparent);
+  }
+  .mb-rlo__side-bars span:nth-child(2) {
+    width: 78%;
+  }
+  .mb-rlo__side-bars span:nth-child(3) {
+    width: 54%;
+  }
+  .mb-rlo__track-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .mb-rlo__track-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 10px;
+    border-radius: 10px;
+    font-size: 11.5px;
+    font-weight: 560;
+    color: var(--muted);
+    background: color-mix(in srgb, var(--surface-subtle, var(--bg)) 72%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  }
+  .mb-rlo__track-row.is-target {
+    color: var(--ink);
+    border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
+  }
+  .mb-rlo__pill-muted,
+  .mb-rlo__pill-active {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    padding: 2px 6px;
+    border-radius: 999px;
+  }
+  .mb-rlo__pill-muted {
+    color: var(--muted);
+    background: color-mix(in srgb, var(--line) 45%, transparent);
+  }
+  .mb-rlo__pill-active {
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+  .mb-rlo__hist {
+    height: 44px;
+    display: flex;
+    align-items: flex-end;
+    gap: 5px;
+    padding-top: 6px;
+  }
+  .mb-rlo__hist i {
+    flex: 1;
+    height: var(--h);
+    border-radius: 4px 4px 2px 2px;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--accent-soft, var(--accent)) 72%, transparent) 0%,
+      color-mix(in srgb, var(--line) 65%, transparent) 100%
+    );
+  }
+  .mb-rlo__target {
+    position: relative;
+    border-radius: 18px;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid color-mix(in srgb, var(--line) 92%, transparent);
+    box-shadow: var(--shadow-elevated, var(--shadow-card));
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .mb-rlo__frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--surface-subtle, var(--bg));
+  }
+  .mb-rlo__media-bg {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background: linear-gradient(
+      148deg,
+      color-mix(in srgb, var(--accent-soft, var(--surface-subtle)) 48%, var(--surface)) 0%,
+      color-mix(in srgb, var(--surface-subtle, var(--bg)) 86%, var(--ink) 6%) 54%,
+      color-mix(in srgb, var(--accent-warm, var(--accent)) 36%, var(--surface)) 100%
+    );
+  }
+  .mb-rlo__orb {
+    position: absolute;
+    border-radius: 999px;
+    pointer-events: none;
+  }
+  .mb-rlo__orb--a {
+    width: 180px;
+    height: 180px;
+    top: -42px;
+    right: -28px;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent-warm, var(--accent)) 62%, transparent) 0%,
+      transparent 72%
+    );
+  }
+  .mb-rlo__orb--b {
+    width: 190px;
+    height: 140px;
+    bottom: -34px;
+    left: -22px;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent) 44%, transparent) 0%,
+      transparent 72%
+    );
+  }
+  .mb-rlo__horizon {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 36%;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ink) 0%, transparent) 0%,
+      color-mix(in srgb, var(--ink) 22%, transparent) 100%
+    );
+    border-top: 1px solid color-mix(in srgb, var(--surface) 38%, transparent);
+  }
+  .mb-rlo__placeholder-mark {
+    position: absolute;
+    left: 12px;
+    bottom: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    color: color-mix(in srgb, var(--ink) 74%, transparent);
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 66%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  }
+  .mb-rlo__img {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    color: transparent;
+  }
+  .mb-rlo__target-sheen {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--surface) 24%, transparent) 0%,
+      transparent 38%,
+      color-mix(in srgb, var(--ink) 12%, transparent) 100%
+    );
+  }
+  .mb-rlo__target-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 2px 4px 4px;
+  }
+  .mb-rlo__target-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .mb-rlo__target-name {
+    font-size: 13.5px;
+    font-weight: 680;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+  .mb-rlo__target-sub {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .mb-rlo__target-idx {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+  }
+  .mb-rlo__glow {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--surface) 92%, transparent) 0%,
+      color-mix(in srgb, var(--surface) 42%, transparent) 55%,
+      transparent 100%
+    );
+    z-index: 4;
+  }
+  /* Focus dimming mask cut cleanly around target card */
+  .mb-rlo__dim {
+    position: absolute;
+    border-radius: 18px;
+    pointer-events: none;
+    z-index: 5;
+    opacity: 0;
+    box-shadow: 0 0 0 1800px color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+  .mb-rlo__rim {
+    position: absolute;
+    border-radius: 18px;
+    pointer-events: none;
+    z-index: 6;
+    opacity: 0;
+    box-shadow:
+      0 0 0 1.5px color-mix(in srgb, var(--accent) 68%, transparent),
+      0 18px 42px -12px color-mix(in srgb, var(--accent) 34%, transparent);
+  }
+  .mb-rlo__reticle {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 8;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-rlo__corner {
+    position: absolute;
+    width: 0;
+    height: 0;
+    transform-origin: 0 0;
+  }
+  .mb-rlo__bar-h,
+  .mb-rlo__bar-v {
+    position: absolute;
+    border-radius: 999px;
+  }
+  .mb-rlo__bar-h.is-under {
+    left: -2px;
+    top: -2px;
+    width: 38px;
+    height: 8px;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 20%, transparent);
+  }
+  .mb-rlo__bar-v.is-under {
+    left: -2px;
+    top: -2px;
+    width: 8px;
+    height: 38px;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 20%, transparent);
+  }
+  .mb-rlo__bar-h.is-core {
+    left: 0;
+    top: 0;
+    width: 34px;
+    height: 4px;
+    background: var(--accent);
+  }
+  .mb-rlo__bar-v.is-core {
+    left: 0;
+    top: 0;
+    width: 4px;
+    height: 34px;
+    background: var(--accent);
+  }
+  .mb-rlo__cross {
+    position: absolute;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+  }
+  .mb-rlo__cross-h,
+  .mb-rlo__cross-v {
+    position: absolute;
+    border-radius: 999px;
+    background: var(--accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--surface) 88%, transparent);
+  }
+  .mb-rlo__cross-h {
+    left: -12px;
+    top: -1.5px;
+    width: 24px;
+    height: 3px;
+  }
+  .mb-rlo__cross-v {
+    left: -1.5px;
+    top: -12px;
+    width: 3px;
+    height: 24px;
+  }
+  .mb-rlo__label {
+    position: absolute;
+    z-index: 9;
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    white-space: nowrap;
+    padding: 7px 10px 7px 11px;
+    border-radius: 10px;
+    background: var(--ink);
+    color: var(--bg);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--bg) 16%, transparent),
+      0 12px 26px -8px color-mix(in srgb, var(--ink) 45%, transparent);
+    transform-origin: 0 100%;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-rlo__label-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 32%, transparent);
+  }
+  .mb-rlo__label-text {
+    font-size: 13.5px;
+    font-weight: 660;
+    letter-spacing: -0.015em;
+  }
+  .mb-rlo__label-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: color-mix(in srgb, var(--bg) 72%, transparent);
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--bg) 12%, transparent);
+  }
+  .mb-rlo__hud-top,
+  .mb-rlo__hud-bottom {
+    position: absolute;
+    left: clamp(16px, 2.8vw, 28px);
+    right: clamp(16px, 2.8vw, 28px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 10;
+    pointer-events: none;
+  }
+  .mb-rlo__hud-top {
+    top: 16px;
+  }
+  .mb-rlo__hud-bottom {
+    bottom: 16px;
+  }
+  .mb-rlo__hud-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.1em;
+    color: var(--ink);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  }
+  .mb-rlo__hud-chip.is-mono {
+    color: var(--muted);
+  }
+  .mb-rlo__hud-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+  .mb-rlo__coords {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+  .mb-rlo__focus-ring {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    opacity: 0;
+  }
+  @media (max-width: 720px) {
+    .mb-rlo__workspace {
+      grid-template-columns: 1fr;
+      justify-items: center;
+      padding: 54px 18px 46px;
+    }
+    .mb-rlo__side {
+      display: none;
+    }
+    .mb-rlo__target {
+      width: min(320px, 100%);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-rlo__camera,
+    .mb-rlo__reticle,
+    .mb-rlo__label {
+      will-change: auto;
+    }
+    .mb-rlo__dim,
+    .mb-rlo__rim,
+    .mb-rlo__reticle,
+    .mb-rlo__label,
+    .mb-rlo__focus-ring {
+      opacity: 1 !important;
+    }
+    .mb-rlo__cross {
+      opacity: 0 !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-reticle-lock-on">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-reticle-lock-on"] = function mountReticleLockOn(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const viewport = root.querySelector('[data-role="viewport"]');
+    const camera = root.querySelector('[data-role="camera"]');
+    const target = root.querySelector('[data-role="target"]');
+    const dim = root.querySelector('[data-role="dim"]');
+    const rim = root.querySelector('[data-role="rim"]');
+    const glow = root.querySelector('[data-role="glow"]');
+    const reticle = root.querySelector('[data-role="reticle"]');
+    const cross = root.querySelector('[data-role="cross"]');
+    const label = root.querySelector('[data-role="label"]');
+    const coordsEl = root.querySelector('[data-role="coords"]');
+    const statusText = root.querySelector('[data-role="statusText"]');
+    const statusDot = root.querySelector('[data-role="statusDot"]');
+    const trackState = root.querySelector('[data-role="trackState"]');
+    const pulseEl = root.querySelector('[data-role="pulse"]');
+    const cornerEls = {
+      tl: root.querySelector('[data-corner="tl"]'),
+      tr: root.querySelector('[data-corner="tr"]'),
+      bl: root.querySelector('[data-corner="bl"]'),
+      br: root.querySelector('[data-corner="br"]'),
+    };
+    if (!viewport || !camera || !target || !reticle) return { setProgress() {}, destroy() {} };
+
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const DURATION_SEC = typeof opts.duration_sec === "number" ? opts.duration_sec : 3.0;
+    const PAD = typeof opts.bracket_pad_px === "number" ? opts.bracket_pad_px : 12;
+
+    // Exact normalized ShotCraft 90f timeline landmarks
+    const FLY_IN = 14 / 90;
+    const FLY_END = 24 / 90;
+    const SHRINK0 = 20 / 90;
+    const UNDER = 40 / 90;
+    const LOCK_END = 46 / 90;
+    const LABEL0 = 48 / 90;
+    const LABEL_END = 58 / 90;
+
+    const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    const mix = (a, b, t) => a + (b - a) * t;
+    const outCubic = (x) => 1 - Math.pow(1 - x, 3);
+    const swift = (x) => {
+      const c = clamp01(x);
+      return 1 - Math.pow(1 - c, 2.4) * (1 + 1.2 * c * (1 - c));
+    };
+    const inOutSmooth = (x) => {
+      const c = clamp01(x);
+      return c * c * (3 - 2 * c);
+    };
+    const outBack = (x, s = 1.8) => {
+      const c = clamp01(x);
+      const t = c - 1;
+      return 1 + (s + 1) * t * t * t + s * t * t;
+    };
+    const ramp = (t, t0, dur, ease = (v) => v) => ease(clamp01((t - t0) / Math.max(1e-6, dur)));
+
+    let box = { x: 292, y: 100, w: 340, h: 310, cx: 462, cy: 255 };
+    let externalDriven = false;
+    let rafId = 0;
+    let startTs = performance.now();
+    let currentT = 0;
+
+    function measure() {
+      const prevCam = camera.style.transform;
+      camera.style.transform = "none";
+      const vr = viewport.getBoundingClientRect();
+      const tr = target.getBoundingClientRect();
+      camera.style.transform = prevCam;
+      if (vr.width < 10 || tr.width < 10) return;
+      box = {
+        x: tr.left - vr.left,
+        y: tr.top - vr.top,
+        w: tr.width,
+        h: tr.height,
+        cx: tr.left - vr.left + tr.width / 2,
+        cy: tr.top - vr.top + tr.height / 2,
+      };
+      [dim, rim].forEach((el) => {
+        if (!el) return;
+        el.style.left = `${box.x.toFixed(1)}px`;
+        el.style.top = `${box.y.toFixed(1)}px`;
+        el.style.width = `${box.w.toFixed(1)}px`;
+        el.style.height = `${box.h.toFixed(1)}px`;
+      });
+      camera.style.transformOrigin = `${box.cx.toFixed(1)}px ${box.cy.toFixed(1)}px`;
+    }
+
+    function flyAt(t) {
+      const p = ramp(t, FLY_IN, FLY_END - FLY_IN, outCubic);
+      return { x: (1 - p) * 480, y: (1 - p) * 280 };
+    }
+    function shrinkAt(t) {
+      if (t < UNDER) return mix(2.15, 0.93, ramp(t, SHRINK0, UNDER - SHRINK0, swift));
+      return mix(0.93, 1, ramp(t, UNDER, LOCK_END - UNDER, outCubic));
+    }
+
+    function render(t) {
+      currentT = clamp01(t);
+      const eff = reduced ? 1 : currentT;
+
+      const fly = reduced ? { x: 0, y: 0 } : flyAt(eff);
+      const flyPrev = reduced ? { x: 0, y: 0 } : flyAt(eff - 0.006);
+      const flyNext = reduced ? { x: 0, y: 0 } : flyAt(eff + 0.006);
+      const speed = Math.hypot(flyNext.x - flyPrev.x, flyNext.y - flyPrev.y);
+      const blurPx = reduced ? 0 : Math.min(8, speed * 0.085);
+
+      const shrink = reduced ? 1 : shrinkAt(eff);
+      // Lock-on "click" bite: tighten inward 6px for ~4 frames then rebound
+      let bite = 0;
+      if (!reduced && eff >= LOCK_END && eff <= LOCK_END + 5 / 90) {
+        const dt = (eff - LOCK_END) * 90;
+        bite = dt < 1 ? dt : clamp01(1 - (dt - 1) / 4);
+      }
+
+      const hw = (box.w / 2 + PAD) * shrink - 6 * bite;
+      const hh = (box.h / 2 + PAD) * shrink - 6 * bite;
+
+      const locked = eff >= LOCK_END;
+      const focus = reduced ? 1 : ramp(eff, LOCK_END - 2 / 90, 12 / 90, outCubic);
+
+      let glowOp = 0;
+      if (!reduced && locked) {
+        const dt = (eff - LOCK_END) * 90;
+        glowOp = dt < 3 ? mix(0, 0.52, dt / 3) : mix(0.52, 0.16, clamp01((dt - 3) / 7));
+      }
+
+      const labelT = reduced ? 1 : ramp(eff, LABEL0, LABEL_END - LABEL0, (x) => outBack(x, 1.8));
+      const cam = reduced ? 1 : mix(1, 1.032, inOutSmooth(eff));
+      const reticleOp = reduced ? 1 : ramp(eff, FLY_IN, 3 / 90);
+
+      camera.style.transform = `scale(${cam.toFixed(4)})`;
+      reticle.style.opacity = reticleOp.toFixed(3);
+      reticle.style.transform = `translate(${fly.x.toFixed(1)}px, ${fly.y.toFixed(1)}px)`;
+      reticle.style.filter = blurPx > 0.3 ? `blur(${blurPx.toFixed(1)}px)` : "none";
+
+      const specs = [
+        ["tl", box.cx - hw, box.cy - hh, 1, 1],
+        ["tr", box.cx + hw, box.cy - hh, -1, 1],
+        ["bl", box.cx - hw, box.cy + hh, 1, -1],
+        ["br", box.cx + hw, box.cy + hh, -1, -1],
+      ];
+      specs.forEach(([key, cx, cy, sx, sy]) => {
+        const el = cornerEls[key];
+        if (!el) return;
+        el.style.left = `${cx.toFixed(1)}px`;
+        el.style.top = `${cy.toFixed(1)}px`;
+        el.style.transform = `scale(${sx}, ${sy})`;
+      });
+
+      if (cross) {
+        cross.style.left = `${box.cx.toFixed(1)}px`;
+        cross.style.top = `${box.cy.toFixed(1)}px`;
+        cross.style.opacity = (0.85 * (1 - focus)).toFixed(3);
+      }
+      if (dim) dim.style.opacity = focus.toFixed(3);
+      if (rim) rim.style.opacity = focus.toFixed(3);
+      if (glow) glow.style.opacity = glowOp.toFixed(3);
+
+      if (label) {
+        const lx = box.cx - hw + 2;
+        const ly = Math.max(46, box.cy - hh - 44);
+        label.style.left = `${lx.toFixed(1)}px`;
+        label.style.top = `${ly.toFixed(1)}px`;
+        label.style.transform = `scale(${labelT.toFixed(4)})`;
+        label.style.opacity = clamp01(labelT * 1.5).toFixed(3);
+      }
+
+      if (coordsEl) {
+        const rx = Math.round(box.cx + fly.x);
+        const ry = Math.round(box.cy + fly.y);
+        coordsEl.textContent = `X ${String(rx).padStart(4, "0")} · Y ${String(ry).padStart(4, "0")} · SCALE ${shrink.toFixed(2)}×`;
+      }
+      if (statusText) {
+        statusText.textContent = locked ? "TARGET LOCKED" : eff >= FLY_IN ? "TRACKING" : "STANDBY";
+      }
+      if (statusDot) {
+        statusDot.style.opacity = locked ? "1" : eff >= FLY_IN ? "0.75" : "0.4";
+      }
+      if (trackState) {
+        trackState.textContent = locked ? "LOCK" : eff >= FLY_IN ? "SEEK" : "IDLE";
+      }
+      if (pulseEl) {
+        const pOp = reduced ? 1 : ramp(eff, LOCK_END, 8 / 90, outCubic);
+        pulseEl.style.opacity = pOp.toFixed(3);
+      }
+    }
+
+    function setProgress(t) {
+      externalDriven = true;
+      render(t);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    function loop(now) {
+      if (externalDriven || reduced) {
+        rafId = 0;
+        return;
+      }
+      const cycle = DURATION_SEC + 1.1;
+      const elapsed = ((now - startTs) / 1000) % cycle;
+      render(Math.min(1, elapsed / DURATION_SEC));
+      rafId = requestAnimationFrame(loop);
+    }
+
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => {
+      measure();
+      render(currentT);
+    }) : null;
+    ro?.observe(viewport);
+
+    measure();
+    render(reduced ? 1 : 0);
+    if (!reduced && opts.autoplay !== false) {
+      rafId = requestAnimationFrame(loop);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        ro?.disconnect();
+      },
+    };
+  };
+</script>

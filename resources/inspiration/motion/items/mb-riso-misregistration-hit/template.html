@@ -1,0 +1,562 @@
+<!-- MOTION BLOCK: mb-riso-misregistration-hit | Adapted from Vincentwei1021/video-shotcraft:riso-misregistration-hit (Apache-2.0) -->
+<section class="mb-rmh" data-motion-id="mb-riso-misregistration-hit" data-blend="light" aria-label="孔版套印错位冲击定格">
+  <div class="mb-rmh__poster" data-role="poster">
+    <!-- Subtle paper grain texture via CSS radial micro-dots -->
+    <div class="mb-rmh__grain" aria-hidden="true"></div>
+
+    <!-- True halftone dot sun rendered on Hi-DPI canvas (no large SVG) -->
+    <canvas class="mb-rmh__sun" data-role="sun" aria-hidden="true"></canvas>
+
+    <!-- Four corner print registration marks (pure CSS) -->
+    <span class="mb-rmh__reg mb-rmh__reg--tl" aria-hidden="true"></span>
+    <span class="mb-rmh__reg mb-rmh__reg--tr" aria-hidden="true"></span>
+    <span class="mb-rmh__reg mb-rmh__reg--bl" aria-hidden="true"></span>
+    <span class="mb-rmh__reg mb-rmh__reg--br" aria-hidden="true"></span>
+
+    <header class="mb-rmh__head" data-role="head">
+      <span>STUDIO EDITION — Nº 07</span>
+      <span data-slot="edition">TWO-COLOUR RISO · 1 OF 300</span>
+    </header>
+    <div class="mb-rmh__rule mb-rmh__rule--top" data-role="topRule" aria-hidden="true"></div>
+
+    <!-- Headline dual chromatic ink plates: ONLY these two split and oscillate on impact -->
+    <div class="mb-rmh__plates" data-role="platesWrap">
+      <div class="mb-rmh__plate mb-rmh__plate--soft" data-role="plateA" aria-hidden="true">
+        <div class="mb-rmh__line1">CRAFT IT</div>
+        <div class="mb-rmh__line2">LOUD.</div>
+      </div>
+      <div class="mb-rmh__plate mb-rmh__plate--warm" data-role="plateB">
+        <div class="mb-rmh__line1" data-slot="headline_top">CRAFT IT</div>
+        <div class="mb-rmh__line2" data-slot="headline_bottom">LOUD.</div>
+      </div>
+    </div>
+
+    <!-- Circular registration stamp slammed down at exact snap frame -->
+    <canvas class="mb-rmh__stamp" data-role="stamp" aria-hidden="true"></canvas>
+
+    <div class="mb-rmh__rule mb-rmh__rule--bot" data-role="botRule" aria-hidden="true"></div>
+    <footer class="mb-rmh__info">
+      <div class="mb-rmh__col" data-col="0">
+        <strong>SHOT RECIPE CARDS</strong>
+        <span>Tactile editorial motion</span>
+      </div>
+      <div class="mb-rmh__col" data-col="1">
+        <strong>HARD-SNAP REGISTER</strong>
+        <span>Dual ink plate physics</span>
+      </div>
+      <div class="mb-rmh__col" data-col="2">
+        <strong>DESIGNPOD STUDIO</strong>
+        <span>Adaptive paper &amp; obsidian</span>
+      </div>
+    </footer>
+  </div>
+</section>
+<style data-motion-block="mb-riso-misregistration-hit">
+  .mb-rmh {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    position: relative;
+    overflow: hidden;
+    border-radius: 22px;
+    background: var(--bg);
+    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+    box-shadow: var(--shadow-elevated, var(--shadow-card));
+    color: var(--ink);
+  }
+  .mb-rmh *,
+  .mb-rmh *::before,
+  .mb-rmh *::after {
+    box-sizing: border-box;
+  }
+  .mb-rmh__poster {
+    position: absolute;
+    inset: 0;
+    transform-origin: 42% 50%;
+    background:
+      radial-gradient(
+        ellipse 72% 68% at 44% 46%,
+        color-mix(in srgb, var(--surface) 92%, var(--bg)) 0%,
+        var(--bg) 62%,
+        color-mix(in srgb, var(--surface-subtle, var(--bg)) 88%, var(--ink) 4%) 100%
+      );
+    will-change: transform;
+  }
+  .mb-rmh__grain {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.22;
+    background-image: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--ink) 16%, transparent) 0.7px,
+      transparent 1.1px
+    );
+    background-size: 7px 7px;
+  }
+  .mb-rmh__sun {
+    position: absolute;
+    right: clamp(22px, 5vw, 56px);
+    top: 52px;
+    width: min(350px, 44%);
+    aspect-ratio: 1 / 1;
+    pointer-events: none;
+    clip-path: inset(0 0 100% 0);
+  }
+  .mb-rmh[data-blend="light"] .mb-rmh__sun,
+  .mb-rmh[data-blend="light"] .mb-rmh__stamp,
+  .mb-rmh[data-blend="light"] .mb-rmh__plate {
+    mix-blend-mode: multiply;
+  }
+  .mb-rmh[data-blend="dark"] .mb-rmh__sun,
+  .mb-rmh[data-blend="dark"] .mb-rmh__stamp,
+  .mb-rmh[data-blend="dark"] .mb-rmh__plate {
+    mix-blend-mode: screen;
+  }
+  /* Corner registration crosshairs built strictly with CSS */
+  .mb-rmh__reg {
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--accent) 52%, var(--ink));
+    opacity: 0.68;
+    pointer-events: none;
+  }
+  .mb-rmh__reg::before,
+  .mb-rmh__reg::after {
+    content: "";
+    position: absolute;
+    background: color-mix(in srgb, var(--accent) 52%, var(--ink));
+  }
+  .mb-rmh__reg::before {
+    left: 50%;
+    top: -6px;
+    bottom: -6px;
+    width: 1px;
+    transform: translateX(-50%);
+  }
+  .mb-rmh__reg::after {
+    top: 50%;
+    left: -6px;
+    right: -6px;
+    height: 1px;
+    transform: translateY(-50%);
+  }
+  .mb-rmh__reg--tl { left: 22px; top: 22px; }
+  .mb-rmh__reg--tr { right: 22px; top: 22px; }
+  .mb-rmh__reg--bl { left: 22px; bottom: 22px; }
+  .mb-rmh__reg--br { right: 22px; bottom: 22px; }
+  .mb-rmh__head {
+    position: absolute;
+    left: clamp(38px, 6.2vw, 60px);
+    right: clamp(38px, 6.2vw, 60px);
+    top: 40px;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 680;
+    letter-spacing: 0.14em;
+    color: var(--ink);
+  }
+  .mb-rmh__rule {
+    position: absolute;
+    left: clamp(38px, 6.2vw, 60px);
+    right: clamp(38px, 6.2vw, 60px);
+    height: 2.5px;
+    background: var(--ink);
+    transform-origin: 0 50%;
+    will-change: transform;
+  }
+  .mb-rmh__rule--top {
+    top: 66px;
+  }
+  .mb-rmh__rule--bot {
+    bottom: 92px;
+  }
+  .mb-rmh__plates {
+    position: absolute;
+    left: clamp(38px, 6.2vw, 60px);
+    right: clamp(38px, 6.2vw, 60px);
+    top: 50%;
+    transform: translateY(-56%);
+    height: clamp(160px, 30vw, 240px);
+    display: flex;
+    align-items: center;
+    pointer-events: none;
+    will-change: transform, filter;
+  }
+  .mb-rmh__plate {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform-origin: 30% 55%;
+    font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    font-weight: 900;
+    font-size: clamp(58px, 11.4vw, 118px);
+    line-height: 0.86;
+    letter-spacing: -0.05em;
+    white-space: nowrap;
+    will-change: transform;
+  }
+  .mb-rmh__plate--soft {
+    color: var(--accent-soft, var(--accent));
+  }
+  .mb-rmh__plate--warm {
+    color: var(--accent-warm, var(--ink));
+  }
+  .mb-rmh__stamp {
+    position: absolute;
+    right: clamp(38px, 6.5vw, 72px);
+    bottom: 112px;
+    width: 146px;
+    height: 146px;
+    pointer-events: none;
+    opacity: 0;
+    transform-origin: 50% 50%;
+    will-change: transform, opacity;
+  }
+  .mb-rmh__info {
+    position: absolute;
+    left: clamp(38px, 6.2vw, 60px);
+    right: clamp(38px, 6.2vw, 60px);
+    bottom: 34px;
+    display: grid;
+    grid-template-columns: 1.25fr 1fr 1fr;
+    gap: clamp(12px, 2.5vw, 28px);
+    color: var(--ink);
+  }
+  .mb-rmh__col {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    will-change: transform, opacity;
+  }
+  .mb-rmh__col strong {
+    font-size: clamp(11px, 1.5vw, 13.5px);
+    font-weight: 820;
+    letter-spacing: 0.01em;
+    line-height: 1.15;
+  }
+  .mb-rmh__col span {
+    font-size: clamp(10.5px, 1.3vw, 12px);
+    color: var(--muted);
+    line-height: 1.3;
+  }
+  @media (max-width: 640px) {
+    .mb-rmh__head > :last-child {
+      display: none;
+    }
+    .mb-rmh__stamp {
+      width: 108px;
+      height: 108px;
+      bottom: 106px;
+    }
+    .mb-rmh__info {
+      grid-template-columns: 1fr 1fr;
+    }
+    .mb-rmh__col:last-child {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-rmh__sun {
+      clip-path: inset(0 0 0 0) !important;
+    }
+    .mb-rmh__rule {
+      transform: scaleX(1) !important;
+    }
+    .mb-rmh__plates {
+      transform: translateY(-56%) !important;
+    }
+    .mb-rmh__plate {
+      transform: translate(0, -50%) !important;
+    }
+    .mb-rmh__stamp {
+      opacity: 1 !important;
+      transform: rotate(-14deg) scale(1) !important;
+    }
+    .mb-rmh__col {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-riso-misregistration-hit">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-riso-misregistration-hit"] = function mountRisoMisregistrationHit(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const section = root.matches("[data-motion-id]") ? root : root.querySelector("[data-motion-id]") || root;
+    const poster = root.querySelector('[data-role="poster"]');
+    const sunCanvas = root.querySelector('[data-role="sun"]');
+    const stampCanvas = root.querySelector('[data-role="stamp"]');
+    const head = root.querySelector('[data-role="head"]');
+    const topRule = root.querySelector('[data-role="topRule"]');
+    const botRule = root.querySelector('[data-role="botRule"]');
+    const platesWrap = root.querySelector('[data-role="platesWrap"]');
+    const plateA = root.querySelector('[data-role="plateA"]');
+    const plateB = root.querySelector('[data-role="plateB"]');
+    const colEls = Array.from(root.querySelectorAll("[data-col]"));
+    if (!poster || !sunCanvas || !stampCanvas || !plateA || !plateB) {
+      return { setProgress() {}, destroy() {} };
+    }
+
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const DURATION_SEC = typeof opts.duration_sec === "number" ? opts.duration_sec : 4.0;
+    const AX = typeof opts.offset_x_px === "number" ? opts.offset_x_px : 14;
+    const AY = Math.round(AX * 0.42);
+
+    // Exact normalized ShotCraft 120f timeline landmarks
+    const HIT_F = 28;
+    const SNAP_F = 72;
+    const OMEGA = (2 * Math.PI) / 18;
+    const TAU = 60;
+
+    const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    const mix = (a, b, t) => a + (b - a) * t;
+    const outCubic = (x) => 1 - Math.pow(1 - clamp01(x), 3);
+    const inCubic = (x) => {
+      const c = clamp01(x);
+      return c * c * c;
+    };
+    const swift = (x) => {
+      const c = clamp01(x);
+      return 1 - Math.pow(1 - c, 2.4) * (1 + 1.2 * c * (1 - c));
+    };
+    const smooth = (x) => {
+      const c = clamp01(x);
+      return c * c * (3 - 2 * c);
+    };
+    const rampF = (f, f0, dur, ease = (v) => v) => ease(clamp01((f - f0) / Math.max(1e-6, dur)));
+
+    let externalDriven = false;
+    let rafId = 0;
+    let startTs = performance.now();
+    let currentT = 0;
+    let lastPaletteKey = "";
+
+    function luminanceFromRgb(str) {
+      const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/i.exec(str || "");
+      if (!m) return 0.9;
+      return (0.299 * Number(m[1]) + 0.587 * Number(m[2]) + 0.114 * Number(m[3])) / 255;
+    }
+
+    function readPalette() {
+      const cs = getComputedStyle(section);
+      const bg = cs.backgroundColor;
+      const lum = luminanceFromRgb(bg);
+      section.dataset.blend = lum < 0.45 ? "dark" : "light";
+      return {
+        soft: cs.getPropertyValue("--accent-soft").trim() || cs.getPropertyValue("--accent").trim() || "currentColor",
+        ink: cs.getPropertyValue("--ink").trim() || "currentColor",
+        accent: cs.getPropertyValue("--accent").trim() || cs.getPropertyValue("--ink").trim() || "currentColor",
+        lum,
+      };
+    }
+
+    // Draw true 45-degree halftone sun onto Hi-DPI canvas
+    function drawSun(pal) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const size = Math.max(120, Math.round(sunCanvas.getBoundingClientRect().width || 320));
+      sunCanvas.width = size * dpr;
+      sunCanvas.height = size * dpr;
+      const ctx = sunCanvas.getContext("2d");
+      if (!ctx) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, size, size);
+
+      const cx = size / 2;
+      const cy = size / 2;
+      const R = size * 0.46;
+      const step = size * 0.032;
+      const n = Math.ceil(R / step);
+
+      ctx.fillStyle = pal.soft;
+      ctx.globalAlpha = pal.lum < 0.45 ? 0.55 : 0.88;
+      for (let iy = -n; iy <= n; iy += 1) {
+        for (let ix = -n; ix <= n; ix += 1) {
+          const x = ix * step + (iy % 2 ? step / 2 : 0);
+          const y = iy * step * 0.866;
+          const d = Math.hypot(x, y) / R;
+          if (d > 1) continue;
+          const tone = 1 - Math.pow(d, 2.35);
+          const r = (step / 2) * 1.08 * Math.sqrt(tone);
+          if (r > 0.6) {
+            ctx.beginPath();
+            ctx.arc(cx + x, cy + y, r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+    }
+
+    // Draw crisp tilted "ON REGISTER" circular ink stamp on Hi-DPI canvas
+    function drawStamp(pal) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const size = Math.max(96, Math.round(stampCanvas.getBoundingClientRect().width || 146));
+      stampCanvas.width = size * dpr;
+      stampCanvas.height = size * dpr;
+      const ctx = stampCanvas.getContext("2d");
+      if (!ctx) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, size, size);
+
+      const cx = size / 2;
+      const cy = size / 2;
+      const rOuter = size * 0.45;
+      const rInner = size * 0.24;
+      const rText = size * 0.345;
+      const color = pal.accent;
+
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = Math.max(1.8, size * 0.02);
+      ctx.beginPath();
+      ctx.arc(cx, cy, rOuter, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.lineWidth = Math.max(1.2, size * 0.012);
+      ctx.beginPath();
+      ctx.arc(cx, cy, rInner, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Circular stamp text around ring
+      const text = "ON REGISTER · SHOTCRAFT · ";
+      ctx.font = `700 ${Math.round(size * 0.09)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const angleStep = (Math.PI * 2) / text.length;
+      for (let i = 0; i < text.length; i += 1) {
+        const a = -Math.PI / 2 + i * angleStep;
+        ctx.save();
+        ctx.translate(cx + Math.cos(a) * rText, cy + Math.sin(a) * rText);
+        ctx.rotate(a + Math.PI / 2);
+        ctx.fillText(text[i], 0, 0);
+        ctx.restore();
+      }
+
+      // Simple crisp registration mark inside stamp center
+      const mr = rInner * 0.42;
+      ctx.lineWidth = Math.max(1.4, size * 0.014);
+      ctx.beginPath();
+      ctx.arc(cx, cy, mr, 0, Math.PI * 2);
+      ctx.moveTo(cx - mr * 1.45, cy);
+      ctx.lineTo(cx + mr * 1.45, cy);
+      ctx.moveTo(cx, cy - mr * 1.45);
+      ctx.lineTo(cx, cy + mr * 1.45);
+      ctx.stroke();
+    }
+
+    function syncCanvases(force = false) {
+      const pal = readPalette();
+      const key = `${pal.soft}|${pal.accent}|${pal.lum.toFixed(2)}`;
+      if (force || key !== lastPaletteKey) {
+        lastPaletteKey = key;
+        drawSun(pal);
+        drawStamp(pal);
+      }
+    }
+
+    function render(t) {
+      currentT = clamp01(t);
+      syncCanvases(false);
+
+      if (reduced) {
+        return;
+      }
+
+      const f = currentT * 120;
+
+      // 1) Halftone sun ink-roller wipe (0–16f)
+      const sunReveal = rampF(f, 0, 16, swift);
+      sunCanvas.style.clipPath = `inset(0 0 ${((1 - sunReveal) * 100).toFixed(2)}% 0)`;
+
+      // 2) Header & rules & staggered footer
+      if (head) head.style.opacity = rampF(f, 0, 10, outCubic).toFixed(3);
+      if (topRule) topRule.style.transform = `scaleX(${rampF(f, 0, 18, outCubic).toFixed(4)})`;
+      if (botRule) botRule.style.transform = `scaleX(${rampF(f, 2, 18, outCubic).toFixed(4)})`;
+      colEls.forEach((col, i) => {
+        const p = rampF(f, 4 + i * 4, 14, outCubic);
+        col.style.opacity = p.toFixed(3);
+        col.style.transform = `translateY(${((1 - p) * 16).toFixed(1)}px)`;
+      });
+
+      // 3) Headline slams in registered from right edge (20–28f ease-in cubic)
+      const slideX = f < HIT_F ? mix(760, 0, rampF(f, 20, HIT_F - 20, inCubic)) : 0;
+      const inFlight = f >= 20 && f < HIT_F;
+      const visible = f >= 20;
+      if (platesWrap) {
+        platesWrap.style.opacity = visible ? "1" : "0";
+        platesWrap.style.transform = `translateY(-56%) translateX(${slideX.toFixed(1)}px)`;
+        platesWrap.style.filter = inFlight ? "blur(3.5px)" : "none";
+      }
+
+      // 4) Dual chromatic ink plate split + damped cosine oscillation + HARD SNAP at f72
+      const split = f >= HIT_F && f < SNAP_F;
+      const dtHit = f - HIT_F;
+      const m = split ? Math.cos(OMEGA * dtHit) * Math.exp(-dtHit / TAU) : 0;
+      const dx = AX * m;
+      const dy = AY * m;
+
+      // Crisp 4f settle pulse right on exact hard-snap registration
+      const pulse = f >= SNAP_F && f < SNAP_F + 4 ? 1 + 0.036 * (1 - (f - SNAP_F) / 4) : 1;
+
+      plateA.style.transform = `translate(${(-dx).toFixed(2)}px, calc(-50% + ${dy.toFixed(2)}px)) scale(${pulse.toFixed(4)})`;
+      plateB.style.transform = `translate(${dx.toFixed(2)}px, calc(-50% - ${dy.toFixed(2)}px)) scale(${pulse.toFixed(4)})`;
+
+      // 5) Page impact kick at hit + gentle camera drift across hold
+      const kick = dtHit >= 0 && dtHit < 10 ? 1 + 0.012 * Math.exp(-dtHit / 2.5) : 1;
+      const cam = 1 + 0.012 * rampF(f, 0, 110, smooth);
+      poster.style.transform = `scale(${(cam * kick).toFixed(5)})`;
+
+      // 6) Registration stamp slams down on snap frame (72–76f)
+      const sp = rampF(f, SNAP_F, 4, outCubic);
+      const stampS = f < SNAP_F ? 1.5 : mix(1.5, 1, sp);
+      const stampO = f < SNAP_F ? 0 : Math.min(1, sp * 2.4);
+      stampCanvas.style.opacity = stampO.toFixed(3);
+      stampCanvas.style.transform = `rotate(-14deg) scale(${stampS.toFixed(4)})`;
+    }
+
+    function setProgress(t) {
+      externalDriven = true;
+      render(t);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    function loop(now) {
+      if (externalDriven || reduced) {
+        rafId = 0;
+        return;
+      }
+      const cycle = DURATION_SEC + 0.9;
+      const elapsed = ((now - startTs) / 1000) % cycle;
+      render(Math.min(1, elapsed / DURATION_SEC));
+      rafId = requestAnimationFrame(loop);
+    }
+
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => {
+      syncCanvases(true);
+      render(currentT);
+    }) : null;
+    ro?.observe(poster);
+
+    syncCanvases(true);
+    render(reduced ? 1 : 0);
+    if (!reduced && opts.autoplay !== false) {
+      rafId = requestAnimationFrame(loop);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        ro?.disconnect();
+      },
+    };
+  };
+</script>

@@ -1,0 +1,141 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-page-waterfall-wall",
+  "name": "3D 后仰四列差速瀑布墙",
+  "name_en": "3D Receding Waterfall Page Wall",
+  "category": "media-showcase",
+  "tags": [
+    "waterfall",
+    "wall",
+    "ticker",
+    "3d",
+    "parallax",
+    "gallery",
+    "pages",
+    "瀑布墙",
+    "差速滚动",
+    "页面陈列"
+  ],
+  "content_shape": "logo-or-gallery-strip",
+  "narrative_jobs": [
+    "establish-atmosphere",
+    "organize-items"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "pointer"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "full-bleed"
+  ],
+  "intents": [
+    "showcase",
+    "scroll-story"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "feel": "fluid",
+  "quality_score": 9.2,
+  "risk_tier": "safe",
+  "summary": "4 列页面卡片在 perspective(980px) rotateX(20°) 的 3D 后仰墙面上按 12s / 9s / 14s / 10.5s 差速反向无限无缝滚动，配合空气透视柔光上下羽化、外层 1→1.06 线性镜头缓推与指针轻视差，一眼建立“内容多到流不完”的体量感。",
+  "use_when": [
+    "模板库、作品集、多页面产品能力全景与生态一览",
+    "需要以低认知负担的流动氛围镜头铺陈产品广度",
+    "支持注入 4 张真实页面/摄影切片（photo_1..photo_4），无图时自动呈现实感界面骨架卡"
+  ],
+  "avoid_when": [
+    "要求观众停下来逐字读完某一张卡片细节的信息主镜头",
+    "与其它多列瀑布墙在同一屏重复堆叠"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏自动收窄列宽并隐藏第四列，保留 3 列差速反向 3D 滚动",
+    "reduced_motion": "停止无限滚动与镜头缓推，保持静态 3D 倾角展示整墙构图"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": false,
+      "desc": "第 1 列页面/作品切片图槽位"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": false,
+      "desc": "第 2 列页面/作品切片图槽位"
+    },
+    {
+      "key": "photo_3",
+      "type": "image",
+      "required": false,
+      "desc": "第 3 列页面/作品切片图槽位"
+    },
+    {
+      "key": "photo_4",
+      "type": "image",
+      "required": false,
+      "desc": "第 4 列页面/作品切片图槽位"
+    },
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "左上角悬浮眉题标签"
+    }
+  ],
+  "params": {
+    "tilt_deg": {
+      "default": 20,
+      "range": [
+        10,
+        25
+      ],
+      "desc": "墙面 rotateX 后仰角度（deg）"
+    },
+    "push_scale": {
+      "default": 0.06,
+      "range": [
+        0,
+        0.12
+      ],
+      "desc": "全片线性镜头缓推增量"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:page-waterfall-wall",
+    "license": "Apache-2.0"
+  }
+}

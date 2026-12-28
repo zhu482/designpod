@@ -48,8 +48,8 @@ const ENTRYPOINTS = {
   web: ["apps/web/server/standalone-server.ts", "apps/web/dist-server/index.js"],
   migrate: ["apps/api/src/cli/migrate-database.ts", "apps/api/dist/cli/migrate-database.js"],
 };
-// Read from disk at runtime, outside any package: computer page-browser scripts and inspiration seed/scripts.
-const EXTRA_PATHS = ["infra/sandboxes/computer", "resources"];
+// Read from disk at runtime, outside any package: computer scripts, inspiration resources, and layered skills.
+const EXTRA_PATHS = ["infra/sandboxes/computer", "resources", "skills"];
 
 for (const required of ["apps/web/dist/index.html", "packages/db/src/generated"]) {
   if (!fs.existsSync(path.join(repo, required))) {
@@ -430,8 +430,19 @@ function verifyStagedBundle(stageDir, stagedEntrypoints, bundleMetafile) {
     );
   }
 
+  for (const requiredSkill of [
+    "skills/dp-web-design/SKILL.md",
+    "skills/dp-visual-director/SKILL.md",
+    "skills/dp-svg-craft/SKILL.md",
+    "skills/dp-motion-director/SKILL.md",
+  ]) {
+    if (!fs.existsSync(path.join(stageDir, requiredSkill))) {
+      throw new Error(`Bundled skill missing from staged server: ${requiredSkill}`);
+    }
+  }
+
   process.stdout.write(
-    `Verified staged entrypoints (${Object.keys(stagedEntrypoints).join(", ")}) + native SQL migrations + sharp/koffi/mermaid/agent-browser\n`,
+    `Verified staged entrypoints (${Object.keys(stagedEntrypoints).join(", ")}) + skills + native SQL migrations + sharp/koffi/mermaid/agent-browser\n`,
   );
 }
 

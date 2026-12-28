@@ -1,0 +1,432 @@
+<!-- MOTION BLOCK: mb-scroll-3d-perspective-grid | MIT adapted from codrops/Scroll3DGrid#grid--1 | 1400px perspective + preserve-3d Z-depth wave + inner counter-scale | scroll & setProgress(t ∈ [0,1]) -->
+<section class="mb-s3d" data-motion-id="mb-scroll-3d-perspective-grid">
+  <div class="mb-s3d__sticky">
+    <div class="mb-s3d__stage" aria-hidden="false">
+      <div class="mb-s3d__wrap">
+        <article class="mb-s3d__card" data-card="0">
+          <div class="mb-s3d__media">
+            <img class="mb-s3d__img" data-slot="photo_1" src="" alt="极简工作台自然光影" />
+          </div>
+          <span class="mb-s3d__idx">01</span>
+        </article>
+        <article class="mb-s3d__card" data-card="1">
+          <div class="mb-s3d__media">
+            <img class="mb-s3d__img" data-slot="photo_2" src="" alt="现代建筑玻璃棱镜光影" />
+          </div>
+          <span class="mb-s3d__idx">02</span>
+        </article>
+        <article class="mb-s3d__card" data-card="2">
+          <div class="mb-s3d__media">
+            <img class="mb-s3d__img" data-slot="photo_3" src="" alt="参数曲面雕塑光影" />
+          </div>
+          <span class="mb-s3d__idx">03</span>
+        </article>
+        <article class="mb-s3d__card" data-card="3">
+          <div class="mb-s3d__media">
+            <img class="mb-s3d__img" data-slot="photo_4" src="" alt="雾紫极简雪坡留白" />
+          </div>
+          <span class="mb-s3d__idx">04</span>
+        </article>
+        <article class="mb-s3d__card" data-card="4">
+          <div class="mb-s3d__media">
+            <img class="mb-s3d__img" data-slot="photo_1" src="" alt="器物空间光影延展" />
+          </div>
+          <span class="mb-s3d__idx">05</span>
+        </article>
+        <article class="mb-s3d__card" data-card="5">
+          <div class="mb-s3d__media">
+            <img class="mb-s3d__img" data-slot="photo_2" src="" alt="几何折光立面细节" />
+          </div>
+          <span class="mb-s3d__idx">06</span>
+        </article>
+        <article class="mb-s3d__card" data-card="6">
+          <div class="mb-s3d__media">
+            <img class="mb-s3d__img" data-slot="photo_3" src="" alt="曲面张力结构近景" />
+          </div>
+          <span class="mb-s3d__idx">07</span>
+        </article>
+        <article class="mb-s3d__card" data-card="7">
+          <div class="mb-s3d__media">
+            <img class="mb-s3d__img" data-slot="photo_4" src="" alt="清冷天际线静谧坡面" />
+          </div>
+          <span class="mb-s3d__idx">08</span>
+        </article>
+      </div>
+    </div>
+
+    <div class="mb-s3d__vignette" aria-hidden="true"></div>
+
+    <header class="mb-s3d__overlay">
+      <span class="mb-s3d__pill" data-slot="eyebrow">SPATIAL · 3D MATRIX</span>
+      <h2 class="mb-s3d__title" data-slot="headline">景深掠过每一帧画面</h2>
+      <p class="mb-s3d__sub" data-slot="subcopy">随滚动或时间轴推进，矩阵按 Z 轴层次起伏倾斜并触发内图反向缩放。</p>
+    </header>
+
+    <div class="mb-s3d__meter" aria-hidden="true">
+      <span class="mb-s3d__meter-label">Z-WAVE</span>
+      <span class="mb-s3d__meter-track"><i class="mb-s3d__meter-fill"></i></span>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-scroll-3d-perspective-grid">
+  .mb-s3d {
+    position: relative;
+    height: 240vh;
+    width: 100%;
+    background: var(--bg);
+    color: var(--ink);
+  }
+  .mb-s3d.is-preview {
+    height: calc(100vh - 36px);
+    min-height: 240px;
+  }
+  .mb-s3d__sticky {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    width: 100%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(ellipse 72% 58% at 50% 48%, color-mix(in srgb, var(--surface) 75%, transparent), transparent 72%),
+      var(--bg);
+  }
+  .mb-s3d.is-preview .mb-s3d__sticky {
+    position: relative;
+    height: 100%;
+    border-radius: 20px;
+    border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  }
+  .mb-s3d__stage {
+    position: relative;
+    width: min(1040px, 108%);
+    padding: clamp(20px, 4vw, 48px);
+    perspective: var(--mb-s3d-perspective, 1400px);
+    perspective-origin: 50% 50%;
+    z-index: 1;
+  }
+  .mb-s3d__wrap {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: clamp(14px, 2.2vw, 26px);
+    row-gap: clamp(56px, 11vh, 108px);
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+  .mb-s3d__card {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--surface-subtle, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--line) 96%, transparent);
+    box-shadow: var(--shadow-card, 0 18px 42px color-mix(in srgb, var(--ink) 10%, transparent));
+    transform-style: preserve-3d;
+    backface-visibility: hidden;
+    will-change: transform, opacity;
+  }
+  .mb-s3d__media {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+  .mb-s3d__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transform: scale(1.22) translate3d(0, 0, 0);
+    transform-origin: 50% 50%;
+    will-change: transform;
+  }
+  .mb-s3d__idx {
+    position: absolute;
+    left: 10px;
+    bottom: 9px;
+    padding: 3px 7px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--surface) 76%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+    pointer-events: none;
+  }
+  .mb-s3d__vignette {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 56% 24% at 50% 50%, color-mix(in srgb, var(--bg) 88%, transparent) 0%, color-mix(in srgb, var(--bg) 42%, transparent) 62%, transparent 100%),
+      linear-gradient(180deg, color-mix(in srgb, var(--bg) 28%, transparent) 0%, transparent 18%, transparent 82%, color-mix(in srgb, var(--bg) 36%, transparent) 100%);
+  }
+  .mb-s3d__overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px;
+    gap: 10px;
+    will-change: transform, opacity;
+  }
+  .mb-s3d__pill {
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    line-height: 1;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid color-mix(in srgb, var(--line) 92%, transparent);
+    box-shadow: 0 4px 16px color-mix(in srgb, var(--ink) 7%, transparent);
+  }
+  .mb-s3d__title {
+    margin: 0;
+    font-size: clamp(28px, 4.6vw, 58px);
+    font-weight: 780;
+    letter-spacing: -0.045em;
+    line-height: 1.05;
+    max-width: 14ch;
+    color: var(--ink);
+    text-shadow: 0 4px 28px color-mix(in srgb, var(--bg) 72%, transparent);
+  }
+  .mb-s3d__sub {
+    margin: 0;
+    font-size: clamp(12.5px, 1.3vw, 14.5px);
+    line-height: 1.55;
+    max-width: 40ch;
+    color: var(--muted);
+    text-shadow: 0 2px 16px color-mix(in srgb, var(--bg) 78%, transparent);
+  }
+  .mb-s3d__meter {
+    position: absolute;
+    bottom: clamp(14px, 3vh, 24px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    pointer-events: none;
+  }
+  .mb-s3d__meter-label {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-s3d__meter-track {
+    width: 84px;
+    height: 2px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+  .mb-s3d__meter-fill {
+    display: block;
+    height: 100%;
+    width: 100%;
+    border-radius: 999px;
+    background: var(--accent, var(--ink));
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
+  }
+  @media (max-width: 720px) {
+    .mb-s3d__wrap {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .mb-s3d__card:nth-child(n + 7) {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-s3d {
+      height: auto !important;
+    }
+    .mb-s3d__sticky {
+      position: relative;
+      height: auto;
+      min-height: 520px;
+    }
+    .mb-s3d__wrap,
+    .mb-s3d__card,
+    .mb-s3d__img,
+    .mb-s3d__overlay {
+      transform: none !important;
+      opacity: 1 !important;
+    }
+    .mb-s3d__meter {
+      display: none;
+    }
+  }
+</style>
+<script data-motion-block="mb-scroll-3d-perspective-grid">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-scroll-3d-perspective-grid"] = function mountScroll3DPerspectiveGrid(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const stage = root.querySelector(".mb-s3d__stage");
+    const wrap = root.querySelector(".mb-s3d__wrap");
+    const cards = Array.from(root.querySelectorAll(".mb-s3d__card"));
+    const imgs = cards.map((card) => card.querySelector(".mb-s3d__img"));
+    const overlay = root.querySelector(".mb-s3d__overlay");
+    const meterFill = root.querySelector(".mb-s3d__meter-fill");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const isPreview = opts.scroll === false;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+    const perspective = typeof opts.perspective_px === "number" ? clamp(opts.perspective_px, 900, 2400) : 1400;
+    const spreadZ = typeof opts.depth_spread_px === "number" ? clamp(opts.depth_spread_px, 120, 640) : 360;
+
+    if (stage) {
+      stage.style.setProperty("--mb-s3d-perspective", `${perspective}px`);
+    }
+    if (isPreview) {
+      root.classList.add("is-preview");
+    } else if (typeof opts.runway_vh === "number" && !reduced) {
+      root.style.height = `${clamp(opts.runway_vh, 180, 320)}vh`;
+    }
+
+    // Deterministic upstream-inspired Z-depth & lateral lane sweep (zero card collisions across 4 columns)
+    const profiles = [
+      { zBias: -0.58, xAmp: -46, phase: 0.0, rotDir: 1 },
+      { zBias: 0.34, xAmp: -14, phase: 0.45, rotDir: -1 },
+      { zBias: -0.26, xAmp: 14, phase: 0.9, rotDir: 1 },
+      { zBias: 0.46, xAmp: 46, phase: 1.35, rotDir: -1 },
+      { zBias: 0.38, xAmp: -42, phase: 0.6, rotDir: -1 },
+      { zBias: -0.44, xAmp: -12, phase: 1.05, rotDir: 1 },
+      { zBias: 0.24, xAmp: 12, phase: 1.5, rotDir: -1 },
+      { zBias: -0.52, xAmp: 42, phase: 1.95, rotDir: 1 },
+    ];
+
+    function render(t) {
+      const p = clamp(t, 0, 1);
+      if (reduced) return;
+
+      const compact = window.innerWidth < 720;
+      const sweep = p * 2 - 1; // -1 → 0 → +1
+      const easeInOut = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+      const waveCenter = 1 - Math.abs(sweep); // peaks at p = 0.5
+
+      // Global perspective plane tilt inspired by Codrops Scroll3DGrid grid--1 (rotationY: 25° sweep)
+      const wrapRotY = (compact ? 10 : 20) * (1 - easeInOut * 2);
+      const wrapRotX = (compact ? 5 : 10) * Math.sin(p * Math.PI * 1.4 - 0.35);
+      const wrapZ = -56 + waveCenter * 48;
+      const wrapScale = 0.92 + waveCenter * 0.08;
+
+      if (wrap) {
+        wrap.style.transform =
+          `translate3d(0, 0, ${wrapZ.toFixed(1)}px) ` +
+          `rotateY(${wrapRotY.toFixed(2)}deg) ` +
+          `rotateX(${wrapRotX.toFixed(2)}deg) ` +
+          `scale(${wrapScale.toFixed(4)})`;
+      }
+
+      // Coordinated per-card rotateX / translateZ / translateX / scale + inner counter-scale
+      cards.forEach((card, i) => {
+        const pf = profiles[i % profiles.length];
+        const wave = Math.sin(p * Math.PI * 2 + pf.phase);
+        const spread = Math.abs(sweep); // expand outward away from center to keep clean Z lanes
+        const cardX = pf.xAmp * (compact ? 0.3 : 0.85) * (0.35 + spread * 0.65);
+        const cardY = (i < 4 ? -1 : 1) * (1 - waveCenter) * (compact ? 8 : 16) + wave * 6;
+        const cardZ = pf.zBias * spreadZ * (0.45 + 0.55 * Math.cos(p * Math.PI * 1.2 + pf.phase * 0.5));
+        const rotX = wave * (compact ? 8 : 14) * pf.rotDir;
+        const rotY = -sweep * 9 + wave * 5;
+        const depthScale = clamp(1 + cardZ / 1900, 0.84, 1.1);
+        const normDepth = clamp((cardZ + spreadZ * 0.85) / (spreadZ * 1.5), 0, 1);
+
+        card.style.transform =
+          `translate3d(${cardX.toFixed(1)}px, ${cardY.toFixed(1)}px, ${cardZ.toFixed(1)}px) ` +
+          `rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) scale(${depthScale.toFixed(4)})`;
+        card.style.opacity = (0.58 + normDepth * 0.42).toFixed(3);
+
+        const img = imgs[i];
+        if (img) {
+          // Upstream grid--1 inner counter-scale: zoomed in on entry, relaxes toward natural framing
+          const innerScale = 1.48 - p * 0.42;
+          const imgShiftX = -sweep * (pf.xAmp > 0 ? 5 : -5);
+          img.style.transform = `scale(${innerScale.toFixed(4)}) translate3d(${imgShiftX.toFixed(2)}%, 0, 0)`;
+        }
+      });
+
+      if (overlay) {
+        const focus = clamp(1 - Math.abs(p - 0.5) * 1.15, 0, 1);
+        const copyY = (0.5 - p) * (compact ? 14 : 26);
+        const copyScale = 0.96 + focus * 0.04;
+        overlay.style.opacity = (0.72 + focus * 0.28).toFixed(3);
+        overlay.style.transform = `translate3d(0, ${copyY.toFixed(1)}px, 0) scale(${copyScale.toFixed(4)})`;
+      }
+      if (meterFill) {
+        meterFill.style.transform = `scaleX(${p.toFixed(4)})`;
+      }
+    }
+
+    let externalLocked = false;
+    function setProgress(t) {
+      externalLocked = true;
+      render(t);
+    }
+
+    let rafId = 0;
+    let active = true;
+    let smoothY = window.scrollY;
+    let last = performance.now();
+
+    const onScroll = () => {
+      externalLocked = false;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        active = entries[0].isIntersecting;
+      },
+      { rootMargin: "120px" },
+    );
+    io.observe(root);
+
+    render(isPreview ? 0.36 : 0);
+
+    if (!reduced && !isPreview) {
+      const frame = (now) => {
+        const dt = Math.min((now - last) / 1000, 1 / 30);
+        last = now;
+        if (active && !document.hidden && !externalLocked) {
+          smoothY += (window.scrollY - smoothY) * (1 - Math.exp(-10 * dt));
+          const span = Math.max(1, root.offsetHeight - window.innerHeight);
+          render((smoothY - root.offsetTop) / span);
+        }
+        rafId = requestAnimationFrame(frame);
+      };
+      rafId = requestAnimationFrame(frame);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        cancelAnimationFrame(rafId);
+        io.disconnect();
+        window.removeEventListener("scroll", onScroll);
+      },
+    };
+  };
+</script>

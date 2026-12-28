@@ -1,0 +1,134 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-lines-to-layout-flip",
+  "name": "字行内嵌图窗 FLIP 展开转场",
+  "name_en": "Lines to Layout FLIP",
+  "category": "transitions",
+  "tags": [
+    "flip",
+    "inline-thumbnail",
+    "editorial-directory",
+    "directional-exit",
+    "layout-morph",
+    "几何展开",
+    "字行图窗",
+    "目录转详情",
+    "排版动效",
+    "丝滑切换"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "focus-on-detail",
+    "organize-items"
+  ],
+  "energy_role": "signature",
+  "feel": "crisp",
+  "footprint": "full-viewport",
+  "mediums": [
+    "web",
+    "slides"
+  ],
+  "drivers": [
+    "click",
+    "timeline"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "morph",
+    "navigate",
+    "showcase"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "带行内缩略图窗的巨型瑞士排版目录。点击任意图窗或随进度 t 推进时，各段字行沿预设方向（上下左右）利落退场，目标图窗执行真实 FLIP 几何插值无缝放大落位为详情页主视觉图版，同时揭晓遮罩标题、斜线编号与元信息并支持原路逆向收拢。",
+  "use_when": [
+    "作品集首页、建筑专题或视觉档案库的高辨识度目录转详情交互",
+    "需要在字行排版中嵌入真实影像入口、用连续几何飞行替代生硬跳转的场景",
+    "追求瑞士网格秩序感与克制锐利手感的品牌展示页"
+  ],
+  "avoid_when": [
+    "每条目录必须同时显示大段描述和多个操作按钮的复杂列表",
+    "单图 Hero 或无图片纯文字目录"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏下保持字行与行内图窗比例缩放，详情视图转为上下布局并完整保留 FLIP 过渡",
+    "reduced_motion": "禁用字行定向飞出与图窗飞行插值，直接切换目录与详情视图"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部眉题标签"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": false,
+      "desc": "目录区域说明标题"
+    },
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "第 1 行内嵌图窗摄影图"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "第 2 行内嵌图窗摄影图"
+    },
+    {
+      "key": "photo_3",
+      "type": "image",
+      "required": true,
+      "desc": "第 3 行内嵌图窗摄影图"
+    },
+    {
+      "key": "photo_4",
+      "type": "image",
+      "required": true,
+      "desc": "第 4 行内嵌图窗摄影图"
+    }
+  ],
+  "params": {
+    "flip_duration_ms": {
+      "default": 1100,
+      "range": [550, 1600],
+      "desc": "FLIP 图窗展开与收回的动画时长（毫秒，对应上游 1.1–1.2s）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "codrops/LinesToLayout",
+    "license": "MIT"
+  }
+}

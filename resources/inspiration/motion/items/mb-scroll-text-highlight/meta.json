@@ -1,0 +1,112 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-scroll-text-highlight",
+  "name": "滚轮渐进扫光批注宣言",
+  "name_en": "On-Scroll Progressive Text Highlight",
+  "category": "typography",
+  "tags": [
+    "text-highlight",
+    "marker-wipe",
+    "scroll-typography",
+    "manifesto",
+    "editorial",
+    "color-mix",
+    "渐进高亮",
+    "荧光批注",
+    "宣言段落",
+    "滚轮排版"
+  ],
+  "content_shape": "headline-only",
+  "narrative_jobs": [
+    "focus-on-detail",
+    "unpack-steps"
+  ],
+  "energy_role": "choreographed",
+  "feel": "smooth",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "scroll",
+    "timeline"
+  ],
+  "placements": [
+    "section",
+    "hero",
+    "inline"
+  ],
+  "intents": [
+    "scroll-story",
+    "callout",
+    "reveal"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "quality_score": 8.5,
+  "risk_tier": "safe",
+  "summary": "干净的杂志级设计宣言段落，5 处核心短语随滚动或进度 t 按错峰节奏从左向右扫过温润双色批注底纹（基于 var(--accent-warm) 与 var(--accent-soft) 混合，零硬编码色值），文字同步从柔雾灰度提亮至锐利正黑，支持点击底部要点直达对应高亮节拍。",
+  "use_when": [
+    "品牌宣言、产品核心主张或设计原则的焦点阅读段落",
+    "长文章中需要将 3~5 个关键短语随阅读进度逐段划重点",
+    "汇报 PPT 或概念片中用于强调方法论金句"
+  ],
+  "avoid_when": [
+    "超过 8 处同时高亮导致整段花哨失去主次",
+    "短按钮或纯数字 KPI 指标卡片"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏自动缩放宣言字号并保持行内换行高亮连续扫光",
+    "reduced_motion": "取消渐进扫光动画，全部重点批注直接以高对比终态清晰呈现"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部眉题标签"
+    },
+    {
+      "key": "manifesto",
+      "type": "text",
+      "required": true,
+      "desc": "带 <mark class=\"mb-thl__mark\"> 关键短语的宣言段落"
+    }
+  ],
+  "params": {
+    "sweep_overlap": {
+      "default": 0.35,
+      "range": [0.1, 0.7],
+      "desc": "相邻高亮短语扫入时间的重叠比例"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "codrops/OnScrollTextHighlight",
+    "license": "MIT"
+  }
+}

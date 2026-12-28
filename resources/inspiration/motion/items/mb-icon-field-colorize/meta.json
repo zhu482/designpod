@@ -1,0 +1,128 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-icon-field-colorize",
+  "name": "图标原野多波段点亮",
+  "name_en": "Icon Field Colorize",
+  "category": "transitions",
+  "tags": [
+    "icon-field",
+    "wave",
+    "colorize",
+    "opening",
+    "ecosystem",
+    "clip-path",
+    "keycap",
+    "图标原野",
+    "波纹点亮",
+    "开场",
+    "生态矩阵"
+  ],
+  "content_shape": "nav-links-or-icons",
+  "narrative_jobs": [
+    "establish-atmosphere",
+    "reveal-payoff"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "reveal",
+    "showcase"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "112 枚单色微图标键帽按距中心径向批次错峰浮现并铺满画幅，短暂停留蓄力压暗后，4 道斜切色波以自上而下 clip 灌满与微弹通电扫翻全场，最后在中心压起柔幕浮现品牌落版标题。",
+  "use_when": [
+    "开场铺陈产品能力矩阵、集成生态或插件宇宙再一举点亮",
+    "品牌发布片与落地页 Hero 无需摄影素材即可制造集体唤醒高潮",
+    "功能集合页需要从灰阶背景平滑切换至焦点主张标题的收束卡"
+  ],
+  "avoid_when": [
+    "单枚图标需要被观众仔细辨认功能说明的导航工具栏",
+    "高信息密度的表单或数据监控面板背景"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏等比收窄键帽尺寸与间距，保留中心放射浮现与多波段色波点亮",
+    "reduced_motion": "直接呈现已完成点亮的四段色带键帽场与静态中心落版标题"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "kicker",
+      "type": "text",
+      "required": false,
+      "desc": "中心落版标题上方的微型品牌标识"
+    },
+    {
+      "key": "headline_top",
+      "type": "text",
+      "required": true,
+      "desc": "中心落版主标题第一行"
+    },
+    {
+      "key": "headline_accent",
+      "type": "text",
+      "required": true,
+      "desc": "中心落版主标题第二行（强调色）"
+    }
+  ],
+  "params": {
+    "wave_tilt": {
+      "default": 0.25,
+      "range": [
+        0,
+        0.8
+      ],
+      "desc": "色波前沿跨列斜切延迟（帧/列）"
+    },
+    "pop_scale": {
+      "default": 0.2,
+      "range": [
+        0.05,
+        0.35
+      ],
+      "desc": "单枚键帽通电翻转瞬间的弹性缩放幅度"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:icon-field-colorize",
+    "license": "Apache-2.0"
+  }
+}

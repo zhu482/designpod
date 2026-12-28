@@ -1,0 +1,635 @@
+<!-- MOTION BLOCK: mb-avatar-bracket-carousel | ShotCraft Apache-2.0 (avatar-bracket-carousel) + DesignPod Ethereal Mist & Obsidian | Pinned CSS 4-corner focus bracket + vertical spring photo queue -->
+<section
+  class="mb-abc"
+  data-motion-id="mb-avatar-bracket-carousel"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播句内对焦框头像弹簧轮换动效"
+>
+  <div class="mb-abc__backdrop" aria-hidden="true">
+    <div class="mb-abc__light"></div>
+    <div class="mb-abc__dots"></div>
+  </div>
+
+  <div class="mb-abc__stage">
+    <div class="mb-abc__eyebrow">FOCUS BRACKET · 4 STUDIO SLOTS</div>
+
+    <div class="mb-abc__lockup">
+      <div class="mb-abc__word mb-abc__word--left" data-slot="prefix">Your</div>
+
+      <div class="mb-abc__slot">
+        <div class="mb-abc__halo" aria-hidden="true"></div>
+
+        <!-- Vertically spring-cycling photo queue -->
+        <div class="mb-abc__rail">
+          <div class="mb-abc__disc" data-idx="0">
+            <div class="mb-abc__fallback mb-abc__fallback--0" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4.5 10h15v8.3c0 .7-.5 1.2-1.2 1.2H5.7c-.7 0-1.2-.5-1.2-1.2Z" />
+                <path d="M4.3 10 3.8 7.3c-.1-.6.3-1.2.9-1.3l12.6-2.3c.6-.1 1.2.3 1.3.9l.4 2.2Z" />
+                <path d="M8.4 5.2l2 3.3M12.8 4.4l2 3.3" />
+              </svg>
+            </div>
+            <img class="mb-abc__img" data-slot="photo_1" alt="Director studio portrait" />
+          </div>
+
+          <div class="mb-abc__disc" data-idx="1">
+            <div class="mb-abc__fallback mb-abc__fallback--1" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="6.6" cy="6.8" r="2.5" />
+                <circle cx="6.6" cy="17.2" r="2.5" />
+                <path d="M8.7 8.3 19.5 17.6M8.7 15.7 19.5 6.4" />
+              </svg>
+            </div>
+            <img class="mb-abc__img" data-slot="photo_2" alt="Editor studio portrait" />
+          </div>
+
+          <div class="mb-abc__disc" data-idx="2">
+            <div class="mb-abc__fallback mb-abc__fallback--2" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4.5 18.5C10 18.5 9.5 5.5 19.5 5.5" />
+                <circle cx="4.5" cy="18.5" r="1.8" fill="currentColor" stroke="none" />
+                <circle cx="19.5" cy="5.5" r="1.8" fill="currentColor" stroke="none" />
+              </svg>
+            </div>
+            <img class="mb-abc__img" data-slot="photo_3" alt="Animator studio portrait" />
+          </div>
+
+          <div class="mb-abc__disc" data-idx="3">
+            <div class="mb-abc__fallback mb-abc__fallback--3" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4.5 12h.01M8 9.2v5.6M11.2 5.8v12.4M14.4 8.4v7.2M17.6 10.4v3.2M20 12h.01" />
+              </svg>
+            </div>
+            <img class="mb-abc__img" data-slot="photo_4" alt="Sound studio portrait" />
+          </div>
+        </div>
+
+        <!-- Pinned pure-CSS 4-corner focus bracket (zero large SVG) -->
+        <div class="mb-abc__bracket" aria-hidden="true">
+          <span class="mb-abc__corner mb-abc__corner--tl"></span>
+          <span class="mb-abc__corner mb-abc__corner--tr"></span>
+          <span class="mb-abc__corner mb-abc__corner--br"></span>
+          <span class="mb-abc__corner mb-abc__corner--bl"></span>
+        </div>
+
+        <!-- Synchronized role pill chip with steep opacity decay -->
+        <div class="mb-abc__chip" aria-hidden="true">
+          <div class="mb-abc__role"><i class="mb-abc__rdot"></i>Director</div>
+          <div class="mb-abc__role"><i class="mb-abc__rdot"></i>Editor</div>
+          <div class="mb-abc__role"><i class="mb-abc__rdot"></i>Animator</div>
+          <div class="mb-abc__role"><i class="mb-abc__rdot"></i>Sound</div>
+        </div>
+      </div>
+
+      <div class="mb-abc__word mb-abc__word--right" data-slot="suffix">Studio</div>
+    </div>
+
+    <div class="mb-abc__pips" aria-hidden="true">
+      <span class="mb-abc__pip is-active"></span>
+      <span class="mb-abc__pip"></span>
+      <span class="mb-abc__pip"></span>
+      <span class="mb-abc__pip"></span>
+    </div>
+  </div>
+
+  <footer class="mb-abc__meta">
+    <span class="mb-abc__tag">SPRING QUEUE · D-COUPLED DOF</span>
+    <span class="mb-abc__cue">点击画面重播</span>
+  </footer>
+</section>
+<style data-motion-block="mb-avatar-bracket-carousel">
+  .mb-abc {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+  }
+  .mb-abc:focus-visible {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-abc__backdrop {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .mb-abc__light {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      ellipse 56% 62% at 48% 42%,
+      color-mix(in srgb, var(--accent) 14%, transparent) 0%,
+      color-mix(in srgb, var(--surface) 74%, transparent) 44%,
+      transparent 78%
+    );
+  }
+  .mb-abc__dots {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 9%, transparent) 1px, transparent 1.25px);
+    background-size: 28px 28px;
+    -webkit-mask-image: radial-gradient(ellipse 72% 66% at 50% 50%, color-mix(in srgb, var(--ink) 64%, transparent), transparent 88%);
+    mask-image: radial-gradient(ellipse 72% 66% at 50% 50%, color-mix(in srgb, var(--ink) 64%, transparent), transparent 88%);
+  }
+  .mb-abc__stage {
+    position: relative;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 28px 24px 38px;
+    box-sizing: border-box;
+  }
+  .mb-abc__eyebrow {
+    margin-bottom: clamp(46px, 9vh, 66px);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.16em;
+    color: var(--muted);
+  }
+  .mb-abc__lockup {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(22px, 4vw, 44px);
+    width: 100%;
+  }
+  .mb-abc__word {
+    font-size: clamp(38px, 6.2vw, 66px);
+    font-weight: 740;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    color: var(--ink);
+    white-space: nowrap;
+    will-change: transform, opacity, filter;
+  }
+  .mb-abc__slot {
+    position: relative;
+    width: 164px;
+    height: 164px;
+    flex: none;
+  }
+  .mb-abc__halo {
+    position: absolute;
+    inset: -32px;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent) 22%, transparent) 0%,
+      transparent 66%
+    );
+    pointer-events: none;
+    will-change: opacity;
+  }
+  .mb-abc__rail {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0;
+    height: 0;
+  }
+  .mb-abc__disc {
+    position: absolute;
+    left: -56px;
+    top: -56px;
+    width: 112px;
+    height: 112px;
+    border-radius: 50%;
+    overflow: hidden;
+    box-sizing: border-box;
+    border: 1px solid color-mix(in srgb, var(--ink) 12%, var(--line));
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--surface) 75%, transparent),
+      var(--shadow-elevated, 0 16px 34px color-mix(in srgb, var(--ink) 20%, transparent));
+    will-change: transform, opacity, filter;
+  }
+  .mb-abc__fallback {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink);
+  }
+  .mb-abc__fallback--0 {
+    background: radial-gradient(120% 100% at 32% 18%, var(--surface) 0%, color-mix(in srgb, var(--ink) 14%, var(--surface-subtle, var(--bg))) 65%, color-mix(in srgb, var(--ink) 22%, var(--bg)) 100%);
+  }
+  .mb-abc__fallback--1 {
+    background: radial-gradient(120% 100% at 32% 18%, var(--surface) 0%, color-mix(in srgb, var(--accent-soft, var(--accent)) 24%, var(--surface-subtle, var(--bg))) 65%, color-mix(in srgb, var(--ink) 18%, var(--bg)) 100%);
+  }
+  .mb-abc__fallback--2 {
+    background: radial-gradient(120% 100% at 32% 18%, var(--surface) 0%, color-mix(in srgb, var(--accent-warm, var(--accent)) 22%, var(--surface-subtle, var(--bg))) 65%, color-mix(in srgb, var(--ink) 20%, var(--bg)) 100%);
+  }
+  .mb-abc__fallback--3 {
+    background: radial-gradient(120% 100% at 32% 18%, var(--surface) 0%, color-mix(in srgb, var(--accent) 20%, var(--surface-subtle, var(--bg))) 65%, color-mix(in srgb, var(--ink) 22%, var(--bg)) 100%);
+  }
+  .mb-abc__fallback svg {
+    width: 38%;
+    height: 38%;
+    opacity: 0.85;
+  }
+  .mb-abc__img {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .mb-abc__img:not([src]) {
+    opacity: 0;
+  }
+  /* Pure-CSS 4-corner focus bracket */
+  .mb-abc__bracket {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+  .mb-abc__corner {
+    position: absolute;
+    width: 38px;
+    height: 38px;
+    border-style: solid;
+    border-width: 0;
+    border-color: var(--accent);
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 46%, transparent));
+    will-change: transform;
+  }
+  .mb-abc__corner--tl { top: 0; left: 0; border-top-width: 5px; border-left-width: 5px; border-top-left-radius: 10px; }
+  .mb-abc__corner--tr { top: 0; right: 0; border-top-width: 5px; border-right-width: 5px; border-top-right-radius: 10px; }
+  .mb-abc__corner--br { bottom: 0; right: 0; border-bottom-width: 5px; border-right-width: 5px; border-bottom-right-radius: 10px; }
+  .mb-abc__corner--bl { bottom: 0; left: 0; border-bottom-width: 5px; border-left-width: 5px; border-bottom-left-radius: 10px; }
+
+  .mb-abc__chip {
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 18px);
+    z-index: 4;
+    width: 112px;
+    height: 30px;
+    transform: translateX(-50%);
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--surface) 92%, var(--surface-subtle, var(--bg)));
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 8px 20px color-mix(in srgb, var(--ink) 12%, transparent));
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    will-change: transform, opacity;
+  }
+  .mb-abc__role {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 660;
+    letter-spacing: 0.015em;
+    color: var(--ink);
+    will-change: transform, opacity;
+  }
+  .mb-abc__rdot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent);
+    flex: none;
+  }
+  .mb-abc__pips {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: clamp(72px, 12vh, 92px);
+  }
+  .mb-abc__pip {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 18%, transparent);
+    transition: width 260ms cubic-bezier(0.16, 1, 0.3, 1), background-color 220ms ease;
+  }
+  .mb-abc__pip.is-active {
+    width: 22px;
+    background: var(--accent);
+  }
+  .mb-abc__meta {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .mb-abc__tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-abc__cue {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    border: 1px solid var(--line);
+  }
+  @media (max-width: 640px) {
+    .mb-abc__lockup {
+      gap: 16px;
+    }
+    .mb-abc__word {
+      font-size: clamp(26px, 7vw, 38px);
+    }
+    .mb-abc__slot {
+      width: 116px;
+      height: 116px;
+    }
+    .mb-abc__disc {
+      left: -40px;
+      top: -40px;
+      width: 80px;
+      height: 80px;
+    }
+    .mb-abc__corner {
+      width: 28px;
+      height: 28px;
+    }
+    .mb-abc__corner--tl { border-top-width: 4px; border-left-width: 4px; }
+    .mb-abc__corner--tr { border-top-width: 4px; border-right-width: 4px; }
+    .mb-abc__corner--br { border-bottom-width: 4px; border-right-width: 4px; }
+    .mb-abc__corner--bl { border-bottom-width: 4px; border-left-width: 4px; }
+    .mb-abc__chip {
+      width: 96px;
+      height: 26px;
+    }
+    .mb-abc__role {
+      font-size: 11px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-abc__word,
+    .mb-abc__bracket,
+    .mb-abc__corner,
+    .mb-abc__disc,
+    .mb-abc__chip,
+    .mb-abc__role {
+      transform: none !important;
+      filter: none !important;
+    }
+    .mb-abc__word,
+    .mb-abc__bracket,
+    .mb-abc__chip {
+      opacity: 1 !important;
+    }
+    .mb-abc__disc[data-idx="0"],
+    .mb-abc__role:first-child {
+      opacity: 1 !important;
+    }
+    .mb-abc__disc:not([data-idx="0"]),
+    .mb-abc__role:not(:first-child) {
+      opacity: 0 !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-avatar-bracket-carousel">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-avatar-bracket-carousel"] = function mountAvatarBracketCarousel(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const wordL = root.querySelector(".mb-abc__word--left");
+    const wordR = root.querySelector(".mb-abc__word--right");
+    const haloEl = root.querySelector(".mb-abc__halo");
+    const bracketEl = root.querySelector(".mb-abc__bracket");
+    const corners = [
+      root.querySelector(".mb-abc__corner--tl"),
+      root.querySelector(".mb-abc__corner--tr"),
+      root.querySelector(".mb-abc__corner--br"),
+      root.querySelector(".mb-abc__corner--bl"),
+    ];
+    const CORNER_DIR = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ];
+    const discs = Array.from(root.querySelectorAll(".mb-abc__disc"));
+    const chipEl = root.querySelector(".mb-abc__chip");
+    const roles = Array.from(root.querySelectorAll(".mb-abc__role"));
+    const pips = Array.from(root.querySelectorAll(".mb-abc__pip"));
+
+    // Exact ShotCraft switches & physics (156f @ 30fps = 5.2s)
+    const SWITCHES = [0.24, 0.46, 0.68];
+    const BOUNCE = Math.max(0.1, Math.min(0.45, typeof opts.spring_bounce === "number" ? opts.spring_bounce : 0.25));
+    const BREATH_AMP = Math.max(0.02, Math.min(0.14, typeof opts.breath_scale === "number" ? opts.breath_scale : 0.07));
+
+    const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp01(u - x / dx);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    const E_SNAPPY = bezier(0.16, 1, 0.3, 1);
+    const E_OUT = bezier(0.22, 1, 0.36, 1);
+    const spring = (k, bounce) => {
+      const w = 8 + 8 * (1 - bounce);
+      return 1 - Math.exp(-6 * k) * Math.cos(w * k * bounce * 2.2);
+    };
+    const seg = (t, t0, t1, fn = (x) => x) => fn(clamp01((t - t0) / Math.max(0.0001, t1 - t0)));
+
+    function posAt(tt) {
+      let p = 0;
+      for (let i = 0; i < SWITCHES.length; i++) {
+        p += seg(tt, SWITCHES[i], SWITCHES[i] + 0.14, (k) => spring(k, BOUNCE));
+      }
+      return p;
+    }
+
+    function applyProgress(t) {
+      if (reduced) return;
+
+      const tt = clamp01(t);
+      const narrow = (root.getBoundingClientRect().width || 924) < 640;
+      const STEP = narrow ? 98 : 138;
+      const LOCK_DIST = narrow ? 16 : 22;
+
+      const pos = posAt(tt);
+      const dt = 1 / 155;
+      const vel = posAt(tt + dt * 0.5) - posAt(tt - dt * 0.5);
+      const smear = Math.min(0.08, Math.abs(vel) * 0.24);
+
+      let breath = 0;
+      for (let i = 0; i < SWITCHES.length; i++) {
+        breath += Math.sin(seg(tt, SWITCHES[i], SWITCHES[i] + 0.1) * Math.PI);
+      }
+
+      const lock = seg(tt, 0.03, 0.17, E_SNAPPY);
+      const lockOp = seg(tt, 0.03, 0.09, E_OUT);
+      const wl = seg(tt, 0.0, 0.13, E_SNAPPY);
+      const wr = seg(tt, 0.035, 0.165, E_SNAPPY);
+
+      if (wordL) {
+        wordL.style.opacity = wl.toFixed(3);
+        wordL.style.transform = `translateY(${((1 - wl) * 14).toFixed(2)}px)`;
+        wordL.style.filter = wl < 0.999 ? `blur(${((1 - wl) * 3.5).toFixed(2)}px)` : "none";
+      }
+      if (wordR) {
+        wordR.style.opacity = wr.toFixed(3);
+        wordR.style.transform = `translateY(${((1 - wr) * 14).toFixed(2)}px)`;
+        wordR.style.filter = wr < 0.999 ? `blur(${((1 - wr) * 3.5).toFixed(2)}px)` : "none";
+      }
+      if (haloEl) haloEl.style.opacity = lockOp.toFixed(3);
+
+      // Pinned bracket breathes +7% during each transition while corners lock in at intro
+      if (bracketEl) {
+        bracketEl.style.opacity = lockOp.toFixed(3);
+        bracketEl.style.transform = `scale(${(1 + Math.min(1, breath) * BREATH_AMP).toFixed(4)})`;
+      }
+      corners.forEach((c, i) => {
+        if (!c) return;
+        const ox = CORNER_DIR[i][0] * (1 - lock) * LOCK_DIST;
+        const oy = CORNER_DIR[i][1] * (1 - lock) * LOCK_DIST;
+        c.style.transform = `translate(${ox.toFixed(2)}px, ${oy.toFixed(2)}px)`;
+      });
+
+      // Single continuous distance scalar `d` drives scale, opacity, blur & Y offset together
+      discs.forEach((disc, k) => {
+        const d = Math.abs(k - pos);
+        const sc = Math.max(0.5, 1 - d * 0.38);
+        const op = Math.max(0, 1 - d * 0.62);
+        const enter = seg(tt, 0.02 + k * 0.03, 0.12 + k * 0.03, E_OUT);
+        const ty = (k - pos) * STEP + (1 - enter) * 18;
+        const blur = Math.min(3.6, d * 2.8);
+        disc.style.opacity = (op * enter).toFixed(3);
+        disc.style.transform = `translateY(${ty.toFixed(2)}px) scale(${(sc * (1 - smear * 0.5)).toFixed(4)}, ${(sc * (1 + smear)).toFixed(4)})`;
+        disc.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : "none";
+      });
+
+      // Role pill chip: steep opacity decay (2.2) keeps two labels from overlapping
+      if (chipEl) {
+        chipEl.style.opacity = lockOp.toFixed(3);
+        chipEl.style.transform = `translateX(-50%) translateY(${((1 - lockOp) * 8).toFixed(2)}px)`;
+      }
+      roles.forEach((role, k) => {
+        const d = Math.abs(k - pos);
+        role.style.transform = `translateY(${((k - pos) * 18).toFixed(2)}px)`;
+        role.style.opacity = Math.max(0, 1 - d * 2.2).toFixed(3);
+      });
+
+      const activeIdx = Math.max(0, Math.min(discs.length - 1, Math.round(pos)));
+      pips.forEach((pip, k) => pip.classList.toggle("is-active", k === activeIdx));
+    }
+
+    let destroyed = false;
+    let rafId = 0;
+    let externalLocked = false;
+    let lastT = reduced ? 0 : 0;
+    let startTs = performance.now();
+    const RUN_MS = 5200;
+    const LOOP_MS = 6000;
+
+    function tickLoop(now) {
+      if (destroyed || externalLocked) {
+        rafId = 0;
+        return;
+      }
+      const elapsed = (now - startTs) % LOOP_MS;
+      lastT = Math.min(1, elapsed / RUN_MS);
+      applyProgress(lastT);
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function startAuto() {
+      if (reduced || rafId) return;
+      startTs = performance.now();
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastT = clamp01(typeof t === "number" ? t : 0);
+      applyProgress(lastT);
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      externalLocked = false;
+      startTs = performance.now();
+      lastT = 0;
+      applyProgress(0);
+      if (!rafId) rafId = requestAnimationFrame(tickLoop);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+    root.setMotionProgress = setProgress;
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => applyProgress(lastT))
+        : null;
+    if (ro) ro.observe(root);
+
+    applyProgress(lastT);
+    if (!reduced) startAuto();
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

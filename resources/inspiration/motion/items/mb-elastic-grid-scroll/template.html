@@ -1,0 +1,447 @@
+<!-- MOTION BLOCK: mb-elastic-grid-scroll | MIT adapted from codrops/ElasticGridScroll demo3 -->
+<section class="mb-eg" data-motion-id="mb-elastic-grid-scroll">
+  <header class="mb-eg__head">
+    <span class="mb-eg__eyebrow" data-slot="eyebrow">
+      <span class="mb-eg__dot" aria-hidden="true"></span>
+      ELASTIC GRID · 分列弹性滞后
+    </span>
+    <span class="mb-eg__meta" aria-live="polite">
+      <span class="mb-eg__vel-label">DRAG / WHEEL</span>
+      <span class="mb-eg__sep">·</span>
+      <b class="mb-eg__vel-val">0.0°</b>
+    </span>
+  </header>
+
+  <div class="mb-eg__stage" role="region" aria-label="弹性分列滞后摄影网格">
+    <div class="mb-eg__viewport">
+      <div class="mb-eg__grid">
+        <!-- Col 0: DOM indices 0, 1, 2 -> studio, arch, wave -->
+        <div class="mb-eg__col" data-col="0">
+          <figure class="mb-eg__item"><img data-slot="photo_1" alt="极简工作台自然光影" /><figcaption>01</figcaption></figure>
+          <figure class="mb-eg__item"><img data-slot="photo_2" alt="现代建筑玻璃棱镜光影" /><figcaption>05</figcaption></figure>
+          <figure class="mb-eg__item"><img data-slot="photo_3" alt="参数曲面雕塑光影" /><figcaption>09</figcaption></figure>
+        </div>
+        <!-- Col 1: DOM indices 3, 4, 5 -> lavender, studio, arch -->
+        <div class="mb-eg__col" data-col="1">
+          <figure class="mb-eg__item"><img data-slot="photo_4" alt="雾紫极简雪坡留白" /><figcaption>02</figcaption></figure>
+          <figure class="mb-eg__item"><img data-slot="photo_1" alt="器物空间光影延展" /><figcaption>06</figcaption></figure>
+          <figure class="mb-eg__item"><img data-slot="photo_2" alt="几何折光立面细节" /><figcaption>10</figcaption></figure>
+        </div>
+        <!-- Col 2: DOM indices 6, 7, 8 -> wave, lavender, studio -->
+        <div class="mb-eg__col" data-col="2">
+          <figure class="mb-eg__item"><img data-slot="photo_3" alt="曲面张力结构近景" /><figcaption>03</figcaption></figure>
+          <figure class="mb-eg__item"><img data-slot="photo_4" alt="清冷天际线静谧坡面" /><figcaption>07</figcaption></figure>
+          <figure class="mb-eg__item"><img data-slot="photo_1" alt="工作台晨光局部" /><figcaption>11</figcaption></figure>
+        </div>
+        <!-- Col 3: DOM indices 9, 10, 11 -> arch, wave, lavender -->
+        <div class="mb-eg__col" data-col="3">
+          <figure class="mb-eg__item"><img data-slot="photo_2" alt="建筑折面光影" /><figcaption>04</figcaption></figure>
+          <figure class="mb-eg__item"><img data-slot="photo_3" alt="雕塑弧面反光" /><figcaption>08</figcaption></figure>
+          <figure class="mb-eg__item"><img data-slot="photo_4" alt="静谧雪原层次" /><figcaption>12</figcaption></figure>
+        </div>
+      </div>
+    </div>
+
+    <div class="mb-eg__fade mb-eg__fade--top" aria-hidden="true"></div>
+    <div class="mb-eg__fade mb-eg__fade--bottom" aria-hidden="true"></div>
+
+    <div class="mb-eg__progress" aria-hidden="true">
+      <div class="mb-eg__pbar"></div>
+    </div>
+  </div>
+
+  <footer class="mb-eg__foot">
+    <span class="mb-eg__hint">滚轮或上下拖拽体验 4 列弹性追随，松手自动回弹对齐</span>
+    <button type="button" class="mb-eg__impulse">
+      <span>弹性脉冲</span>
+      <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M8 2.5v11M4.5 6L8 2.5 11.5 6M4.5 10L8 13.5 11.5 10" />
+      </svg>
+    </button>
+  </footer>
+</section>
+<style data-motion-block="mb-elastic-grid-scroll">
+  .mb-eg {
+    --eg-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    padding: 8px 4px;
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .mb-eg__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex: 0 0 auto;
+  }
+  .mb-eg__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .mb-eg__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+  }
+  .mb-eg__meta {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-eg__sep { margin: 0 6px; opacity: 0.45; }
+  .mb-eg__vel-val { color: var(--ink); font-weight: 700; }
+  .mb-eg__stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 260px;
+    width: 100%;
+    border-radius: 22px;
+    overflow: hidden;
+    background: var(--surface-subtle, var(--surface));
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, var(--shadow-card));
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+  .mb-eg__stage.is-dragging {
+    cursor: grabbing;
+  }
+  .mb-eg__viewport {
+    position: absolute;
+    inset: 0;
+    padding: 0 clamp(14px, 2.2vw, 24px);
+    overflow: hidden;
+  }
+  .mb-eg__grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(10px, 1.5vw, 16px);
+    padding: 18px 0;
+    height: 100%;
+    align-items: start;
+  }
+  .mb-eg__col {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(10px, 1.5vw, 16px);
+    transform-origin: center center;
+    will-change: transform;
+  }
+  .mb-eg__item {
+    position: relative;
+    margin: 0;
+    width: 100%;
+    aspect-ratio: 4 / 3.15;
+    border-radius: 15px;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card);
+    pointer-events: none;
+  }
+  .mb-eg__item img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .mb-eg__item figcaption {
+    position: absolute;
+    left: 9px;
+    bottom: 8px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .mb-eg__fade {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 46px;
+    pointer-events: none;
+    z-index: 4;
+  }
+  .mb-eg__fade--top {
+    top: 0;
+    background: linear-gradient(180deg, var(--surface-subtle, var(--surface)) 0%, transparent 100%);
+  }
+  .mb-eg__fade--bottom {
+    bottom: 0;
+    background: linear-gradient(0deg, var(--surface-subtle, var(--surface)) 0%, transparent 100%);
+  }
+  .mb-eg__progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+    z-index: 5;
+  }
+  .mb-eg__pbar {
+    height: 100%;
+    width: 100%;
+    background: var(--accent-warm, var(--ink));
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
+  }
+  .mb-eg__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex: 0 0 auto;
+  }
+  .mb-eg__hint {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .mb-eg__impulse {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 15px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 620;
+    cursor: pointer;
+    transition: background-color 240ms var(--eg-ease), color 240ms var(--eg-ease), transform 240ms var(--eg-ease);
+  }
+  .mb-eg__impulse:hover {
+    background: var(--ink);
+    color: var(--bg);
+    transform: translateY(-1px);
+  }
+  .mb-eg__impulse:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  @media (max-width: 680px) {
+    .mb-eg__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .mb-eg__col:nth-child(n + 3) {
+      display: none;
+    }
+    .mb-eg__hint { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-eg__col,
+    .mb-eg__impulse {
+      transition: none !important;
+      transform: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-elastic-grid-scroll">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-elastic-grid-scroll"] = function mountElasticGridScroll(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const stage = root.querySelector(".mb-eg__stage");
+    const cols = Array.from(root.querySelectorAll(".mb-eg__col"));
+    const velVal = root.querySelector(".mb-eg__vel-val");
+    const pbar = root.querySelector(".mb-eg__pbar");
+    const impulseBtn = root.querySelector(".mb-eg__impulse");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const baseLag = typeof opts.base_lag === "number" ? opts.base_lag : 0.2;
+    const lagStep = typeof opts.lag_step === "number" ? opts.lag_step : 0.28;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+    // Per-column spring lag coefficients inspired by ElasticGridScroll demo3
+    const colState = cols.map((_, i) => {
+      const lag = baseLag + i * lagStep;
+      return { y: 0, v: 0, lag, stiffness: Math.max(58, 175 - lag * 88), damping: Math.max(11, 22 - lag * 7) };
+    });
+
+    let targetY = 0;
+    let progressT = 0;
+    let manualMode = false;
+    let manualIdleTimer = 0;
+    let dragging = false;
+    let lastPointerY = 0;
+    let maxScroll = 160;
+    let rafId = 0;
+    let lastTs = performance.now();
+
+    function measure() {
+      if (!stage || !cols[0]) return;
+      const contentH = cols[0].scrollHeight + 36;
+      const viewH = stage.clientHeight || 380;
+      maxScroll = Math.max(96, contentH - viewH);
+    }
+
+    function applyColumns(skewDisplay = 0) {
+      cols.forEach((col, i) => {
+        const st = colState[i];
+        if (reduced) {
+          col.style.transform = "none";
+          return;
+        }
+        const skewY = clamp(st.v * 0.0085, -3.6, 3.6);
+        const scaleY = 1 + clamp(Math.abs(st.v) * 0.00018, 0, 0.045);
+        col.style.transform = `translate3d(0, ${(-st.y).toFixed(2)}px, 0) skewY(${skewY.toFixed(2)}deg) scaleY(${scaleY.toFixed(4)})`;
+      });
+      if (velVal) {
+        velVal.textContent = `${skewDisplay.toFixed(1)}°`;
+      }
+      if (pbar) {
+        pbar.style.transform = `scaleX(${clamp(progressT, 0, 1).toFixed(4)})`;
+      }
+    }
+
+    function setProgress(t, vel = 0) {
+      if (manualMode) return;
+      progressT = clamp(t, 0, 1);
+      measure();
+      if (reduced) {
+        applyColumns(0);
+        return;
+      }
+      // Deterministic harmonic sweep + per-column elastic lag offset so static posters showcase column stagger
+      const wave = Math.sin(progressT * Math.PI);
+      const baseY = progressT * maxScroll;
+      const velHint = Math.abs(vel) > 0.01 ? vel * 14 : Math.sin(progressT * Math.PI * 2) * 44;
+      let maxSkew = 0;
+      colState.forEach((st, i) => {
+        const staggerOffset = (i - 1.5) * (18 + Math.abs(velHint) * 0.38) * wave;
+        st.y = clamp(baseY + staggerOffset, -28, maxScroll + 28);
+        st.v = velHint * (0.62 + i * 0.28);
+        maxSkew = Math.max(maxSkew, Math.abs(clamp(st.v * 0.0085, -3.6, 3.6)));
+      });
+      applyColumns(maxSkew);
+    }
+
+    function kickManualTimer() {
+      if (manualIdleTimer) clearTimeout(manualIdleTimer);
+      manualIdleTimer = setTimeout(() => {
+        manualMode = false;
+      }, 3600);
+    }
+
+    function triggerImpulse() {
+      manualMode = true;
+      kickManualTimer();
+      measure();
+      const goingDown = targetY < maxScroll * 0.5;
+      targetY = goingDown ? maxScroll : 0;
+      colState.forEach((st, i) => {
+        st.v += (goingDown ? 1 : -1) * (240 + i * 110);
+      });
+    }
+
+    function tick(now) {
+      const dt = Math.min((now - lastTs) / 1000, 0.04);
+      lastTs = now;
+      if (manualMode && !reduced) {
+        measure();
+        targetY = clamp(targetY, 0, maxScroll);
+        let peakSkew = 0;
+        colState.forEach((st) => {
+          const force = (targetY - st.y) * st.stiffness;
+          st.v = (st.v + force * dt) * Math.exp(-st.damping * dt);
+          st.y += st.v * dt;
+          peakSkew = Math.max(peakSkew, Math.abs(clamp(st.v * 0.0085, -3.6, 3.6)));
+        });
+        progressT = maxScroll > 0 ? clamp(targetY / maxScroll, 0, 1) : 0;
+        applyColumns(peakSkew);
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    const listeners = [];
+    const on = (el, ev, fn, opt) => {
+      el.addEventListener(ev, fn, opt);
+      listeners.push([el, ev, fn, opt]);
+    };
+
+    if (stage) {
+      on(stage, "wheel", (ev) => {
+        if (Math.abs(ev.deltaY) < 2) return;
+        manualMode = true;
+        kickManualTimer();
+        measure();
+        const next = clamp(targetY + ev.deltaY * 0.72, 0, maxScroll);
+        if (next !== targetY) {
+          targetY = next;
+          ev.preventDefault();
+        }
+      }, { passive: false });
+
+      on(stage, "pointerdown", (ev) => {
+        dragging = true;
+        manualMode = true;
+        kickManualTimer();
+        lastPointerY = ev.clientY;
+        stage.classList.add("is-dragging");
+        try { stage.setPointerCapture(ev.pointerId); } catch (_) {}
+      });
+      on(stage, "pointermove", (ev) => {
+        if (!dragging) return;
+        measure();
+        const dy = lastPointerY - ev.clientY;
+        lastPointerY = ev.clientY;
+        targetY = clamp(targetY + dy * 1.15, 0, maxScroll);
+        kickManualTimer();
+      });
+      const endDrag = () => {
+        dragging = false;
+        stage.classList.remove("is-dragging");
+      };
+      on(stage, "pointerup", endDrag);
+      on(stage, "pointercancel", endDrag);
+    }
+    if (impulseBtn) {
+      on(impulseBtn, "click", triggerImpulse);
+    }
+    on(window, "resize", () => {
+      measure();
+      applyColumns(0);
+    });
+
+    measure();
+    setProgress(0);
+    if (!reduced) {
+      rafId = requestAnimationFrame(tick);
+    }
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        if (manualIdleTimer) clearTimeout(manualIdleTimer);
+        listeners.forEach(([el, ev, fn, opt]) => el.removeEventListener(ev, fn, opt));
+      },
+    };
+  };
+</script>

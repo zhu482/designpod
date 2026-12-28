@@ -1,0 +1,947 @@
+<!-- MOTION BLOCK: mb-scanline-annotate-focus | Adapted from Vincentwei1021/video-shotcraft:scanline-annotate-focus (Apache-2.0) -->
+<section class="mb-saf" data-motion-id="mb-scanline-annotate-focus" aria-label="扫描线过境对焦标注">
+  <div class="mb-saf__camera" data-role="camera">
+    <!-- Machine status header outside browser window -->
+    <header class="mb-saf__status" data-role="statusRow">
+      <div class="mb-saf__status-left">
+        <span class="mb-saf__status-dot" data-role="statusDot" aria-hidden="true"></span>
+        <span class="mb-saf__status-label" data-role="statusLabel">READING</span>
+        <span class="mb-saf__status-name">design-system.page</span>
+      </div>
+      <div class="mb-saf__status-right">
+        <div class="mb-saf__prog-track" aria-hidden="true">
+          <div class="mb-saf__prog-bar" data-role="progBar"></div>
+        </div>
+        <span class="mb-saf__counter">
+          <span class="is-dim">SIGNALS </span>
+          <span data-role="firedCount">00</span>
+          <span class="is-dim"> / 06</span>
+        </span>
+      </div>
+    </header>
+
+    <div class="mb-saf__win-wrap">
+      <!-- Side triangular cursors + Y coordinate readout (pure CSS triangles, zero large SVG) -->
+      <div class="mb-saf__cursors" data-role="cursors" aria-hidden="true">
+        <div class="mb-saf__cursor-left" data-role="cursorLeft">
+          <span class="mb-saf__yread" data-role="yRead">Y 0000</span>
+          <span class="mb-saf__tri-r"></span>
+        </div>
+        <div class="mb-saf__cursor-right" data-role="cursorRight">
+          <span class="mb-saf__tri-l"></span>
+        </div>
+      </div>
+
+      <!-- Structured editorial browser page -->
+      <div class="mb-saf__win" data-role="win">
+        <div class="mb-saf__chrome" aria-hidden="true">
+          <span class="mb-saf__dots"><i></i><i></i><i></i></span>
+          <span class="mb-saf__url" data-slot="site_url">designpod.cc/studio</span>
+          <span class="mb-saf__chrome-spacer"></span>
+        </div>
+
+        <div class="mb-saf__page" data-role="page">
+          <nav class="mb-saf__topbar">
+            <div class="mb-saf__zone mb-saf__logo" data-zone="logo">
+              <span class="mb-saf__mark" aria-hidden="true"></span>
+              <span class="mb-saf__wordmark">studio.craft</span>
+            </div>
+            <div class="mb-saf__zone mb-saf__nav" data-zone="nav">
+              <span>Recipes</span>
+              <span>Gallery</span>
+              <span>Docs</span>
+              <span class="is-active">Source</span>
+            </div>
+          </nav>
+
+          <div class="mb-saf__grid">
+            <div class="mb-saf__col-left">
+              <h2 class="mb-saf__zone mb-saf__h1" data-zone="h1" data-slot="headline">
+                Your product,<br />
+                in <span class="mb-saf__brand-word">motion.</span>
+              </h2>
+              <p class="mb-saf__lead">
+                Cinematic product scenes, crafted by your agent from tokens to showreel.
+              </p>
+              <div class="mb-saf__zone mb-saf__cta-wrap" data-zone="cta">
+                <span class="mb-saf__cta" data-slot="cta_label">Render a launch film →</span>
+              </div>
+              <div class="mb-saf__zone mb-saf__palette" data-zone="palette" aria-label="色板示例">
+                <i class="is-sw1"></i>
+                <i class="is-sw2"></i>
+                <i class="is-sw3"></i>
+                <i class="is-sw4"></i>
+              </div>
+            </div>
+
+            <div class="mb-saf__zone mb-saf__hero" data-zone="hero">
+              <div class="mb-saf__hero-art" aria-hidden="true">
+                <span class="mb-saf__hero-sun"></span>
+                <span class="mb-saf__hero-arch"></span>
+                <span class="mb-saf__hero-shelf"></span>
+              </div>
+              <div class="mb-saf__hero-pill">
+                <span class="mb-saf__play-tri" aria-hidden="true"></span>
+                <span>Tide Vase film</span>
+                <span class="is-dur">· 0:30</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Uniform horizontal laser scanline + read dot-matrix wake clipped inside browser -->
+          <div class="mb-saf__scan-layer" data-role="scanLayer" aria-hidden="true">
+            <div class="mb-saf__wake" data-role="wake"></div>
+            <div class="mb-saf__dots-wake" data-role="dotsWake"></div>
+            <div class="mb-saf__laser" data-role="laser"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Focus brackets & machine-typed pills overlay (not clipped so pills stay legible) -->
+      <div class="mb-saf__overlay" data-role="overlay" aria-hidden="true"></div>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-scanline-annotate-focus">
+  .mb-saf {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    color: var(--ink);
+    position: relative;
+    overflow: hidden;
+    border-radius: 22px;
+    background:
+      radial-gradient(ellipse 72% 60% at 32% 10%, color-mix(in srgb, var(--accent-soft, var(--surface)) 24%, transparent) 0%, transparent 72%),
+      var(--bg);
+    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+    box-shadow: var(--shadow-elevated, var(--shadow-card));
+  }
+  .mb-saf *,
+  .mb-saf *::before,
+  .mb-saf *::after {
+    box-sizing: border-box;
+  }
+  .mb-saf__camera {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 20px clamp(46px, 8.2vw, 84px) 24px;
+    gap: 14px;
+    transform-origin: 50% 54%;
+    will-change: transform;
+  }
+  .mb-saf__status {
+    width: 100%;
+    max-width: 750px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+  }
+  .mb-saf__status-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+  .mb-saf__status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--accent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+  .mb-saf__status-label {
+    color: var(--ink);
+  }
+  .mb-saf__status-name {
+    color: var(--muted);
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mb-saf__status-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: none;
+  }
+  .mb-saf__prog-track {
+    width: 96px;
+    height: 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--line) 85%, transparent);
+    overflow: hidden;
+  }
+  .mb-saf__prog-bar {
+    width: 0%;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+  .mb-saf__counter {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .mb-saf__counter .is-dim {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .mb-saf__win-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 750px;
+  }
+  .mb-saf__win {
+    position: relative;
+    width: 100%;
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid color-mix(in srgb, var(--line) 94%, transparent);
+    box-shadow: var(--shadow-elevated, var(--shadow-card));
+  }
+  .mb-saf__chrome {
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    background: color-mix(in srgb, var(--surface-subtle, var(--bg)) 88%, var(--surface));
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 82%, transparent);
+  }
+  .mb-saf__dots {
+    display: inline-flex;
+    gap: 6px;
+  }
+  .mb-saf__dots i {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 20%, transparent);
+  }
+  .mb-saf__url {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 550;
+    color: var(--muted);
+    padding: 3px 14px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--surface) 74%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+  }
+  .mb-saf__chrome-spacer {
+    width: 34px;
+  }
+  .mb-saf__page {
+    position: relative;
+    padding: 20px clamp(18px, 3vw, 28px) 22px;
+    overflow: hidden;
+  }
+  .mb-saf__topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+  .mb-saf__logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 6px;
+    margin-left: -6px;
+  }
+  .mb-saf__mark {
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    background: linear-gradient(135deg, var(--accent-warm, var(--ink)) 0%, var(--ink) 100%);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--surface) 45%, transparent);
+  }
+  .mb-saf__wordmark {
+    font-size: 14px;
+    font-weight: 740;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .mb-saf__nav {
+    display: inline-flex;
+    align-items: center;
+    gap: clamp(12px, 2vw, 22px);
+    padding: 3px 6px;
+    font-size: 11.5px;
+    font-weight: 560;
+    color: var(--muted);
+  }
+  .mb-saf__nav .is-active {
+    color: var(--ink);
+    font-weight: 660;
+  }
+  .mb-saf__grid {
+    display: grid;
+    grid-template-columns: 1.15fr 0.92fr;
+    gap: clamp(18px, 3vw, 32px);
+    align-items: center;
+  }
+  .mb-saf__col-left {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .mb-saf__h1 {
+    margin: 0;
+    padding: 4px 6px;
+    margin-left: -6px;
+    font-size: clamp(28px, 4.5vw, 44px);
+    font-weight: 820;
+    letter-spacing: -0.045em;
+    line-height: 0.98;
+    color: var(--ink);
+  }
+  .mb-saf__brand-word {
+    color: var(--accent-warm, var(--ink));
+  }
+  .mb-saf__lead {
+    margin: 0;
+    max-width: 310px;
+    font-size: 12.5px;
+    line-height: 1.48;
+    color: var(--muted);
+  }
+  .mb-saf__cta-wrap {
+    display: inline-flex;
+    padding: 2px;
+    margin-left: -2px;
+  }
+  .mb-saf__cta {
+    display: inline-flex;
+    align-items: center;
+    height: 36px;
+    padding: 0 18px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--ink));
+    color: var(--bg);
+    font-size: 12px;
+    font-weight: 660;
+    letter-spacing: -0.01em;
+    box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--accent-warm, var(--ink)) 55%, transparent);
+  }
+  .mb-saf__palette {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 6px;
+    margin-left: -6px;
+  }
+  .mb-saf__palette i {
+    width: 19px;
+    height: 19px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  }
+  .mb-saf__palette .is-sw1 {
+    background: var(--surface-subtle, var(--bg));
+  }
+  .mb-saf__palette .is-sw2 {
+    background: color-mix(in srgb, var(--muted) 68%, var(--surface));
+  }
+  .mb-saf__palette .is-sw3 {
+    background: var(--accent-warm, var(--ink));
+  }
+  .mb-saf__palette .is-sw4 {
+    background: color-mix(in srgb, var(--accent-soft, var(--line)) 78%, var(--surface));
+  }
+  .mb-saf__hero {
+    position: relative;
+    height: 226px;
+    border-radius: 14px;
+    overflow: hidden;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--accent-warm, var(--surface-subtle)) 22%, var(--surface)) 0%,
+      color-mix(in srgb, var(--surface-subtle, var(--bg)) 84%, var(--accent-warm, var(--line)) 16%) 64%,
+      color-mix(in srgb, var(--line) 70%, var(--surface-subtle, var(--bg))) 64.5%,
+      color-mix(in srgb, var(--line) 90%, var(--surface-subtle, var(--bg))) 100%
+    );
+    border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  }
+  .mb-saf__hero-art {
+    position: absolute;
+    inset: 0;
+  }
+  .mb-saf__hero-sun {
+    position: absolute;
+    width: 96px;
+    height: 96px;
+    top: 22px;
+    right: 26px;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent-warm, var(--surface)) 65%, var(--surface)) 0%,
+      transparent 72%
+    );
+  }
+  .mb-saf__hero-arch {
+    position: absolute;
+    left: 28%;
+    bottom: 24%;
+    width: 96px;
+    height: 118px;
+    border-radius: 48px 48px 28px 28px;
+    background: linear-gradient(
+      105deg,
+      color-mix(in srgb, var(--accent-warm, var(--ink)) 62%, var(--ink)) 0%,
+      var(--accent-warm, var(--ink)) 46%,
+      color-mix(in srgb, var(--accent-warm, var(--surface)) 68%, var(--surface)) 66%,
+      color-mix(in srgb, var(--accent-warm, var(--ink)) 78%, var(--ink)) 100%
+    );
+    box-shadow: 0 18px 24px -10px color-mix(in srgb, var(--ink) 32%, transparent);
+  }
+  .mb-saf__hero-shelf {
+    position: absolute;
+    right: 18%;
+    bottom: 24%;
+    width: 58px;
+    height: 36px;
+    border-radius: 6px 6px 28px 28px;
+    background: linear-gradient(
+      100deg,
+      color-mix(in srgb, var(--muted) 56%, var(--surface)) 0%,
+      var(--surface) 48%,
+      color-mix(in srgb, var(--muted) 42%, var(--surface)) 100%
+    );
+    box-shadow: 0 12px 18px -8px color-mix(in srgb, var(--ink) 28%, transparent);
+  }
+  .mb-saf__hero-pill {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 640;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  }
+  .mb-saf__hero-pill .is-dur {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .mb-saf__play-tri {
+    width: 0;
+    height: 0;
+    border-top: 4px solid transparent;
+    border-bottom: 4px solid transparent;
+    border-left: 7px solid var(--ink);
+  }
+  /* Scanline laser & read dot-matrix wake */
+  .mb-saf__scan-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 6;
+  }
+  .mb-saf__wake {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 82px;
+    background: linear-gradient(
+      180deg,
+      transparent 0%,
+      color-mix(in srgb, var(--accent) 6%, transparent) 60%,
+      color-mix(in srgb, var(--accent) 16%, transparent) 100%
+    );
+  }
+  .mb-saf__dots-wake {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 54px;
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--accent) 52%, transparent) 1.1px, transparent 1.7px);
+    background-size: 14px 14px;
+    -webkit-mask-image: linear-gradient(180deg, transparent, var(--ink));
+    mask-image: linear-gradient(180deg, transparent, var(--ink));
+  }
+  .mb-saf__laser {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 2.5px;
+    background: var(--accent);
+    box-shadow:
+      0 0 10px color-mix(in srgb, var(--accent) 64%, transparent),
+      0 0 24px color-mix(in srgb, var(--accent) 34%, transparent);
+  }
+  /* Side cursors outside browser frame */
+  .mb-saf__cursors {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 8;
+  }
+  .mb-saf__cursor-left {
+    position: absolute;
+    right: calc(100% + 8px);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transform: translateY(-50%);
+  }
+  .mb-saf__cursor-right {
+    position: absolute;
+    left: calc(100% + 8px);
+    display: inline-flex;
+    align-items: center;
+    transform: translateY(-50%);
+  }
+  .mb-saf__yread {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  .mb-saf__tri-r {
+    width: 0;
+    height: 0;
+    border-top: 6px solid transparent;
+    border-bottom: 6px solid transparent;
+    border-left: 9px solid var(--accent);
+  }
+  .mb-saf__tri-l {
+    width: 0;
+    height: 0;
+    border-top: 6px solid transparent;
+    border-bottom: 6px solid transparent;
+    border-right: 9px solid var(--accent);
+  }
+  /* Dynamically generated spring focus brackets & machine-typed pills */
+  .mb-saf__overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9;
+  }
+  .mb-saf__flash {
+    position: absolute;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 46%, transparent);
+    opacity: 0;
+  }
+  .mb-saf__bframe {
+    position: absolute;
+    opacity: 0;
+  }
+  .mb-saf__bcorner {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+  }
+  .mb-saf__bcorner.is-tl {
+    left: 0;
+    top: 0;
+    border-top: 2.5px solid var(--accent);
+    border-left: 2.5px solid var(--accent);
+    border-top-left-radius: 3px;
+  }
+  .mb-saf__bcorner.is-tr {
+    right: 0;
+    top: 0;
+    border-top: 2.5px solid var(--accent);
+    border-right: 2.5px solid var(--accent);
+    border-top-right-radius: 3px;
+  }
+  .mb-saf__bcorner.is-br {
+    right: 0;
+    bottom: 0;
+    border-bottom: 2.5px solid var(--accent);
+    border-right: 2.5px solid var(--accent);
+    border-bottom-right-radius: 3px;
+  }
+  .mb-saf__bcorner.is-bl {
+    left: 0;
+    bottom: 0;
+    border-bottom: 2.5px solid var(--accent);
+    border-left: 2.5px solid var(--accent);
+    border-bottom-left-radius: 3px;
+  }
+  .mb-saf__pill {
+    position: absolute;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    background: var(--accent);
+    color: var(--bg);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    white-space: pre;
+    overflow: hidden;
+    opacity: 0;
+    box-shadow: 0 8px 18px -6px color-mix(in srgb, var(--accent) 52%, transparent);
+  }
+  .mb-saf__pill .is-head {
+    font-weight: 780;
+  }
+  .mb-saf__pill .is-rest {
+    opacity: 0.84;
+    font-weight: 520;
+  }
+  .mb-saf__caret {
+    display: inline-block;
+    width: 6px;
+    height: 12px;
+    margin-left: 2px;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+  }
+  @media (max-width: 680px) {
+    .mb-saf__camera {
+      padding: 18px 16px;
+    }
+    .mb-saf__cursors {
+      display: none;
+    }
+    .mb-saf__grid {
+      grid-template-columns: 1fr;
+    }
+    .mb-saf__hero {
+      height: 128px;
+    }
+    .mb-saf__prog-track {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-saf__camera {
+      transform: none !important;
+    }
+    .mb-saf__scan-layer,
+    .mb-saf__cursors {
+      opacity: 0 !important;
+    }
+    .mb-saf__bframe,
+    .mb-saf__pill {
+      opacity: 1 !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-scanline-annotate-focus">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-scanline-annotate-focus"] = function mountScanlineAnnotateFocus(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const camera = root.querySelector('[data-role="camera"]');
+    const win = root.querySelector('[data-role="win"]');
+    const page = root.querySelector('[data-role="page"]');
+    const overlay = root.querySelector('[data-role="overlay"]');
+    const scanLayer = root.querySelector('[data-role="scanLayer"]');
+    const wake = root.querySelector('[data-role="wake"]');
+    const dotsWake = root.querySelector('[data-role="dotsWake"]');
+    const laser = root.querySelector('[data-role="laser"]');
+    const cursors = root.querySelector('[data-role="cursors"]');
+    const cursorLeft = root.querySelector('[data-role="cursorLeft"]');
+    const cursorRight = root.querySelector('[data-role="cursorRight"]');
+    const yRead = root.querySelector('[data-role="yRead"]');
+    const statusLabel = root.querySelector('[data-role="statusLabel"]');
+    const statusDot = root.querySelector('[data-role="statusDot"]');
+    const progBar = root.querySelector('[data-role="progBar"]');
+    const firedCount = root.querySelector('[data-role="firedCount"]');
+    if (!camera || !win || !page || !overlay) return { setProgress() {}, destroy() {} };
+
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const DURATION_SEC = typeof opts.duration_sec === "number" ? opts.duration_sec : 5.0;
+    const SPRING_PAD = typeof opts.spring_pad_px === "number" ? opts.spring_pad_px : 34;
+
+    const SCAN0 = 6 / 150;
+    const SCAN1 = 80 / 150;
+    const MIN_GAP = 4 / 150;
+
+    const ZONE_META = [
+      { key: "logo", head: "LOGO", detail: "Studio Mark", tag: "right" },
+      { key: "nav", head: "NAV", detail: "4 items", tag: "belowRight" },
+      { key: "h1", head: "H1", detail: "Grotesk 820", tag: "above" },
+      { key: "cta", head: "CTA", detail: "Brand Fill", tag: "right" },
+      { key: "hero", head: "HERO", detail: "Sample film", tag: "below" },
+      { key: "palette", head: "PALETTE", detail: "4 swatches", tag: "right" },
+    ];
+
+    const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    const outCubic = (x) => 1 - Math.pow(1 - clamp01(x), 3);
+    const swift = (x) => {
+      const c = clamp01(x);
+      return 1 - Math.pow(1 - c, 2.4) * (1 + 1.2 * c * (1 - c));
+    };
+    const ramp = (t, t0, dur, ease = (v) => v) => ease(clamp01((t - t0) / Math.max(1e-6, dur)));
+
+    // Closed-form underdamped spring (zeta ~ 0.51, omega ~ 14.5 -> 1 crisp visible overshoot ~6%)
+    function springAt(dtSec) {
+      if (dtSec <= 0) return 0;
+      const w0 = 14.5;
+      const z = 0.52;
+      const wd = w0 * Math.sqrt(1 - z * z);
+      const env = Math.exp(-z * w0 * dtSec);
+      return 1 - env * (Math.cos(wd * dtSec) + ((z * w0) / wd) * Math.sin(wd * dtSec));
+    }
+
+    // Build reusable bracket & pill DOM elements once
+    const nodes = ZONE_META.map((m) => {
+      const flash = document.createElement("div");
+      flash.className = "mb-saf__flash";
+
+      const bframe = document.createElement("div");
+      bframe.className = "mb-saf__bframe";
+      const corners = ["is-tl", "is-tr", "is-br", "is-bl"].map((cls) => {
+        const c = document.createElement("span");
+        c.className = `mb-saf__bcorner ${cls}`;
+        bframe.appendChild(c);
+        return c;
+      });
+
+      const pill = document.createElement("div");
+      pill.className = "mb-saf__pill";
+      const pHead = document.createElement("span");
+      pHead.className = "is-head";
+      const pRest = document.createElement("span");
+      pRest.className = "is-rest";
+      const caret = document.createElement("span");
+      caret.className = "mb-saf__caret";
+      pill.append(pHead, pRest, caret);
+
+      overlay.append(flash, bframe, pill);
+      return {
+        ...m,
+        el: root.querySelector(`[data-zone="${m.key}"]`),
+        flash,
+        bframe,
+        corners,
+        pill,
+        pHead,
+        pRest,
+        caret,
+        rect: { x: 0, y: 0, w: 0, h: 0 },
+        ft: 0,
+      };
+    });
+
+    let pageOffsetTop = 30;
+    let pageH = 340;
+    let lastFire = 0.5;
+    let externalDriven = false;
+    let rafId = 0;
+    let startTs = performance.now();
+    let currentT = 0;
+
+    function measure() {
+      const prevCam = camera.style.transform;
+      camera.style.transform = "none";
+      const wr = win.getBoundingClientRect();
+      const pr = page.getBoundingClientRect();
+      if (pr.height < 20) {
+        camera.style.transform = prevCam;
+        return;
+      }
+      pageOffsetTop = pr.top - wr.top;
+      pageH = pr.height;
+      const y0 = -16;
+      const y1 = pageH + 16;
+
+      nodes.forEach((n) => {
+        if (!n.el) return;
+        const r = n.el.getBoundingClientRect();
+        n.rect = {
+          x: r.left - wr.left,
+          y: r.top - wr.top,
+          w: r.width,
+          h: r.height,
+        };
+      });
+
+      camera.style.transform = prevCam;
+
+      // Exact trigger when uniform scanline crosses each zone's bottom edge
+      const sorted = [...nodes].sort((a, b) => a.rect.y + a.rect.h - (b.rect.y + b.rect.h));
+      let prevFt = -1;
+      sorted.forEach((n) => {
+        const localBottom = n.rect.y - pageOffsetTop + n.rect.h;
+        const rawFt = SCAN0 + ((localBottom - y0) / (y1 - y0)) * (SCAN1 - SCAN0);
+        n.ft = Math.max(SCAN0, Math.max(rawFt, prevFt + MIN_GAP));
+        prevFt = n.ft;
+      });
+      lastFire = Math.max(...nodes.map((n) => n.ft));
+    }
+
+    function render(t) {
+      currentT = clamp01(t);
+      const eff = reduced ? 1 : currentT;
+      const y0 = -16;
+      const y1 = pageH + 16;
+      const scanProg = clamp01((eff - SCAN0) / (SCAN1 - SCAN0));
+      const ly = y0 + (y1 - y0) * scanProg;
+      const lineOn = reduced ? 0 : ramp(eff, SCAN0 - 0.025, 0.032, outCubic) * (1 - ramp(eff, SCAN1, 0.055, outCubic));
+
+      const push = reduced ? 1 : 1 + 0.028 * swift(eff);
+      camera.style.transform = `scale(${push.toFixed(4)})`;
+
+      if (scanLayer) scanLayer.style.opacity = lineOn.toFixed(3);
+      if (laser) laser.style.top = `${(ly - 1.25).toFixed(1)}px`;
+      if (wake) wake.style.top = `${(ly - 82).toFixed(1)}px`;
+      if (dotsWake) dotsWake.style.top = `${(ly - 54).toFixed(1)}px`;
+
+      if (cursors) {
+        cursors.style.opacity = lineOn.toFixed(3);
+        const cy = pageOffsetTop + ly;
+        if (cursorLeft) cursorLeft.style.top = `${cy.toFixed(1)}px`;
+        if (cursorRight) cursorRight.style.top = `${cy.toFixed(1)}px`;
+        if (yRead) yRead.textContent = `Y ${String(Math.max(0, Math.round(ly))).padStart(4, "0")}`;
+      }
+
+      if (progBar) progBar.style.width = `${(scanProg * 100).toFixed(1)}%`;
+
+      let fired = 0;
+      nodes.forEach((n) => {
+        const dtNorm = eff - n.ft;
+        if (!reduced && dtNorm < 0) {
+          n.flash.style.opacity = "0";
+          n.bframe.style.opacity = "0";
+          n.pill.style.opacity = "0";
+          return;
+        }
+        fired += 1;
+        const s = reduced ? 1 : springAt(dtNorm * DURATION_SEC);
+        const pad = reduced ? 0 : SPRING_PAD * (1 - s);
+        const op = reduced ? 1 : clamp01(dtNorm / 0.02);
+        const arm = reduced ? 11 : 18 - 7 * ramp(eff, n.ft + 0.02, 0.08, outCubic);
+        const flashVal = reduced
+          ? 0
+          : ramp(eff, n.ft + 0.015, 0.02, outCubic) * (1 - ramp(eff, n.ft + 0.04, 0.085, outCubic));
+
+        n.flash.style.left = `${n.rect.x.toFixed(1)}px`;
+        n.flash.style.top = `${n.rect.y.toFixed(1)}px`;
+        n.flash.style.width = `${n.rect.w.toFixed(1)}px`;
+        n.flash.style.height = `${n.rect.h.toFixed(1)}px`;
+        n.flash.style.opacity = flashVal.toFixed(3);
+
+        n.bframe.style.left = `${(n.rect.x - pad).toFixed(1)}px`;
+        n.bframe.style.top = `${(n.rect.y - pad).toFixed(1)}px`;
+        n.bframe.style.width = `${(n.rect.w + pad * 2).toFixed(1)}px`;
+        n.bframe.style.height = `${(n.rect.h + pad * 2).toFixed(1)}px`;
+        n.bframe.style.opacity = op.toFixed(3);
+        n.corners.forEach((c) => {
+          c.style.width = `${arm.toFixed(1)}px`;
+          c.style.height = `${arm.toFixed(1)}px`;
+        });
+
+        // Machine-typed pill wipes open 5 frames after bracket trigger
+        const s0 = n.ft + 0.033;
+        if (!reduced && eff < s0) {
+          n.pill.style.opacity = "0";
+          return;
+        }
+        const full = `${n.head} · ${n.detail}`;
+        const typedF = reduced ? full.length : Math.min(full.length, (eff - s0) * 150 * 1.45 + 1);
+        const typed = Math.floor(typedF);
+        const rise = reduced ? 1 : ramp(eff, s0, 0.08, outCubic);
+        const pop = reduced ? 1 : ramp(eff, s0, 0.028, outCubic);
+        const charW = 6.2;
+        const estW = Math.round(full.length * charW + 18);
+
+        n.pHead.textContent = full.slice(0, Math.min(typed, n.head.length));
+        n.pRest.textContent = typed > n.head.length ? full.slice(n.head.length, typed) : "";
+        n.caret.style.display = !reduced && typed < full.length ? "inline-block" : "none";
+
+        let px = n.rect.x;
+        let py = n.rect.y;
+        if (n.tag === "right") {
+          px = n.rect.x + n.rect.w + 9;
+          py = n.rect.y + (n.rect.h - 22) / 2;
+        } else if (n.tag === "above") {
+          px = n.rect.x;
+          py = n.rect.y - 28;
+        } else if (n.tag === "below") {
+          px = n.rect.x;
+          py = n.rect.y + n.rect.h + 8;
+        } else if (n.tag === "belowRight") {
+          px = n.rect.x + n.rect.w - estW;
+          py = n.rect.y + n.rect.h + 8;
+        }
+        n.pill.style.left = `${px.toFixed(1)}px`;
+        n.pill.style.top = `${py.toFixed(1)}px`;
+        n.pill.style.opacity = pop.toFixed(3);
+        n.pill.style.transform = `translateY(${((1 - rise) * 6).toFixed(1)}px)`;
+      });
+
+      if (firedCount) firedCount.textContent = String(fired).padStart(2, "0");
+      const done = reduced || eff >= lastFire + 0.05;
+      if (statusLabel) {
+        statusLabel.textContent = done ? "BRAND READ" : "READING";
+        statusLabel.style.color = done ? "var(--accent)" : "var(--ink)";
+      }
+      if (statusDot) {
+        statusDot.style.opacity = done ? "1" : (0.45 + 0.55 * (0.5 + 0.5 * Math.sin(eff * 50))).toFixed(2);
+      }
+    }
+
+    function setProgress(t) {
+      externalDriven = true;
+      render(t);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    function loop(now) {
+      if (externalDriven || reduced) {
+        rafId = 0;
+        return;
+      }
+      const cycle = DURATION_SEC + 1.0;
+      const elapsed = ((now - startTs) / 1000) % cycle;
+      render(Math.min(1, elapsed / DURATION_SEC));
+      rafId = requestAnimationFrame(loop);
+    }
+
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => {
+      measure();
+      render(currentT);
+    }) : null;
+    ro?.observe(win);
+
+    measure();
+    render(reduced ? 1 : 0);
+    if (!reduced && opts.autoplay !== false) {
+      rafId = requestAnimationFrame(loop);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        ro?.disconnect();
+      },
+    };
+  };
+</script>

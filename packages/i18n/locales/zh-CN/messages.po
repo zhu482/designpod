@@ -25037,3 +25037,46 @@ msgstr "任务已手动停止，已保留停止前的执行步骤与记录。"
 #: apps/web/src/components/messages/subagent/SubagentDetailDialog.tsx
 msgid "Execution trace and output are saved in this conversation."
 msgstr "执行轨迹与输出已归档保存在当前对话中。"
+
+#: apps/web/src/pages/model-settings/LoomCliProviderDetailPage.tsx
+msgid "1. Open authorization page"
+msgstr "1. 打开授权页"
+
+#: apps/web/src/pages/model-settings/LoomCliProviderDetailPage.tsx
+msgid "2. Paste the authorization code shown after signing in"
+msgstr "2. 登录完成后，把页面显示的代码粘贴到这里"
+
+#: apps/web/src/pages/model-settings/LoomCliProviderDetailPage.tsx
+#: apps/web/src/pages/onboarding/model-step.tsx
+msgid "Paste authorization code (e.g. 4/0Abc…) or callback URL"
+msgstr "粘贴授权码（如 4/0Abc…）或完整回调链接"
+
+#: apps/web/src/pages/model-settings/LoomCliProviderDetailPage.tsx
+#: apps/web/src/pages/onboarding/model-step.tsx
+msgid "Complete sign-in"
+msgstr "完成验证"
+
+#: apps/web/src/pages/model-settings/LoomCliProviderDetailPage.tsx
+msgid "Sign-in complete"
+msgstr "登录完成"
+
+#: apps/web/src/pages/model-settings/LoomCliProviderDetailPage.tsx
+msgid "CLI task completed"
+msgstr "CLI 任务已完成"
+
+#: apps/web/src/pages/model-settings/LoomCliProviderDetailPage.tsx
+#: apps/web/src/pages/onboarding/model-step.tsx
+msgid "Failed to submit authorization code"
+msgstr "提交授权码失败"
+
+#: apps/web/src/pages/onboarding/model-step.tsx
+msgid "Waiting for authorization code…"
+msgstr "等待粘贴授权码…"
+
+#: apps/web/src/pages/onboarding/model-step.tsx
+msgid "Sign in via the link below, then paste the code here"
+msgstr "点击下方链接完成登录，再把页面上的代码粘回这里"
+
+#: apps/web/src/pages/onboarding/model-step.tsx
+msgid "Sign in in your browser, then paste the code below"
+msgstr "在浏览器完成登录后，将代码粘贴到下方"

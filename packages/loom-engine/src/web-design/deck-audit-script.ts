@@ -62,7 +62,7 @@ export const DECK_METRICS_SCRIPT = `(() => {
   const css = document.createElement("style");
   css.setAttribute("data-loom-audit", "1");
   document.documentElement.setAttribute("data-loom-audit", "1");
-  css.textContent = "*{transition:none!important;animation:none!important}.loom-deck-controls{display:none!important}";
+  css.textContent = "*{transition:none!important;animation:none!important}.loom-deck-controls,.loom-hud,[data-loom-hud],.loom-deck-nav,.loom-slide-hud,[data-loom-deck-controls]{display:none!important}";
   document.head.appendChild(css);
   const canvas = document.createElement("canvas");
   canvas.width = 1; canvas.height = 1;
@@ -226,7 +226,7 @@ export const DECK_METRICS_SCRIPT = `(() => {
       if (!isFooter && fs >= 36 && fw >= 700 && /[\\u4e00-\\u9fff]{2,}/.test(ownText)) {
         heavyCjkBoldCount++;
       }
-      if (corruptedMarkup.length < 4 && /(?:^|\s)(?:<<<SEARCH|>>>REPLACE|===)(?:\s|$)/.test(ownText)) {
+      if (corruptedMarkup.length < 4 && /(?:^|s)(?:<<<SEARCH|>>>REPLACE|===)(?:s|$)/.test(ownText)) {
         corruptedMarkup.push("页面混入原始补丁标记「" + ownText.slice(0, 16) + "」");
       }
       // Measure each direct text node separately so inline child spans ("foo <span>bar</span> baz")
@@ -309,17 +309,51 @@ export const DECK_METRICS_SCRIPT = `(() => {
       }
     }
     const microTextCount = texts.filter((t) => !t.footer && t.fs < 15 && t.chars >= 2).length;
-    // Check whether an <img> visually overlaps the bottom footer / page-number band,
+    // Check whether a foreground <img> visually overlaps the bottom footer / page-number band,
     // or footer text collides with the bottom-right deck controls pill (x > 1070, y > 665).
+    // Intentional full-bleed backdrop images painted BEHIND the footer (e.g. cover seamless-bleed)
+    // are NOT occluding the footer.
     const footerTexts = texts.filter((t) => t.footer || t.y >= 655);
-    const mediaRel = imgs.map((img, k) => ({ ...rel(imgRects[k]), broken: img.complete && img.naturalWidth === 0, src: (img.getAttribute("src") || "").slice(0, 80) }));
+    const mediaRel = imgs.map((img, k) => ({
+      ...rel(imgRects[k]),
+      broken: img.complete && img.naturalWidth === 0,
+      src: (img.getAttribute("src") || "").slice(0, 80),
+    }));
+    const mediaBackdropFlags = imgs.map((img, k) => {
+      const m = mediaRel[k];
+      const treatment = (img.getAttribute("data-loom-treatment") || "").toLowerCase();
+      const coversFullStage = m.w >= FRAME_W * 0.85 && m.h >= FRAME_H * 0.85;
+      const isSeamlessFullHeight =
+        treatment === "seamless-bleed" && m.w >= FRAME_W * 0.55 && m.h >= FRAME_H * 0.82;
+      return coversFullStage || isSeamlessFullHeight;
+    });
+    const isImagePaintedAboveFooter = (imgEl, ft) => {
+      const cx = frame.left + (ft.x + ft.w / 2) * scale;
+      const cy = frame.top + (ft.y + ft.h / 2) * scale;
+      if (typeof document.elementsFromPoint !== "function") return false;
+      const stack = document.elementsFromPoint(cx, cy);
+      const imgIdx = stack.findIndex((el) => el === imgEl || el.contains(imgEl));
+      if (imgIdx < 0) return false;
+      const footerIdx = stack.findIndex(
+        (el) =>
+          el !== imgEl &&
+          !el.contains(imgEl) &&
+          (el.tagName === "FOOTER" ||
+            el.hasAttribute("data-slide-footer") ||
+            !!el.closest("footer,[data-slide-footer],[class*='footer']") ||
+            (el.textContent || "").includes(ft.text.slice(0, 6))),
+      );
+      return footerIdx < 0 || imgIdx < footerIdx;
+    };
     const footerOccluded =
       footerTexts.some((ft) =>
-        mediaRel.some((m) => {
+        mediaRel.some((m, k) => {
           if (m.w < 60 || m.h < 60) return false;
           const ix = Math.max(0, Math.min(ft.x + ft.w, m.x + m.w) - Math.max(ft.x, m.x));
           const iy = Math.max(0, Math.min(ft.y + ft.h, m.y + m.h) - Math.max(ft.y, m.y));
-          return ix * iy > 12;
+          if (ix * iy <= 12) return false;
+          if (mediaBackdropFlags[k] && !isImagePaintedAboveFooter(imgs[k], ft)) return false;
+          return true;
         }),
       ) ||
       footerTexts.some((ft) => ft.x + ft.w > 1085 && ft.y + ft.h > 668 && ft.chars >= 6);

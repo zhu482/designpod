@@ -1,0 +1,138 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-pull-back-isolation",
+  "name": "拉远孤立情绪收束镜头",
+  "name_en": "Pull-Back Isolation",
+  "category": "camera-spatial",
+  "tags": [
+    "pull-back",
+    "isolation",
+    "zoom-out",
+    "negative-space",
+    "focus",
+    "ending",
+    "拉远镜头",
+    "孤立聚焦",
+    "情绪收束",
+    "留白构图"
+  ],
+  "content_shape": "single-hero-media",
+  "narrative_jobs": [
+    "focus-on-detail",
+    "establish-atmosphere",
+    "reveal-payoff"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "scroll",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "full-bleed"
+  ],
+  "intents": [
+    "reveal",
+    "showcase",
+    "scroll-story"
+  ],
+  "requires_assets": [
+    "single-image"
+  ],
+  "feel": "heavy",
+  "quality_score": 9.2,
+  "risk_tier": "safe",
+  "summary": "情绪张力拉远镜头：开场紧贴发光主角画框特写，随时间轴平滑后拉至远景，周围 8 张建筑感辅卡按离主角由近到远错峰熄灭沉退，四周负空间与静谧框线展开，最终只留下唯一被照亮的核心画面。",
+  "use_when": [
+    "章节收束、发布会谢幕或“全片只为一件事”的情绪落点",
+    "需要从局部细节缓缓拉远、通过大面积留白制造震撼与静谧感",
+    "单张核心摄影图搭配少量文字结论的旗舰叙事段落"
+  ],
+  "avoid_when": [
+    "需要同时展示并对比所有卡片信息的功能列表区",
+    "开场紧接多个高频快切或强爆炸式动效的段落"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏等比收窄缩放起点与外围辅卡跨度，保持主角居中与留白孤立感",
+    "reduced_motion": "关闭拉远缩放与辅卡熄灭过渡，直接呈现静谧留白中的聚焦主角画框"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "唯一保留并被照亮的核心主角摄影主图"
+    },
+    {
+      "key": "label",
+      "type": "text",
+      "required": false,
+      "desc": "主角画框左上角标识文案"
+    },
+    {
+      "key": "metric",
+      "type": "text",
+      "required": false,
+      "desc": "主角画框右上角精炼角标"
+    },
+    {
+      "key": "caption",
+      "type": "text",
+      "required": false,
+      "desc": "拉远收束后于下方静谧浮现的一句话结语"
+    }
+  ],
+  "params": {
+    "start_scale": {
+      "default": 1.85,
+      "range": [
+        1.35,
+        2.3
+      ],
+      "desc": "开场特写时的相机放大倍率"
+    },
+    "end_scale": {
+      "default": 0.68,
+      "range": [
+        0.52,
+        0.84
+      ],
+      "desc": "收束远景时的相机缩放倍率"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:tension-camera-moves",
+    "license": "Apache-2.0"
+  }
+}

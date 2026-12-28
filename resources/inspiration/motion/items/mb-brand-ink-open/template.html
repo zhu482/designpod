@@ -1,0 +1,522 @@
+<!-- MOTION BLOCK: mb-brand-ink-open | 1:1 ShotCraft brand-ink-open (Apache-2.0) + DesignPod Ethereal Mist & Obsidian -->
+<section
+  class="mb-inkopen"
+  data-motion-id="mb-brand-ink-open"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播墨线准星压印品牌开场动效"
+>
+  <div class="mb-inkopen__backdrop" aria-hidden="true">
+    <div class="mb-inkopen__paper"></div>
+    <div class="mb-inkopen__glow"></div>
+    <div class="mb-inkopen__frame"></div>
+  </div>
+
+  <div class="mb-inkopen__cam">
+    <div class="mb-inkopen__eyebrow" data-slot="eyebrow">ISSUE 04 · ARCHITECTURAL IDENTITY</div>
+
+    <!-- Pure CSS architectural ink crosshair registration mark (no large SVG) -->
+    <div class="mb-inkopen__cross" aria-hidden="true">
+      <span class="mb-inkopen__hair mb-inkopen__hair--v"></span>
+      <span class="mb-inkopen__hair mb-inkopen__hair--h"></span>
+      <span class="mb-inkopen__hair mb-inkopen__hair--tick-l"></span>
+      <span class="mb-inkopen__hair mb-inkopen__hair--tick-r"></span>
+      <span class="mb-inkopen__origin"></span>
+    </div>
+
+    <!-- Wordmark letters stamp in sequentially (letterpress physics) -->
+    <div class="mb-inkopen__wordmark" data-slot="wordmark" aria-label="designpod">designpod</div>
+
+    <!-- Mono typewriter subtitle + block cursor -->
+    <div class="mb-inkopen__kicker-wrap">
+      <span class="mb-inkopen__kicker" data-slot="kicker">Frame motion. Craft the shot.</span>
+      <span class="mb-inkopen__cursor" aria-hidden="true"></span>
+    </div>
+  </div>
+
+  <footer class="mb-inkopen__meta">
+    <span class="mb-inkopen__tag">
+      <span class="mb-inkopen__dot" aria-hidden="true"></span>
+      LETTERPRESS · 104F
+    </span>
+    <span class="mb-inkopen__cue">点击画面重播</span>
+  </footer>
+</section>
+<style data-motion-block="mb-brand-ink-open">
+  .mb-inkopen {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 24px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+  }
+  .mb-inkopen:focus-visible {
+    box-shadow: 0 0 0 2px var(--ink), var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-inkopen__backdrop {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .mb-inkopen__paper {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(to right, color-mix(in srgb, var(--ink) 4%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--ink) 4%, transparent) 1px, transparent 1px);
+    background-size: 64px 64px;
+    -webkit-mask-image: radial-gradient(ellipse 68% 64% at 50% 48%, rgba(0, 0, 0, 0.92), transparent 88%);
+    mask-image: radial-gradient(ellipse 68% 64% at 50% 48%, rgba(0, 0, 0, 0.92), transparent 88%);
+  }
+  .mb-inkopen__glow {
+    position: absolute;
+    inset: -12% 14% auto;
+    height: 76%;
+    background:
+      radial-gradient(ellipse 56% 52% at 50% 24%, color-mix(in srgb, var(--accent-warm, var(--accent)) 16%, transparent), transparent 70%),
+      radial-gradient(ellipse 46% 42% at 50% 54%, color-mix(in srgb, var(--accent-soft, var(--accent)) 16%, transparent), transparent 72%);
+  }
+  .mb-inkopen__frame {
+    position: absolute;
+    inset: 22px;
+    border-radius: 16px;
+    border: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
+  }
+  .mb-inkopen__cam {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 28px 54px;
+    transform-origin: 50% 48%;
+    will-change: transform, opacity;
+  }
+  .mb-inkopen__eyebrow {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 560;
+    letter-spacing: 0.22em;
+    color: var(--muted);
+    margin-bottom: 22px;
+    opacity: 0;
+    will-change: opacity, transform;
+  }
+  .mb-inkopen__cross {
+    position: relative;
+    width: 68px;
+    height: 68px;
+    margin-bottom: 20px;
+    will-change: opacity, transform;
+  }
+  .mb-inkopen__hair {
+    position: absolute;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+    transform-origin: center center;
+    will-change: transform, opacity;
+  }
+  .mb-inkopen__hair--v {
+    left: 50%;
+    top: 2px;
+    bottom: 2px;
+    width: 2.5px;
+    margin-left: -1.25px;
+    transform: scaleY(0);
+    transform-origin: 50% 0%;
+  }
+  .mb-inkopen__hair--h {
+    top: 50%;
+    left: 2px;
+    right: 2px;
+    height: 2.5px;
+    margin-top: -1.25px;
+    transform: scaleX(0);
+    transform-origin: 0% 50%;
+  }
+  .mb-inkopen__hair--tick-l,
+  .mb-inkopen__hair--tick-r {
+    top: 50%;
+    width: 10px;
+    height: 1px;
+    margin-top: -0.5px;
+    background: color-mix(in srgb, var(--ink) 32%, transparent);
+    opacity: 0;
+  }
+  .mb-inkopen__hair--tick-l {
+    right: calc(100% + 14px);
+  }
+  .mb-inkopen__hair--tick-r {
+    left: calc(100% + 14px);
+  }
+  .mb-inkopen__origin {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    margin: -3.5px 0 0 -3.5px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1.5px solid var(--accent-warm, var(--accent));
+    opacity: 0;
+    transform: scale(0.5);
+    will-change: opacity, transform;
+  }
+  .mb-inkopen__wordmark {
+    display: inline-flex;
+    align-items: flex-end;
+    justify-content: center;
+    font-family: ui-serif, Georgia, Cambria, "Times New Roman", serif;
+    font-size: clamp(50px, 9.2vw, 94px);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+    white-space: pre;
+    min-height: 1em;
+  }
+  .mb-inkopen__glyph {
+    position: relative;
+    display: inline-block;
+    transform-origin: center bottom;
+    opacity: 0;
+    will-change: transform, opacity, filter;
+  }
+  .mb-inkopen__glint {
+    position: absolute;
+    left: 50%;
+    bottom: -7px;
+    transform: translateX(-50%);
+    height: 2px;
+    width: 0;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+    box-shadow: 0 0 10px color-mix(in srgb, var(--accent-warm, var(--accent)) 52%, transparent);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .mb-inkopen__kicker-wrap {
+    margin-top: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mb-inkopen__kicker {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: clamp(11.5px, 1.45vw, 14px);
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: pre;
+  }
+  .mb-inkopen__cursor {
+    display: inline-block;
+    width: 8px;
+    height: 15px;
+    margin-left: 4px;
+    border-radius: 1.5px;
+    background: var(--accent-warm, var(--accent));
+    opacity: 0;
+  }
+  .mb-inkopen__meta {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .mb-inkopen__tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-inkopen__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+  }
+  .mb-inkopen__cue {
+    font-size: 11.5px;
+    color: var(--muted);
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+    border: 1px solid var(--line);
+  }
+  @media (max-width: 620px) {
+    .mb-inkopen {
+      border-radius: 20px;
+      min-height: 320px;
+    }
+    .mb-inkopen__frame {
+      inset: 14px;
+    }
+    .mb-inkopen__meta {
+      left: 16px;
+      right: 16px;
+      bottom: 14px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-inkopen__eyebrow,
+    .mb-inkopen__glyph,
+    .mb-inkopen__hair--tick-l,
+    .mb-inkopen__hair--tick-r,
+    .mb-inkopen__origin {
+      opacity: 1 !important;
+      transform: none !important;
+      filter: none !important;
+    }
+    .mb-inkopen__cross {
+      opacity: 0.65 !important;
+      transform: none !important;
+    }
+    .mb-inkopen__hair--v {
+      transform: scaleY(1) !important;
+    }
+    .mb-inkopen__hair--h {
+      transform: scaleX(1) !important;
+    }
+    .mb-inkopen__cursor,
+    .mb-inkopen__glint {
+      opacity: 0 !important;
+    }
+    .mb-inkopen__cam {
+      transform: none !important;
+      opacity: 1 !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-brand-ink-open">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-brand-ink-open"] = function mountBrandInkOpen(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const camEl = root.querySelector(".mb-inkopen__cam");
+    const eyebrowEl = root.querySelector(".mb-inkopen__eyebrow");
+    const crossEl = root.querySelector(".mb-inkopen__cross");
+    const vLine = root.querySelector(".mb-inkopen__hair--v");
+    const hLine = root.querySelector(".mb-inkopen__hair--h");
+    const tickL = root.querySelector(".mb-inkopen__hair--tick-l");
+    const tickR = root.querySelector(".mb-inkopen__hair--tick-r");
+    const originDot = root.querySelector(".mb-inkopen__origin");
+    const wordmarkEl = root.querySelector(".mb-inkopen__wordmark");
+    const kickerEl = root.querySelector(".mb-inkopen__kicker");
+    const cursorEl = root.querySelector(".mb-inkopen__cursor");
+
+    const wordmarkText = (wordmarkEl?.textContent || "designpod").trim() || "designpod";
+    const kickerText = (kickerEl?.textContent || "Frame motion. Craft the shot.").trim();
+
+    // Build letterpress glyph spans cleanly
+    const glyphs = [];
+    if (wordmarkEl) {
+      wordmarkEl.setAttribute("aria-label", wordmarkText);
+      wordmarkEl.innerHTML = "";
+      Array.from(wordmarkText).forEach((ch) => {
+        const span = document.createElement("span");
+        span.className = "mb-inkopen__glyph";
+        span.setAttribute("aria-hidden", "true");
+        span.textContent = ch === " " ? "\u00a0" : ch;
+        const glint = document.createElement("span");
+        glint.className = "mb-inkopen__glint";
+        span.appendChild(glint);
+        wordmarkEl.appendChild(span);
+        glyphs.push({ span, glint });
+      });
+    }
+
+    const TOTAL_FRAMES = 104;
+    const CHAR_STAGGER = typeof opts.char_stagger === "number" ? opts.char_stagger : 3;
+    const PRESS_SCALE = typeof opts.press_scale === "number" ? opts.press_scale : 1.6;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp(u - x / dx, 0, 1);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    const easeCross = bezier(0.3, 0, 0.2, 1);
+    const easePress = bezier(0.2, 0.7, 0.25, 1);
+    const easeHold = bezier(0.45, 0, 0.2, 1);
+
+    function ramp(f, start, dur, easeFn = (x) => x) {
+      return easeFn(clamp((f - start) / Math.max(0.001, dur), 0, 1));
+    }
+
+    function applyFrame(f) {
+      if (reduced) {
+        if (kickerEl) kickerEl.textContent = kickerText;
+        return;
+      }
+
+      // 1. Architectural crosshair draw-on (0..9f vertical, 8..18f horizontal, softens subtly instead of vanishing completely)
+      const vDraw = ramp(f, 0, 10, easeCross);
+      const hDraw = ramp(f, 8, 11, easeCross);
+      const dotIn = ramp(f, 12, 8, easePress);
+      const ticksIn = ramp(f, 18, 12, easeCross);
+      // Settle crosshair quietly so the composition retains architectural registration during hold
+      const crossSettle = ramp(f, 28, 16, easeHold);
+      const crossOp = mix(1, 0.42, crossSettle);
+
+      if (vLine) vLine.style.transform = `scaleY(${vDraw.toFixed(4)})`;
+      if (hLine) hLine.style.transform = `scaleX(${hDraw.toFixed(4)})`;
+      if (originDot) {
+        originDot.style.opacity = dotIn.toFixed(3);
+        originDot.style.transform = `scale(${mix(0.5, 1, dotIn).toFixed(3)})`;
+      }
+      if (tickL) {
+        tickL.style.opacity = ticksIn.toFixed(3);
+        tickL.style.transform = `translateX(${mix(10, 0, ticksIn).toFixed(2)}px)`;
+      }
+      if (tickR) {
+        tickR.style.opacity = ticksIn.toFixed(3);
+        tickR.style.transform = `translateX(${mix(-10, 0, ticksIn).toFixed(2)}px)`;
+      }
+      if (crossEl) {
+        crossEl.style.opacity = crossOp.toFixed(3);
+        crossEl.style.transform = `scale(${mix(1, 0.88, crossSettle).toFixed(4)})`;
+      }
+
+      // Eyebrow drifts in subtly
+      if (eyebrowEl) {
+        const ep = ramp(f, 6, 16, easePress);
+        eyebrowEl.style.opacity = ep.toFixed(3);
+        eyebrowEl.style.transform = `translateY(${mix(6, 0, ep).toFixed(2)}px)`;
+      }
+
+      // 2. Wordmark letterpress sequential stamp (delay = 10 + i * stagger, dur = 12)
+      glyphs.forEach(({ span, glint }, i) => {
+        const delay = 10 + i * CHAR_STAGGER;
+        const t = ramp(f, delay, 12, easePress);
+        const sc = mix(PRESS_SCALE, 1, t);
+        const blurPx = (1 - t) * 5.5;
+        span.style.opacity = t.toFixed(3);
+        span.style.transform = `scale(${sc.toFixed(4)})`;
+        span.style.filter = blurPx > 0.08 ? `blur(${blurPx.toFixed(2)}px)` : "none";
+
+        const gc = delay + 12;
+        const gVal = f < gc - 4 || f > gc + 6
+          ? 0
+          : f <= gc
+            ? ramp(f, gc - 4, 4, easeCross)
+            : 1 - ramp(f, gc, 6, easeHold);
+        glint.style.width = `${(gVal * 100).toFixed(1)}%`;
+        glint.style.opacity = gVal.toFixed(3);
+      });
+
+      // 3. Mono typewriter kicker (starts f28, 0.85f/char) + blinking block cursor
+      const perChar = 0.85;
+      const kickStart = 28;
+      const kickDone = kickStart + kickerText.length * perChar;
+      const shownCount = Math.floor(Math.max(0, f - kickStart) / perChar + 1e-6);
+      if (kickerEl) kickerEl.textContent = kickerText.slice(0, Math.min(kickerText.length, shownCount));
+
+      let cursorOn = false;
+      if (f >= kickStart && f < kickDone) cursorOn = true;
+      else if (f >= kickDone && f < 94) cursorOn = Math.floor((f - kickDone) / 4) % 2 === 0;
+      else if (f >= 94) cursorOn = true;
+      if (cursorEl) cursorEl.style.opacity = cursorOn ? "0.9" : "0";
+
+      // 4. Crisp hold beat with subtle optical drift (never disappears at t=1)
+      if (camEl) {
+        const holdPush = ramp(f, 52, 52, easeHold);
+        camEl.style.transform = `scale(${mix(1, 1.018, holdPush).toFixed(5)})`;
+        camEl.style.opacity = "1";
+      }
+    }
+
+    let lastFrame = reduced ? TOTAL_FRAMES : 0;
+    let manualLock = false;
+    let replayRaf = 0;
+    let replayStartTs = 0;
+
+    function tickReplay(now) {
+      const elapsedF = ((now - replayStartTs) / 1000) * 30;
+      lastFrame = Math.min(TOTAL_FRAMES, elapsedF);
+      applyFrame(lastFrame);
+      if (elapsedF < TOTAL_FRAMES) {
+        replayRaf = requestAnimationFrame(tickReplay);
+      } else {
+        replayRaf = 0;
+        manualLock = false;
+      }
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      manualLock = true;
+      if (replayRaf) cancelAnimationFrame(replayRaf);
+      replayStartTs = performance.now();
+      lastFrame = 0;
+      applyFrame(0);
+      replayRaf = requestAnimationFrame(tickReplay);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+
+    applyFrame(lastFrame);
+
+    function setProgress(t) {
+      if (manualLock) return;
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastFrame = p * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        if (replayRaf) cancelAnimationFrame(replayRaf);
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+      },
+    };
+  };
+</script>

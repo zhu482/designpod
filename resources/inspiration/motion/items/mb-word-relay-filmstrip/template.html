@@ -1,0 +1,681 @@
+<!-- MOTION BLOCK: mb-word-relay-filmstrip | ShotCraft word-relay-filmstrip (Apache-2.0) + DesignPod Ethereal Mist & Obsidian -->
+<section
+  class="mb-relay"
+  data-motion-id="mb-word-relay-filmstrip"
+  tabindex="0"
+  role="button"
+  aria-label="点击步进切换胶片卡片与右侧动词"
+>
+  <div class="mb-relay__keylight" aria-hidden="true"></div>
+
+  <div class="mb-relay__cam">
+    <!-- Left column: stepped vertical monochrome/studio filmstrip -->
+    <div class="mb-relay__strip" aria-hidden="true">
+      <div class="mb-relay__card mb-relay__card--dark" data-idx="0">
+        <div class="mb-relay__chrome mb-relay__chrome--dark">
+          <span class="mb-relay__kicker">01 · STORYBOARD</span>
+          <span class="mb-relay__status">12 shots · 42s</span>
+        </div>
+        <div class="mb-relay__media">
+          <img class="mb-relay__img" data-slot="photo_1" alt="分镜脚本工作室主图" />
+          <div class="mb-relay__media-shade"></div>
+        </div>
+        <div class="mb-relay__dim"></div>
+      </div>
+
+      <div class="mb-relay__card mb-relay__card--light" data-idx="1">
+        <div class="mb-relay__chrome mb-relay__chrome--light">
+          <span class="mb-relay__kicker">02 · RENDER PIPELINE</span>
+          <span class="mb-relay__status">1080p30 · OK</span>
+        </div>
+        <div class="mb-relay__media">
+          <img class="mb-relay__img" data-slot="photo_2" alt="渲染管线光学结构主图" />
+          <div class="mb-relay__media-shade mb-relay__media-shade--light"></div>
+        </div>
+        <div class="mb-relay__dim"></div>
+      </div>
+
+      <div class="mb-relay__card mb-relay__card--dark" data-idx="2">
+        <div class="mb-relay__chrome mb-relay__chrome--dark">
+          <span class="mb-relay__kicker">03 · LAUNCH REVIEW</span>
+          <span class="mb-relay__status">Approved · v4</span>
+        </div>
+        <div class="mb-relay__media">
+          <img class="mb-relay__img" data-slot="photo_3" alt="成片评审曲面雕塑主图" />
+          <div class="mb-relay__media-shade"></div>
+        </div>
+        <div class="mb-relay__dim"></div>
+      </div>
+
+      <div class="mb-relay__card mb-relay__card--light" data-idx="3">
+        <div class="mb-relay__chrome mb-relay__chrome--light">
+          <span class="mb-relay__kicker">04 · ARCHIVE</span>
+          <span class="mb-relay__status">Ready · 2026</span>
+        </div>
+        <div class="mb-relay__media">
+          <img class="mb-relay__img" data-slot="photo_4" alt="归档作品低饱和雪坡主图" />
+          <div class="mb-relay__media-shade mb-relay__media-shade--light"></div>
+        </div>
+        <div class="mb-relay__dim"></div>
+      </div>
+    </div>
+
+    <!-- Pixel-locked accent leader line connecting active focus card to word block midpoint -->
+    <div class="mb-relay__leader" aria-hidden="true">
+      <span class="mb-relay__leader-dot"></span>
+      <span class="mb-relay__leader-line"></span>
+    </div>
+
+    <!-- Right column: constant editorial noun + in-place italic verb relay -->
+    <div class="mb-relay__copy">
+      <div class="mb-relay__counter">
+        <span class="mb-relay__counter-cur">01</span> / 03
+      </div>
+
+      <div class="mb-relay__word-block">
+        <div class="mb-relay__noun" data-slot="anchor_noun">DesignPod</div>
+        <div class="mb-relay__verb-viewport">
+          <div class="mb-relay__verb" data-verb="0"></div>
+          <div class="mb-relay__verb" data-verb="1"></div>
+          <div class="mb-relay__verb" data-verb="2"></div>
+        </div>
+      </div>
+
+      <div class="mb-relay__notes">
+        <p class="mb-relay__note" data-note="0">Storyboard · 12 shots on the beat</p>
+        <p class="mb-relay__note" data-note="1">Render #1284 · 1080p30 · 1m 42s</p>
+        <p class="mb-relay__note" data-note="2">PR #482 · approved · launch film</p>
+      </div>
+    </div>
+  </div>
+
+  <footer class="mb-relay__meta">
+    <span class="mb-relay__tag">
+      <span class="mb-relay__dot" aria-hidden="true"></span>
+      LOCKSTEP · 3 BEATS
+    </span>
+    <span class="mb-relay__cue">点击步进下一拍</span>
+  </footer>
+</section>
+<style data-motion-block="mb-word-relay-filmstrip">
+  .mb-relay {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, 0 28px 64px color-mix(in srgb, var(--ink) 12%, transparent));
+    user-select: none;
+  }
+  .mb-relay:focus-visible {
+    box-shadow: 0 0 0 2px var(--ink), var(--shadow-elevated, 0 28px 64px color-mix(in srgb, var(--ink) 12%, transparent));
+  }
+  .mb-relay__keylight {
+    position: absolute;
+    inset: -16% -8% auto 32%;
+    height: 76%;
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse 56% 52% at 62% 16%,
+      color-mix(in srgb, var(--accent-soft, var(--ink)) 20%, transparent),
+      transparent 74%
+    );
+  }
+  .mb-relay__cam {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 50%;
+    will-change: transform;
+  }
+  .mb-relay__strip {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 54%;
+    overflow: hidden;
+  }
+  .mb-relay__card {
+    position: absolute;
+    left: 34px;
+    right: 12px;
+    height: 256px;
+    border-radius: 18px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 18px 44px color-mix(in srgb, var(--ink) 16%, transparent));
+    will-change: transform, filter, opacity;
+  }
+  .mb-relay__card--dark {
+    background: var(--ink);
+    color: var(--surface);
+    border-color: color-mix(in srgb, var(--surface) 14%, transparent);
+  }
+  .mb-relay__card--light {
+    background: var(--surface);
+    color: var(--ink);
+    border-color: var(--line);
+  }
+  .mb-relay__chrome {
+    height: 36px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: none;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+  }
+  .mb-relay__chrome--dark {
+    border-bottom: 1px solid color-mix(in srgb, var(--surface) 14%, transparent);
+    color: color-mix(in srgb, var(--surface) 74%, transparent);
+  }
+  .mb-relay__chrome--light {
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+  }
+  .mb-relay__kicker {
+    font-weight: 700;
+  }
+  .mb-relay__status {
+    opacity: 0.78;
+  }
+  .mb-relay__media {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .mb-relay__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    filter: grayscale(0.45) contrast(1.06);
+  }
+  .mb-relay__card--light .mb-relay__img {
+    filter: grayscale(0.18) contrast(1.03);
+  }
+  .mb-relay__media-shade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      transparent 40%,
+      color-mix(in srgb, var(--ink) 42%, transparent) 100%
+    );
+  }
+  .mb-relay__media-shade--light {
+    background: linear-gradient(
+      180deg,
+      transparent 45%,
+      color-mix(in srgb, var(--surface) 24%, transparent) 100%
+    );
+  }
+  .mb-relay__dim {
+    position: absolute;
+    inset: 0;
+    background: var(--bg);
+    opacity: 0;
+    pointer-events: none;
+    will-change: opacity;
+  }
+  .mb-relay__leader {
+    position: absolute;
+    left: calc(54% - 6px);
+    top: 50%;
+    width: 44px;
+    height: 12px;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    pointer-events: none;
+  }
+  .mb-relay__leader-dot {
+    width: 8px;
+    height: 8px;
+    flex: none;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--ink));
+    box-shadow: 0 0 12px color-mix(in srgb, var(--accent-warm, var(--ink)) 58%, transparent);
+    will-change: opacity;
+  }
+  .mb-relay__leader-line {
+    height: 1.5px;
+    flex: 1;
+    transform-origin: left center;
+    background: linear-gradient(
+      90deg,
+      var(--accent-warm, var(--ink)),
+      color-mix(in srgb, var(--accent-warm, var(--ink)) 25%, transparent)
+    );
+    will-change: transform;
+  }
+  .mb-relay__copy {
+    position: absolute;
+    left: calc(54% + 48px);
+    right: 30px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .mb-relay__counter {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .mb-relay__counter-cur {
+    color: var(--accent-warm, var(--ink));
+    font-weight: 750;
+  }
+  .mb-relay__word-block {
+    font-family: "Didot", "Bodoni 72", "Iowan Old Style", "Playfair Display", Georgia, serif;
+    font-size: clamp(44px, 6.2vw, 68px);
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+  }
+  .mb-relay__noun {
+    color: var(--muted);
+    font-weight: 450;
+    white-space: nowrap;
+  }
+  .mb-relay__verb-viewport {
+    position: relative;
+    height: 1.12em;
+    overflow: hidden;
+    font-style: italic;
+    font-weight: 500;
+  }
+  .mb-relay__verb {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 100%;
+    white-space: nowrap;
+    color: var(--ink);
+    will-change: transform, opacity;
+  }
+  .mb-relay__vchar {
+    display: inline-block;
+    will-change: transform;
+  }
+  .mb-relay__vchar--dot {
+    color: var(--accent-warm, var(--ink));
+  }
+  .mb-relay__notes {
+    position: relative;
+    height: 24px;
+    margin-top: 16px;
+  }
+  .mb-relay__note {
+    margin: 0;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    font-size: 13.5px;
+    font-weight: 480;
+    letter-spacing: -0.01em;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-relay__meta {
+    position: absolute;
+    left: 22px;
+    right: 22px;
+    bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+    z-index: 3;
+  }
+  .mb-relay__tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 80%, transparent);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .mb-relay__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--ink));
+  }
+  .mb-relay__cue {
+    font-size: 11.5px;
+    color: var(--muted);
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 80%, transparent);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  @media (max-width: 680px) {
+    .mb-relay {
+      border-radius: 20px;
+    }
+    .mb-relay__strip {
+      width: 100%;
+      height: 54%;
+      bottom: auto;
+    }
+    .mb-relay__card {
+      left: 18px;
+      right: 18px;
+      height: 190px;
+    }
+    .mb-relay__leader {
+      display: none;
+    }
+    .mb-relay__copy {
+      left: 22px;
+      right: 22px;
+      top: auto;
+      bottom: 58px;
+      transform: none;
+      align-items: center;
+      text-align: center;
+    }
+    .mb-relay__word-block {
+      font-size: clamp(34px, 9vw, 44px);
+    }
+    .mb-relay__verb-viewport {
+      width: 100%;
+    }
+    .mb-relay__verb {
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    .mb-relay__notes {
+      width: 100%;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-relay__cam,
+    .mb-relay__card,
+    .mb-relay__vchar,
+    .mb-relay__note {
+      transform: none !important;
+      filter: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-word-relay-filmstrip">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-word-relay-filmstrip"] = function mountWordRelayFilmstrip(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const camEl = root.querySelector(".mb-relay__cam");
+    const stripEl = root.querySelector(".mb-relay__strip");
+    const cardEls = Array.from(root.querySelectorAll(".mb-relay__card"));
+    const leaderDot = root.querySelector(".mb-relay__leader-dot");
+    const leaderLine = root.querySelector(".mb-relay__leader-line");
+    const counterCur = root.querySelector(".mb-relay__counter-cur");
+    const verbEls = Array.from(root.querySelectorAll(".mb-relay__verb"));
+    const noteEls = Array.from(root.querySelectorAll(".mb-relay__note"));
+
+    const WORDS = ["frames", "builds", "ships"];
+    const verbChars = verbEls.map((el, idx) => {
+      const word = WORDS[idx] || "frames";
+      el.textContent = "";
+      return Array.from(`${word}.`).map((ch, ci) => {
+        const span = document.createElement("span");
+        span.className = ci === word.length ? "mb-relay__vchar mb-relay__vchar--dot" : "mb-relay__vchar";
+        span.textContent = ch;
+        el.appendChild(span);
+        return span;
+      });
+    });
+
+    const TOTAL_FRAMES = 180;
+    const SW_DUR = typeof opts.step_frames === "number" ? opts.step_frames : 18;
+    const SWITCHES = [16, 72, 128];
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp(u - x / dx, 0, 1);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    const easeSwift = bezier(0.4, 0, 0.2, 1);
+    const easeSnappy = bezier(0.2, 0.9, 0.25, 1);
+    const easeExit = bezier(0.4, 0, 1, 1);
+
+    function ramp(f, start, dur, fn) {
+      return fn(clamp((f - start) / dur, 0, 1));
+    }
+
+    let geom = { stripH: 520, cardH: 256, step: 304, focusTop: 132, narrow: false };
+    function measure() {
+      const rect = root.getBoundingClientRect();
+      const w = Math.max(280, rect.width || 924);
+      const narrow = w <= 680;
+      const stripH = stripEl ? stripEl.getBoundingClientRect().height || (narrow ? 280 : 520) : 520;
+      const cardH = narrow ? 190 : 256;
+      const gap = narrow ? 28 : 48;
+      geom = {
+        stripH,
+        cardH,
+        step: cardH + gap,
+        focusTop: (stripH - cardH) * 0.5,
+        narrow,
+      };
+    }
+
+    // Stepped filmstrip position: flat during holds, rolls exactly 1 card inside SW_DUR
+    function stepAt(f) {
+      return (
+        ramp(f, SWITCHES[1], SW_DUR, easeSwift) +
+        ramp(f, SWITCHES[2], SW_DUR, easeSwift)
+      );
+    }
+
+    function applyFrame(f) {
+      const stepVal = reduced ? Math.round(stepAt(f)) : stepAt(f);
+      const scroll = stepVal * geom.step;
+
+      // Subtle motion blur strictly inside fast rolling segment
+      const velY = reduced ? 0 : Math.abs(stepAt(f + 0.5) - stepAt(f - 0.5)) * geom.step;
+      const rollBlur = Math.min(4.2, velY * 0.085);
+
+      cardEls.forEach((card, i) => {
+        const y = geom.focusTop + i * geom.step - scroll;
+        const dist = Math.min(1.35, Math.abs(y - geom.focusTop) / geom.step);
+        const sc = 1 - 0.07 * Math.min(1, dist);
+        const blur = Math.min(3.2, dist * 2.8) + (dist < 0.65 ? rollBlur : 0);
+        const dimOpacity = Math.min(0.66, dist * 0.64);
+        card.style.top = `${y.toFixed(2)}px`;
+        card.style.height = `${geom.cardH}px`;
+        card.style.transform = reduced ? "none" : `scale(${sc.toFixed(4)})`;
+        card.style.filter = !reduced && blur > 0.16 ? `blur(${blur.toFixed(2)}px)` : "none";
+        const dim = card.querySelector(".mb-relay__dim");
+        if (dim) dim.style.opacity = dimOpacity.toFixed(3);
+      });
+
+      // Verb relay: strictly out-before-in (zero ghost overlap)
+      const inTimes = [0, SWITCHES[1] + 7, SWITCHES[2] + 7];
+      const outTimes = [SWITCHES[1], SWITCHES[2], null];
+      const activeIdx = f >= SWITCHES[2] + 6 ? 2 : f >= SWITCHES[1] + 6 ? 1 : 0;
+
+      if (counterCur) {
+        counterCur.textContent = String(activeIdx + 1).padStart(2, "0");
+      }
+
+      verbEls.forEach((el, i) => {
+        const inAt = inTimes[i];
+        const outAt = outTimes[i];
+        const pOut = outAt !== null ? ramp(f, outAt, 8, easeExit) : 0;
+        const visible = reduced ? i === activeIdx : f >= inAt && pOut < 0.999;
+        if (!visible) {
+          el.style.opacity = "0";
+          el.style.pointerEvents = "none";
+          return;
+        }
+        el.style.opacity = reduced ? "1" : (1 - pOut * 0.72).toFixed(3);
+        const yOff = reduced ? 0 : -pOut * 105;
+        el.style.transform = geom.narrow ? `translate(-50%, ${yOff.toFixed(1)}%)` : `translateY(${yOff.toFixed(1)}%)`;
+
+        verbChars[i].forEach((ch, ci) => {
+          if (reduced || i === 0 && f > 24) {
+            ch.style.transform = "translateY(0%)";
+            return;
+          }
+          const start = i === 0 ? inAt + ci * 1.1 : inAt + ci * 1.2;
+          const k = ramp(f, start, 15, easeSnappy);
+          ch.style.transform = `translateY(${((1 - k) * 105).toFixed(1)}%)`;
+        });
+      });
+
+      // Evidence caption swaps cleanly in lockstep with verb
+      noteEls.forEach((note, i) => {
+        const inAt = inTimes[i] + 5;
+        const outAt = outTimes[i];
+        const pIn = reduced ? (i === activeIdx ? 1 : 0) : ramp(f, inAt, 13, easeSnappy);
+        const pOut = !reduced && outAt !== null ? ramp(f, outAt, 6, easeExit) : 0;
+        const op = pIn * (1 - pOut);
+        note.style.opacity = op.toFixed(3);
+        note.style.transform = reduced ? "none" : `translateY(${((1 - pIn) * 10 - pOut * 8).toFixed(2)}px)`;
+      });
+
+      // Leader line retracts cleanly during switch and redraws once new card lands
+      const lastSw = f >= SWITCHES[2] ? SWITCHES[2] : f >= SWITCHES[1] ? SWITCHES[1] : null;
+      const lineP = reduced
+        ? 1
+        : lastSw === null
+          ? ramp(f, 0, 14, easeSnappy)
+          : f < lastSw + 10
+            ? 1 - ramp(f, lastSw, 6, easeExit)
+            : ramp(f, lastSw + 10, 14, easeSnappy);
+      if (leaderLine) leaderLine.style.transform = `scaleX(${lineP.toFixed(4)})`;
+      if (leaderDot) leaderDot.style.opacity = Math.min(1, lineP * 1.8).toFixed(3);
+
+      // Gentle camera breath push across entire timeline
+      if (camEl) {
+        const cam = reduced ? 1 : mix(1, 1.018, ramp(f, 0, TOTAL_FRAMES, easeSwift));
+        camEl.style.transform = `scale(${cam.toFixed(5)})`;
+      }
+    }
+
+    const BEAT_FRAMES = [38, 102, 160];
+    let lastFrame = BEAT_FRAMES[0];
+    let manualLock = false;
+    let stepIdx = 0;
+    let animRaf = 0;
+    let animFrom = 38;
+    let animTo = 38;
+    let animStartTs = 0;
+
+    function tickStep(now) {
+      const p = clamp((now - animStartTs) / 680, 0, 1);
+      lastFrame = mix(animFrom, animTo, p);
+      applyFrame(lastFrame);
+      if (p < 1) {
+        animRaf = requestAnimationFrame(tickStep);
+      } else {
+        animRaf = 0;
+      }
+    }
+
+    function onAdvance() {
+      manualLock = true;
+      stepIdx = (stepIdx + 1) % BEAT_FRAMES.length;
+      if (reduced) {
+        lastFrame = BEAT_FRAMES[stepIdx];
+        applyFrame(lastFrame);
+        return;
+      }
+      if (animRaf) cancelAnimationFrame(animRaf);
+      animFrom = stepIdx === 0 ? 0 : SWITCHES[stepIdx] - 2;
+      animTo = BEAT_FRAMES[stepIdx];
+      animStartTs = performance.now();
+      animRaf = requestAnimationFrame(tickStep);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        onAdvance();
+      }
+    };
+
+    root.addEventListener("click", onAdvance);
+    root.addEventListener("keydown", onKeyDown);
+
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          measure();
+          applyFrame(lastFrame);
+        })
+      : null;
+    if (ro) ro.observe(root);
+
+    measure();
+    applyFrame(lastFrame);
+
+    function setProgress(t) {
+      if (manualLock) return;
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastFrame = p * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        if (animRaf) cancelAnimationFrame(animRaf);
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", onAdvance);
+        root.removeEventListener("keydown", onKeyDown);
+      },
+    };
+  };
+</script>

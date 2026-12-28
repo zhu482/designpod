@@ -299,7 +299,7 @@ describe("loom_webpage three-tier routing & video hydration closure", () => {
     expect(saved.content).toContain('id="loom-video-manifest"');
     if (ffmpeg) {
       expect(saved.content).toContain("chronos-e2e-frames/poster.jpg");
-      expect(saved.content).toContain("chronos-e2e-frames/f001.jpg");
+      expect(saved.content).toMatch(/chronos-e2e-frames\/f001\.(?:webp|jpg)/);
     }
   });
 

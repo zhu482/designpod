@@ -1,0 +1,134 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-letter-wave-swap",
+  "name": "逐字波浪翻牌菜单",
+  "name_en": "Letter Wave Slot-Swap Menu",
+  "category": "typography",
+  "tags": [
+    "letter-swap",
+    "slot-roll",
+    "stagger",
+    "spring",
+    "typography",
+    "menu",
+    "nav",
+    "逐字翻转",
+    "波浪文字",
+    "弹簧交错",
+    "导航微交互"
+  ],
+  "content_shape": "nav-links-or-icons",
+  "narrative_jobs": [
+    "reward-interaction",
+    "focus-on-detail"
+  ],
+  "energy_role": "micro",
+  "footprint": "inline-control",
+  "mediums": [
+    "web",
+    "app"
+  ],
+  "drivers": [
+    "pointer",
+    "click"
+  ],
+  "placements": [
+    "nav",
+    "inline",
+    "control"
+  ],
+  "intents": [
+    "navigate",
+    "feedback"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.1,
+  "risk_tier": "safe",
+  "summary": "悬停或聚焦菜单链接时，每个字符按 30ms 交错波浪触发弹簧垂直翻牌（k=300 / c=25），主字上移退出同时副本自底滑入对齐，支持首字、居中与末字三种扩散起点。",
+  "use_when": [
+    "极简工作室导航、作品集索引、页脚链接与菜单项的精细交互反馈",
+    "需要不改变布局宽度的克制排版微动效",
+    "桌面端悬停与键盘 Tab 聚焦皆需高辨识度反馈"
+  ],
+  "avoid_when": [
+    "大段正文阅读链接（字符翻牌会干扰阅读节奏）",
+    "无交互的纯视频导出或需要逐帧精确时间轴的场景"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": false,
+    "mobile_fallback": "触控轻点触发一次完整波浪翻牌并保留清晰按压态，不影响链接点击响应",
+    "reduced_motion": "关闭逐字位移动画，仅保留瞬时高对比色阶与微箭头指示反馈"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
+  "slots": [
+    {
+      "key": "title",
+      "type": "text",
+      "required": false,
+      "desc": "菜单面板标题"
+    },
+    {
+      "key": "links",
+      "type": "list",
+      "required": true,
+      "desc": "导航菜单项文案列表（英文或等宽字符波浪感最佳）"
+    }
+  ],
+  "params": {
+    "stagger_ms": {
+      "default": 30,
+      "range": [
+        10,
+        80
+      ],
+      "desc": "相邻字符启动弹簧翻牌的时间交错（毫秒）"
+    },
+    "stiffness": {
+      "default": 300,
+      "range": [
+        160,
+        520
+      ],
+      "desc": "上游弹簧刚度系数 k"
+    },
+    "damping": {
+      "default": 25,
+      "range": [
+        12,
+        42
+      ],
+      "desc": "上游弹簧阻尼系数 c"
+    },
+    "stagger_from": {
+      "default": "first",
+      "desc": "波浪扩散起点（first | center | last）"
+    },
+    "reverse": {
+      "default": false,
+      "desc": "是否反转翻牌方向（false 为上推换入，true 为下推换入）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "danielpetho/fancy:letter-swap",
+    "license": "MIT"
+  }
+}

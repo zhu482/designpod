@@ -1,0 +1,734 @@
+<!-- MOTION BLOCK: mb-lines-to-layout-flip | Codrops LinesToLayout MIT 1:1 directional row exit & true FLIP geometry expansion -->
+<section class="mb-ltl" data-motion-id="mb-lines-to-layout-flip" aria-label="字行内嵌图窗 FLIP 展开转场">
+  <header class="mb-ltl__frame">
+    <span class="mb-ltl__eyebrow" data-slot="eyebrow">
+      <span class="mb-ltl__dot" aria-hidden="true"></span>
+      TYPOGRAPHIC INDEX · 01–04
+    </span>
+    <span class="mb-ltl__hint" data-slot="headline">点击任意字行图窗展开档案</span>
+  </header>
+
+  <div class="mb-ltl__intro">
+    <div class="mb-ltl__row" data-row="0">
+      <span class="mb-ltl__oh"><span class="mb-ltl__word" data-dir="top">光影</span></span>
+      <button type="button" class="mb-ltl__slot" data-index="0" aria-label="展开 01 光影几何秩序"></button>
+      <span class="mb-ltl__oh"><span class="mb-ltl__word" data-dir="right">几何秩序</span></span>
+    </div>
+    <div class="mb-ltl__row" data-row="1">
+      <span class="mb-ltl__oh"><span class="mb-ltl__word" data-dir="left">建筑切面</span></span>
+      <button type="button" class="mb-ltl__slot" data-index="1" aria-label="展开 02 建筑切面空间"></button>
+      <span class="mb-ltl__oh"><span class="mb-ltl__word" data-dir="bottom">空间</span></span>
+    </div>
+    <div class="mb-ltl__row" data-row="2">
+      <button type="button" class="mb-ltl__slot" data-index="2" aria-label="展开 03 连续曲面张力"></button>
+      <span class="mb-ltl__oh"><span class="mb-ltl__word" data-dir="right">器物与自然材质</span></span>
+    </div>
+    <div class="mb-ltl__row" data-row="3">
+      <span class="mb-ltl__oh"><span class="mb-ltl__word" data-dir="bottom">静谧</span></span>
+      <button type="button" class="mb-ltl__slot" data-index="3" aria-label="展开 04 静谧现代档案"></button>
+      <span class="mb-ltl__oh"><span class="mb-ltl__word" data-dir="left">现代主义档案</span></span>
+    </div>
+  </div>
+
+  <!-- Detail layout hosting the FLIP target hero plate slot -->
+  <article class="mb-ltl__detail" aria-hidden="true">
+    <div class="mb-ltl__hero-slot" aria-hidden="true"></div>
+    <div class="mb-ltl__detail-body">
+      <div class="mb-ltl__detail-head">
+        <h2 class="mb-ltl__detail-title">
+          <span class="mb-ltl__oh"><span class="mb-ltl__dline mb-ltl__dt1">光影与</span></span>
+          <span class="mb-ltl__oh"><span class="mb-ltl__dline mb-ltl__dt2">几何秩序</span></span>
+        </h2>
+        <div class="mb-ltl__detail-num">
+          <span class="mb-ltl__oh"><span class="mb-ltl__dline mb-ltl__dnum">01</span></span>
+        </div>
+      </div>
+
+      <div class="mb-ltl__detail-mid">
+        <button type="button" class="mb-ltl__back" aria-label="返回字行目录">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5M11 6l-6 6 6 6" />
+          </svg>
+          <span>返回目录</span>
+        </button>
+        <p class="mb-ltl__detail-note">
+          <span class="mb-ltl__oh"><span class="mb-ltl__dline mb-ltl__dnote">从行内缩略图窗无缝展开至完整画幅，</span></span>
+          <span class="mb-ltl__oh"><span class="mb-ltl__dline mb-ltl__dnote2">以连续几何轨迹建立前后两屏的空间关联。</span></span>
+        </p>
+      </div>
+
+      <footer class="mb-ltl__meta">
+        <span class="mb-ltl__oh"><span class="mb-ltl__dline mb-ltl__dm1">STUDIO STUDY</span></span>
+        <span class="mb-ltl__oh"><span class="mb-ltl__dline mb-ltl__dm2">OPTICAL FORM</span></span>
+        <span class="mb-ltl__oh"><span class="mb-ltl__dline mb-ltl__dm3">ARCHIVE · 2025</span></span>
+      </footer>
+    </div>
+  </article>
+
+  <!-- True FLIP aperture layers mapped 1:1 to each inline slot & the detail hero slot -->
+  <div class="mb-ltl__aperture" data-index="0" data-dir="right" aria-hidden="true">
+    <img class="mb-ltl__img" data-slot="photo_1" alt="光影几何秩序摄影" />
+    <span class="mb-ltl__ap-badge">01</span>
+  </div>
+  <div class="mb-ltl__aperture" data-index="1" data-dir="left" aria-hidden="true">
+    <img class="mb-ltl__img" data-slot="photo_2" alt="建筑切面空间摄影" />
+    <span class="mb-ltl__ap-badge">02</span>
+  </div>
+  <div class="mb-ltl__aperture" data-index="2" data-dir="right" aria-hidden="true">
+    <img class="mb-ltl__img" data-slot="photo_3" alt="器物与自然材质摄影" />
+    <span class="mb-ltl__ap-badge">03</span>
+  </div>
+  <div class="mb-ltl__aperture" data-index="3" data-dir="left" aria-hidden="true">
+    <img class="mb-ltl__img" data-slot="photo_4" alt="静谧现代主义档案摄影" />
+    <span class="mb-ltl__ap-badge">04</span>
+  </div>
+</section>
+
+<style data-motion-block="mb-lines-to-layout-flip">
+  .mb-ltl {
+    --ltl-ease-io: cubic-bezier(0.76, 0, 0.24, 1);
+    --ltl-ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    padding: clamp(20px, 3vh, 28px) clamp(22px, 3.2vw, 38px);
+    overflow: hidden;
+    contain: layout style;
+    border-radius: 22px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card);
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mb-ltl__frame {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+    will-change: opacity, transform;
+  }
+
+  .mb-ltl__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .mb-ltl__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+  }
+
+  .mb-ltl__hint {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+  }
+
+  .mb-ltl__oh {
+    display: inline-block;
+    overflow: hidden;
+    vertical-align: middle;
+  }
+
+  .mb-ltl__word,
+  .mb-ltl__dline {
+    display: inline-block;
+    will-change: transform;
+  }
+
+  .mb-ltl__intro {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+    padding: 14px 0 8px;
+  }
+
+  .mb-ltl__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: clamp(12px, 2vw, 22px);
+    font-size: clamp(32px, 5.2vw, 56px);
+    font-weight: 760;
+    letter-spacing: -0.045em;
+    line-height: 1.02;
+    white-space: nowrap;
+  }
+
+  .mb-ltl__slot {
+    appearance: none;
+    position: relative;
+    flex: 1 1 150px;
+    min-width: 116px;
+    max-width: 240px;
+    height: clamp(56px, 8.6vh, 72px);
+    border: 0;
+    padding: 0;
+    background: transparent;
+    border-radius: 12px;
+    cursor: pointer;
+    z-index: 5;
+  }
+
+  .mb-ltl__slot:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink);
+  }
+
+  /* True FLIP floating photo apertures */
+  .mb-ltl__aperture {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 140px;
+    height: 64px;
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card);
+    pointer-events: none;
+    z-index: 3;
+    will-change: left, top, width, height, transform, opacity, border-radius;
+    transition: border-color 320ms var(--ltl-ease-expo), box-shadow 360ms var(--ltl-ease-expo);
+  }
+
+  .mb-ltl__aperture.is-hovered {
+    border-color: color-mix(in srgb, var(--ink) 38%, transparent);
+    box-shadow: var(--shadow-elevated, var(--shadow-card));
+  }
+
+  .mb-ltl__aperture.is-hero {
+    z-index: 7;
+    box-shadow: var(--shadow-elevated, var(--shadow-card));
+  }
+
+  .mb-ltl__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 620ms var(--ltl-ease-expo);
+  }
+
+  .mb-ltl__aperture.is-hovered .mb-ltl__img {
+    transform: scale(1.08);
+  }
+
+  .mb-ltl__ap-badge {
+    position: absolute;
+    left: 8px;
+    bottom: 7px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--surface);
+    background: color-mix(in srgb, var(--ink) 58%, transparent);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+
+  [data-preview-theme="obsidian"] .mb-ltl__ap-badge {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--bg) 68%, transparent);
+  }
+
+  /* Detail overlay */
+  .mb-ltl__detail {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    padding: clamp(20px, 3vh, 26px) clamp(22px, 3.2vw, 38px);
+    display: grid;
+    grid-template-rows: 54% 1fr;
+    gap: 18px;
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  .mb-ltl__detail.is-open {
+    pointer-events: auto;
+    opacity: 1;
+  }
+
+  .mb-ltl__hero-slot {
+    width: 100%;
+    height: 100%;
+    border-radius: 18px;
+  }
+
+  .mb-ltl__detail-body {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 0;
+  }
+
+  .mb-ltl__detail-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .mb-ltl__detail-title {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    font-size: clamp(26px, 3.6vw, 38px);
+    font-weight: 760;
+    letter-spacing: -0.04em;
+    line-height: 1.06;
+  }
+
+  .mb-ltl__detail-num {
+    position: relative;
+    padding-left: 26px;
+    font-size: clamp(46px, 6.2vw, 68px);
+    font-weight: 300;
+    letter-spacing: -0.04em;
+    line-height: 0.9;
+    color: var(--ink);
+  }
+
+  .mb-ltl__detail-num::before {
+    content: "";
+    position: absolute;
+    left: 4px;
+    bottom: 4px;
+    width: 1px;
+    height: 104%;
+    background: var(--line);
+    transform: rotate(24deg);
+    transform-origin: bottom left;
+  }
+
+  .mb-ltl__detail-mid {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+  }
+
+  .mb-ltl__back {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px 7px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-subtle, var(--bg));
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 620;
+    cursor: pointer;
+    flex: none;
+    will-change: transform, opacity;
+    transition: border-color 280ms var(--ltl-ease-expo), background-color 280ms var(--ltl-ease-expo), transform 280ms var(--ltl-ease-expo);
+  }
+
+  .mb-ltl__back:hover,
+  .mb-ltl__back:focus-visible {
+    outline: none;
+    border-color: color-mix(in srgb, var(--ink) 32%, transparent);
+    background: var(--bg);
+    transform: translateX(-2px);
+  }
+
+  .mb-ltl__detail-note {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--muted);
+    text-align: right;
+  }
+
+  .mb-ltl__meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+
+  @media (max-width: 720px) {
+    .mb-ltl {
+      height: auto;
+      min-height: 490px;
+    }
+    .mb-ltl__row {
+      font-size: clamp(22px, 6.2vw, 32px);
+      gap: 8px;
+    }
+    .mb-ltl__slot {
+      min-width: 72px;
+      height: 44px;
+    }
+    .mb-ltl__detail-mid {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .mb-ltl__detail-note {
+      text-align: left;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mb-ltl__aperture,
+    .mb-ltl__img,
+    .mb-ltl__back {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-lines-to-layout-flip">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-lines-to-layout-flip"] = function mountLinesToLayoutFlip(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const frame = root.querySelector(".mb-ltl__frame");
+    const intro = root.querySelector(".mb-ltl__intro");
+    const words = Array.from(root.querySelectorAll(".mb-ltl__word"));
+    const slots = Array.from(root.querySelectorAll(".mb-ltl__slot"));
+    const apertures = Array.from(root.querySelectorAll(".mb-ltl__aperture"));
+    const detail = root.querySelector(".mb-ltl__detail");
+    const heroSlot = root.querySelector(".mb-ltl__hero-slot");
+    const backBtn = root.querySelector(".mb-ltl__back");
+    const detailLines = Array.from(root.querySelectorAll(".mb-ltl__dline"));
+    const dt1 = root.querySelector(".mb-ltl__dt1");
+    const dt2 = root.querySelector(".mb-ltl__dt2");
+    const dnum = root.querySelector(".mb-ltl__dnum");
+    const dnote = root.querySelector(".mb-ltl__dnote");
+    const dnote2 = root.querySelector(".mb-ltl__dnote2");
+    const dm1 = root.querySelector(".mb-ltl__dm1");
+    const dm2 = root.querySelector(".mb-ltl__dm2");
+    const dm3 = root.querySelector(".mb-ltl__dm3");
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const flipDurationMs = typeof opts.flip_duration_ms === "number" ? opts.flip_duration_ms : 1100;
+
+    const ITEMS = [
+      {
+        t1: "光影与",
+        t2: "几何秩序",
+        num: "01",
+        n1: "从行内缩略图窗无缝展开至完整画幅，",
+        n2: "以连续几何轨迹建立前后两屏的空间关联。",
+        m1: "STUDIO STUDY",
+        m2: "OPTICAL FORM",
+        m3: "ARCHIVE · 2025",
+      },
+      {
+        t1: "建筑切面",
+        t2: "垂直空间",
+        num: "02",
+        n1: "幕墙棱角在光束切割下显现清晰节奏，",
+        n2: "图窗飞行保留真实物理位置记忆。",
+        m1: "ARCHITECTURE",
+        m2: "GLASS ATRIUM",
+        m3: "ZURICH · 2025",
+      },
+      {
+        t1: "器物与",
+        t2: "自然材质",
+        num: "03",
+        n1: "将微小曲面放大至画册跨页尺度，",
+        n2: "细微颗粒与光影过渡一目了然。",
+        m1: "MATERIALITY",
+        m2: "PARAMETRIC CURVE",
+        m3: "MILAN · 2024",
+      },
+      {
+        t1: "静谧留白",
+        t2: "现代主义档案",
+        num: "04",
+        n1: "低饱和度背景衬托克制的排版网格，",
+        n2: "让每一次展开与收拢都利落干脆。",
+        m1: "MONOGRAPH",
+        m2: "SILENT SPACE",
+        m3: "OSLO · 2024",
+      },
+    ];
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+    const easeInOutPower4 = (t) => (t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2);
+    const easeOutExpo = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+
+    let slotRects = [];
+    let heroRect = { left: 28, top: 24, width: 860, height: 260 };
+    let activeIdx = 0;
+    let isOpen = false;
+    let isAnimating = false;
+    let manualLocked = false;
+    let rafId = 0;
+    let lastProgress = 0;
+    const listeners = [];
+
+    function measure() {
+      const stageRect = root.getBoundingClientRect();
+      if (stageRect.width < 10 || stageRect.height < 10) return;
+      slotRects = slots.map((slot) => {
+        const r = slot.getBoundingClientRect();
+        return {
+          left: r.left - stageRect.left,
+          top: r.top - stageRect.top,
+          width: r.width,
+          height: r.height,
+        };
+      });
+      if (heroSlot) {
+        const hr = heroSlot.getBoundingClientRect();
+        heroRect = {
+          left: hr.left - stageRect.left,
+          top: hr.top - stageRect.top,
+          width: hr.width,
+          height: hr.height,
+        };
+      }
+    }
+
+    function applyCopy(idx) {
+      const data = ITEMS[idx] || ITEMS[0];
+      activeIdx = idx;
+      if (dt1) dt1.textContent = data.t1;
+      if (dt2) dt2.textContent = data.t2;
+      if (dnum) dnum.textContent = data.num;
+      if (dnote) dnote.textContent = data.n1;
+      if (dnote2) dnote2.textContent = data.n2;
+      if (dm1) dm1.textContent = data.m1;
+      if (dm2) dm2.textContent = data.m2;
+      if (dm3) dm3.textContent = data.m3;
+    }
+
+    function setRect(el, rect, radiusPx) {
+      el.style.left = `${rect.left.toFixed(2)}px`;
+      el.style.top = `${rect.top.toFixed(2)}px`;
+      el.style.width = `${rect.width.toFixed(2)}px`;
+      el.style.height = `${rect.height.toFixed(2)}px`;
+      el.style.borderRadius = `${radiusPx.toFixed(1)}px`;
+    }
+
+    function renderState(openE, idx) {
+      // openE in [0, 1]: 0 = directory view, 1 = expanded detail view
+      if (slotRects.length !== slots.length || slotRects.some((r) => r.width < 4)) {
+        measure();
+      }
+      const pFlip = reduced ? (openE >= 0.5 ? 1 : 0) : easeInOutPower4(openE);
+      const pWords = reduced ? (openE >= 0.5 ? 1 : 0) : easeInOutPower4(seg(openE, 0, 0.78));
+      const pContent = reduced ? (openE >= 0.5 ? 1 : 0) : easeOutExpo(seg(openE, 0.42, 1.0));
+
+      // Header fades gently
+      if (frame) {
+        frame.style.opacity = (1 - pWords).toFixed(3);
+        frame.style.transform = `translate3d(0, ${(-pWords * 8).toFixed(2)}px, 0)`;
+      }
+
+      // Directory words exit along data-dir (upstream LinesToLayout behavior)
+      words.forEach((word) => {
+        const dir = word.dataset.dir || "top";
+        let tx = 0;
+        let ty = 0;
+        if (dir === "right") tx = pWords * 104;
+        else if (dir === "left") tx = -pWords * 104;
+        else if (dir === "top") ty = -pWords * 104;
+        else if (dir === "bottom") ty = pWords * 104;
+        word.style.transform = `translate3d(${tx.toFixed(2)}%, ${ty.toFixed(2)}%, 0)`;
+      });
+
+      intro.style.pointerEvents = openE > 0.25 ? "none" : "auto";
+
+      // Apertures: selected one executes TRUE FLIP to heroRect, others exit along data-dir
+      apertures.forEach((ap, i) => {
+        const sr = slotRects[i] || { left: 0, top: 0, width: 120, height: 60 };
+        if (i === idx) {
+          ap.classList.toggle("is-hero", openE > 0.02);
+          ap.style.opacity = "1";
+          ap.style.transform = "none";
+          setRect(
+            ap,
+            {
+              left: lerp(sr.left, heroRect.left, pFlip),
+              top: lerp(sr.top, heroRect.top, pFlip),
+              width: lerp(sr.width, heroRect.width, pFlip),
+              height: lerp(sr.height, heroRect.height, pFlip),
+            },
+            lerp(12, 18, pFlip),
+          );
+        } else {
+          ap.classList.remove("is-hero");
+          setRect(ap, sr, 12);
+          const dir = ap.dataset.dir || "right";
+          const shift = dir === "left" ? -130 * pWords : 130 * pWords;
+          ap.style.transform = `translate3d(${shift.toFixed(2)}%, 0, 0)`;
+          ap.style.opacity = (1 - pWords).toFixed(3);
+        }
+      });
+
+      // Detail typography & back button reveal (yPercent 101 -> 0, expo)
+      const isShowingDetail = pContent > 0.01;
+      detail.classList.toggle("is-open", openE > 0.35);
+      detail.style.opacity = isShowingDetail ? "1" : "0";
+      detail.setAttribute("aria-hidden", isShowingDetail ? "false" : "true");
+
+      detailLines.forEach((line, i) => {
+        const local = reduced ? pContent : easeOutExpo(seg(openE, 0.44 + i * 0.025, 0.94 + i * 0.025));
+        line.style.transform = `translate3d(0, ${((1 - local) * 105).toFixed(2)}%, 0)`;
+      });
+      if (backBtn) {
+        backBtn.style.opacity = pContent.toFixed(3);
+        backBtn.style.transform = `translate3d(${((1 - pContent) * 18).toFixed(2)}%, 0, 0)`;
+      }
+    }
+
+    function setProgress(t) {
+      lastProgress = clamp(t, 0, 1);
+      if (manualLocked) return;
+      applyCopy(0);
+      if (lastProgress < 0.14) {
+        renderState(0, 0);
+      } else if (lastProgress < 0.46) {
+        renderState(seg(lastProgress, 0.14, 0.46), 0);
+      } else if (lastProgress < 0.66) {
+        renderState(1, 0);
+      } else if (lastProgress < 0.9) {
+        renderState(1 - seg(lastProgress, 0.66, 0.9), 0);
+      } else {
+        renderState(0, 0);
+      }
+    }
+
+    function runFlip(fromVal, toVal, idx, onDone) {
+      cancelAnimationFrame(rafId);
+      isAnimating = true;
+      const dur = reduced ? 160 : flipDurationMs;
+      const t0 = performance.now();
+      const step = (now) => {
+        const u = clamp((now - t0) / dur, 0, 1);
+        renderState(lerp(fromVal, toVal, u), idx);
+        if (u < 1) {
+          rafId = requestAnimationFrame(step);
+        } else {
+          isAnimating = false;
+          if (onDone) onDone();
+        }
+      };
+      rafId = requestAnimationFrame(step);
+    }
+
+    function openItem(idx) {
+      if (isAnimating || isOpen) return;
+      manualLocked = true;
+      measure();
+      applyCopy(idx);
+      apertures.forEach((ap) => ap.classList.remove("is-hovered"));
+      runFlip(0, 1, idx, () => {
+        isOpen = true;
+      });
+    }
+
+    function closeItem() {
+      if (isAnimating || !isOpen) return;
+      manualLocked = true;
+      measure();
+      runFlip(1, 0, activeIdx, () => {
+        isOpen = false;
+        manualLocked = false;
+      });
+    }
+
+    const on = (el, ev, fn) => {
+      if (!el) return;
+      el.addEventListener(ev, fn);
+      listeners.push([el, ev, fn]);
+    };
+
+    slots.forEach((slot, i) => {
+      on(slot, "click", () => openItem(i));
+      on(slot, "pointerenter", () => {
+        if (!isOpen) apertures[i]?.classList.add("is-hovered");
+      });
+      on(slot, "pointerleave", () => {
+        apertures[i]?.classList.remove("is-hovered");
+      });
+      on(slot, "focus", () => {
+        if (!isOpen) apertures[i]?.classList.add("is-hovered");
+      });
+      on(slot, "blur", () => {
+        apertures[i]?.classList.remove("is-hovered");
+      });
+    });
+
+    on(backBtn, "click", closeItem);
+    on(root, "keydown", (ev) => {
+      if (ev.key === "Escape" && isOpen) closeItem();
+    });
+
+    let ro = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(() => {
+        measure();
+        if (isOpen) renderState(1, activeIdx);
+        else if (!isAnimating) setProgress(lastProgress);
+      });
+      ro.observe(root);
+    }
+
+    root.setMotionProgress = setProgress;
+    applyCopy(0);
+    measure();
+    requestAnimationFrame(() => {
+      measure();
+      setProgress(manualLocked ? (isOpen ? 1 : 0) : lastProgress);
+    });
+    setProgress(0);
+
+    return {
+      setProgress,
+      destroy() {
+        cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

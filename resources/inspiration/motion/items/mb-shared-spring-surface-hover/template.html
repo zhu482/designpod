@@ -1,0 +1,90 @@
+<!-- MOTION BLOCK: mb-shared-spring-surface-hover -->
+<section class="mb-ss" data-motion-id="mb-shared-spring-surface-hover" aria-label="共享弹簧悬浮底板">
+  <div class="mb-ss__stage">
+    <nav class="mb-ss__grid" data-spring-host data-slot="items" aria-label="建筑参数索引">
+      <button type="button" class="mb-ss__it" data-spring-item><span>01</span><b>采光</b></button>
+      <button type="button" class="mb-ss__it" data-spring-item><span>02</span><b>材质</b></button>
+      <button type="button" class="mb-ss__it" data-spring-item><span>03</span><b>声学</b></button>
+      <button type="button" class="mb-ss__it" data-spring-item><span>04</span><b>构造</b></button>
+    </nav>
+  </div>
+</section>
+
+<!-- @dp-motion-kernel -->
+<style>
+  [data-spring-surface]{position:relative}
+  [data-spring-plate]{position:absolute;top:0;left:0;width:0;height:0;pointer-events:none;transform-origin:0 0;opacity:0;will-change:transform,width,height,opacity}
+  @media(prefers-reduced-motion:reduce){[data-spring-plate]{transition:none!important}}
+</style>
+<script>
+  function attachSharedSpringSurface(el, opts = {}) {
+    if (!el) return { moveTo() {}, hide() {}, update() {}, destroy() {} };
+    const items = Array.from(el.querySelectorAll(opts.itemSelector || "[data-spring-item]"));
+    if (!items.length) return { moveTo() {}, hide() {}, update() {}, destroy() {} };
+    el.setAttribute("data-spring-surface", "");
+    let plate = el.querySelector("[data-spring-plate]"), owned = !plate;
+    if (!plate) {
+      plate = document.createElement("div");
+      plate.setAttribute("data-spring-plate", "");
+      plate.setAttribute("aria-hidden", "true");
+      el.prepend(plate);
+    }
+    const K = opts.stiffness ?? 320, D = opts.damping ?? 28, red = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const keys = ["x", "y", "w", "h", "o"], cur = { x: 0, y: 0, w: 0, h: 0, o: 0 }, vel = { x: 0, y: 0, w: 0, h: 0, o: 0 }, dst = { x: 0, y: 0, w: 0, h: 0, o: 0 };
+    let active = null, placed = false, raf = 0, last = 0;
+    const write = () => Object.assign(plate.style, {
+      transform: `translate3d(${cur.x.toFixed(2)}px,${cur.y.toFixed(2)}px,0)`,
+      width: `${Math.max(0, cur.w).toFixed(2)}px`, height: `${Math.max(0, cur.h).toFixed(2)}px`, opacity: `${Math.max(0, Math.min(1, cur.o)).toFixed(3)}`,
+    });
+    const tick = (ts) => {
+      const dt = Math.min(0.032, last ? (ts - last) / 1000 : 1 / 60); last = ts;
+      let done = true;
+      for (const k of keys) { vel[k] += (K * (dst[k] - cur[k]) - D * vel[k]) * dt; cur[k] += vel[k] * dt; if (Math.abs(dst[k] - cur[k]) > (k === "o" ? 0.008 : 0.12) || Math.abs(vel[k]) > 0.02) done = false; }
+      write();
+      raf = done ? (keys.forEach((k) => { cur[k] = dst[k]; vel[k] = 0; }), write(), last = 0) : requestAnimationFrame(tick);
+    };
+    const kick = () => { if (!raf) { last = 0; raf = requestAnimationFrame(tick); } };
+    const moveTo = (target, snap = false) => {
+      const n = typeof target === "number" ? items[target % items.length] : target; if (!n) return;
+      const cr = el.getBoundingClientRect(), ir = n.getBoundingClientRect(); active = n;
+      Object.assign(dst, { x: ir.left - cr.left + el.scrollLeft, y: ir.top - cr.top + el.scrollTop, w: ir.width, h: ir.height, o: 1 });
+      plate.style.borderRadius = getComputedStyle(n).borderRadius;
+      items.forEach((it) => it.classList.toggle("is-spring-active", it === n));
+      if (snap || red || !placed) { keys.forEach((k) => { cur[k] = dst[k]; vel[k] = 0; }); placed = true; return write(); }
+      kick();
+    };
+    const hide = () => { active = null; items.forEach((it) => it.classList.remove("is-spring-active")); dst.o = 0; red ? ((cur.o = vel.o = 0), write()) : kick(); };
+    const update = (p, snap = false) => moveTo(Math.floor(Math.max(0, Math.min(0.9999, Number(p) || 0)) * items.length), snap);
+    const evs = ["pointerenter", "focus", "click"], onLeave = () => (opts.onLeave ? opts.onLeave() : hide());
+    const bound = items.map((n) => { const fn = () => { opts.onInteract?.(n); moveTo(n); }; evs.forEach((e) => n.addEventListener(e, fn)); return [n, fn]; });
+    el.addEventListener("pointerleave", onLeave);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => active && moveTo(active, true)) : null; ro?.observe(el);
+    return { moveTo, hide, update, destroy() { if (raf) cancelAnimationFrame(raf); ro?.disconnect(); el.removeEventListener("pointerleave", onLeave); bound.forEach(([n, fn]) => evs.forEach((e) => n.removeEventListener(e, fn))); if (owned) plate.remove(); } };
+  }
+</script>
+<!-- /@dp-motion-kernel -->
+
+<style data-motion-block="mb-shared-spring-surface-hover">
+  .mb-ss{position:relative;width:100%;max-width:960px;height:min(564px,calc(100vh - 36px));min-height:360px;margin:0 auto;border-radius:26px;overflow:hidden;background:var(--bg);color:var(--ink);border:1px solid var(--line);box-shadow:var(--shadow-card,none)}
+  .mb-ss__stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:32px}
+  .mb-ss__grid{display:grid;grid-template-columns:repeat(2,minmax(156px,210px));gap:8px;padding:8px;border-radius:20px;background:var(--surface);border:1px solid var(--line)}
+  .mb-ss__grid [data-spring-plate]{background:var(--surface-subtle,color-mix(in srgb,var(--ink) 6%,var(--bg)));border:1px solid color-mix(in srgb,var(--ink) 12%,transparent);z-index:0}
+  .mb-ss__it{position:relative;z-index:1;display:flex;align-items:baseline;justify-content:space-between;padding:20px 22px;border-radius:13px;border:0;background:transparent;color:var(--muted);cursor:pointer;font:inherit;transition:color 180ms ease}
+  .mb-ss__it.is-spring-active,.mb-ss__it:focus-visible{color:var(--ink);outline:none}
+  .mb-ss__it span{font:500 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;font-variant-numeric:tabular-nums}
+  .mb-ss__it b{font-size:18px;font-weight:500;letter-spacing:-.015em}
+  @media(prefers-reduced-motion:reduce){.mb-ss__it{transition:none}}
+</style>
+<script data-motion-block="mb-shared-spring-surface-hover">
+  (() => {
+    const ID = "mb-shared-spring-surface-hover", CYCLE_MS = 3600;
+    function mount(root, opts = {}) {
+      let hovered = false, playing = false, raf = 0, t0 = 0, prev = -1;
+      const k = attachSharedSpringSurface(root.querySelector("[data-spring-host]") || root, { onInteract: () => (hovered = true), onLeave: () => { hovered = false; t0 = 0; } });
+      const tick = (ts) => { if (!playing) return; if (!hovered) { if (!t0) t0 = ts; const idx = Math.floor((((ts - t0) % CYCLE_MS) / CYCLE_MS) * 4); if (idx !== prev) { prev = idx; k.moveTo(idx, false); } } raf = requestAnimationFrame(tick); };
+      const api = { ownsLoop: true, setProgress(t) { api.pause(); k.update(t, true); }, play() { if (!playing) { playing = true; t0 = 0; prev = -1; raf = requestAnimationFrame(tick); } }, pause() { playing = false; if (raf) cancelAnimationFrame(raf); raf = 0; }, replay() { t0 = 0; prev = -1; k.moveTo(0, false); api.play(); }, destroy() { api.pause(); k.destroy(); if (window.__MOTION_DEMO__ === api) delete window.__MOTION_DEMO__; } };
+      window.__MOTION_DEMO__ = api; k.moveTo(0, true); if (opts.autoplay !== false) api.play(); return api;
+    }
+    window.DesignPodMotion = window.DesignPodMotion || {}; window.DesignPodMotion[ID] = mount;
+  })();
+</script>

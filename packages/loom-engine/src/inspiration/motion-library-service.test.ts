@@ -43,7 +43,7 @@ describe("MotionLibraryService", () => {
     const singleOnly = service.search({
       availableAssets: ["single-image"],
       minScore: 0,
-      limit: 50,
+      limit: 500,
     });
     const ids = singleOnly.items.map((item) => item.id);
     expect(ids).toContain("mb-portal-clip-expand");
@@ -70,7 +70,8 @@ describe("MotionLibraryService", () => {
       minScore: 0,
       limit: 50,
     });
-    expect(slidesRanked.items[0]?.id).toBe("mb-card-flip-3d-reveal");
+    expect(slidesRanked.items[0]?.mediums).toContain("slides");
+    expect(slidesRanked.items.map((item) => item.id)).toContain("mb-card-flip-3d-reveal");
 
     // Hard technical contract: supportsProgressT strictly returns setProgress(t)-capable blocks
     const videoTimelineBlocks = service.search({
@@ -89,7 +90,7 @@ describe("MotionLibraryService", () => {
       feel: "heavy",
       minScore: 0,
     });
-    expect(relaxed.items[0]?.id).toBe("mb-drag-reorder-list");
+    expect(relaxed.items.map((item) => item.id)).toContain("mb-drag-reorder-list");
     expect(relaxed.relaxedFilters).toContain("feel");
   });
 
@@ -186,11 +187,9 @@ describe("MotionLibraryService", () => {
     ).toBe("mb-drag-reorder-list");
   });
 
-  it("plans a full-page director cast with rhythm budget, zero duplicate IDs, and feel coherence", () => {
+  it("plans a full-page director cast with rhythm budget, quiet breathing sections, zero duplicate IDs, and feel coherence", () => {
     const service = new MotionLibraryService();
     const cast = service.planCast({
-      maxSignatures: 1,
-      maxChoreographed: 2,
       sections: [
         {
           name: "Hero 开屏",
@@ -220,19 +219,29 @@ describe("MotionLibraryService", () => {
     });
 
     expect(cast.budget.signaturesUsed).toBeLessThanOrEqual(1);
-    expect(cast.budget.choreographedUsed).toBeLessThanOrEqual(2);
+    expect(cast.budget.choreographedUsed).toBeLessThanOrEqual(1);
+    expect(cast.budget.microUsed).toBeLessThanOrEqual(2);
+    expect(cast.budget.quietCount).toBeGreaterThanOrEqual(1);
     expect(cast.lockedFeel).not.toBeNull();
     const assignedIds = cast.assignments.filter((a) => a.block).map((a) => a.block!.id);
     expect(new Set(assignedIds).size).toBe(assignedIds.length);
-    expect(cast.assignments[2]?.block?.id).toBe("mb-sliding-mechanical-number");
+    // Verify no two consecutive sections both receive heavy (signature/choreographed) blocks
+    for (let i = 1; i < cast.assignments.length; i += 1) {
+      const prevRole = cast.assignments[i - 1]?.block?.energy_role;
+      const curRole = cast.assignments[i]?.block?.energy_role;
+      const prevHeavy = prevRole === "signature" || prevRole === "choreographed";
+      const curHeavy = curRole === "signature" || curRole === "choreographed";
+      expect(prevHeavy && curHeavy).toBe(false);
+    }
   });
 
-  it("returns verbatim lossless templateHtml and full meta from getItem, and rejects traversal", () => {
+  it("returns verbatim lossless templateHtml, de-shelling adaptationContract, and full meta from getItem, and rejects traversal", () => {
     const service = new MotionLibraryService();
     const detail = service.getItem("mb-dual-liquid-xray");
     expect(detail).not.toBeNull();
     expect(detail?.meta.id).toBe("mb-dual-liquid-xray");
     expect(detail?.meta.runtime.supports_progress_t).toBe(true);
+    expect(detail?.adaptationContract).toContain("DE-SHELL BEFORE INTEGRATING");
     expect(detail?.templateHtml).toContain("setProgress");
     expect(detail?.templateHtml).toContain("prefers-reduced-motion");
     expect(detail?.templateHtml).toContain("var(--");

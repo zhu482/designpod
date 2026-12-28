@@ -1,0 +1,137 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-glass-pill-dictation-typing",
+  "name": "磨砂玻璃胶囊语音听写转指令卡",
+  "name_en": "Frosted Glass Pill Dictation to Command Card",
+  "category": "interactions",
+  "tags": [
+    "glass-pill",
+    "dictation",
+    "voice-waveform",
+    "typing",
+    "backdrop-blur",
+    "command-card",
+    "磨砂玻璃",
+    "语音听写",
+    "声波胶囊",
+    "指令执行"
+  ],
+  "content_shape": "action-button",
+  "narrative_jobs": [
+    "reward-interaction",
+    "reveal-payoff"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "card-unit",
+  "mediums": [
+    "web",
+    "app",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "card"
+  ],
+  "intents": [
+    "feedback",
+    "reveal",
+    "showcase"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "smooth",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "定宽真磨砂玻璃胶囊以 1.22× 略近景缓落到位（景深虚化归零），右侧暖光按钮与内部左淡右浓渐层进入待命状态，5 根声波竖条轻柔起伏，光标先行后匀速打出听写语句，内嵌光与环境反光同步退去并弹出执行完成的指令确认卡。",
+  "use_when": [
+    "AI 语音输入、自然语言指令栏、快捷搜索与听写功能的质感展示",
+    "高能片段之间需要一段安静克制、有光影因果关系的呼吸拍",
+    "体现“开口输入 → 暖光让位 → 指令落定”状态反馈的交互原型"
+  ],
+  "avoid_when": [
+    "需要同时塞入多行复杂表单项的大型配置面板",
+    "不支持毛玻璃层叠且背景毫无光斑层次的纯平表格行"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏自动缩放胶囊宽度与字号，保留磨砂层次、声波条与下方指令确认卡",
+    "reduced_motion": "直接呈现输入完成的中性磨砂胶囊与下方已执行指令卡，静止声波条"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "prompt",
+      "type": "text",
+      "required": true,
+      "desc": "胶囊内匀速打出的语音听写指令文本"
+    },
+    {
+      "key": "result_title",
+      "type": "text",
+      "required": false,
+      "desc": "下方执行完成指令卡的标题"
+    },
+    {
+      "key": "result_meta",
+      "type": "text",
+      "required": false,
+      "desc": "指令卡右侧状态标签或耗时"
+    },
+    {
+      "key": "brand_caption",
+      "type": "text",
+      "required": false,
+      "desc": "底部极简品牌与交互提示文案"
+    }
+  ],
+  "params": {
+    "entry_scale": {
+      "default": 1.22,
+      "range": [
+        1.05,
+        1.35
+      ],
+      "desc": "胶囊出场落位前的初始放大倍率"
+    },
+    "glow_intensity": {
+      "default": 1.0,
+      "range": [
+        0.4,
+        1.4
+      ],
+      "desc": "待命暖光与环境晕光的强弱倍率"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:glass-pill-dictation-typing",
+    "license": "Apache-2.0"
+  }
+}

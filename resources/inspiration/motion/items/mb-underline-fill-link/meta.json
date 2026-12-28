@@ -1,0 +1,126 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-underline-fill-link",
+  "name": "底线升起反色填充链接",
+  "name_en": "Underline-to-Background Sweep Link",
+  "category": "typography",
+  "tags": [
+    "underline",
+    "highlight-sweep",
+    "editorial-link",
+    "invert-text",
+    "spring",
+    "typography",
+    "底线填充",
+    "反色扫掠",
+    "排版链接",
+    "微交互"
+  ],
+  "content_shape": "headline-only",
+  "narrative_jobs": [
+    "reward-interaction",
+    "focus-on-detail"
+  ],
+  "energy_role": "micro",
+  "footprint": "inline-control",
+  "mediums": [
+    "web",
+    "app"
+  ],
+  "drivers": [
+    "pointer",
+    "click"
+  ],
+  "placements": [
+    "inline",
+    "section",
+    "control"
+  ],
+  "intents": [
+    "navigate",
+    "feedback",
+    "callout"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.0,
+  "risk_tier": "safe",
+  "summary": "编辑型段落里的重点锚词默认带 2px 细底线，悬停或聚焦时底线沿弹簧曲线（k=300 / c=30）向上扫满整词并实时反相文字色彩（--ink → --bg），形成利落的双层裁切反白效果。",
+  "use_when": [
+    "杂志风宣言、关于我们、长文导语中的核心交互词与行动链接",
+    "追求零圆角、克制高对比度的瑞士/编辑排版微交互",
+    "需要同时兼容浅色纸感与深色黑曜石主题的反白锚词"
+  ],
+  "avoid_when": [
+    "容易折行成两行的超长句子链接（单行词组反色扫掠最干净）",
+    "无交互的纯视频导出或需要逐帧时间轴控制的场景"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": false,
+    "mobile_fallback": "触控轻点即触发完整反色扫掠并在松开后顺滑回落至 2px 细底线",
+    "reduced_motion": "关闭弹簧升起过程，保留瞬时底色反白与聚焦轮廓反馈"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部编辑栏标签"
+    },
+    {
+      "key": "copy",
+      "type": "node",
+      "required": true,
+      "desc": "包含高亮锚词的编辑段落文案"
+    }
+  ],
+  "params": {
+    "stiffness": {
+      "default": 300,
+      "range": [
+        160,
+        520
+      ],
+      "desc": "上游弹簧刚度系数 k"
+    },
+    "damping": {
+      "default": 30,
+      "range": [
+        14,
+        46
+      ],
+      "desc": "上游弹簧阻尼系数 c"
+    },
+    "underline_px": {
+      "default": 2,
+      "range": [
+        1,
+        5
+      ],
+      "desc": "静息态底线像素厚度"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "danielpetho/fancy:underline-to-background",
+    "license": "MIT"
+  }
+}

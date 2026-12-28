@@ -1,0 +1,356 @@
+<!-- MOTION BLOCK: mb-hover-text-scramble | 1:1 upstream ibelick/motion-primitives TextScramble (duration 0.8s, speed 0.04s, 62-char alphanumeric decode) -->
+<nav class="mb-tscr" data-motion-id="mb-hover-text-scramble" aria-label="DesignPod 命令索引">
+  <div class="mb-tscr__card">
+    <div class="mb-tscr__aura" aria-hidden="true"></div>
+    <header class="mb-tscr__head">
+      <span class="mb-tscr__eyebrow">
+        <span class="mb-tscr__dot" aria-hidden="true"></span>
+        COMMAND INDEX · 04
+      </span>
+      <span class="mb-tscr__hint">悬停或聚焦触发逐字解码</span>
+    </header>
+
+    <ul class="mb-tscr__list" data-slot="links">
+      <li class="mb-tscr__item">
+        <button class="mb-tscr__row is-selected" type="button" data-text="Canvas Architecture">
+          <span class="mb-tscr__idx" aria-hidden="true">01</span>
+          <span class="mb-tscr__label">Canvas Architecture</span>
+          <span class="mb-tscr__right" aria-hidden="true">
+            <span class="mb-tscr__sub">无限画布与图层编排</span>
+            <kbd class="mb-tscr__kbd">⌘1</kbd>
+            <svg class="mb-tscr__arrow" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10" />
+            </svg>
+          </span>
+        </button>
+      </li>
+      <li class="mb-tscr__item">
+        <button class="mb-tscr__row" type="button" data-text="Motion Choreography">
+          <span class="mb-tscr__idx" aria-hidden="true">02</span>
+          <span class="mb-tscr__label">Motion Choreography</span>
+          <span class="mb-tscr__right" aria-hidden="true">
+            <span class="mb-tscr__sub">物理曲线与时序导演</span>
+            <kbd class="mb-tscr__kbd">⌘2</kbd>
+            <svg class="mb-tscr__arrow" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10" />
+            </svg>
+          </span>
+        </button>
+      </li>
+      <li class="mb-tscr__item">
+        <button class="mb-tscr__row" type="button" data-text="Semantic Token Engine">
+          <span class="mb-tscr__idx" aria-hidden="true">03</span>
+          <span class="mb-tscr__label">Semantic Token Engine</span>
+          <span class="mb-tscr__right" aria-hidden="true">
+            <span class="mb-tscr__sub">语义色板与设计规范</span>
+            <kbd class="mb-tscr__kbd">⌘3</kbd>
+            <svg class="mb-tscr__arrow" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10" />
+            </svg>
+          </span>
+        </button>
+      </li>
+      <li class="mb-tscr__item">
+        <button class="mb-tscr__row" type="button" data-text="Production Code Export">
+          <span class="mb-tscr__idx" aria-hidden="true">04</span>
+          <span class="mb-tscr__label">Production Code Export</span>
+          <span class="mb-tscr__right" aria-hidden="true">
+            <span class="mb-tscr__sub">无损导出 HTML 与 React</span>
+            <kbd class="mb-tscr__kbd">⌘4</kbd>
+            <svg class="mb-tscr__arrow" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10" />
+            </svg>
+          </span>
+        </button>
+      </li>
+    </ul>
+  </div>
+</nav>
+<style data-motion-block="mb-hover-text-scramble">
+  .mb-tscr {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100%;
+    padding: clamp(20px, 4vw, 36px);
+    color: var(--ink);
+  }
+  .mb-tscr__card {
+    position: relative;
+    overflow: hidden;
+    width: min(740px, 100%);
+    padding: clamp(22px, 3vw, 30px);
+    border-radius: 26px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 18px 44px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-tscr__aura {
+    position: absolute;
+    top: -84px;
+    right: -64px;
+    width: 260px;
+    height: 210px;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent-soft, var(--line)) 28%, transparent) 0%,
+      color-mix(in srgb, var(--accent-warm, var(--line)) 12%, transparent) 52%,
+      transparent 76%
+    );
+    pointer-events: none;
+  }
+  .mb-tscr__head {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .mb-tscr__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-tscr__dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--ink);
+  }
+  .mb-tscr__hint {
+    font-size: 11.5px;
+    color: var(--muted);
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  .mb-tscr__list {
+    position: relative;
+    list-style: none;
+    margin: 6px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .mb-tscr__item {
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  }
+  .mb-tscr__item:last-child {
+    border-bottom: 0;
+  }
+  .mb-tscr__row {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 12px;
+    margin: 0;
+    border-radius: 14px;
+    text-align: left;
+    cursor: pointer;
+    outline: none;
+    transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .mb-tscr__row:hover,
+  .mb-tscr__row:focus-visible,
+  .mb-tscr__row.is-selected {
+    background: color-mix(in srgb, var(--ink) 4%, transparent);
+  }
+  .mb-tscr__row:focus-visible {
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 42%, transparent);
+  }
+  .mb-tscr__idx {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    transition: color 180ms ease;
+  }
+  .mb-tscr__label {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: clamp(15px, 2.2vw, 19px);
+    font-weight: 640;
+    letter-spacing: -0.02em;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: color 180ms ease;
+  }
+  .mb-tscr__row:hover .mb-tscr__idx,
+  .mb-tscr__row:focus-visible .mb-tscr__idx,
+  .mb-tscr__row.is-selected .mb-tscr__idx,
+  .mb-tscr__row:hover .mb-tscr__label,
+  .mb-tscr__row:focus-visible .mb-tscr__label,
+  .mb-tscr__row.is-selected .mb-tscr__label {
+    color: var(--ink);
+  }
+  .mb-tscr__right {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    white-space: nowrap;
+  }
+  .mb-tscr__sub {
+    font-size: 12.5px;
+    color: var(--muted);
+    transition: color 180ms ease;
+  }
+  .mb-tscr__row:hover .mb-tscr__sub,
+  .mb-tscr__row:focus-visible .mb-tscr__sub {
+    color: var(--ink);
+  }
+  .mb-tscr__kbd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 3px 7px;
+    border-radius: 7px;
+    border: 1px solid var(--line);
+    background: var(--surface-subtle, var(--bg));
+    color: var(--muted);
+  }
+  .mb-tscr__arrow {
+    color: var(--muted);
+    flex-shrink: 0;
+    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), color 180ms ease;
+  }
+  .mb-tscr__row:hover .mb-tscr__arrow,
+  .mb-tscr__row:focus-visible .mb-tscr__arrow,
+  .mb-tscr__row.is-selected .mb-tscr__arrow {
+    color: var(--ink);
+    transform: translate(2px, -2px);
+  }
+  @media (max-width: 620px) {
+    .mb-tscr__head {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .mb-tscr__sub,
+    .mb-tscr__kbd {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-tscr__row,
+    .mb-tscr__idx,
+    .mb-tscr__label,
+    .mb-tscr__sub,
+    .mb-tscr__arrow {
+      transition: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-hover-text-scramble">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-hover-text-scramble"] = function mountHoverTextScramble(root, opts = {}) {
+    if (!root) return { destroy() {} };
+    const rows = Array.from(root.querySelectorAll(".mb-tscr__row"));
+    if (!rows.length) return { destroy() {} };
+
+    // Verbatim upstream ibelick/motion-primitives TextScramble defaults
+    const DEFAULT_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    const duration = typeof opts.duration_sec === "number" ? opts.duration_sec : 0.8;
+    const speed = typeof opts.speed_sec === "number" ? opts.speed_sec : 0.04;
+    const characterSet = typeof opts.character_set === "string" && opts.character_set.length > 0
+      ? opts.character_set
+      : DEFAULT_CHARS;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const activeTimers = new Map();
+    const handlers = [];
+
+    function stopScramble(labelEl, text) {
+      const existing = activeTimers.get(labelEl);
+      if (existing) {
+        clearInterval(existing);
+        activeTimers.delete(labelEl);
+      }
+      labelEl.textContent = text;
+    }
+
+    function runScramble(labelEl, text) {
+      if (reduced || !labelEl || !text) return;
+      if (activeTimers.has(labelEl)) return;
+
+      const steps = duration / speed;
+      let step = 0;
+
+      const timer = setInterval(() => {
+        let scrambled = "";
+        const progress = step / steps;
+
+        for (let i = 0; i < text.length; i++) {
+          if (text[i] === " ") {
+            scrambled += " ";
+            continue;
+          }
+          if (progress * text.length > i) {
+            scrambled += text[i];
+          } else {
+            scrambled += characterSet[Math.floor(Math.random() * characterSet.length)];
+          }
+        }
+
+        labelEl.textContent = scrambled;
+        step++;
+
+        if (step > steps) {
+          stopScramble(labelEl, text);
+        }
+      }, speed * 1000);
+
+      activeTimers.set(labelEl, timer);
+    }
+
+    rows.forEach((row) => {
+      const labelEl = row.querySelector(".mb-tscr__label");
+      const originalText = (row.dataset.text || labelEl?.textContent || "").trim();
+      if (!labelEl || !originalText) return;
+
+      row.setAttribute("aria-label", originalText);
+
+      const onEnter = () => runScramble(labelEl, originalText);
+      const onFocus = () => runScramble(labelEl, originalText);
+      const onClick = () => {
+        rows.forEach((r) => r.classList.remove("is-selected"));
+        row.classList.add("is-selected");
+        stopScramble(labelEl, originalText);
+        runScramble(labelEl, originalText);
+      };
+
+      row.addEventListener("pointerenter", onEnter);
+      row.addEventListener("focus", onFocus);
+      row.addEventListener("click", onClick);
+      handlers.push(
+        [row, "pointerenter", onEnter],
+        [row, "focus", onFocus],
+        [row, "click", onClick]
+      );
+    });
+
+    return {
+      destroy() {
+        activeTimers.forEach((timer) => clearInterval(timer));
+        activeTimers.clear();
+        handlers.forEach(([el, evt, fn]) => el.removeEventListener(evt, fn));
+      },
+    };
+  };
+</script>

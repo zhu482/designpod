@@ -1,0 +1,125 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-morphing-popover-note",
+  "name": "按钮原地变形气泡备注框",
+  "name_en": "Morphing Popover Note",
+  "category": "interactions",
+  "tags": [
+    "morphing-popover",
+    "shared-layout",
+    "flip",
+    "note",
+    "feedback",
+    "popover",
+    "原地变形",
+    "气泡备注",
+    "共享元素",
+    "输入框"
+  ],
+  "content_shape": "action-button",
+  "narrative_jobs": [
+    "reward-interaction",
+    "focus-on-detail"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "card-unit",
+  "mediums": [
+    "web",
+    "app"
+  ],
+  "drivers": [
+    "click"
+  ],
+  "placements": [
+    "card",
+    "control",
+    "modal"
+  ],
+  "intents": [
+    "morph",
+    "feedback"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.2,
+  "risk_tier": "safe",
+  "summary": "点击按钮后，容器以紧凑弹簧原地变形展开为悬浮备注面板，按钮文字同步位移为输入框引导标签；输入时标签自动淡出，提交、点击外部或按 Esc 后沿原路径丝滑收回。",
+  "use_when": [
+    "画布批注、设计评审或文档段落的轻量快速备注入口",
+    "希望避免生硬弹出菜单、保持空间连续感的反馈表单",
+    "需要把高频操作收拢为单颗简洁按钮的极简工具栏"
+  ],
+  "avoid_when": [
+    "包含大量字段、附件上传或多步骤校验的复杂表单",
+    "无点击交互的纯视频或静态演示画面"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": false,
+    "mobile_fallback": "移动端自动限制最大宽度为视口 92%，保留紧凑弹簧原地变形",
+    "reduced_motion": "禁用几何变形过渡，改为即时清晰显隐备注面板"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "trigger_label",
+      "type": "text",
+      "required": true,
+      "desc": "触发按钮文案与输入框浮层引导标签"
+    },
+    {
+      "key": "submit_label",
+      "type": "text",
+      "required": false,
+      "desc": "提交按钮文案"
+    },
+    {
+      "key": "context_title",
+      "type": "text",
+      "required": false,
+      "desc": "备注所关联的评审对象标题"
+    }
+  ],
+  "params": {
+    "duration_ms": {
+      "default": 280,
+      "range": [
+        180,
+        520
+      ],
+      "desc": "弹簧原地变形参考时长（毫秒）"
+    },
+    "bounce": {
+      "default": 0.05,
+      "range": [
+        0,
+        0.35
+      ],
+      "desc": "弹簧回弹系数（越小越干脆紧凑）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "ibelick/motion-primitives:morphing-popover",
+    "license": "MIT"
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-text-block-wipe-transition",
+  "name": "双色色块擦除章节标题切换",
+  "name_en": "Editorial Block Wipe Headline Transition",
+  "category": "typography",
+  "tags": [
+    "block-wipe",
+    "scaleX",
+    "chapter-swap",
+    "headline",
+    "expo-easing",
+    "editorial",
+    "色块擦除",
+    "章节切换",
+    "标题转场",
+    "排版"
+  ],
+  "content_shape": "headline-only",
+  "narrative_jobs": [
+    "unpack-steps",
+    "reveal-payoff"
+  ],
+  "energy_role": "signature",
+  "feel": "crisp",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "click",
+    "timeline"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "card"
+  ],
+  "intents": [
+    "morph",
+    "reveal",
+    "showcase"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "quality_score": 9.2,
+  "risk_tier": "safe",
+  "summary": "多章节大字报标题与导语转场。通过主色与暖色双层色块翻转 transform-origin（左进 0→1 覆盖旧词、右出 1→0 揭开新词），同步联动词组遮罩滑动与指数级缓动，支持点击切章、自动巡检与 t∈[0,1] 精确控制。",
+  "use_when": [
+    "品牌宣言、产品核心主张或发布会三大章节的醒目切换",
+    "PPT 级标题页过渡与关键论点节奏推进",
+    "需要高张力纯排版转场而不依赖摄影素材时"
+  ],
+  "avoid_when": [
+    "需要同时对照多个数据表格或复杂交互控件",
+    "用户频繁快速检索且不希望转场打断阅读的后台列表"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "等比收窄大字号并保留行级色块擦除与点击切换章节",
+    "reduced_motion": "禁用色块缩放与词组位移，切换章节时改为干脆的直接替换"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部章节系列标识"
+    },
+    {
+      "key": "chapters",
+      "type": "list",
+      "required": false,
+      "desc": "可切换的 3 个章节（含大标题双行、导语与标签信息）"
+    }
+  ],
+  "params": {
+    "wipe_ms": {
+      "default": 880,
+      "range": [480, 1400],
+      "desc": "单次章节双色色块擦除切换总时长（毫秒）"
+    },
+    "stagger_ms": {
+      "default": 90,
+      "range": [0, 180],
+      "desc": "相邻行色块擦除的错峰延迟（毫秒）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "codrops/TextBlockTransitions",
+    "license": "MIT"
+  }
+}

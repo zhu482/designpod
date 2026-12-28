@@ -1,0 +1,569 @@
+<!--
+  DesignPod Motion Block: mb-fluted-glass-optical-hero
+  Act 01 from CurveStudio — pure vanilla HTML/CSS/JS reconstruction:
+  - Monochrome breathing CSS ambient light field (zero WebGL/CDN dependency)
+  - Crisp 18px vertical fluted glass refraction ribs with power3InOut horizontal glide
+  - Radially feathered hardware silhouette + crisp display typography
+  - Exact 3-speed layered exit (fluted sheen shift, headline lift/fade, lagging bg scale 1->0.92 & blur, echo rise)
+  - 120Hz frame-rate-independent exponential damping: 1 - Math.exp(-dt * 7.8)
+-->
+<section
+  class="dp-mb mb-fg"
+  data-motion-id="mb-fluted-glass-optical-hero"
+  data-full-bleed="true"
+  style="position: relative; width: 100%; height: 100vh; min-height: 314px; overflow: hidden;"
+  aria-label="光学长虹玻璃景深定场"
+>
+  <style>
+    .mb-fg {
+      --fg-bg: color-mix(in srgb, var(--bg) 92%, var(--surface) 8%);
+      --fg-ink: var(--ink);
+      --fg-muted: color-mix(in srgb, var(--ink) 52%, transparent);
+      --fg-subtle: color-mix(in srgb, var(--ink) 40%, transparent);
+      --fg-orb-1: color-mix(in srgb, var(--ink) 10%, transparent);
+      --fg-orb-2: color-mix(in srgb, var(--ink) 7%, transparent);
+      --fg-orb-3: color-mix(in srgb, var(--surface) 88%, transparent);
+      --fg-rib-hi: rgba(255, 255, 255, 0.78);
+      --fg-rib-lo: rgba(12, 13, 16, 0.115);
+      --fg-rib-blend: normal;
+      --fg-vig-mid: color-mix(in srgb, var(--bg) 18%, transparent);
+      --fg-vig-edge: color-mix(in srgb, var(--ink) 14%, var(--bg) 86%);
+      --fg-obj-blend: multiply;
+      --fg-obj-filter: grayscale(1) contrast(1.06) brightness(1.08);
+      --fg-obj-op-base: 0.34;
+      --fg-title-shadow: 0 12px 36px rgba(255, 255, 255, 0.6);
+
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      min-height: 314px;
+      overflow: hidden;
+      background: var(--fg-bg);
+      color: var(--fg-ink);
+      font-family: "SF Pro Display", "PingFang SC", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    html[data-preview-theme="obsidian"] .mb-fg,
+    html[data-theme="obsidian"] .mb-fg,
+    [data-theme="obsidian"] .mb-fg {
+      --fg-bg: color-mix(in srgb, var(--bg) 68%, rgba(4, 5, 7, 1) 32%);
+      --fg-ink: rgba(245, 245, 247, 1);
+      --fg-muted: rgba(255, 255, 255, 0.52);
+      --fg-subtle: rgba(255, 255, 255, 0.42);
+      --fg-orb-1: rgba(42, 45, 53, 0.72);
+      --fg-orb-2: rgba(23, 25, 30, 0.92);
+      --fg-orb-3: rgba(12, 13, 16, 0.94);
+      --fg-rib-hi: rgba(255, 255, 255, 0.056);
+      --fg-rib-lo: rgba(0, 0, 0, 0.24);
+      --fg-rib-blend: screen;
+      --fg-vig-mid: rgba(8, 9, 11, 0.08);
+      --fg-vig-edge: rgba(8, 9, 11, 0.92);
+      --fg-obj-blend: lighten;
+      --fg-obj-filter: grayscale(0.86) contrast(1.16) brightness(0.88);
+      --fg-obj-op-base: 0.56;
+      --fg-title-shadow: 0 18px 60px rgba(0, 0, 0, 0.58);
+    }
+
+    .mb-fg__mono {
+      font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mb-fg__stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--fg-bg);
+      will-change: opacity;
+    }
+
+    .mb-fg__bg {
+      position: absolute;
+      inset: -5%;
+      width: 110%;
+      height: 110%;
+      will-change: transform, filter;
+      transform-origin: center center;
+    }
+
+    .mb-fg__ambient {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: radial-gradient(ellipse 88% 82% at 50% 48%, var(--fg-orb-3) 0%, var(--fg-bg) 100%);
+    }
+
+    .mb-fg__orb {
+      position: absolute;
+      border-radius: 999px;
+      filter: blur(clamp(38px, 6vw, 84px));
+      will-change: transform;
+      pointer-events: none;
+    }
+
+    .mb-fg__orb--a {
+      width: 62%;
+      height: 76%;
+      left: -8%;
+      top: -12%;
+      background: radial-gradient(circle, var(--fg-orb-1) 0%, transparent 68%);
+    }
+
+    .mb-fg__orb--b {
+      width: 58%;
+      height: 72%;
+      right: -10%;
+      bottom: -14%;
+      background: radial-gradient(circle, var(--fg-orb-2) 0%, transparent 70%);
+    }
+
+    .mb-fg__orb--c {
+      width: 48%;
+      height: 54%;
+      left: 26%;
+      top: 18%;
+      background: radial-gradient(circle, var(--fg-orb-1) 0%, transparent 72%);
+      opacity: 0.72;
+    }
+
+    .mb-fg__ribs {
+      position: absolute;
+      inset: -40px -100px;
+      background-image: repeating-linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0) 0px,
+        var(--fg-rib-hi) 2px,
+        rgba(255, 255, 255, 0.014) 6px,
+        var(--fg-rib-lo) 15px,
+        var(--fg-rib-hi) 17px,
+        rgba(255, 255, 255, 0) 18px
+      );
+      mix-blend-mode: var(--fg-rib-blend);
+      opacity: 0.88;
+      will-change: transform;
+      pointer-events: none;
+    }
+
+    .mb-fg__vignette {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(
+        ellipse 72% 68% at 50% 48%,
+        var(--fg-vig-mid) 0%,
+        color-mix(in srgb, var(--fg-vig-edge) 55%, transparent) 66%,
+        var(--fg-vig-edge) 100%
+      );
+      pointer-events: none;
+    }
+
+    .mb-fg__object {
+      position: absolute;
+      left: 50%;
+      top: 54%;
+      width: min(720px, 68vw);
+      transform: translate3d(-50%, -50%, 0);
+      opacity: var(--fg-obj-op-base);
+      pointer-events: none;
+      will-change: transform, opacity;
+      mask-image: radial-gradient(ellipse 49% 46% at 50% 50%, rgba(0, 0, 0, 1) 28%, transparent 78%);
+      -webkit-mask-image: radial-gradient(ellipse 49% 46% at 50% 50%, rgba(0, 0, 0, 1) 28%, transparent 78%);
+    }
+
+    .mb-fg__object img {
+      display: block;
+      width: 100%;
+      height: auto;
+      filter: var(--fg-obj-filter);
+      mix-blend-mode: var(--fg-obj-blend);
+    }
+
+    .mb-fg__hero {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 0 clamp(20px, 4vw, 48px);
+      will-change: transform, opacity;
+      z-index: 3;
+    }
+
+    .mb-fg__eyebrow {
+      display: inline-block;
+      font-size: clamp(9px, 1.05vw, 11px);
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--fg-muted);
+    }
+
+    .mb-fg__title {
+      margin: clamp(12px, 2vh, 20px) 0 0;
+      font-size: clamp(38px, 8.6vw, 112px);
+      font-weight: 600;
+      line-height: 1.02;
+      letter-spacing: -0.04em;
+      color: var(--fg-ink);
+      text-shadow: var(--fg-title-shadow);
+    }
+
+    .mb-fg__sub {
+      margin: clamp(14px, 2.4vh, 24px) 0 0;
+      font-size: clamp(9px, 1vw, 11px);
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--fg-subtle);
+    }
+
+    .mb-fg__echo {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 0 clamp(20px, 4vw, 48px);
+      opacity: 0;
+      will-change: transform, opacity;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .mb-fg__echo-line {
+      margin: clamp(10px, 1.8vh, 16px) 0 0;
+      font-size: clamp(22px, 3.8vw, 48px);
+      font-weight: 400;
+      letter-spacing: -0.03em;
+      line-height: 1.18;
+      color: var(--fg-ink);
+    }
+
+    .mb-fg__hud {
+      position: absolute;
+      left: clamp(16px, 2.6vw, 28px);
+      right: clamp(16px, 2.6vw, 28px);
+      bottom: clamp(12px, 2.2vh, 20px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: clamp(8.5px, 0.9vw, 10px);
+      letter-spacing: 0.1em;
+      color: var(--fg-subtle);
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    .mb-fg__meter {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mb-fg__bar {
+      position: relative;
+      width: 36px;
+      height: 1px;
+      background: color-mix(in srgb, var(--fg-ink) 16%, transparent);
+      overflow: hidden;
+    }
+
+    .mb-fg__bar-fill {
+      position: absolute;
+      inset: 0;
+      background: var(--fg-ink);
+      transform-origin: left center;
+      transform: scaleX(0);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mb-fg__bg,
+      .mb-fg__ribs,
+      .mb-fg__object,
+      .mb-fg__hero,
+      .mb-fg__echo {
+        transform: none !important;
+        filter: none !important;
+      }
+      .mb-fg__object {
+        transform: translate3d(-50%, -50%, 0) !important;
+      }
+      .mb-fg__hero { opacity: 1 !important; }
+      .mb-fg__echo { opacity: 0 !important; }
+    }
+  </style>
+
+  <div class="mb-fg__stage" data-role="stage">
+    <div class="mb-fg__bg" data-role="bg" aria-hidden="true">
+      <div class="mb-fg__ambient">
+        <div class="mb-fg__orb mb-fg__orb--a" data-role="orbA"></div>
+        <div class="mb-fg__orb mb-fg__orb--b" data-role="orbB"></div>
+        <div class="mb-fg__orb mb-fg__orb--c" data-role="orbC"></div>
+      </div>
+      <div class="mb-fg__ribs" data-role="ribs"></div>
+      <div class="mb-fg__vignette"></div>
+    </div>
+
+    <div class="mb-fg__object" data-role="object" aria-hidden="true">
+      <img data-slot="outer" alt="" draggable="false" />
+    </div>
+
+    <div class="mb-fg__hero" data-role="hero">
+      <span class="mb-fg__eyebrow mb-fg__mono">01 · OPTICAL FLUTED GLASS</span>
+      <h1 class="mb-fg__title">克制秩序<br />空间物理</h1>
+      <p class="mb-fg__sub mb-fg__mono">OBSIDIAN TITANIUM · 120 HZ</p>
+    </div>
+
+    <div class="mb-fg__echo" data-role="echo">
+      <span class="mb-fg__eyebrow mb-fg__mono">SILENT RESOLUTION</span>
+      <p class="mb-fg__echo-line">让光影在微秒之间呼吸</p>
+    </div>
+
+    <div class="mb-fg__hud mb-fg__mono" aria-hidden="true">
+      <span data-role="phase">停顿定格</span>
+      <span class="mb-fg__meter">
+        <span class="mb-fg__bar"><span class="mb-fg__bar-fill" data-role="fill"></span></span>
+        <span data-role="pct">50%</span>
+      </span>
+    </div>
+  </div>
+</section>
+
+<script>
+  (function () {
+    const BLOCK_ID = "mb-fluted-glass-optical-hero";
+
+    // @dp-motion-kernel
+    const clamp = (v, min = 0, max = 1) => (v < min ? min : v > max ? max : v);
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const mapRange = (p, a, b) => (b === a ? 0 : clamp((p - a) / (b - a)));
+    const power3InOut = (t) => {
+      const x = clamp(t);
+      return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    };
+    const quartOut = (t) => 1 - Math.pow(1 - clamp(t), 4);
+    const expoOut = (t) => {
+      const x = clamp(t);
+      return x >= 1 ? 1 : 1 - Math.pow(2, -10 * x);
+    };
+
+    function phaseLabel(p) {
+      if (p < 0.12) return "蓄力";
+      if (p < 0.55) return "主推进";
+      if (p < 0.85) return "停顿定格";
+      return "收尾";
+    }
+
+    // Maps movie timeline u in [0, 1] onto CurveStudio Act 01 curve p
+    // so u = 0.50 lands squarely on the crystal-clear fluted glass hero (p ≈ 0.16),
+    // u = 0.54..0.90 executes the full 3-speed layered exit, and u = 0.90..1.00 softly crossfades back.
+    function timelineToCurveP(u) {
+      if (u <= 0.12) return lerp(0.0, 0.05, power3InOut(u / 0.12));
+      if (u <= 0.50) return lerp(0.05, 0.16, mapRange(u, 0.12, 0.50));
+      if (u <= 0.90) return lerp(0.16, 0.96, mapRange(u, 0.50, 0.90));
+      return 0.96;
+    }
+
+    function applyProgress(nodes, u, isDark, reduced) {
+      const x = clamp(u);
+      const loopFade = reduced ? 1 : x < 0.06 ? quartOut(x / 0.06) : x > 0.92 ? 1 - power3InOut((x - 0.92) / 0.08) : 1;
+      nodes.stage.style.opacity = loopFade.toFixed(3);
+
+      const p = reduced ? 0.12 : timelineToCurveP(x);
+      const ribsT = power3InOut(mapRange(p, 0.08, 0.90));
+      const heroLiftT = quartOut(mapRange(p, 0.16, 0.78));
+      const heroFadeT = power3InOut(mapRange(p, 0.22, 0.72));
+      const bgRecedeT = quartOut(mapRange(p, 0.20, 0.93));
+      const objRecedeT = quartOut(mapRange(p, 0.18, 0.88));
+      const echoT = expoOut(mapRange(p, 0.55, 0.90));
+
+      // Deterministic breathing monochrome ambient light field
+      const drift = x * Math.PI * 2;
+      nodes.orbA.style.transform = `translate3d(${(Math.sin(drift) * 6).toFixed(2)}%, ${(Math.cos(drift) * 4).toFixed(2)}%, 0) scale(${(1 + Math.sin(drift) * 0.06).toFixed(3)})`;
+      nodes.orbB.style.transform = `translate3d(${(-Math.cos(drift) * 6).toFixed(2)}%, ${(Math.sin(drift) * 5).toFixed(2)}%, 0) scale(${(1 - Math.cos(drift) * 0.05).toFixed(3)})`;
+      nodes.orbC.style.transform = `translate3d(${(Math.sin(drift + 1.4) * 5).toFixed(2)}%, ${(Math.cos(drift + 0.8) * 4).toFixed(2)}%, 0)`;
+
+      nodes.ribs.style.transform = `translate3d(${lerp(0, -56, ribsT).toFixed(2)}px, 0, 0)`;
+
+      const bgS = lerp(1, 0.92, bgRecedeT);
+      const bgBlur = lerp(0, 8, bgRecedeT);
+      nodes.bg.style.transform = `scale(${bgS.toFixed(4)})`;
+      nodes.bg.style.filter = `blur(${bgBlur.toFixed(2)}px)`;
+
+      const objS = lerp(1, 0.90, objRecedeT);
+      const objY = lerp(0, 26, objRecedeT);
+      const objBase = isDark ? 0.56 : 0.34;
+      const objOp = lerp(objBase, objBase * 0.18, objRecedeT);
+      nodes.object.style.transform = `translate3d(-50%, calc(-50% + ${objY.toFixed(2)}px), 0) scale(${objS.toFixed(4)})`;
+      nodes.object.style.opacity = objOp.toFixed(3);
+
+      const heroY = lerp(0, -42, heroLiftT);
+      nodes.hero.style.transform = `translate3d(0, ${heroY.toFixed(2)}px, 0)`;
+      nodes.hero.style.opacity = (1 - heroFadeT).toFixed(3);
+
+      const echoY = lerp(28, 0, echoT);
+      nodes.echo.style.transform = `translate3d(0, ${echoY.toFixed(2)}px, 0)`;
+      nodes.echo.style.opacity = echoT.toFixed(3);
+
+      nodes.phase.textContent = phaseLabel(p);
+      nodes.pct.textContent = `${Math.round(x * 100)}%`;
+      nodes.fill.style.transform = `scaleX(${x.toFixed(4)})`;
+    }
+    // /@dp-motion-kernel
+
+    function detectDark() {
+      const h = document.documentElement;
+      return h.getAttribute("data-preview-theme") === "obsidian" || h.getAttribute("data-theme") === "obsidian";
+    }
+
+    function mount(root, opts) {
+      if (!root) return null;
+      if (root.__dpMounted && root.__dpApi) return root.__dpApi;
+
+      const nodes = {
+        stage: root.querySelector('[data-role="stage"]'),
+        bg: root.querySelector('[data-role="bg"]'),
+        orbA: root.querySelector('[data-role="orbA"]'),
+        orbB: root.querySelector('[data-role="orbB"]'),
+        orbC: root.querySelector('[data-role="orbC"]'),
+        ribs: root.querySelector('[data-role="ribs"]'),
+        object: root.querySelector('[data-role="object"]'),
+        hero: root.querySelector('[data-role="hero"]'),
+        echo: root.querySelector('[data-role="echo"]'),
+        phase: root.querySelector('[data-role="phase"]'),
+        pct: root.querySelector('[data-role="pct"]'),
+        fill: root.querySelector('[data-role="fill"]'),
+      };
+
+      const reduced = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+      const CYCLE_MS = 8400;
+
+      let playing = false;
+      let destroyed = false;
+      let rafId = 0;
+      let lastTs = 0;
+      let targetU = 0.5;
+      let smoothU = 0.5;
+      let manualMode = false;
+      let idleTimer = 0;
+
+      function render() {
+        applyProgress(nodes, smoothU, detectDark(), reduced);
+      }
+
+      function tick(now) {
+        if (destroyed) return;
+        const dt = lastTs ? Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000)) : 0.016;
+        lastTs = now;
+
+        if (!manualMode && playing && !reduced) {
+          targetU = (targetU + (dt * 1000) / CYCLE_MS) % 1;
+          if (targetU < smoothU - 0.5) smoothU = targetU;
+        }
+
+        const alpha = 1 - Math.exp(-dt * 7.8);
+        smoothU += (targetU - smoothU) * alpha;
+        if (Math.abs(targetU - smoothU) < 0.00012) smoothU = targetU;
+
+        render();
+
+        if (playing || manualMode) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+        }
+      }
+
+      function ensureRaf() {
+        if (!rafId && !destroyed) {
+          lastTs = 0;
+          rafId = requestAnimationFrame(tick);
+        }
+      }
+
+      function onWheel(ev) {
+        ev.preventDefault();
+        manualMode = true;
+        clearTimeout(idleTimer);
+        const step = (ev.deltaY || ev.deltaX) / 960;
+        targetU = clamp(targetU + step);
+        ensureRaf();
+        idleTimer = setTimeout(() => {
+          manualMode = false;
+          if (playing) ensureRaf();
+        }, 2400);
+      }
+
+      const mo = typeof MutationObserver !== "undefined" ? new MutationObserver(render) : null;
+      if (mo) mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-preview-theme", "data-theme"] });
+      nodes.stage.addEventListener("wheel", onWheel, { passive: false });
+
+      render();
+
+      const api = {
+        ownsLoop: true,
+        setProgress(t) {
+          const val = clamp(Number(t) || 0);
+          playing = false;
+          manualMode = false;
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+          targetU = val;
+          smoothU = val;
+          render();
+        },
+        play() {
+          playing = true;
+          manualMode = false;
+          ensureRaf();
+        },
+        pause() {
+          playing = false;
+          manualMode = false;
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        },
+        replay() {
+          manualMode = false;
+          targetU = 0;
+          smoothU = 0;
+          render();
+          playing = true;
+          ensureRaf();
+        },
+        destroy() {
+          destroyed = true;
+          playing = false;
+          manualMode = false;
+          clearTimeout(idleTimer);
+          if (rafId) cancelAnimationFrame(rafId);
+          if (mo) mo.disconnect();
+          nodes.stage.removeEventListener("wheel", onWheel);
+          if (window.__MOTION_DEMO__ === api) delete window.__MOTION_DEMO__;
+          delete root.__dpMounted;
+          delete root.__dpApi;
+        },
+      };
+
+      root.__dpMounted = true;
+      root.__dpApi = api;
+      root.setMotionProgress = api.setProgress;
+      window.__MOTION_DEMO__ = api;
+
+      if (!opts || opts.autoplay !== false) api.play();
+      return api;
+    }
+
+    window.__DP_MOTION_BLOCK__ = { mount };
+    window.DesignPodMotion = window.DesignPodMotion || {};
+    window.DesignPodMotion[BLOCK_ID] = mount;
+  })();
+</script>

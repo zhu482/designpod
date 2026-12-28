@@ -1,0 +1,457 @@
+<!-- MOTION BLOCK: mb-scroll-layout-flip-grid | MIT adapted from codrops/ScrollBasedLayoutAnimations | continuous FLIP geometry morph between Dense Bento, Horizontal Filmstrip & Focal Split | wheel, toggle, auto-preview & setMotionProgress(t) -->
+<section class="mb-flp" data-motion-id="mb-scroll-layout-flip-grid">
+  <header class="mb-flp__head">
+    <div class="mb-flp__hgroup">
+      <span class="mb-flp__eyebrow" data-slot="eyebrow">
+        <i class="mb-flp__dot" aria-hidden="true"></i>
+        FLIP LAYOUT MORPH · 3 STATES
+      </span>
+      <h2 class="mb-flp__title" data-slot="headline">滚动驱动 FLIP 网格变形</h2>
+    </div>
+    <div class="mb-flp__switch" role="tablist" aria-label="布局模式切换">
+      <button class="mb-flp__btn is-active" type="button" role="tab" aria-selected="true" data-mode="0">便当网格</button>
+      <button class="mb-flp__btn" type="button" role="tab" aria-selected="false" data-mode="1">胶片横条</button>
+      <button class="mb-flp__btn" type="button" role="tab" aria-selected="false" data-mode="2">焦点分栏</button>
+    </div>
+  </header>
+
+  <div class="mb-flp__stage" tabindex="0" aria-label="FLIP 布局变形画廊，支持滚轮切换">
+    <article class="mb-flp__card" data-card="0">
+      <img class="mb-flp__img" data-slot="photo_1" alt="极简工作台自然光影" />
+      <div class="mb-flp__scrim" aria-hidden="true"></div>
+      <span class="mb-flp__idx">01</span>
+      <span class="mb-flp__label">器物光线</span>
+    </article>
+
+    <article class="mb-flp__card" data-card="1">
+      <img class="mb-flp__img" data-slot="photo_2" alt="现代建筑玻璃棱镜光影" />
+      <div class="mb-flp__scrim" aria-hidden="true"></div>
+      <span class="mb-flp__idx">02</span>
+      <span class="mb-flp__label">玻璃棱镜</span>
+    </article>
+
+    <article class="mb-flp__card" data-card="2">
+      <img class="mb-flp__img" data-slot="photo_3" alt="参数曲面雕塑光影" />
+      <div class="mb-flp__scrim" aria-hidden="true"></div>
+      <span class="mb-flp__idx">03</span>
+      <span class="mb-flp__label">曲面张力</span>
+    </article>
+
+    <article class="mb-flp__card" data-card="3">
+      <img class="mb-flp__img" data-slot="photo_4" alt="雾紫极简雪坡留白" />
+      <div class="mb-flp__scrim" aria-hidden="true"></div>
+      <span class="mb-flp__idx">04</span>
+      <span class="mb-flp__label">雾紫雪坡</span>
+    </article>
+  </div>
+
+  <footer class="mb-flp__foot" aria-hidden="true">
+    <span class="mb-flp__mode-label">BENTO → FILMSTRIP → FOCAL SPLIT</span>
+    <span class="mb-flp__track"><i class="mb-flp__fill"></i></span>
+  </footer>
+</section>
+<style data-motion-block="mb-scroll-layout-flip-grid">
+  .mb-flp {
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    padding: clamp(16px, 2.5vh, 24px) clamp(16px, 2.5vw, 26px);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    background: var(--bg);
+    color: var(--ink);
+    border-radius: 22px;
+    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+  .mb-flp__head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+    flex: none;
+  }
+  .mb-flp__hgroup { display: flex; flex-direction: column; gap: 5px; }
+  .mb-flp__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-flp__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent, var(--ink));
+  }
+  .mb-flp__title {
+    margin: 0;
+    font-size: clamp(20px, 2.5vw, 27px);
+    font-weight: 740;
+    letter-spacing: -0.03em;
+    line-height: 1.12;
+  }
+  .mb-flp__switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--surface-subtle, var(--surface));
+    border: 1px solid var(--line);
+  }
+  .mb-flp__btn {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 220ms ease, color 220ms ease;
+  }
+  .mb-flp__btn.is-active {
+    background: var(--ink);
+    color: var(--surface);
+  }
+  .mb-flp__stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    contain: layout size;
+    outline: none;
+  }
+  .mb-flp__card {
+    position: absolute;
+    left: 0;
+    top: 0;
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--surface-subtle, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--line) 94%, transparent);
+    box-shadow: var(--shadow-card);
+    will-change: left, top, width, height, transform, border-radius;
+  }
+  .mb-flp__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    color: transparent;
+    transform-origin: 50% 50%;
+    will-change: transform;
+  }
+  .mb-flp__scrim {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      transparent 48%,
+      color-mix(in srgb, var(--ink) 56%, transparent) 100%
+    );
+  }
+  .mb-flp__idx {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    padding: 3px 7px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 86%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  .mb-flp__label {
+    position: absolute;
+    left: 12px;
+    bottom: 10px;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: var(--surface);
+    white-space: nowrap;
+    text-shadow: 0 2px 10px color-mix(in srgb, var(--ink) 45%, transparent);
+  }
+  .mb-flp__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex: none;
+  }
+  .mb-flp__mode-label {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-flp__track {
+    width: 120px;
+    height: 2px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+  .mb-flp__fill {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--accent, var(--ink));
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
+  }
+  [data-preview-theme="obsidian"] .mb-flp__btn.is-active {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  [data-preview-theme="obsidian"] .mb-flp__scrim {
+    background: linear-gradient(
+      180deg,
+      transparent 48%,
+      color-mix(in srgb, var(--bg) 78%, transparent) 100%
+    );
+  }
+  [data-preview-theme="obsidian"] .mb-flp__label {
+    color: var(--ink);
+    text-shadow: 0 2px 10px color-mix(in srgb, var(--bg) 68%, transparent);
+  }
+  @media (max-width: 680px) {
+    .mb-flp__head { flex-direction: column; align-items: flex-start; }
+    .mb-flp__btn { padding: 5px 9px; font-size: 10.5px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-flp__btn { transition: none !important; }
+    .mb-flp__img { transform: none !important; }
+  }
+</style>
+<script data-motion-block="mb-scroll-layout-flip-grid">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-scroll-layout-flip-grid"] = function mountScrollLayoutFlipGrid(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const stage = root.querySelector(".mb-flp__stage");
+    const cards = Array.from(root.querySelectorAll(".mb-flp__card"));
+    const imgs = cards.map((c) => c.querySelector(".mb-flp__img"));
+    const btns = Array.from(root.querySelectorAll(".mb-flp__btn"));
+    const fill = root.querySelector(".mb-flp__fill");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const lerp = (a, b, k) => a + (b - a) * k;
+    const easeInOutCubic = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+
+    const gap = typeof opts.gap_px === "number" ? clamp(opts.gap_px, 6, 24) : 12;
+    const innerZoom = typeof opts.inner_zoom === "number" ? clamp(opts.inner_zoom, 1.02, 1.36) : 1.18;
+    const baseRadius = typeof opts.card_radius_px === "number" ? clamp(opts.card_radius_px, 8, 28) : 16;
+
+    // 3 normalized editorial layouts (x, y, w, h, radius) inside stage bounds
+    function computeLayouts(W, H) {
+      const gw = gap;
+      const gh = gap;
+      // State 0: Dense Bento (asymmetric hero left + 3 mosaic tiles right)
+      const leftW = (W - gw) * 0.52;
+      const rightX = leftW + gw;
+      const rightW = W - rightX;
+      const halfRightW = (rightW - gw) / 2;
+      const bentoTopH = (H - gh) * 0.54;
+      const bentoBotY = bentoTopH + gh;
+      const bentoBotH = H - bentoBotY;
+      const bento = [
+        { x: 0, y: 0, w: leftW, h: H, r: baseRadius + 4 },
+        { x: rightX, y: 0, w: rightW, h: bentoTopH, r: baseRadius },
+        { x: rightX, y: bentoBotY, w: halfRightW, h: bentoBotH, r: baseRadius },
+        { x: rightX + halfRightW + gw, y: bentoBotY, w: halfRightW, h: bentoBotH, r: baseRadius },
+      ];
+
+      // State 1: Horizontal Filmstrip (4 aligned cinema frames with slight vertical cadence)
+      const stripW = (W - gw * 3) / 4;
+      const stripH = H * 0.78;
+      const stripMidY = (H - stripH) / 2;
+      const strip = [
+        { x: 0, y: stripMidY - H * 0.05, w: stripW, h: stripH, r: baseRadius },
+        { x: (stripW + gw) * 1, y: stripMidY + H * 0.05, w: stripW, h: stripH, r: baseRadius },
+        { x: (stripW + gw) * 2, y: stripMidY - H * 0.05, w: stripW, h: stripH, r: baseRadius },
+        { x: (stripW + gw) * 3, y: stripMidY + H * 0.05, w: stripW, h: stripH, r: baseRadius },
+      ];
+
+      // State 2: Focal Split (dominant left focus frame + 3 stacked index thumbnails right)
+      const focalW = (W - gw) * 0.68;
+      const thumbX = focalW + gw;
+      const thumbW = W - thumbX;
+      const thumbH = (H - gh * 2) / 3;
+      const split = [
+        { x: 0, y: 0, w: focalW, h: H, r: baseRadius + 6 },
+        { x: thumbX, y: 0, w: thumbW, h: thumbH, r: Math.max(8, baseRadius - 4) },
+        { x: thumbX, y: thumbH + gh, w: thumbW, h: thumbH, r: Math.max(8, baseRadius - 4) },
+        { x: thumbX, y: (thumbH + gh) * 2, w: thumbW, h: thumbH, r: Math.max(8, baseRadius - 4) },
+      ];
+
+      return [bento, strip, split];
+    }
+
+    let stageW = 860;
+    let stageH = 360;
+    let layouts = computeLayouts(stageW, stageH);
+
+    function measure() {
+      if (!stage) return;
+      const r = stage.getBoundingClientRect();
+      if (r.width > 40 && r.height > 40) {
+        stageW = r.width;
+        stageH = r.height;
+        layouts = computeLayouts(stageW, stageH);
+      }
+    }
+
+    let currentP = 0;
+    let targetP = 0;
+    let externalLocked = false;
+    let manualActive = false;
+    let rafId = 0;
+    let last = performance.now();
+    let autoPhase = 0;
+
+    function render(t) {
+      const p = clamp(t, 0, 1);
+      if (fill) fill.style.transform = `scaleX(${p.toFixed(4)})`;
+
+      const modeIdx = p < 0.25 ? 0 : p < 0.75 ? 1 : 2;
+      btns.forEach((b, i) => {
+        const active = i === modeIdx;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-selected", active ? "true" : "false");
+      });
+
+      // Segment 0→0.5 morphs Bento→Filmstrip; 0.5→1 morphs Filmstrip→Focal Split
+      const seg = p < 0.5 ? 0 : 1;
+      const rawLocal = p < 0.5 ? p * 2 : (p - 0.5) * 2;
+      const from = layouts[seg];
+      const to = layouts[seg + 1];
+      const midPulse = Math.sin(rawLocal * Math.PI); // peaks at 0.5 during transition
+
+      cards.forEach((card, i) => {
+        const staggerOffset = i * 0.05;
+        const k = reduced
+          ? (p < 0.25 ? 0 : p < 0.75 ? (seg === 0 ? 1 : 0) : 1)
+          : easeInOutCubic(clamp((rawLocal - staggerOffset) / (1 - 0.15), 0, 1));
+        const a = from[i];
+        const b = to[i];
+        const x = lerp(a.x, b.x, k);
+        const y = lerp(a.y, b.y, k);
+        const w = lerp(a.w, b.w, k);
+        const h = lerp(a.h, b.h, k);
+        const rad = lerp(a.r, b.r, k);
+
+        card.style.left = `${x.toFixed(1)}px`;
+        card.style.top = `${y.toFixed(1)}px`;
+        card.style.width = `${w.toFixed(1)}px`;
+        card.style.height = `${h.toFixed(1)}px`;
+        card.style.borderRadius = `${rad.toFixed(1)}px`;
+        card.style.zIndex = String(i === 0 ? 4 : 4 - i);
+
+        const img = imgs[i];
+        if (img && !reduced) {
+          // Codrops ScrollBasedLayoutAnimations counter-scale inside cards during FLIP morph
+          const sc = 1 + (innerZoom - 1) * midPulse;
+          img.style.transform = `scale(${sc.toFixed(4)})`;
+        }
+      });
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      manualActive = false;
+      currentP = clamp(t, 0, 1);
+      targetP = currentP;
+      render(currentP);
+    }
+
+    root.setMotionProgress = (t) => setProgress(t);
+
+    const ro = typeof ResizeObserver === "function"
+      ? new ResizeObserver(() => {
+          measure();
+          render(currentP);
+        })
+      : null;
+    if (ro && stage) ro.observe(stage);
+
+    const listeners = [];
+    const on = (el, ev, fn, opt) => {
+      el.addEventListener(ev, fn, opt);
+      listeners.push([el, ev, fn, opt]);
+    };
+
+    if (stage) {
+      on(stage, "wheel", (e) => {
+        if (reduced) return;
+        e.preventDefault();
+        externalLocked = false;
+        manualActive = true;
+        targetP = clamp(targetP + e.deltaY * 0.0009, 0, 1);
+      }, { passive: false });
+    }
+
+    btns.forEach((btn, i) => {
+      on(btn, "click", () => {
+        externalLocked = false;
+        manualActive = true;
+        targetP = i === 0 ? 0 : i === 1 ? 0.5 : 1;
+        if (reduced) {
+          currentP = targetP;
+          render(currentP);
+        }
+      });
+    });
+
+    measure();
+    render(0);
+
+    if (!reduced) {
+      const tick = (now) => {
+        const dt = Math.min((now - last) / 1000, 1 / 30);
+        last = now;
+        if (!externalLocked && !document.hidden) {
+          if (manualActive) {
+            currentP += (targetP - currentP) * (1 - Math.exp(-8.5 * dt));
+            render(currentP);
+          } else if (opts.autoplay !== false) {
+            autoPhase = (autoPhase + dt / 10.5) % 1;
+            const wave = autoPhase < 0.85 ? autoPhase / 0.85 : 1 - (autoPhase - 0.85) / 0.15;
+            currentP = wave;
+            targetP = wave;
+            render(currentP);
+          }
+        }
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        listeners.forEach(([el, ev, fn, opt]) => el.removeEventListener(ev, fn, opt));
+      },
+    };
+  };
+</script>

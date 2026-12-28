@@ -180,7 +180,10 @@ function extractAnchorSnippetsFromPrompt(prompt: string, targetSelector?: string
     const inner = htmlBlock[1]?.trim();
     if (inner) {
       push(inner.slice(0, 180));
-      const textOnly = inner.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+      const textOnly = inner
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
       if (textOnly.length >= 4) push(textOnly.slice(0, 120));
     }
   }
@@ -189,7 +192,10 @@ function extractAnchorSnippetsFromPrompt(prompt: string, targetSelector?: string
     const inner = rawHtml[1]?.trim();
     if (inner) {
       push(inner.slice(0, 180));
-      const textOnly = inner.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+      const textOnly = inner
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
       if (textOnly.length >= 4) push(textOnly.slice(0, 120));
     }
   }
@@ -295,7 +301,11 @@ export function extractWebpageTargetSlice(
   targetSelector?: string,
 ): WebpageTargetSlice | null {
   if (!fullHtml || fullHtml.length < 1_500) return null;
-  if (/(?:整页|全站|全部区块|所有区块|全局配色|统一字体|entire page|whole page|all sections)/i.test(prompt)) {
+  if (
+    /(?:整页|全站|全部区块|所有区块|全局配色|统一字体|entire page|whole page|all sections)/i.test(
+      prompt,
+    )
+  ) {
     return null;
   }
 
@@ -304,11 +314,23 @@ export function extractWebpageTargetSlice(
 
   const bodyStart = fullHtml.search(/<body\b[^>]*>/i);
   if (bodyStart < 0) return null;
-  const searchArea = fullHtml.slice(bodyStart);
+  // Mask `<script>`, `<style>`, and HTML comments with equal-length spaces so string literals
+  // containing `<section>` tags never corrupt depth tracking while UTF-16 slice offsets stay exact.
+  const searchArea = fullHtml
+    .slice(bodyStart)
+    .replace(
+      /<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>/gi,
+      (m) => " ".repeat(m.length),
+    );
 
   // Collect balanced `<section>`, `<header>`, `<nav>`, `<footer>`, `<article>` blocks.
   const blockTagNames = ["section", "header", "footer", "nav", "article"] as const;
-  const candidates: Array<{ readonly tag: string; readonly start: number; readonly end: number; readonly raw: string }> = [];
+  const candidates: Array<{
+    readonly tag: string;
+    readonly start: number;
+    readonly end: number;
+    readonly raw: string;
+  }> = [];
 
   for (const tag of blockTagNames) {
     const openRe = new RegExp(`<${tag}(?=[\\s>])[^>]*>`, "gi");
@@ -426,7 +448,9 @@ export function buildSurgicalPatchPrompt(input: {
     lines.push(`[精准切片隔离范围]\n${input.scopedSliceNote.trim()}`);
   }
   if (input.headCssSummary?.trim()) {
-    lines.push(`[共享设计变量摘要（只读参考，严禁覆盖全局主题）]\n\`\`\`css\n${input.headCssSummary.trim()}\n\`\`\``);
+    lines.push(
+      `[共享设计变量摘要（只读参考，严禁覆盖全局主题）]\n\`\`\`css\n${input.headCssSummary.trim()}\n\`\`\``,
+    );
   }
   if (input.retryFailureReason?.trim()) {
     lines.push(
@@ -559,7 +583,10 @@ function detectStructuralTagCorruption(before: string, after: string): string | 
     const next = countTagBalance(after, tag);
     const prevBalanced = prev.open === prev.close;
     const nextBalanced = next.open === next.close;
-    if (!nextBalanced && (prevBalanced || Math.abs(next.open - next.close) > Math.abs(prev.open - prev.close))) {
+    if (
+      !nextBalanced &&
+      (prevBalanced || Math.abs(next.open - next.close) > Math.abs(prev.open - prev.close))
+    ) {
       return `Patched HTML broke <${tag}> tag balance (open=${next.open}, close=${next.close}).`;
     }
   }
@@ -630,8 +657,7 @@ export function applySurgicalPatches(
       appliedCount: 0,
       failedCount,
       changed: false,
-      failureReason:
-        lastCorruptionReason ?? "None of the SEARCH blocks matched the existing file.",
+      failureReason: lastCorruptionReason ?? "None of the SEARCH blocks matched the existing file.",
     };
   }
 

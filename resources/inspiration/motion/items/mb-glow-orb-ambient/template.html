@@ -1,0 +1,699 @@
+<!-- MOTION BLOCK: mb-glow-orb-ambient | ShotCraft Apache-2.0 (glow-orb-ambient) + DesignPod Ethereal Mist & Obsidian | High-DPI Canvas multi-stop radial drifting orbs + frosted glass card with dynamic directional rim light -->
+<section
+  class="mb-goa"
+  data-motion-id="mb-glow-orb-ambient"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播双光斑呼吸磨砂玻璃动效"
+>
+  <div class="mb-goa__cam">
+    <!-- High-DPI Canvas renders drifting multi-stop radial orbs (zero real-time blur) + subtle parallax dot field -->
+    <canvas class="mb-goa__canvas" aria-hidden="true"></canvas>
+
+    <!-- Foreground frosted glass card: ancestor carries ONLY transform (never filter/opacity<1) so backdrop-filter samples live orbs -->
+    <div class="mb-goa__card-shell">
+      <div class="mb-goa__glass">
+        <div class="mb-goa__wash" aria-hidden="true"></div>
+
+        <header class="mb-goa__top">
+          <span class="mb-goa__brand">
+            <span class="mb-goa__mark" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="5" />
+                <path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3" />
+              </svg>
+            </span>
+            <span class="mb-goa__wordmark" data-slot="eyebrow">DesignPod Studio</span>
+          </span>
+          <span class="mb-goa__badge">
+            <span class="mb-goa__live-dot" aria-hidden="true"></span>
+            <span data-slot="badge">Now playing</span>
+          </span>
+        </header>
+
+        <div class="mb-goa__hero">
+          <h2 class="mb-goa__title" data-slot="title">Launch film</h2>
+          <p class="mb-goa__subtitle" data-slot="subtitle">
+            Beat-synced cuts · organic atmospheric light
+          </p>
+        </div>
+
+        <footer class="mb-goa__bottom">
+          <div class="mb-goa__wave" aria-hidden="true"></div>
+          <div class="mb-goa__timer">
+            <div class="mb-goa__time">00:42</div>
+            <div class="mb-goa__time-label">REMAINING</div>
+          </div>
+        </footer>
+      </div>
+
+      <!-- Hairline directional rim light tracking the nearest dominant orb -->
+      <div class="mb-goa__rim" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <div class="mb-goa__vignette" aria-hidden="true"></div>
+
+  <footer class="mb-goa__meta">
+    <span class="mb-goa__tag">AMBIENT ORBS · DIRECTIONAL RIM · TIDE WAVE</span>
+    <span class="mb-goa__cue">点击画面重播</span>
+  </footer>
+</section>
+<style data-motion-block="mb-glow-orb-ambient">
+  .mb-goa {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 16px 40px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+  }
+  .mb-goa:focus-visible {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      var(--shadow-card, 0 16px 40px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-goa__cam {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: center center;
+    will-change: transform;
+  }
+  .mb-goa__canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .mb-goa__card-shell {
+    position: relative;
+    z-index: 2;
+    width: min(636px, calc(100% - 64px));
+    height: min(334px, calc(100% - 96px));
+    border-radius: 28px;
+    transform-origin: center center;
+    will-change: transform, box-shadow;
+  }
+  .mb-goa__glass {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    overflow: hidden;
+    padding: clamp(22px, 3.2vw, 30px) clamp(24px, 3.6vw, 36px);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--surface) 74%, transparent) 0%,
+      color-mix(in srgb, var(--surface) 46%, transparent) 48%,
+      color-mix(in srgb, var(--surface) 60%, transparent) 100%
+    );
+    backdrop-filter: blur(36px) saturate(1.45);
+    -webkit-backdrop-filter: blur(36px) saturate(1.45);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent),
+      inset 0 1.5px 0 color-mix(in srgb, var(--surface) 92%, transparent);
+    will-change: opacity;
+  }
+  .mb-goa__wash {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    will-change: background, opacity;
+  }
+  .mb-goa__rim {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.5px;
+    box-sizing: border-box;
+    pointer-events: none;
+    -webkit-mask: linear-gradient(rgb(0 0 0) 0 0) content-box, linear-gradient(rgb(0 0 0) 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(rgb(0 0 0) 0 0) content-box, linear-gradient(rgb(0 0 0) 0 0);
+    mask-composite: exclude;
+    will-change: background, opacity;
+  }
+  .mb-goa__top {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    will-change: opacity;
+  }
+  .mb-goa__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .mb-goa__mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--bg);
+    background: var(--ink);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--ink) 18%, transparent);
+    flex-shrink: 0;
+  }
+  .mb-goa__wordmark {
+    font-size: 14px;
+    font-weight: 660;
+    letter-spacing: 0.01em;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .mb-goa__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 13px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 560;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--surface) 64%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 88%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    white-space: nowrap;
+  }
+  .mb-goa__live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--accent);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 72%, transparent);
+  }
+  .mb-goa__hero {
+    position: relative;
+    z-index: 1;
+    margin-top: -6px;
+  }
+  .mb-goa__title {
+    margin: 0;
+    font-size: clamp(44px, 7.2vw, 72px);
+    font-weight: 680;
+    line-height: 0.98;
+    letter-spacing: -0.045em;
+    color: var(--ink);
+    will-change: transform, opacity, filter;
+  }
+  .mb-goa__subtitle {
+    margin: 12px 0 0;
+    font-size: clamp(14px, 1.8vw, 17px);
+    font-weight: 460;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+    color: var(--muted);
+    will-change: transform, opacity, filter;
+  }
+  .mb-goa__bottom {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+  }
+  .mb-goa__wave {
+    flex: 1;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+  }
+  .mb-goa__bar {
+    flex: 1;
+    min-width: 2px;
+    height: 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 22%, transparent);
+    will-change: height, opacity;
+  }
+  .mb-goa__bar.is-played {
+    background: var(--ink);
+  }
+  .mb-goa__timer {
+    text-align: right;
+    flex-shrink: 0;
+    will-change: opacity;
+  }
+  .mb-goa__time {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: clamp(26px, 3.6vw, 34px);
+    font-weight: 560;
+    line-height: 1;
+    letter-spacing: -0.025em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .mb-goa__time-label {
+    margin-top: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-goa__vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse 78% 72% at 50% 50%,
+      transparent 44%,
+      color-mix(in srgb, var(--bg) 52%, transparent) 100%
+    );
+  }
+  .mb-goa__meta {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    bottom: 14px;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .mb-goa__tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-goa__cue {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 78%, transparent);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-goa__cam,
+    .mb-goa__card-shell,
+    .mb-goa__glass,
+    .mb-goa__top,
+    .mb-goa__title,
+    .mb-goa__subtitle,
+    .mb-goa__timer {
+      transform: none !important;
+      filter: none !important;
+      opacity: 1 !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-glow-orb-ambient">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-glow-orb-ambient"] = function mountGlowOrbAmbient(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const camEl = root.querySelector(".mb-goa__cam");
+    const canvas = root.querySelector(".mb-goa__canvas");
+    const ctx = canvas ? canvas.getContext("2d") : null;
+    const shellEl = root.querySelector(".mb-goa__card-shell");
+    const glassEl = root.querySelector(".mb-goa__glass");
+    const washEl = root.querySelector(".mb-goa__wash");
+    const rimEl = root.querySelector(".mb-goa__rim");
+    const topEl = root.querySelector(".mb-goa__top");
+    const titleEl = root.querySelector(".mb-goa__title");
+    const subEl = root.querySelector(".mb-goa__subtitle");
+    const waveEl = root.querySelector(".mb-goa__wave");
+    const timerEl = root.querySelector(".mb-goa__timer");
+    const timeEl = root.querySelector(".mb-goa__time");
+
+    const BARS = 44;
+    const PLAYED_BARS = 16;
+    const barEls = [];
+    if (waveEl) {
+      waveEl.innerHTML = "";
+      for (let i = 0; i < BARS; i++) {
+        const b = document.createElement("span");
+        b.className = i < PLAYED_BARS ? "mb-goa__bar is-played" : "mb-goa__bar";
+        waveEl.appendChild(b);
+        barEls.push(b);
+      }
+    }
+
+    const durationSec = Math.max(3, Math.min(10, typeof opts.duration_sec === "number" ? opts.duration_sec : 5.8));
+    const intensity = Math.max(0.5, Math.min(1.4, typeof opts.orb_intensity === "number" ? opts.orb_intensity : 1));
+    const RUN_MS = durationSec * 1000;
+    const LOOP_MS = RUN_MS + 700;
+    const TAU = Math.PI * 2;
+
+    const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    const lerp = (t, a, b) => a + (b - a) * t;
+    const outCubic = (t) => 1 - Math.pow(1 - t, 3);
+    const outQuart = (t) => 1 - Math.pow(1 - t, 4);
+    const outSine = (t) => Math.sin((t * Math.PI) / 2);
+    const inOutSine = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
+    const seg = (t, t0, t1, fn = (x) => x) => fn(clamp01((t - t0) / Math.max(0.0001, t1 - t0)));
+    const hash = (n) => {
+      const s = Math.sin(n * 127.3) * 43758.5453;
+      return s - Math.floor(s);
+    };
+
+    // Tide clock: linear motion until t=0.68, then out-sine deceleration freeze so orbs & bars stop together smoothly
+    const T_HOLD_START = 0.68;
+    const T_HOLD_SPAN = 0.17;
+    const VIRTUAL_FRAMES = 170;
+    function tideFrame(t) {
+      const f = clamp01(t) * VIRTUAL_FRAMES;
+      const f0 = T_HOLD_START * VIRTUAL_FRAMES;
+      const fs = T_HOLD_SPAN * VIRTUAL_FRAMES;
+      if (f <= f0) return f;
+      return f0 + ((2 * fs) / Math.PI) * Math.sin((Math.PI / 2) * Math.min(1, (f - f0) / fs));
+    }
+
+    // 3 organic dual-sine drifting orbs matching ShotCraft proportions (in normalized stage space)
+    const ORBS = [
+      { key: "accent", size: 0.68, peakDark: 0.56, peakLight: 0.42, bx: 0.28, by: 0.34, p1: 118, p2: 150, ax: 0.16, ay: 0.18, seed: 1 },
+      { key: "soft", size: 0.58, peakDark: 0.48, peakLight: 0.52, bx: 0.74, by: 0.64, p1: 132, p2: 96, ax: 0.15, ay: 0.17, seed: 2 },
+      { key: "warm", size: 0.46, peakDark: 0.42, peakLight: 0.46, bx: 0.64, by: 0.22, p1: 104, p2: 142, ax: 0.15, ay: 0.14, seed: 3 },
+    ];
+
+    function orbPos(o, tf) {
+      const f1 = hash(o.seed * 7 + 1) * TAU;
+      const f2 = hash(o.seed * 7 + 2) * TAU;
+      const f3 = hash(o.seed * 7 + 3) * TAU;
+      const f4 = hash(o.seed * 7 + 4) * TAU;
+      return {
+        x: o.bx + o.ax * (0.62 * Math.sin((TAU * tf) / o.p1 + f1) + 0.38 * Math.sin((TAU * tf) / o.p2 + f2)),
+        y: o.by + o.ay * (0.6 * Math.sin((TAU * tf) / o.p2 + f3) + 0.4 * Math.sin((TAU * tf) / o.p1 + f4)),
+      };
+    }
+
+    function barHeightRatio(i, tf) {
+      const x = i / (BARS - 1);
+      const env = 0.34 + 0.66 * Math.pow(Math.sin(Math.PI * Math.min(1, x * 1.04)), 0.8);
+      const w =
+        0.5 +
+        0.28 * Math.sin(i * 0.46 + tf / 9) +
+        0.16 * Math.sin(i * 1.18 - tf / 14) +
+        0.06 * Math.sin(i * 2.6 + tf / 5);
+      return Math.max(0.12, Math.min(1, env * w));
+    }
+
+    const probe = document.createElement("span");
+    probe.style.cssText = "position:absolute;width:0;height:0;visibility:hidden;pointer-events:none;";
+    root.appendChild(probe);
+
+    function parseRgb(str, fallback) {
+      const m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(str || "");
+      return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : fallback;
+    }
+
+    function readPalette() {
+      const getCol = (expr, fallback) => {
+        probe.style.color = "";
+        probe.style.color = expr;
+        return parseRgb(getComputedStyle(probe).color, fallback);
+      };
+      const bg = getCol("var(--bg)", [245, 246, 248]);
+      const lum = (0.2126 * bg[0] + 0.7152 * bg[1] + 0.0722 * bg[2]) / 255;
+      const ink = getCol("var(--ink)", [20, 22, 26]);
+      const accent = getCol("var(--accent)", [66, 133, 244]);
+      const soft = getCol("var(--accent-soft)", accent);
+      const warm = getCol("var(--accent-warm)", [240, 128, 108]);
+      return {
+        isDark: lum < 0.45,
+        bg,
+        ink,
+        accent,
+        soft,
+        warm,
+      };
+    }
+
+    const rgba = (c, a) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${clamp01(a).toFixed(3)})`;
+
+    let viewW = 924;
+    let viewH = 520;
+    let dpr = 1;
+
+    function measure() {
+      const rect = root.getBoundingClientRect();
+      viewW = Math.max(280, rect.width || 924);
+      viewH = Math.max(280, rect.height || 520);
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (canvas) {
+        canvas.width = Math.round(viewW * dpr);
+        canvas.height = Math.round(viewH * dpr);
+      }
+    }
+
+    function applyProgress(t) {
+      const tt = reduced ? 0.92 : clamp01(t);
+      const tf = tideFrame(tt);
+      const pal = readPalette();
+
+      const orbIn = 0.42 + 0.58 * seg(tt, 0, 0.16, outCubic);
+      const cardIn = seg(tt, 0.04, 0.22, outQuart);
+      const camScale = 1 + 0.028 * seg(tt, 0, 0.85, inOutSine);
+
+      const positions = ORBS.map((o) => {
+        const p = orbPos(o, tf);
+        return { x: p.x * viewW, y: p.y * viewH, orb: o, color: pal[o.key] };
+      });
+
+      // Dominant orb drives card rim-light direction & ambient outer halo
+      const cx = viewW / 2;
+      const cy = viewH / 2;
+      let glowK = 0;
+      let lead = positions[0];
+      const maxD = Math.hypot(viewW, viewH) * 0.44;
+      const minD = Math.hypot(viewW, viewH) * 0.12;
+      positions.forEach((item) => {
+        const d = Math.hypot(item.x - cx, item.y - cy);
+        const p = clamp01((maxD - d) / Math.max(1, maxD - minD));
+        const peak = pal.isDark ? item.orb.peakDark : item.orb.peakLight;
+        const g = p * (peak / 0.55);
+        if (g > glowK) {
+          glowK = g;
+          lead = item;
+        }
+      });
+
+      const angleDeg = (Math.atan2(lead.x - cx, -(lead.y - cy)) * 180) / Math.PI;
+      const gAng = (angleDeg + 180).toFixed(1);
+
+      // ── High-DPI Canvas pass: multi-stop radial orbs + radial-masked dot field ──
+      if (ctx) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, viewW, viewH);
+
+        ctx.save();
+        ctx.globalCompositeOperation = pal.isDark ? "screen" : "source-over";
+        positions.forEach(({ x, y, orb, color }) => {
+          const radius = Math.max(viewW, viewH) * orb.size * 0.55;
+          const peak = Math.min(0.82, (pal.isDark ? orb.peakDark : orb.peakLight) * orbIn * intensity);
+          const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
+          grad.addColorStop(0, rgba(color, peak));
+          grad.addColorStop(0.24, rgba(color, peak * 0.62));
+          grad.addColorStop(0.5, rgba(color, peak * 0.28));
+          grad.addColorStop(0.75, rgba(color, peak * 0.09));
+          grad.addColorStop(1, rgba(color, 0));
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(x, y, radius, 0, TAU);
+          ctx.fill();
+        });
+        ctx.restore();
+
+        // Subtle distant dot matrix masked elliptically toward center
+        const dotStep = 30;
+        const rx = viewW * 0.44;
+        const ry = viewH * 0.44;
+        const dotBaseA = pal.isDark ? 0.14 : 0.09;
+        for (let gy = dotStep * 0.5; gy < viewH; gy += dotStep) {
+          for (let gx = dotStep * 0.5; gx < viewW; gx += dotStep) {
+            const nd = Math.hypot((gx - cx) / rx, (gy - cy) / ry);
+            if (nd > 1) continue;
+            const fade = Math.pow(1 - nd, 1.35);
+            ctx.fillStyle = rgba(pal.ink, dotBaseA * fade);
+            ctx.beginPath();
+            ctx.arc(gx, gy, 1.1, 0, TAU);
+            ctx.fill();
+          }
+        }
+      }
+
+      // ── DOM synchronized optical transforms ──
+      if (camEl) camEl.style.transform = `scale(${camScale.toFixed(4)})`;
+      if (shellEl) {
+        const ty = (1 - cardIn) * 28;
+        const sc = 0.96 + 0.04 * cardIn;
+        shellEl.style.transform = `translateY(${ty.toFixed(2)}px) scale(${sc.toFixed(4)})`;
+        const haloSpread = (4 + 6 * glowK).toFixed(1);
+        const haloBlur = (26 + 44 * glowK).toFixed(1);
+        const haloA = (pal.isDark ? 0.34 : 0.24) * glowK;
+        const dropA = pal.isDark ? 0.58 : 0.12;
+        shellEl.style.boxShadow = `0 0 ${haloBlur}px ${haloSpread}px ${rgba(lead.color, haloA)}, 0 32px 72px -20px ${rgba(pal.isDark ? [0, 0, 0] : pal.ink, dropA)}`;
+      }
+      if (glassEl) {
+        glassEl.style.opacity = String(Math.min(1, cardIn * 1.35));
+      }
+      if (washEl) {
+        const washA = (pal.isDark ? 0.2 : 0.14) * glowK;
+        washEl.style.background = `linear-gradient(${gAng}deg, ${rgba(lead.color, washA)} 0%, transparent 56%)`;
+        washEl.style.opacity = String(Math.min(1, glowK * 1.1));
+      }
+      if (rimEl) {
+        const rimLead = pal.isDark ? 0.28 + 0.68 * glowK : 0.22 + 0.56 * glowK;
+        const rimMid = (pal.isDark ? 0.18 : 0.16) * glowK;
+        rimEl.style.background = `linear-gradient(${gAng}deg, ${rgba(lead.color, rimLead)} 0%, ${rgba(pal.ink, rimMid)} 38%, transparent 66%)`;
+        rimEl.style.opacity = String(cardIn);
+      }
+
+      if (topEl) topEl.style.opacity = String(seg(tt, 0.08, 0.2, outCubic));
+
+      if (titleEl) {
+        const tp = seg(tt, 0.1, 0.28, outQuart);
+        titleEl.style.opacity = String(tp);
+        titleEl.style.transform = `translateY(${((1 - tp) * 18).toFixed(2)}px)`;
+        titleEl.style.filter = tp < 0.99 ? `blur(${((1 - tp) * 10).toFixed(2)}px)` : "none";
+      }
+      if (subEl) {
+        const sp = seg(tt, 0.18, 0.34, outCubic);
+        subEl.style.opacity = String(sp);
+        subEl.style.transform = `translateY(${((1 - sp) * 12).toFixed(2)}px)`;
+        subEl.style.filter = sp < 0.99 ? `blur(${((1 - sp) * 6).toFixed(2)}px)` : "none";
+      }
+
+      for (let i = 0; i < barEls.length; i++) {
+        const st = 0.2 + (i / BARS) * 0.14;
+        const bp = seg(tt, st, st + 0.1, outQuart);
+        const hPx = Math.max(5, 44 * barHeightRatio(i, tf) * bp);
+        barEls[i].style.height = `${hPx.toFixed(1)}px`;
+        barEls[i].style.opacity = String(bp);
+      }
+
+      if (timerEl) timerEl.style.opacity = String(seg(tt, 0.22, 0.36, outCubic));
+      if (timeEl) {
+        const elapsedSec = Math.floor(Math.min(tt, 0.85) * 4.75);
+        const rem = Math.max(38, 42 - elapsedSec);
+        timeEl.textContent = `00:${String(rem).padStart(2, "0")}`;
+      }
+    }
+
+    let destroyed = false;
+    let rafId = 0;
+    let externalLocked = false;
+    let lastT = reduced ? 1 : 0;
+    let startTs = performance.now();
+
+    function tickLoop(now) {
+      if (destroyed || externalLocked) {
+        rafId = 0;
+        return;
+      }
+      const elapsed = (now - startTs) % LOOP_MS;
+      lastT = Math.min(1, elapsed / RUN_MS);
+      applyProgress(lastT);
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function startAuto() {
+      if (reduced || rafId) return;
+      startTs = performance.now();
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastT = clamp01(typeof t === "number" ? t : 0);
+      applyProgress(lastT);
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      externalLocked = false;
+      startTs = performance.now();
+      lastT = 0;
+      applyProgress(0);
+      if (!rafId) rafId = requestAnimationFrame(tickLoop);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+    root.setMotionProgress = setProgress;
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            measure();
+            applyProgress(lastT);
+          })
+        : null;
+    if (ro) ro.observe(root);
+
+    const mo =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => applyProgress(lastT))
+        : null;
+    if (mo) {
+      const cfg = { attributes: true, attributeFilter: ["class", "style", "data-theme"] };
+      mo.observe(document.documentElement, cfg);
+      if (document.body) mo.observe(document.body, cfg);
+      mo.observe(root, cfg);
+    }
+
+    measure();
+    applyProgress(lastT);
+    if (!reduced) startAuto();
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        if (mo) mo.disconnect();
+        if (probe.parentNode) probe.parentNode.removeChild(probe);
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

@@ -1,0 +1,644 @@
+<!-- MOTION BLOCK: mb-superfluid-layout-reveal | Codrops SuperfluidLayout MIT 1:1 oh-mask rotated text & dual slit-crop plate reveal -->
+<section class="mb-sfluid" data-motion-id="mb-superfluid-layout-reveal" aria-label="超流体排版遮罩与双层图版切换">
+  <div class="mb-sfluid__left">
+    <div class="mb-sfluid__top">
+      <span class="mb-sfluid__eyebrow mb-sfluid__oh">
+        <span class="mb-sfluid__oh-inner" data-slot="eyebrow">SUPERFLUID · SERIES 01–03</span>
+      </span>
+      <span class="mb-sfluid__count mb-sfluid__oh">
+        <span class="mb-sfluid__oh-inner">01 / 03</span>
+      </span>
+    </div>
+
+    <div class="mb-sfluid__hero">
+      <h2 class="mb-sfluid__title">
+        <span class="mb-sfluid__oh"><span class="mb-sfluid__oh-inner mb-sfluid__t1" data-slot="headline">流变空间</span></span>
+        <span class="mb-sfluid__oh"><span class="mb-sfluid__oh-inner mb-sfluid__t2">光影秩序</span></span>
+      </h2>
+      <div class="mb-sfluid__lead">
+        <span class="mb-sfluid__oh"><span class="mb-sfluid__oh-inner mb-sfluid__l1">如无黏滞流体般自然过渡，</span></span>
+        <span class="mb-sfluid__oh"><span class="mb-sfluid__oh-inner mb-sfluid__l2">文字沿基线旋入，图版同步升降。</span></span>
+      </div>
+      <div class="mb-sfluid__meta">
+        <span class="mb-sfluid__oh"><span class="mb-sfluid__oh-inner mb-sfluid__m1">ARCHITECTURAL STUDY</span></span>
+        <span class="mb-sfluid__oh"><span class="mb-sfluid__oh-inner mb-sfluid__m2">KYOTO · 2025</span></span>
+      </div>
+    </div>
+
+    <nav class="mb-sfluid__nav" aria-label="切换研究项目">
+      <button type="button" class="mb-sfluid__row is-active" data-index="0">
+        <span class="mb-sfluid__row-idx">01</span>
+        <span class="mb-sfluid__row-label">流变空间 · 光影秩序</span>
+        <span class="mb-sfluid__row-line" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="mb-sfluid__row" data-index="1">
+        <span class="mb-sfluid__row-idx">02</span>
+        <span class="mb-sfluid__row-label">折光玻璃 · 垂直静谧</span>
+        <span class="mb-sfluid__row-line" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="mb-sfluid__row" data-index="2">
+        <span class="mb-sfluid__row-idx">03</span>
+        <span class="mb-sfluid__row-label">极小曲面 · 张力平衡</span>
+        <span class="mb-sfluid__row-line" aria-hidden="true"></span>
+      </button>
+    </nav>
+  </div>
+
+  <div class="mb-sfluid__right">
+    <div class="mb-sfluid__echo" aria-hidden="true"></div>
+    <div class="mb-sfluid__deco">
+      <div class="mb-sfluid__slit-wrap">
+        <div class="mb-sfluid__slit-img" aria-hidden="true"></div>
+      </div>
+      <div class="mb-sfluid__plate-wrap">
+        <div class="mb-sfluid__plate-inner">
+          <img class="mb-sfluid__photo is-shown" data-slot="photo_1" alt="流变空间与自然光摄影" />
+          <img class="mb-sfluid__photo" data-slot="photo_2" alt="折光玻璃与垂直静谧摄影" />
+          <img class="mb-sfluid__photo" data-slot="photo_3" alt="极小曲面与张力平衡摄影" />
+        </div>
+        <div class="mb-sfluid__plate-veil" aria-hidden="true"></div>
+        <div class="mb-sfluid__plate-cap">
+          <span class="mb-sfluid__oh"><span class="mb-sfluid__oh-inner mb-sfluid__cap-txt">PLATE 01 · DAYLIGHT</span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style data-motion-block="mb-superfluid-layout-reveal">
+  .mb-sfluid {
+    --sf-ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    --sf-ease-p2: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    padding: clamp(22px, 3.2vh, 32px) clamp(22px, 3vw, 36px);
+    overflow: hidden;
+    border-radius: 22px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card);
+    color: var(--ink);
+    display: grid;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+    gap: clamp(22px, 3.4vw, 42px);
+    align-items: stretch;
+  }
+
+  .mb-sfluid__oh {
+    display: block;
+    overflow: hidden;
+  }
+
+  .mb-sfluid__oh-inner {
+    display: inline-block;
+    transform-origin: 0% 50%;
+    will-change: transform;
+  }
+
+  .mb-sfluid__left {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-width: 0;
+    z-index: 2;
+  }
+
+  .mb-sfluid__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+
+  .mb-sfluid__count {
+    color: var(--ink);
+  }
+
+  .mb-sfluid__hero {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 12px 0;
+  }
+
+  .mb-sfluid__title {
+    margin: 0;
+    font-size: clamp(32px, 4.4vw, 48px);
+    font-weight: 760;
+    letter-spacing: -0.04em;
+    line-height: 1.08;
+  }
+
+  .mb-sfluid__title .mb-sfluid__oh {
+    padding-bottom: 3px;
+  }
+
+  .mb-sfluid__lead {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  .mb-sfluid__meta {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding-top: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.12em;
+    color: var(--accent-warm, var(--muted));
+  }
+
+  .mb-sfluid__nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border-top: 1px solid var(--line);
+    padding-top: 8px;
+  }
+
+  .mb-sfluid__row {
+    appearance: none;
+    position: relative;
+    width: 100%;
+    padding: 10px 6px;
+    border: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+    background: transparent;
+    color: var(--muted);
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+    cursor: pointer;
+    transition: color 320ms var(--sf-ease-expo), padding-left 380ms var(--sf-ease-expo);
+  }
+
+  .mb-sfluid__row:last-child {
+    border-bottom: 0;
+  }
+
+  .mb-sfluid__row:hover,
+  .mb-sfluid__row:focus-visible,
+  .mb-sfluid__row.is-active {
+    outline: none;
+    color: var(--ink);
+    padding-left: 12px;
+  }
+
+  .mb-sfluid__row:focus-visible {
+    border-radius: 8px;
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink);
+  }
+
+  .mb-sfluid__row-idx {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--accent-warm, var(--muted));
+    transform: scale(0.86);
+    transform-origin: left center;
+    transition: transform 380ms var(--sf-ease-expo), opacity 320ms var(--sf-ease-expo);
+    opacity: 0.65;
+  }
+
+  .mb-sfluid__row.is-active .mb-sfluid__row-idx,
+  .mb-sfluid__row:hover .mb-sfluid__row-idx {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  .mb-sfluid__row-label {
+    font-size: 13.5px;
+    font-weight: 620;
+    letter-spacing: -0.015em;
+  }
+
+  .mb-sfluid__row-line {
+    position: absolute;
+    left: 0;
+    bottom: -1px;
+    height: 1.5px;
+    width: 100%;
+    background: var(--ink);
+    transform-origin: left center;
+    transform: scaleX(0);
+    transition: transform 520ms var(--sf-ease-expo);
+  }
+
+  .mb-sfluid__row.is-active .mb-sfluid__row-line {
+    transform: scaleX(1);
+  }
+
+  /* Right companion dual slit-crop plate */
+  .mb-sfluid__right {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .mb-sfluid__echo {
+    position: absolute;
+    inset: 18px 8px 18px 18px;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: var(--surface-subtle, var(--bg));
+    transform: rotate(-6deg);
+    opacity: 0.68;
+    pointer-events: none;
+    will-change: transform;
+  }
+
+  .mb-sfluid__deco {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    will-change: transform;
+  }
+
+  .mb-sfluid__slit-wrap {
+    position: relative;
+    height: 54px;
+    flex: none;
+    overflow: hidden;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--surface-subtle, var(--bg));
+    will-change: transform;
+  }
+
+  .mb-sfluid__slit-img {
+    width: 100%;
+    height: 100%;
+    background-size: cover;
+    background-position: 50% 18%;
+    background-repeat: no-repeat;
+    will-change: transform;
+  }
+
+  .mb-sfluid__plate-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: var(--surface-subtle, var(--bg));
+    box-shadow: var(--shadow-elevated, var(--shadow-card));
+    will-change: transform;
+  }
+
+  .mb-sfluid__plate-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    will-change: transform;
+  }
+
+  .mb-sfluid__photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    opacity: 0;
+  }
+
+  .mb-sfluid__photo.is-shown {
+    opacity: 1;
+  }
+
+  .mb-sfluid__plate-veil {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(180deg, transparent 58%, color-mix(in srgb, var(--ink) 52%, transparent) 100%);
+  }
+
+  .mb-sfluid__plate-cap {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 14px;
+    pointer-events: none;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    color: var(--surface);
+  }
+
+  [data-preview-theme="obsidian"] .mb-sfluid__plate-cap {
+    color: var(--ink);
+  }
+
+  [data-preview-theme="obsidian"] .mb-sfluid__plate-veil {
+    background: linear-gradient(180deg, transparent 52%, color-mix(in srgb, var(--bg) 72%, transparent) 100%);
+  }
+
+  @media (max-width: 720px) {
+    .mb-sfluid {
+      height: auto;
+      min-height: 500px;
+      grid-template-columns: 1fr;
+    }
+    .mb-sfluid__right {
+      order: -1;
+      min-height: 220px;
+    }
+    .mb-sfluid__slit-wrap {
+      height: 36px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mb-sfluid__row,
+    .mb-sfluid__row-idx,
+    .mb-sfluid__row-line {
+      transition: none !important;
+      animation: none !important;
+    }
+    .mb-sfluid__oh-inner,
+    .mb-sfluid__deco,
+    .mb-sfluid__slit-wrap,
+    .mb-sfluid__slit-img,
+    .mb-sfluid__plate-wrap,
+    .mb-sfluid__plate-inner,
+    .mb-sfluid__echo {
+      transform: none !important;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-superfluid-layout-reveal">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-superfluid-layout-reveal"] = function mountSuperfluidLayoutReveal(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const countEl = root.querySelector(".mb-sfluid__count .mb-sfluid__oh-inner");
+    const t1 = root.querySelector(".mb-sfluid__t1");
+    const t2 = root.querySelector(".mb-sfluid__t2");
+    const l1 = root.querySelector(".mb-sfluid__l1");
+    const l2 = root.querySelector(".mb-sfluid__l2");
+    const m1 = root.querySelector(".mb-sfluid__m1");
+    const m2 = root.querySelector(".mb-sfluid__m2");
+    const capTxt = root.querySelector(".mb-sfluid__cap-txt");
+    const navRows = Array.from(root.querySelectorAll(".mb-sfluid__row"));
+    const echo = root.querySelector(".mb-sfluid__echo");
+    const deco = root.querySelector(".mb-sfluid__deco");
+    const slitWrap = root.querySelector(".mb-sfluid__slit-wrap");
+    const slitImg = root.querySelector(".mb-sfluid__slit-img");
+    const plateWrap = root.querySelector(".mb-sfluid__plate-wrap");
+    const plateInner = root.querySelector(".mb-sfluid__plate-inner");
+    const photos = Array.from(root.querySelectorAll(".mb-sfluid__photo"));
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const tiltDeg = typeof opts.tilt_deg === "number" ? opts.tilt_deg : 15;
+    const lineStagger = typeof opts.line_stagger === "number" ? opts.line_stagger : 0.04;
+
+    const ITEMS = [
+      {
+        count: "01 / 03",
+        t1: "流变空间",
+        t2: "光影秩序",
+        l1: "如无黏滞流体般自然过渡，",
+        l2: "文字沿基线旋入，图版同步升降。",
+        m1: "ARCHITECTURAL STUDY",
+        m2: "KYOTO · 2025",
+        cap: "PLATE 01 · DAYLIGHT",
+      },
+      {
+        count: "02 / 03",
+        t1: "折光玻璃",
+        t2: "垂直静谧",
+        l1: "将午后强光切分成细腻层次，",
+        l2: "在硬朗骨架中沉淀柔和秩序。",
+        m1: "FACADE OPTICS",
+        m2: "ZURICH · 2025",
+        cap: "PLATE 02 · PRISM",
+      },
+      {
+        count: "03 / 03",
+        t1: "极小曲面",
+        t2: "张力平衡",
+        l1: "连续曲率消解多余边界棱角，",
+        l2: "让视线顺着明暗交界自由滑动。",
+        m1: "PARAMETRIC FORM",
+        m2: "MILAN · 2024",
+        cap: "PLATE 03 · TENSION",
+      },
+    ];
+
+    const textLines = [t1, t2, l1, l2, m1, m2, capTxt].filter(Boolean);
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+    const easeOutExpo = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+    const easeOutPower2 = (t) => 1 - (1 - t) * (1 - t);
+
+    let currentIdx = -1;
+    let manualLocked = false;
+    let isAnimating = false;
+    let rafId = 0;
+    const listeners = [];
+    const observers = [];
+
+    function syncSlitImage(idx) {
+      const p = photos[idx];
+      if (!p || !slitImg) return;
+      const src = p.getAttribute("src") || p.currentSrc || "";
+      if (src) {
+        slitImg.style.backgroundImage = `url("${src}")`;
+      }
+    }
+
+    function applyContent(idx) {
+      if (idx === currentIdx) return;
+      currentIdx = idx;
+      const data = ITEMS[idx] || ITEMS[0];
+      if (countEl) countEl.textContent = data.count;
+      if (t1) t1.textContent = data.t1;
+      if (t2) t2.textContent = data.t2;
+      if (l1) l1.textContent = data.l1;
+      if (l2) l2.textContent = data.l2;
+      if (m1) m1.textContent = data.m1;
+      if (m2) m2.textContent = data.m2;
+      if (capTxt) capTxt.textContent = data.cap;
+      navRows.forEach((row, i) => row.classList.toggle("is-active", i === idx));
+      photos.forEach((img, i) => img.classList.toggle("is-shown", i === idx));
+      syncSlitImage(idx);
+    }
+
+    photos.forEach((img, i) => {
+      if (typeof MutationObserver === "undefined") return;
+      const obs = new MutationObserver(() => {
+        if (i === currentIdx) syncSlitImage(i);
+      });
+      obs.observe(img, { attributes: true, attributeFilter: ["src"] });
+      observers.push(obs);
+    });
+
+    function renderIn(u) {
+      if (reduced) {
+        textLines.forEach((el) => (el.style.transform = "none"));
+        if (deco) deco.style.transform = "none";
+        if (slitWrap) slitWrap.style.transform = "none";
+        if (slitImg) slitImg.style.transform = "none";
+        if (plateWrap) plateWrap.style.transform = "none";
+        if (plateInner) plateInner.style.transform = "none";
+        return;
+      }
+      // TextReveal / TextLinesReveal .in(): y 150% -> 0%, rotate 15 -> 0, expo
+      textLines.forEach((el, i) => {
+        const d = i * lineStagger;
+        const p = easeOutExpo(seg(u, d, 0.72 + d));
+        const y = 150 * (1 - p);
+        const rot = tiltDeg * (1 - p);
+        el.style.transform = `translate3d(0, ${y.toFixed(2)}%, 0) rotate(${rot.toFixed(2)}deg)`;
+      });
+      // ImgReveal .in(): outer 101% -> 0%, inner -101% -> 0%, deco container 10% -> 0%
+      const ip = easeOutExpo(seg(u, 0, 0.88));
+      if (deco) deco.style.transform = `translate3d(0, ${(10 * (1 - ip)).toFixed(2)}%, 0)`;
+      if (slitWrap) slitWrap.style.transform = `translate3d(0, ${(101 * (1 - ip)).toFixed(2)}%, 0)`;
+      if (slitImg) slitImg.style.transform = `translate3d(0, ${(-101 * (1 - ip)).toFixed(2)}%, 0)`;
+      if (plateWrap) plateWrap.style.transform = `translate3d(0, ${(101 * (1 - ip)).toFixed(2)}%, 0)`;
+      if (plateInner) plateInner.style.transform = `translate3d(0, ${(-101 * (1 - ip)).toFixed(2)}%, 0)`;
+      if (echo) echo.style.transform = `rotate(${(-6 - 3 * (1 - ip)).toFixed(2)}deg) translateY(${(14 * (1 - ip)).toFixed(2)}px)`;
+    }
+
+    function renderOut(u) {
+      if (reduced) return;
+      // TextReveal .out(): y 0% -> -150%, rotate 0 -> -5, power2
+      textLines.forEach((el, i) => {
+        const d = i * (lineStagger * 0.65);
+        const p = easeOutPower2(seg(u, d, 0.76 + d));
+        const y = -150 * p;
+        const rot = -5 * p;
+        el.style.transform = `translate3d(0, ${y.toFixed(2)}%, 0) rotate(${rot.toFixed(2)}deg)`;
+      });
+      // ImgReveal .out(): outer 0% -> -101%, inner 0% -> +101%, deco 0% -> -10%
+      const ip = easeOutPower2(seg(u, 0, 0.9));
+      if (deco) deco.style.transform = `translate3d(0, ${(-10 * ip).toFixed(2)}%, 0)`;
+      if (slitWrap) slitWrap.style.transform = `translate3d(0, ${(-101 * ip).toFixed(2)}%, 0)`;
+      if (slitImg) slitImg.style.transform = `translate3d(0, ${(101 * ip).toFixed(2)}%, 0)`;
+      if (plateWrap) plateWrap.style.transform = `translate3d(0, ${(-101 * ip).toFixed(2)}%, 0)`;
+      if (plateInner) plateInner.style.transform = `translate3d(0, ${(101 * ip).toFixed(2)}%, 0)`;
+      if (echo) echo.style.transform = `rotate(${(-6 + 3 * ip).toFixed(2)}deg) translateY(${(-10 * ip).toFixed(2)}px)`;
+    }
+
+    function setProgress(t) {
+      if (manualLocked) return;
+      const p = clamp(t, 0, 1);
+      const count = ITEMS.length;
+      const scaled = p * count;
+      const idx = Math.min(count - 1, Math.floor(scaled));
+      const local = clamp(scaled - idx, 0, 1);
+
+      applyContent(idx);
+      if (local < 0.34) {
+        renderIn(seg(local, 0, 0.34));
+      } else if (local < 0.76) {
+        renderIn(1);
+      } else {
+        renderOut(seg(local, 0.76, 1.0));
+      }
+    }
+
+    function switchTo(targetIdx) {
+      if (isAnimating || targetIdx === currentIdx) return;
+      manualLocked = true;
+      cancelAnimationFrame(rafId);
+      isAnimating = true;
+
+      if (reduced) {
+        applyContent(targetIdx);
+        renderIn(1);
+        isAnimating = false;
+        return;
+      }
+
+      const outDur = 420;
+      const inDur = 760;
+      const t0 = performance.now();
+      let swapped = false;
+
+      const step = (now) => {
+        const elapsed = now - t0;
+        if (elapsed < outDur) {
+          renderOut(elapsed / outDur);
+          rafId = requestAnimationFrame(step);
+        } else {
+          if (!swapped) {
+            swapped = true;
+            applyContent(targetIdx);
+          }
+          const inU = clamp((elapsed - outDur) / inDur, 0, 1);
+          renderIn(inU);
+          if (inU < 1) {
+            rafId = requestAnimationFrame(step);
+          } else {
+            isAnimating = false;
+          }
+        }
+      };
+      rafId = requestAnimationFrame(step);
+    }
+
+    const on = (el, ev, fn) => {
+      el.addEventListener(ev, fn);
+      listeners.push([el, ev, fn]);
+    };
+
+    navRows.forEach((row, i) => {
+      on(row, "click", () => switchTo(i));
+    });
+
+    on(root, "keydown", (ev) => {
+      if (ev.key === "ArrowDown") {
+        ev.preventDefault();
+        switchTo((Math.max(0, currentIdx) + 1) % ITEMS.length);
+      } else if (ev.key === "ArrowUp") {
+        ev.preventDefault();
+        switchTo((Math.max(0, currentIdx) - 1 + ITEMS.length) % ITEMS.length);
+      }
+    });
+
+    root.setMotionProgress = setProgress;
+    applyContent(0);
+    setProgress(0.2);
+
+    return {
+      setProgress,
+      destroy() {
+        cancelAnimationFrame(rafId);
+        listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+        observers.forEach((obs) => obs.disconnect());
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

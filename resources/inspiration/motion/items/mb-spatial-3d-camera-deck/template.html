@@ -1,0 +1,666 @@
+<!-- MOTION BLOCK: mb-spatial-3d-camera-deck | Apache-2.0 adapted from Vincentwei1021/video-shotcraft:camera/basic-3d-scene | impress.js inverse camera matrix across 4 photo cards + flight hop + 3D dust motes + OVERVIEW pull-back | auto-preview & setProgress(t ∈ [0,1]) -->
+<section class="mb-s3dk" data-motion-id="mb-spatial-3d-camera-deck" aria-label="3D 空间逆变换漫游画册">
+  <div class="mb-s3dk__stage">
+    <div class="mb-s3dk__ambient" aria-hidden="true"></div>
+
+    <div class="mb-s3dk__viewport">
+      <div class="mb-s3dk__world" data-world>
+        <!-- True 3D Dust Motes -->
+        <div class="mb-s3dk__motes" data-motes aria-hidden="true"></div>
+
+        <!-- Stop 01: Frame -->
+        <article class="mb-s3dk__card" data-card="0">
+          <div class="mb-s3dk__photo-bg is-tone-1" aria-hidden="true"></div>
+          <img class="mb-s3dk__img" data-slot="photo_1" alt="第一章 构图取景摄影" />
+          <div class="mb-s3dk__scrim" aria-hidden="true"></div>
+          <span class="mb-s3dk__ghost-no" aria-hidden="true">01</span>
+          <div class="mb-s3dk__content">
+            <div class="mb-s3dk__kicker"><b>01</b><i></i><span>Chapter · Frame</span></div>
+            <h3 class="mb-s3dk__ctitle">Frame.</h3>
+            <p class="mb-s3dk__cbody">Real studio captures, staged directly for the camera.</p>
+          </div>
+          <div class="mb-s3dk__segs" aria-hidden="true"><i data-seg="0-0"></i><i data-seg="0-1"></i><i data-seg="0-2"></i><i data-seg="0-3"></i></div>
+        </article>
+
+        <!-- Stop 02: Craft (yaw -38deg) -->
+        <article class="mb-s3dk__card" data-card="1">
+          <div class="mb-s3dk__photo-bg is-tone-2" aria-hidden="true"></div>
+          <img class="mb-s3dk__img" data-slot="photo_2" alt="第二章 镜头编排摄影" />
+          <div class="mb-s3dk__scrim" aria-hidden="true"></div>
+          <span class="mb-s3dk__ghost-no" aria-hidden="true">02</span>
+          <div class="mb-s3dk__content">
+            <div class="mb-s3dk__kicker"><b>02</b><i></i><span>Chapter · Craft</span></div>
+            <h3 class="mb-s3dk__ctitle">Craft.</h3>
+            <p class="mb-s3dk__cbody">Inverse camera paths turn static slides into flight.</p>
+          </div>
+          <div class="mb-s3dk__segs" aria-hidden="true"><i data-seg="1-0"></i><i data-seg="1-1"></i><i data-seg="1-2"></i><i data-seg="1-3"></i></div>
+        </article>
+
+        <!-- Stop 03: Depth (roll 90deg) -->
+        <article class="mb-s3dk__card" data-card="2">
+          <div class="mb-s3dk__photo-bg is-tone-3" aria-hidden="true"></div>
+          <img class="mb-s3dk__img" data-slot="photo_3" alt="第三章 空间景深摄影" />
+          <div class="mb-s3dk__scrim" aria-hidden="true"></div>
+          <span class="mb-s3dk__ghost-no" aria-hidden="true">03</span>
+          <div class="mb-s3dk__content">
+            <div class="mb-s3dk__kicker"><b>03</b><i></i><span>Chapter · Depth</span></div>
+            <h3 class="mb-s3dk__ctitle">Depth.</h3>
+            <p class="mb-s3dk__cbody">Rotate the world ninety degrees so every turn lands.</p>
+          </div>
+          <div class="mb-s3dk__segs" aria-hidden="true"><i data-seg="2-0"></i><i data-seg="2-1"></i><i data-seg="2-2"></i><i data-seg="2-3"></i></div>
+        </article>
+
+        <!-- Stop 04: Ship (compound tilt) -->
+        <article class="mb-s3dk__card" data-card="3">
+          <div class="mb-s3dk__photo-bg is-tone-4" aria-hidden="true"></div>
+          <img class="mb-s3dk__img" data-slot="photo_4" alt="第四章 发布成片摄影" />
+          <div class="mb-s3dk__scrim" aria-hidden="true"></div>
+          <span class="mb-s3dk__ghost-no" aria-hidden="true">04</span>
+          <div class="mb-s3dk__content">
+            <div class="mb-s3dk__kicker"><b>04</b><i></i><span>Chapter · Ship</span></div>
+            <h3 class="mb-s3dk__ctitle">Ship.</h3>
+            <p class="mb-s3dk__cbody">Pull back to full overview when the story connects.</p>
+          </div>
+          <div class="mb-s3dk__segs" aria-hidden="true"><i data-seg="3-0"></i><i data-seg="3-1"></i><i data-seg="3-2"></i><i data-seg="3-3"></i></div>
+        </article>
+      </div>
+    </div>
+
+    <!-- Overview Editorial Plate (cleanly grounded in bottom-left negative space during OVERVIEW) -->
+    <div class="mb-s3dk__plate" data-plate>
+      <span class="mb-s3dk__p-kicker">SPATIAL DECK · 4 CHAPTERS</span>
+      <h2 class="mb-s3dk__p-title" data-slot="headline">Craft the shot.</h2>
+      <p class="mb-s3dk__p-sub" data-slot="subcopy">Four viewpoints orbiting in one 3D space.</p>
+    </div>
+
+    <!-- Stop Switcher Pills -->
+    <nav class="mb-s3dk__nav" aria-label="切换空间章节">
+      <button type="button" data-jump="0">01</button>
+      <button type="button" data-jump="1">02</button>
+      <button type="button" data-jump="2">03</button>
+      <button type="button" data-jump="3">04</button>
+      <button type="button" data-jump="4">OVERVIEW</button>
+    </nav>
+  </div>
+</section>
+
+<style data-motion-block="mb-spatial-3d-camera-deck">
+  .mb-s3dk {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    color: var(--ink);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    user-select: none;
+  }
+  .mb-s3dk__stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 20px;
+    background:
+      radial-gradient(ellipse 76% 62% at 50% -6%, color-mix(in srgb, var(--surface) 78%, transparent), transparent 70%),
+      radial-gradient(ellipse 60% 52% at 88% 100%, color-mix(in srgb, var(--accent-warm, var(--accent)) 10%, transparent), transparent 72%),
+      var(--bg);
+    border: 1px solid color-mix(in srgb, var(--line) 94%, transparent);
+    box-shadow: var(--shadow-card, 0 18px 46px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-s3dk__ambient {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 50%, transparent 45%, color-mix(in srgb, var(--ink) 7%, transparent) 100%);
+    pointer-events: none;
+  }
+  .mb-s3dk__viewport {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    perspective: var(--mb-s3dk-persp, 1500px);
+    perspective-origin: 50% 50%;
+  }
+  .mb-s3dk__world {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0;
+    height: 0;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+  .mb-s3dk__motes {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform-style: preserve-3d;
+    pointer-events: none;
+  }
+  .mb-s3dk__mote {
+    position: absolute;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent-warm, var(--ink)) 70%, var(--surface)) 0%,
+      transparent 72%
+    );
+  }
+  .mb-s3dk__card {
+    position: absolute;
+    left: -310px;
+    top: -180px;
+    width: 620px;
+    height: 360px;
+    border-radius: 22px;
+    overflow: hidden;
+    transform-style: preserve-3d;
+    backface-visibility: hidden;
+    background: var(--surface);
+    border: 1.5px solid color-mix(in srgb, var(--line) 96%, transparent);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--surface) 75%, transparent),
+      var(--shadow-elevated, 0 28px 66px color-mix(in srgb, var(--ink) 18%, transparent));
+    will-change: transform, opacity, filter;
+  }
+  .mb-s3dk__card::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 1.5px;
+    z-index: 4;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in srgb, var(--accent-warm, var(--accent)) 55%, var(--surface)) 50%,
+      transparent 100%
+    );
+    opacity: 0.7;
+  }
+  .mb-s3dk__photo-bg {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+  }
+  .mb-s3dk__photo-bg.is-tone-1 {
+    background:
+      radial-gradient(ellipse 75% 65% at 80% 18%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 68%),
+      linear-gradient(155deg, color-mix(in srgb, var(--ink) 6%, var(--surface)) 0%, var(--surface-subtle, var(--bg)) 60%, color-mix(in srgb, var(--accent) 8%, var(--bg)) 100%);
+  }
+  .mb-s3dk__photo-bg.is-tone-2 {
+    background:
+      radial-gradient(ellipse 72% 62% at 22% 82%, color-mix(in srgb, var(--accent-warm, var(--accent)) 28%, transparent), transparent 68%),
+      linear-gradient(150deg, var(--surface) 0%, color-mix(in srgb, var(--accent-warm, var(--accent)) 10%, var(--surface-subtle, var(--bg))) 100%);
+  }
+  .mb-s3dk__photo-bg.is-tone-3 {
+    background:
+      radial-gradient(ellipse 68% 68% at 78% 80%, color-mix(in srgb, var(--accent-soft, var(--accent)) 40%, transparent), transparent 68%),
+      linear-gradient(160deg, color-mix(in srgb, var(--accent) 12%, var(--surface)) 0%, var(--surface-subtle, var(--bg)) 100%);
+  }
+  .mb-s3dk__photo-bg.is-tone-4 {
+    background:
+      radial-gradient(ellipse 72% 64% at 24% 20%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 68%),
+      radial-gradient(ellipse 60% 56% at 84% 82%, color-mix(in srgb, var(--accent-warm, var(--accent)) 22%, transparent), transparent 72%),
+      linear-gradient(155deg, var(--surface) 0%, color-mix(in srgb, var(--ink) 7%, var(--bg)) 100%);
+  }
+  .mb-s3dk__img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 1;
+    transition: opacity 260ms ease;
+  }
+  .mb-s3dk__img:not([src]) {
+    opacity: 0;
+  }
+  .mb-s3dk__img.is-loaded {
+    opacity: 1;
+  }
+  .mb-s3dk__scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bg) 52%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 28%, transparent) 42%,
+      color-mix(in srgb, var(--bg) 82%, transparent) 100%
+    );
+  }
+  .mb-s3dk__ghost-no {
+    position: absolute;
+    right: -12px;
+    bottom: -48px;
+    z-index: 2;
+    font-size: 220px;
+    font-weight: 260;
+    letter-spacing: -0.06em;
+    line-height: 1;
+    color: color-mix(in srgb, var(--ink) 12%, transparent);
+    pointer-events: none;
+  }
+  .mb-s3dk__content {
+    position: relative;
+    z-index: 3;
+    height: 100%;
+    padding: 32px 36px 46px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+  }
+  .mb-s3dk__kicker {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .mb-s3dk__kicker b {
+    color: var(--accent-warm, var(--accent));
+  }
+  .mb-s3dk__kicker i {
+    width: 24px;
+    height: 1px;
+    background: color-mix(in srgb, var(--accent-warm, var(--accent)) 65%, transparent);
+  }
+  .mb-s3dk__ctitle {
+    margin: auto 0 0;
+    font-size: 72px;
+    font-weight: 780;
+    letter-spacing: -0.048em;
+    line-height: 0.96;
+    color: var(--ink);
+    will-change: transform, opacity;
+  }
+  .mb-s3dk__cbody {
+    margin: 12px 0 0;
+    max-width: 34ch;
+    font-size: 17px;
+    line-height: 1.38;
+    color: var(--muted);
+    will-change: transform, opacity;
+  }
+  .mb-s3dk__segs {
+    position: absolute;
+    left: 36px;
+    right: 36px;
+    bottom: 24px;
+    z-index: 3;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .mb-s3dk__segs i {
+    position: relative;
+    height: 2.5px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+  .mb-s3dk__segs i::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--accent-warm, var(--accent));
+    transform-origin: left center;
+    transform: scaleX(var(--sp, 0));
+  }
+  .mb-s3dk__plate {
+    position: absolute;
+    left: 36px;
+    bottom: 50px;
+    max-width: 290px;
+    z-index: 5;
+    pointer-events: none;
+    opacity: 0;
+    will-change: opacity, transform;
+  }
+  .mb-s3dk__p-kicker {
+    display: block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--accent-warm, var(--accent));
+  }
+  .mb-s3dk__p-title {
+    margin: 8px 0 0;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(28px, 3.8vw, 40px);
+    font-weight: 400;
+    letter-spacing: -0.03em;
+    line-height: 1.04;
+    color: var(--ink);
+  }
+  .mb-s3dk__p-sub {
+    margin: 6px 0 0;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+  .mb-s3dk__nav {
+    position: absolute;
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%);
+    z-index: 6;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .mb-s3dk__nav button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    height: 22px;
+    padding: 0 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+  .mb-s3dk__nav button.is-active {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-s3dk__card {
+      filter: none !important;
+      opacity: 1 !important;
+    }
+    .mb-s3dk__motes {
+      display: none;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-spatial-3d-camera-deck">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-spatial-3d-camera-deck"] = function mountSpatial3DCameraDeck(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const stage = root.querySelector(".mb-s3dk__stage");
+    const viewport = root.querySelector(".mb-s3dk__viewport");
+    const world = root.querySelector("[data-world]");
+    const motesBox = root.querySelector("[data-motes]");
+    const cardEls = Array.from(root.querySelectorAll("[data-card]"));
+    const plateEl = root.querySelector("[data-plate]");
+    const jumpBtns = Array.from(root.querySelectorAll(".mb-s3dk__nav button"));
+    const imgs = Array.from(root.querySelectorAll(".mb-s3dk__img"));
+
+    imgs.forEach((img) => {
+      if (img.complete && img.naturalWidth > 0) img.classList.add("is-loaded");
+      img.addEventListener("load", () => img.classList.add("is-loaded"));
+    });
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function cubicBezier(p1x, p1y, p2x, p2y) {
+      return (x) => {
+        if (x <= 0) return 0;
+        if (x >= 1) return 1;
+        let lo = 0;
+        let hi = 1;
+        for (let i = 0; i < 16; i++) {
+          const mid = (lo + hi) * 0.5;
+          const bx = 3 * (1 - mid) * (1 - mid) * mid * p1x + 3 * (1 - mid) * mid * mid * p2x + mid * mid * mid;
+          if (bx < x) lo = mid;
+          else hi = mid;
+        }
+        const t = (lo + hi) * 0.5;
+        return 3 * (1 - t) * (1 - t) * t * p1y + 3 * (1 - t) * t * t * p2y + t * t * t;
+      };
+    }
+
+    const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+    const easeSmooth = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const easeSnappy = cubicBezier(0.16, 1, 0.3, 1);
+    const flyEase = cubicBezier(0.62, 0, 0.16, 1); // Exact ShotCraft flight curve
+
+    function ramp(f, start, dur, ease) {
+      const u = clamp((f - start) / dur, 0, 1);
+      return ease ? ease(u) : u;
+    }
+
+    const PERSP = typeof opts.perspective_px === "number" ? clamp(opts.perspective_px, 1000, 2600) : 1500;
+    const HOP = typeof opts.hop_ratio === "number" ? clamp(opts.hop_ratio, 0, 0.5) : 0.28;
+    if (viewport) {
+      viewport.style.setProperty("--mb-s3dk-persp", `${PERSP}px`);
+    }
+
+    // 4 studio card poses + OVERVIEW stop (inverse transform drives the camera)
+    const POSES = [
+      { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, s: 1.0 },
+      { x: 860, y: -150, z: -340, rx: 0, ry: -38, rz: 0, s: 1.0 },
+      { x: 1340, y: 420, z: -420, rx: 0, ry: 0, rz: 90, s: 1.0 },
+      { x: 420, y: 560, z: -260, rx: 14, ry: 22, rz: -12, s: 0.96 },
+      { x: 580, y: 240, z: -220, rx: 0, ry: 0, rz: 0, s: 3.15 },
+    ];
+
+    const TOTAL = 280;
+    const FLIGHTS = [
+      [34, 62],
+      [92, 126],
+      [156, 186],
+      [216, 248],
+    ];
+    const ARRIVE = [0, 62, 126, 186, 248];
+    const HOLD_END = [34, 92, 156, 216, TOTAL];
+
+    const poseTransform = (p) =>
+      `translate3d(${p.x}px, ${p.y}px, ${p.z}px) rotateX(${p.rx}deg) rotateY(${p.ry}deg) rotateZ(${p.rz}deg) scale(${p.s})`;
+
+    // Exact inverse camera order: scale(1/s) rotateZ(-rz) rotateY(-ry) rotateX(-rx) translate3d(-x,-y,-z)
+    const camTransform = (c, fitScale) =>
+      `scale(${(fitScale / c.s).toFixed(5)}) rotateZ(${(-c.rz).toFixed(3)}deg) rotateY(${(-c.ry).toFixed(3)}deg) rotateX(${(-c.rx).toFixed(3)}deg) translate3d(${(-c.x).toFixed(2)}px, ${(-c.y).toFixed(2)}px, ${(-c.z).toFixed(2)}px)`;
+
+    // Deterministic 3D dust motes
+    const hash = (n) => {
+      const x = Math.sin(n * 91.345 + 47.853) * 43758.5453;
+      return x - Math.floor(x);
+    };
+    if (motesBox && !reduced) {
+      for (let i = 0; i < 44; i++) {
+        const m = document.createElement("span");
+        const r = 2 + hash(i * 11.9 + 3) * 4.5;
+        m.className = "mb-s3dk__mote";
+        m.style.left = `${-r}px`;
+        m.style.top = `${-r}px`;
+        m.style.width = `${(r * 2).toFixed(1)}px`;
+        m.style.height = `${(r * 2).toFixed(1)}px`;
+        m.style.opacity = (0.24 + hash(i * 13.1 + 4) * 0.5).toFixed(2);
+        const mx = -950 + hash(i * 3.1) * 3100;
+        const my = -820 + hash(i * 5.7 + 1) * 2300;
+        const mz = -1400 + hash(i * 7.3 + 2) * 1800;
+        m.style.transform = `translate3d(${mx.toFixed(1)}px, ${my.toFixed(1)}px, ${mz.toFixed(1)}px)`;
+        motesBox.appendChild(m);
+      }
+    }
+
+    // Place cards at their fixed world poses
+    cardEls.forEach((el, i) => {
+      el.style.transform = poseTransform(POSES[i]);
+    });
+
+    const titleEls = cardEls.map((el) => el.querySelector(".mb-s3dk__ctitle"));
+    const bodyEls = cardEls.map((el) => el.querySelector(".mb-s3dk__cbody"));
+    const segEls = cardEls.map((el) => Array.from(el.querySelectorAll("[data-seg]")));
+
+    function camAt(f) {
+      const cam = { ...POSES[0] };
+      cam.s = mix(1.06, 1.0, ramp(f, 0, 26, easeSnappy));
+      let af = 0;
+      let hop = 0;
+      FLIGHTS.forEach(([a, b], i) => {
+        const u = ramp(f, a, b - a, flyEase);
+        af += u;
+        const p = POSES[i + 1];
+        cam.x = mix(cam.x, p.x, u);
+        cam.y = mix(cam.y, p.y, u);
+        cam.z = mix(cam.z, p.z, u);
+        cam.rx = mix(cam.rx, p.rx, u);
+        cam.ry = mix(cam.ry, p.ry, u);
+        cam.rz = mix(cam.rz, p.rz, u);
+        cam.s = mix(cam.s, p.s, u);
+        if (i < 3 && u > 0 && u < 1) {
+          hop = Math.max(hop, HOP * Math.sin(Math.PI * u));
+        }
+      });
+      cam.s *= 1 + hop;
+
+      // Subtle 1.5% living creep during holds
+      let creep = 0;
+      for (let i = 0; i < 4; i++) {
+        creep += ramp(f, ARRIVE[i] + 4, HOLD_END[i] - ARRIVE[i], easeSmooth) * (1 - ramp(f, FLIGHTS[i][0], 14, easeSmooth));
+      }
+      cam.s *= 1 - 0.015 * creep;
+      cam.s *= 1 - 0.015 * ramp(f, 252, 28, easeSmooth);
+      return { cam, af };
+    }
+
+    let fitScale = 1;
+    let lastFrame = 0;
+
+    function measure() {
+      const r = stage.getBoundingClientRect();
+      fitScale = Math.min(r.width / 760, r.height / 460);
+    }
+
+    function setActiveNav(idx) {
+      jumpBtns.forEach((b) => {
+        b.classList.toggle("is-active", Number(b.dataset.jump) === idx);
+      });
+    }
+
+    function renderFrame(rawF) {
+      const f = reduced ? TOTAL : clamp(rawF, 0, TOTAL);
+      lastFrame = f;
+      const { cam, af } = camAt(f);
+      const over = reduced ? 1 : ramp(f, FLIGHTS[3][0], FLIGHTS[3][1] - FLIGHTS[3][0], easeSmooth);
+
+      world.style.transform = camTransform(cam, fitScale);
+
+      cardEls.forEach((el, i) => {
+        const d = reduced ? 0 : Math.min(1, Math.abs(af - i));
+        const focus = Math.max(1 - d, over * 0.88);
+        const lift = (1 - d) * 12;
+        el.style.transform = `${poseTransform(POSES[i])} translateZ(${lift.toFixed(2)}px)`;
+        el.style.opacity = (0.26 + 0.74 * focus).toFixed(3);
+        el.style.filter = !reduced && focus < 0.98 ? `blur(${((1 - focus) * 4.5).toFixed(2)}px)` : "none";
+
+        const reveal = ARRIVE[i] - (i === 0 ? -2 : 8);
+        const tIn = reduced ? 1 : ramp(f, reveal, 18, easeSnappy);
+        const bIn = reduced ? 1 : ramp(f, reveal + 6, 16, easeOut);
+        if (titleEls[i]) {
+          titleEls[i].style.opacity = tIn.toFixed(3);
+          titleEls[i].style.transform = `translateY(${((1 - tIn) * 18).toFixed(1)}px)`;
+        }
+        if (bodyEls[i]) {
+          bodyEls[i].style.opacity = bIn.toFixed(3);
+          bodyEls[i].style.transform = `translateY(${((1 - bIn) * 12).toFixed(1)}px)`;
+        }
+
+        const hold = reduced ? 1 : ramp(f, ARRIVE[i], HOLD_END[i] - ARRIVE[i], easeSmooth);
+        segEls[i].forEach((seg, k) => {
+          const val = k < i ? 1 : k === i ? hold : 0;
+          seg.style.setProperty("--sp", val.toFixed(3));
+        });
+      });
+
+      if (plateEl) {
+        const plateOn = reduced ? 1 : ramp(f, 232, 22, easeOut);
+        plateEl.style.opacity = plateOn.toFixed(3);
+        plateEl.style.transform = `translateY(${((1 - plateOn) * 14).toFixed(1)}px)`;
+      }
+
+      const activeIdx = Math.min(4, Math.round(af));
+      setActiveNav(activeIdx);
+    }
+
+    let externalLocked = false;
+    let rafId = 0;
+    let startTs = performance.now();
+    const LOOP_MS = 10400;
+    const PLAY_MS = 9200;
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      measure();
+      renderFrame(clamp(typeof t === "number" ? t : 0, 0, 1) * TOTAL);
+    }
+
+    const JUMP_FRAMES = [18, 76, 140, 200, 272];
+    const listeners = [];
+    jumpBtns.forEach((btn) => {
+      const fn = () => {
+        const idx = Number(btn.dataset.jump || 0);
+        externalLocked = true;
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        renderFrame(JUMP_FRAMES[idx]);
+      };
+      btn.addEventListener("click", fn);
+      listeners.push([btn, "click", fn]);
+    });
+
+    function tick(now) {
+      if (externalLocked || reduced) {
+        rafId = 0;
+        return;
+      }
+      const elapsed = (now - startTs) % LOOP_MS;
+      const f = elapsed <= PLAY_MS ? (elapsed / PLAY_MS) * TOTAL : TOTAL;
+      renderFrame(f);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => {
+      measure();
+      renderFrame(lastFrame);
+    }) : null;
+    if (ro) ro.observe(stage);
+
+    measure();
+    renderFrame(reduced ? TOTAL : 0);
+
+    if (!reduced && opts.auto !== false) {
+      rafId = requestAnimationFrame(tick);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+      },
+    };
+  };
+</script>

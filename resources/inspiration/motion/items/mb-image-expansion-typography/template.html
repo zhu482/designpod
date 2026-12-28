@@ -1,0 +1,494 @@
+<!-- MOTION BLOCK: mb-image-expansion-typography | MIT adapted from codrops/ImageExpansionTypography | Inline photographic apertures embedded inside display headlines expanding smoothly to push surrounding words apart -->
+<section class="mb-iet" data-motion-id="mb-image-expansion-typography">
+  <div class="mb-iet__shell">
+    <header class="mb-iet__head">
+      <span class="mb-iet__eyebrow" data-slot="eyebrow">
+        <span class="mb-iet__dot" aria-hidden="true"></span>
+        MONOGRAPH INDEX · INLINE APERTURES
+      </span>
+      <span class="mb-iet__status" aria-live="polite">
+        <span class="mb-iet__snum">02</span>
+        <span class="mb-iet__stitle">悬停或点击展开字间取景窗</span>
+      </span>
+    </header>
+
+    <div class="mb-iet__rows" role="list">
+      <article class="mb-iet__row" role="listitem" tabindex="0" data-index="0">
+        <div class="mb-iet__line">
+          <span class="mb-iet__word mb-iet__word--left">让每一帧</span>
+          <figure class="mb-iet__aperture">
+            <img class="mb-iet__img" data-slot="photo_1" alt="极简工作台自然光影" />
+            <span class="mb-iet__badge" aria-hidden="true">01</span>
+          </figure>
+          <span class="mb-iet__word mb-iet__word--right">自然呼吸</span>
+        </div>
+        <div class="mb-iet__meta-wrap">
+          <div class="mb-iet__meta">
+            <span class="mb-iet__tag">STUDIO STUDY · 2025</span>
+            <p class="mb-iet__desc">克制的自然光影与器物比例，建立安静而有重量的第一印象。</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="mb-iet__row is-active" role="listitem" tabindex="0" data-index="1">
+        <div class="mb-iet__line">
+          <span class="mb-iet__word mb-iet__word--left">在秩序与</span>
+          <figure class="mb-iet__aperture">
+            <img class="mb-iet__img" data-slot="photo_2" alt="现代建筑玻璃棱镜光影" />
+            <span class="mb-iet__badge" aria-hidden="true">02</span>
+          </figure>
+          <span class="mb-iet__word mb-iet__word--right">光影之间</span>
+        </div>
+        <div class="mb-iet__meta-wrap">
+          <div class="mb-iet__meta">
+            <span class="mb-iet__tag">OPTICAL PRISM · 2026</span>
+            <p class="mb-iet__desc">字间取景窗向两侧推开文字，在排版节奏内直接显影空间纵深。</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="mb-iet__row" role="listitem" tabindex="0" data-index="2">
+        <div class="mb-iet__line">
+          <span class="mb-iet__word mb-iet__word--left">重塑当代</span>
+          <figure class="mb-iet__aperture">
+            <img class="mb-iet__img" data-slot="photo_3" alt="参数曲面雕塑光影" />
+            <span class="mb-iet__badge" aria-hidden="true">03</span>
+          </figure>
+          <span class="mb-iet__word mb-iet__word--right">视觉叙事</span>
+        </div>
+        <div class="mb-iet__meta-wrap">
+          <div class="mb-iet__meta">
+            <span class="mb-iet__tag">PARAMETRIC FORM · 2026</span>
+            <p class="mb-iet__desc">连续曲面张力与精细字体排布共生，构成无冗余的画册章节页。</p>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <footer class="mb-iet__foot">
+      <div class="mb-iet__dots" aria-hidden="true">
+        <span class="mb-iet__ind"></span>
+        <span class="mb-iet__ind is-active"></span>
+        <span class="mb-iet__ind"></span>
+      </div>
+      <span class="mb-iet__hint">INLINE EXPANSION · WORD-PARTING PHYSICS</span>
+    </footer>
+  </div>
+</section>
+<style data-motion-block="mb-image-expansion-typography">
+  .mb-iet {
+    --iet-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --iet-expand-w: 252px;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mb-iet__shell {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: clamp(20px, 3.2vh, 30px) clamp(20px, 3.4vw, 38px);
+    border-radius: 22px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+  .mb-iet__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .mb-iet__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .mb-iet__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--ink));
+  }
+  .mb-iet__status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .mb-iet__snum {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .mb-iet__rows {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+  }
+  .mb-iet__row {
+    --open: 0;
+    padding: clamp(10px, 1.8vh, 16px) 0;
+    border-bottom: 1px solid var(--line);
+    cursor: pointer;
+    outline: none;
+    transition: opacity 420ms var(--iet-ease);
+  }
+  .mb-iet__row:last-child {
+    border-bottom: 0;
+  }
+  .mb-iet__row.is-dimmed {
+    opacity: 0.44;
+  }
+  .mb-iet__row:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--accent-warm, var(--ink));
+    border-radius: 12px;
+  }
+  .mb-iet__line {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(10px, 1.8vw, 20px);
+    white-space: nowrap;
+  }
+  .mb-iet__word {
+    font-size: clamp(28px, 4.8vw, 52px);
+    font-weight: 780;
+    letter-spacing: -0.04em;
+    line-height: 1.06;
+    color: var(--ink);
+    will-change: transform;
+  }
+  .mb-iet__aperture {
+    position: relative;
+    margin: 0;
+    flex: 0 0 auto;
+    width: calc(74px + (var(--iet-expand-w) - 74px) * var(--open));
+    height: clamp(50px, 7.6vh, 66px);
+    border-radius: calc(11px + 5px * var(--open));
+    overflow: hidden;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+    box-shadow: var(--shadow-card);
+    will-change: width, height, border-radius, box-shadow;
+  }
+  .mb-iet__row.is-active .mb-iet__aperture {
+    height: clamp(78px, 14vh, 108px);
+    border-color: color-mix(in srgb, var(--ink) 26%, transparent);
+    box-shadow: var(--shadow-elevated, var(--shadow-card));
+  }
+  .mb-iet__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transform-origin: center center;
+    transform: scale(calc(1.24 - 0.24 * var(--open)));
+    will-change: transform;
+  }
+  .mb-iet__badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--surface);
+    background: color-mix(in srgb, var(--ink) 56%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    opacity: calc(var(--open));
+    pointer-events: none;
+  }
+  [data-preview-theme="obsidian"] .mb-iet__badge {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--bg) 68%, transparent);
+  }
+  .mb-iet__meta-wrap {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows 480ms var(--iet-ease), opacity 380ms var(--iet-ease);
+  }
+  .mb-iet__row.is-active .mb-iet__meta-wrap {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  .mb-iet__meta {
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding-top: 10px;
+    text-align: center;
+  }
+  .mb-iet__tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.13em;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .mb-iet__desc {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+  .mb-iet__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .mb-iet__dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mb-iet__ind {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--line);
+    transition: width 360ms var(--iet-ease), background-color 360ms var(--iet-ease);
+  }
+  .mb-iet__ind.is-active {
+    width: 22px;
+    background: var(--ink);
+  }
+  .mb-iet__hint {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    letter-spacing: 0.13em;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  @media (max-width: 720px) {
+    .mb-iet {
+      --iet-expand-w: 138px;
+    }
+    .mb-iet__word {
+      font-size: clamp(20px, 5.5vw, 30px);
+    }
+    .mb-iet__meta {
+      flex-direction: column;
+      gap: 6px;
+    }
+    .mb-iet__head {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-iet__row,
+    .mb-iet__aperture,
+    .mb-iet__img,
+    .mb-iet__meta-wrap,
+    .mb-iet__ind {
+      transition: none !important;
+      animation: none !important;
+    }
+    .mb-iet__img {
+      transform: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-image-expansion-typography">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-image-expansion-typography"] = function mountImageExpansionTypography(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const rows = Array.from(root.querySelectorAll(".mb-iet__row"));
+    const statusNum = root.querySelector(".mb-iet__snum");
+    const statusTitle = root.querySelector(".mb-iet__stitle");
+    const dots = Array.from(root.querySelectorAll(".mb-iet__ind"));
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const expandPx = typeof opts.expand_px === "number" ? Math.max(150, Math.min(320, opts.expand_px)) : 252;
+    const zoomFrom = typeof opts.zoom_from === "number" ? Math.max(1.05, Math.min(1.45, opts.zoom_from)) : 1.24;
+    if (window.innerWidth > 720) {
+      root.style.setProperty("--iet-expand-w", `${expandPx}px`);
+    }
+
+    const TITLES = [
+      "器物与自然光 · 字间展开",
+      "建筑玻璃棱镜 · 字间展开",
+      "连续曲面张力 · 字间展开",
+    ];
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const easeOutQuart = (x) => 1 - Math.pow(1 - x, 4);
+
+    const opens = rows.map((_, i) => (i === 1 ? 1 : 0));
+    const imgs = rows.map((r) => r.querySelector(".mb-iet__img"));
+    const apertures = rows.map((r) => r.querySelector(".mb-iet__aperture"));
+    const leftWords = rows.map((r) => r.querySelector(".mb-iet__word--left"));
+    const rightWords = rows.map((r) => r.querySelector(".mb-iet__word--right"));
+
+    function applyRowVisuals(activeIdx) {
+      rows.forEach((row, i) => {
+        const val = clamp(opens[i], 0, 1);
+        const isActive = i === activeIdx;
+        row.classList.toggle("is-active", isActive);
+        row.classList.toggle("is-dimmed", activeIdx >= 0 && !isActive);
+        row.style.setProperty("--open", val.toFixed(4));
+
+        const img = imgs[i];
+        if (img && !reduced) {
+          const sc = zoomFrom - (zoomFrom - 1) * val;
+          img.style.transform = `scale(${sc.toFixed(4)})`;
+        }
+        const lw = leftWords[i];
+        const rw = rightWords[i];
+        if (lw && rw && !reduced) {
+          const shift = val * 8;
+          lw.style.transform = `translate3d(${(-shift).toFixed(2)}px, 0, 0)`;
+          rw.style.transform = `translate3d(${shift.toFixed(2)}px, 0, 0)`;
+        }
+        const ap = apertures[i];
+        if (ap && !reduced) {
+          const baseH = window.innerWidth <= 720 ? 48 : 58;
+          const openH = window.innerWidth <= 720 ? 74 : 104;
+          ap.style.height = `${(baseH + (openH - baseH) * val).toFixed(1)}px`;
+        }
+      });
+      dots.forEach((dot, i) => dot.classList.toggle("is-active", i === activeIdx));
+      if (statusNum) statusNum.textContent = activeIdx >= 0 ? `0${activeIdx + 1}` : "—";
+      if (statusTitle) statusTitle.textContent = activeIdx >= 0 ? TITLES[activeIdx] || "已展开" : "悬停或点击展开字间取景窗";
+    }
+
+    let rafId = 0;
+    let manualLocked = false;
+    let lockedIdx = -1;
+
+    function animateTo(targetIdx) {
+      cancelAnimationFrame(rafId);
+      const startOpens = opens.slice();
+      const start = performance.now();
+      const duration = reduced ? 1 : 620;
+
+      const step = (now) => {
+        const p = clamp((now - start) / duration, 0, 1);
+        const eased = easeOutQuart(p);
+        rows.forEach((_, i) => {
+          const goal = i === targetIdx ? 1 : 0;
+          opens[i] = startOpens[i] + (goal - startOpens[i]) * eased;
+        });
+        applyRowVisuals(targetIdx);
+        if (p < 1) rafId = requestAnimationFrame(step);
+      };
+      rafId = requestAnimationFrame(step);
+    }
+
+    function setProgress(t) {
+      if (manualLocked) return;
+      const p = clamp(t, 0, 1);
+      const count = rows.length;
+      if (count === 0) return;
+
+      if (reduced) {
+        const idx = Math.min(count - 1, Math.floor(p * count));
+        rows.forEach((_, i) => {
+          opens[i] = i === idx ? 1 : 0;
+        });
+        applyRowVisuals(idx);
+        return;
+      }
+
+      // Smooth triangle-plateau activation centered on each row; t=0.5..0.66 strongly spotlights row 2 (index 1)
+      const scaled = p * count;
+      const idx = Math.min(count - 1, Math.floor(scaled));
+      const local = scaled - idx;
+      const openVal = easeOutQuart(clamp(Math.sin(local * Math.PI) * 1.45, 0, 1));
+      rows.forEach((_, i) => {
+        opens[i] = i === idx ? openVal : Math.max(0, opens[i] * 0.12);
+      });
+      // For clean static poster frames, keep inactive rows crisply collapsed
+      rows.forEach((_, i) => {
+        opens[i] = i === idx ? Math.max(0.72, openVal) : 0;
+      });
+      applyRowVisuals(idx);
+    }
+
+    const listeners = [];
+    const on = (el, ev, fn) => {
+      el.addEventListener(ev, fn);
+      listeners.push([el, ev, fn]);
+    };
+
+    const rowsWrap = root.querySelector(".mb-iet__rows");
+    if (rowsWrap) {
+      on(rowsWrap, "pointerleave", () => {
+        if (lockedIdx >= 0) return;
+        manualLocked = false;
+        animateTo(1);
+      });
+    }
+
+    rows.forEach((row, i) => {
+      on(row, "pointerenter", () => {
+        manualLocked = true;
+        animateTo(i);
+      });
+      on(row, "focus", () => {
+        manualLocked = true;
+        animateTo(i);
+      });
+      on(row, "click", () => {
+        if (lockedIdx === i) {
+          lockedIdx = -1;
+          manualLocked = false;
+          animateTo(1);
+        } else {
+          lockedIdx = i;
+          manualLocked = true;
+          animateTo(i);
+        }
+      });
+    });
+
+    root.setMotionProgress = setProgress;
+    setProgress(0.56);
+
+    return {
+      setProgress,
+      destroy() {
+        cancelAnimationFrame(rafId);
+        listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+      },
+    };
+  };
+</script>

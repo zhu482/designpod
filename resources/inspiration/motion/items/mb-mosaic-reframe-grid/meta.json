@@ -1,0 +1,136 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-mosaic-reframe-grid",
+  "name": "马赛克三态重排转场",
+  "name_en": "Mosaic Reframe Grid",
+  "category": "transitions",
+  "tags": [
+    "mosaic",
+    "reframe",
+    "layout-morph",
+    "grid-to-cascade",
+    "storyboard",
+    "stagger",
+    "马赛克重排",
+    "网格变形",
+    "对角瀑布",
+    "分镜板"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "organize-items",
+    "reveal-payoff",
+    "establish-atmosphere"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "morph",
+    "reorder",
+    "showcase"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "feel": "fluid",
+  "quality_score": 9.4,
+  "risk_tier": "safe",
+  "summary": "12 张摄影瓦片在规则网格、主图马赛克与对角瀑布串三态间连续变形，每片中心坐标、宽高与旋转独立插值（位置先到、宽高晚 2f、旋转晚 4f 带轻过冲），由右上角分段胶囊先行切换触发“父先动、子跟随”的因果节奏，并叠加抬起阴影包络与相纸白边演化。",
+  "use_when": [
+    "展示同一批作品集、分镜帧或相册素材的多视图组织能力",
+    "需要从档案网格自然过渡到策展主图与动态瀑布海报收尾",
+    "强调“布局本身在思考”的流畅空间重构体验"
+  ],
+  "avoid_when": [
+    "瓦片数量少于 6 张难以形成网格与瀑布韵律",
+    "画面需要极速切镜而非从容观察排版关系变化"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏自动缩放三套坐标表与字体层级，保留完整网格、拼贴与瀑布三态重排",
+    "reduced_motion": "取消中途抬起、旋转过冲与错峰补间，点击分段控件直接切换目标排版"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "瓦片摄影图组 1（含主焦点大图）"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "瓦片摄影图组 2"
+    },
+    {
+      "key": "photo_3",
+      "type": "image",
+      "required": true,
+      "desc": "瓦片摄影图组 3"
+    },
+    {
+      "key": "photo_4",
+      "type": "image",
+      "required": true,
+      "desc": "瓦片摄影图组 4"
+    }
+  ],
+  "params": {
+    "lag_frames": {
+      "default": 4,
+      "range": [
+        0,
+        8
+      ],
+      "desc": "分段控件先行切换后瓦片跟随起跳的帧差"
+    },
+    "stagger_bc": {
+      "default": 14,
+      "range": [
+        6,
+        24
+      ],
+      "desc": "拼贴态到对角瀑布态的发牌错峰总跨度（帧）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:mosaic-reframe",
+    "license": "Apache-2.0"
+  }
+}

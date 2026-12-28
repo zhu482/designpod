@@ -1,0 +1,130 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-exploded-view-layers",
+  "name": "3D 轴测爆炸分层拆解",
+  "name_en": "Isometric 3D Exploded Layer Stack",
+  "category": "camera-spatial",
+  "tags": [
+    "exploded-view",
+    "isometric",
+    "3d",
+    "layers",
+    "callouts",
+    "preserve-3d",
+    "爆炸图",
+    "轴测分层",
+    "结构拆解",
+    "引线标注"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "unpack-steps",
+    "focus-on-detail",
+    "reveal-payoff"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "showcase",
+    "reveal",
+    "callout"
+  ],
+  "requires_assets": [
+    "single-image"
+  ],
+  "feel": "heavy",
+  "quality_score": 9.4,
+  "risk_tier": "safe",
+  "summary": "整块工作台以 3/4 轴测视角（rotateX 54° / rotateZ -32°）平躺，蓄力下压后 5 层构件（导航、影像层、玻璃遥测、指标栏、命令栏）沿法线 Z 轴弹簧错峰升起并投射真实高度软影，左右两侧按 3D 矩阵实时投影绘制折线标注，悬停环绕后逆序落座回弹并掠过一道扫光。",
+  "use_when": [
+    "发布会或产品页展示“一个界面由哪些精密模块分层构成”",
+    "需要凸显影像画布、毛玻璃 HUD 与顶栏控件的立体层次与工程质感",
+    "架构总览、设计系统分层说明与硬件/软件一体化拆解"
+  ],
+  "avoid_when": [
+    "内容为纯长篇文字说明或需要用户逐项填写的表单页",
+    "需要用户同时高精度点击多个平铺子控件的交互操作台"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "收窄轴测缩放与 Z 轴跨度，隐藏易拥挤的外侧标注，保留分层升起与合体回弹",
+    "reduced_motion": "直接呈现平齐合体的工作台定妆帧，关闭 3D 爆炸升起与环绕动画"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "爆炸分层中的主视觉影像层素材（推荐 16:10 或 4:3）"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": true,
+      "desc": "合体落定后左上角升起的主标题"
+    },
+    {
+      "key": "subcopy",
+      "type": "text",
+      "required": false,
+      "desc": "主标题下方的简短收尾副标题"
+    }
+  ],
+  "params": {
+    "layer_spread": {
+      "default": 1.0,
+      "range": [
+        0.5,
+        1.4
+      ],
+      "desc": "各层沿 Z 轴炸开高度的整体倍率"
+    },
+    "perspective_px": {
+      "default": 1280,
+      "range": [
+        900,
+        2200
+      ],
+      "desc": "3D 轴测舞台透视视距（px）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:camera/space-camera-moves#ExplodedView",
+    "license": "Apache-2.0"
+  }
+}

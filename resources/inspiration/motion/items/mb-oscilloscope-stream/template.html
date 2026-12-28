@@ -1,0 +1,911 @@
+<!-- MOTION BLOCK: mb-oscilloscope-stream | ShotCraft oscilloscope-stream-v2 (Apache-2.0) -->
+<section class="mb-osc" data-motion-id="mb-oscilloscope-stream" tabindex="0" aria-label="Oscilloscope Stream">
+  <div class="mb-osc__ambient" aria-hidden="true"></div>
+
+  <div class="mb-osc__cam">
+    <!-- Top HUD -->
+    <header class="mb-osc__hud">
+      <div class="mb-osc__left">
+        <div class="mb-osc__eyebrow-row">
+          <span class="mb-osc__mark" aria-hidden="true"><span class="mb-osc__mark-dot"></span></span>
+          <strong class="mb-osc__brand">DesignPod</strong>
+          <span class="mb-osc__eyebrow" data-slot="eyebrow">render-farm · prod · fps</span>
+          <span class="mb-osc__badge is-live">
+            <span class="mb-osc__bdot" aria-hidden="true"></span>
+            <span class="mb-osc__btext">LIVE</span>
+          </span>
+        </div>
+
+        <div class="mb-osc__hero-kpi">
+          <span class="mb-osc__hero-val">1,350</span>
+          <span class="mb-osc__hero-unit" data-slot="unit">fps</span>
+        </div>
+      </div>
+
+      <div class="mb-osc__sub-kpis">
+        <div class="mb-osc__stat">
+          <div class="mb-osc__stat-k">p99 frame time</div>
+          <div class="mb-osc__stat-v">
+            <span class="mb-osc__p99">42</span>
+            <span class="mb-osc__stat-u">ms</span>
+          </div>
+        </div>
+        <div class="mb-osc__stat">
+          <div class="mb-osc__stat-k">Failed jobs</div>
+          <div class="mb-osc__stat-v">
+            <span class="mb-osc__err">0.02</span>
+            <span class="mb-osc__stat-u">%</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- High-DPI Canvas Oscilloscope Stage -->
+    <div class="mb-osc__screen">
+      <canvas class="mb-osc__canvas" aria-label="Real-time frame rate oscilloscope waveform"></canvas>
+
+      <!-- Y-axis ticks -->
+      <div class="mb-osc__yticks" aria-hidden="true">
+        <span>3k</span>
+        <span>2k</span>
+        <span>1k</span>
+      </div>
+
+      <!-- Peak event tag anchored dynamically to canvas burst coordinates -->
+      <div class="mb-osc__burst" aria-live="polite">
+        <span class="mb-osc__burst-k" data-slot="event_label">Burst</span>
+        <span class="mb-osc__burst-v">2,582 fps</span>
+      </div>
+    </div>
+  </div>
+
+  <footer class="mb-osc__foot">
+    <span class="mb-osc__foot-meta">Gaussian 2.2x spike · 3f sample-hold · out-cubic freeze</span>
+    <span class="mb-osc__cue">Click to replay</span>
+  </footer>
+</section>
+
+<style data-motion-block="mb-oscilloscope-stream">
+  .mb-osc {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+    user-select: none;
+    cursor: pointer;
+    outline: none;
+  }
+  .mb-osc:focus-visible {
+    box-shadow: 0 0 0 2px var(--accent), var(--shadow-elevated);
+  }
+  .mb-osc__ambient {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 68% 54% at 64% 58%, color-mix(in srgb, var(--accent-soft) 20%, transparent), transparent 72%),
+      radial-gradient(ellipse 48% 36% at 12% 12%, color-mix(in srgb, var(--accent-warm) 10%, transparent), transparent 70%);
+  }
+  .mb-osc__cam {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 24px 28px 38px;
+    box-sizing: border-box;
+    will-change: transform;
+  }
+  .mb-osc__hud {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 18px;
+    flex-shrink: 0;
+    padding-bottom: 14px;
+    will-change: opacity;
+  }
+  .mb-osc__left {
+    min-width: 0;
+  }
+  .mb-osc__eyebrow-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+  .mb-osc__mark {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    display: grid;
+    place-items: center;
+    background: var(--accent);
+  }
+  .mb-osc__mark-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--bg);
+  }
+  .mb-osc__brand {
+    font-size: 13.5px;
+    font-weight: 720;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .mb-osc__eyebrow {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .mb-osc__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 21px;
+    padding: 0 9px 0 7px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 750;
+    letter-spacing: 0.1em;
+    border: 1px solid var(--line);
+    background: var(--surface-subtle);
+    color: var(--muted);
+  }
+  .mb-osc__badge.is-live {
+    border-color: color-mix(in srgb, var(--accent-warm) 50%, var(--line));
+    background: color-mix(in srgb, var(--accent-warm) 18%, transparent);
+    color: var(--ink);
+  }
+  .mb-osc__bdot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--muted);
+  }
+  .mb-osc__badge.is-live .mb-osc__bdot {
+    background: var(--accent-warm);
+  }
+  .mb-osc__hero-kpi {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+    margin-top: 8px;
+    transform-origin: left bottom;
+    will-change: transform;
+  }
+  .mb-osc__hero-val {
+    font-size: clamp(46px, 7.2vw, 72px);
+    font-weight: 760;
+    line-height: 0.94;
+    letter-spacing: -0.045em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .mb-osc__hero-unit {
+    font-size: clamp(16px, 2.2vw, 22px);
+    font-weight: 560;
+    letter-spacing: -0.02em;
+    color: var(--muted);
+  }
+  .mb-osc__sub-kpis {
+    display: flex;
+    align-items: flex-end;
+    gap: 32px;
+    padding-bottom: 6px;
+    flex-shrink: 0;
+  }
+  .mb-osc__stat {
+    text-align: right;
+  }
+  .mb-osc__stat-k {
+    font-size: 11.5px;
+    font-weight: 520;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .mb-osc__stat-v {
+    margin-top: 3px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .mb-osc__p99,
+  .mb-osc__err {
+    font-size: clamp(24px, 3.6vw, 34px);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    color: var(--ink);
+  }
+  .mb-osc__stat-u {
+    margin-left: 3px;
+    font-size: 13px;
+    font-weight: 550;
+    color: var(--muted);
+  }
+  .mb-osc__screen {
+    position: relative;
+    flex: 1;
+    min-height: 220px;
+    border-radius: 16px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--surface-subtle) 65%, var(--bg));
+    border: 1px solid var(--line);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--surface) 60%, transparent);
+  }
+  .mb-osc__canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .mb-osc__yticks {
+    position: absolute;
+    left: 10px;
+    top: 8px;
+    bottom: 28px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    pointer-events: none;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-osc__burst {
+    position: absolute;
+    z-index: 4;
+    height: 32px;
+    padding: 0 11px;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+    pointer-events: none;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    box-shadow: var(--shadow-card);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    opacity: 0;
+    transform-origin: left center;
+    will-change: transform, opacity;
+  }
+  .mb-osc__burst-k {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .mb-osc__burst-v {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    font-weight: 680;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-osc__foot {
+    position: absolute;
+    left: 28px;
+    right: 28px;
+    bottom: 13px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .mb-osc__foot-meta {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+  .mb-osc__cue {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    border: 1px solid var(--line);
+  }
+  @media (max-width: 640px) {
+    .mb-osc {
+      border-radius: 20px;
+    }
+    .mb-osc__cam {
+      padding: 18px 16px 34px;
+    }
+    .mb-osc__hud {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+      padding-bottom: 10px;
+    }
+    .mb-osc__sub-kpis {
+      gap: 20px;
+      padding-bottom: 0;
+    }
+    .mb-osc__stat {
+      text-align: left;
+    }
+    .mb-osc__foot {
+      left: 16px;
+      right: 16px;
+    }
+    .mb-osc__foot-meta {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-osc__cam {
+      transform: none !important;
+    }
+    .mb-osc__hero-kpi {
+      transform: none !important;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-oscilloscope-stream">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-oscilloscope-stream"] = function mountOscilloscopeStream(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const camEl = root.querySelector(".mb-osc__cam");
+    const hudEl = root.querySelector(".mb-osc__hud");
+    const heroKpi = root.querySelector(".mb-osc__hero-kpi");
+    const heroValEl = root.querySelector(".mb-osc__hero-val");
+    const heroUnitEl = root.querySelector(".mb-osc__hero-unit");
+    const p99El = root.querySelector(".mb-osc__p99");
+    const errEl = root.querySelector(".mb-osc__err");
+    const badgeEl = root.querySelector(".mb-osc__badge");
+    const badgeDot = root.querySelector(".mb-osc__bdot");
+    const badgeText = root.querySelector(".mb-osc__btext");
+    const screenEl = root.querySelector(".mb-osc__screen");
+    const canvas = root.querySelector(".mb-osc__canvas");
+    const burstEl = root.querySelector(".mb-osc__burst");
+    const burstKLabel = root.querySelector(".mb-osc__burst-k");
+    const burstV = root.querySelector(".mb-osc__burst-v");
+    const yticksEl = root.querySelector(".mb-osc__yticks");
+    const ctx = canvas ? canvas.getContext("2d") : null;
+
+    // Color parsing helper (resolves any CSS token format to [r, g, b])
+    const colorProbe = document.createElement("canvas");
+    colorProbe.width = 1;
+    colorProbe.height = 1;
+    const probeCtx = colorProbe.getContext("2d");
+
+    function toRgb(cssColor, fallback) {
+      if (!probeCtx || !cssColor) return fallback;
+      try {
+        probeCtx.clearRect(0, 0, 1, 1);
+        probeCtx.fillStyle = "rgba(0,0,0,0)";
+        probeCtx.fillStyle = cssColor.trim();
+        probeCtx.fillRect(0, 0, 1, 1);
+        const d = probeCtx.getImageData(0, 0, 1, 1).data;
+        if (d[3] === 0) return fallback;
+        return [d[0], d[1], d[2]];
+      } catch {
+        return fallback;
+      }
+    }
+
+    const rgbStr = (c, a = 1) => `rgba(${Math.round(c[0])}, ${Math.round(c[1])}, ${Math.round(c[2])}, ${a})`;
+    const mixRgb = (a, b, t) => [
+      a[0] + (b[0] - a[0]) * t,
+      a[1] + (b[1] - a[1]) * t,
+      a[2] + (b[2] - a[2]) * t,
+    ];
+    const luminance = (c) => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
+
+    function readPalette() {
+      const cs = getComputedStyle(root);
+      const surface = toRgb(cs.getPropertyValue("--surface"), [255, 255, 255]);
+      const bg = toRgb(cs.getPropertyValue("--bg"), [245, 245, 247]);
+      const ink = toRgb(cs.getPropertyValue("--ink"), [20, 21, 24]);
+      const muted = toRgb(cs.getPropertyValue("--muted"), [102, 104, 113]);
+      const accentSoft = toRgb(cs.getPropertyValue("--accent-soft"), [185, 175, 214]);
+      const accentWarm = toRgb(cs.getPropertyValue("--accent-warm"), [232, 170, 130]);
+      const dark = luminance(surface) < 0.45;
+
+      // Primary trace blends theme accent smoothly for high editorial contrast on BOTH themes
+      const trace = dark ? mixRgb(accentSoft, [98, 148, 255], 0.58) : mixRgb(ink, [44, 78, 216], 0.62);
+      const traceCore = dark ? mixRgb(trace, [235, 242, 255], 0.62) : mixRgb(trace, ink, 0.25);
+      // Spike event color adapts cleanly from --accent-warm for crisp contrast on light vs dark
+      const hot = dark ? mixRgb(accentWarm, [255, 107, 91], 0.72) : mixRgb(accentWarm, [218, 62, 48], 0.78);
+      const liveColor = dark ? [98, 214, 152] : [22, 148, 96];
+
+      return { surface, bg, ink, muted, accentSoft, accentWarm, dark, trace, traceCore, hot, liveColor };
+    }
+
+    let palette = readPalette();
+
+    // Exact ShotCraft timeline & signal math (30fps, 165 frames)
+    const TOTAL_FRAMES = 165;
+    const SPEED = typeof opts.speed === "number" ? opts.speed : 8;
+    const MAXV = typeof opts.max_value === "number" ? opts.max_value : 3000;
+    const FREEZE0 = 104;
+    const FREEZE1 = 118;
+    const OFFSET = 1400;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+    const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+    const easeSnappy = (t) => 1 - Math.pow(1 - t, 4);
+    const easeSmooth = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const easeOutBack = (s) => (t) => {
+      const u = t - 1;
+      return 1 + (s + 1) * u * u * u + s * u * u;
+    };
+    const ramp = (f, s, d, ease = (x) => x) => ease(clamp((f - s) / d, 0, 1));
+
+    const worldAt = (f) => {
+      if (f <= FREEZE0) return OFFSET + f * SPEED;
+      const brake = (SPEED * (FREEZE1 - FREEZE0)) / 3;
+      return OFFSET + FREEZE0 * SPEED + brake * ramp(f, FREEZE0, FREEZE1 - FREEZE0, easeOut);
+    };
+
+    const S0 = OFFSET + 46 * SPEED;
+    const SW = 176;
+    const SC = S0 + SW * 0.5;
+    const gauss = (x, c, w) => Math.exp(-Math.pow((x - c) / w, 2));
+    const bump = (x) =>
+      2.2 * gauss(x, SC, 26) +
+      0.45 * gauss(x, SC - 62, 18) +
+      0.6 * gauss(x, SC + 48, 20);
+    const burstK = (x) => Math.min(1, bump(x) / 2.2);
+    const wave = (x) =>
+      0.34 * Math.sin(x * 0.019) +
+      0.27 * Math.sin(x * 0.047 + 1.7) +
+      0.18 * Math.sin(x * 0.011 + 4.2) +
+      0.11 * Math.sin(x * 0.083 + 2.3);
+    const inSpike = (x) => gauss(x, SC, SW * 0.45);
+    const signal = (x) => wave(x) * (1 + 0.6 * inSpike(x)) + bump(x);
+    const valueOf = (x) => 1350 + signal(x) * 560;
+
+    let PEAK_X = S0;
+    for (let x = S0; x <= S0 + SW; x += 0.5) {
+      if (signal(x) > signal(PEAK_X)) PEAK_X = x;
+    }
+    const PEAK_VAL = Math.round(valueOf(PEAK_X));
+    const fmt = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+
+    let viewW = 868;
+    let viewH = 290;
+    let dpr = 1;
+
+    function resize() {
+      if (!screenEl || !canvas) return;
+      const rect = screenEl.getBoundingClientRect();
+      viewW = Math.max(240, rect.width || 868);
+      viewH = Math.max(180, rect.height || 290);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(viewW * dpr);
+      canvas.height = Math.round(viewH * dpr);
+      if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function applyFrame(f) {
+      const evalF = reduced ? 98 : f;
+      const T = worldAt(evalF);
+      const axisBot = 28;
+      const plotH = Math.max(120, viewH - axisBot);
+      const headX = Math.round(viewW * 0.86);
+      // Map world X span (~1260 units) smoothly across canvas width so waveform density matches ShotCraft
+      const worldSpan = 1280;
+      const pxPerWorld = viewW / worldSpan;
+      const worldOf = (px) => T - (headX - px) / pxPerWorld;
+      const yOf = (wx) => plotH - clamp(valueOf(wx) / MAXV, 0.02, 0.98) * plotH;
+
+      const on = reduced ? 1 : ramp(evalF, 0, 16, easeSnappy);
+      const headIn = reduced ? 1 : ramp(evalF, 2, 16, easeOut);
+      const live = reduced ? 1 : 1 - ramp(evalF, FREEZE0, FREEZE1 - FREEZE0, easeOut);
+      const pulse = 0.5 + 0.5 * Math.cos((evalF / 24) * Math.PI * 2);
+
+      // 3-frame sample-and-hold instrument reading
+      const held = worldAt(Math.floor(evalF / 3) * 3);
+      const spikeK = Math.max(burstK(T), 0.8 * burstK(T - 30), 0.5 * burstK(T - 60));
+      const hotAmt = easeOut(Math.min(1, spikeK * 1.6));
+      const readScale = reduced ? 1 : 1 + 0.075 * spikeK;
+      const p99 = Math.round(42 + 84 * spikeK + 2 * Math.sin(evalF / 5));
+      const errRate = (0.02 + 0.12 * spikeK).toFixed(2);
+
+      // Update DOM HUD
+      if (hudEl) hudEl.style.opacity = headIn.toFixed(3);
+      if (heroKpi) heroKpi.style.transform = `scale(${readScale.toFixed(4)})`;
+      if (heroValEl) {
+        heroValEl.textContent = fmt(valueOf(held));
+        heroValEl.style.color = rgbStr(mixRgb(palette.ink, palette.hot, hotAmt));
+        heroValEl.style.textShadow = hotAmt > 0.03 && palette.dark
+          ? `0 0 28px ${rgbStr(palette.hot, 0.42 * hotAmt)}`
+          : "none";
+      }
+      if (heroUnitEl) {
+        heroUnitEl.style.color = rgbStr(mixRgb(palette.muted, palette.hot, hotAmt * 0.85));
+      }
+      if (p99El) {
+        p99El.textContent = String(p99);
+        p99El.style.color = rgbStr(mixRgb(palette.ink, palette.hot, hotAmt));
+      }
+      if (errEl) {
+        errEl.textContent = errRate;
+        errEl.style.color = rgbStr(mixRgb(palette.ink, palette.hot, hotAmt * 0.8));
+      }
+      if (badgeEl && badgeDot && badgeText) {
+        const isLive = live > 0.5;
+        badgeEl.classList.toggle("is-live", isLive);
+        badgeText.textContent = isLive ? "LIVE" : "PAUSED";
+        badgeDot.style.background = isLive ? rgbStr(palette.liveColor) : rgbStr(palette.muted);
+        badgeDot.style.boxShadow = isLive
+          ? `0 0 0 ${(2 + 4 * pulse).toFixed(1)}px ${rgbStr(palette.liveColor, 0.28 * (1 - pulse))}`
+          : "none";
+        badgeEl.style.borderColor = isLive ? rgbStr(palette.liveColor, 0.42) : "";
+        badgeEl.style.background = isLive ? rgbStr(palette.liveColor, palette.dark ? 0.14 : 0.1) : "";
+        badgeEl.style.color = isLive ? rgbStr(palette.liveColor) : "";
+      }
+      if (yticksEl) yticksEl.style.opacity = on.toFixed(3);
+
+      // Peak screen coordinates
+      const peakPx = headX - (T - PEAK_X) * pxPerWorld;
+      const peakY = yOf(PEAK_X);
+      const passF = (PEAK_X - OFFSET) / SPEED;
+      const tagIn = reduced ? 1 : ramp(evalF, passF + 3, 14, easeOutBack(1.9));
+
+      // Post-freeze 2.5% camera push-in toward burst peak
+      const push = reduced ? 0 : ramp(evalF, FREEZE1 - 4, TOTAL_FRAMES - FREEZE1 + 4, easeSmooth);
+      const camScale = mix(1, 1.028, push);
+      const originX = mix(headX, clamp(peakPx, 60, viewW - 60), 0.6);
+      if (camEl) {
+        camEl.style.transformOrigin = `${Math.round(originX + 28)}px ${Math.round(plotH * 0.62 + 110)}px`;
+        camEl.style.transform = reduced ? "none" : `scale(${camScale.toFixed(5)})`;
+      }
+
+      // Anchor floating Burst event pill
+      if (burstEl) {
+        const showTag = tagIn > 0.02 && peakPx > 28 && peakPx < viewW - 24;
+        burstEl.style.opacity = showTag ? Math.min(1, tagIn * 1.4).toFixed(3) : "0";
+        const tagLeft = peakPx + 14;
+        const flipLeft = tagLeft + 142 > viewW;
+        burstEl.style.transformOrigin = flipLeft ? "right center" : "left center";
+        burstEl.style.left = `${(flipLeft ? peakPx - 14 - 134 : tagLeft).toFixed(1)}px`;
+        burstEl.style.top = `${clamp(peakY - 16, 8, plotH - 42).toFixed(1)}px`;
+        burstEl.style.transform = `scale(${Math.max(0.01, tagIn).toFixed(4)})`;
+        burstEl.style.borderColor = rgbStr(palette.hot, 0.55);
+        burstEl.style.background = rgbStr(
+          mixRgb(palette.surface, palette.hot, palette.dark ? 0.22 : 0.1),
+          0.92,
+        );
+        if (burstKLabel) burstKLabel.style.color = rgbStr(palette.hot);
+        if (burstV) burstV.textContent = `${fmt(PEAK_VAL)} fps`;
+      }
+
+      // ── High-DPI Canvas Rendering ──
+      if (!ctx) return;
+      ctx.clearRect(0, 0, viewW, viewH);
+
+      // 1. Center-expanding oscilloscope grid (12×6 major + 60 minor mid ticks)
+      const gridV = 12;
+      const gridH = 6;
+      ctx.save();
+      ctx.globalAlpha = on;
+      const gridColor = palette.dark ? palette.trace : palette.ink;
+      for (let i = 0; i <= gridV; i++) {
+        const x = (i / gridV) * viewW;
+        const reach = (plotH / 2) * on;
+        ctx.strokeStyle = rgbStr(gridColor, i === 0 || i === gridV ? 0.12 : palette.dark ? 0.1 : 0.06);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, plotH / 2 - reach);
+        ctx.lineTo(x, plotH / 2 + reach);
+        ctx.stroke();
+      }
+      for (let i = 0; i <= gridH; i++) {
+        const y = (i / gridH) * plotH;
+        const reach = (viewW / 2) * on;
+        ctx.strokeStyle = rgbStr(gridColor, i === 0 || i === gridH ? 0.12 : palette.dark ? 0.1 : 0.06);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(viewW / 2 - reach, y);
+        ctx.lineTo(viewW / 2 + reach, y);
+        ctx.stroke();
+      }
+      // Midline crosshair ticks
+      ctx.strokeStyle = rgbStr(gridColor, palette.dark ? 0.26 : 0.16);
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= gridV * 5; i++) {
+        const x = (i / (gridV * 5)) * viewW;
+        const th = i % 5 === 0 ? 6 : 3;
+        ctx.beginPath();
+        ctx.moveTo(x, plotH / 2 - th);
+        ctx.lineTo(x, plotH / 2 + th);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 2. Sample waveform points up to write head
+      const step = 2;
+      const pts = [];
+      for (let px = 0; px <= headX; px += step) {
+        const wx = worldOf(px);
+        pts.push([px, yOf(wx), wx]);
+      }
+      if (pts.length === 0 || pts[pts.length - 1][0] !== headX) {
+        pts.push([headX, yOf(T), T]);
+      }
+      const headY = pts[pts.length - 1][1];
+
+      // Build left-fade gradient for trace alpha
+      const fadeX = viewW * 0.15;
+      const makeHGrad = (c, a0, a1) => {
+        const g = ctx.createLinearGradient(0, 0, viewW, 0);
+        g.addColorStop(0, rgbStr(c, a0));
+        g.addColorStop(clamp(fadeX / viewW, 0.05, 0.35), rgbStr(c, a1));
+        g.addColorStop(1, rgbStr(c, a1));
+        return g;
+      };
+
+      const tracePath = () => {
+        ctx.beginPath();
+        for (let i = 0; i < pts.length; i++) {
+          if (i === 0) ctx.moveTo(pts[i][0], pts[i][1]);
+          else ctx.lineTo(pts[i][0], pts[i][1]);
+        }
+      };
+
+      // 3. Soft vertical area fill
+      ctx.save();
+      const areaGrad = ctx.createLinearGradient(0, 0, 0, plotH);
+      areaGrad.addColorStop(0, rgbStr(palette.trace, palette.dark ? 0.28 : 0.16));
+      areaGrad.addColorStop(1, rgbStr(palette.trace, 0));
+      tracePath();
+      ctx.lineTo(headX, plotH);
+      ctx.lineTo(0, plotH);
+      ctx.closePath();
+      ctx.fillStyle = areaGrad;
+      ctx.fill();
+      ctx.restore();
+
+      // 4. Dual-layer phosphor glow + crisp core trace
+      ctx.save();
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+
+      // Wide outer glow
+      tracePath();
+      ctx.strokeStyle = makeHGrad(palette.trace, 0, palette.dark ? 0.32 : 0.16);
+      ctx.lineWidth = palette.dark ? 9 : 7;
+      ctx.stroke();
+
+      // Mid glow
+      tracePath();
+      ctx.strokeStyle = makeHGrad(palette.trace, 0, palette.dark ? 0.55 : 0.28);
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      // Core trace
+      tracePath();
+      ctx.strokeStyle = makeHGrad(palette.traceCore, 0, 1);
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      // Fresh high-intensity segment right behind the write head
+      const freshSpan = Math.min(180, headX);
+      const freshGrad = ctx.createLinearGradient(headX - freshSpan, 0, headX, 0);
+      freshGrad.addColorStop(0, rgbStr(palette.dark ? [255, 255, 255] : palette.traceCore, 0));
+      freshGrad.addColorStop(1, rgbStr(palette.dark ? [255, 255, 255] : palette.ink, 0.35 + 0.55 * live));
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i < pts.length; i++) {
+        if (pts[i][0] >= headX - freshSpan) {
+          if (!started) {
+            ctx.moveTo(pts[i][0], pts[i][1]);
+            started = true;
+          } else {
+            ctx.lineTo(pts[i][0], pts[i][1]);
+          }
+        }
+      }
+      ctx.strokeStyle = freshGrad;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // 5. Highlighted spike segment (glow + crisp hot line)
+      const spikePts = [];
+      const spikeEnd = Math.min(T, S0 + SW - 10);
+      for (let i = 0; i < pts.length; i++) {
+        if (pts[i][2] >= S0 + 10 && pts[i][2] <= spikeEnd) {
+          spikePts.push(pts[i]);
+        }
+      }
+      if (spikePts.length > 1) {
+        const spPath = () => {
+          ctx.beginPath();
+          for (let i = 0; i < spikePts.length; i++) {
+            if (i === 0) ctx.moveTo(spikePts[i][0], spikePts[i][1]);
+            else ctx.lineTo(spikePts[i][0], spikePts[i][1]);
+          }
+        };
+        spPath();
+        ctx.strokeStyle = rgbStr(palette.hot, palette.dark ? 0.4 : 0.24);
+        ctx.lineWidth = 10;
+        ctx.stroke();
+        spPath();
+        ctx.strokeStyle = rgbStr(palette.hot, 1);
+        ctx.lineWidth = 3.2;
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 6. Write head: vertical scan line + horizontal dashed readout line + radial halo + dot
+      const headColor = mixRgb(palette.trace, palette.hot, hotAmt);
+      ctx.save();
+      ctx.strokeStyle = rgbStr(headColor, 0.42 * live + 0.14);
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(headX, 0);
+      ctx.lineTo(headX, plotH);
+      ctx.stroke();
+
+      ctx.strokeStyle = rgbStr(mixRgb(palette.traceCore, palette.hot, hotAmt), 0.36);
+      ctx.setLineDash([4, 5]);
+      ctx.beginPath();
+      ctx.moveTo(headX, headY);
+      ctx.lineTo(viewW, headY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const haloR = 38;
+      const halo = ctx.createRadialGradient(headX, headY, 0, headX, headY, haloR);
+      halo.addColorStop(0, rgbStr(headColor, 0.55 * live));
+      halo.addColorStop(1, rgbStr(headColor, 0));
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(headX, headY, haloR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = rgbStr(mixRgb(palette.dark ? [255, 255, 255] : palette.surface, palette.hot, hotAmt * 0.45));
+      ctx.strokeStyle = rgbStr(palette.dark ? palette.surface : palette.ink, 1);
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(headX, headY, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // 7. Peak marker dot & vertical drop line
+      if (tagIn > 0.02 && peakPx > 24 && peakPx < viewW - 12) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, tagIn * 1.4);
+        ctx.strokeStyle = rgbStr(palette.hot, 0.45);
+        ctx.lineWidth = 1.25;
+        ctx.setLineDash([3, 4]);
+        ctx.beginPath();
+        ctx.moveTo(peakPx, peakY + 8);
+        ctx.lineTo(peakPx, plotH);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = rgbStr(palette.hot, 1);
+        ctx.strokeStyle = rgbStr(palette.surface, 1);
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(peakPx, peakY, Math.max(0.5, 5.5 * tagIn), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 8. Time axis labels
+      const labels = ["−50s", "−40s", "−30s", "−20s", "−10s", "now"];
+      ctx.save();
+      ctx.globalAlpha = headIn;
+      ctx.font = '600 10.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      labels.forEach((lbl, i) => {
+        const lx = (headX * (i + 1)) / 6;
+        ctx.fillStyle = rgbStr(i === 5 ? palette.ink : palette.muted, i === 5 ? 0.9 : 0.85);
+        ctx.fillText(lbl, lx, plotH + axisBot / 2);
+      });
+      ctx.restore();
+    }
+
+    let lastFrame = reduced ? TOTAL_FRAMES : 0;
+    let manualLock = false;
+    let replayRaf = 0;
+    let replayStartTs = 0;
+
+    function tickReplay(now) {
+      const elapsedF = ((now - replayStartTs) / 1000) * 30;
+      lastFrame = Math.min(TOTAL_FRAMES, elapsedF);
+      applyFrame(lastFrame);
+      if (elapsedF < TOTAL_FRAMES) {
+        replayRaf = requestAnimationFrame(tickReplay);
+      } else {
+        replayRaf = 0;
+        manualLock = false;
+      }
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      manualLock = true;
+      if (replayRaf) cancelAnimationFrame(replayRaf);
+      replayStartTs = performance.now();
+      lastFrame = 0;
+      applyFrame(0);
+      replayRaf = requestAnimationFrame(tickReplay);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+
+    // Watch live theme switches (paper <-> obsidian <-> editorial)
+    const mo = typeof MutationObserver !== "undefined"
+      ? new MutationObserver(() => {
+          palette = readPalette();
+          applyFrame(lastFrame);
+        })
+      : null;
+    if (mo) {
+      mo.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class", "data-theme"] });
+      mo.observe(root, { attributes: true, attributeFilter: ["style", "class", "data-theme"] });
+    }
+
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          resize();
+          applyFrame(lastFrame);
+        })
+      : null;
+    if (ro && screenEl) ro.observe(screenEl);
+
+    resize();
+    palette = readPalette();
+    applyFrame(lastFrame);
+
+    function setProgress(t) {
+      if (manualLock) return;
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastFrame = p * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        if (replayRaf) cancelAnimationFrame(replayRaf);
+        if (ro) ro.disconnect();
+        if (mo) mo.disconnect();
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+      },
+    };
+  };
+</script>

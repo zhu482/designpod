@@ -1,0 +1,109 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-drag-select-table",
+  "name": "拖拽连续多选表格",
+  "name_en": "Drag-Band Multi-Select Table",
+  "category": "interactions",
+  "tags": [
+    "table",
+    "drag-select",
+    "multi-select",
+    "batch-actions",
+    "checkbox-band",
+    "多选表格",
+    "拖拽框选",
+    "批量操作",
+    "微交互"
+  ],
+  "mediums": [
+    "web",
+    "app"
+  ],
+  "drivers": [
+    "pointer",
+    "click"
+  ],
+  "placements": [
+    "section",
+    "card"
+  ],
+  "intents": [
+    "feedback",
+    "reorder"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.4,
+  "risk_tier": "safe",
+  "summary": "沿复选框列或数据行拖曳即可拉出三段式胶囊选框，相邻选中行融合成整块圆角高亮并触发 SVG 对勾描边动画；支持边缘自动滚动、Shift 区间连选、Escape 取消/清空与底部浮动批量操作条。",
+  "use_when": [
+    "SaaS 资产清单、文件列表与审核表格批量勾选",
+    "需要键盘 Shift+↑↓ 连选与鼠标拖选双支持的管理后台",
+    "高密度数据表需要轻盈且不失精确的多选反馈"
+  ],
+  "avoid_when": [
+    "单选导航菜单或只读展示排行榜",
+    "无指针/键盘交互的视频或 PPT 静态画面"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": false,
+    "mobile_fallback": "触控端仅从复选框列起拖以保护列表纵向滚动，松手保留选中态并弹出批量操作条",
+    "reduced_motion": "关闭对勾描边延迟与选框跟随过渡，即时更新选中状态与浮动计数"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
+  "slots": [
+    {
+      "key": "items",
+      "type": "list",
+      "required": true,
+      "desc": "可拖拽连续多选的数据行列表"
+    }
+  ],
+  "params": {
+    "draw_ms": {
+      "default": 160,
+      "range": [
+        80,
+        300
+      ],
+      "desc": "复选框对勾路径描边动画时长（毫秒）"
+    },
+    "follow_ms": {
+      "default": 90,
+      "range": [
+        40,
+        200
+      ],
+      "desc": "拖拽胶囊选框跟随指针的缓动时长（毫秒）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "4:3"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "juandinella/microinteractions.dev:DragSelectTable",
+    "license": "MIT"
+  },
+  "content_shape": "sortable-list",
+  "narrative_jobs": [
+    "organize-items",
+    "reward-interaction"
+  ],
+  "energy_role": "micro",
+  "footprint": "section-block"
+}

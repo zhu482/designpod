@@ -89,6 +89,8 @@ import type { InspirationActionPayload } from "./LoomInspirationDetailModal";
 import { LoomInspirationDetailModal } from "./LoomInspirationDetailModal";
 import type { UseLoomSkillPayload } from "./LoomMarketplaceView";
 import { LoomMarketplaceView } from "./LoomMarketplaceView";
+import type { UseMotionPayload } from "./LoomMotionInspirationView";
+import { LoomMotionInspirationView } from "./LoomMotionInspirationView";
 import type {
   GalleryChannel,
   GalleryChannelCounts,
@@ -534,6 +536,7 @@ export function LoomInspirationView({
   onAddNewsToCanvas,
   onSaveNewsToLibrary,
   onUseDesignSystem,
+  onUseMotion,
 }: {
   active?: boolean;
   initialTab?: InspirationHubTab;
@@ -550,6 +553,7 @@ export function LoomInspirationView({
     readonly name: string;
     readonly description: string;
   }) => void;
+  onUseMotion?: (payload: UseMotionPayload) => void;
 }) {
   const { t, i18n } = useLingui();
   const [tabOrder, setTabOrder] = useState<InspirationHubTab[]>(() => loadHubTabOrder());
@@ -622,12 +626,15 @@ export function LoomInspirationView({
               ? galleryChannelCounts.web
               : ch.id === "slides"
                 ? galleryChannelCounts.slides
-                : undefined;
+                : ch.id === "motion"
+                  ? galleryChannelCounts.motion
+                  : undefined;
         return count !== undefined ? { ...ch, count } : ch;
       }),
     [visualGalleryEnabled, galleryChannelCounts],
   );
   const [webSearchInput, setWebSearchInput] = useState("");
+  const [motionSearchInput, setMotionSearchInput] = useState("");
   const [webSort, setWebSort] = useState<"score" | "latest" | "random">("score");
   const [webSeed, setWebSeed] = useState<number>(() => Math.floor(Math.random() * 100000));
   const [webRefreshSignal, setWebRefreshSignal] = useState(0);
@@ -724,10 +731,12 @@ export function LoomInspirationView({
         const slidesTotal = byId.get("slides") ?? 0;
         const datavizTotal = byId.get("dataviz") ?? 0;
         const presentationTotal = slidesTotal + datavizTotal;
+        const motionTotal = byId.get("motion");
         const nextCounts: GalleryChannelCounts = {
           ...(typeof visualTotal === "number" && visualTotal > 0 ? { visual: visualTotal } : {}),
           ...(typeof webTotal === "number" && webTotal > 0 ? { web: webTotal } : {}),
           ...(presentationTotal > 0 ? { slides: presentationTotal } : {}),
+          ...(typeof motionTotal === "number" && motionTotal > 0 ? { motion: motionTotal } : {}),
         };
         cachedGalleryChannelCounts = nextCounts;
         setGalleryChannelCounts(nextCounts);
@@ -1703,13 +1712,38 @@ export function LoomInspirationView({
               <span>{t`Extract Spec`}</span>
             </button>
           </div>
+        ) : activeTab === "gallery" && galleryChannel === "motion" ? (
+          <div className="app-no-drag flex shrink-0 items-center gap-2">
+            <ListSearchInput
+              query={motionSearchInput}
+              setQuery={setMotionSearchInput}
+              label={t`Search motion blocks by interaction, feel, or scene`}
+              placeholder={resolveExploreLabel(
+                msg`Search flip, dock, odometer, scroll…`,
+                "\u641c\u7d22\u7ffb\u9762\u3001Dock\u3001\u6eda\u8f6e\u6570\u5b57\u3001\u5806\u53e0\u2026",
+                i18n,
+              )}
+              shape="pill"
+              size="sm"
+              surface="muted"
+              className="w-60"
+            />
+          </div>
         ) : (
           <div />
         )}
       </ShellTopBarSlot>
 
       {/* Main Content */}
-      {activeTab === "gallery" && galleryChannel === "design-system" ? (
+      {activeTab === "gallery" && galleryChannel === "motion" ? (
+        <LoomMotionInspirationView
+          visualGalleryEnabled={visualGalleryEnabled}
+          channelCounts={galleryChannelCounts}
+          searchQuery={motionSearchInput}
+          onSwitchChannel={handleSelectGalleryChannel}
+          onUseMotion={onUseMotion}
+        />
+      ) : activeTab === "gallery" && galleryChannel === "design-system" ? (
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <LoomExploreFilterSidebar ariaLabel={t`Design systems filter sidebar`}>
             <ExploreChannelGroup

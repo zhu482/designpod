@@ -54,7 +54,12 @@ describe("antigravityAgent", () => {
     const home = launch.env.GEMINI_HOME!;
     expect(home.startsWith(operatorHome)).toBe(true);
     expect(home).not.toBe(join(operatorHome, ".gemini"));
-    for (const name of ["acp_token.json", "acp_business_token.json", "settings.json"]) {
+    for (const name of [
+      "acp_token.json",
+      "acp_business_token.json",
+      "antigravity-oauth-token",
+      "settings.json",
+    ]) {
       const link = join(home, "antigravity-acp", name);
       expect(lstatSync(link).isSymbolicLink()).toBe(true);
       expect(readlinkSync(link).endsWith(join(".gemini", "antigravity-acp", name))).toBe(true);

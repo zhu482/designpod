@@ -1,0 +1,802 @@
+<!-- MOTION BLOCK: mb-resizable-split-pane | 1:1 microinteractions.dev ResizableSidebar physics (MIN=120, MAX=320, SNAP=240ms cubic-bezier(0.32,0.72,0,1), GRIP_EASE=cubic-bezier(0.23,1,0.32,1), iOS rubber-band give) -->
+<div class="mb-rsb" data-motion-id="mb-resizable-split-pane">
+  <div class="mb-rsb__card">
+    <div class="mb-rsb__aura" aria-hidden="true"></div>
+    <header class="mb-rsb__head">
+      <div class="mb-rsb__titles">
+        <span class="mb-rsb__kicker">STUDIO WORKSPACE</span>
+        <h3 class="mb-rsb__heading">弹性吸附分栏工作区</h3>
+      </div>
+      <div class="mb-rsb__controls">
+        <button class="mb-rsb__toggle" type="button" data-toggle-btn>折叠</button>
+        <span class="mb-rsb__badge" data-role="badge">192 px</span>
+      </div>
+    </header>
+
+    <div class="mb-rsb__shell" data-shell>
+      <aside class="mb-rsb__side" data-side aria-label="工作区模块">
+        <p class="mb-rsb__side-title">MODULES</p>
+        <ul class="mb-rsb__list" data-slot="items">
+          <li><button class="mb-rsb__nav" type="button" data-nav-item data-desc="定义浅雾与黑曜石双主题语义变量，所有动效积木零硬编码色值自动适配。" data-spec="TOKENS · 11 CSS VARS">色彩与语义令牌</button></li>
+          <li><button class="mb-rsb__nav" type="button" data-nav-item data-desc="通过实测的弹簧与贝塞尔曲线控制抬升、让位与吸附手感，拒绝生硬匀速。" data-spec="MOTION · 240ms DRAWER">物理缓动原语</button></li>
+          <li><button class="mb-rsb__nav" type="button" data-nav-item data-current data-desc="拖曳发丝分隔线实时调宽；拖到最小宽度以下触发阻尼拉伸，过半即弹性折叠。" data-spec="SPLIT · SNAP TO COLLAPSE">弹性分栏工作区</button></li>
+          <li><button class="mb-rsb__nav" type="button" data-nav-item data-desc="沿复选框列拖拽拉出胶囊选框，支持 Shift 区间扩展与边缘自动滚动。" data-spec="TABLE · DRAG BAND">连续多选表格</button></li>
+          <li><button class="mb-rsb__nav" type="button" data-nav-item data-desc="单共享滑动背板与内容预留高度，快速连点也能在半途无缝转向。" data-spec="FAQ · INTERRUPTIBLE">滑动 FAQ 手风琴</button></li>
+          <li><button class="mb-rsb__nav" type="button" data-nav-item data-desc="悬停时折线前移并生长水平箭杆，为行动按钮带来克制锐利的方向反馈。" data-spec="CTA · 190ms MORPH">折线变形箭头</button></li>
+        </ul>
+      </aside>
+
+      <div
+        class="mb-rsb__handle"
+        role="separator"
+        tabindex="0"
+        aria-orientation="vertical"
+        aria-label="调整侧栏宽度"
+        data-handle
+        data-state="idle"
+      >
+        <span class="mb-rsb__grip" data-grip></span>
+      </div>
+
+      <main class="mb-rsb__main">
+        <span class="mb-rsb__main-meta" data-role="detail-spec">SPLIT · SNAP TO COLLAPSE</span>
+        <h4 class="mb-rsb__main-title" data-role="detail-title">弹性分栏工作区</h4>
+        <p class="mb-rsb__main-text" data-role="detail-desc">
+          拖曳发丝分隔线实时调宽；拖到最小宽度以下触发阻尼拉伸，过半即弹性折叠。
+        </p>
+
+        <div class="mb-rsb__meter">
+          <div class="mb-rsb__meter-row">
+            <span>侧栏宽度占比</span>
+            <span class="mb-rsb__meter-val" data-role="ratio">31%</span>
+          </div>
+          <div class="mb-rsb__bar" aria-hidden="true">
+            <span class="mb-rsb__bar-fill" data-role="ratio-fill"></span>
+          </div>
+        </div>
+
+        <div class="mb-rsb__chips">
+          <span class="mb-rsb__chip">MIN 120px</span>
+          <span class="mb-rsb__chip">MAX 320px</span>
+          <span class="mb-rsb__chip">双击复位 192px</span>
+        </div>
+      </main>
+    </div>
+
+    <footer class="mb-rsb__foot">
+      <span class="mb-rsb__hint">拖动中线调宽 · 双击复位 · 方向键微调</span>
+      <span class="mb-rsb__mono">DRAWER 240ms</span>
+    </footer>
+  </div>
+</div>
+
+<style data-motion-block="mb-resizable-split-pane">
+  .mb-rsb {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    padding: 28px 20px;
+    color: var(--ink);
+  }
+  .mb-rsb__card {
+    position: relative;
+    overflow: hidden;
+    width: min(680px, 100%);
+    padding: 24px;
+    border-radius: 24px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-rsb__aura {
+    position: absolute;
+    top: -86px;
+    right: -68px;
+    width: 280px;
+    height: 210px;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent-soft, var(--line)) 30%, transparent) 0%,
+      color-mix(in srgb, var(--accent-warm, var(--line)) 13%, transparent) 52%,
+      transparent 74%
+    );
+    pointer-events: none;
+  }
+  .mb-rsb__head {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .mb-rsb__titles {
+    min-width: 0;
+  }
+  .mb-rsb__kicker {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-rsb__heading {
+    margin: 4px 0 0;
+    font-size: 18px;
+    font-weight: 720;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+  .mb-rsb__controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .mb-rsb__toggle {
+    padding: 4px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+  .mb-rsb__toggle:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  .mb-rsb__badge {
+    min-width: 64px;
+    text-align: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+  }
+  .mb-rsb[data-dragging] .mb-rsb__badge {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--bg);
+  }
+  .mb-rsb__shell {
+    --rsb-ease: cubic-bezier(0.23, 1, 0.32, 1);
+    --rsb-width: 192px;
+    --rsb-main-min: 200px;
+    --rsb-hit: 14px;
+    --rsb-reveal: 1;
+
+    position: relative;
+    display: grid;
+    grid-template-columns: min(var(--rsb-width), 100% - var(--rsb-main-min)) minmax(0, 1fr);
+    overflow: hidden;
+    height: 292px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--surface-subtle, var(--bg));
+  }
+  .mb-rsb__side {
+    min-width: 0;
+    overflow: hidden auto;
+    padding: 12px 0;
+    background: var(--surface);
+  }
+  .mb-rsb__side-title {
+    margin: 0;
+    padding: 2px 14px 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+  }
+  .mb-rsb__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .mb-rsb__nav {
+    display: block;
+    width: calc(100% - 14px);
+    margin: 0 7px;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 520;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+  .mb-rsb__nav[data-current] {
+    background: color-mix(in srgb, var(--ink) 8%, var(--surface-subtle, var(--bg)));
+    color: var(--ink);
+    font-weight: 620;
+  }
+  .mb-rsb__nav:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: -2px;
+  }
+  .mb-rsb__main {
+    min-width: 0;
+    overflow: hidden auto;
+    padding: 22px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .mb-rsb__main-meta {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+  }
+  .mb-rsb__main-title {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 720;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+  .mb-rsb__main-text {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.62;
+    text-wrap: pretty;
+  }
+  .mb-rsb__meter {
+    margin-top: auto;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .mb-rsb__meter-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .mb-rsb__meter-val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 650;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-rsb__bar {
+    height: 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 8%, var(--surface-subtle, var(--bg)));
+    overflow: hidden;
+  }
+  .mb-rsb__bar-fill {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--ink);
+    transform-origin: left center;
+    transform: scaleX(0.31);
+  }
+  .mb-rsb__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .mb-rsb__chip {
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 600;
+  }
+  .mb-rsb__handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    inset-inline-start: calc(var(--rsb-hit) / -2);
+    z-index: 2;
+    width: var(--rsb-hit);
+    translate: max(var(--rsb-width), var(--rsb-hit) / 2) 0;
+    cursor: col-resize;
+    outline: none;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mb-rsb__handle:dir(rtl) {
+    translate: calc(-1 * max(var(--rsb-width), var(--rsb-hit) / 2)) 0;
+  }
+  .mb-rsb__handle::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(50% - 0.5px);
+    width: 1px;
+    background: var(--line);
+    pointer-events: none;
+    transition: background-color 120ms ease, opacity 120ms ease;
+  }
+  .mb-rsb__shell[data-collapsed] .mb-rsb__handle::before {
+    opacity: 0;
+  }
+  .mb-rsb__handle:focus-visible::before,
+  .mb-rsb__handle[data-state="drag"]::before {
+    background: var(--ink);
+  }
+  .mb-rsb__grip {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 4px;
+    height: 36px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 45%, var(--muted));
+    opacity: 0;
+    translate: -50% var(--rsb-grip-y, 0px);
+    scale: 1 var(--rsb-reveal);
+    pointer-events: none;
+    transition:
+      opacity 100ms ease-out,
+      scale 100ms var(--rsb-ease),
+      background-color 120ms ease-out,
+      width 100ms var(--rsb-ease);
+  }
+  .mb-rsb__handle:is([data-state="hover"], [data-state="drag"], :focus-visible) .mb-rsb__grip {
+    opacity: 1;
+    scale: 1;
+    transition-duration: 120ms, 120ms, 120ms, 100ms;
+  }
+  .mb-rsb__handle[data-state="hover"] .mb-rsb__grip {
+    transition-delay: 60ms, 60ms, 0s, 0s;
+  }
+  .mb-rsb__handle:focus-visible[data-state="idle"] .mb-rsb__grip {
+    transition-duration: 0s;
+  }
+  .mb-rsb__handle[data-state="drag"] .mb-rsb__grip,
+  .mb-rsb__handle:focus-visible .mb-rsb__grip {
+    background: var(--ink);
+  }
+  .mb-rsb__handle[data-state="drag"] .mb-rsb__grip {
+    width: 6px;
+  }
+  .mb-rsb__foot {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+    padding-top: 13px;
+    border-top: 1px solid var(--line);
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .mb-rsb__mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    opacity: 0.8;
+  }
+  @media (pointer: coarse) {
+    .mb-rsb__shell {
+      --rsb-hit: 24px;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .mb-rsb__toggle:hover {
+      background: color-mix(in srgb, var(--ink) 5%, var(--surface));
+      border-color: color-mix(in srgb, var(--ink) 20%, var(--line));
+    }
+    .mb-rsb__nav:not([data-current]):hover {
+      background: color-mix(in srgb, var(--ink) 4%, transparent);
+      color: var(--ink);
+    }
+  }
+  @media (hover: none) {
+    .mb-rsb__grip {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .mb-rsb__shell {
+      --rsb-reveal: 0.5;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-rsb__grip {
+      transition-property: opacity, scale, background-color;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-resizable-split-pane">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-resizable-split-pane"] = function mountResizableSplitPane(root, opts = {}) {
+    if (!root) return { destroy() {} };
+    const shell = root.querySelector("[data-shell]");
+    const side = root.querySelector("[data-side]");
+    const handle = root.querySelector("[data-handle]");
+    const grip = root.querySelector("[data-grip]");
+    const badge = root.querySelector('[data-role="badge"]');
+    const toggleBtn = root.querySelector("[data-toggle-btn]");
+    const ratioText = root.querySelector('[data-role="ratio"]');
+    const ratioFill = root.querySelector('[data-role="ratio-fill"]');
+    const detailSpec = root.querySelector('[data-role="detail-spec"]');
+    const detailTitle = root.querySelector('[data-role="detail-title"]');
+    const detailDesc = root.querySelector('[data-role="detail-desc"]');
+    const navItems = Array.from(root.querySelectorAll("[data-nav-item]"));
+    if (!shell || !side || !handle || !grip) return { destroy() {} };
+
+    // Verbatim upstream microinteractions.dev ResizableSidebar constants.
+    const MIN_WIDTH = typeof opts.min_width === "number" ? opts.min_width : 120;
+    const MAX_WIDTH = typeof opts.max_width === "number" ? opts.max_width : 320;
+    const STEP = 12;
+    const LARGE_STEP = 48;
+    const TOUCH_SLOP = 10;
+    const MOUSE_SLOP = 2;
+    const TOUCH_PRESS_DELAY = 100;
+    const SNAP = typeof opts.snap_ms === "number" ? opts.snap_ms : 240;
+    const GRIP_INSET = 8;
+
+    const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+    const pixel = (value) => Math.round(value * (window.devicePixelRatio || 1)) / (window.devicePixelRatio || 1);
+
+    // Exact cubic-bezier(0.32, 0.72, 0, 1) solver.
+    function drawer(x) {
+      const curve = (t, a, b) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+      let low = 0;
+      let high = 1;
+      for (let i = 0; i < 24; i++) {
+        const mid = (low + high) / 2;
+        if (curve(mid, 0.32, 0) < x) low = mid;
+        else high = mid;
+      }
+      return curve((low + high) / 2, 0.72, 1);
+    }
+
+    side.id ||= `mb-rsb-side-${Math.random().toString(36).slice(2, 8)}`;
+    handle.setAttribute("aria-controls", side.id);
+    handle.setAttribute("aria-valuemin", "0");
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    const page = document.documentElement;
+    const flow = () => (getComputedStyle(shell).direction === "rtl" ? -1 : 1);
+    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+    const shellStyle = getComputedStyle(shell);
+    const initial = parseFloat(shellStyle.getPropertyValue("--rsb-width")) || 192;
+    const mainMin = parseFloat(shellStyle.getPropertyValue("--rsb-main-min")) || 200;
+
+    let preferred = initial;
+    let width = initial;
+    let collapsed = false;
+    let drag = null;
+    let snap = null;
+    let give = 0;
+    let shown = width;
+    let frame = 0;
+    let last = null;
+    let edge = 0;
+    let available = shell.clientWidth;
+
+    const limits = () => {
+      const max = clamp(Math.floor(available) - mainMin, 0, MAX_WIDTH);
+      return { min: Math.min(MIN_WIDTH, max), max };
+    };
+
+    const updateReadout = (effectiveWidth, closed) => {
+      if (badge) badge.textContent = closed ? "已折叠" : `${Math.round(effectiveWidth)} px`;
+      if (toggleBtn) toggleBtn.textContent = closed ? "展开" : "折叠";
+      const ratio = available > 0 ? clamp(effectiveWidth / available, 0, 1) : 0;
+      if (ratioText) ratioText.textContent = `${Math.round(ratio * 100)}%`;
+      if (ratioFill) ratioFill.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    };
+
+    const render = () => {
+      frame = 0;
+      let offset = 0;
+      if (snap) {
+        const progress = (performance.now() - snap.start) / SNAP;
+        if (progress >= 1) snap = null;
+        else offset = snap.offset * (1 - drawer(progress));
+      }
+      shown = Math.max(0, width + offset + give);
+      shell.style.setProperty("--rsb-width", `${shown}px`);
+      shell.toggleAttribute("data-collapsed", shown < edge);
+      updateReadout(shown, collapsed && shown < 1);
+      if (snap) frame = requestAnimationFrame(render);
+    };
+
+    const updateCursor = () => {
+      const cursor = collapsed ? "e-resize" : width >= limits().max ? "w-resize" : "col-resize";
+      handle.style.cursor = cursor;
+      if (drag) page.style.cursor = cursor;
+    };
+
+    const setWidth = (next, animate = false) => {
+      if (animate && !reduceMotion.matches) {
+        snap = { offset: shown - next - give, start: performance.now() };
+      }
+      width = next;
+      cancelAnimationFrame(frame);
+      render();
+      const closed = collapsed || width === 0;
+      side.inert = closed;
+      handle.setAttribute("aria-valuenow", String(width));
+      handle.setAttribute("aria-valuetext", closed ? "已折叠" : `${width} 像素`);
+      updateReadout(width, closed);
+      updateCursor();
+    };
+
+    const setCollapsed = (on, animate) => {
+      if (on === collapsed) return;
+      collapsed = on;
+      setWidth(on ? 0 : clamp(preferred, limits().min, limits().max), animate);
+    };
+
+    const choose = (next, animate = false) => {
+      collapsed = false;
+      preferred = next;
+      setWidth(clamp(next, limits().min, limits().max), animate);
+    };
+
+    const resize = (proposed) => {
+      const { min, max } = limits();
+      if (proposed < min / 2) {
+        give = 0;
+        setCollapsed(true, true);
+        return;
+      }
+      const next = clamp(Math.round(proposed), min, max);
+      const previous = give;
+      // Verbatim iOS rubber-band give between min/2 and min.
+      give = proposed < min ? -Math.round((1 - 1 / (((min - proposed) * 0.55) / min + 1)) * min) : 0;
+      if (collapsed) {
+        collapsed = false;
+        setWidth(next, true);
+      } else if (next !== width) {
+        setWidth(next);
+      } else if (give !== previous) {
+        cancelAnimationFrame(frame);
+        render();
+      }
+    };
+
+    const settle = () => {
+      if (!give) return;
+      give = 0;
+      snap = reduceMotion.matches ? null : { offset: shown - width, start: performance.now() };
+      cancelAnimationFrame(frame);
+      render();
+    };
+
+    const placeGrip = (y) => grip.style.setProperty("--rsb-grip-y", `${pixel(y)}px`);
+    const center = () => placeGrip((handle.clientHeight - grip.offsetHeight) / 2);
+    const follow = (event) => {
+      if (event.pointerType === "touch") return;
+      const box = handle.getBoundingClientRect();
+      const length = grip.offsetHeight;
+      placeGrip(clamp(event.clientY - box.top - length / 2, GRIP_INSET, box.height - length - GRIP_INSET));
+    };
+
+    const press = () => {
+      if (drag) {
+        handle.dataset.state = "drag";
+        root.setAttribute("data-dragging", "");
+      }
+    };
+
+    const end = (keep, event) => {
+      if (!drag) return;
+      const { id, before, point, timer } = drag;
+      drag = null;
+      clearTimeout(timer);
+      root.removeAttribute("data-dragging");
+      if (handle.hasPointerCapture(id)) handle.releasePointerCapture(id);
+      page.style.removeProperty("cursor");
+      page.style.removeProperty("user-select");
+      page.style.removeProperty("-webkit-user-select");
+      if (keep && !collapsed) preferred = width;
+      if (keep) {
+        settle();
+      } else {
+        collapsed = before.collapsed;
+        give = 0;
+        setWidth(collapsed ? 0 : clamp(preferred, limits().min, limits().max), true);
+      }
+      const { x, y, type } = event ? { x: event.clientX, y: event.clientY, type: event.pointerType } : point;
+      const box = handle.getBoundingClientRect();
+      const over = type !== "touch" && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+      handle.dataset.state = over ? "hover" : "idle";
+    };
+
+    const moved = (event) =>
+      event.movementX !== 0 ||
+      event.movementY !== 0 ||
+      !last ||
+      last.x !== event.clientX ||
+      last.y !== event.clientY;
+    const remember = (event) => {
+      last = { x: event.clientX, y: event.clientY };
+    };
+    document.addEventListener("pointermove", remember, { signal, passive: true });
+    document.addEventListener("pointerdown", remember, { signal, passive: true });
+
+    handle.addEventListener(
+      "pointerleave",
+      () => {
+        if (!drag) handle.dataset.state = "idle";
+      },
+      { signal },
+    );
+
+    handle.addEventListener(
+      "pointerdown",
+      (event) => {
+        if (drag || !event.isPrimary || event.button !== 0 || event.ctrlKey) return;
+        event.preventDefault();
+        try { handle.setPointerCapture(event.pointerId); } catch {}
+        if (snap && !collapsed && shown >= limits().min) {
+          snap = null;
+          setWidth(clamp(Math.round(shown), limits().min, limits().max));
+        }
+        const touch = event.pointerType === "touch";
+        drag = {
+          id: event.pointerId,
+          x: event.clientX,
+          width: collapsed ? 0 : width,
+          moved: false,
+          timer: touch ? window.setTimeout(press, TOUCH_PRESS_DELAY) : 0,
+          before: { collapsed },
+          point: { x: event.clientX, y: event.clientY, type: event.pointerType },
+        };
+        follow(event);
+        if (!touch) press();
+        page.style.userSelect = "none";
+        page.style.setProperty("-webkit-user-select", "none");
+        updateCursor();
+      },
+      { signal },
+    );
+
+    handle.addEventListener(
+      "pointermove",
+      (event) => {
+        if (drag?.id === event.pointerId) {
+          follow(event);
+          drag.point = { x: event.clientX, y: event.clientY, type: event.pointerType };
+          if (!drag.moved) {
+            const slop = event.pointerType === "touch" ? TOUCH_SLOP : MOUSE_SLOP;
+            if (Math.abs(event.clientX - drag.x) < slop) return;
+            drag.moved = true;
+            drag.x = event.clientX;
+            press();
+          }
+          resize(drag.width + (event.clientX - drag.x) * flow());
+          return;
+        }
+        if (drag || event.pointerType !== "mouse") return;
+        if (handle.dataset.state === "idle" && !moved(event)) return;
+        follow(event);
+        handle.dataset.state = "hover";
+      },
+      { signal },
+    );
+
+    handle.addEventListener("pointerup", (event) => drag?.id === event.pointerId && end(true, event), { signal });
+    handle.addEventListener("pointercancel", (event) => drag?.id === event.pointerId && end(false, event), { signal });
+    handle.addEventListener("lostpointercapture", (event) => drag?.id === event.pointerId && end(false, event), { signal });
+    handle.addEventListener("dblclick", () => choose(initial, true), { signal });
+
+    if (toggleBtn) {
+      toggleBtn.addEventListener("click", () => setCollapsed(!collapsed, true), { signal });
+    }
+
+    navItems.forEach((btn) => {
+      btn.addEventListener(
+        "click",
+        () => {
+          navItems.forEach((item) => item.removeAttribute("data-current"));
+          btn.setAttribute("data-current", "");
+          if (detailTitle) detailTitle.textContent = btn.textContent.trim();
+          if (detailDesc) detailDesc.textContent = btn.getAttribute("data-desc") || "";
+          if (detailSpec) detailSpec.textContent = btn.getAttribute("data-spec") || "";
+        },
+        { signal },
+      );
+    });
+
+    handle.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.altKey || event.metaKey || event.ctrlKey) return;
+        const { min, max } = limits();
+        const step = event.shiftKey ? LARGE_STEP : STEP;
+        const [narrow, widen] = flow() > 0 ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"];
+        if (event.key === narrow) {
+          if (!collapsed) choose(Math.max(min, width - step));
+        } else if (event.key === widen) {
+          choose(collapsed ? min : Math.min(max, width + step));
+        } else if (event.key === "Home") {
+          setCollapsed(true, false);
+        } else if (event.key === "End") {
+          choose(max);
+        } else if (event.key === "Enter") {
+          if (!event.repeat) setCollapsed(!collapsed, false);
+        } else {
+          return;
+        }
+        event.preventDefault();
+      },
+      { signal },
+    );
+
+    document.addEventListener("keydown", (event) => event.key === "Escape" && drag && end(false), { signal });
+    window.addEventListener("blur", () => end(false), { signal });
+    handle.addEventListener("focus", () => handle.dataset.state === "idle" && center(), { signal });
+
+    const fit = () => {
+      edge = handle.offsetWidth / 2;
+      const { min, max } = limits();
+      handle.setAttribute("aria-valuemax", String(max));
+      setWidth(collapsed ? 0 : clamp(drag ? width : preferred, min, max));
+      if (handle.dataset.state === "idle") center();
+    };
+    const observer = new ResizeObserver(([entry]) => {
+      available = entry.contentRect.width;
+      fit();
+    });
+    observer.observe(shell);
+    fit();
+
+    return {
+      destroy() {
+        end(false);
+        controller.abort();
+        observer.disconnect();
+        cancelAnimationFrame(frame);
+        snap = null;
+        give = 0;
+        root.removeAttribute("data-dragging");
+        shell.style.removeProperty("--rsb-width");
+        shell.removeAttribute("data-collapsed");
+      },
+    };
+  };
+</script>

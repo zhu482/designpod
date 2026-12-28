@@ -74,6 +74,7 @@ const CLI_PROVIDER_TABS: ReadonlyArray<{ id: LoomCliProviderId; label: string }>
   { id: "claude-code", label: "Claude Code" },
   { id: "codex", label: "Codex CLI" },
   { id: "cursor-agent", label: "Cursor Agent" },
+  { id: "antigravity", label: "Antigravity CLI" },
   { id: "grok", label: "Grok CLI" },
   { id: "dreamina-cli", label: "Dreamina CLI" },
   { id: "kling-cli", label: "Kling CLI" },

@@ -1,0 +1,575 @@
+<!-- MOTION BLOCK: mb-grid-item-slice-hover | MIT adapted from codrops/GridItemHoverEffect#hover-1 + sliced optical strips | 5-strip clip-path offset reveal + chamfered corner index overlays | hover, auto-preview & setMotionProgress(t) -->
+<section class="mb-gsl" data-motion-id="mb-grid-item-slice-hover">
+  <header class="mb-gsl__head">
+    <div class="mb-gsl__hgroup">
+      <span class="mb-gsl__eyebrow" data-slot="eyebrow">
+        <i class="mb-gsl__dot" aria-hidden="true"></i>
+        OPTICAL SLICES · #HOVER-1
+      </span>
+      <h2 class="mb-gsl__title" data-slot="headline">光学切片错位悬停网格</h2>
+    </div>
+    <span class="mb-gsl__status" aria-live="polite">
+      <span class="mb-gsl__sidx">01</span>
+      <span class="mb-gsl__slabel">悬停裂变光学切片</span>
+    </span>
+  </header>
+
+  <div class="mb-gsl__grid" role="list">
+    <article class="mb-gsl__card" role="listitem" tabindex="0" data-index="0" data-axis="vertical" aria-label="01 器物光线 纵向切片">
+      <div class="mb-gsl__frame">
+        <img class="mb-gsl__img" data-slot="photo_1" alt="极简工作台自然光影" />
+        <div class="mb-gsl__slices" aria-hidden="true"></div>
+        <div class="mb-gsl__veil" aria-hidden="true"></div>
+        <div class="mb-gsl__boxes" aria-hidden="true">
+          <div class="mb-gsl__box mb-gsl__box--a">
+            <span class="mb-gsl__bnum">01</span>
+            <span class="mb-gsl__btag">OPTICS</span>
+          </div>
+          <div class="mb-gsl__box mb-gsl__box--b">
+            <span class="mb-gsl__btag">VERT</span>
+            <span class="mb-gsl__bsub">5 STRIPS</span>
+          </div>
+          <div class="mb-gsl__box mb-gsl__box--c">
+            <span class="mb-gsl__bname">器物光线</span>
+            <span class="mb-gsl__bsub">STUDIO</span>
+          </div>
+          <div class="mb-gsl__box mb-gsl__box--d">
+            <span class="mb-gsl__btag">INDEX</span>
+            <span class="mb-gsl__bnum mb-gsl__bnum--sm">A1</span>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <article class="mb-gsl__card" role="listitem" tabindex="0" data-index="1" data-axis="horizontal" aria-label="02 玻璃棱镜 横向切片">
+      <div class="mb-gsl__frame">
+        <img class="mb-gsl__img" data-slot="photo_2" alt="现代建筑玻璃棱镜光影" />
+        <div class="mb-gsl__slices" aria-hidden="true"></div>
+        <div class="mb-gsl__veil" aria-hidden="true"></div>
+        <div class="mb-gsl__boxes" aria-hidden="true">
+          <div class="mb-gsl__box mb-gsl__box--a">
+            <span class="mb-gsl__bnum">02</span>
+            <span class="mb-gsl__btag">PRISM</span>
+          </div>
+          <div class="mb-gsl__box mb-gsl__box--b">
+            <span class="mb-gsl__btag">HORIZ</span>
+            <span class="mb-gsl__bsub">5 STRIPS</span>
+          </div>
+          <div class="mb-gsl__box mb-gsl__box--c">
+            <span class="mb-gsl__bname">玻璃棱镜</span>
+            <span class="mb-gsl__bsub">FACADE</span>
+          </div>
+          <div class="mb-gsl__box mb-gsl__box--d">
+            <span class="mb-gsl__btag">INDEX</span>
+            <span class="mb-gsl__bnum mb-gsl__bnum--sm">B2</span>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <article class="mb-gsl__card" role="listitem" tabindex="0" data-index="2" data-axis="vertical" aria-label="03 曲面张力 纵向切片">
+      <div class="mb-gsl__frame">
+        <img class="mb-gsl__img" data-slot="photo_3" alt="参数曲面雕塑光影" />
+        <div class="mb-gsl__slices" aria-hidden="true"></div>
+        <div class="mb-gsl__veil" aria-hidden="true"></div>
+        <div class="mb-gsl__boxes" aria-hidden="true">
+          <div class="mb-gsl__box mb-gsl__box--a">
+            <span class="mb-gsl__bnum">03</span>
+            <span class="mb-gsl__btag">FORM</span>
+          </div>
+          <div class="mb-gsl__box mb-gsl__box--b">
+            <span class="mb-gsl__btag">VERT</span>
+            <span class="mb-gsl__bsub">5 STRIPS</span>
+          </div>
+          <div class="mb-gsl__box mb-gsl__box--c">
+            <span class="mb-gsl__bname">曲面张力</span>
+            <span class="mb-gsl__bsub">SCULPT</span>
+          </div>
+          <div class="mb-gsl__box mb-gsl__box--d">
+            <span class="mb-gsl__btag">INDEX</span>
+            <span class="mb-gsl__bnum mb-gsl__bnum--sm">C3</span>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <article class="mb-gsl__card" role="listitem" tabindex="0" data-index="3" data-axis="horizontal" aria-label="04 雾紫雪坡 横向切片">
+      <div class="mb-gsl__frame">
+        <img class="mb-gsl__img" data-slot="photo_4" alt="雾紫极简雪坡留白" />
+        <div class="mb-gsl__slices" aria-hidden="true"></div>
+        <div class="mb-gsl__veil" aria-hidden="true"></div>
+        <div class="mb-gsl__boxes" aria-hidden="true">
+          <div class="mb-gsl__box mb-gsl__box--a">
+            <span class="mb-gsl__bnum">04</span>
+            <span class="mb-gsl__btag">HORIZON</span>
+          </div>
+          <div class="mb-gsl__box mb-gsl__box--b">
+            <span class="mb-gsl__btag">HORIZ</span>
+            <span class="mb-gsl__bsub">5 STRIPS</span>
+          </div>
+          <div class="mb-gsl__box mb-gsl__box--c">
+            <span class="mb-gsl__bname">雾紫雪坡</span>
+            <span class="mb-gsl__bsub">QUIET</span>
+          </div>
+          <div class="mb-gsl__box mb-gsl__box--d">
+            <span class="mb-gsl__btag">INDEX</span>
+            <span class="mb-gsl__bnum mb-gsl__bnum--sm">D4</span>
+          </div>
+        </div>
+      </div>
+    </article>
+  </div>
+</section>
+<style data-motion-block="mb-grid-item-slice-hover">
+  .mb-gsl {
+    --gsl-ease: cubic-bezier(0.16, 1, 0.3, 1);
+    --gsl-cut: 11px;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    padding: clamp(16px, 2.6vh, 24px) clamp(16px, 2.6vw, 26px);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 14px;
+    background: var(--bg);
+    color: var(--ink);
+    border-radius: 22px;
+    border: 1px solid color-mix(in srgb, var(--line) 88%, transparent);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+  .mb-gsl__head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+    flex: none;
+  }
+  .mb-gsl__hgroup { display: flex; flex-direction: column; gap: 5px; }
+  .mb-gsl__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-gsl__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent, var(--ink));
+  }
+  .mb-gsl__title {
+    margin: 0;
+    font-size: clamp(20px, 2.5vw, 27px);
+    font-weight: 740;
+    letter-spacing: -0.03em;
+    line-height: 1.12;
+  }
+  .mb-gsl__status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .mb-gsl__sidx {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .mb-gsl__grid {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .mb-gsl__card {
+    position: relative;
+    min-height: 0;
+    cursor: pointer;
+    outline: none;
+  }
+  .mb-gsl__card:focus-visible .mb-gsl__frame {
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink);
+  }
+  .mb-gsl__frame {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--surface-subtle, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--line) 94%, transparent);
+    box-shadow: var(--shadow-card);
+    transition: border-color 420ms var(--gsl-ease), box-shadow 520ms var(--gsl-ease);
+  }
+  .mb-gsl__card.is-active .mb-gsl__frame {
+    border-color: color-mix(in srgb, var(--ink) 30%, transparent);
+    box-shadow: var(--shadow-elevated, var(--shadow-card));
+  }
+  .mb-gsl__img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    color: transparent;
+    transform: scale(1.0);
+    filter: saturate(0.95) brightness(0.98);
+    transition: transform 640ms var(--gsl-ease), filter 560ms var(--gsl-ease);
+    will-change: transform, filter;
+  }
+  .mb-gsl__card.is-active .mb-gsl__img {
+    transform: scale(0.9);
+    filter: saturate(1.18) brightness(0.72);
+  }
+  .mb-gsl__slices {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 2;
+  }
+  .mb-gsl__slice {
+    position: absolute;
+    inset: -1px;
+    background-size: cover;
+    background-position: 50% 50%;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .mb-gsl__veil {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ink) 14%, transparent) 0%,
+      transparent 48%,
+      color-mix(in srgb, var(--ink) 36%, transparent) 100%
+    );
+    opacity: 0.45;
+    transition: opacity 420ms var(--gsl-ease);
+  }
+  .mb-gsl__card.is-active .mb-gsl__veil { opacity: 0.9; }
+  .mb-gsl__boxes {
+    position: absolute;
+    inset: 8px;
+    z-index: 4;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    pointer-events: none;
+  }
+  .mb-gsl__box {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 8px 10px;
+    opacity: 0;
+    background: color-mix(in srgb, var(--surface) 74%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: var(--ink);
+    transition: opacity 420ms var(--gsl-ease), transform 560ms var(--gsl-ease);
+    will-change: opacity, transform;
+  }
+  .mb-gsl__box--a {
+    clip-path: polygon(0 0, calc(100% - var(--gsl-cut)) 0, 100% var(--gsl-cut), 100% 100%, var(--gsl-cut) 100%, 0 calc(100% - var(--gsl-cut)));
+    transform: translate3d(-24%, -24%, 0);
+  }
+  .mb-gsl__box--b {
+    align-items: flex-end;
+    text-align: right;
+    clip-path: polygon(0 var(--gsl-cut), var(--gsl-cut) 0, 100% 0, 100% calc(100% - var(--gsl-cut)), calc(100% - var(--gsl-cut)) 100%, 0 100%);
+    transform: translate3d(24%, -24%, 0);
+  }
+  .mb-gsl__box--c {
+    clip-path: polygon(0 var(--gsl-cut), var(--gsl-cut) 0, 100% 0, 100% calc(100% - var(--gsl-cut)), calc(100% - var(--gsl-cut)) 100%, 0 100%);
+    transform: translate3d(-24%, 24%, 0);
+  }
+  .mb-gsl__box--d {
+    align-items: flex-end;
+    text-align: right;
+    clip-path: polygon(0 0, calc(100% - var(--gsl-cut)) 0, 100% var(--gsl-cut), 100% 100%, var(--gsl-cut) 100%, 0 calc(100% - var(--gsl-cut)));
+    transform: translate3d(24%, 24%, 0);
+  }
+  .mb-gsl__card.is-active .mb-gsl__box {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  .mb-gsl__bnum {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: clamp(18px, 2.3vw, 24px);
+    font-weight: 700;
+    line-height: 0.95;
+    letter-spacing: -0.04em;
+  }
+  .mb-gsl__bnum--sm { font-size: 16px; }
+  .mb-gsl__btag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-gsl__bsub {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--ink);
+  }
+  .mb-gsl__bname {
+    font-size: 12.5px;
+    font-weight: 720;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: var(--ink);
+  }
+  [data-preview-theme="obsidian"] .mb-gsl__veil {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bg) 28%, transparent) 0%,
+      transparent 48%,
+      color-mix(in srgb, var(--bg) 62%, transparent) 100%
+    );
+  }
+  [data-preview-theme="obsidian"] .mb-gsl__box {
+    background: color-mix(in srgb, var(--surface) 78%, transparent);
+    border-color: color-mix(in srgb, var(--ink) 16%, transparent);
+  }
+  @media (max-width: 640px) {
+    .mb-gsl { height: auto; min-height: 460px; }
+    .mb-gsl__head { flex-direction: column; align-items: flex-start; }
+    .mb-gsl__grid { grid-template-columns: 1fr; }
+    .mb-gsl__frame { min-height: 160px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-gsl__frame,
+    .mb-gsl__img,
+    .mb-gsl__veil,
+    .mb-gsl__box {
+      transition: none !important;
+    }
+    .mb-gsl__slices { display: none; }
+    .mb-gsl__card.is-active .mb-gsl__img { transform: none !important; filter: none !important; }
+    .mb-gsl__box { opacity: 1 !important; transform: none !important; }
+  }
+</style>
+<script data-motion-block="mb-grid-item-slice-hover">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-grid-item-slice-hover"] = function mountGridItemSliceHover(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const cards = Array.from(root.querySelectorAll(".mb-gsl__card"));
+    const statusIdx = root.querySelector(".mb-gsl__sidx");
+    const statusLabel = root.querySelector(".mb-gsl__slabel");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const easeOut = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
+
+    const slicesTotal = typeof opts.slices_total === "number" ? Math.round(clamp(opts.slices_total, 3, 7)) : 5;
+    const offsetPct = typeof opts.slice_offset_pct === "number" ? clamp(opts.slice_offset_pct, 14, 65) : 34;
+    const baseScale = typeof opts.base_scale === "number" ? clamp(opts.base_scale, 0.8, 0.98) : 0.9;
+
+    const LABELS = [
+      "器物光线 · 纵向 5 切片合拢",
+      "玻璃棱镜 · 横向 5 切片错位",
+      "曲面张力 · 纵向 5 切片合拢",
+      "雾紫雪坡 · 横向 5 切片错位",
+    ];
+
+    const cardSlices = cards.map((card) => {
+      const wrap = card.querySelector(".mb-gsl__slices");
+      const axis = card.dataset.axis === "horizontal" ? "horizontal" : "vertical";
+      const list = [];
+      if (!wrap) return list;
+      for (let s = 0; s < slicesTotal; s++) {
+        const el = document.createElement("div");
+        el.className = "mb-gsl__slice";
+        const a = (s * 100) / slicesTotal;
+        const b = ((s + 1) * 100) / slicesTotal;
+        el.style.clipPath = axis === "vertical"
+          ? `polygon(${a.toFixed(2)}% 0%, ${(b + 0.35).toFixed(2)}% 0%, ${(b + 0.35).toFixed(2)}% 100%, ${a.toFixed(2)}% 100%)`
+          : `polygon(0% ${a.toFixed(2)}%, 100% ${a.toFixed(2)}%, 100% ${(b + 0.35).toFixed(2)}%, 0% ${(b + 0.35).toFixed(2)}%)`;
+        wrap.appendChild(el);
+        list.push(el);
+      }
+      return list;
+    });
+
+    function syncSliceBackgrounds() {
+      cards.forEach((card, ci) => {
+        const img = card.querySelector(".mb-gsl__img");
+        const src = img ? img.getAttribute("src") || "" : "";
+        if (!src) return;
+        cardSlices[ci].forEach((slice) => {
+          const want = `url("${src.replace(/"/g, "%22")}")`;
+          if (slice.style.backgroundImage !== want) {
+            slice.style.backgroundImage = want;
+          }
+        });
+      });
+    }
+    syncSliceBackgrounds();
+
+    let externalLocked = false;
+    let manualLocked = false;
+    let activeIdx = -1;
+    let autoRaf = 0;
+    let autoStart = performance.now();
+
+    function applyCardAmount(ci, amt) {
+      const card = cards[ci];
+      const img = card.querySelector(".mb-gsl__img");
+      const boxes = Array.from(card.querySelectorAll(".mb-gsl__box"));
+      const axis = card.dataset.axis === "horizontal" ? "horizontal" : "vertical";
+      const k = 1 - amt;
+      if (img) {
+        const sc = 1 - (1 - baseScale) * amt;
+        const br = 1 - 0.24 * amt;
+        img.style.transform = `scale(${sc.toFixed(4)})`;
+        img.style.filter = `saturate(${(0.95 + 0.25 * amt).toFixed(2)}) brightness(${br.toFixed(2)})`;
+      }
+      cardSlices[ci].forEach((slice, s) => {
+        const sign = s % 2 === 0 ? 1 : -1;
+        const staggerLocal = clamp((amt - s * 0.06) / (1 - (slicesTotal - 1) * 0.06), 0, 1);
+        const eased = easeOut(staggerLocal);
+        const shift = (1 - eased) * offsetPct * sign * (0.72 + (s % 3) * 0.14);
+        slice.style.opacity = amt > 0.01 ? (0.94 * eased).toFixed(3) : "0";
+        slice.style.transform = axis === "vertical"
+          ? `translate3d(0, ${shift.toFixed(2)}%, 0)`
+          : `translate3d(${shift.toFixed(2)}%, 0, 0)`;
+      });
+      const dirs = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+      boxes.forEach((box, bi) => {
+        const [dx, dy] = dirs[bi] || [0, 0];
+        const bLocal = easeOut(clamp((amt - bi * 0.05) / 0.8, 0, 1));
+        box.style.opacity = bLocal.toFixed(3);
+        box.style.transform = `translate3d(${((1 - bLocal) * 26 * dx).toFixed(1)}%, ${((1 - bLocal) * 26 * dy).toFixed(1)}%, 0)`;
+      });
+      // Prevent unused k lint warning
+      void k;
+    }
+
+    function applyClasses(index) {
+      activeIdx = index;
+      cards.forEach((c, i) => c.classList.toggle("is-active", i === index));
+      if (statusIdx) statusIdx.textContent = index >= 0 ? `0${index + 1}` : "00";
+      if (statusLabel) statusLabel.textContent = index >= 0 ? LABELS[index] : "悬停裂变光学切片";
+    }
+
+    function clearInline(ci) {
+      const card = cards[ci];
+      const img = card.querySelector(".mb-gsl__img");
+      if (img) { img.style.transform = ""; img.style.filter = ""; }
+      cardSlices[ci].forEach((slice) => { slice.style.transform = ""; slice.style.opacity = ""; });
+      card.querySelectorAll(".mb-gsl__box").forEach((box) => { box.style.transform = ""; box.style.opacity = ""; });
+    }
+
+    function render(t) {
+      syncSliceBackgrounds();
+      const p = clamp(t, 0, 1);
+      if (reduced) {
+        applyClasses(Math.min(cards.length - 1, Math.floor(p * cards.length)));
+        return;
+      }
+      const scaled = p * cards.length;
+      const idx = Math.min(cards.length - 1, Math.floor(scaled));
+      const local = clamp(scaled - idx, 0, 1);
+      const amt = local < 0.45
+        ? easeOut(local / 0.45)
+        : local > 0.84
+          ? 1 - (local - 0.84) / 0.16
+          : 1;
+      applyClasses(idx);
+      cards.forEach((_, ci) => {
+        applyCardAmount(ci, ci === idx ? amt : 0);
+      });
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      manualLocked = false;
+      render(t);
+    }
+
+    root.setMotionProgress = (t) => setProgress(t);
+
+    const listeners = [];
+    const on = (el, ev, fn) => {
+      el.addEventListener(ev, fn);
+      listeners.push([el, ev, fn]);
+    };
+
+    cards.forEach((card, i) => {
+      on(card, "pointerenter", () => {
+        manualLocked = true;
+        syncSliceBackgrounds();
+        applyClasses(i);
+        cards.forEach((_, ci) => {
+          if (ci === i) applyCardAmount(ci, 1);
+          else applyCardAmount(ci, 0);
+        });
+      });
+      on(card, "pointerleave", () => {
+        manualLocked = false;
+        clearInline(i);
+        applyClasses(-1);
+        autoStart = performance.now();
+      });
+      on(card, "focus", () => {
+        manualLocked = true;
+        syncSliceBackgrounds();
+        applyClasses(i);
+        cards.forEach((_, ci) => applyCardAmount(ci, ci === i ? 1 : 0));
+      });
+      on(card, "click", () => {
+        manualLocked = true;
+        syncSliceBackgrounds();
+        const next = activeIdx === i ? -1 : i;
+        applyClasses(next);
+        cards.forEach((_, ci) => applyCardAmount(ci, ci === next ? 1 : 0));
+      });
+    });
+
+    render(0.16);
+
+    if (!reduced && opts.autoplay !== false) {
+      const tick = (now) => {
+        if (!externalLocked && !manualLocked && !document.hidden) {
+          render(((now - autoStart) / 9200) % 1);
+        }
+        autoRaf = requestAnimationFrame(tick);
+      };
+      autoRaf = requestAnimationFrame(tick);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        cancelAnimationFrame(autoRaf);
+        listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+      },
+    };
+  };
+</script>

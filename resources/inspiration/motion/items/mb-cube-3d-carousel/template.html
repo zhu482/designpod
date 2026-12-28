@@ -1,0 +1,581 @@
+<!-- MOTION BLOCK: mb-cube-3d-carousel | 1:1 spring-physics 3D solid cube carousel adapted from danielpetho/fancy (MIT) -->
+<section class="mb-cube" data-motion-id="mb-cube-3d-carousel" tabindex="0" aria-label="3D 棱柱阻尼弹簧画廊">
+  <div class="mb-cube__head">
+    <span class="mb-cube__eyebrow">SPATIAL · 3D PRISM</span>
+    <p class="mb-cube__hint">左右拖拽或点击切换，感受阻尼弹簧 90° 吸附</p>
+  </div>
+
+  <div class="mb-cube__arena">
+    <div class="mb-cube__shadow" aria-hidden="true"></div>
+    <div class="mb-cube__viewport" data-role="viewport">
+      <div class="mb-cube__solid" data-role="solid">
+        <figure class="mb-cube__face" data-face="0">
+          <img class="mb-cube__img" data-slot="photo_1" alt="极简工作台自然光影" draggable="false" />
+          <div class="mb-cube__shade" aria-hidden="true"></div>
+          <figcaption class="mb-cube__cap">
+            <span class="mb-cube__idx">01</span>
+            <span class="mb-cube__label">极简工作台</span>
+          </figcaption>
+        </figure>
+        <figure class="mb-cube__face" data-face="1">
+          <img class="mb-cube__img" data-slot="photo_2" alt="现代建筑玻璃棱镜光影" draggable="false" />
+          <div class="mb-cube__shade" aria-hidden="true"></div>
+          <figcaption class="mb-cube__cap">
+            <span class="mb-cube__idx">02</span>
+            <span class="mb-cube__label">建筑光棱镜</span>
+          </figcaption>
+        </figure>
+        <figure class="mb-cube__face" data-face="2">
+          <img class="mb-cube__img" data-slot="photo_3" alt="参数曲面雕塑光影" draggable="false" />
+          <div class="mb-cube__shade" aria-hidden="true"></div>
+          <figcaption class="mb-cube__cap">
+            <span class="mb-cube__idx">03</span>
+            <span class="mb-cube__label">参数曲面场</span>
+          </figcaption>
+        </figure>
+        <figure class="mb-cube__face" data-face="3">
+          <img class="mb-cube__img" data-slot="photo_4" alt="雾紫极简雪坡留白" draggable="false" />
+          <div class="mb-cube__shade" aria-hidden="true"></div>
+          <figcaption class="mb-cube__cap">
+            <span class="mb-cube__idx">04</span>
+            <span class="mb-cube__label">雾紫雪坡</span>
+          </figcaption>
+        </figure>
+      </div>
+    </div>
+  </div>
+
+  <div class="mb-cube__controls" aria-label="画廊切换控制">
+    <button class="mb-cube__btn" type="button" data-action="prev" aria-label="上一张">
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10 3.5L5.5 8 10 12.5" />
+      </svg>
+      <span>上一面</span>
+    </button>
+
+    <div class="mb-cube__readout" aria-live="polite">
+      <span class="mb-cube__count" data-role="count">01 / 04</span>
+      <span class="mb-cube__dots" role="tablist" aria-label="选择面">
+        <button class="mb-cube__dot is-active" type="button" data-idx="0" aria-label="第 1 面"></button>
+        <button class="mb-cube__dot" type="button" data-idx="1" aria-label="第 2 面"></button>
+        <button class="mb-cube__dot" type="button" data-idx="2" aria-label="第 3 面"></button>
+        <button class="mb-cube__dot" type="button" data-idx="3" aria-label="第 4 面"></button>
+      </span>
+    </div>
+
+    <button class="mb-cube__btn" type="button" data-action="next" aria-label="下一张">
+      <span>下一面</span>
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6 3.5L10.5 8 6 12.5" />
+      </svg>
+    </button>
+  </div>
+</section>
+<style data-motion-block="mb-cube-3d-carousel">
+  .mb-cube {
+    --cube-w: clamp(248px, 44vw, 412px);
+    --cube-h: clamp(180px, 30vw, 276px);
+    --cube-persp: 1000px;
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    padding: 24px 20px 26px;
+    border-radius: 28px;
+    border: 1px solid var(--line);
+    background:
+      radial-gradient(ellipse 72% 58% at 50% 44%, color-mix(in srgb, var(--surface) 92%, transparent), transparent 76%),
+      var(--surface-subtle, var(--bg));
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    outline: none;
+    box-shadow: var(--shadow-card);
+  }
+  .mb-cube:focus-visible {
+    box-shadow: 0 0 0 2px var(--accent), var(--shadow-card);
+  }
+  .mb-cube__head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+    z-index: 2;
+  }
+  .mb-cube__eyebrow {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+  }
+  .mb-cube__hint {
+    margin: 0;
+    font-size: 12.5px;
+    letter-spacing: -0.01em;
+    color: var(--muted);
+  }
+  .mb-cube__arena {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: grab;
+    touch-action: pan-y;
+  }
+  .mb-cube__arena.is-dragging {
+    cursor: grabbing;
+  }
+  .mb-cube__shadow {
+    position: absolute;
+    bottom: clamp(12px, 5vh, 34px);
+    width: calc(var(--cube-w) * 0.92);
+    height: 36px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(10, 12, 16, 0.22), transparent 100%);
+    filter: blur(12px);
+    transform-origin: center;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+  .mb-cube__viewport {
+    position: relative;
+    width: var(--cube-w);
+    height: var(--cube-h);
+    perspective: var(--cube-persp);
+    perspective-origin: 50% 50%;
+  }
+  .mb-cube__solid {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+  .mb-cube__face {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    width: var(--cube-w);
+    height: var(--cube-h);
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  }
+  .mb-cube__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+    user-select: none;
+  }
+  .mb-cube__shade {
+    position: absolute;
+    inset: 0;
+    background: rgba(12, 13, 17, 1);
+    opacity: var(--shade, 0);
+    pointer-events: none;
+  }
+  .mb-cube__cap {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 26px 16px 13px;
+    background: linear-gradient(to top, rgba(10, 12, 16, 0.62), rgba(10, 12, 16, 0.16) 55%, transparent);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    color: rgba(248, 249, 252, 0.96);
+    pointer-events: none;
+  }
+  .mb-cube__idx {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    opacity: 0.78;
+  }
+  .mb-cube__label {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .mb-cube__controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: var(--shadow-card);
+    z-index: 2;
+  }
+  .mb-cube__btn {
+    appearance: none;
+    border: 0;
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    background: var(--accent);
+    color: var(--bg);
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+  }
+  .mb-cube__btn:hover {
+    opacity: 0.88;
+  }
+  .mb-cube__btn:active {
+    transform: scale(0.95);
+  }
+  .mb-cube__readout {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 8px;
+  }
+  .mb-cube__count {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.06em;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .mb-cube__dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .mb-cube__dot {
+    appearance: none;
+    border: 0;
+    padding: 0;
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    cursor: pointer;
+    background: color-mix(in srgb, var(--ink) 20%, transparent);
+    transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+  }
+  .mb-cube__dot.is-active {
+    width: 18px;
+    background: var(--ink);
+  }
+  @media (max-width: 620px) {
+    .mb-cube {
+      padding: 18px 14px 20px;
+      border-radius: 22px;
+    }
+    .mb-cube__btn span {
+      display: none;
+    }
+    .mb-cube__btn {
+      width: 34px;
+      padding: 0;
+      justify-content: center;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-cube__solid {
+      transform: none !important;
+    }
+    .mb-cube__face {
+      transform: none !important;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 150ms ease;
+    }
+    .mb-cube__face.is-active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .mb-cube__shadow {
+      display: none;
+    }
+  }
+</style>
+<script data-motion-block="mb-cube-3d-carousel">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-cube-3d-carousel"] = function mountCube3DCarousel(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const viewport = root.querySelector('[data-role="viewport"]');
+    const solid = root.querySelector('[data-role="solid"]');
+    const arena = root.querySelector(".mb-cube__arena");
+    const shadow = root.querySelector(".mb-cube__shadow");
+    const countEl = root.querySelector('[data-role="count"]');
+    const faces = Array.from(root.querySelectorAll(".mb-cube__face"));
+    const dots = Array.from(root.querySelectorAll(".mb-cube__dot"));
+    const prevBtn = root.querySelector('[data-action="prev"]');
+    const nextBtn = root.querySelector('[data-action="next"]');
+    if (!viewport || !solid || faces.length === 0) return { setProgress() {}, destroy() {} };
+
+    // Exact spring & drag parameters from danielpetho/fancy:box-carousel (MIT)
+    const stiffness = typeof opts.stiffness === "number" ? opts.stiffness : 200;
+    const damping = typeof opts.damping === "number" ? opts.damping : 24;
+    const dragSensitivity = typeof opts.drag_sensitivity === "number" ? opts.drag_sensitivity : 0.5;
+    const perspective = typeof opts.perspective_px === "number" ? opts.perspective_px : 1000;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const faceAngles = [0, 90, 180, -90];
+    const total = faces.length;
+
+    root.style.setProperty("--cube-persp", `${perspective}px`);
+
+    let halfDepth = 0;
+    let angle = 0;
+    let velocity = 0;
+    let targetAngle = 0;
+    let tiltX = 0;
+    let tiltVel = 0;
+    let targetTiltX = 0;
+    let manualLocked = false;
+    let isDragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragStartAngle = 0;
+    let lastActiveIdx = -1;
+    let rafId = 0;
+    let lastTs = 0;
+
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const normIndex = (deg) => {
+      const steps = Math.round(-deg / 90);
+      return ((steps % total) + total) % total;
+    };
+
+    function layoutFaces() {
+      const w = viewport.getBoundingClientRect().width || 360;
+      halfDepth = w / 2;
+      faces.forEach((face, i) => {
+        if (reduced) {
+          face.style.transform = "none";
+        } else {
+          face.style.transform = `rotateY(${faceAngles[i]}deg) translateZ(${halfDepth.toFixed(2)}px)`;
+        }
+      });
+      render();
+    }
+
+    function updateReadout(activeIdx) {
+      if (activeIdx === lastActiveIdx) return;
+      lastActiveIdx = activeIdx;
+      if (countEl) countEl.textContent = `${String(activeIdx + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
+      dots.forEach((d, idx) => d.classList.toggle("is-active", idx === activeIdx));
+      faces.forEach((f, idx) => f.classList.toggle("is-active", idx === activeIdx));
+    }
+
+    function render() {
+      const activeIdx = normIndex(isDragging ? targetAngle : angle);
+      updateReadout(activeIdx);
+      if (reduced) return;
+
+      solid.style.transform = `translateZ(${(-halfDepth).toFixed(2)}px) rotateX(${tiltX.toFixed(3)}deg) rotateY(${angle.toFixed(3)}deg)`;
+
+      // Realistic directional studio shading based on face normal cosine
+      faces.forEach((face, i) => {
+        const rad = ((faceAngles[i] + angle) * Math.PI) / 180;
+        const facing = Math.max(0, Math.cos(rad));
+        const shade = (1 - facing) * 0.56;
+        face.style.setProperty("--shade", shade.toFixed(3));
+      });
+
+      if (shadow) {
+        const turnFactor = Math.abs(Math.sin((angle * Math.PI) / 90));
+        const sx = 1 + turnFactor * 0.14;
+        const op = 0.72 + (1 - turnFactor) * 0.28;
+        shadow.style.transform = `scaleX(${sx.toFixed(3)})`;
+        shadow.style.opacity = op.toFixed(3);
+      }
+    }
+
+    function startSpringLoop() {
+      if (rafId || reduced) return;
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(step);
+    }
+
+    function step(now) {
+      const rawDt = (now - lastTs) / 1000;
+      lastTs = now;
+      const dt = Math.min(Math.max(rawDt, 0.001), 0.032);
+      const subSteps = Math.max(1, Math.ceil(dt / 0.008));
+      const subDt = dt / subSteps;
+
+      for (let s = 0; s < subSteps; s++) {
+        const force = -stiffness * (angle - targetAngle) - damping * velocity;
+        velocity += force * subDt;
+        angle += velocity * subDt;
+
+        const tForce = -180 * (tiltX - targetTiltX) - 22 * tiltVel;
+        tiltVel += tForce * subDt;
+        tiltX += tiltVel * subDt;
+      }
+
+      render();
+
+      const settled =
+        !isDragging &&
+        Math.abs(angle - targetAngle) < 0.04 &&
+        Math.abs(velocity) < 0.08 &&
+        Math.abs(tiltX - targetTiltX) < 0.02 &&
+        Math.abs(tiltVel) < 0.04;
+
+      if (settled) {
+        angle = targetAngle;
+        velocity = 0;
+        tiltX = targetTiltX;
+        tiltVel = 0;
+        render();
+        rafId = 0;
+      } else {
+        rafId = requestAnimationFrame(step);
+      }
+    }
+
+    function rotateBy(stepDelta) {
+      manualLocked = true;
+      const snapped = Math.round(targetAngle / 90) * 90;
+      targetAngle = snapped + stepDelta * 90;
+      if (reduced) {
+        angle = targetAngle;
+        render();
+      } else {
+        startSpringLoop();
+      }
+    }
+
+    function jumpToIndex(idx) {
+      manualLocked = true;
+      const currentIdx = normIndex(targetAngle);
+      let diff = idx - currentIdx;
+      if (diff > 2) diff -= total;
+      if (diff < -2) diff += total;
+      rotateBy(-diff);
+    }
+
+    const onPrev = () => rotateBy(1);
+    const onNext = () => rotateBy(-1);
+    const onPointerDown = (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      isDragging = true;
+      manualLocked = true;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      dragStartAngle = targetAngle;
+      arena.classList.add("is-dragging");
+      if (arena.setPointerCapture && e.pointerId !== undefined) {
+        arena.setPointerCapture(e.pointerId);
+      }
+      startSpringLoop();
+    };
+    const onPointerMove = (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - dragStartX;
+      const dy = e.clientY - dragStartY;
+      // Match upstream box-carousel drag formula clamped to ±120deg
+      const rotationDelta = (dx * dragSensitivity) / 2;
+      targetAngle = clamp(dragStartAngle + rotationDelta, dragStartAngle - 120, dragStartAngle + 120);
+      targetTiltX = clamp(-dy * 0.035, -3.5, 3.5);
+      startSpringLoop();
+    };
+    const onPointerEnd = () => {
+      if (!isDragging) return;
+      isDragging = false;
+      arena.classList.remove("is-dragging");
+      // Snap to nearest quarter rotation (90° increment)
+      targetAngle = Math.round(targetAngle / 90) * 90;
+      targetTiltX = 0;
+      startSpringLoop();
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        onPrev();
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        onNext();
+      }
+    };
+
+    const dotHandlers = dots.map((dot) => {
+      const fn = () => jumpToIndex(Number(dot.dataset.idx || 0));
+      dot.addEventListener("click", fn);
+      return [dot, fn];
+    });
+
+    prevBtn?.addEventListener("click", onPrev);
+    nextBtn?.addEventListener("click", onNext);
+    arena?.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerEnd);
+    window.addEventListener("pointercancel", onPointerEnd);
+    root.addEventListener("keydown", onKeyDown);
+
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(layoutFaces) : null;
+    ro?.observe(viewport);
+    layoutFaces();
+
+    function setProgress(t) {
+      if (manualLocked || isDragging) return;
+      const clamped = clamp(t, 0, 1);
+      // Sweep smoothly across all 4 cube faces (0deg → -270deg)
+      const nextAngle = -clamped * 270;
+      targetAngle = nextAngle;
+      if (reduced) {
+        angle = nextAngle;
+        render();
+      } else {
+        angle = nextAngle;
+        velocity = 0;
+        render();
+      }
+    }
+
+    return {
+      setProgress,
+      next: onNext,
+      prev: onPrev,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        ro?.disconnect();
+        prevBtn?.removeEventListener("click", onPrev);
+        nextBtn?.removeEventListener("click", onNext);
+        arena?.removeEventListener("pointerdown", onPointerDown);
+        window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("pointerup", onPointerEnd);
+        window.removeEventListener("pointercancel", onPointerEnd);
+        root.removeEventListener("keydown", onKeyDown);
+        dotHandlers.forEach(([el, fn]) => el.removeEventListener("click", fn));
+      },
+    };
+  };
+</script>

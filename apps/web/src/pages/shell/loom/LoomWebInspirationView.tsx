@@ -10,6 +10,7 @@ import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import {
   BarChart3,
+  Film,
   Globe,
   Image as ImageIcon,
   Layers,
@@ -50,7 +51,7 @@ import {
 import { GalleryCardBottomAction } from "./LoomGalleryCardOverlay";
 import { LoomWebDetailModal } from "./LoomWebDetailModal";
 
-export type GalleryChannel = "visual" | "web" | "dataviz" | "slides" | "design-system";
+export type GalleryChannel = "visual" | "web" | "dataviz" | "slides" | "design-system" | "motion";
 export type PresentationSubScope = "slides" | "dataviz";
 
 export const GALLERY_CHANNEL_OPTIONS: readonly ExploreChannelOption<GalleryChannel>[] = [
@@ -62,6 +63,13 @@ export const GALLERY_CHANNEL_OPTIONS: readonly ExploreChannelOption<GalleryChann
     zhFallback: "\u6f14\u793a",
     icon: Presentation,
     testId: "gallery-channel-slides",
+  },
+  {
+    id: "motion",
+    label: msg`Motion`,
+    zhFallback: "\u52a8\u6548\u7075\u611f",
+    icon: Film,
+    testId: "gallery-channel-motion",
   },
 ];
 
@@ -516,7 +524,7 @@ const WebInspirationCard = memo(function WebInspirationCard({
   );
 });
 
-export type GalleryChannelCounts = Partial<Record<"visual" | "web" | "slides", number>>;
+export type GalleryChannelCounts = Partial<Record<"visual" | "web" | "slides" | "motion", number>>;
 
 export function LoomWebInspirationView({
   mode = "web",
@@ -1145,7 +1153,9 @@ export function LoomWebInspirationView({
                   ? channelCounts?.web
                   : opt.id === "slides"
                     ? channelCounts?.slides
-                    : undefined;
+                    : opt.id === "motion"
+                      ? channelCounts?.motion
+                      : undefined;
             return count !== undefined ? { ...opt, count } : opt;
           })}
           activeId={isPresentationChannel ? "slides" : mode}

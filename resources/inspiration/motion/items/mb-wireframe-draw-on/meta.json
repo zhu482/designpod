@@ -1,0 +1,116 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-wireframe-draw-on",
+  "name": "蓝图线框描线扫描实体化",
+  "name_en": "Wireframe Draw-On Scan Reveal",
+  "category": "transitions",
+  "tags": [
+    "wireframe",
+    "blueprint",
+    "draw-on",
+    "scanline",
+    "canvas-2d",
+    "dashboard-reveal",
+    "蓝图描线",
+    "扫描实体化",
+    "产品亮相",
+    "原位显形"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "reveal-payoff",
+    "unpack-steps"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "reveal",
+    "morph",
+    "showcase"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "smooth",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "界面原位不位移，先在高清 Canvas 上以蓝图细线与裁切角标分组错峰描出侧栏、顶栏、3×2 卡片与同构图表，留出 6 帧喘息后，由一道发光竖线从左向右扫过，单参数同步裁切实体界面并带出渐隐显影余温。",
+  "use_when": [
+    "从设计稿到真实产品、从架构蓝图到可运行界面的首次整体亮相",
+    "需要庄重稳健、原位显形而非飞入位移的功能总览镜头",
+    "发布会或官网主视觉区展示完整工作台与数据卡片结构"
+  ],
+  "avoid_when": [
+    "同页面内已使用整墙逐格点亮等同类大型光效转场",
+    "需要快速展示单条文字信息或微观按钮交互的窄区域"
+  ],
+  "runtime": {
+    "engine": "canvas-2d",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "逻辑画布等比缩放适配窄屏，保留完整高清描线与扫描实体化同步",
+    "reduced_motion": "跳过描线与扫描光效，直接稳定呈现实体工作台界面"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--shadow-card"
+  ],
+  "slots": [
+    {
+      "key": "brand",
+      "type": "text",
+      "required": true,
+      "desc": "侧栏与面包屑显示的产品名称"
+    },
+    {
+      "key": "cards",
+      "type": "list",
+      "required": false,
+      "desc": "六张工作台指标卡片标题与数字"
+    }
+  ],
+  "params": {
+    "scan_start": {
+      "default": 88,
+      "range": [70, 104],
+      "desc": "扫描线开始实体化的帧号（30fps）"
+    },
+    "scan_duration": {
+      "default": 30,
+      "range": [18, 46],
+      "desc": "扫描线横穿画面的持续帧数"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:wireframe-draw-on",
+    "license": "Apache-2.0"
+  }
+}

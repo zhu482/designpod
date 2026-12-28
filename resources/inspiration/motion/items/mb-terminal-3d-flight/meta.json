@@ -1,0 +1,128 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-terminal-3d-flight",
+  "name": "3D 空间终端窗间飞行叙事",
+  "name_en": "Terminal 3D Camera Flight",
+  "category": "camera-spatial",
+  "tags": [
+    "terminal",
+    "3d-flight",
+    "camera-path",
+    "typewriter",
+    "developer",
+    "cli",
+    "三维终端",
+    "窗间飞行",
+    "正弦拉远",
+    "命令行演示"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "unpack-steps",
+    "reveal-payoff"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "full-bleed"
+  ],
+  "intents": [
+    "reveal",
+    "showcase",
+    "navigate"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.4,
+  "risk_tier": "safe",
+  "summary": "三扇命令行终端窗按弧线错落分布在 3D 透视地面上，相机沿逆变换在窗口间飞行并在途中叠加正弦拉远弧线瞥见全貌，每站到点后以人手抖动节奏打字、输出逐行滑入并旋转状态菊花落成对勾，收尾于发光 READY 交付徽标。",
+  "use_when": [
+    "开发者工具、CLI 或自动化流水线的三步工作流演示",
+    "需要将枯燥的平面终端日志升级为具有纵深感与飞行节奏的宣传镜头",
+    "无需外置图片素材、纯靠排版与空间运镜撑场的工程类章节"
+  ],
+  "avoid_when": [
+    "需要用户直接复制粘贴或实时交互输入的真实控制台组件",
+    "单步输出超过 8 行导致景深侧视角度下难以快速扫读"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏自动缩放窗口比例并保持侧视飞行与打字机输出节奏清晰可读",
+    "reduced_motion": "关闭 3D 飞行与拉远弧线，直接平铺展示三步命令行完整状态"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "cmd_1",
+      "type": "text",
+      "required": false,
+      "desc": "第 1 站终端输入的命令文本"
+    },
+    {
+      "key": "cmd_2",
+      "type": "text",
+      "required": false,
+      "desc": "第 2 站终端输入的命令文本"
+    },
+    {
+      "key": "cmd_3",
+      "type": "text",
+      "required": false,
+      "desc": "第 3 站终端输入的命令文本"
+    },
+    {
+      "key": "artifact_name",
+      "type": "text",
+      "required": false,
+      "desc": "第 3 站 READY 行展示的交付产物文件名"
+    }
+  ],
+  "params": {
+    "pull_peak_px": {
+      "default": 540,
+      "range": [
+        260,
+        760
+      ],
+      "desc": "飞行中段正弦拉远弧线的峰值距离（px）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:terminal-3d",
+    "license": "Apache-2.0"
+  }
+}

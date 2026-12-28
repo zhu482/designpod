@@ -1,0 +1,914 @@
+<!-- MOTION BLOCK: mb-menu-to-grid-flip | Codrops MenuToGrid MIT true FLIP row-to-4-column showcase morph -->
+<section class="mb-mtg" data-motion-id="mb-menu-to-grid-flip">
+  <div class="mb-mtg__stage">
+    <!-- Top compact bar -->
+    <header class="mb-mtg__bar">
+      <div class="mb-mtg__bar-left">
+        <span class="mb-mtg__eyebrow" data-slot="eyebrow">INDEX · 01–04</span>
+        <h2 class="mb-mtg__bar-title" data-slot="headline">系列目录与画册切换</h2>
+      </div>
+      <span class="mb-mtg__bar-hint">点击任意一行展开四列画册</span>
+    </header>
+
+    <!-- Expanding surface cover mirroring upstream MenuToGrid .cover -->
+    <div class="mb-mtg__cover" aria-hidden="true"></div>
+
+    <!-- Compact navigation menu rows -->
+    <nav class="mb-mtg__menu" aria-label="系列目录">
+      <button class="mb-mtg__row" type="button" data-row="0">
+        <span class="mb-mtg__row-left">
+          <span class="mb-mtg__row-idx">01</span>
+          <span class="mb-mtg__row-title mb-mtg__oh">
+            <span class="mb-mtg__oh-inner">建筑光影</span>
+          </span>
+          <span class="mb-mtg__row-sub">SOLAR STUDY</span>
+        </span>
+        <span class="mb-mtg__strip">
+          <span class="mb-mtg__thumb"><img data-slot="photo_1" alt="建筑光影图 1" /></span>
+          <span class="mb-mtg__thumb"><img data-slot="photo_2" alt="建筑光影图 2" /></span>
+          <span class="mb-mtg__thumb"><img data-slot="photo_3" alt="建筑光影图 3" /></span>
+          <span class="mb-mtg__thumb"><img data-slot="photo_4" alt="建筑光影图 4" /></span>
+        </span>
+      </button>
+
+      <button class="mb-mtg__row" type="button" data-row="1">
+        <span class="mb-mtg__row-left">
+          <span class="mb-mtg__row-idx">02</span>
+          <span class="mb-mtg__row-title mb-mtg__oh">
+            <span class="mb-mtg__oh-inner">材质档案</span>
+          </span>
+          <span class="mb-mtg__row-sub">MATTER INDEX</span>
+        </span>
+        <span class="mb-mtg__strip" data-mirror-order="1,2,3,0"></span>
+      </button>
+
+      <button class="mb-mtg__row" type="button" data-row="2">
+        <span class="mb-mtg__row-left">
+          <span class="mb-mtg__row-idx">03</span>
+          <span class="mb-mtg__row-title mb-mtg__oh">
+            <span class="mb-mtg__oh-inner">空间几何</span>
+          </span>
+          <span class="mb-mtg__row-sub">FORM LOGIC</span>
+        </span>
+        <span class="mb-mtg__strip" data-mirror-order="2,3,0,1"></span>
+      </button>
+
+      <button class="mb-mtg__row" type="button" data-row="3">
+        <span class="mb-mtg__row-left">
+          <span class="mb-mtg__row-idx">04</span>
+          <span class="mb-mtg__row-title mb-mtg__oh">
+            <span class="mb-mtg__oh-inner">静物比例</span>
+          </span>
+          <span class="mb-mtg__row-sub">STILL RATIO</span>
+        </span>
+        <span class="mb-mtg__strip" data-mirror-order="3,0,1,2"></span>
+      </button>
+    </nav>
+
+    <!-- Full-stage 4-column showcase overlay (FLIP destination geometry + staggered captions) -->
+    <div class="mb-mtg__preview" aria-hidden="true">
+      <div class="mb-mtg__preview-head">
+        <div class="mb-mtg__preview-meta">
+          <span class="mb-mtg__preview-idx mb-mtg__oh">
+            <span class="mb-mtg__oh-inner" data-mtg-pidx>SERIES 01</span>
+          </span>
+          <h3 class="mb-mtg__preview-title mb-mtg__oh">
+            <span class="mb-mtg__oh-inner" data-mtg-ptitle>建筑光影</span>
+          </h3>
+        </div>
+        <button class="mb-mtg__close" type="button" aria-label="返回目录列表">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+          <span>收起</span>
+        </button>
+      </div>
+
+      <div class="mb-mtg__grid">
+        <figure class="mb-mtg__slot" data-col="0">
+          <div class="mb-mtg__slot-box"></div>
+          <figcaption class="mb-mtg__cap">
+            <span class="mb-mtg__cap-num">01</span>
+            <span class="mb-mtg__cap-text" data-mtg-cap="0">晨光素陶</span>
+          </figcaption>
+        </figure>
+        <figure class="mb-mtg__slot" data-col="1">
+          <div class="mb-mtg__slot-box"></div>
+          <figcaption class="mb-mtg__cap">
+            <span class="mb-mtg__cap-num">02</span>
+            <span class="mb-mtg__cap-text" data-mtg-cap="1">折影玻璃</span>
+          </figcaption>
+        </figure>
+        <figure class="mb-mtg__slot" data-col="2">
+          <div class="mb-mtg__slot-box"></div>
+          <figcaption class="mb-mtg__cap">
+            <span class="mb-mtg__cap-num">03</span>
+            <span class="mb-mtg__cap-text" data-mtg-cap="2">连续曲面</span>
+          </figcaption>
+        </figure>
+        <figure class="mb-mtg__slot" data-col="3">
+          <div class="mb-mtg__slot-box"></div>
+          <figcaption class="mb-mtg__cap">
+            <span class="mb-mtg__cap-num">04</span>
+            <span class="mb-mtg__cap-text" data-mtg-cap="3">静谧雾白</span>
+          </figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <!-- Dedicated FLIP flying cards layer -->
+    <div class="mb-mtg__fly-layer" aria-hidden="true"></div>
+  </div>
+</section>
+<style data-motion-block="mb-menu-to-grid-flip">
+  .mb-mtg {
+    --mtg-ease: cubic-bezier(0.76, 0, 0.24, 1);
+    --mtg-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    padding: 8px;
+    color: var(--ink);
+    box-sizing: border-box;
+  }
+  .mb-mtg__stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 22px;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+  }
+  .mb-mtg__oh {
+    display: block;
+    overflow: hidden;
+  }
+  .mb-mtg__oh-inner {
+    display: inline-block;
+    transform-origin: 0% 50%;
+    will-change: transform, opacity;
+  }
+  .mb-mtg__bar {
+    position: relative;
+    z-index: 6;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 20px clamp(20px, 3vw, 32px) 16px;
+    transition: opacity 280ms var(--mtg-ease-out);
+  }
+  .mb-mtg.is-open .mb-mtg__bar {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .mb-mtg__bar-left {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .mb-mtg__eyebrow {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .mb-mtg__bar-title {
+    margin: 0;
+    font-size: clamp(18px, 2.3vw, 24px);
+    font-weight: 720;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    color: var(--ink);
+  }
+  .mb-mtg__bar-hint {
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .mb-mtg__cover {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 0;
+    background: var(--surface-subtle);
+    opacity: 0;
+    z-index: 10;
+    pointer-events: none;
+    will-change: top, height, opacity;
+  }
+  .mb-mtg__menu {
+    position: relative;
+    z-index: 8;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: stretch;
+    border-bottom: 1px solid var(--line);
+    margin: 0 clamp(20px, 3vw, 32px) 22px;
+  }
+  .mb-mtg__row {
+    position: relative;
+    flex: 1 1 0;
+    width: 100%;
+    min-height: 0;
+    padding: 0 12px;
+    margin: 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    cursor: pointer;
+    text-align: left;
+    outline: none;
+    transition: background-color 280ms var(--mtg-ease-out);
+  }
+  .mb-mtg__row:hover,
+  .mb-mtg__row.is-hovered {
+    background: color-mix(in srgb, var(--surface-subtle) 88%, transparent);
+  }
+  .mb-mtg__row:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+  .mb-mtg__row-left {
+    display: flex;
+    align-items: baseline;
+    gap: clamp(12px, 2vw, 22px);
+    min-width: 0;
+  }
+  .mb-mtg__row-idx {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    transition: color 240ms var(--mtg-ease-out);
+  }
+  .mb-mtg__row.is-hovered .mb-mtg__row-idx,
+  .mb-mtg__row:hover .mb-mtg__row-idx {
+    color: var(--accent-warm, var(--ink));
+  }
+  .mb-mtg__row-title {
+    font-size: clamp(22px, 3vw, 34px);
+    font-weight: 660;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .mb-mtg__row.is-hovered .mb-mtg__row-title .mb-mtg__oh-inner,
+  .mb-mtg__row:hover .mb-mtg__row-title .mb-mtg__oh-inner {
+    font-style: italic;
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 500;
+  }
+  .mb-mtg__row-sub {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    white-space: nowrap;
+    opacity: 0.65;
+    transform: translateX(-6px);
+    transition: opacity 280ms var(--mtg-ease-out), transform 340ms var(--mtg-ease-out);
+  }
+  .mb-mtg__row:hover .mb-mtg__row-sub,
+  .mb-mtg__row.is-hovered .mb-mtg__row-sub {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  .mb-mtg__strip {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex: 0 0 auto;
+  }
+  .mb-mtg__thumb {
+    position: relative;
+    width: clamp(44px, 5.4vw, 56px);
+    aspect-ratio: 1;
+    border-radius: 7px;
+    overflow: hidden;
+    background: var(--surface-subtle);
+    border: 1px solid var(--line);
+    opacity: 0.52;
+    transform: translate3d(10px, 0, 0) scale(0.88);
+    transition: opacity 340ms var(--mtg-ease-out), transform 420ms var(--mtg-ease-out);
+    will-change: transform, opacity;
+  }
+  .mb-mtg__thumb img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+  }
+  .mb-mtg__row:hover .mb-mtg__thumb,
+  .mb-mtg__row.is-hovered .mb-mtg__thumb {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  .mb-mtg__row:hover .mb-mtg__thumb:nth-child(4),
+  .mb-mtg__row.is-hovered .mb-mtg__thumb:nth-child(4) { transition-delay: 0ms; }
+  .mb-mtg__row:hover .mb-mtg__thumb:nth-child(3),
+  .mb-mtg__row.is-hovered .mb-mtg__thumb:nth-child(3) { transition-delay: 32ms; }
+  .mb-mtg__row:hover .mb-mtg__thumb:nth-child(2),
+  .mb-mtg__row.is-hovered .mb-mtg__thumb:nth-child(2) { transition-delay: 64ms; }
+  .mb-mtg__row:hover .mb-mtg__thumb:nth-child(1),
+  .mb-mtg__row.is-hovered .mb-mtg__thumb:nth-child(1) { transition-delay: 96ms; }
+
+  .mb-mtg__row.is-source-hidden .mb-mtg__thumb {
+    opacity: 0 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  /* Full-stage 4-column showcase overlay */
+  .mb-mtg__preview {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    padding: clamp(22px, 4vh, 32px) clamp(22px, 3vw, 34px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: clamp(20px, 3.6vh, 32px);
+    pointer-events: none;
+    opacity: 0;
+  }
+  .mb-mtg.is-open .mb-mtg__preview {
+    pointer-events: auto;
+  }
+  .mb-mtg__preview-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .mb-mtg__preview-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .mb-mtg__preview-idx {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.16em;
+    color: var(--muted);
+  }
+  .mb-mtg__preview-title {
+    margin: 0;
+    font-size: clamp(28px, 4vw, 42px);
+    font-weight: 500;
+    font-family: Georgia, "Times New Roman", serif;
+    font-style: italic;
+    letter-spacing: -0.025em;
+    line-height: 1.08;
+    color: var(--ink);
+  }
+  .mb-mtg__close {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: var(--shadow-card);
+    transition: background-color 240ms var(--mtg-ease-out), color 240ms var(--mtg-ease-out), transform 260ms var(--mtg-ease-out);
+  }
+  .mb-mtg__close:hover {
+    background: var(--ink);
+    color: var(--surface);
+    transform: scale(1.03);
+  }
+  .mb-mtg__close:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  .mb-mtg__grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(12px, 1.8vw, 18px);
+    width: 100%;
+  }
+  .mb-mtg__slot {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .mb-mtg__slot-box {
+    width: 100%;
+    aspect-ratio: 3 / 3.5;
+    max-height: 270px;
+    border-radius: 14px;
+    background: transparent;
+  }
+  .mb-mtg__cap {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 2px;
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+    will-change: transform, opacity;
+  }
+  .mb-mtg__cap-num {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+  }
+  .mb-mtg__cap-text {
+    font-size: 12px;
+    font-weight: 650;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+  }
+
+  /* Flying FLIP layer */
+  .mb-mtg__fly-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 25;
+    pointer-events: none;
+  }
+  .mb-mtg__fly-card {
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated);
+    transform-origin: top left;
+    will-change: transform, border-radius, opacity;
+  }
+  .mb-mtg__fly-card img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+  }
+
+  [data-preview-theme="obsidian"] .mb-mtg__close:hover {
+    color: var(--bg);
+  }
+  @media (max-width: 720px) {
+    .mb-mtg__bar-hint,
+    .mb-mtg__row-sub { display: none; }
+    .mb-mtg__thumb { width: 34px; }
+    .mb-mtg__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .mb-mtg__slot-box { max-height: 132px; aspect-ratio: 4 / 3.2; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-mtg__bar,
+    .mb-mtg__row,
+    .mb-mtg__row-idx,
+    .mb-mtg__row-sub,
+    .mb-mtg__thumb,
+    .mb-mtg__close,
+    .mb-mtg__oh-inner,
+    .mb-mtg__cap,
+    .mb-mtg__fly-card {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-menu-to-grid-flip">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-menu-to-grid-flip"] = function mountMenuToGridFlip(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const stage = root.querySelector(".mb-mtg__stage");
+    const cover = root.querySelector(".mb-mtg__cover");
+    const rows = Array.from(root.querySelectorAll(".mb-mtg__row"));
+    const rowTitleInners = rows.map((r) => r.querySelector(".mb-mtg__row-title .mb-mtg__oh-inner"));
+    const baseImgs = Array.from(root.querySelectorAll(".mb-mtg__row[data-row='0'] .mb-mtg__thumb img"));
+    const mirrorStrips = Array.from(root.querySelectorAll(".mb-mtg__strip[data-mirror-order]"));
+    const preview = root.querySelector(".mb-mtg__preview");
+    const previewIdxInner = root.querySelector("[data-mtg-pidx]");
+    const previewTitleInner = root.querySelector("[data-mtg-ptitle]");
+    const closeBtn = root.querySelector(".mb-mtg__close");
+    const slotBoxes = Array.from(root.querySelectorAll(".mb-mtg__slot-box"));
+    const captions = Array.from(root.querySelectorAll(".mb-mtg__cap"));
+    const capTexts = Array.from(root.querySelectorAll("[data-mtg-cap]"));
+    const flyLayer = root.querySelector(".mb-mtg__fly-layer");
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const durationMs = typeof opts.duration_ms === "number" ? opts.duration_ms : 880;
+    const staggerStep = typeof opts.stagger_step === "number" ? opts.stagger_step : 0.045;
+
+    const COLLECTIONS = [
+      { idx: "SERIES 01", title: "建筑光影", caps: ["晨光素陶", "折影玻璃", "连续曲面", "静谧雾白"] },
+      { idx: "SERIES 02", title: "材质档案", caps: ["折影玻璃", "连续曲面", "静谧雾白", "晨光素陶"] },
+      { idx: "SERIES 03", title: "空间几何", caps: ["连续曲面", "静谧雾白", "晨光素陶", "折影玻璃"] },
+      { idx: "SERIES 04", title: "静物比例", caps: ["静谧雾白", "晨光素陶", "折影玻璃", "连续曲面"] },
+    ];
+    const ORDERS = [
+      [0, 1, 2, 3],
+      [1, 2, 3, 0],
+      [2, 3, 0, 1],
+      [3, 0, 1, 2],
+    ];
+
+    const clamp01 = (v) => Math.max(0, Math.min(1, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const easeInOutQuart = (t) =>
+      t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
+    const easeOutExpo = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+
+    // Create 4 mirrored thumbnail DOM nodes for rows 1..3
+    mirrorStrips.forEach((strip) => {
+      for (let i = 0; i < 4; i++) {
+        const th = document.createElement("span");
+        th.className = "mb-mtg__thumb";
+        const im = document.createElement("img");
+        im.setAttribute("alt", "");
+        th.appendChild(im);
+        strip.appendChild(th);
+      }
+    });
+
+    // Create 4 flying FLIP cards once
+    const flyCards = [];
+    const flyImgs = [];
+    for (let i = 0; i < 4; i++) {
+      const card = document.createElement("div");
+      card.className = "mb-mtg__fly-card";
+      card.style.opacity = "0";
+      const im = document.createElement("img");
+      im.setAttribute("alt", "");
+      card.appendChild(im);
+      flyLayer.appendChild(card);
+      flyCards.push(card);
+      flyImgs.push(im);
+    }
+
+    function getHydratedSrcs() {
+      return baseImgs.map((im) => (im ? im.getAttribute("src") || "" : ""));
+    }
+
+    function syncAllImages() {
+      const srcs = getHydratedSrcs();
+      mirrorStrips.forEach((strip) => {
+        const order = (strip.dataset.mirrorOrder || "0,1,2,3").split(",").map(Number);
+        const ims = strip.querySelectorAll("img");
+        ims.forEach((im, idx) => {
+          const s = srcs[order[idx]] || "";
+          if (s && im.getAttribute("src") !== s) im.setAttribute("src", s);
+        });
+      });
+      const order = ORDERS[activeRow] || ORDERS[0];
+      flyImgs.forEach((im, idx) => {
+        const s = srcs[order[idx]] || "";
+        if (s && im.getAttribute("src") !== s) im.setAttribute("src", s);
+      });
+    }
+
+    const mo =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => syncAllImages())
+        : null;
+    if (mo) {
+      baseImgs.forEach((im) => {
+        if (im) mo.observe(im, { attributes: true, attributeFilter: ["src"] });
+      });
+    }
+
+    let activeRow = 0;
+    let morph = 0; // 0 = menu, 1 = 4-column grid showcase
+    let hoveredRow = -1;
+    let externalLocked = false;
+    let liveRaf = 0;
+    let autoRaf = 0;
+    let autoStart = 0;
+    let destroyed = false;
+
+    syncAllImages();
+
+    function populateCollection(rowIdx) {
+      const col = COLLECTIONS[rowIdx] || COLLECTIONS[0];
+      if (previewIdxInner) previewIdxInner.textContent = col.idx;
+      if (previewTitleInner) previewTitleInner.textContent = col.title;
+      capTexts.forEach((el, i) => {
+        el.textContent = col.caps[i] || "";
+      });
+      syncAllImages();
+    }
+
+    function relRect(el) {
+      const sr = stage.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      return {
+        left: r.left - sr.left,
+        top: r.top - sr.top,
+        width: r.width,
+        height: r.height,
+      };
+    }
+
+    function renderState() {
+      const stageRect = stage.getBoundingClientRect();
+      const stageH = stageRect.height || 500;
+      const m = clamp01(morph);
+      const isOpen = m > 0.35;
+
+      root.classList.toggle("is-open", isOpen);
+      if (preview) preview.setAttribute("aria-hidden", isOpen ? "false" : "true");
+
+      rows.forEach((r, i) => {
+        r.classList.toggle("is-hovered", m < 0.05 && i === hoveredRow);
+        r.classList.toggle("is-source-hidden", m > 0.005 && i === activeRow);
+      });
+
+      const activeRowEl = rows[activeRow];
+      const rowRect = activeRowEl ? relRect(activeRowEl) : { top: 80, height: 90 };
+
+      // 1. Expanding cover panel
+      const coverE = reduced ? (m > 0.5 ? 1 : 0) : easeInOutQuart(clamp01(m / 0.72));
+      if (cover) {
+        if (m <= 0.005) {
+          cover.style.opacity = "0";
+          cover.style.height = "0px";
+        } else {
+          cover.style.opacity = String(clamp01(m / 0.08));
+          cover.style.top = `${lerp(rowRect.top, 0, coverE).toFixed(2)}px`;
+          cover.style.height = `${lerp(rowRect.height, stageH, coverE).toFixed(2)}px`;
+        }
+      }
+
+      // 2. Split sibling row titles up/down out of overflow masks
+      const titleOutE = reduced ? (m > 0.5 ? 1 : 0) : easeInOutQuart(clamp01(m / 0.45));
+      rowTitleInners.forEach((inner, i) => {
+        if (!inner) return;
+        const dir = i <= activeRow ? -1 : 1;
+        inner.style.transform = reduced
+          ? "none"
+          : `translate3d(0, ${(dir * 115 * titleOutE).toFixed(2)}%, 0)`;
+        inner.style.opacity = (1 - titleOutE).toFixed(3);
+      });
+
+      // 3. True FLIP morph on the 4 thumbnails from inline row strip -> 4-column showcase grid
+      const srcThumbs = activeRowEl ? Array.from(activeRowEl.querySelectorAll(".mb-mtg__thumb")) : [];
+      flyCards.forEach((card, i) => {
+        const srcEl = srcThumbs[i];
+        const dstEl = slotBoxes[i];
+        if (!srcEl || !dstEl || m <= 0.005) {
+          card.style.opacity = "0";
+          return;
+        }
+        const localP = reduced
+          ? m > 0.5
+            ? 1
+            : 0
+          : clamp01((m - i * staggerStep) / Math.max(0.35, 1 - staggerStep * 3));
+        const e = reduced ? localP : easeInOutQuart(localP);
+
+        // Temporarily un-transform source measurement cleanly via offsetLeft/offsetTop + row rect
+        const sRect = relRect(srcEl);
+        const dRect = relRect(dstEl);
+        const curW = dRect.width || 180;
+        const curH = dRect.height || 210;
+        const sx = (sRect.width || 50) / curW;
+        const sy = (sRect.height || 50) / curH;
+
+        const tx = lerp(sRect.left, dRect.left, e);
+        const ty = lerp(sRect.top, dRect.top, e);
+        const scX = lerp(sx, 1, e);
+        const scY = lerp(sy, 1, e);
+
+        card.style.width = `${curW.toFixed(2)}px`;
+        card.style.height = `${curH.toFixed(2)}px`;
+        card.style.borderRadius = `${lerp(7 / Math.max(0.15, sx), 14, e).toFixed(1)}px`;
+        card.style.opacity = "1";
+        card.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${scX.toFixed(4)}, ${scY.toFixed(4)})`;
+      });
+
+      // 4. Showcase title, close button & staggered captions
+      const showP = reduced ? (m > 0.5 ? 1 : 0) : clamp01((m - 0.34) / 0.66);
+      const showE = easeOutExpo(showP);
+      if (preview) {
+        preview.style.opacity = clamp01(m / 0.16).toFixed(3);
+      }
+      if (previewIdxInner) {
+        previewIdxInner.style.transform = reduced
+          ? "none"
+          : `translate3d(0, ${((1 - showE) * 115).toFixed(2)}%, 0)`;
+        previewIdxInner.style.opacity = showE.toFixed(3);
+      }
+      if (previewTitleInner) {
+        previewTitleInner.style.transform = reduced
+          ? "none"
+          : `translate3d(0, ${((1 - showE) * -108).toFixed(2)}%, 0) rotate(${((1 - showE) * 7).toFixed(2)}deg)`;
+        previewTitleInner.style.opacity = showE.toFixed(3);
+      }
+      if (closeBtn) {
+        closeBtn.style.opacity = showE.toFixed(3);
+        closeBtn.style.transform = reduced ? "none" : `translate3d(0, ${((1 - showE) * -8).toFixed(2)}px, 0)`;
+      }
+      captions.forEach((cap, i) => {
+        const cp = reduced ? (m > 0.5 ? 1 : 0) : easeOutExpo(clamp01((showP - i * 0.1) / 0.72));
+        cap.style.opacity = cp.toFixed(3);
+        cap.style.transform = reduced ? "none" : `translate3d(0, ${((1 - cp) * 12).toFixed(2)}px, 0)`;
+      });
+    }
+
+    function stopAuto() {
+      if (autoRaf) {
+        cancelAnimationFrame(autoRaf);
+        autoRaf = 0;
+      }
+    }
+    function stopLive() {
+      if (liveRaf) {
+        cancelAnimationFrame(liveRaf);
+        liveRaf = 0;
+      }
+    }
+
+    function animateMorph(to, dur) {
+      stopLive();
+      const from = morph;
+      if (reduced || dur <= 0) {
+        morph = to;
+        renderState();
+        return;
+      }
+      const start = performance.now();
+      const tick = (now) => {
+        if (destroyed) return;
+        const p = clamp01((now - start) / dur);
+        morph = lerp(from, to, p);
+        renderState();
+        if (p < 1) {
+          liveRaf = requestAnimationFrame(tick);
+        } else {
+          liveRaf = 0;
+        }
+      };
+      liveRaf = requestAnimationFrame(tick);
+    }
+
+    function openRow(idx) {
+      externalLocked = true;
+      stopAuto();
+      activeRow = idx;
+      hoveredRow = -1;
+      populateCollection(idx);
+      animateMorph(1, durationMs);
+    }
+
+    function closePreview() {
+      externalLocked = true;
+      stopAuto();
+      animateMorph(0, Math.round(durationMs * 0.84));
+    }
+
+    function applyTimeline(t) {
+      const p = clamp01(t);
+      if (reduced) {
+        activeRow = 0;
+        populateCollection(0);
+        hoveredRow = -1;
+        morph = p >= 0.2 && p < 0.82 ? 1 : 0;
+        renderState();
+        return;
+      }
+
+      if (p < 0.16) {
+        activeRow = 0;
+        populateCollection(0);
+        hoveredRow = p > 0.04 ? 0 : -1;
+        morph = 0;
+      } else if (p < 0.44) {
+        activeRow = 0;
+        populateCollection(0);
+        hoveredRow = -1;
+        morph = (p - 0.16) / 0.28;
+      } else if (p < 0.66) {
+        activeRow = 0;
+        populateCollection(0);
+        hoveredRow = -1;
+        morph = 1;
+      } else if (p < 0.9) {
+        activeRow = 0;
+        populateCollection(0);
+        hoveredRow = -1;
+        morph = 1 - (p - 0.66) / 0.24;
+      } else {
+        activeRow = 0;
+        populateCollection(0);
+        hoveredRow = -1;
+        morph = 0;
+      }
+      renderState();
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      stopAuto();
+      stopLive();
+      applyTimeline(typeof t === "number" ? t : 0);
+    }
+
+    const AUTO_DURATION = 7400;
+    function tickAuto(now) {
+      if (destroyed || externalLocked) return;
+      if (!autoStart) autoStart = now;
+      applyTimeline(((now - autoStart) % AUTO_DURATION) / AUTO_DURATION);
+      autoRaf = requestAnimationFrame(tickAuto);
+    }
+
+    const listeners = [];
+    const on = (el, ev, fn) => {
+      if (!el) return;
+      el.addEventListener(ev, fn);
+      listeners.push([el, ev, fn]);
+    };
+
+    rows.forEach((r, i) => {
+      on(r, "pointerenter", () => {
+        if (morph > 0.05) return;
+        hoveredRow = i;
+        renderState();
+      });
+      on(r, "pointerleave", () => {
+        if (hoveredRow === i) {
+          hoveredRow = -1;
+          renderState();
+        }
+      });
+      on(r, "click", () => openRow(i));
+    });
+
+    on(closeBtn, "click", closePreview);
+    on(root, "keydown", (e) => {
+      if (e.key === "Escape" && morph > 0.2) closePreview();
+    });
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => renderState())
+        : null;
+    if (ro && stage) ro.observe(stage);
+
+    root.setMotionProgress = setProgress;
+    applyTimeline(0);
+    if (!reduced) {
+      autoRaf = requestAnimationFrame(tickAuto);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        stopAuto();
+        stopLive();
+        if (mo) mo.disconnect();
+        if (ro) ro.disconnect();
+        listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+        flyCards.forEach((c) => {
+          c.style.opacity = "0";
+        });
+        rows.forEach((r) => {
+          r.classList.remove("is-hovered", "is-source-hidden");
+        });
+        rowTitleInners.forEach((el) => {
+          if (el) {
+            el.style.transform = "";
+            el.style.opacity = "";
+          }
+        });
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

@@ -624,6 +624,25 @@ describe("skill tools", () => {
     expect(await skillDeleteFromTool(prisma as never, owner, { name: "Interrogate" })).toEqual({
       error: "Builtin and plugin skills are read-only.",
     });
+
+    const slidesSkill = await skillReadFromTool(prisma as never, owner, {
+      name: "DesignPod Slides",
+    });
+    expect(slidesSkill.files).not.toContain("references/web.md");
+
+    const motionSkill = await skillReadFromTool(prisma as never, owner, {
+      name: "DesignPod Motion Craft",
+    });
+    expect(motionSkill.files).toContain("SKILL.md");
+    expect(motionSkill.files).toContain("references/slides.md");
+    expect(motionSkill.files).toContain("references/app.md");
+    expect(motionSkill.files).not.toContain("references/web-engineering-floor.md");
+
+    const motionKernel = await skillReadFromTool(prisma as never, owner, {
+      name: "DesignPod Motion Craft",
+      file: "SKILL.md",
+    });
+    expect(String(motionKernel.content)).toContain("Primary Spine");
   });
 
   it("resolves legacy Loom/ODB and DP short built-in skill names and IDs to DesignPod built-in skills", async () => {

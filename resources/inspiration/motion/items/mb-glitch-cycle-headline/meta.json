@@ -1,0 +1,136 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-glitch-cycle-headline",
+  "name": "等宽槽位切片故障轮播",
+  "name_en": "Glitch Cycle Monospace Slot Headline",
+  "category": "typography",
+  "tags": [
+    "glitch",
+    "cycle",
+    "monospace",
+    "clip-path",
+    "slice",
+    "status",
+    "console",
+    "故障轮播",
+    "切片抖动",
+    "等宽槽位",
+    "状态播报"
+  ],
+  "content_shape": "headline-only",
+  "narrative_jobs": [
+    "unpack-steps",
+    "reveal-payoff"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline"
+  ],
+  "placements": [
+    "hero",
+    "section",
+    "card"
+  ],
+  "intents": [
+    "reveal",
+    "callout",
+    "feedback"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.1,
+  "risk_tier": "safe",
+  "summary": "同一行 17 个固定等宽槽位循环轮播 4 条状态短语，每 2 帧按单变量噪声浓度 g 联动逐字乱码、色散偏移与水平三段 clip-path 切片撕裂，底部线性进度轨走满后末条归零锁死锐利终态。",
+  "use_when": [
+    "构建、渲染、部署或 AI 工作流的状态播报转场镜头",
+    "需要机器克制口吻推进多阶段步骤的技术产品片头",
+    "纯文字即可在单一水平轴线上制造持续节奏感与终局落定"
+  ],
+  "avoid_when": [
+    "四条短语长度差异悬殊（如 3 字符配 28 字符）导致空槽漂移",
+    "温润叙事或需要长时间舒适阅读的正文段落"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "等比缩减字号与括号内边距，保持 17 槽固定宽度不换行重排",
+    "reduced_motion": "直接呈现最后一条锐利静态短语与 100% 完成态进度轨"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "project",
+      "type": "text",
+      "required": false,
+      "desc": "顶部状态栏工程名（如 designpod/launch-film）"
+    },
+    {
+      "key": "run_id",
+      "type": "text",
+      "required": false,
+      "desc": "顶部右侧渲染编号（如 #4127）"
+    },
+    {
+      "key": "phrases",
+      "type": "text",
+      "required": false,
+      "desc": "逗号分隔的 4 条状态短语（建议每条 12~17 字符）"
+    },
+    {
+      "key": "signoff",
+      "type": "text",
+      "required": false,
+      "desc": "进度满 100% 后升起的收尾署名"
+    }
+  ],
+  "params": {
+    "slot_frames": {
+      "default": 38,
+      "range": [
+        24,
+        56
+      ],
+      "desc": "每条短语占据的帧数（30fps）"
+    },
+    "chromatic_px": {
+      "default": 5.5,
+      "range": [
+        0,
+        10
+      ],
+      "desc": "故障峰值时左右色散偏移像素"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:glitch-cycle",
+    "license": "Apache-2.0"
+  }
+}

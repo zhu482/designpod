@@ -79,7 +79,7 @@ export interface L2DesignSystemSearchResult {
   readonly items: readonly DesignSystemAssetSummary[];
 }
 
-export const L2_DEPTH_FULL_QUERY_BOOST = 14;
+export const L2_DEPTH_FULL_QUERY_BOOST = 28;
 export const L2_V6_VISUAL_QUERY_BOOST = 4;
 export const L2_V4_LEGACY_QUERY_BOOST = 1;
 export const L2_QUERY_MIN_RELEVANCE_SCORE = 12;
@@ -128,9 +128,9 @@ export function computeDesignSystemPriorityBoost(input: {
       (typeof vectorScore === "number" && Number.isFinite(vectorScore) && vectorScore >= 0.45);
     if (meetsRelevanceGate) {
       if (depth === "full") {
-        // Proportional tie-breaker capped at L2_DEPTH_FULL_QUERY_BOOST so equally relevant
-        // full specs always win, while a weak off-topic full spec can never hijack an on-topic visual spec.
-        boost += Math.min(L2_DEPTH_FULL_QUERY_BOOST, relevanceScore * 0.28);
+        // Strong proportional preference for full-depth v6 specs so shallow visual stubs
+        // (e.g. off-domain visual cards) never outrank complete multi-act design systems.
+        boost += Math.min(L2_DEPTH_FULL_QUERY_BOOST, relevanceScore * 0.48);
       } else if (item.schemaVersion === "6.0") {
         boost += Math.min(L2_V6_VISUAL_QUERY_BOOST, relevanceScore * 0.12);
       } else if (item.schemaVersion === "4.0") {
@@ -142,13 +142,13 @@ export function computeDesignSystemPriorityBoost(input: {
     }
   } else {
     if (depth === "full") {
-      boost += 20;
+      boost += 28;
     } else if (item.schemaVersion === "6.0") {
-      boost += 14;
-    } else if (item.schemaVersion === "4.0") {
       boost += 10;
-    } else {
+    } else if (item.schemaVersion === "4.0") {
       boost += 6;
+    } else {
+      boost += 4;
     }
   }
 

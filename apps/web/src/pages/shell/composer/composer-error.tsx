@@ -1,12 +1,13 @@
-import { i18n } from "@lingui/core";
-import { useLingui } from "@lingui/react/macro";
 import { computerHoursOut } from "@designpod/contracts";
 import { isModelRequiredSendError, normalizeRunError } from "@designpod/core";
 import { translateRunError } from "@designpod/i18n/run-error";
 import { Button, FailureStateCard } from "@designpod/ui-web";
-import { FileText as FileIcon, RefreshCw as RotateCw } from "lucide-react";
+import { i18n } from "@lingui/core";
+import { useLingui } from "@lingui/react/macro";
+import { CircleAlert, FileText as FileIcon, RefreshCw as RotateCw } from "lucide-react";
 import type { RefObject } from "react";
 import { useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useBilling } from "../../../components/billing/SubscriptionGate";
 
 export function ComposerError({
@@ -157,28 +158,49 @@ export function ComposerError({
     onDismissError();
     window.requestAnimationFrame(() => textareaRef.current?.focus());
   };
-  return sendError || runError ? (
+  if (!sendError && !runError) return null;
+
+  const primaryAction = recoveryAction
+    ? {
+        label: recoveryAction.label,
+        onClick: recoveryAction.onClick,
+        testId: "composer-error-action",
+      }
+    : !sendError && runError && !recovery && onRetryRun
+      ? {
+          label: (
+            <>
+              <RotateCw className="size-3" aria-hidden="true" />
+              <span>{t`Try again`}</span>
+            </>
+          ),
+          onClick: onRetryRun,
+          testId: "composer-error-retry",
+        }
+      : undefined;
+
+  const card = (
     <FailureStateCard
       ref={runErrorRef}
       variant="bar"
       tone={warning ? "warning" : "error"}
-      testId="composer-error"
-      className="mb-3 animate-in fade-in-0 slide-in-from-bottom-1 duration-150 motion-reduce:animate-none"
-      rawError={!sendError && runError ? normalizedRunError?.details : undefined}
-      primaryAction={
-        !sendError && runError && !recovery && onRetryRun
-          ? {
-              label: (
-                <>
-                  <RotateCw className="size-3" aria-hidden="true" />
-                  <span>{t`Try again`}</span>
-                </>
-              ),
-              onClick: onRetryRun,
-              testId: "composer-error-retry",
-            }
-          : undefined
+      icon={
+        warning ? undefined : (
+          <CircleAlert
+            className="size-4 shrink-0 text-destructive"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+        )
       }
+      testId="composer-error"
+      className={
+        warning
+          ? "mb-3 animate-in fade-in-0 slide-in-from-bottom-1 duration-150 motion-reduce:animate-none"
+          : "w-full !rounded-2xl !border-border/80 !bg-popover/95 !px-4 !py-2.5 !shadow-[0_10px_32px_rgba(20,21,24,0.12)] backdrop-blur-md animate-in fade-in-0 slide-in-from-top-2 duration-200 motion-reduce:animate-none"
+      }
+      rawError={!sendError && runError ? normalizedRunError?.details : undefined}
+      primaryAction={primaryAction}
       onDismiss={dismiss}
       dismissLabel={t`Dismiss error`}
     >
@@ -193,7 +215,9 @@ export function ComposerError({
             {sendError}
           </button>
         ) : (
-          (sendError ?? hoursOutSummary ?? normalizedRunError?.summary ?? null)
+          <span className="font-medium text-popover-foreground">
+            {sendError ?? hoursOutSummary ?? normalizedRunError?.summary ?? null}
+          </span>
         )}
         {warning && onSendAsFile ? (
           <div className="mt-2 flex flex-wrap gap-2">
@@ -215,20 +239,22 @@ export function ComposerError({
             </p>
           </div>
         ) : null}
-        {recoveryAction ? (
-          <>
-            {" "}
-            <button
-              type="button"
-              data-testid="composer-error-action"
-              onClick={recoveryAction.onClick}
-              className="font-medium underline underline-offset-2 hover:text-primary"
-            >
-              {recoveryAction.label}
-            </button>
-          </>
-        ) : null}
       </div>
     </FailureStateCard>
-  ) : null;
+  );
+
+  if (warning || typeof document === "undefined") {
+    return card;
+  }
+
+  return createPortal(
+    <div
+      data-testid="composer-error-toast"
+      style={{ zIndex: "var(--z-toast, 100)" }}
+      className="pointer-events-none fixed top-4 left-1/2 w-[min(calc(100vw-2rem),560px)] -translate-x-1/2 [&>*]:pointer-events-auto"
+    >
+      {card}
+    </div>,
+    document.body,
+  );
 }

@@ -1,0 +1,817 @@
+<!-- MOTION BLOCK: mb-comic-panel-split | ShotCraft Apache-2.0 (comic-panel-split) | Editorial 12-deg slanted 3-panel split cutting on the beat with photo slots and full-screen poster expansion -->
+<section
+  class="mb-cps"
+  data-motion-id="mb-comic-panel-split"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播漫画斜格三机位劈切动效"
+>
+  <!-- Under-layer: dimmed opening full frame so slices read as cutting one shot -->
+  <div class="mb-cps__under" aria-hidden="true">
+    <div class="mb-cps__studio-bg mb-cps__studio-bg--open"></div>
+    <div class="mb-cps__halftone"></div>
+    <div class="mb-cps__hero-proxy mb-cps__hero-proxy--open">
+      <div class="mb-cps__barrel"></div>
+      <div class="mb-cps__ring mb-cps__ring--outer"></div>
+      <div class="mb-cps__ring mb-cps__ring--accent"></div>
+      <div class="mb-cps__glass"></div>
+    </div>
+    <div class="mb-cps__under-dim"></div>
+  </div>
+
+  <!-- Panel 1: Wide angle -->
+  <div class="mb-cps__panel mb-cps__panel--1" data-panel="0">
+    <div class="mb-cps__media mb-cps__media--1">
+      <div class="mb-cps__studio-bg mb-cps__studio-bg--1"></div>
+      <div class="mb-cps__halftone"></div>
+      <div class="mb-cps__hero-proxy mb-cps__hero-proxy--1" aria-hidden="true">
+        <div class="mb-cps__barrel"></div>
+        <div class="mb-cps__ring mb-cps__ring--outer"></div>
+        <div class="mb-cps__ring mb-cps__ring--accent"></div>
+        <div class="mb-cps__glass"></div>
+      </div>
+      <img class="mb-cps__img" data-slot="photo_1" alt="" />
+    </div>
+    <div class="mb-cps__flash" data-flash="0" aria-hidden="true"></div>
+    <div class="mb-cps__cap mb-cps__cap--1" data-cap="0">
+      <span class="mb-cps__cap-k">Shot 01 · Wide</span>
+      <span class="mb-cps__cap-t">Frame motion.</span>
+    </div>
+  </div>
+
+  <!-- Panel 2: Close-up angle with live sliding focus scale -->
+  <div class="mb-cps__panel mb-cps__panel--2" data-panel="1">
+    <div class="mb-cps__media mb-cps__media--2">
+      <div class="mb-cps__studio-bg mb-cps__studio-bg--2"></div>
+      <div class="mb-cps__halftone"></div>
+      <div class="mb-cps__focus-band" aria-hidden="true">
+        <div class="mb-cps__focus-needle"></div>
+        <div class="mb-cps__focus-scale">
+          <span>0.3</span><span>0.5</span><span>0.7</span><span>1.0</span><span>2.0</span><span>5.0</span><span>∞</span>
+        </div>
+        <div class="mb-cps__focus-ticks"></div>
+      </div>
+      <img class="mb-cps__img" data-slot="photo_2" alt="" />
+    </div>
+    <div class="mb-cps__flash" data-flash="1" aria-hidden="true"></div>
+    <div class="mb-cps__cap mb-cps__cap--2" data-cap="1">
+      <span class="mb-cps__cap-k">Shot 02 · Close</span>
+      <span class="mb-cps__cap-t">0.3 m → ∞</span>
+    </div>
+  </div>
+
+  <!-- Panel 3: Macro angle & expanding final poster -->
+  <div class="mb-cps__panel mb-cps__panel--3" data-panel="2">
+    <div class="mb-cps__media mb-cps__media--3">
+      <div class="mb-cps__studio-bg mb-cps__studio-bg--3"></div>
+      <div class="mb-cps__halftone"></div>
+      <div class="mb-cps__iris-wrap" aria-hidden="true">
+        <div class="mb-cps__iris-outer"></div>
+        <div class="mb-cps__iris-accent"></div>
+        <div class="mb-cps__iris-glass">
+          <div class="mb-cps__iris-hole"></div>
+          <div class="mb-cps__iris-glint"></div>
+        </div>
+      </div>
+      <img class="mb-cps__img" data-slot="photo_3" alt="" />
+    </div>
+    <div class="mb-cps__speed-rays" aria-hidden="true"></div>
+    <div class="mb-cps__flash" data-flash="2" aria-hidden="true"></div>
+    <div class="mb-cps__cap mb-cps__cap--3" data-cap="2">
+      <span class="mb-cps__cap-k">Shot 03 · Macro</span>
+      <span class="mb-cps__cap-t">f/1.2</span>
+    </div>
+  </div>
+
+  <!-- Slanted comic gutters (ink border + crisp paper core) -->
+  <div class="mb-cps__seam mb-cps__seam--1" aria-hidden="true"><div class="mb-cps__seam-core"></div></div>
+  <div class="mb-cps__seam mb-cps__seam--2" aria-hidden="true"><div class="mb-cps__seam-core"></div></div>
+
+  <!-- Final poster gradient scrim + left editorial headline -->
+  <div class="mb-cps__poster-scrim" aria-hidden="true"></div>
+  <div class="mb-cps__headline">
+    <div class="mb-cps__brand">
+      <span class="mb-cps__brand-sq" aria-hidden="true"></span>
+      <span>DESIGNPOD</span>
+    </div>
+    <h2 class="mb-cps__title" data-slot="headline">
+      <span class="mb-cps__line-mask"><span class="mb-cps__line">Craft</span></span>
+      <span class="mb-cps__line-mask"><span class="mb-cps__line">the shot.</span></span>
+    </h2>
+    <p class="mb-cps__sub" data-slot="subtitle">Three angles, cut on the beat.</p>
+  </div>
+
+  <div class="mb-cps__vignette" aria-hidden="true"></div>
+</section>
+<style data-motion-block="mb-comic-panel-split">
+  .mb-cps {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+  }
+  .mb-cps:focus-visible {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-cps__under,
+  .mb-cps__panel,
+  .mb-cps__media,
+  .mb-cps__studio-bg,
+  .mb-cps__halftone,
+  .mb-cps__flash,
+  .mb-cps__speed-rays,
+  .mb-cps__poster-scrim,
+  .mb-cps__vignette {
+    position: absolute;
+    inset: 0;
+  }
+  .mb-cps__studio-bg {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--accent-warm, var(--accent)) 10%, var(--bg)) 0%,
+      var(--bg) 56%,
+      color-mix(in srgb, var(--ink) 8%, var(--bg)) 100%
+    );
+  }
+  .mb-cps__studio-bg--open {
+    background:
+      radial-gradient(ellipse 46% 58% at 56% 50%, color-mix(in srgb, var(--accent-warm, var(--accent)) 28%, transparent), transparent 72%),
+      var(--bg);
+  }
+  .mb-cps__studio-bg--1 {
+    background:
+      radial-gradient(ellipse 68% 60% at 22% 52%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 72%),
+      var(--surface-subtle, var(--bg));
+  }
+  .mb-cps__studio-bg--2 {
+    background:
+      radial-gradient(ellipse 62% 58% at 52% 76%, color-mix(in srgb, var(--accent-warm, var(--accent)) 28%, transparent), transparent 72%),
+      var(--bg);
+  }
+  .mb-cps__studio-bg--3 {
+    background:
+      radial-gradient(ellipse 56% 64% at 72% 50%, color-mix(in srgb, var(--accent-warm, var(--accent)) 30%, transparent), transparent 70%),
+      color-mix(in srgb, var(--ink) 6%, var(--bg));
+  }
+  .mb-cps__halftone {
+    pointer-events: none;
+    opacity: 0.42;
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--accent-warm, var(--accent)) 52%, transparent) 1.25px, transparent 1.75px);
+    background-size: 11px 11px;
+    -webkit-mask-image: radial-gradient(ellipse 68% 72% at 52% 52%, transparent 22%, color-mix(in srgb, var(--ink) 68%, transparent) 66%, transparent 100%);
+    mask-image: radial-gradient(ellipse 68% 72% at 52% 52%, transparent 22%, color-mix(in srgb, var(--ink) 68%, transparent) 66%, transparent 100%);
+  }
+  .mb-cps__under-dim {
+    position: absolute;
+    inset: 0;
+    background: var(--bg);
+    opacity: 0.66;
+  }
+  .mb-cps__img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    z-index: 2;
+  }
+  .mb-cps__img:not([src]),
+  .mb-cps__img[src=""] {
+    opacity: 0;
+  }
+  /* Studio CSS lens proxies visible when no external photo src is attached */
+  .mb-cps__hero-proxy {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 220px;
+    height: 220px;
+    transform: translate(-50%, -50%);
+  }
+  .mb-cps__hero-proxy--open {
+    width: 240px;
+    height: 240px;
+    left: 54%;
+  }
+  .mb-cps__hero-proxy--1 {
+    width: 184px;
+    height: 184px;
+    left: 20%;
+    top: 54%;
+  }
+  .mb-cps__barrel {
+    position: absolute;
+    left: -26%;
+    top: 4%;
+    width: 72%;
+    height: 92%;
+    border-radius: 50% 0 0 50%;
+    background: repeating-linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ink) 88%, var(--surface)) 0 4px,
+      color-mix(in srgb, var(--ink) 64%, var(--surface)) 4px 7px
+    );
+    box-shadow: inset 0 18px 26px color-mix(in srgb, var(--surface) 22%, transparent), inset 0 -16px 26px color-mix(in srgb, var(--accent-warm, var(--accent)) 28%, transparent);
+    border-left: 4px solid var(--accent-warm, var(--accent));
+  }
+  .mb-cps__ring {
+    position: absolute;
+    border-radius: 50%;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+  }
+  .mb-cps__ring--outer {
+    background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--ink) 68%, var(--surface)), color-mix(in srgb, var(--ink) 94%, var(--bg)) 68%);
+    border: 2px solid color-mix(in srgb, var(--surface) 22%, transparent);
+    box-shadow: 0 22px 44px color-mix(in srgb, var(--ink) 32%, transparent);
+  }
+  .mb-cps__ring--accent {
+    inset: 14%;
+    width: auto;
+    height: auto;
+    border: 4px solid var(--accent-warm, var(--accent));
+  }
+  .mb-cps__glass {
+    position: absolute;
+    inset: 26%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 36% 32%, color-mix(in srgb, var(--accent) 44%, var(--ink)), color-mix(in srgb, var(--ink) 95%, var(--bg)) 72%);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--surface) 18%, transparent), inset -12px -12px 24px color-mix(in srgb, var(--accent-soft, var(--accent)) 26%, transparent);
+  }
+  /* Panel 2 focus dial proxy */
+  .mb-cps__focus-band {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    width: 480px;
+    height: 170px;
+    transform: translate(-50%, -50%) rotate(-5deg);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--ink) 92%, var(--surface)), color-mix(in srgb, var(--ink) 78%, var(--bg)) 50%, color-mix(in srgb, var(--ink) 95%, var(--bg)));
+    border-top: 4px solid var(--accent-warm, var(--accent));
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 26px 50px color-mix(in srgb, var(--ink) 30%, transparent);
+    overflow: hidden;
+  }
+  .mb-cps__focus-needle {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: 0;
+    height: 0;
+    transform: translateX(-50%);
+    border-left: 8px solid transparent;
+    border-right: 8px solid transparent;
+    border-top: 14px solid var(--accent-warm, var(--accent));
+    z-index: 2;
+  }
+  .mb-cps__focus-scale {
+    position: absolute;
+    left: 0;
+    top: 32px;
+    display: flex;
+    gap: 56px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 28px;
+    font-weight: 760;
+    color: var(--surface);
+    white-space: nowrap;
+    will-change: transform;
+  }
+  .mb-cps__focus-scale span:last-child {
+    color: var(--accent-warm, var(--accent));
+  }
+  .mb-cps__focus-ticks {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 54px;
+    background: repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--surface) 14%, transparent) 0 4px,
+      color-mix(in srgb, var(--ink) 50%, transparent) 4px 12px
+    );
+  }
+  /* Panel 3 macro iris proxy */
+  .mb-cps__iris-wrap {
+    position: absolute;
+    left: 72%;
+    top: 50%;
+    width: 390px;
+    height: 390px;
+    transform: translate(-50%, -50%);
+    will-change: transform;
+  }
+  .mb-cps__iris-outer {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 24%, color-mix(in srgb, var(--ink) 72%, var(--surface)), color-mix(in srgb, var(--ink) 96%, var(--bg)) 70%);
+    box-shadow: 0 28px 60px color-mix(in srgb, var(--ink) 38%, transparent), inset 0 0 0 2px color-mix(in srgb, var(--surface) 18%, transparent);
+  }
+  .mb-cps__iris-accent {
+    position: absolute;
+    inset: 11%;
+    border-radius: 50%;
+    border: 6px solid var(--accent-warm, var(--accent));
+  }
+  .mb-cps__iris-glass {
+    position: absolute;
+    inset: 20%;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 38% 34%, color-mix(in srgb, var(--accent) 48%, var(--ink)), color-mix(in srgb, var(--ink) 96%, var(--bg)) 74%);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--surface) 18%, transparent);
+  }
+  .mb-cps__iris-hole {
+    width: 58%;
+    height: 58%;
+    border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--accent-warm, var(--accent)) 36%, var(--ink)), color-mix(in srgb, var(--ink) 96%, var(--bg)) 72%);
+    box-shadow: 0 0 0 18px color-mix(in srgb, var(--ink) 70%, var(--surface)), inset 0 0 24px color-mix(in srgb, var(--accent) 40%, transparent);
+    will-change: transform;
+  }
+  .mb-cps__iris-glint {
+    position: absolute;
+    left: 20%;
+    top: 18%;
+    width: 34%;
+    height: 18%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--surface) 64%, transparent), transparent);
+    transform: rotate(-32deg);
+    filter: blur(2px);
+  }
+  /* Panels */
+  .mb-cps__panel {
+    overflow: hidden;
+    will-change: clip-path, transform, opacity;
+  }
+  .mb-cps__panel--1 { z-index: 2; transform-origin: 18% 50%; }
+  .mb-cps__panel--2 { z-index: 3; transform-origin: 50% 50%; }
+  .mb-cps__panel--3 { z-index: 4; transform-origin: 82% 50%; }
+  .mb-cps__media {
+    will-change: transform, filter;
+  }
+  .mb-cps__flash {
+    background: var(--surface);
+    pointer-events: none;
+    opacity: 0;
+    z-index: 5;
+  }
+  .mb-cps__speed-rays {
+    pointer-events: none;
+    opacity: 0;
+    z-index: 4;
+    background: repeating-conic-gradient(
+      from 0deg at 82% 50%,
+      color-mix(in srgb, var(--accent-warm, var(--accent)) 38%, transparent) 0deg 1.4deg,
+      transparent 1.4deg 8deg,
+      color-mix(in srgb, var(--surface) 38%, transparent) 8deg 9deg,
+      transparent 9deg 16deg
+    );
+    -webkit-mask-image: radial-gradient(circle at 82% 50%, transparent 24%, var(--ink) 44%, transparent 74%);
+    mask-image: radial-gradient(circle at 82% 50%, transparent 24%, var(--ink) 44%, transparent 74%);
+  }
+  /* Slanted comic gutter seams: dark ink casing + crisp surface core */
+  .mb-cps__seam {
+    position: absolute;
+    top: -12%;
+    height: 124%;
+    width: 14px;
+    background: var(--ink);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--ink) 44%, transparent);
+    transform-origin: 50% 0%;
+    z-index: 6;
+    pointer-events: none;
+    display: flex;
+    justify-content: center;
+    will-change: transform, opacity;
+  }
+  .mb-cps__seam-core {
+    width: 6px;
+    height: 100%;
+    background: var(--surface);
+  }
+  /* Editorial comic caption stamps inside each panel */
+  .mb-cps__cap {
+    position: absolute;
+    z-index: 6;
+    padding: 8px 14px 9px;
+    background: var(--surface);
+    color: var(--ink);
+    border: 2.5px solid var(--ink);
+    box-shadow: 5px 5px 0 var(--ink);
+    will-change: transform, opacity;
+  }
+  .mb-cps__cap--1 { left: 32px; top: 38px; transform-origin: 0% 0%; }
+  .mb-cps__cap--2 { left: 41%; bottom: 54px; transform-origin: 0% 0%; }
+  .mb-cps__cap--3 { right: 34px; top: 38px; transform-origin: 100% 0%; }
+  .mb-cps__cap-k {
+    display: block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent-warm, var(--accent));
+  }
+  .mb-cps__cap-t {
+    display: block;
+    margin-top: 2px;
+    font-size: 20px;
+    font-weight: 850;
+    letter-spacing: -0.025em;
+    line-height: 1.05;
+    white-space: nowrap;
+  }
+  /* Poster scrim & headline */
+  .mb-cps__poster-scrim {
+    z-index: 7;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--bg) 96%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 78%, transparent) 38%,
+      transparent 60%
+    );
+  }
+  .mb-cps__headline {
+    position: absolute;
+    left: 52px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 8;
+    pointer-events: none;
+    max-width: 380px;
+  }
+  .mb-cps__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    color: var(--ink);
+    opacity: 0;
+  }
+  .mb-cps__brand-sq {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    background: var(--accent-warm, var(--accent));
+  }
+  .mb-cps__title {
+    margin: 14px 0 0;
+    font-size: clamp(46px, 7.2vw, 72px);
+    font-weight: 860;
+    letter-spacing: -0.045em;
+    line-height: 0.96;
+    color: var(--ink);
+  }
+  .mb-cps__line-mask {
+    display: block;
+    overflow: hidden;
+  }
+  .mb-cps__line {
+    display: block;
+    will-change: transform, opacity;
+  }
+  .mb-cps__sub {
+    margin: 16px 0 0;
+    font-size: 18px;
+    font-weight: 520;
+    letter-spacing: -0.015em;
+    color: var(--muted);
+    opacity: 0;
+    will-change: opacity, filter;
+  }
+  .mb-cps__vignette {
+    z-index: 9;
+    pointer-events: none;
+    box-shadow: inset 0 0 90px color-mix(in srgb, var(--ink) 20%, transparent);
+  }
+  @media (max-width: 660px) {
+    .mb-cps__cap-t { font-size: 15px; }
+    .mb-cps__cap--2 { left: 32%; bottom: 32px; }
+    .mb-cps__headline { left: 26px; }
+    .mb-cps__iris-wrap { width: 270px; height: 270px; left: 78%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-cps__flash,
+    .mb-cps__speed-rays,
+    .mb-cps__seam,
+    .mb-cps__cap {
+      display: none !important;
+    }
+    .mb-cps__panel--1,
+    .mb-cps__panel--2 {
+      opacity: 0 !important;
+    }
+    .mb-cps__panel--3 {
+      clip-path: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    .mb-cps__poster-scrim,
+    .mb-cps__brand,
+    .mb-cps__sub {
+      opacity: 1 !important;
+      filter: none !important;
+    }
+    .mb-cps__line {
+      transform: none !important;
+      opacity: 1 !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-comic-panel-split">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-comic-panel-split"] = function mountComicPanelSplit(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const panels = [0, 1, 2].map((i) => root.querySelector(`[data-panel="${i}"]`));
+    const medias = [0, 1, 2].map((i) => root.querySelector(`.mb-cps__media--${i + 1}`));
+    const flashes = [0, 1, 2].map((i) => root.querySelector(`[data-flash="${i}"]`));
+    const caps = [0, 1, 2].map((i) => root.querySelector(`[data-cap="${i}"]`));
+    const seam1 = root.querySelector(".mb-cps__seam--1");
+    const seam2 = root.querySelector(".mb-cps__seam--2");
+    const speedRays = root.querySelector(".mb-cps__speed-rays");
+    const focusScale = root.querySelector(".mb-cps__focus-scale");
+    const irisWrap = root.querySelector(".mb-cps__iris-wrap");
+    const irisHole = root.querySelector(".mb-cps__iris-hole");
+    const posterScrim = root.querySelector(".mb-cps__poster-scrim");
+    const brandEl = root.querySelector(".mb-cps__brand");
+    const lines = Array.from(root.querySelectorAll(".mb-cps__line"));
+    const subEl = root.querySelector(".mb-cps__sub");
+    const underEl = root.querySelector(".mb-cps__under");
+
+    // Exact ShotCraft timeline (156f @ 30fps = 5.2s)
+    const TOTAL_FRAMES = 156;
+    const SPLIT = 20;
+    const BEAT = clamp(typeof opts.split_beat_frames === "number" ? opts.split_beat_frames : 4, 2, 8);
+    const POP = 5;
+    const CAP = 7;
+    const HOLD0 = SPLIT + 2 * BEAT + POP + 2; // 35
+    const EXP0 = 64;
+    const EXP_DUR = 16;
+    const EXP1 = EXP0 + EXP_DUR; // 80
+    const TITLE = 82;
+
+    const B1_PCT = 39.0; // top seam 1 %
+    const B2_PCT = 73.2; // top seam 2 %
+    const HALF_PX = 7;
+
+    function clamp(v, a, b) {
+      return Math.max(a, Math.min(b, v));
+    }
+    const mix = (a, b, t) => a + (b - a) * t;
+    const easeOut = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+    const easeSnappy = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 4);
+    const easeSmooth = (t) => {
+      const x = clamp(t, 0, 1);
+      return x * x * (3 - 2 * x);
+    };
+    const easeExit = (t) => Math.pow(clamp(t, 0, 1), 2.4);
+    const easeOvershoot = (t) => {
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      const x = clamp(t, 0, 1) - 1;
+      return 1 + c3 * x * x * x + c1 * x * x;
+    };
+    const ramp = (f, a, dur, fn) => fn(clamp((f - a) / Math.max(0.001, dur), 0, 1));
+
+    function expandAt(f) {
+      if (f < EXP0) return 0;
+      const pre = ramp(f, EXP0, 2, easeOut);
+      const go = ramp(f, EXP0 + 2, EXP_DUR - 2, easeSnappy);
+      return -0.03 * pre * (1 - go) + go;
+    }
+
+    function applyFrame(f) {
+      const w = root.clientWidth || 924;
+      const h = root.clientHeight || 520;
+      const slantPx = clamp(typeof opts.slant_px === "number" ? opts.slant_px : Math.round(h * 0.21), 52, 136);
+      const slantDeg = (Math.atan2(slantPx, h) * 180) / Math.PI;
+      const b1 = (w * B1_PCT) / 100;
+      const b2 = (w * B2_PCT) / 100;
+
+      const e = expandAt(f);
+      const edgeTopX = mix(b2 + 3, -slantPx - 24, e);
+      const cut = (k) => SPLIT + k * BEAT;
+      const hold = ramp(f, HOLD0, EXP0 - HOLD0, easeSmooth);
+      const postHold = ramp(f, EXP1, TOTAL_FRAMES - EXP1, easeSmooth);
+
+      // Focus dial slides smoothly during hold
+      const focusShift = mix(-32, -162, ramp(f, HOLD0 - 4, 30, easeSnappy));
+      if (focusScale) focusScale.style.transform = `translateX(${focusShift.toFixed(1)}px)`;
+
+      // Iris aperture closes slightly on hold, breathes back open on poster hold
+      const ap = ramp(f, HOLD0 - 2, 30, easeSnappy) * (1 - 0.55 * ramp(f, 100, 50, easeSmooth));
+      if (irisHole) irisHole.style.transform = `scale(${mix(1, 0.58, ap).toFixed(3)})`;
+
+      if (f < SPLIT) {
+        // Opening full-bleed wide shot
+        underEl.style.opacity = "1";
+        underEl.querySelector(".mb-cps__under-dim").style.opacity = "0";
+        underEl.style.transform = `scale(${(1 + 0.04 * ramp(f, 0, SPLIT, (t) => t)).toFixed(4)})`;
+        panels.forEach((p) => { p.style.opacity = "0"; });
+        seam1.style.opacity = "0";
+        seam2.style.opacity = "0";
+        posterScrim.style.opacity = "0";
+        brandEl.style.opacity = "0";
+        subEl.style.opacity = "0";
+        lines.forEach((l) => { l.style.transform = "translateY(115%)"; });
+        return;
+      }
+
+      underEl.querySelector(".mb-cps__under-dim").style.opacity = "0.68";
+      underEl.style.opacity = f < cut(2) + 2 ? "1" : "0";
+      underEl.style.transform = "scale(1.04)";
+
+      // Clip polygons strictly mirror 12 deg slanted gutters
+      const clips = [
+        `polygon(0px 0px, ${(b1 - HALF_PX).toFixed(1)}px 0px, ${(b1 - slantPx - HALF_PX).toFixed(1)}px ${h}px, 0px ${h}px)`,
+        `polygon(${(b1 + HALF_PX).toFixed(1)}px 0px, ${(b2 - HALF_PX).toFixed(1)}px 0px, ${(b2 - slantPx - HALF_PX).toFixed(1)}px ${h}px, ${(b1 - slantPx + HALF_PX).toFixed(1)}px ${h}px)`,
+        f >= EXP1
+          ? "none"
+          : `polygon(${(edgeTopX + HALF_PX).toFixed(1)}px 0px, ${w}px 0px, ${w}px ${h}px, ${(edgeTopX - slantPx + HALF_PX).toFixed(1)}px ${h}px)`,
+      ];
+
+      const capTilts = [-2, 1.5, -1.5];
+      const capOut = 1 - ramp(f, EXP0 + 1, 6, easeExit);
+
+      panels.forEach((panel, i) => {
+        if (f < cut(i)) {
+          panel.style.opacity = "0";
+          return;
+        }
+        const isDone = f >= EXP1;
+        if (isDone && i < 2) {
+          panel.style.opacity = "0";
+          return;
+        }
+        panel.style.opacity = "1";
+        panel.style.clipPath = clips[i];
+        const pop = ramp(f, cut(i), POP, easeSnappy);
+        const flash = 1 - ramp(f, cut(i), 4, easeOut);
+        panel.style.transform = isDone ? "none" : `scale(${mix(1.07, 1, pop).toFixed(4)})`;
+        flashes[i].style.opacity = isDone ? "0" : (0.52 * flash).toFixed(3);
+
+        // Living micro camera inside each panel
+        if (i === 0) {
+          medias[i].style.transform = `scale(${(1 + 0.035 * hold).toFixed(4)})`;
+        } else if (i === 1) {
+          medias[i].style.transform = `scale(${(1 + 0.03 * hold).toFixed(4)})`;
+        } else {
+          const slide = mix(0.08, 0, Math.max(0, e));
+          const s = mix(1 + hold * 0.04, 1.06, Math.max(0, e)) * (1 + 0.015 * postHold);
+          medias[i].style.transform = `translateX(${(slide * w).toFixed(1)}px) scale(${s.toFixed(4)})`;
+          if (irisWrap) {
+            irisWrap.style.left = `${mix(82, 72, Math.max(0, e)).toFixed(1)}%`;
+          }
+        }
+
+        // Caption stamps
+        const capAt = cut(i) + CAP;
+        if (f < capAt || (i === 2 && isDone)) {
+          caps[i].style.opacity = "0";
+        } else {
+          const cp = ramp(f, capAt, 9, easeOvershoot);
+          const vis = Math.min(1, ramp(f, capAt, 3, (t) => t));
+          caps[i].style.opacity = (i === 2 ? vis * capOut : vis).toFixed(3);
+          caps[i].style.transform = `rotate(${capTilts[i]}deg) scale(${mix(1.24, 1, cp).toFixed(3)})`;
+        }
+      });
+
+      // Speed rays on panel 3 impact
+      const rayT = (f - cut(2)) / 12;
+      speedRays.style.opacity = rayT >= 0 && rayT <= 1 ? (0.88 * (1 - easeOut(rayT))).toFixed(3) : "0";
+
+      // Slanted gutter seams draw down over 3f
+      const showSeam = (el, topX, at, visible) => {
+        if (!visible) {
+          el.style.opacity = "0";
+          return;
+        }
+        const draw = ramp(f, at - 1, 3, easeOut);
+        if (draw <= 0) {
+          el.style.opacity = "0";
+          return;
+        }
+        el.style.opacity = "1";
+        el.style.left = `${(topX - slantPx * 0.5 - HALF_PX).toFixed(1)}px`;
+        el.style.transform = `skewX(${(-slantDeg).toFixed(2)}deg) scaleY(${draw.toFixed(3)})`;
+      };
+      showSeam(seam1, b1, cut(1), f < EXP1 && edgeTopX > b1 + HALF_PX);
+      showSeam(seam2, f < EXP0 ? b2 : edgeTopX, cut(2), f < EXP1);
+
+      // Final poster typography reveal
+      const scrimOp = ramp(f, EXP1 - 2, 12, easeOut);
+      posterScrim.style.opacity = scrimOp.toFixed(3);
+      brandEl.style.opacity = ramp(f, TITLE - 2, 10, easeOut).toFixed(3);
+      lines.forEach((line, idx) => {
+        const lp = ramp(f, TITLE + idx * 6, 18, easeSnappy);
+        line.style.transform = `translateY(${((1 - lp) * 112).toFixed(1)}%)`;
+        line.style.opacity = Math.min(1, lp * 2).toFixed(3);
+      });
+      const subP = ramp(f, TITLE + 14, 14, easeOut);
+      subEl.style.opacity = subP.toFixed(3);
+      subEl.style.filter = subP < 0.99 ? `blur(${((1 - subP) * 6).toFixed(2)}px)` : "";
+    }
+
+    let destroyed = false;
+    let rafId = 0;
+    let externalLocked = false;
+    let lastT = reduced ? 1 : 0;
+    let startTs = performance.now();
+    const PLAY_MS = 5200;
+    const LOOP_MS = 5900;
+
+    function tickLoop(now) {
+      if (destroyed || externalLocked) {
+        rafId = 0;
+        return;
+      }
+      const elapsed = (now - startTs) % LOOP_MS;
+      const t = Math.min(1, elapsed / PLAY_MS);
+      lastT = t;
+      applyFrame(t * TOTAL_FRAMES);
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastT = clamp(typeof t === "number" ? t : 0, 0, 1);
+      applyFrame(lastT * TOTAL_FRAMES);
+    }
+
+    function replay() {
+      if (reduced) return;
+      externalLocked = false;
+      startTs = performance.now();
+      lastT = 0;
+      applyFrame(0);
+      if (!rafId) rafId = requestAnimationFrame(tickLoop);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        replay();
+      }
+    };
+
+    root.addEventListener("click", replay);
+    root.addEventListener("keydown", onKeyDown);
+    root.setMotionProgress = setProgress;
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => applyFrame(lastT * TOTAL_FRAMES))
+        : null;
+    if (ro) ro.observe(root);
+
+    applyFrame(lastT * TOTAL_FRAMES);
+    if (!reduced) rafId = requestAnimationFrame(tickLoop);
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", replay);
+        root.removeEventListener("keydown", onKeyDown);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

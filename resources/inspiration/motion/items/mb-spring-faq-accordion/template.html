@@ -1,0 +1,633 @@
+<!-- MOTION BLOCK: mb-spring-faq-accordion | 1:1 microinteractions.dev FaqPanel physics (MOVE=300, SHOW=240, cubic-bezier(0.64,0,0.2,1), RETARGET=cubic-bezier(0.23,1,0.32,1), TEXT_OUT=140, TEXT_IN=210, SHIFT=6, BLUR=3) -->
+<div class="mb-fqp" data-motion-id="mb-spring-faq-accordion">
+  <div class="mb-fqp__card">
+    <div class="mb-fqp__aura" aria-hidden="true"></div>
+    <header class="mb-fqp__head">
+      <div class="mb-fqp__titles">
+        <span class="mb-fqp__kicker">FAQ · ACCORDION</span>
+        <h3 class="mb-fqp__heading">常见问题</h3>
+      </div>
+      <span class="mb-fqp__badge" data-role="badge">01 / 05</span>
+    </header>
+
+    <div class="mb-fqp__panel-host" data-host>
+      <span class="mb-fqp__sliding-panel" aria-hidden="true" data-panel></span>
+
+      <div class="mb-fqp__item" data-item>
+        <h4 class="mb-fqp__item-head">
+          <button class="mb-fqp__trigger" type="button" aria-expanded="true" data-trigger>
+            <span>这套动效可以直接用于商业产品吗？</span>
+            <svg class="mb-fqp__plus" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path d="M8 3.5v9M3.5 8h9"></path>
+            </svg>
+          </button>
+        </h4>
+        <div class="mb-fqp__answer" role="region" data-answer>
+          <p class="mb-fqp__text"><strong>可以，遵循 MIT 协议。</strong>直接复用 HTML、CSS 与原生脚本，零第三方框架依赖，主题色自动绑定当前设计变量。</p>
+        </div>
+      </div>
+
+      <div class="mb-fqp__item" data-item>
+        <h4 class="mb-fqp__item-head">
+          <button class="mb-fqp__trigger" type="button" aria-expanded="false" data-trigger>
+            <span>快速连续点击会卡顿或闪烁吗？</span>
+            <svg class="mb-fqp__plus" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path d="M8 3.5v9M3.5 8h9"></path>
+            </svg>
+          </button>
+        </h4>
+        <div class="mb-fqp__answer" role="region" hidden="until-found" data-answer>
+          <p class="mb-fqp__text"><strong>不会。</strong>切换时读取背板与文字的实时运行态，半途打断会自动切入快起慢停曲线，无缝转向新条目。</p>
+        </div>
+      </div>
+
+      <div class="mb-fqp__item" data-item>
+        <h4 class="mb-fqp__item-head">
+          <button class="mb-fqp__trigger" type="button" aria-expanded="false" data-trigger>
+            <span>为什么切换答案时卡片不会跳动？</span>
+            <svg class="mb-fqp__plus" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path d="M8 3.5v9M3.5 8h9"></path>
+            </svg>
+          </button>
+        </h4>
+        <div class="mb-fqp__answer" role="region" hidden="until-found" data-answer>
+          <p class="mb-fqp__text"><strong>预留了最长答案的高度。</strong>只有在首次展开或全部收起时外框才平滑伸缩，切换期间阅读基准线稳如磐石。</p>
+        </div>
+      </div>
+
+      <div class="mb-fqp__item" data-item>
+        <h4 class="mb-fqp__item-head">
+          <button class="mb-fqp__trigger" type="button" aria-expanded="false" data-trigger>
+            <span>浏览器页内查找能搜到收起的答案吗？</span>
+            <svg class="mb-fqp__plus" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path d="M8 3.5v9M3.5 8h9"></path>
+            </svg>
+          </button>
+        </h4>
+        <div class="mb-fqp__answer" role="region" hidden="until-found" data-answer>
+          <p class="mb-fqp__text"><strong>完全支持。</strong>收起的内容使用 <code>hidden="until-found"</code> 隐藏，被搜索命中时会自动无动画展开并滚动定位。</p>
+        </div>
+      </div>
+
+      <div class="mb-fqp__item" data-item>
+        <h4 class="mb-fqp__item-head">
+          <button class="mb-fqp__trigger" type="button" aria-expanded="false" data-trigger>
+            <span>开启减弱动态效果时会怎样表现？</span>
+            <svg class="mb-fqp__plus" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path d="M8 3.5v9M3.5 8h9"></path>
+            </svg>
+          </button>
+        </h4>
+        <div class="mb-fqp__answer" role="region" hidden="until-found" data-answer>
+          <p class="mb-fqp__text"><strong>自动省去位移与缩放。</strong>背板瞬间落到目标问题，答案通过 150ms 轻柔淡入呈现，同样清楚易读。</p>
+        </div>
+      </div>
+    </div>
+
+    <footer class="mb-fqp__foot">
+      <span class="mb-fqp__hint">点击切换 · ↑↓ 移动焦点</span>
+      <span class="mb-fqp__mono">BEZIER 300ms</span>
+    </footer>
+  </div>
+</div>
+
+<style data-motion-block="mb-spring-faq-accordion">
+  .mb-fqp {
+    --fqp-move: 300ms;
+    --fqp-ease: cubic-bezier(0.64, 0, 0.2, 1);
+    --fqp-pad: 6px;
+    --fqp-panel-bg: color-mix(in srgb, var(--surface-subtle, var(--bg)) 68%, var(--ink) 5%);
+    --fqp-panel-line: color-mix(in srgb, var(--ink) 9%, var(--line));
+    --fqp-hover-bg: color-mix(in srgb, var(--ink) 3%, transparent);
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    padding: 28px 20px;
+    color: var(--ink);
+  }
+  .mb-fqp__card {
+    position: relative;
+    overflow: hidden;
+    width: min(500px, 100%);
+    padding: 24px;
+    border-radius: 24px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-fqp__aura {
+    position: absolute;
+    top: -80px;
+    right: -60px;
+    width: 260px;
+    height: 200px;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent-soft, var(--line)) 32%, transparent) 0%,
+      color-mix(in srgb, var(--accent-warm, var(--line)) 14%, transparent) 52%,
+      transparent 74%
+    );
+    pointer-events: none;
+  }
+  .mb-fqp__head {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .mb-fqp__titles {
+    min-width: 0;
+  }
+  .mb-fqp__kicker {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-fqp__heading {
+    margin: 4px 0 0;
+    font-size: 18px;
+    font-weight: 720;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+  .mb-fqp__badge {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+  }
+  .mb-fqp[data-open] .mb-fqp__badge {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--bg);
+  }
+  .mb-fqp__panel-host {
+    position: relative;
+    display: block;
+    padding: var(--fqp-pad);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface-subtle, var(--bg));
+  }
+  .mb-fqp__sliding-panel {
+    position: absolute;
+    top: 0;
+    right: var(--fqp-pad);
+    left: var(--fqp-pad);
+    height: 0;
+    border-radius: 10px;
+    background: var(--fqp-panel-bg);
+    border: 1px solid var(--fqp-panel-line);
+    box-shadow: 0 2px 10px color-mix(in srgb, var(--ink) 4%, transparent);
+    pointer-events: none;
+    will-change: transform, height, opacity;
+  }
+  .mb-fqp:not([data-ready]) .mb-fqp__sliding-panel {
+    visibility: hidden;
+  }
+  .mb-fqp:not([data-ready]) .mb-fqp__item:has([aria-expanded="true"]) {
+    border-radius: 10px;
+    background: var(--fqp-panel-bg);
+  }
+  .mb-fqp__item {
+    position: relative;
+  }
+  .mb-fqp__item-head {
+    margin: 0;
+    font: inherit;
+  }
+  .mb-fqp__trigger {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 13px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 560;
+    letter-spacing: -0.01em;
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 160ms ease, background-color 160ms ease;
+  }
+  .mb-fqp__trigger > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .mb-fqp__trigger:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: -2px;
+  }
+  .mb-fqp__plus {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: var(--muted);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.6;
+    transform-origin: center;
+    transition: stroke 160ms ease;
+  }
+  .mb-fqp__trigger[aria-expanded="true"] .mb-fqp__plus {
+    rotate: 45deg;
+    stroke: var(--ink);
+  }
+  .mb-fqp[data-ready] .mb-fqp__plus {
+    transition:
+      rotate var(--fqp-move) var(--fqp-ease),
+      stroke var(--fqp-move) var(--fqp-ease);
+  }
+  .mb-fqp__answer {
+    overflow: hidden;
+  }
+  .mb-fqp__text {
+    margin: 0;
+    padding: 0 13px 13px;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.6;
+    text-wrap: pretty;
+  }
+  .mb-fqp__text strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .mb-fqp__text code {
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+  }
+  .mb-fqp__foot {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+    padding-top: 13px;
+    border-top: 1px solid var(--line);
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .mb-fqp__mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    opacity: 0.8;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .mb-fqp__trigger[aria-expanded="false"]:hover {
+      background: var(--fqp-hover-bg);
+    }
+    .mb-fqp__trigger[aria-expanded="false"]:hover .mb-fqp__plus {
+      stroke: var(--ink);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-fqp[data-ready] .mb-fqp__plus {
+      transition: none;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-spring-faq-accordion">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-spring-faq-accordion"] = function mountFaqAccordion(root, opts = {}) {
+    if (!root) return { destroy() {} };
+    const host = root.querySelector("[data-host]");
+    const panel = root.querySelector("[data-panel]");
+    const badge = root.querySelector('[data-role="badge"]');
+    const items = Array.from(root.querySelectorAll("[data-item]"));
+    const triggers = items.map((item) => item.querySelector("[data-trigger]"));
+    const regions = items.map((item) => item.querySelector("[data-answer]"));
+    if (!host || !panel || !items.length || triggers.includes(null) || regions.includes(null)) {
+      return { destroy() {} };
+    }
+
+    // Verbatim upstream microinteractions.dev FaqPanel physics constants.
+    const MOVE = typeof opts.move_ms === "number" ? opts.move_ms : 300;
+    const EASE = "cubic-bezier(0.64, 0, 0.2, 1)";
+    const RETARGET = "cubic-bezier(0.23, 1, 0.32, 1)";
+    const SHOW = typeof opts.show_ms === "number" ? opts.show_ms : 240;
+    const TEXT_OUT = 140;
+    const TEXT_IN = 210;
+    const TEXT_OUT_EASE = "cubic-bezier(0.215, 0.61, 0.355, 1)";
+    const TEXT_IN_EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
+    const SHIFT = 6;
+    const BLUR = 3;
+    const FADE = 150;
+
+    const texts = regions.map((answer) => answer.firstElementChild || answer);
+    const pad = (value) => String(value).padStart(2, "0");
+    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    let open = triggers.findIndex((button) => button.getAttribute("aria-expanded") === "true");
+    let run = 0;
+    let moving = [];
+    let stale = false;
+
+    const uid = Math.random().toString(36).slice(2, 8);
+    root.style.setProperty("--fqp-move", `${MOVE}ms`);
+    root.style.setProperty("--fqp-ease", EASE);
+
+    triggers.forEach((button, i) => {
+      button.id ||= `mb-fqp-${uid}-q-${i}`;
+      regions[i].id ||= `mb-fqp-${uid}-a-${i}`;
+      button.setAttribute("aria-controls", regions[i].id);
+      regions[i].setAttribute("aria-labelledby", button.id);
+    });
+
+    const box = (element) => {
+      const hostRect = host.getBoundingClientRect();
+      const scale = host.offsetWidth ? hostRect.width / host.offsetWidth : 1;
+      const rect = element.getBoundingClientRect();
+      return {
+        y: (rect.top - hostRect.top) / scale - host.clientTop,
+        height: rect.height / scale,
+      };
+    };
+
+    let closed = 0;
+    let reserve = 0;
+    const measure = () => {
+      const saved = regions.map((answer) => [answer.getAttribute("hidden"), answer.style.height]);
+      const prevMinHeight = host.style.minHeight;
+      host.style.minHeight = "";
+      regions.forEach((answer) => answer.setAttribute("hidden", "until-found"));
+      closed = box(host).height;
+      regions.forEach((answer) => {
+        answer.removeAttribute("hidden");
+        answer.style.height = "";
+      });
+      reserve = closed + Math.max(...regions.map((answer) => box(answer).height));
+      regions.forEach((answer, i) => {
+        const [hidden, height] = saved[i];
+        if (hidden === null) answer.removeAttribute("hidden");
+        else answer.setAttribute("hidden", hidden);
+        answer.style.height = height;
+      });
+      host.style.minHeight = prevMinHeight;
+    };
+
+    const sync = () => {
+      triggers.forEach((button, i) => button.setAttribute("aria-expanded", String(i === open)));
+      regions.forEach((answer, i) => {
+        answer.style.height = "";
+        answer.inert = false;
+        if (i === open) answer.removeAttribute("hidden");
+        else answer.setAttribute("hidden", "until-found");
+      });
+      host.style.minHeight = open < 0 ? "" : `${reserve}px`;
+      root.toggleAttribute("data-open", open >= 0);
+      if (badge) {
+        badge.textContent = open < 0 ? "已收起" : `${pad(open + 1)} / ${pad(items.length)}`;
+      }
+    };
+
+    const place = () => {
+      if (open < 0) {
+        panel.style.opacity = "0";
+        return;
+      }
+      const { y, height } = box(items[open]);
+      panel.style.transform = `translateY(${y}px)`;
+      panel.style.height = `${height}px`;
+      panel.style.opacity = "";
+    };
+
+    const settle = () => {
+      moving.forEach((animation) => animation.cancel());
+      moving = [];
+      if (stale) {
+        stale = false;
+        measure();
+      }
+      sync();
+      place();
+    };
+
+    const select = (index, animate) => {
+      const next = index === open ? -1 : index;
+      const interrupted = panel.getAnimations().length > 0;
+
+      const panelStyle = getComputedStyle(panel);
+      const shown = Number(panelStyle.opacity) > 0;
+      const from = shown ? box(panel) : box(items[index].firstElementChild);
+      const fromOpacity = Number(panelStyle.opacity);
+      const heights = regions.map((answer) => (answer.hasAttribute("hidden") ? 0 : box(answer).height));
+      const cardHeight = box(host).height;
+      const textStates = texts.map((text) => {
+        const { opacity, transform, filter } = getComputedStyle(text);
+        return { opacity, transform, filter };
+      });
+
+      const shows = open < 0 || next < 0;
+      const duration = shows ? SHOW : MOVE;
+      const easing = shows || interrupted ? RETARGET : EASE;
+
+      run++;
+      const current = run;
+      panel.getAnimations().forEach((animation) => animation.cancel());
+      moving.forEach((animation) => animation.cancel());
+      moving = [];
+      open = next;
+      root.style.setProperty("--fqp-move", `${duration}ms`);
+      root.style.setProperty("--fqp-ease", easing);
+      sync();
+
+      if (!animate || reduceMotion.matches) {
+        place();
+        if (animate && next >= 0) {
+          moving.push(texts[next].animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE, easing: TEXT_IN_EASE }));
+        }
+        return;
+      }
+
+      regions.forEach((answer, i) => {
+        if (i !== next && heights[i] > 0) {
+          answer.removeAttribute("hidden");
+          answer.style.height = "0px";
+          answer.inert = true;
+        }
+      });
+
+      const to = box(items[next >= 0 ? next : index]);
+      const target = regions.map((answer, i) => (i === next ? box(answer).height : 0));
+      const direction = to.y < from.y ? -1 : 1;
+      place();
+      if (next < 0) {
+        panel.style.transform = `translateY(${to.y}px)`;
+        panel.style.height = `${to.height}px`;
+        panel.style.opacity = "0";
+      }
+
+      const opacity = next < 0 ? 0 : 1;
+      const move = panel.animate(
+        [
+          { offset: 0, transform: `translateY(${from.y}px)`, height: `${from.height}px`, easing },
+          { offset: 0, opacity: fromOpacity },
+          { offset: 0.5, opacity },
+          { offset: 1, transform: `translateY(${to.y}px)`, height: `${to.height}px`, opacity },
+        ],
+        { duration },
+      );
+
+      const cardTarget = next < 0 ? closed : reserve;
+      if (Math.abs(cardHeight - cardTarget) >= 0.5) {
+        moving.push(
+          host.animate([{ minHeight: `${cardHeight}px` }, { minHeight: `${cardTarget}px` }], { duration, easing }),
+        );
+      }
+
+      regions.forEach((answer, i) => {
+        if (Math.abs(heights[i] - target[i]) < 0.5) return;
+        moving.push(
+          answer.animate([{ height: `${heights[i]}px` }, { height: `${target[i]}px` }], { duration, easing }),
+        );
+      });
+
+      const away = (sign) => ({ opacity: 0, transform: `translateY(${sign * SHIFT}px)`, filter: `blur(${BLUR}px)` });
+      const rest = { opacity: 1, transform: "none", filter: "none" };
+      texts.forEach((text, i) => {
+        if (i === next) {
+          const resuming = heights[i] > 0;
+          moving.push(
+            text.animate([resuming ? textStates[i] : away(-direction), rest], {
+              duration: TEXT_IN,
+              delay: resuming ? 0 : Math.max(0, duration - TEXT_IN),
+              easing: TEXT_IN_EASE,
+              fill: "backwards",
+            }),
+          );
+        } else if (heights[i] > 0) {
+          moving.push(
+            text.animate([textStates[i], away(direction)], {
+              duration: TEXT_OUT,
+              easing: TEXT_OUT_EASE,
+              fill: "forwards",
+            }),
+          );
+        }
+      });
+
+      const done = () => current === run && settle();
+      move.addEventListener("finish", done);
+      move.addEventListener("cancel", done);
+    };
+
+    triggers.forEach((button, i) => {
+      button.addEventListener("click", () => select(i, true), { signal });
+    });
+
+    regions.forEach((answer, i) => {
+      answer.addEventListener("beforematch", () => i !== open && select(i, false), { signal });
+    });
+
+    host.addEventListener(
+      "keydown",
+      (event) => {
+        const current = triggers.indexOf(event.target);
+        if (current < 0) return;
+        if (event.key === "Enter" && event.repeat) {
+          event.preventDefault();
+          return;
+        }
+        let next;
+        if (event.key === "ArrowDown") next = (current + 1) % triggers.length;
+        else if (event.key === "ArrowUp") next = (current - 1 + triggers.length) % triggers.length;
+        else if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = triggers.length - 1;
+        if (next === undefined) return;
+        event.preventDefault();
+        triggers[next].focus();
+      },
+      { signal },
+    );
+
+    reduceMotion.addEventListener(
+      "change",
+      () => {
+        if (reduceMotion.matches) {
+          [...panel.getAnimations(), ...moving].forEach((animation) => animation.finish());
+        }
+      },
+      { signal },
+    );
+
+    let frame = 0;
+    let width = -1;
+    const fit = () => {
+      if (panel.getAnimations().length) {
+        stale = true;
+        return;
+      }
+      stale = false;
+      measure();
+      sync();
+      place();
+    };
+
+    const observer = new ResizeObserver((entries) => {
+      const hostEntry = entries.find((entry) => entry.target === host);
+      const widened = hostEntry !== undefined && hostEntry.contentRect.width !== width;
+      if (hostEntry) width = hostEntry.contentRect.width;
+      if (panel.getAnimations().length) {
+        if (widened || entries.some((entry) => entry.target !== host)) stale = true;
+        return;
+      }
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
+    observer.observe(host);
+    texts.forEach((text) => observer.observe(text));
+
+    measure();
+    sync();
+    place();
+    root.toggleAttribute("data-ready", true);
+
+    return {
+      destroy() {
+        controller.abort();
+        observer.disconnect();
+        cancelAnimationFrame(frame);
+        run++;
+        [...panel.getAnimations(), ...moving].forEach((animation) => animation.cancel());
+        moving = [];
+        host.style.minHeight = "";
+        root.removeAttribute("data-ready");
+        root.removeAttribute("data-open");
+      },
+    };
+  };
+</script>

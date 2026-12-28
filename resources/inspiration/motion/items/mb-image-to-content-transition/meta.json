@@ -1,0 +1,128 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-image-to-content-transition",
+  "name": "建筑卡片展开阅读分栏转场",
+  "name_en": "Image to Content Transition",
+  "category": "transitions",
+  "tags": [
+    "flip",
+    "editorial-article",
+    "split-view",
+    "image-zoom",
+    "staggered-lines",
+    "分栏展开",
+    "阅读转场",
+    "卡片放大",
+    "建筑摄影",
+    "图文切换"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "focus-on-detail",
+    "unpack-steps"
+  ],
+  "energy_role": "signature",
+  "feel": "smooth",
+  "footprint": "full-viewport",
+  "mediums": [
+    "web",
+    "slides"
+  ],
+  "drivers": [
+    "click",
+    "timeline"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "morph",
+    "reveal",
+    "showcase"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "建筑摄影三卡画册概览。点击任意卡片或随进度 t 推进时，邻近卡片沿垂直方向退场，目标摄影图按上游 ImageToContent 物理参数（power4.inOut）平滑 FLIP 放大并重定位至左侧主阅读栏，右侧分栏同步错峰显影分体衬线标题、作者元信息、正文行与缩略切换指示。",
+  "use_when": [
+    "建筑案例集、杂志专题或长篇视觉故事的概览至阅读页无缝转场",
+    "需要让一张焦点照片自然成长为详情主视觉、减少割裂感的展示页",
+    "偏好沉稳厚重减速度曲线与安静留白的画册阅读体验"
+  ],
+  "avoid_when": [
+    "需要同屏展开大量表单字段或数据报表的管理界面",
+    "不含主摄影图的纯文本卡片列表"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏下卡片重排为纵向栈，展开阅读态转为大图在上、标题与正文在下的单栏排版",
+    "reduced_motion": "禁用卡片垂直退场与 FLIP 放大飞行，直接切换概览与文章分栏视图"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部眉题标签"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": false,
+      "desc": "概览页标题"
+    },
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "第 1 张建筑摄影卡片图"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "第 2 张建筑摄影卡片图"
+    },
+    {
+      "key": "photo_3",
+      "type": "image",
+      "required": true,
+      "desc": "第 3 张建筑摄影卡片图"
+    }
+  ],
+  "params": {
+    "flip_duration_ms": {
+      "default": 1200,
+      "range": [600, 1800],
+      "desc": "图片从卡片到分栏阅读位的 FLIP 展开时长（毫秒，对应上游 1.5s power4.inOut）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "codrops/ImageToContent",
+    "license": "MIT"
+  }
+}

@@ -1,0 +1,168 @@
+<!--
+  DesignPod Motion Behavior Primitive: mb-center-slit-media-reveal
+  Layout-agnostic pure physics kernel wrapped in @dp-motion-kernel markers.
+-->
+<section
+  class="dp-mb mb-slit"
+  data-motion-id="mb-center-slit-media-reveal"
+  style="position: relative; width: 100%; height: min(564px, calc(100vh - 36px)); overflow: hidden;"
+  aria-label="中线裂隙对称展画"
+>
+  <style>
+    .mb-slit {
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    .mb-slit__stage {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: clamp(24px, 5vw, 52px);
+      background: var(--bg);
+    }
+
+    .mb-slit__well {
+      position: relative;
+      height: 100%;
+      max-height: 440px;
+      aspect-ratio: 4 / 5;
+      max-width: 100%;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: color-mix(in srgb, var(--surface) 78%, var(--bg) 22%);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+
+    .mb-slit__frame {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      border-radius: inherit;
+    }
+
+    .mb-slit__img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mb-slit__img {
+        transform: none !important;
+      }
+    }
+  </style>
+
+  <div class="mb-slit__stage">
+    <div class="mb-slit__well">
+      <div class="mb-slit__frame" data-role="frame">
+        <img class="mb-slit__img" data-role="media" data-slot="arch_night" alt="暮色建筑实景" />
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- @dp-motion-kernel -->
+<style>
+  [data-dp-slit-frame] { will-change: clip-path; clip-path: inset(50% 0% 50% 0% round var(--dp-slit-r, 0px)); }
+  [data-dp-slit-media] { will-change: transform; transform: scale(var(--dp-slit-s, 1.16)); }
+  @media (prefers-reduced-motion: reduce) {
+    [data-dp-slit-frame] { clip-path: inset(0% 0% 0% 0% round var(--dp-slit-r, 0px)) !important; }
+    [data-dp-slit-media] { transform: none !important; }
+  }
+</style>
+<script>
+  function attachCenterSlitReveal(frameEl, imgEl, opts = {}) {
+    if (!frameEl) return { update() {}, bindScroll: () => () => {}, destroy() {} };
+    const radius = Number.isFinite(opts.radius) ? opts.radius : 0;
+    const scaleFrom = Number.isFinite(opts.scaleFrom) ? opts.scaleFrom : 1.16;
+    const lerp = Number.isFinite(opts.lerp) ? opts.lerp : 0.12;
+    const reduced = !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    const power2InOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+    const power2Out = (t) => 1 - (1 - t) ** 3;
+    frameEl.setAttribute("data-dp-slit-frame", "");
+    frameEl.style.setProperty("--dp-slit-r", `${radius}px`);
+    if (imgEl) {
+      imgEl.setAttribute("data-dp-slit-media", "");
+      imgEl.style.setProperty("--dp-slit-s", String(scaleFrom));
+    }
+    let rafId = 0, unbind = null, target = 0, curr = 0;
+    const update = (p) => {
+      const t = reduced ? 1 : clamp(Number(p) || 0);
+      const v = (50 * (1 - power2InOut(t))).toFixed(3);
+      frameEl.style.clipPath = `inset(${v}% 0% ${v}% 0% round ${radius}px)`;
+      if (imgEl) imgEl.style.transform = `scale(${(scaleFrom - (scaleFrom - 1) * power2Out(t)).toFixed(4)})`;
+    };
+    const bindScroll = (s = {}) => {
+      if (unbind) unbind();
+      const start = s.start ?? 0.92, end = s.end ?? 0.32, k = s.lerp ?? lerp;
+      const measure = () => {
+        const vh = window.innerHeight || 1;
+        return clamp((vh * start - frameEl.getBoundingClientRect().top) / Math.max(1, vh * (start - end)));
+      };
+      const tick = () => {
+        curr += (target - curr) * k;
+        rafId = Math.abs(target - curr) < 0.0005 ? (curr = target, 0) : requestAnimationFrame(tick);
+        update(curr);
+      };
+      const onScroll = () => {
+        target = measure();
+        if (reduced) return update(1);
+        if (!rafId) rafId = requestAnimationFrame(tick);
+      };
+      window.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("resize", onScroll, { passive: true });
+      update((curr = target = measure()));
+      return (unbind = () => {
+        window.removeEventListener("scroll", onScroll);
+        window.removeEventListener("resize", onScroll);
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        unbind = null;
+      });
+    };
+    const destroy = () => {
+      if (unbind) unbind();
+      frameEl.removeAttribute("data-dp-slit-frame");
+      frameEl.style.clipPath = "";
+      frameEl.style.removeProperty("--dp-slit-r");
+      if (imgEl) { imgEl.removeAttribute("data-dp-slit-media"); imgEl.style.transform = ""; imgEl.style.removeProperty("--dp-slit-s"); }
+    };
+    return { update, bindScroll, destroy };
+  }
+</script>
+<!-- /@dp-motion-kernel -->
+
+<script>
+  (function () {
+    const ID = "mb-center-slit-media-reveal";
+    const clamp = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+    function mount(root) {
+      if (!root) return null;
+      const frame = root.querySelector('[data-role="frame"]');
+      const media = root.querySelector('[data-role="media"]');
+      const ctrl = attachCenterSlitReveal(frame, media, { radius: 12, scaleFrom: 1.16 });
+      const api = {
+        setProgress(t) {
+          ctrl.update(clamp((Number(t) || 0) / 0.62));
+        },
+        destroy() {
+          ctrl.destroy();
+          if (window.__MOTION_DEMO__ === api) delete window.__MOTION_DEMO__;
+        },
+      };
+      api.setProgress(0.62);
+      window.__MOTION_DEMO__ = api;
+      return api;
+    }
+
+    window.DesignPodMotion = window.DesignPodMotion || {};
+    window.DesignPodMotion[ID] = mount;
+  })();
+</script>

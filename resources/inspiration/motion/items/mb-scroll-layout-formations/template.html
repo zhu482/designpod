@@ -1,0 +1,463 @@
+<!-- MOTION BLOCK: mb-scroll-layout-formations | MIT adapted from codrops/OnScrollLayoutFormations | radial 3D scatter-to-arch-to-column architectural formation with depth-scaled stagger | wheel, phase click, auto-preview & setMotionProgress(t) -->
+<section class="mb-frm" data-motion-id="mb-scroll-layout-formations">
+  <div class="mb-frm__stage" tabindex="0" aria-label="空间散落聚合阵列演进，支持滚轮驱动">
+    <div class="mb-frm__grid">
+      <article class="mb-frm__card" data-card="0">
+        <div class="mb-frm__inner">
+          <img class="mb-frm__img" data-slot="photo_1" alt="极简工作台自然光影" />
+          <div class="mb-frm__scrim" aria-hidden="true"></div>
+          <span class="mb-frm__num">01</span>
+          <span class="mb-frm__cap">器物比例</span>
+        </div>
+      </article>
+
+      <article class="mb-frm__card" data-card="1">
+        <div class="mb-frm__inner">
+          <img class="mb-frm__img" data-slot="photo_2" alt="现代建筑玻璃棱镜光影" />
+          <div class="mb-frm__scrim" aria-hidden="true"></div>
+          <span class="mb-frm__num">02</span>
+          <span class="mb-frm__cap">棱镜折射</span>
+        </div>
+      </article>
+
+      <article class="mb-frm__card" data-card="2">
+        <div class="mb-frm__inner">
+          <img class="mb-frm__img" data-slot="photo_3" alt="参数曲面雕塑光影" />
+          <div class="mb-frm__scrim" aria-hidden="true"></div>
+          <span class="mb-frm__num">03</span>
+          <span class="mb-frm__cap">曲面张力</span>
+        </div>
+      </article>
+
+      <article class="mb-frm__card" data-card="3">
+        <div class="mb-frm__inner">
+          <img class="mb-frm__img" data-slot="photo_4" alt="雾紫极简雪坡留白" />
+          <div class="mb-frm__scrim" aria-hidden="true"></div>
+          <span class="mb-frm__num">04</span>
+          <span class="mb-frm__cap">静谧坡面</span>
+        </div>
+      </article>
+    </div>
+
+    <header class="mb-frm__overlay">
+      <span class="mb-frm__pill" data-slot="eyebrow">SPATIAL FORMATION</span>
+      <h2 class="mb-frm__title" data-slot="headline">从散落灵感，收敛为秩序阵列</h2>
+    </header>
+
+    <div class="mb-frm__bar">
+      <div class="mb-frm__phases" role="tablist" aria-label="阵型阶段">
+        <button class="mb-frm__phase is-active" type="button" role="tab" aria-selected="true" data-p="0">散落态</button>
+        <button class="mb-frm__phase" type="button" role="tab" aria-selected="false" data-p="0.52">弧形阵</button>
+        <button class="mb-frm__phase" type="button" role="tab" aria-selected="false" data-p="1">列阵锁</button>
+      </div>
+      <span class="mb-frm__track" aria-hidden="true"><i class="mb-frm__fill"></i></span>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-scroll-layout-formations">
+  .mb-frm {
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    color: var(--ink);
+  }
+  .mb-frm__stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    padding: 26px clamp(20px, 3.6vw, 40px) 62px;
+    border-radius: 22px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(ellipse 70% 56% at 50% 44%, color-mix(in srgb, var(--surface) 78%, transparent), transparent 74%),
+      var(--bg);
+    border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+    box-shadow: var(--shadow-card);
+    perspective: var(--mb-frm-perspective, 1200px);
+    perspective-origin: 50% 50%;
+    outline: none;
+  }
+  .mb-frm__overlay {
+    position: relative;
+    z-index: 8;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 22px;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+  .mb-frm__pill {
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--surface) 86%, transparent);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  .mb-frm__title {
+    margin: 0;
+    font-size: clamp(20px, 2.8vw, 30px);
+    font-weight: 760;
+    letter-spacing: -0.035em;
+    line-height: 1.1;
+    color: var(--ink);
+    text-shadow: 0 3px 18px color-mix(in srgb, var(--bg) 78%, transparent);
+  }
+  .mb-frm__grid {
+    position: relative;
+    z-index: 4;
+    width: 100%;
+    max-width: 790px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    transform-style: preserve-3d;
+    order: 2;
+  }
+  .mb-frm__overlay { order: 1; }
+  .mb-frm__card {
+    position: relative;
+    aspect-ratio: 3 / 4.15;
+    max-height: 280px;
+    border-radius: 16px;
+    transform-style: preserve-3d;
+    will-change: transform, opacity;
+  }
+  .mb-frm__inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--surface-subtle, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--line) 96%, transparent);
+    box-shadow: var(--shadow-elevated, var(--shadow-card));
+  }
+  .mb-frm__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    color: transparent;
+    transform-origin: 50% 50%;
+    will-change: transform;
+  }
+  .mb-frm__scrim {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      transparent 52%,
+      color-mix(in srgb, var(--ink) 56%, transparent) 100%
+    );
+  }
+  .mb-frm__num {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    padding: 3px 7px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 86%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .mb-frm__cap {
+    position: absolute;
+    left: 12px;
+    bottom: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: var(--surface);
+    text-shadow: 0 2px 10px color-mix(in srgb, var(--ink) 45%, transparent);
+  }
+  .mb-frm__bar {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    z-index: 12;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 5px 10px 5px 5px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 86%, transparent);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .mb-frm__phases {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .mb-frm__phase {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 200ms ease, color 200ms ease;
+  }
+  .mb-frm__phase.is-active {
+    background: var(--ink);
+    color: var(--surface);
+  }
+  .mb-frm__track {
+    width: 78px;
+    height: 2px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+  .mb-frm__fill {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--accent, var(--ink));
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
+  }
+  [data-preview-theme="obsidian"] .mb-frm__scrim {
+    background: linear-gradient(
+      180deg,
+      transparent 52%,
+      color-mix(in srgb, var(--bg) 78%, transparent) 100%
+    );
+  }
+  [data-preview-theme="obsidian"] .mb-frm__cap {
+    color: var(--ink);
+    text-shadow: 0 2px 10px color-mix(in srgb, var(--bg) 68%, transparent);
+  }
+  [data-preview-theme="obsidian"] .mb-frm__phase.is-active {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  @media (max-width: 700px) {
+    .mb-frm__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 380px; }
+    .mb-frm__card { max-height: 170px; aspect-ratio: 4 / 3.4; }
+    .mb-frm__track { display: none; }
+    .mb-frm__bar { padding: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-frm__card,
+    .mb-frm__img,
+    .mb-frm__overlay {
+      transform: none !important;
+      opacity: 1 !important;
+    }
+    .mb-frm__phase { transition: none !important; }
+  }
+</style>
+<script data-motion-block="mb-scroll-layout-formations">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-scroll-layout-formations"] = function mountScrollLayoutFormations(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+    const stage = root.querySelector(".mb-frm__stage");
+    const cards = Array.from(root.querySelectorAll(".mb-frm__card"));
+    const imgs = cards.map((c) => c.querySelector(".mb-frm__img"));
+    const overlay = root.querySelector(".mb-frm__overlay");
+    const phaseBtns = Array.from(root.querySelectorAll(".mb-frm__phase"));
+    const fill = root.querySelector(".mb-frm__fill");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const lerp = (a, b, k) => a + (b - a) * k;
+    const easeOutExpo = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
+
+    const perspective = typeof opts.perspective_px === "number" ? clamp(opts.perspective_px, 800, 2200) : 1200;
+    const spread = typeof opts.scatter_spread === "number" ? clamp(opts.scatter_spread, 0.4, 1.5) : 1.0;
+    const depthZ = typeof opts.depth_z_px === "number" ? clamp(opts.depth_z_px, 100, 560) : 320;
+    if (stage) stage.style.setProperty("--mb-frm-perspective", `${perspective}px`);
+
+    // Radial dispersion profiles inspired by Codrops OnScrollLayoutFormations calculateInitialTransform
+    const scatterPoses = [
+      { x: -120, y: -92, z: -0.65, rx: 24, ry: 28, rz: -11, s: 0.78 },
+      { x: -42, y: 108, z: 0.45, rx: -20, ry: 14, rz: 8, s: 0.84 },
+      { x: 46, y: -102, z: 0.35, rx: 18, ry: -16, rz: -9, s: 0.82 },
+      { x: 124, y: 86, z: -0.58, rx: -22, ry: -26, rz: 12, s: 0.76 },
+    ];
+
+    // Architectural arch midpoint pose (inspired by animateSecondGrid / animateEighthGrid)
+    const archPoses = [
+      { x: -10, y: 30, z: -0.18, rx: 4, ry: 18, rz: -4.5, s: 0.94 },
+      { x: -2, y: -14, z: 0.08, rx: 2, ry: 6, rz: -1.5, s: 1.02 },
+      { x: 2, y: -14, z: 0.08, rx: 2, ry: -6, rz: 1.5, s: 1.02 },
+      { x: 10, y: 30, z: -0.18, rx: 4, ry: -18, rz: 4.5, s: 0.94 },
+    ];
+
+    // Final crisp aligned architectural row lockup
+    const finalPose = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, s: 1.0 };
+
+    let currentP = 0;
+    let targetP = 0;
+    let externalLocked = false;
+    let manualActive = false;
+    let rafId = 0;
+    let last = performance.now();
+    let autoPhase = 0;
+
+    function render(t) {
+      const p = clamp(t, 0, 1);
+      if (fill) fill.style.transform = `scaleX(${p.toFixed(4)})`;
+
+      const phaseIdx = p < 0.3 ? 0 : p < 0.76 ? 1 : 2;
+      phaseBtns.forEach((b, i) => {
+        const active = i === phaseIdx;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-selected", active ? "true" : "false");
+      });
+
+      if (reduced) return;
+
+      const compact = window.innerWidth < 700;
+      const spreadScale = spread * (compact ? 0.42 : 1);
+
+      cards.forEach((card, i) => {
+        const sc = scatterPoses[i % scatterPoses.length];
+        const ar = archPoses[i % archPoses.length];
+        // Depth-scaled stagger from center outward
+        const centerDist = Math.abs(i - 1.5) * 0.08;
+        const localP = clamp((p - centerDist * 0.55) / (1 - centerDist * 0.55), 0, 1);
+
+        let pose;
+        if (localP < 0.55) {
+          const k = easeOutExpo(localP / 0.55);
+          pose = {
+            x: lerp(sc.x * spreadScale, ar.x * spreadScale, k),
+            y: lerp(sc.y * spreadScale, ar.y * spreadScale, k),
+            z: lerp(sc.z * depthZ, ar.z * depthZ, k),
+            rx: lerp(sc.rx, ar.rx, k),
+            ry: lerp(sc.ry, ar.ry, k),
+            rz: lerp(sc.rz, ar.rz, k),
+            s: lerp(sc.s, ar.s, k),
+          };
+        } else {
+          const k = easeOutExpo((localP - 0.55) / 0.45);
+          pose = {
+            x: lerp(ar.x * spreadScale, finalPose.x, k),
+            y: lerp(ar.y * spreadScale, finalPose.y, k),
+            z: lerp(ar.z * depthZ, finalPose.z, k),
+            rx: lerp(ar.rx, finalPose.rx, k),
+            ry: lerp(ar.ry, finalPose.ry, k),
+            rz: lerp(ar.rz, finalPose.rz, k),
+            s: lerp(ar.s, finalPose.s, k),
+          };
+        }
+
+        const normOp = 0.62 + 0.38 * easeOutExpo(localP);
+        card.style.opacity = normOp.toFixed(3);
+        card.style.transform =
+          `translate3d(${pose.x.toFixed(1)}px, ${pose.y.toFixed(1)}px, ${pose.z.toFixed(1)}px) ` +
+          `rotateX(${pose.rx.toFixed(2)}deg) rotateY(${pose.ry.toFixed(2)}deg) rotateZ(${pose.rz.toFixed(2)}deg) ` +
+          `scale(${pose.s.toFixed(4)})`;
+
+        const img = imgs[i];
+        if (img) {
+          const innerScale = 1.18 - 0.18 * easeOutExpo(localP);
+          img.style.transform = `scale(${innerScale.toFixed(4)})`;
+        }
+      });
+
+      if (overlay) {
+        const focus = easeOutExpo(clamp(p / 0.72, 0, 1));
+        overlay.style.opacity = (0.58 + 0.42 * focus).toFixed(3);
+        overlay.style.transform = `translate3d(0, ${((1 - focus) * 14).toFixed(1)}px, 0) scale(${(0.95 + 0.05 * focus).toFixed(4)})`;
+      }
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      manualActive = false;
+      currentP = clamp(t, 0, 1);
+      targetP = currentP;
+      render(currentP);
+    }
+
+    root.setMotionProgress = (t) => setProgress(t);
+
+    const listeners = [];
+    const on = (el, ev, fn, opt) => {
+      el.addEventListener(ev, fn, opt);
+      listeners.push([el, ev, fn, opt]);
+    };
+
+    if (stage) {
+      on(stage, "wheel", (e) => {
+        if (reduced) return;
+        e.preventDefault();
+        externalLocked = false;
+        manualActive = true;
+        targetP = clamp(targetP + e.deltaY * 0.00085, 0, 1);
+      }, { passive: false });
+    }
+
+    phaseBtns.forEach((btn) => {
+      on(btn, "click", () => {
+        externalLocked = false;
+        manualActive = true;
+        targetP = Number(btn.dataset.p || 0);
+        if (reduced) {
+          currentP = targetP;
+          render(currentP);
+        }
+      });
+    });
+
+    render(0);
+
+    if (!reduced) {
+      const tick = (now) => {
+        const dt = Math.min((now - last) / 1000, 1 / 30);
+        last = now;
+        if (!externalLocked && !document.hidden) {
+          if (manualActive) {
+            currentP += (targetP - currentP) * (1 - Math.exp(-8 * dt));
+            render(currentP);
+          } else if (opts.autoplay !== false) {
+            autoPhase = (autoPhase + dt / 10) % 1;
+            const wave = autoPhase < 0.84 ? autoPhase / 0.84 : 1 - (autoPhase - 0.84) / 0.16;
+            currentP = wave;
+            targetP = wave;
+            render(currentP);
+          }
+        }
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        cancelAnimationFrame(rafId);
+        listeners.forEach(([el, ev, fn, opt]) => el.removeEventListener(ev, fn, opt));
+      },
+    };
+  };
+</script>

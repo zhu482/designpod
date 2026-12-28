@@ -1,0 +1,549 @@
+<!-- MOTION BLOCK: mb-text-swap-button | 1:1 microinteractions.dev TextSwapButton (MIT) width-locked grid-area:1/1 + 3 tactile variants -->
+<section
+  class="mb-tsb"
+  data-motion-id="mb-text-swap-button"
+  aria-label="双层裁剪文字置换胶囊按钮"
+>
+  <div class="mb-tsb__aura" aria-hidden="true"></div>
+
+  <header class="mb-tsb__head">
+    <span class="mb-tsb__eyebrow">INTERACTIONS · TEXT SWAP</span>
+    <span class="mb-tsb__badge">grid-area: 1 / 1 · 0px shift</span>
+  </header>
+
+  <div class="mb-tsb__deck">
+    <!-- Variant 1: Classic Obsidian Pill (exact upstream 220ms/160ms + 5px blur) -->
+    <article class="mb-tsb__card">
+      <div class="mb-tsb__meta">
+        <span class="mb-tsb__idx">01</span>
+        <span class="mb-tsb__name">Obsidian Solid</span>
+      </div>
+      <button
+        type="button"
+        class="mb-tsb__btn mb-tsb__btn--obsidian"
+        data-variant="obsidian"
+        aria-label="Download for macOS, 42 MB"
+      >
+        <span class="mb-tsb__grid" aria-hidden="true">
+          <span class="mb-tsb__layer mb-tsb__layer--cur" data-slot="primary_label">Download</span>
+          <span class="mb-tsb__layer mb-tsb__layer--nxt" data-slot="primary_next">macOS · 42 MB</span>
+        </span>
+      </button>
+      <p class="mb-tsb__spec">220ms in · 160ms out · blur 5px</p>
+    </article>
+
+    <!-- Variant 2: Mist Glass Character-Stagger Pill (spring overshoot) -->
+    <article class="mb-tsb__card">
+      <div class="mb-tsb__meta">
+        <span class="mb-tsb__idx">02</span>
+        <span class="mb-tsb__name">Mist Stagger</span>
+      </div>
+      <button
+        type="button"
+        class="mb-tsb__btn mb-tsb__btn--glass"
+        data-variant="stagger"
+        aria-label="Publish release v2.4.0"
+      >
+        <span class="mb-tsb__grid" aria-hidden="true">
+          <span class="mb-tsb__layer mb-tsb__layer--cur" data-stagger-src data-slot="glass_label">Publish</span>
+          <span class="mb-tsb__layer mb-tsb__layer--nxt" data-stagger-src data-slot="glass_next">Live · v2.4.0</span>
+        </span>
+      </button>
+      <p class="mb-tsb__spec">18ms stagger · spring overshoot</p>
+    </article>
+
+    <!-- Variant 3: Warm Accent Pill with gliding micro arrow -->
+    <article class="mb-tsb__card">
+      <div class="mb-tsb__meta">
+        <span class="mb-tsb__idx">03</span>
+        <span class="mb-tsb__name">Warm Tactile</span>
+      </div>
+      <button
+        type="button"
+        class="mb-tsb__btn mb-tsb__btn--warm"
+        data-variant="warm"
+        aria-label="Start trial, 14 days free"
+      >
+        <span class="mb-tsb__grid" aria-hidden="true">
+          <span class="mb-tsb__layer mb-tsb__layer--cur" data-slot="warm_label">Start Trial</span>
+          <span class="mb-tsb__layer mb-tsb__layer--nxt" data-slot="warm_next">14 Days Free</span>
+        </span>
+        <span class="mb-tsb__icon" aria-hidden="true">
+          <svg class="mb-tsb__arrow mb-tsb__arrow--cur" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3.5 8h9" />
+            <path d="m8.5 4 4 4-4 4" />
+          </svg>
+          <svg class="mb-tsb__arrow mb-tsb__arrow--nxt" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4.5 11.5 11.5 4.5" />
+            <path d="M6 4.5h5.5V10" />
+          </svg>
+        </span>
+      </button>
+      <p class="mb-tsb__spec">scale 0.97 · arrow cue</p>
+    </article>
+  </div>
+
+  <footer class="mb-tsb__foot">
+    <span class="mb-tsb__hint">悬停、聚焦或点击任意按钮，体验等宽双层置换</span>
+    <button type="button" class="mb-tsb__toggle" data-role="toggle-all">全部切换</button>
+  </footer>
+</section>
+<style data-motion-block="mb-text-swap-button">
+  .mb-tsb {
+    --tsb-ease: cubic-bezier(0.23, 1, 0.32, 1);
+    --tsb-spring: cubic-bezier(0.34, 1.44, 0.44, 1);
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    padding: 24px 26px 24px;
+    box-sizing: border-box;
+    border-radius: 28px;
+    border: 1px solid var(--line);
+    background:
+      radial-gradient(
+        ellipse 66% 58% at 50% 48%,
+        color-mix(in srgb, var(--surface) 92%, transparent),
+        transparent 76%
+      ),
+      var(--surface-subtle, var(--bg));
+    color: var(--ink);
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .mb-tsb__aura {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    width: 620px;
+    height: 240px;
+    transform: translate(-50%, -50%);
+    border-radius: 999px;
+    background: radial-gradient(
+      ellipse at center,
+      color-mix(in srgb, var(--accent-soft, var(--ink)) 20%, transparent) 0%,
+      color-mix(in srgb, var(--accent-warm, var(--ink)) 14%, transparent) 52%,
+      transparent 78%
+    );
+    pointer-events: none;
+  }
+  .mb-tsb__head {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .mb-tsb__eyebrow,
+  .mb-tsb__badge {
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .mb-tsb__deck {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    align-items: stretch;
+    margin-block: auto;
+    padding-block: 16px;
+  }
+  .mb-tsb__card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 28px;
+    padding: 22px 18px 20px;
+    border-radius: 22px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: var(--shadow-card);
+  }
+  .mb-tsb__meta {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+  .mb-tsb__idx {
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--ink);
+  }
+  .mb-tsb__name {
+    letter-spacing: 0.02em;
+  }
+  .mb-tsb__btn {
+    --swap-state: 0;
+    --swap-dir-dur: calc(160ms + var(--swap-state) * 60ms);
+    appearance: none;
+    touch-action: manipulation;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 50px;
+    padding: 8px 26px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 15.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    overflow: hidden;
+    isolation: isolate;
+    text-decoration: none;
+    transition: transform 160ms var(--tsb-ease), box-shadow 220ms var(--tsb-ease),
+      border-color 220ms var(--tsb-ease);
+  }
+  .mb-tsb__btn--obsidian {
+    background: var(--accent);
+    color: var(--bg);
+    box-shadow: var(--shadow-elevated);
+  }
+  .mb-tsb__btn--glass {
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    color: var(--ink);
+    border-color: color-mix(in srgb, var(--ink) 14%, transparent);
+    box-shadow: var(--shadow-card);
+  }
+  .mb-tsb__btn--warm {
+    background: color-mix(in srgb, var(--accent-warm, var(--accent-soft)) 36%, var(--surface));
+    color: var(--ink);
+    border-color: color-mix(in srgb, var(--accent-warm, var(--ink)) 48%, var(--line));
+    box-shadow: var(--shadow-card);
+  }
+  .mb-tsb__btn[data-active="true"] {
+    --swap-state: 1;
+  }
+  .mb-tsb__btn:focus-visible {
+    --swap-state: 1;
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+  .mb-tsb__btn:active {
+    transform: scale(0.97);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .mb-tsb__btn:hover {
+      --swap-state: 1;
+    }
+  }
+  .mb-tsb__grid {
+    display: inline-grid;
+    align-items: center;
+    justify-items: center;
+    overflow: hidden;
+    padding-block: 4px;
+    padding-inline: 2px;
+  }
+  .mb-tsb__layer {
+    grid-area: 1 / 1;
+    text-align: center;
+    text-wrap: balance;
+    white-space: nowrap;
+  }
+  /* Variant 1 & 3: smooth continuous CSS transition driven by --swap-state */
+  .mb-tsb__btn--obsidian .mb-tsb__layer,
+  .mb-tsb__btn--warm .mb-tsb__layer {
+    transition-property: opacity, transform, filter;
+    transition-duration: var(--swap-dir-dur);
+    transition-timing-function: var(--tsb-ease);
+  }
+  .mb-tsb__btn--obsidian .mb-tsb__layer--cur,
+  .mb-tsb__btn--warm .mb-tsb__layer--cur {
+    opacity: calc(1 - var(--swap-state));
+    filter: blur(calc(var(--swap-state) * 5px));
+    transform: translateY(calc(var(--swap-state) * 125%));
+  }
+  .mb-tsb__btn--obsidian .mb-tsb__layer--nxt,
+  .mb-tsb__btn--warm .mb-tsb__layer--nxt {
+    opacity: var(--swap-state);
+    filter: blur(calc((1 - var(--swap-state)) * 5px));
+    transform: translateY(calc((var(--swap-state) - 1) * 125%));
+  }
+  /* Variant 2: per-character staggered vertical roll with spring overshoot */
+  .mb-tsb__ch {
+    display: inline-block;
+    transition-property: opacity, transform, filter;
+    transition-duration: 320ms;
+    transition-timing-function: var(--tsb-spring);
+    transition-delay: var(--ch-delay, 0ms);
+    will-change: transform, opacity;
+  }
+  .mb-tsb__btn--glass .mb-tsb__layer--cur .mb-tsb__ch {
+    opacity: calc(1 - var(--ch-op, var(--swap-state)));
+    filter: blur(calc(var(--ch-op, var(--swap-state)) * 3px));
+    transform: translateY(calc(var(--ch-state, var(--swap-state)) * -125%));
+  }
+  .mb-tsb__btn--glass .mb-tsb__layer--nxt .mb-tsb__ch {
+    opacity: var(--ch-op, var(--swap-state));
+    filter: blur(calc((1 - var(--ch-op, var(--swap-state))) * 3px));
+    transform: translateY(calc((1 - var(--ch-state, var(--swap-state))) * 125%));
+  }
+  .mb-tsb__btn.is-scrubbing .mb-tsb__layer,
+  .mb-tsb__btn.is-scrubbing .mb-tsb__ch,
+  .mb-tsb__btn.is-scrubbing .mb-tsb__arrow {
+    transition-duration: 0ms !important;
+    transition-delay: 0ms !important;
+  }
+  .mb-tsb__btn:focus-visible .mb-tsb__layer,
+  .mb-tsb__btn:focus-visible .mb-tsb__ch {
+    transition-duration: 0ms;
+    transition-delay: 0ms;
+  }
+  .mb-tsb__icon {
+    position: relative;
+    display: inline-grid;
+    width: 15px;
+    height: 15px;
+    overflow: hidden;
+    flex: none;
+  }
+  .mb-tsb__arrow {
+    grid-area: 1 / 1;
+    transition-property: opacity, transform;
+    transition-duration: 240ms;
+    transition-timing-function: var(--tsb-spring);
+  }
+  .mb-tsb__arrow--cur {
+    opacity: calc(1 - var(--swap-state));
+    transform: translate(calc(var(--swap-state) * 100%), calc(var(--swap-state) * -100%));
+  }
+  .mb-tsb__arrow--nxt {
+    opacity: var(--swap-state);
+    transform: translate(calc((var(--swap-state) - 1) * 100%), calc((1 - var(--swap-state)) * 100%));
+  }
+  .mb-tsb__spec {
+    margin: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.02em;
+    color: var(--muted);
+    text-align: center;
+  }
+  .mb-tsb__foot {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .mb-tsb__hint {
+    font-size: 12px;
+    letter-spacing: -0.01em;
+    color: var(--muted);
+  }
+  .mb-tsb__toggle {
+    appearance: none;
+    height: 34px;
+    padding: 0 16px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: var(--shadow-card);
+    transition: transform 150ms var(--tsb-ease), background-color 180ms ease;
+  }
+  .mb-tsb__toggle:hover {
+    background: var(--surface);
+  }
+  .mb-tsb__toggle:active {
+    transform: scale(0.96);
+  }
+  @media (max-width: 720px) {
+    .mb-tsb {
+      height: auto;
+      min-height: 440px;
+      padding: 18px 16px;
+      border-radius: 22px;
+    }
+    .mb-tsb__deck {
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    .mb-tsb__card {
+      gap: 14px;
+      padding: 16px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-tsb__btn:active {
+      transform: none;
+    }
+    .mb-tsb__layer,
+    .mb-tsb__ch,
+    .mb-tsb__arrow {
+      transform: none !important;
+      filter: none !important;
+      transition-property: opacity !important;
+      transition-duration: 150ms !important;
+      transition-delay: 0ms !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-text-swap-button">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-text-swap-button"] = function mountTextSwapButton(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const buttons = Array.from(root.querySelectorAll(".mb-tsb__btn"));
+    const toggleAllBtn = root.querySelector('[data-role="toggle-all"]');
+    if (buttons.length === 0) return { setProgress() {}, destroy() {} };
+
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const staggerMs = typeof opts.stagger_ms === "number" ? opts.stagger_ms : 18;
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+
+    // Cubic-bezier(0.23, 1, 0.32, 1) ease-out curve matching microinteractions.dev
+    function easeOutQuint(t) {
+      const p = clamp(t, 0, 1);
+      return 1 - Math.pow(1 - p, 4);
+    }
+
+    // Light spring overshoot for staggered glass variant during deterministic progress scrub
+    function easeSpringOvershoot(t) {
+      const p = clamp(t, 0, 1);
+      const c1 = 1.35;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
+    }
+
+    // Split Mist Stagger layers into per-character spans
+    const staggerChars = [];
+    root.querySelectorAll("[data-stagger-src]").forEach((layer) => {
+      const text = (layer.textContent || "").trim();
+      layer.textContent = "";
+      const list = [];
+      for (let i = 0; i < text.length; i++) {
+        const ch = document.createElement("span");
+        ch.className = "mb-tsb__ch";
+        ch.textContent = text[i] === " " ? "\u00A0" : text[i];
+        ch.style.setProperty("--ch-delay", `${i * staggerMs}ms`);
+        layer.appendChild(ch);
+        list.push(ch);
+      }
+      staggerChars.push(list);
+    });
+
+    let manualLocked = false;
+    let allActive = false;
+
+    function clearScrub() {
+      buttons.forEach((btn) => {
+        btn.classList.remove("is-scrubbing");
+        btn.style.removeProperty("--swap-state");
+      });
+      staggerChars.forEach((list) => {
+        list.forEach((ch) => {
+          ch.style.removeProperty("--ch-state");
+          ch.style.removeProperty("--ch-op");
+        });
+      });
+    }
+
+    function setButtonActive(btn, active) {
+      btn.setAttribute("data-active", active ? "true" : "false");
+    }
+
+    function setProgress(t) {
+      if (manualLocked) return;
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+
+      buttons.forEach((btn, idx) => {
+        btn.classList.add("is-scrubbing");
+        // Choreographed cascade across the 3 button variants
+        const start = idx * 0.16;
+        const local = clamp((p - start) / 0.44, 0, 1);
+        const val = reduced ? (local >= 0.5 ? 1 : 0) : easeOutQuint(local);
+        btn.style.setProperty("--swap-state", val.toFixed(3));
+
+        if (btn.dataset.variant === "stagger") {
+          staggerChars.forEach((list) => {
+            const len = Math.max(1, list.length);
+            list.forEach((ch, ci) => {
+              const chStart = start + (ci / len) * 0.22;
+              const chLocal = clamp((p - chStart) / 0.28, 0, 1);
+              const chVal = reduced ? (chLocal >= 0.5 ? 1 : 0) : easeSpringOvershoot(chLocal);
+              ch.style.setProperty("--ch-state", clamp(chVal, -0.15, 1.18).toFixed(3));
+              ch.style.setProperty("--ch-op", clamp(chVal, 0, 1).toFixed(3));
+            });
+          });
+        }
+      });
+    }
+
+    root.setMotionProgress = setProgress;
+
+    const btnHandlers = buttons.map((btn) => {
+      const onEnter = () => {
+        manualLocked = true;
+        clearScrub();
+      };
+      const onClick = () => {
+        manualLocked = true;
+        clearScrub();
+        const isActive = btn.getAttribute("data-active") === "true";
+        setButtonActive(btn, !isActive);
+      };
+      btn.addEventListener("pointerenter", onEnter);
+      btn.addEventListener("click", onClick);
+      return [btn, onEnter, onClick];
+    });
+
+    const onToggleAll = () => {
+      manualLocked = true;
+      clearScrub();
+      allActive = !allActive;
+      buttons.forEach((btn) => setButtonActive(btn, allActive));
+      if (toggleAllBtn) toggleAllBtn.textContent = allActive ? "全部还原" : "全部切换";
+    };
+    toggleAllBtn?.addEventListener("click", onToggleAll);
+
+    // Initialize clean resting state (subtle showcase mid-wave when driven)
+    setProgress(0.62);
+
+    return {
+      setProgress,
+      destroy() {
+        btnHandlers.forEach(([btn, onEnter, onClick]) => {
+          btn.removeEventListener("pointerenter", onEnter);
+          btn.removeEventListener("click", onClick);
+        });
+        toggleAllBtn?.removeEventListener("click", onToggleAll);
+        delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

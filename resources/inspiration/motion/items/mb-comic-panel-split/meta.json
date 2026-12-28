@@ -1,0 +1,140 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-comic-panel-split",
+  "name": "漫画斜格三机位劈切",
+  "name_en": "Comic Panel Split",
+  "category": "media-showcase",
+  "tags": [
+    "comic-panel",
+    "split-screen",
+    "diagonal-gutter",
+    "multi-angle",
+    "beat-cut",
+    "漫画分格",
+    "斜缝劈切",
+    "多机位",
+    "末格吃屏"
+  ],
+  "content_shape": "single-hero-media",
+  "narrative_jobs": [
+    "focus-on-detail",
+    "reveal-payoff"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "reveal",
+    "showcase",
+    "compare"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "全屏开场镜先缓推铺垫，随后两道 12° 漫画斜缝（墨边夹纸芯）每 4 帧一刀从上劈下，硬切弹出同一主体的三个机位槽位与歪斜旁白框；定格期三格各自保活，末格在 2 帧回拉预备后斜边扫屏吞没全幅，落成右侧微距主图加左侧标题的海报终态。",
+  "use_when": [
+    "单款核心产品需要用全景、特写、微距三个机位快速建立立体质感",
+    "希望把分格本身做成踩拍鼓点而不是静态拼贴",
+    "需要从多视角并列自然收束为单一主海报画面"
+  ],
+  "avoid_when": [
+    "三格放入彼此无关的杂项素材导致漫画分格语义散掉",
+    "同一页面已存在另一段强分格视觉语法"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏收紧斜缝角度与旁白框字号，保持三刀劈切与末格扫屏完整节奏",
+    "reduced_motion": "关闭劈切闪白、速度线与扫屏位移，直接停留在末格海报终态构图"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "机位 01 全景图片槽位"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "机位 02 局部特写图片槽位"
+    },
+    {
+      "key": "photo_3",
+      "type": "image",
+      "required": true,
+      "desc": "机位 03 微距与终态海报图片槽位"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": false,
+      "desc": "末格吞屏后左侧升起的海报大标题"
+    },
+    {
+      "key": "subtitle",
+      "type": "text",
+      "required": false,
+      "desc": "海报大标题下方的短说明"
+    }
+  ],
+  "params": {
+    "split_beat_frames": {
+      "default": 4,
+      "range": [
+        2,
+        8
+      ],
+      "desc": "相邻斜缝劈切与格弹入的间隔帧数（30fps）"
+    },
+    "slant_px": {
+      "default": 98,
+      "range": [
+        52,
+        130
+      ],
+      "desc": "12° 斜缝在容器高度上的水平倾斜跨度"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:comic-panel-split",
+    "license": "Apache-2.0"
+  }
+}

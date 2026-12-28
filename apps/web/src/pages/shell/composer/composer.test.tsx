@@ -134,20 +134,21 @@ it("colors the send button like the bot's user bubbles", () => {
   expect(send()?.className).not.toContain("bg-chat-user");
 });
 
-it("shows a readable run error with raw details, while preserving send errors", () => {
+it("shows a readable run error in a top toast with raw details, while preserving send errors", () => {
   const runError = '429: {"message":"Too many requests","metadata":{"provider":"OpenRouter"}}';
   renderComposer(async () => true, { runError, runErrorId: "failed-run" });
-  const error = container?.querySelector('[data-testid="composer-error"]');
-  expect(error?.textContent).toContain(
+  const error = () => document.querySelector('[data-testid="composer-error"]');
+  expect(document.querySelector('[data-testid="composer-error-toast"]')).not.toBeNull();
+  expect(error()?.textContent).toContain(
     "Your OpenRouter is rate limiting requests. Try again shortly.",
   );
-  expect(error?.querySelector("details")).toBeNull();
-  expect(error?.querySelector('[data-testid="copy-error-details"]')).not.toBeNull();
+  expect(error()?.querySelector("details")).toBeNull();
+  expect(error()?.querySelector('[data-testid="copy-error-details"]')).not.toBeNull();
 
   rerenderComposer({ sendError: "Could not send the message." });
-  expect(error?.textContent).toContain("Could not send the message.");
-  expect(error?.querySelector("details")).toBeNull();
-  expect(error?.querySelector('[data-testid="copy-error-details"]')).toBeNull();
+  expect(error()?.textContent).toContain("Could not send the message.");
+  expect(error()?.querySelector("details")).toBeNull();
+  expect(error()?.querySelector('[data-testid="copy-error-details"]')).toBeNull();
 });
 
 it("offers to try a failed reply again only while it is retryable", () => {
@@ -158,7 +159,7 @@ it("offers to try a failed reply again only while it is retryable", () => {
     onRetryRun,
   });
   const retry = () =>
-    container?.querySelector<HTMLButtonElement>('[data-testid="composer-error-retry"]');
+    document.querySelector<HTMLButtonElement>('[data-testid="composer-error-retry"]');
   expect(retry()?.textContent).toBe("Try again");
   act(() => retry()?.click());
   expect(onRetryRun).toHaveBeenCalledOnce();
@@ -175,10 +176,10 @@ it("offers the fix instead of a retry when trying again would fail the same way"
     runErrorId: "failed-run",
     onRetryRun: vi.fn(),
   });
-  expect(container?.querySelector('[data-testid="composer-error-action"]')?.textContent).toBe(
+  expect(document.querySelector('[data-testid="composer-error-action"]')?.textContent).toBe(
     "Replace key",
   );
-  expect(container?.querySelector('[data-testid="composer-error-retry"]')).toBeNull();
+  expect(document.querySelector('[data-testid="composer-error-retry"]')).toBeNull();
 });
 
 it.each([
@@ -195,18 +196,18 @@ it.each([
     onOpenModels,
     onOpenConnections,
   });
-  const actions = container?.querySelectorAll<HTMLButtonElement>(
+  const actions = document.querySelectorAll<HTMLButtonElement>(
     '[data-testid="composer-error-action"]',
   );
-  expect(actions?.length).toBe(label ? 1 : 0);
+  expect(actions.length).toBe(label ? 1 : 0);
   if (!label) return;
-  expect(actions?.[0]?.textContent).toBe(label);
-  act(() => actions?.[0]?.click());
+  expect(actions[0]?.textContent).toBe(label);
+  act(() => actions[0]?.click());
   expect(onOpenModels).toHaveBeenCalledTimes(opens === "models" ? 1 : 0);
   expect(onOpenConnections).toHaveBeenCalledTimes(opens === "connections" ? 1 : 0);
 
   rerenderComposer({ sendError: "Could not send the message." });
-  expect(container?.querySelector('[data-testid="composer-error-action"]')).toBeNull();
+  expect(document.querySelector('[data-testid="composer-error-action"]')).toBeNull();
 });
 
 it.each([
@@ -223,7 +224,7 @@ it.each([
       runErrorId: "failed-run",
       onOpenBilling,
     });
-    const error = container?.querySelector('[data-testid="composer-error"]');
+    const error = document.querySelector('[data-testid="composer-error"]');
     expect(error?.textContent).toContain(summary);
     const action = error?.querySelector<HTMLButtonElement>('[data-testid="composer-error-action"]');
     expect(action?.textContent).toBe(label);
@@ -238,7 +239,7 @@ it("offers no billing action to a member who cannot manage the plan", () => {
     runError: "No computer hours left.",
     runErrorId: "failed-run",
   });
-  const error = container?.querySelector('[data-testid="composer-error"]');
+  const error = document.querySelector('[data-testid="composer-error"]');
   expect(error?.textContent).toContain("This month's computer hours are used up.");
   expect(error?.querySelector('[data-testid="composer-error-action"]')).toBeNull();
 });
@@ -249,7 +250,7 @@ it.each([MODEL_REQUIRED_SEND_ERROR, `  ${MODEL_REQUIRED_SEND_ERROR}  `])(
     const onOpenModels = vi.fn();
     const onOpenConnections = vi.fn();
     renderComposer(async () => true, { sendError, onOpenModels, onOpenConnections });
-    const link = container?.querySelector<HTMLButtonElement>(
+    const link = document.querySelector<HTMLButtonElement>(
       '[data-testid="composer-error-open-models"]',
     );
     expect(link?.textContent).toBe(sendError);
@@ -258,7 +259,7 @@ it.each([MODEL_REQUIRED_SEND_ERROR, `  ${MODEL_REQUIRED_SEND_ERROR}  `])(
     expect(onOpenModels).not.toHaveBeenCalled();
 
     rerenderComposer({ sendError: "Could not send the message." });
-    expect(container?.querySelector('[data-testid="composer-error-open-models"]')).toBeNull();
+    expect(document.querySelector('[data-testid="composer-error-open-models"]')).toBeNull();
   },
 );
 
@@ -2532,10 +2533,13 @@ it("shows an image confirmation as a warning with file and model actions", () =>
   expect(container!.querySelector('[aria-label="Dismiss error"]')).not.toBeNull();
 
   rerenderComposer({ sendError: "Could not send the message.", imageConfirmation: false });
-  expect(error.getAttribute("data-error-tone")).toBe("error");
-  expect(error.textContent).not.toContain("The bot can use the file but won't see the picture.");
+  const toastError = document.querySelector('[data-testid="composer-error"]')!;
+  expect(toastError.getAttribute("data-error-tone")).toBe("error");
+  expect(toastError.textContent).not.toContain(
+    "The bot can use the file but won't see the picture.",
+  );
   expect(
-    Array.from(error.querySelectorAll("button")).some(
+    Array.from(toastError.querySelectorAll("button")).some(
       (button) => button.textContent === "Change model",
     ),
   ).toBe(false);
@@ -3463,28 +3467,24 @@ it("inserts canvas commands, skills, and design systems incrementally at the sav
   );
 });
 
-it("keeps queued message tray in normal flow below run errors without overlapping", () => {
+it("renders run errors as a floating top toast separate from the queued message tray", () => {
   renderComposer(async () => true, {
     runError: '429: {"message":"Too many requests"}',
     runErrorId: "failed-run-overlap",
     queueSlot: <div data-testid="mock-queue-tray">Queued item</div>,
   });
 
-  const errorBanner = container?.querySelector('[data-testid="composer-error"]');
+  const errorToast = document.querySelector('[data-testid="composer-error-toast"]');
+  const errorBanner = document.querySelector('[data-testid="composer-error"]');
   const queueContainer = container?.querySelector('[data-testid="composer-queue-overlay"]');
+  expect(errorToast).toBeTruthy();
   expect(errorBanner).toBeTruthy();
   expect(queueContainer).toBeTruthy();
   expect(queueContainer?.className).not.toContain("absolute");
   expect(queueContainer?.className).not.toContain("bottom-full");
   expect(queueContainer?.textContent).toContain("Queued item");
-  // Error banner precedes queue container in DOM flow so they stack cleanly.
-  expect(
-    Boolean(
-      errorBanner &&
-        queueContainer &&
-        errorBanner.compareDocumentPosition(queueContainer) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ),
-  ).toBe(true);
+  // Error toast is portaled out of the composer stack so it never collides with the queue tray.
+  expect(container?.contains(errorToast!)).toBe(false);
 });
 
 it("inserts externally added image attachments (e.g. canvas Add to chat) inline inside RichInlineEditor without falling back to leading chips", () => {

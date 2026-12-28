@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadSvgCraftDirective } from "./craft-directives.js";
 import type { DeckReadingMode } from "./deck-spec.js";
 import { DECK_ARCHETYPE_IDS, DECK_ARCHETYPES, DECK_MODES, DECK_STAGE } from "./deck-spec.js";
 import { buildCompactFontMenuPrompt } from "./font-catalog.js";
@@ -76,7 +77,11 @@ export function loadSlidesCraftCoreDirective(refsDirOverride?: string): string |
 
 /** High-craft inline SVG chart/diagram/isometric directive injected on visual-diagram slides. */
 export function loadSlidesSvgCraftDirective(refsDirOverride?: string): string | undefined {
-  return loadSlidesReferenceMarkdown(SLIDES_SVG_CRAFT_FILE, refsDirOverride);
+  if (refsDirOverride) {
+    const overridden = loadSlidesReferenceMarkdown(SLIDES_SVG_CRAFT_FILE, refsDirOverride);
+    if (overridden) return overridden;
+  }
+  return loadSvgCraftDirective("slides");
 }
 
 /** Unified narrative, brand-first & 16-archetype planning handbook. */

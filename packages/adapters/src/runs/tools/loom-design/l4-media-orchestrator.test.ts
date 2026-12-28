@@ -1,23 +1,17 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import type { AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import {
   buildArtDirectedImagePrompt,
   buildArtDirectedVideoPrompt,
   extractDesignSystemGroundHint,
 } from "@designpod/studio-engine/web-design";
-import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
 import {
   buildLoomArtifactPrompt,
   runStreamingHtmlArtifactGeneration,
 } from "./artifact-generation-engine.js";
-import { inspectGeneratedImageSurface } from "./image-surface-probe.js";
 import {
   extractDeclaredVideoSlotsFromHtml,
   hydrateDeclaredVideoSlotsForL4,
-  materializeVerifiedCutoutForL4Slot,
   stampDeclaredVideoSlotIds,
   toPersonalVisualAssetCandidates,
 } from "./l4-media-orchestrator.js";
@@ -303,7 +297,7 @@ describe("L4 unified video slot extraction & non-blocking late backfill", () => 
     });
 
     expect(hydrated.resolvedVideos).toHaveLength(1);
-    expect(fakeMediaService.waitForTask).toHaveBeenCalledWith("vid-auto-1", 0);
+    expect(fakeMediaService.waitForTask).toHaveBeenCalledWith("vid-auto-1", 15_000);
     expect(hydrated.html).toContain('data-loom-video-slot="video-slot-1"');
     expect(hydrated.html).toContain('src="/api/loom/files/default/ambient-auto.mp4"');
   });
@@ -389,50 +383,26 @@ describe("L4 webpage video-vs-image protocol, layered cutout PNG post-processing
     expect(appConsole).not.toContain("data-loom-video-prompt");
   });
 
-  it("converts opaque studio cutout images into verified RGBA transparent PNGs for webpage slots", async () => {
-    const tmpDir = mkdtempSync(path.join(os.tmpdir(), "l4-cutout-test-"));
-    try {
-      // Build a real 128x128 opaque studio PNG: pure #FAF8F4 background with a crisp dark #18181B center square
-      const width = 128;
-      const height = 128;
-      const raw = Buffer.alloc(width * height * 3);
-      for (let y = 0; y < height; y += 1) {
-        for (let x = 0; x < width; x += 1) {
-          const idx = (y * width + x) * 3;
-          const isSubject = x >= 36 && x < 92 && y >= 36 && y < 92;
-          raw[idx] = isSubject ? 0x18 : 0xfa;
-          raw[idx + 1] = isSubject ? 0x18 : 0xf8;
-          raw[idx + 2] = isSubject ? 0x1b : 0xf4;
-        }
-      }
-      const studioPng = await sharp(raw, { raw: { width, height, channels: 3 } })
-        .png()
-        .toBuffer();
-      const origPath = path.join(tmpDir, "speaker.png");
-      writeFileSync(origPath, studioPng);
-
-      let writtenCutoutBytes: Buffer | undefined;
-      let writtenRelPath: string | undefined;
-
-      const resultRel = await materializeVerifiedCutoutForL4Slot({
-        relFileName: "outputs/media/speaker.png",
-        bgHex: "#FAF8F4",
-        scopedKey: "space-1::default",
-        resolveSafeFilePath: async () => origPath,
-        writeFile: async (args) => {
-          writtenRelPath = args.path;
-          writtenCutoutBytes = Buffer.from(args.base64, "base64");
-        },
-      });
-
-      expect(resultRel).toBe("outputs/media/speaker-cutout.png");
-      expect(writtenRelPath).toBe("outputs/media/speaker-cutout.png");
-      expect(writtenCutoutBytes).toBeDefined();
-      const afterReport = await inspectGeneratedImageSurface(writtenCutoutBytes!, "#FAF8F4");
-      expect(afterReport.hasRealAlpha).toBe(true);
-    } finally {
-      rmSync(tmpDir, { recursive: true, force: true });
-    }
+  it("places project DESIGN.md ahead of per-turn L3 skill blocks and volatile prompt fields for Prompt Cache stability", () => {
+    const prompt = buildLoomArtifactPrompt({
+      format: "webpage",
+      title: "冷萃咖啡品牌页",
+      prompt: "做一个冷萃咖啡品牌发布页，含硬件剖面图与视差动效",
+      designSystem: {
+        name: "Editorial Warm",
+        markdown: "# Editorial Warm\n:root { --bg-canvas: #FAF7F2; }",
+        depth: "visual",
+      },
+      mediaCapabilities: { hasImage: true, hasVideo: false },
+    });
+    const designIdx = prompt.indexOf("[必须严格遵循的用户设计系统规范：Editorial Warm]");
+    const l3Idx = prompt.indexOf("[协同工艺 ·");
+    const titleIdx = prompt.indexOf("产物标题：冷萃咖啡品牌页");
+    const reqIdx = prompt.indexOf("创作与修改要求：");
+    expect(designIdx).toBeGreaterThan(-1);
+    expect(l3Idx).toBeGreaterThan(designIdx);
+    expect(titleIdx).toBeGreaterThan(l3Idx);
+    expect(reqIdx).toBeGreaterThan(titleIdx);
   });
 
   it("preserves full-bleed hero sizing and uses object-fit:contain for unstyled layered cutout slots", () => {

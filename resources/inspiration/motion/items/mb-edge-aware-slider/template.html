@@ -1,0 +1,536 @@
+<!-- MOTION BLOCK: mb-edge-aware-slider | 1:1 juandinella/microinteractions.dev EdgeAwareSlider physics (ResizeObserver measured clamp, fixed widest-value slot, clip-path fill, zero-lag direct tracking + tactile edge settle + setProgress lock) -->
+<div class="mb-eas" data-motion-id="mb-edge-aware-slider">
+  <div class="mb-eas__card">
+    <div class="mb-eas__aura" aria-hidden="true"></div>
+
+    <header class="mb-eas__head">
+      <div>
+        <span class="mb-eas__kicker">PARAMETER CONTROL · CLAMPED</span>
+        <h3 class="mb-eas__title" data-slot="label">Surface Opacity</h3>
+      </div>
+      <span class="mb-eas__pill" data-eas-badge>62%</span>
+    </header>
+
+    <div class="mb-eas__meter" aria-hidden="true">
+      <div class="mb-eas__meter-fill" data-eas-meter></div>
+      <div class="mb-eas__meter-grid">
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <span class="mb-eas__meter-caption">Live tone preview</span>
+    </div>
+
+    <div class="mb-eas__field" data-eas-field style="--value: 0.62; --tip-w: 132px;">
+      <div class="mb-eas__tooltip" data-eas-tip aria-hidden="true">
+        <span class="mb-eas__tip-label" data-eas-tip-label>Opacity</span>
+        <span class="mb-eas__tip-num">
+          <span class="mb-eas__tip-live"><span data-eas-output>62</span><span data-slot="unit">%</span></span>
+          <span class="mb-eas__tip-widest" data-eas-widest>100%</span>
+        </span>
+      </div>
+      <span class="mb-eas__arrow" aria-hidden="true"></span>
+
+      <div class="mb-eas__rail" aria-hidden="true">
+        <span class="mb-eas__rail-fill"></span>
+      </div>
+
+      <input
+        class="mb-eas__range"
+        type="range"
+        min="0"
+        max="100"
+        step="1"
+        value="62"
+        aria-label="Surface Opacity"
+        aria-valuetext="62%"
+        data-eas-input
+      />
+    </div>
+
+    <div class="mb-eas__ticks" aria-hidden="true">
+      <span>0</span>
+      <span>25</span>
+      <span>50</span>
+      <span>75</span>
+      <span>100</span>
+    </div>
+
+    <footer class="mb-eas__foot">
+      <span class="mb-eas__hint" data-eas-status>Drag to either bound — pill clamps cleanly</span>
+      <span class="mb-eas__mono">Arrow / Home / End</span>
+    </footer>
+  </div>
+</div>
+
+<style data-motion-block="mb-edge-aware-slider">
+  .mb-eas {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 28px 20px;
+    color: var(--ink);
+  }
+  .mb-eas__card {
+    position: relative;
+    overflow: hidden;
+    width: min(440px, 100%);
+    padding: 24px 26px 20px;
+    border-radius: 24px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 16px 40px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-eas__aura {
+    position: absolute;
+    top: -64px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 280px;
+    height: 160px;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent-soft, var(--line)) 30%, transparent) 0%,
+      color-mix(in srgb, var(--accent-warm, var(--line)) 14%, transparent) 55%,
+      transparent 78%
+    );
+    pointer-events: none;
+  }
+  .mb-eas__head {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mb-eas__kicker {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-eas__title {
+    margin: 4px 0 0;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+  .mb-eas__pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface-subtle, var(--bg)));
+    border: 1px solid var(--line);
+    color: var(--ink);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    min-width: 48px;
+    text-align: center;
+  }
+  .mb-eas__meter {
+    position: relative;
+    margin-top: 20px;
+    height: 44px;
+    border-radius: 12px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--ink) 4%, var(--surface-subtle, var(--bg)));
+    border: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    padding-inline: 14px;
+  }
+  .mb-eas__meter-fill {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--ink) 14%, transparent) 0%,
+      color-mix(in srgb, var(--ink) 28%, transparent) 100%
+    );
+    transform-origin: left center;
+    transform: scaleX(var(--value, 0.62));
+    opacity: calc(0.18 + var(--value, 0.62) * 0.82);
+    pointer-events: none;
+  }
+  .mb-eas__meter-grid {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    pointer-events: none;
+  }
+  .mb-eas__meter-grid span + span {
+    border-left: 1px solid color-mix(in srgb, var(--ink) 6%, transparent);
+  }
+  .mb-eas__meter-caption {
+    position: relative;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .mb-eas__field {
+    --x: var(--value, 0.62);
+    --edge-nudge: 0px;
+    position: relative;
+    margin-top: 56px;
+    height: 44px;
+    transform: translateX(var(--edge-nudge));
+    transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .mb-eas__field[data-dragging="true"] {
+    transition: none;
+  }
+  .mb-eas__field:dir(rtl) {
+    --x: calc(1 - var(--value, 0.62));
+  }
+  .mb-eas__rail {
+    position: absolute;
+    top: 20px;
+    left: 12px;
+    right: 12px;
+    height: 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 12%, var(--line));
+    pointer-events: none;
+  }
+  .mb-eas__rail-fill {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--ink);
+    clip-path: inset(0 calc((1 - var(--x)) * 100%) 0 0 round 999px);
+  }
+  .mb-eas__field:dir(rtl) .mb-eas__rail-fill {
+    clip-path: inset(0 0 0 calc(var(--x) * 100%) round 999px);
+  }
+  /* Edge-aware tooltip: follows thumb center, strictly clamped within [0, 100% - tipW]. */
+  .mb-eas__tooltip {
+    position: absolute;
+    bottom: 46px;
+    left: clamp(
+      0px,
+      calc(12px + (100% - 24px) * var(--x) - var(--tip-w, 128px) / 2),
+      calc(100% - var(--tip-w, 128px))
+    );
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: max-content;
+    min-width: 124px;
+    max-width: 100%;
+    padding: 8px 13px;
+    border-radius: 10px;
+    background: var(--ink);
+    color: var(--bg);
+    font-size: 13px;
+    font-weight: 560;
+    font-variant-numeric: tabular-nums;
+    line-height: 18px;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--ink) 18%, transparent);
+    transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .mb-eas__field[data-edge="left"] .mb-eas__tooltip,
+  .mb-eas__field[data-edge="right"] .mb-eas__tooltip {
+    transform: translateY(-1px) scale(1.015);
+  }
+  .mb-eas__tip-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0.78;
+    font-weight: 500;
+  }
+  .mb-eas__tip-num {
+    display: inline-grid;
+    flex: none;
+    justify-items: start;
+    font-weight: 680;
+  }
+  .mb-eas__tip-num > * {
+    grid-area: 1 / 1;
+  }
+  .mb-eas__tip-widest {
+    visibility: hidden;
+  }
+  /* Pointer diamond tracks true thumb center while staying safely inside pill rounded corners. */
+  .mb-eas__arrow {
+    position: absolute;
+    bottom: 42px;
+    left: clamp(
+      10px,
+      calc(12px + (100% - 24px) * var(--x) - 4px),
+      calc(100% - 18px)
+    );
+    width: 8px;
+    height: 8px;
+    border-radius: 1px;
+    background: var(--ink);
+    transform: rotate(45deg);
+    pointer-events: none;
+  }
+  .mb-eas__range {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    appearance: none;
+    -webkit-appearance: none;
+    background: transparent;
+    cursor: ew-resize;
+    touch-action: pan-y;
+  }
+  .mb-eas__range::-webkit-slider-runnable-track {
+    height: 24px;
+    background: transparent;
+  }
+  .mb-eas__range::-moz-range-track {
+    height: 24px;
+    background: transparent;
+  }
+  .mb-eas__range::-webkit-slider-thumb {
+    width: 24px;
+    height: 24px;
+    appearance: none;
+    -webkit-appearance: none;
+    border: 2.5px solid var(--ink);
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 16%, transparent);
+    transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .mb-eas__range::-moz-range-thumb {
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
+    border: 2.5px solid var(--ink);
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 16%, transparent);
+    transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .mb-eas__range:active::-webkit-slider-thumb {
+    transform: scale(0.92);
+  }
+  .mb-eas__range:active::-moz-range-thumb {
+    transform: scale(0.92);
+  }
+  .mb-eas__range:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 4px;
+    border-radius: 6px;
+  }
+  .mb-eas__ticks {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    padding-inline: 10px;
+    margin-top: 2px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    opacity: 0.78;
+  }
+  .mb-eas__foot {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .mb-eas__mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.05em;
+    opacity: 0.8;
+    white-space: nowrap;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-eas__field,
+    .mb-eas__tooltip,
+    .mb-eas__range::-webkit-slider-thumb,
+    .mb-eas__range::-moz-range-thumb {
+      transition: none !important;
+      transform: none !important;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-edge-aware-slider">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-edge-aware-slider"] = function mountEdgeAwareSlider(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const field = root.querySelector("[data-eas-field]");
+    const input = root.querySelector("[data-eas-input]");
+    const tip = root.querySelector("[data-eas-tip]");
+    const output = root.querySelector("[data-eas-output]");
+    const widest = root.querySelector("[data-eas-widest]");
+    const badge = root.querySelector("[data-eas-badge]");
+    const tipLabel = root.querySelector("[data-eas-tip-label]");
+    const statusEl = root.querySelector("[data-eas-status]");
+    const titleEl = root.querySelector("[data-slot='label']");
+    const unitEl = root.querySelector("[data-slot='unit']");
+
+    if (!field || !input || !output) return { setProgress() {}, destroy() {} };
+
+    const min = typeof opts.min === "number" ? opts.min : Number(input.min || 0);
+    const max = typeof opts.max === "number" ? opts.max : Number(input.max || 100);
+    const step = typeof opts.step === "number" ? opts.step : Number(input.step || 1);
+    const initial = typeof opts.value === "number" ? opts.value : Number(input.value || 62);
+    const unit = unitEl ? unitEl.textContent : "%";
+
+    input.min = String(min);
+    input.max = String(max);
+    input.step = String(step);
+    input.value = String(Math.min(max, Math.max(min, initial)));
+
+    if (titleEl && tipLabel) {
+      const shortWord = titleEl.textContent.trim().split(/\s+/).pop() || "Value";
+      tipLabel.textContent = shortWord;
+      input.setAttribute("aria-label", titleEl.textContent.trim());
+    }
+    if (widest) {
+      widest.textContent = `${max}${unit}`;
+    }
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+
+    let manualLocked = false;
+    let edgeTimer = 0;
+
+    const clamp = (n, lo, hi) => Math.min(Math.max(n, lo), hi);
+
+    const pulseEdge = (side) => {
+      if (reduceMotion?.matches) return;
+      clearTimeout(edgeTimer);
+      field.style.setProperty("--edge-nudge", side === "left" ? "-4px" : "4px");
+      edgeTimer = window.setTimeout(() => {
+        field.style.setProperty("--edge-nudge", "0px");
+      }, 140);
+    };
+
+    const syncUI = (val) => {
+      const ratio = max > min ? clamp((val - min) / (max - min), 0, 1) : 0;
+      const formatted = Number.isInteger(step) ? String(Math.round(val)) : val.toFixed(1);
+
+      field.style.setProperty("--value", String(ratio));
+      output.textContent = formatted;
+      if (badge) badge.textContent = `${formatted}${unit}`;
+      input.setAttribute("aria-valuetext", `${formatted}${unit}`);
+
+      if (ratio <= 0.14) {
+        field.dataset.edge = "left";
+        if (statusEl) statusEl.textContent = "Clamped to left edge — zero overflow";
+      } else if (ratio >= 0.86) {
+        field.dataset.edge = "right";
+        if (statusEl) statusEl.textContent = "Clamped to right edge — zero overflow";
+      } else {
+        delete field.dataset.edge;
+        if (statusEl) statusEl.textContent = "Drag to either bound — pill clamps cleanly";
+      }
+    };
+
+    const handleUserInput = () => {
+      manualLocked = true;
+      const v = input.valueAsNumber;
+      syncUI(v);
+      if (v === min) pulseEdge("left");
+      else if (v === max) pulseEdge("right");
+    };
+
+    input.addEventListener("pointerdown", () => {
+      manualLocked = true;
+      field.dataset.dragging = "true";
+    }, { signal });
+
+    const endDrag = () => {
+      delete field.dataset.dragging;
+    };
+    window.addEventListener("pointerup", endDrag, { signal });
+    window.addEventListener("pointercancel", endDrag, { signal });
+
+    input.addEventListener("input", handleUserInput, { signal });
+    input.addEventListener("keydown", (event) => {
+      if (
+        event.key === "ArrowLeft" ||
+        event.key === "ArrowRight" ||
+        event.key === "Home" ||
+        event.key === "End"
+      ) {
+        manualLocked = true;
+      }
+    }, { signal });
+
+    // Upstream ResizeObserver fallback keeps the tooltip width measured live from font & label.
+    let observer;
+    if (tip && typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(() => {
+        field.style.setProperty("--tip-w", `${tip.offsetWidth}px`);
+      });
+      observer.observe(tip);
+    } else if (tip) {
+      field.style.setProperty("--tip-w", `${tip.offsetWidth}px`);
+    }
+
+    // Form reset support from upstream.
+    let resetTimer = 0;
+    const form = root.closest("form");
+    if (form) {
+      form.addEventListener("reset", () => {
+        clearTimeout(resetTimer);
+        resetTimer = window.setTimeout(() => syncUI(input.valueAsNumber));
+      }, { signal });
+    }
+
+    syncUI(input.valueAsNumber);
+
+    const setProgress = (t, force = false) => {
+      if (manualLocked && !force) return;
+      const clampedT = clamp(typeof t === "number" ? t : 0, 0, 1);
+      const raw = min + clampedT * (max - min);
+      const snapped = Math.round((raw - min) / step) * step + min;
+      const next = clamp(snapped, min, max);
+      input.value = String(next);
+      // Smooth continuous visual position during timeline scrubbing.
+      const formatted = Number.isInteger(step) ? String(Math.round(raw)) : raw.toFixed(1);
+      field.style.setProperty("--value", String(clampedT));
+      output.textContent = formatted;
+      if (badge) badge.textContent = `${formatted}${unit}`;
+      input.setAttribute("aria-valuetext", `${formatted}${unit}`);
+      if (clampedT <= 0.14) field.dataset.edge = "left";
+      else if (clampedT >= 0.86) field.dataset.edge = "right";
+      else delete field.dataset.edge;
+    };
+
+    return {
+      setProgress,
+      unlock() {
+        manualLocked = false;
+      },
+      destroy() {
+        controller.abort();
+        observer?.disconnect();
+        clearTimeout(edgeTimer);
+        clearTimeout(resetTimer);
+      },
+    };
+  };
+</script>

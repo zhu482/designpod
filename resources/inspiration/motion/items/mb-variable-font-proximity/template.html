@@ -1,0 +1,491 @@
+<!-- MOTION BLOCK: mb-variable-font-proximity | 1:1 danielpetho/fancy variable-font-cursor-proximity (MIT) + Gaussian/Linear/Exponential falloff -->
+<section
+  class="mb-vfp"
+  data-motion-id="mb-variable-font-proximity"
+  aria-label="可变字体光标引力场"
+>
+  <div class="mb-vfp__field" data-role="field" aria-hidden="true"></div>
+  <div class="mb-vfp__ring" data-role="ring" aria-hidden="true"></div>
+
+  <header class="mb-vfp__head">
+    <span class="mb-vfp__eyebrow">TYPOGRAPHY · PROXIMITY</span>
+    <div class="mb-vfp__tabs" role="radiogroup" aria-label="衰减曲线">
+      <button type="button" class="mb-vfp__tab is-active" role="radio" aria-checked="true" data-falloff="gaussian">Gaussian</button>
+      <button type="button" class="mb-vfp__tab" role="radio" aria-checked="false" data-falloff="linear">Linear</button>
+      <button type="button" class="mb-vfp__tab" role="radio" aria-checked="false" data-falloff="exponential">Exponential</button>
+    </div>
+  </header>
+
+  <div class="mb-vfp__stage" data-role="stage">
+    <p class="mb-vfp__line" data-slot="line_1" data-text="Overstimulated">Overstimulated</p>
+    <p class="mb-vfp__line" data-slot="line_2" data-text="Underutilized">Underutilized</p>
+    <p class="mb-vfp__line" data-slot="line_3" data-text="Familiar">Familiar</p>
+    <p class="mb-vfp__line" data-slot="line_4" data-text="Extraordinary">Extraordinary</p>
+  </div>
+
+  <footer class="mb-vfp__foot">
+    <span class="mb-vfp__hint">移动指针扫过字面，感受实时引力波纹</span>
+    <div class="mb-vfp__metrics">
+      <span class="mb-vfp__pill" data-role="radius-readout">r 200px</span>
+      <span class="mb-vfp__pill mb-vfp__pill--ink" data-role="weight-readout">wght 400</span>
+    </div>
+  </footer>
+</section>
+<style data-motion-block="mb-variable-font-proximity">
+  .mb-vfp {
+    --vfp-radius: 200px;
+    --fx: 50%;
+    --fy: 52%;
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    padding: 22px 26px 22px;
+    box-sizing: border-box;
+    border-radius: 28px;
+    border: 1px solid var(--line);
+    background:
+      radial-gradient(
+        ellipse 68% 58% at 50% 50%,
+        color-mix(in srgb, var(--surface) 92%, transparent),
+        transparent 76%
+      ),
+      var(--surface-subtle, var(--bg));
+    color: var(--ink);
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: crosshair;
+    touch-action: none;
+  }
+  .mb-vfp__field {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      circle var(--vfp-radius) at var(--fx) var(--fy),
+      color-mix(in srgb, var(--accent-soft, var(--ink)) 26%, transparent) 0%,
+      color-mix(in srgb, var(--accent-warm, var(--ink)) 14%, transparent) 46%,
+      transparent 74%
+    );
+    opacity: 0.92;
+  }
+  .mb-vfp__ring {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: calc(var(--vfp-radius) * 1.12);
+    height: calc(var(--vfp-radius) * 1.12);
+    margin-left: calc(var(--vfp-radius) * -0.56);
+    margin-top: calc(var(--vfp-radius) * -0.56);
+    border-radius: 50%;
+    border: 1px dashed color-mix(in srgb, var(--ink) 18%, transparent);
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+  .mb-vfp__head {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .mb-vfp__eyebrow {
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.13em;
+    color: var(--muted);
+  }
+  .mb-vfp__tabs {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    cursor: default;
+  }
+  .mb-vfp__tab {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    padding: 5px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 180ms cubic-bezier(0.23, 1, 0.32, 1),
+      color 180ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .mb-vfp__tab:hover {
+    color: var(--ink);
+  }
+  .mb-vfp__tab.is-active {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .mb-vfp__tab:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .mb-vfp__stage {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(8px, 1.5vh, 14px);
+    padding: 12px 0;
+  }
+  .mb-vfp__line {
+    margin: 0;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    font-family: "Inter Tight", "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: clamp(32px, 6.2vw, 62px);
+    line-height: 0.98;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+    color: var(--ink);
+  }
+  .mb-vfp__cell {
+    display: inline-block;
+    padding-inline: 0.01em;
+  }
+  .mb-vfp__ch {
+    display: inline-block;
+    transform-origin: 50% 82%;
+    font-weight: 400;
+    font-variation-settings: "wght" 400, "slnt" 0;
+    color: color-mix(in srgb, var(--ink) 64%, var(--muted));
+    will-change: transform, font-variation-settings;
+  }
+  .mb-vfp__foot {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .mb-vfp__hint {
+    font-size: 12px;
+    letter-spacing: -0.01em;
+    color: var(--muted);
+  }
+  .mb-vfp__metrics {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mb-vfp__pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .mb-vfp__pill--ink {
+    color: var(--ink);
+  }
+  @media (max-width: 620px) {
+    .mb-vfp {
+      padding: 18px 16px;
+      border-radius: 22px;
+    }
+    .mb-vfp__line {
+      font-size: clamp(26px, 8.2vw, 42px);
+    }
+    .mb-vfp__hint {
+      font-size: 11px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-vfp__ch {
+      transform: none !important;
+      font-weight: 600 !important;
+      font-variation-settings: "wght" 600, "slnt" 0 !important;
+      color: var(--ink) !important;
+    }
+    .mb-vfp__ring,
+    .mb-vfp__field {
+      opacity: 0.25 !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-variable-font-proximity">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-variable-font-proximity"] = function mountVariableFontProximity(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const stage = root.querySelector('[data-role="stage"]');
+    const fieldEl = root.querySelector('[data-role="field"]');
+    const ringEl = root.querySelector('[data-role="ring"]');
+    const radiusReadout = root.querySelector('[data-role="radius-readout"]');
+    const weightReadout = root.querySelector('[data-role="weight-readout"]');
+    const lines = Array.from(root.querySelectorAll(".mb-vfp__line"));
+    const tabs = Array.from(root.querySelectorAll(".mb-vfp__tab"));
+    if (!stage || lines.length === 0) return { setProgress() {}, destroy() {} };
+
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const radius = typeof opts.radius_px === "number" ? opts.radius_px : 200;
+    const fromWght = typeof opts.from_wght === "number" ? opts.from_wght : 400;
+    const toWght = typeof opts.to_wght === "number" ? opts.to_wght : 900;
+    const fromSlnt = 0;
+    const toSlnt = -10;
+    let falloffMode = typeof opts.falloff === "string" ? opts.falloff : "gaussian";
+
+    root.style.setProperty("--vfp-radius", `${radius}px`);
+    if (radiusReadout) radiusReadout.textContent = `r ${Math.round(radius)}px`;
+
+    // Split each line into static measured cell + animated glyph span
+    const glyphItems = [];
+    lines.forEach((lineEl) => {
+      const text = (lineEl.dataset.text || lineEl.textContent || "").trim();
+      lineEl.setAttribute("aria-label", text);
+      lineEl.textContent = "";
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const cell = document.createElement("span");
+        cell.className = "mb-vfp__cell";
+        cell.setAttribute("aria-hidden", "true");
+        const inner = document.createElement("span");
+        inner.className = "mb-vfp__ch";
+        inner.textContent = ch === " " ? "\u00A0" : ch;
+        cell.appendChild(inner);
+        lineEl.appendChild(cell);
+        glyphItems.push({ cell, inner, cx: 0, cy: 0, lastKey: "" });
+      }
+    });
+
+    let rootW = 924;
+    let rootH = 520;
+    let focusX = 462;
+    let focusY = 260;
+    let targetX = 462;
+    let targetY = 260;
+    let pointerActive = false;
+    let rafId = 0;
+    let lastTs = performance.now();
+    let autoPhase = 0;
+    let externalProgressActive = false;
+    let lastPeakReadout = -1;
+
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+
+    function measure() {
+      const r = root.getBoundingClientRect();
+      rootW = Math.max(240, r.width || 924);
+      rootH = Math.max(240, r.height || 520);
+      glyphItems.forEach((g) => {
+        const cr = g.cell.getBoundingClientRect();
+        g.cx = cr.left - r.left + cr.width * 0.5;
+        g.cy = cr.top - r.top + cr.height * 0.5;
+      });
+      render(focusX, focusY);
+    }
+
+    function calcFalloff(distance) {
+      if (distance >= radius) return 0;
+      const norm = clamp(1 - distance / radius, 0, 1);
+      if (falloffMode === "exponential") {
+        return norm * norm;
+      }
+      if (falloffMode === "gaussian") {
+        // Exact upstream formula from variable-font-cursor-proximity.tsx, softly pinned to 0 at radius
+        const raw = Math.exp(-Math.pow(distance / (radius / 2), 2) / 2);
+        const edge = Math.exp(-2);
+        return clamp((raw - edge) / (1 - edge), 0, 1);
+      }
+      return norm;
+    }
+
+    function virtualPointForProgress(t) {
+      const p = clamp(t, 0, 1);
+      // Smooth serpentine sweep across all 4 stacked headlines
+      const x = rootW * (0.22 + 0.56 * (0.5 - 0.5 * Math.cos(p * Math.PI * 2)));
+      const y = rootH * (0.27 + 0.46 * (0.5 + 0.5 * Math.sin((p - 0.12) * Math.PI * 2.15)));
+      return { x, y };
+    }
+
+    function render(fx, fy) {
+      if (reduced) return;
+      if (fieldEl) {
+        root.style.setProperty("--fx", `${((fx / rootW) * 100).toFixed(2)}%`);
+        root.style.setProperty("--fy", `${((fy / rootH) * 100).toFixed(2)}%`);
+      }
+      if (ringEl) {
+        ringEl.style.transform = `translate3d(${fx.toFixed(1)}px, ${fy.toFixed(1)}px, 0)`;
+        ringEl.style.opacity = pointerActive ? "0.9" : "0.45";
+      }
+
+      let maxF = 0;
+      for (let i = 0; i < glyphItems.length; i++) {
+        const g = glyphItems[i];
+        const dist = Math.hypot(g.cx - fx, g.cy - fy);
+        const f = calcFalloff(dist);
+        if (f > maxF) maxF = f;
+
+        const wght = Math.round(fromWght + (toWght - fromWght) * f);
+        const slnt = (fromSlnt + (toSlnt - fromSlnt) * f).toFixed(1);
+        const key = `${Math.round(f * 100)}`;
+        if (g.lastKey === key) continue;
+        g.lastKey = key;
+
+        const el = g.inner;
+        el.style.fontVariationSettings = `'wght' ${wght}, 'slnt' ${slnt}`;
+        // System-font fallback: stepped font-weight + crisp physical stretch/skew/lift
+        el.style.fontWeight = String(Math.min(900, Math.round(wght / 50) * 50));
+        const sx = (1 + f * 0.1).toFixed(3);
+        const sy = (1 + f * 0.22).toFixed(3);
+        const skew = (-f * 9.5).toFixed(2);
+        const lift = (-f * 4.5).toFixed(2);
+        el.style.transform =
+          f > 0.005
+            ? `translate3d(0, ${lift}px, 0) scale(${sx}, ${sy}) skewX(${skew}deg)`
+            : "translate3d(0, 0, 0)";
+        const mixPct = Math.round(52 + f * 48);
+        el.style.color = `color-mix(in srgb, var(--ink) ${mixPct}%, var(--muted))`;
+      }
+
+      const peakWght = Math.round(fromWght + (toWght - fromWght) * maxF);
+      if (weightReadout && Math.abs(peakWght - lastPeakReadout) >= 4) {
+        lastPeakReadout = peakWght;
+        weightReadout.textContent = `wght ${peakWght}`;
+      }
+    }
+
+    function setFalloff(mode) {
+      if (mode !== "gaussian" && mode !== "linear" && mode !== "exponential") return;
+      falloffMode = mode;
+      tabs.forEach((tab) => {
+        const active = tab.dataset.falloff === mode;
+        tab.classList.toggle("is-active", active);
+        tab.setAttribute("aria-checked", active ? "true" : "false");
+      });
+      glyphItems.forEach((g) => {
+        g.lastKey = "";
+      });
+      render(focusX, focusY);
+    }
+
+    function setProgress(t) {
+      if (pointerActive) return;
+      externalProgressActive = true;
+      const pt = virtualPointForProgress(t);
+      focusX = pt.x;
+      focusY = pt.y;
+      targetX = pt.x;
+      targetY = pt.y;
+      render(focusX, focusY);
+    }
+
+    // Attach direct DOM hook per contract
+    root.setMotionProgress = setProgress;
+
+    function tick(now) {
+      const dt = Math.min((now - lastTs) / 1000, 0.05);
+      lastTs = now;
+      if (pointerActive) {
+        const lerp = 1 - Math.exp(-dt * 16);
+        focusX += (targetX - focusX) * lerp;
+        focusY += (targetY - focusY) * lerp;
+        render(focusX, focusY);
+      } else if (!externalProgressActive) {
+        autoPhase = (autoPhase + dt * 0.14) % 1;
+        const pt = virtualPointForProgress(autoPhase);
+        focusX = pt.x;
+        focusY = pt.y;
+        render(focusX, focusY);
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    const onPointerMove = (e) => {
+      const r = root.getBoundingClientRect();
+      targetX = clamp(e.clientX - r.left, 0, r.width);
+      targetY = clamp(e.clientY - r.top, 0, r.height);
+      pointerActive = true;
+    };
+    const onPointerEnter = (e) => {
+      const r = root.getBoundingClientRect();
+      targetX = clamp(e.clientX - r.left, 0, r.width);
+      targetY = clamp(e.clientY - r.top, 0, r.height);
+      pointerActive = true;
+    };
+    const onPointerLeave = () => {
+      pointerActive = false;
+    };
+
+    const tabHandlers = tabs.map((tab) => {
+      const onClick = (e) => {
+        e.stopPropagation();
+        setFalloff(tab.dataset.falloff || "gaussian");
+      };
+      tab.addEventListener("click", onClick);
+      return [tab, onClick];
+    });
+
+    root.addEventListener("pointerenter", onPointerEnter);
+    root.addEventListener("pointermove", onPointerMove);
+    root.addEventListener("pointerleave", onPointerLeave);
+
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
+    ro?.observe(root);
+
+    measure();
+    // Place initial focus squarely on an evocative letter cluster ("Extraordinary")
+    const initPt = virtualPointForProgress(0.62);
+    focusX = initPt.x;
+    focusY = initPt.y;
+    render(focusX, focusY);
+
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => measure());
+    }
+
+    if (!reduced) {
+      rafId = requestAnimationFrame(tick);
+    }
+
+    return {
+      setProgress,
+      setFalloff,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        ro?.disconnect();
+        root.removeEventListener("pointerenter", onPointerEnter);
+        root.removeEventListener("pointermove", onPointerMove);
+        root.removeEventListener("pointerleave", onPointerLeave);
+        tabHandlers.forEach(([el, fn]) => el.removeEventListener("click", fn));
+        delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

@@ -1,0 +1,124 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-blinds-slice-wipe",
+  "name": "百叶窗三维切条翻页",
+  "name_en": "3D Blinds Slice Wipe",
+  "category": "transitions",
+  "tags": [
+    "blinds",
+    "slice-wipe",
+    "3d-flip",
+    "perspective",
+    "spring-wave",
+    "grid-columns",
+    "百叶窗转场",
+    "三维翻叶",
+    "弹簧波浪",
+    "网格翻页"
+  ],
+  "content_shape": "before-after-pair",
+  "narrative_jobs": [
+    "prove-contrast",
+    "reveal-payoff",
+    "establish-atmosphere"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "reveal",
+    "compare",
+    "showcase"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "12 根与版面 12 栏网格完全同构的真 3D 双面百叶窗竖条（preserve-3d + rotateY 0°→180°）沿 t^0.78 加速错峰成波，每叶以物理弹簧（damping 13 / stiffness 75）翻面并带约 5° 过冲落定；侧立露出叶后暗槽与动态受光边缘，波完成后彻底摘罩直出清晰景 B 摄影。",
+  "use_when": [
+    "高反差双场景或画册连续两页之间的横向推进翻页",
+    "版式自带 12 栏网格结构，适合让“栏即叶片”同构翻转",
+    "不依赖特定前景形状的通用几何擦除转场"
+  ],
+  "avoid_when": [
+    "前后两页底色与明暗过近导致翻叶波浪辨识度下降",
+    "单段内连续多次重复百叶窗翻页产生模板感"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏保持 12 根等比缩放的 3D 叶片并收紧排版边距，确保翻面透视自然",
+    "reduced_motion": "关闭 3D 旋转弹簧与缩放推进，点击直接在景 A 与景 B 平面间切换"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "景 A 正面刊页背景摄影图"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "景 B 背面刊页揭示摄影图"
+    }
+  ],
+  "params": {
+    "strips": {
+      "default": 12,
+      "range": [
+        6,
+        16
+      ],
+      "desc": "纵向三维翻叶根数（默认与 12 栏网格同构）"
+    },
+    "wave_span_frames": {
+      "default": 28,
+      "range": [
+        16,
+        44
+      ],
+      "desc": "从首叶到末叶起跳错峰的总跨度（帧）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:wipe-transitions/blinds-slice",
+    "license": "Apache-2.0"
+  }
+}

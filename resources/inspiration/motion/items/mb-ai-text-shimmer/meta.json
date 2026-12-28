@@ -1,0 +1,117 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-ai-text-shimmer",
+  "name": "AI 思考态扫光文字胶囊",
+  "name_en": "AI Thinking Text Shimmer Capsule",
+  "category": "typography",
+  "tags": [
+    "text-shimmer",
+    "ai-thinking",
+    "loading-state",
+    "background-clip",
+    "specular-sweep",
+    "扫光文字",
+    "思考状态",
+    "流光加载",
+    "胶囊提示"
+  ],
+  "content_shape": "headline-only",
+  "narrative_jobs": [
+    "establish-atmosphere",
+    "reward-interaction"
+  ],
+  "energy_role": "micro",
+  "footprint": "inline-control",
+  "mediums": [
+    "web",
+    "slides",
+    "video",
+    "app"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "inline",
+    "control",
+    "card"
+  ],
+  "intents": [
+    "feedback",
+    "reveal"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "light",
+  "quality_score": 9.0,
+  "risk_tier": "safe",
+  "summary": "复刻动态展宽公式（spread = 字符数 × 2px）的 background-clip: text 线性高光扫过动画，2s 匀速循环，内置多阶段思考步骤胶囊切换，零硬编码色值自动适配明暗主题。",
+  "use_when": [
+    "AI 对话流、代码生成、文档推理时的思考中状态提示",
+    "轻量级异步任务等待指示（替代沉闷的转圈菊花）",
+    "产品头图或状态栏中的微光呼吸文案标签"
+  ],
+  "avoid_when": [
+    "需要用户逐字精读的长段落正文或错误告警信息"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": false,
+    "mobile_fallback": "胶囊自适应换行与字号缩放，扫光渐变在所有现代移动浏览器流畅合成",
+    "reduced_motion": "关闭扫光与呼吸点动画，直接显示高对比纯色文本"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--muted",
+    "--line",
+    "--accent"
+  ],
+  "slots": [
+    {
+      "key": "status_text",
+      "type": "text",
+      "required": true,
+      "desc": "当前 AI 状态扫光文案"
+    },
+    {
+      "key": "hint",
+      "type": "text",
+      "required": false,
+      "desc": "已完成或辅助说明文案"
+    }
+  ],
+  "params": {
+    "duration_sec": {
+      "default": 2,
+      "range": [
+        0.8,
+        5
+      ],
+      "desc": "单次高光扫过文字的时长（秒）"
+    },
+    "spread": {
+      "default": 2,
+      "range": [
+        1,
+        5
+      ],
+      "desc": "每字符高光展宽系数（px/char）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:9"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "ibelick/motion-primitives:text-shimmer",
+    "license": "MIT"
+  }
+}

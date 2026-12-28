@@ -18,6 +18,7 @@
 | **6** | **Rounded Card with Colored Left-Border Stripe** | `border-radius >= 8px` combined with thick `3–4px` colored `border-left` ("AI dashboard tile") | Drop either the border radius (sharp editorial callout rule) or the colored left border (clean tonal surface elevation). |
 | **7** | **Sci-Fi HUD Eyebrows & Fake Pulse Dots** | ≥ 2 tracked ALL-CAPS kickers (`01 / ARCHITECTURE`, `ENGINE · MODE · STAGE`) or decorative `animate-pulse` / `animate-ping` (`slop-uppercase-eyebrow-spam`, `slop-fake-pulse-dot`) | Delete decorative telemetry tags; use concise natural-case section titles. Remove pulsing dots unless tied to genuine live connection state. |
 | **8** | **Invented Vanity Metrics & Filler Copy** | `99.9% uptime`, `10x faster`, `10,000+ users`, `Lorem ipsum`, `Feature One / Two / Three` (`slop-invented-metrics`, `placeholder-text`) | Delete fabricated numbers and filler. Replace with real user-provided facts, concrete product behavior copy, or a live interactive UI preview. |
+| **9** | **Motion Demo-Box Dumping & Over-Choreography** | Pasting Motion Library `960×600` preview card shells verbatim across consecutive sections, leaking demo chrome (`BEZIER 300ms`, `45° DETENTS`, `AUTO SCAN`, `DRAG TO ORBIT`, `点击重播`), or zero calm static breathing screens | Keep at most 1 signature + 1 choreographed motion moment separated by calm editorial sections (`>= 40%` quiet); strip preview boxes, borders, parameter tags, and replay chrome so the physics kernel lives natively inside the page's own grid and whitespace. |
 
 ---
 

@@ -1,0 +1,723 @@
+<!-- MOTION BLOCK: mb-paparazzi-flash-cuts | ShotCraft paparazzi-flash (Apache-2.0) + DesignPod Token System -->
+<section
+  class="mb-paparazzi"
+  data-motion-id="mb-paparazzi-flash-cuts"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播三连快门白闪硬切"
+>
+  <!-- Capture Stage (hard-cut crop switch with recoil & photo bloom) -->
+  <div class="mb-paparazzi__viewport">
+    <div class="mb-paparazzi__scene">
+      <div class="mb-paparazzi__backdrop" aria-hidden="true"></div>
+
+      <!-- Ambient distant flash glints during live pre-roll -->
+      <div class="mb-paparazzi__pops" aria-hidden="true">
+        <i class="mb-paparazzi__pop"></i>
+        <i class="mb-paparazzi__pop"></i>
+        <i class="mb-paparazzi__pop"></i>
+        <i class="mb-paparazzi__pop"></i>
+      </div>
+
+      <!-- Framed Hero Subject Plate (cropped sequentially: wide -> mid card -> tight detail) -->
+      <div class="mb-paparazzi__card">
+        <img class="mb-paparazzi__photo" data-slot="photo_1" alt="连拍定格主体摄影图" />
+        <div class="mb-paparazzi__card-tint" aria-hidden="true"></div>
+        <div class="mb-paparazzi__card-copy">
+          <span class="mb-paparazzi__award" data-slot="subtitle">年度焦点 · 2026</span>
+          <h2 class="mb-paparazzi__ctitle" data-slot="headline">Take 1</h2>
+          <p class="mb-paparazzi__csub">第一句提示，直接定格。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Screen-Space Vignette -->
+  <div class="mb-paparazzi__vignette" aria-hidden="true"></div>
+
+  <!-- Screen-Space Viewfinder HUD (never scales with crop) -->
+  <div class="mb-paparazzi__hud" aria-hidden="true">
+    <span class="mb-paparazzi__corner mb-paparazzi__corner--tl"></span>
+    <span class="mb-paparazzi__corner mb-paparazzi__corner--tr"></span>
+    <span class="mb-paparazzi__corner mb-paparazzi__corner--bl"></span>
+    <span class="mb-paparazzi__corner mb-paparazzi__corner--br"></span>
+
+    <!-- Autofocus Lock Brackets (anticipates next cut crop 8f ahead) -->
+    <div class="mb-paparazzi__af">
+      <i class="mb-paparazzi__af-arm mb-paparazzi__af-arm--tl"></i>
+      <i class="mb-paparazzi__af-arm mb-paparazzi__af-arm--tr"></i>
+      <i class="mb-paparazzi__af-arm mb-paparazzi__af-arm--bl"></i>
+      <i class="mb-paparazzi__af-arm mb-paparazzi__af-arm--br"></i>
+    </div>
+
+    <div class="mb-paparazzi__top-l">
+      <span class="mb-paparazzi__rec-dot"></span>RAW · 45MP
+    </div>
+
+    <div class="mb-paparazzi__top-r">
+      <span class="mb-paparazzi__charge-ring"><i class="mb-paparazzi__charge-hole"></i></span>
+      <span class="mb-paparazzi__charge-lbl">FLASH READY</span>
+    </div>
+
+    <div class="mb-paparazzi__bot-l">
+      <span>1/250</span><span>F2.8</span><span>ISO 1600</span><span class="mb-paparazzi__ev">±0.0</span>
+    </div>
+
+    <div class="mb-paparazzi__bot-r">
+      <span class="mb-paparazzi__saved">✓ SAVED</span>
+      <span class="mb-paparazzi__counter">023</span>
+    </div>
+  </div>
+
+  <!-- Radial Strobe Flash Layer -->
+  <div class="mb-paparazzi__flash" aria-hidden="true"></div>
+  <div class="mb-paparazzi__cue">点击重播三连闪</div>
+</section>
+<style data-motion-block="mb-paparazzi-flash-cuts">
+  .mb-paparazzi {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 24px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, 0 24px 60px color-mix(in srgb, var(--ink) 12%, transparent));
+    user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif;
+  }
+  .mb-paparazzi:focus-visible {
+    box-shadow: 0 0 0 2px var(--ink), var(--shadow-elevated, 0 24px 60px color-mix(in srgb, var(--ink) 12%, transparent));
+  }
+  .mb-paparazzi__viewport {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    transform-origin: center center;
+    will-change: transform, filter;
+  }
+  .mb-paparazzi__scene {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 50%;
+    will-change: transform;
+  }
+  .mb-paparazzi__backdrop {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 70% at 50% 26%, color-mix(in srgb, var(--ink) 14%, var(--surface)) 0%, var(--surface-subtle, var(--bg)) 62%, color-mix(in srgb, var(--ink) 88%, var(--bg)) 100%);
+  }
+  .mb-paparazzi__pops {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .mb-paparazzi__pop {
+    position: absolute;
+    width: 110px;
+    height: 110px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    opacity: 0;
+    background: radial-gradient(circle, var(--surface) 0%, color-mix(in srgb, var(--surface) 44%, transparent) 24%, transparent 66%);
+  }
+  .mb-paparazzi__card {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 390px;
+    height: 368px;
+    transform: translate(-50%, -50%);
+    border-radius: 26px;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 84% 48% at 32% 0%, color-mix(in srgb, var(--surface) 22%, transparent) 0%, transparent 72%),
+      linear-gradient(165deg, color-mix(in srgb, var(--ink) 84%, var(--surface)) 0%, var(--ink) 100%);
+    border: 1px solid color-mix(in srgb, var(--surface) 18%, transparent);
+    box-shadow: 0 38px 80px -28px color-mix(in srgb, var(--ink) 72%, transparent);
+  }
+  .mb-paparazzi__photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+  }
+  .mb-paparazzi__photo:not([src]),
+  .mb-paparazzi__photo[src=""] {
+    opacity: 0;
+  }
+  .mb-paparazzi__card-tint {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--ink) 18%, transparent) 0%, color-mix(in srgb, var(--ink) 32%, transparent) 52%, color-mix(in srgb, var(--ink) 82%, transparent) 100%);
+  }
+  .mb-paparazzi__card-copy {
+    position: absolute;
+    left: 28px;
+    right: 28px;
+    bottom: 28px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .mb-paparazzi__award {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    color: var(--accent-warm, var(--surface));
+    margin-bottom: 6px;
+  }
+  .mb-paparazzi__ctitle {
+    margin: 0;
+    font-size: 56px;
+    font-weight: 850;
+    letter-spacing: -0.055em;
+    line-height: 0.92;
+    color: var(--surface);
+  }
+  .mb-paparazzi__csub {
+    margin: 8px 0 0;
+    font-size: 13.5px;
+    font-weight: 560;
+    color: color-mix(in srgb, var(--surface) 78%, transparent);
+  }
+  .mb-paparazzi__vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse 74% 72% at 50% 50%, transparent 44%, color-mix(in srgb, var(--ink) 44%, transparent) 100%);
+    z-index: 2;
+  }
+  .mb-paparazzi__hud {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 3;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .mb-paparazzi__corner {
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    border-color: color-mix(in srgb, var(--surface) 58%, transparent);
+    border-style: solid;
+    border-width: 0;
+  }
+  .mb-paparazzi__corner--tl { left: 26px; top: 24px; border-top-width: 2px; border-left-width: 2px; }
+  .mb-paparazzi__corner--tr { right: 26px; top: 24px; border-top-width: 2px; border-right-width: 2px; }
+  .mb-paparazzi__corner--bl { left: 26px; bottom: 24px; border-bottom-width: 2px; border-left-width: 2px; }
+  .mb-paparazzi__corner--br { right: 26px; bottom: 24px; border-bottom-width: 2px; border-right-width: 2px; }
+  .mb-paparazzi__af {
+    position: absolute;
+    opacity: 0;
+    will-change: left, top, width, height, opacity;
+  }
+  .mb-paparazzi__af-arm {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    border-color: var(--surface);
+    border-style: solid;
+    border-width: 0;
+  }
+  .mb-paparazzi__af-arm--tl { left: 0; top: 0; border-top-width: 2.5px; border-left-width: 2.5px; }
+  .mb-paparazzi__af-arm--tr { right: 0; top: 0; border-top-width: 2.5px; border-right-width: 2.5px; }
+  .mb-paparazzi__af-arm--bl { left: 0; bottom: 0; border-bottom-width: 2.5px; border-left-width: 2.5px; }
+  .mb-paparazzi__af-arm--br { right: 0; bottom: 0; border-bottom-width: 2.5px; border-right-width: 2.5px; }
+  .mb-paparazzi__top-l {
+    position: absolute;
+    left: 42px;
+    top: 34px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: color-mix(in srgb, var(--surface) 84%, transparent);
+    text-shadow: 0 1px 6px color-mix(in srgb, var(--ink) 50%, transparent);
+  }
+  .mb-paparazzi__rec-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent-warm, var(--accent));
+    display: inline-block;
+  }
+  .mb-paparazzi__top-r {
+    position: absolute;
+    right: 42px;
+    top: 32px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: color-mix(in srgb, var(--surface) 84%, transparent);
+    text-shadow: 0 1px 6px color-mix(in srgb, var(--ink) 50%, transparent);
+  }
+  .mb-paparazzi__charge-ring {
+    position: relative;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: conic-gradient(var(--accent-warm, var(--surface)) 360deg, color-mix(in srgb, var(--surface) 24%, transparent) 0deg);
+  }
+  .mb-paparazzi__charge-hole {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--ink) 78%, transparent);
+    display: block;
+  }
+  .mb-paparazzi__bot-l {
+    position: absolute;
+    left: 42px;
+    bottom: 34px;
+    display: flex;
+    gap: 16px;
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0.06em;
+    color: color-mix(in srgb, var(--surface) 82%, transparent);
+    text-shadow: 0 1px 6px color-mix(in srgb, var(--ink) 50%, transparent);
+  }
+  .mb-paparazzi__ev {
+    opacity: 0.56;
+  }
+  .mb-paparazzi__bot-r {
+    position: absolute;
+    right: 42px;
+    bottom: 30px;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 12px;
+    color: color-mix(in srgb, var(--surface) 90%, transparent);
+    text-shadow: 0 1px 6px color-mix(in srgb, var(--ink) 50%, transparent);
+  }
+  .mb-paparazzi__saved {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: var(--accent-warm, var(--surface));
+    opacity: 0;
+  }
+  .mb-paparazzi__counter {
+    font-size: 20px;
+    font-weight: 780;
+    font-variant-numeric: tabular-nums;
+  }
+  .mb-paparazzi__flash {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(ellipse 84% 92% at 50% 45%, var(--surface) 0%, var(--surface) 44%, color-mix(in srgb, var(--surface) 86%, transparent) 100%);
+  }
+  .mb-paparazzi__cue {
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    z-index: 5;
+    font-size: 11px;
+    font-weight: 550;
+    color: color-mix(in srgb, var(--surface) 86%, transparent);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 46%, transparent);
+    border: 1px solid color-mix(in srgb, var(--surface) 22%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    pointer-events: none;
+  }
+  [data-preview-theme="obsidian"] .mb-paparazzi__backdrop {
+    background:
+      radial-gradient(ellipse 60% 70% at 50% 26%, color-mix(in srgb, var(--ink) 12%, var(--surface)) 0%, var(--surface) 52%, var(--bg) 100%);
+  }
+  [data-preview-theme="obsidian"] .mb-paparazzi__card {
+    background:
+      radial-gradient(ellipse 84% 48% at 32% 0%, color-mix(in srgb, var(--ink) 16%, transparent) 0%, transparent 72%),
+      linear-gradient(165deg, color-mix(in srgb, var(--surface) 88%, var(--ink)) 0%, var(--bg) 100%);
+    border-color: color-mix(in srgb, var(--ink) 16%, transparent);
+  }
+  [data-preview-theme="obsidian"] .mb-paparazzi__card-tint {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 18%, transparent) 0%, color-mix(in srgb, var(--bg) 36%, transparent) 52%, color-mix(in srgb, var(--bg) 82%, transparent) 100%);
+  }
+  [data-preview-theme="obsidian"] .mb-paparazzi__ctitle,
+  [data-preview-theme="obsidian"] .mb-paparazzi__bot-r {
+    color: var(--ink);
+  }
+  [data-preview-theme="obsidian"] .mb-paparazzi__csub,
+  [data-preview-theme="obsidian"] .mb-paparazzi__top-l,
+  [data-preview-theme="obsidian"] .mb-paparazzi__top-r,
+  [data-preview-theme="obsidian"] .mb-paparazzi__bot-l {
+    color: color-mix(in srgb, var(--ink) 84%, transparent);
+    text-shadow: 0 1px 6px color-mix(in srgb, var(--bg) 72%, transparent);
+  }
+  [data-preview-theme="obsidian"] .mb-paparazzi__corner {
+    border-color: color-mix(in srgb, var(--ink) 58%, transparent);
+  }
+  [data-preview-theme="obsidian"] .mb-paparazzi__af-arm {
+    border-color: var(--ink);
+  }
+  [data-preview-theme="obsidian"] .mb-paparazzi__pop {
+    background: radial-gradient(circle, var(--ink) 0%, color-mix(in srgb, var(--ink) 44%, transparent) 24%, transparent 66%);
+  }
+  [data-preview-theme="obsidian"] .mb-paparazzi__charge-hole {
+    background: color-mix(in srgb, var(--bg) 84%, transparent);
+  }
+  [data-preview-theme="obsidian"] .mb-paparazzi__vignette {
+    background: radial-gradient(ellipse 74% 72% at 50% 50%, transparent 44%, color-mix(in srgb, var(--bg) 62%, transparent) 100%);
+  }
+  [data-preview-theme="obsidian"] .mb-paparazzi__flash {
+    background: radial-gradient(ellipse 84% 92% at 50% 45%, var(--ink) 0%, var(--ink) 44%, color-mix(in srgb, var(--ink) 86%, transparent) 100%);
+  }
+  [data-preview-theme="obsidian"] .mb-paparazzi__cue {
+    color: color-mix(in srgb, var(--ink) 86%, transparent);
+    background: color-mix(in srgb, var(--bg) 56%, transparent);
+    border-color: color-mix(in srgb, var(--ink) 20%, transparent);
+  }
+  @media (max-width: 640px) {
+    .mb-paparazzi {
+      border-radius: 18px;
+      min-height: 390px;
+    }
+    .mb-paparazzi__card {
+      width: 270px;
+      height: 290px;
+    }
+    .mb-paparazzi__ctitle {
+      font-size: 40px;
+    }
+    .mb-paparazzi__bot-l {
+      font-size: 9.5px;
+      gap: 10px;
+      left: 24px;
+    }
+    .mb-paparazzi__bot-r {
+      right: 24px;
+    }
+    .mb-paparazzi__cue {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-paparazzi__viewport,
+    .mb-paparazzi__scene {
+      transform: none !important;
+      filter: none !important;
+    }
+    .mb-paparazzi__flash,
+    .mb-paparazzi__pops,
+    .mb-paparazzi__af {
+      opacity: 0 !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-paparazzi-flash-cuts">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-paparazzi-flash-cuts"] = function mountPaparazziFlashCuts(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const viewport = root.querySelector(".mb-paparazzi__viewport");
+    const scene = root.querySelector(".mb-paparazzi__scene");
+    const pops = Array.from(root.querySelectorAll(".mb-paparazzi__pop"));
+    const afBox = root.querySelector(".mb-paparazzi__af");
+    const afArms = Array.from(root.querySelectorAll(".mb-paparazzi__af-arm"));
+    const chargeRing = root.querySelector(".mb-paparazzi__charge-ring");
+    const chargeLbl = root.querySelector(".mb-paparazzi__charge-lbl");
+    const counterEl = root.querySelector(".mb-paparazzi__counter");
+    const savedEl = root.querySelector(".mb-paparazzi__saved");
+    const flashEl = root.querySelector(".mb-paparazzi__flash");
+
+    const TOTAL_FRAMES = 140;
+    const F1 = 30;
+    const F2 = 52;
+    const F3 = 70;
+    const FLASHES = [F1, F2, F3];
+    const SETTLE = 6;
+    const DECAY = typeof opts.flash_decay_frames === "number" ? opts.flash_decay_frames : 4;
+    const BLOOM = 7;
+    const AF_LEAD = 8;
+    const CLOSE_ZOOM = typeof opts.close_zoom === "number" ? opts.close_zoom : 2.1;
+
+    const POP_DEFS = [
+      { f: 3, x: 16, y: 28 },
+      { f: 11, x: 84, y: 24 },
+      { f: 19, x: 22, y: 74 },
+      { f: 25, x: 82, y: 68 },
+    ];
+    pops.forEach((p, i) => {
+      if (!POP_DEFS[i]) return;
+      p.style.left = `${POP_DEFS[i].x}%`;
+      p.style.top = `${POP_DEFS[i].y}%`;
+    });
+
+    const hash = (i) => {
+      const s = Math.sin(i * 127.3 + 11.7) * 43758.5453;
+      return s - Math.floor(s);
+    };
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp(u - x / dx, 0, 1);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    const easeOut = bezier(0.16, 1, 0.3, 1);
+    const easeSnappy = bezier(0.2, 0.9, 0.25, 1);
+    const easeSmooth = bezier(0.45, 0, 0.2, 1);
+    const ramp = (f, start, dur, fn) => fn(clamp((f - start) / dur, 0, 1));
+
+    // Sequential crops of the same hero frame: Wide -> Mid Card -> Tight Detail
+    const CROPS = [
+      { scale: 1.0, tx: 0, ty: 0 },
+      { scale: 1.48, tx: 0, ty: -6 },
+      { scale: CLOSE_ZOOM, tx: 22, ty: -38 },
+    ];
+
+    let g = { w: 924, h: 520 };
+    function layout() {
+      const rect = root.getBoundingClientRect();
+      g = { w: Math.max(280, rect.width || 924), h: Math.max(300, rect.height || 520) };
+    }
+
+    function applyFrame(f) {
+      if (reduced) {
+        if (scene) scene.style.transform = `translate(0px, -24px) scale(1.65)`;
+        if (counterEl) counterEl.textContent = "026";
+        if (savedEl) savedEl.style.opacity = "1";
+        return;
+      }
+
+      let seg = -1;
+      for (let i = 0; i < FLASHES.length; i++) {
+        if (f >= FLASHES[i]) seg = i;
+      }
+
+      // Live pre-roll slow push & ambient camera pop glints
+      const liveScale = mix(1.03, 1.09, ramp(f, 0, F1, easeSmooth));
+      let popLift = 0;
+      pops.forEach((el, i) => {
+        const def = POP_DEFS[i];
+        const t = f - def.f;
+        if (seg === -1 && t >= 0 && t <= 3.2) {
+          const a = 1 - t / 3.2;
+          el.style.opacity = a.toFixed(3);
+          popLift = Math.max(popLift, 0.08 * a);
+        } else {
+          el.style.opacity = "0";
+        }
+      });
+
+      // Active crop: exact hard cut (zero crossfade!)
+      if (scene) {
+        if (seg === -1) {
+          scene.style.transform = `translate(0px, 0px) scale(${liveScale.toFixed(5)})`;
+        } else {
+          const c = CROPS[seg];
+          scene.style.transform = `translate(${c.tx}px, ${c.ty}px) scale(${c.scale.toFixed(4)})`;
+        }
+      }
+
+      // Flash recoil settle & radial strobe
+      let settleScale = 1;
+      let settleY = 0;
+      let bloom = 0;
+      if (seg >= 0) {
+        const t = 1 - ramp(f, FLASHES[seg], SETTLE, easeOut);
+        settleScale = 1 + 0.03 * t;
+        settleY = -10 * t;
+        bloom = 1 - ramp(f, FLASHES[seg], BLOOM, easeOut);
+      }
+
+      let flash = 0;
+      let inFlash = false;
+      for (const fl of FLASHES) {
+        if (f >= fl && f <= fl + DECAY) {
+          flash = Math.max(flash, 0.95 * (1 - ramp(f, fl, DECAY, easeOut)));
+          if (f < fl + DECAY) inFlash = true;
+        }
+      }
+      const jx = inFlash ? 2 * (hash(Math.floor(f) * 7 + 1) * 2 - 1) : 0;
+      const jy = inFlash ? 2 * (hash(Math.floor(f) * 13 + 5) * 2 - 1) : 0;
+      const holdPush = seg === 2 ? mix(1, 1.015, ramp(f, F3 + SETTLE, 64, easeSmooth)) : 1;
+
+      if (viewport) {
+        viewport.style.transform = `translate(${jx.toFixed(2)}px, ${(jy + settleY).toFixed(2)}px) scale(${(settleScale * holdPush).toFixed(5)})`;
+        if (seg >= 0) {
+          viewport.style.filter = `brightness(${(1 + 0.22 * bloom).toFixed(3)}) contrast(${(1.07 - 0.14 * bloom).toFixed(3)}) saturate(${(0.84 - 0.18 * bloom).toFixed(3)})`;
+        } else if (popLift > 0) {
+          viewport.style.filter = `brightness(${(1 + popLift).toFixed(3)})`;
+        } else {
+          viewport.style.filter = "none";
+        }
+      }
+
+      if (flashEl) flashEl.style.opacity = flash > 0.004 ? flash.toFixed(3) : "0";
+
+      const isDark = root.closest('[data-preview-theme="obsidian"]') !== null;
+      const hiTok = isDark ? "var(--ink)" : "var(--surface)";
+
+      // Autofocus anticipation box shrinks onto next cut target 8f before flash
+      const nextIdx = seg + 1;
+      if (afBox && nextIdx < FLASHES.length) {
+        const fNext = FLASHES[nextIdx];
+        const start = fNext - AF_LEAD;
+        if (f >= start && f < fNext) {
+          const p = ramp(f, start, 6, easeSnappy);
+          const k = mix(1.32, 1, p);
+          const baseW = nextIdx === 0 ? g.w * 0.48 : nextIdx === 1 ? g.w * 0.36 : g.w * 0.25;
+          const baseH = nextIdx === 0 ? g.h * 0.72 : nextIdx === 1 ? g.h * 0.56 : g.h * 0.42;
+          const cx = nextIdx === 2 ? g.w * 0.46 : g.w * 0.5;
+          const cy = nextIdx === 2 ? g.h * 0.62 : g.h * 0.5;
+          const bw = baseW * k;
+          const bh = baseH * k;
+          const locked = f >= fNext - 3;
+          afBox.style.opacity = locked ? "1" : "0.86";
+          afBox.style.left = `${(cx - bw / 2).toFixed(1)}px`;
+          afBox.style.top = `${(cy - bh / 2).toFixed(1)}px`;
+          afBox.style.width = `${bw.toFixed(1)}px`;
+          afBox.style.height = `${bh.toFixed(1)}px`;
+          afArms.forEach((a) => {
+            a.style.borderColor = locked ? `var(--accent-warm, ${hiTok})` : hiTok;
+          });
+        } else {
+          afBox.style.opacity = "0";
+        }
+      } else if (afBox) {
+        afBox.style.opacity = "0";
+      }
+
+      // HUD telemetry updates
+      const shots = 23 + Math.max(0, seg + 1);
+      if (counterEl) counterEl.textContent = String(shots).padStart(3, "0");
+
+      const lastFl = seg >= 0 ? FLASHES[seg] : -40;
+      const charge = clamp((f - lastFl) / 16, 0, 1);
+      const deg = charge * 360;
+      if (chargeRing) {
+        chargeRing.style.background = `conic-gradient(${charge >= 1 ? `var(--accent-warm, ${hiTok})` : hiTok} ${deg.toFixed(1)}deg, color-mix(in srgb, ${hiTok} 24%, transparent) 0deg)`;
+      }
+      if (chargeLbl) {
+        chargeLbl.textContent = charge >= 1 ? "FLASH READY" : "CHARGING";
+        chargeLbl.style.color = charge >= 1 ? `var(--accent-warm, ${hiTok})` : `color-mix(in srgb, ${hiTok} 64%, transparent)`;
+      }
+      if (savedEl) {
+        savedEl.style.opacity = ramp(f, 84, 12, easeOut).toFixed(3);
+      }
+    }
+
+    let lastFrame = reduced ? TOTAL_FRAMES : 0;
+    let rafId = 0;
+    let externalControl = false;
+    let cycleStartTs = performance.now();
+
+    function tickAuto(now) {
+      if (externalControl || reduced) return;
+      const elapsedSec = (now - cycleStartTs) / 1000;
+      const cycleDurSec = 4.9;
+      lastFrame = Math.min(TOTAL_FRAMES, (elapsedSec % cycleDurSec) * 30);
+      applyFrame(lastFrame);
+      rafId = requestAnimationFrame(tickAuto);
+    }
+
+    function tickReplay(now) {
+      const f = ((now - cycleStartTs) / 1000) * 30;
+      lastFrame = Math.min(TOTAL_FRAMES, f);
+      applyFrame(lastFrame);
+      if (f < TOTAL_FRAMES) {
+        rafId = requestAnimationFrame(tickReplay);
+      } else {
+        rafId = 0;
+      }
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      externalControl = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      cycleStartTs = performance.now();
+      lastFrame = 0;
+      applyFrame(0);
+      rafId = requestAnimationFrame(tickReplay);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          layout();
+          applyFrame(lastFrame);
+        })
+      : null;
+    if (ro) ro.observe(root);
+
+    layout();
+    applyFrame(lastFrame);
+    if (!reduced) {
+      rafId = requestAnimationFrame(tickAuto);
+    }
+
+    function setProgress(t) {
+      externalControl = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastFrame = p * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+      },
+    };
+  };
+</script>

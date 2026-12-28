@@ -1,0 +1,752 @@
+<!-- MOTION BLOCK: mb-outline-word-fill | ShotCraft Apache-2.0 (outline-word-fill) + DesignPod Ethereal Mist & Obsidian | High-DPI Canvas orbital reticle + frame-54 hard-cut fill -->
+<section
+  class="mb-outline"
+  data-motion-id="mb-outline-word-fill"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播空心字收缩锁定瞬时点亮动效"
+>
+  <div class="mb-outline__stage-bg" aria-hidden="true">
+    <div class="mb-outline__keylight"></div>
+    <div class="mb-outline__grain"></div>
+  </div>
+
+  <div class="mb-outline__cam">
+    <canvas class="mb-outline__canvas" aria-hidden="true"></canvas>
+
+    <div class="mb-outline__readout mb-outline__readout--left">
+      <span class="mb-outline__rlabel" data-slot="before_label">BEFORE</span>
+      <span class="mb-outline__rval" data-slot="before_value">1 week</span>
+    </div>
+
+    <div class="mb-outline__readout mb-outline__readout--right">
+      <span class="mb-outline__rlabel" data-slot="after_label">AFTER</span>
+      <span class="mb-outline__rval mb-outline__rval--after" data-slot="after_value">4 hrs</span>
+    </div>
+
+    <div class="mb-outline__eyebrow" data-slot="eyebrow">
+      <span class="mb-outline__badge" aria-hidden="true"></span>
+      <span>designpod</span>
+    </div>
+
+    <div class="mb-outline__word-wrap" aria-live="polite">
+      <span class="mb-outline__word mb-outline__word--stroke" data-slot="word">Faster</span>
+      <span class="mb-outline__word mb-outline__word--solid" aria-hidden="true">Faster</span>
+    </div>
+
+    <p class="mb-outline__subtitle" data-slot="subtitle">One prompt to a finished shot.</p>
+  </div>
+
+  <footer class="mb-outline__meta">
+    <span class="mb-outline__tag">
+      <span class="mb-outline__dot" aria-hidden="true"></span>
+      <span class="mb-outline__status">CALIBRATING · F54</span>
+    </span>
+    <span class="mb-outline__cue">点击画面重播</span>
+  </footer>
+</section>
+<style data-motion-block="mb-outline-word-fill">
+  .mb-outline {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 340px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+  }
+  .mb-outline:focus-visible {
+    box-shadow:
+      0 0 0 2px var(--accent-warm, var(--ink)),
+      var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-outline__stage-bg {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .mb-outline__keylight {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(
+        circle at 50% 50%,
+        color-mix(in srgb, var(--accent-warm, var(--accent)) 18%, transparent) 0%,
+        color-mix(in srgb, var(--accent-soft, var(--accent)) 8%, transparent) 38%,
+        transparent 68%
+      );
+    opacity: 0.45;
+    will-change: opacity;
+  }
+  .mb-outline__grain {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--ink) 9%, transparent) 0.9px,
+      transparent 1.3px
+    );
+    background-size: 24px 24px;
+    -webkit-mask-image: radial-gradient(
+      ellipse 78% 72% at 50% 50%,
+      rgba(0, 0, 0, 0.55) 0%,
+      transparent 86%
+    );
+    mask-image: radial-gradient(
+      ellipse 78% 72% at 50% 50%,
+      rgba(0, 0, 0, 0.55) 0%,
+      transparent 86%
+    );
+    opacity: 0.7;
+  }
+  .mb-outline__cam {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 50%;
+    will-change: transform;
+  }
+  .mb-outline__canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .mb-outline__readout {
+    position: absolute;
+    top: calc(50% - 34px);
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: clamp(11px, 1.3vw, 13.5px);
+    font-weight: 560;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    will-change: opacity, transform;
+  }
+  .mb-outline__readout--left {
+    left: clamp(18px, 4.4%, 44px);
+  }
+  .mb-outline__readout--right {
+    right: clamp(18px, 4.4%, 44px);
+    text-align: right;
+  }
+  .mb-outline__rval {
+    color: color-mix(in srgb, var(--ink) 72%, var(--muted));
+    font-weight: 680;
+  }
+  .mb-outline.is-lit .mb-outline__rval--after {
+    color: var(--accent-warm, var(--ink));
+  }
+  .mb-outline__eyebrow {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(50% - clamp(76px, 15.5vh, 96px));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: clamp(11px, 1.3vw, 13px);
+    font-weight: 620;
+    letter-spacing: 0.16em;
+    color: var(--muted);
+    opacity: 0;
+    pointer-events: none;
+    will-change: opacity, transform;
+  }
+  .mb-outline__badge {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    transform: rotate(45deg);
+    background: var(--accent-warm, var(--ink));
+  }
+  .mb-outline__word-wrap {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -52%) scale(3.2);
+    transform-origin: center center;
+    white-space: nowrap;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+  /* Static sans prevents variable-font internal overlapping contour artifacts under text-stroke */
+  .mb-outline__word {
+    display: block;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: clamp(54px, 9.8vw, 96px);
+    font-weight: 500;
+    letter-spacing: 0.005em;
+    line-height: 1;
+    user-select: none;
+  }
+  .mb-outline__word--stroke {
+    color: transparent;
+    -webkit-text-stroke: 2px var(--muted);
+    will-change: opacity, filter;
+  }
+  .mb-outline__word--solid {
+    position: absolute;
+    inset: 0;
+    color: var(--ink);
+    opacity: 0;
+  }
+  .mb-outline__subtitle {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    top: calc(50% + clamp(54px, 11vh, 72px));
+    margin: 0;
+    text-align: center;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+    font-size: clamp(13.5px, 1.8vw, 17px);
+    font-weight: 460;
+    letter-spacing: -0.01em;
+    color: var(--muted);
+    opacity: 0;
+    pointer-events: none;
+    will-change: opacity, transform;
+  }
+  .mb-outline__meta {
+    position: absolute;
+    left: 22px;
+    right: 22px;
+    bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .mb-outline__tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-outline__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--muted);
+    transition: background-color 140ms ease, transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .mb-outline.is-lit .mb-outline__dot {
+    background: var(--accent-warm, var(--ink));
+    transform: scale(1.3);
+  }
+  .mb-outline__cue {
+    font-size: 11.5px;
+    color: var(--muted);
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+    border: 1px solid var(--line);
+  }
+  @media (max-width: 640px) {
+    .mb-outline {
+      border-radius: 20px;
+      min-height: 300px;
+    }
+    .mb-outline__word {
+      font-size: clamp(44px, 13vw, 66px);
+    }
+    .mb-outline__readout {
+      display: none;
+    }
+    .mb-outline__meta {
+      left: 16px;
+      right: 16px;
+      bottom: 14px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-outline__word-wrap {
+      opacity: 1 !important;
+      transform: translate(-50%, -52%) scale(1) !important;
+    }
+    .mb-outline__word--stroke {
+      opacity: 0 !important;
+    }
+    .mb-outline__word--solid,
+    .mb-outline__eyebrow,
+    .mb-outline__subtitle,
+    .mb-outline__readout {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    .mb-outline__rval--after {
+      color: var(--accent-warm, var(--ink)) !important;
+    }
+    .mb-outline__dot {
+      transition: none;
+      background: var(--accent-warm, var(--ink)) !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-outline-word-fill">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-outline-word-fill"] = function mountOutlineWordFill(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const camEl = root.querySelector(".mb-outline__cam");
+    const keylightEl = root.querySelector(".mb-outline__keylight");
+    const canvas = root.querySelector(".mb-outline__canvas");
+    const ctx = canvas ? canvas.getContext("2d") : null;
+    const wordWrap = root.querySelector(".mb-outline__word-wrap");
+    const strokeEl = root.querySelector(".mb-outline__word--stroke");
+    const solidEl = root.querySelector(".mb-outline__word--solid");
+    const eyebrowEl = root.querySelector(".mb-outline__eyebrow");
+    const subtitleEl = root.querySelector(".mb-outline__subtitle");
+    const leftRead = root.querySelector(".mb-outline__readout--left");
+    const rightRead = root.querySelector(".mb-outline__readout--right");
+    const afterVal = root.querySelector(".mb-outline__rval--after");
+    const statusEl = root.querySelector(".mb-outline__status");
+
+    // Keep solid overlay synchronized with slot text
+    if (strokeEl && solidEl) {
+      solidEl.textContent = strokeEl.textContent;
+    }
+
+    const TOTAL_FRAMES = 96;
+    const HOLD_FRAMES = 40;
+    const POP = typeof opts.pop_frame === "number" ? Math.round(Math.max(40, Math.min(72, opts.pop_frame))) : 54;
+    const START_SC = typeof opts.start_scale === "number" ? Math.max(2.0, Math.min(3.8, opts.start_scale)) : 3.2;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp(u - x / dx, 0, 1);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    const easeSnappy = bezier(0.16, 0.92, 0.22, 1);
+    const easeOut = bezier(0.16, 1, 0.3, 1);
+    const easeSwift = bezier(0.32, 0, 0.2, 1);
+
+    function ramp(f, start, dur, easeFn) {
+      return easeFn(clamp((f - start) / dur, 0, 1));
+    }
+
+    // Color parsing helper supporting hex, rgb(), rgba() from computed CSS variables
+    const colorProbe = document.createElement("canvas");
+    colorProbe.width = 1;
+    colorProbe.height = 1;
+    const probeCtx = colorProbe.getContext("2d", { willReadFrequently: true });
+    const colorCache = new Map();
+
+    function tokenToRgb(name, fallbackRgb) {
+      const raw = getComputedStyle(root).getPropertyValue(name).trim();
+      if (!raw) return fallbackRgb;
+      if (colorCache.has(raw)) return colorCache.get(raw);
+      if (!probeCtx) return fallbackRgb;
+      probeCtx.clearRect(0, 0, 1, 1);
+      probeCtx.fillStyle = "transparent";
+      probeCtx.fillStyle = raw;
+      probeCtx.fillRect(0, 0, 1, 1);
+      const d = probeCtx.getImageData(0, 0, 1, 1).data;
+      const rgb = [d[0], d[1], d[2]];
+      colorCache.set(raw, rgb);
+      return rgb;
+    }
+
+    function lerpRgb(a, b, t, alpha = 1) {
+      const r = Math.round(mix(a[0], b[0], t));
+      const g = Math.round(mix(a[1], b[1], t));
+      const bl = Math.round(mix(a[2], b[2], t));
+      return alpha >= 0.999 ? `rgb(${r},${g},${bl})` : `rgba(${r},${g},${bl},${alpha.toFixed(3)})`;
+    }
+
+    let width = 924;
+    let height = 520;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    function resize() {
+      if (!canvas) return;
+      const rect = root.getBoundingClientRect();
+      width = Math.max(280, Math.round(rect.width || 924));
+      height = Math.max(240, Math.round(rect.height || 520));
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+    }
+
+    function wordScaleAt(f) {
+      return mix(START_SC, 1, ramp(f, 2, 11, easeSnappy));
+    }
+
+    function drawHud(state) {
+      if (!ctx || !canvas) return;
+      const { f, cin, shrink, ext, warm, lit, flash, lock, shock, rotDeg, rotInDeg } = state;
+      const cx = width * 0.5;
+      const cy = height * 0.5;
+      const compact = width < 640;
+      const ringR = Math.max(92, Math.min(height * 0.37, width * (compact ? 0.34 : 0.22), 192));
+
+      const inkRgb = tokenToRgb("--ink", [24, 24, 28]);
+      const mutedRgb = tokenToRgb("--muted", [122, 124, 134]);
+      const warmRgb = tokenToRgb("--accent-warm", inkRgb);
+      const softRgb = tokenToRgb("--accent-soft", warmRgb);
+
+      // Primary line color warms slightly then locks cleanly onto accent-warm
+      const lineRgb = lit
+        ? [mix(mutedRgb[0], warmRgb[0], lock), mix(mutedRgb[1], warmRgb[1], lock), mix(mutedRgb[2], warmRgb[2], lock)]
+        : [mix(mutedRgb[0], warmRgb[0], warm * 0.48), mix(mutedRgb[1], warmRgb[1], warm * 0.48), mix(mutedRgb[2], warmRgb[2], warm * 0.48)];
+      const lineColor = `rgb(${Math.round(lineRgb[0])},${Math.round(lineRgb[1])},${Math.round(lineRgb[2])})`;
+
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      // Single shockwave expanding outward from ring edge on hard-cut lock (14f)
+      if (lit && shock < 1) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, ringR + shock * 76, 0, Math.PI * 2);
+        ctx.strokeStyle = lerpRgb(warmRgb, softRgb, shock * 0.4, 0.55 * (1 - shock));
+        ctx.lineWidth = 1.5 + 5.5 * (1 - shock);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Orbital dashed ring + counter-rotating 72-tick compass ring
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(mix(2.6, 1, shrink), mix(2.6, 1, shrink));
+      ctx.globalAlpha = cin;
+
+      // Primary dashed circle (brakes to lock on POP)
+      ctx.save();
+      ctx.rotate((rotDeg * Math.PI) / 180);
+      ctx.beginPath();
+      ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+      ctx.strokeStyle = lineColor;
+      ctx.lineWidth = 1.75;
+      ctx.setLineDash([12, 10]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 4 cardinal registration ticks
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = "round";
+      for (let i = 0; i < 4; i++) {
+        ctx.save();
+        ctx.rotate((i * Math.PI) / 2);
+        ctx.beginPath();
+        ctx.moveTo(0, -(ringR + 12));
+        ctx.lineTo(0, -(ringR - 6));
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // Inner 72-tick compass ring (counter-rotates softly even during hold)
+      const innerR = ringR - 18;
+      ctx.save();
+      ctx.rotate((rotInDeg * Math.PI) / 180);
+      ctx.beginPath();
+      ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+      ctx.strokeStyle = lerpRgb(lineRgb, mutedRgb, 0.25, 0.34);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      for (let i = 0; i < 72; i++) {
+        const major = i % 6 === 0;
+        const a = (i * 5 * Math.PI) / 180;
+        ctx.beginPath();
+        ctx.moveTo(Math.sin(a) * innerR, -Math.cos(a) * innerR);
+        ctx.lineTo(Math.sin(a) * (innerR - (major ? 12 : 5)), -Math.cos(a) * (innerR - (major ? 12 : 5)));
+        ctx.strokeStyle = lerpRgb(lineRgb, inkRgb, major ? 0.15 : 0, major ? 0.66 : 0.28);
+        ctx.lineWidth = major ? 1.6 : 1;
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.restore();
+
+      // Flanking horizontal dashed sightlines extending inward to ringR + 20px
+      const sightEnd = Math.max(24, cx - ringR - 20);
+      if (ext > 0.005) {
+        const len = sightEnd * ext;
+        ctx.save();
+        ctx.globalAlpha = ext * 0.9;
+        ctx.strokeStyle = lineColor;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([8, 7]);
+
+        // Left
+        ctx.beginPath();
+        ctx.moveTo(0, cy);
+        ctx.lineTo(len, cy);
+        ctx.stroke();
+
+        // Right
+        ctx.beginPath();
+        ctx.moveTo(width, cy);
+        ctx.lineTo(width - len, cy);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+        // End crosshair dots
+        ctx.fillStyle = lineColor;
+        ctx.beginPath();
+        ctx.arc(len, cy, 3.2, 0, Math.PI * 2);
+        ctx.arc(width - len, cy, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Flash bloom pulse behind the word right on frame POP
+      if (flash > 0.01) {
+        const grad = ctx.createRadialGradient(cx, cy, 6, cx, cy, ringR * 0.92);
+        grad.addColorStop(0, lerpRgb(warmRgb, softRgb, 0.35, 0.22 * flash));
+        grad.addColorStop(1, lerpRgb(warmRgb, softRgb, 0.5, 0));
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, ringR * 0.92, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+
+      // Return colors so DOM outline stroke matches canvas precisely
+      return {
+        strokeColor: lerpRgb(mutedRgb, warmRgb, warm),
+        warmGlow: warm > 0.01 ? lerpRgb(warmRgb, softRgb, 0.25, 0.45 * warm) : "",
+        flashGlow: lerpRgb(warmRgb, softRgb, 0.15, 0.62 * flash),
+        ambientGlow: lerpRgb(warmRgb, softRgb, 0.3, 0.18),
+        f,
+      };
+    }
+
+    function applyFrame(f) {
+      if (reduced) {
+        drawHud({
+          f: TOTAL_FRAMES,
+          cin: 1,
+          shrink: 1,
+          ext: 1,
+          warm: 1,
+          lit: 1,
+          flash: 0,
+          lock: 0.65,
+          shock: 1,
+          rotDeg: 0,
+          rotInDeg: 0,
+        });
+        root.classList.add("is-lit");
+        if (statusEl) statusEl.textContent = "LOCKED · SOLID";
+        return;
+      }
+
+      const born = ramp(f, 2, 6, easeOut);
+      const ws = wordScaleAt(f);
+      const zoomBlur = Math.min(5.5, Math.abs(wordScaleAt(f + 0.5) - wordScaleAt(f - 0.5)) * 8.5);
+      const cin = ramp(f, 8, 10, easeOut);
+      const shrink = ramp(f, 8, 44, easeOut);
+      const ext = ramp(f, 28, 18, easeOut);
+      const warm = ramp(f, 44, 9, easeSwift);
+      const lit = f >= POP ? 1 : 0; // Frame-exact hard cut! Zero slow fade.
+      const flash = lit * (1 - ramp(f, POP, 8, easeOut));
+      const lock = lit * (0.62 + 0.38 * flash);
+      const shock = ramp(f, POP, 14, easeOut);
+
+      // Main ring brakes to a crisp lock (+6° slip) when POP fires; inner compass continues drifting
+      const rotDeg = 0.22 * Math.min(f, POP) + (f > POP ? 6 * ramp(f, POP, 14, easeOut) : 0);
+      const rotInDeg = -0.14 * f;
+
+      const colors = drawHud({ f, cin, shrink, ext, warm, lit, flash, lock, shock, rotDeg, rotInDeg });
+
+      root.classList.toggle("is-lit", lit === 1);
+      if (statusEl) {
+        statusEl.textContent = lit ? "LOCKED · SOLID" : f >= 44 ? "PRE-HEAT · ARMED" : "CALIBRATING · F54";
+      }
+
+      if (keylightEl) {
+        keylightEl.style.opacity = (0.38 + 0.52 * flash + 0.16 * lit).toFixed(3);
+      }
+
+      if (wordWrap) {
+        wordWrap.style.opacity = born.toFixed(3);
+        wordWrap.style.transform = `translate(-50%, -52%) scale(${ws.toFixed(5)})`;
+      }
+
+      if (strokeEl && colors) {
+        strokeEl.style.opacity = String(1 - lit);
+        strokeEl.style.webkitTextStrokeColor = colors.strokeColor;
+        if (zoomBlur > 0.08) {
+          strokeEl.style.filter = `blur(${(zoomBlur / ws).toFixed(2)}px)`;
+        } else if (warm > 0.02 && !lit) {
+          strokeEl.style.filter = `drop-shadow(0 0 ${(8 * warm).toFixed(1)}px ${colors.warmGlow})`;
+        } else {
+          strokeEl.style.filter = "none";
+        }
+      }
+
+      if (solidEl && colors) {
+        solidEl.style.opacity = String(lit);
+        solidEl.style.textShadow =
+          lit && flash > 0.015
+            ? `0 0 ${(14 * flash).toFixed(1)}px color-mix(in srgb, var(--ink) ${Math.round(45 * flash)}%, transparent), 0 0 ${(38 * flash).toFixed(1)}px ${colors.flashGlow}`
+            : lit
+              ? `0 0 26px ${colors.ambientGlow}`
+              : "none";
+      }
+
+      if (leftRead) {
+        leftRead.style.opacity = ext.toFixed(3);
+        leftRead.style.transform = `translate3d(${((1 - ext) * -18).toFixed(2)}px, 0, 0)`;
+      }
+      if (rightRead) {
+        rightRead.style.opacity = ext.toFixed(3);
+        rightRead.style.transform = `translate3d(${((1 - ext) * 18).toFixed(2)}px, 0, 0)`;
+      }
+      if (afterVal && colors) {
+        afterVal.style.textShadow = lit && flash > 0.02 ? `0 0 ${(14 * flash).toFixed(1)}px ${colors.flashGlow}` : "none";
+      }
+
+      const sub0 = ramp(f, POP + 2, 14, easeSnappy);
+      const sub1 = ramp(f, POP + 5, 14, easeSnappy);
+      if (eyebrowEl) {
+        eyebrowEl.style.opacity = sub0.toFixed(3);
+        eyebrowEl.style.transform = `translate3d(0, ${((1 - sub0) * 12).toFixed(2)}px, 0)`;
+      }
+      if (subtitleEl) {
+        subtitleEl.style.opacity = sub1.toFixed(3);
+        subtitleEl.style.transform = `translate3d(0, ${((1 - sub1) * 12).toFixed(2)}px, 0)`;
+      }
+
+      if (camEl) {
+        const push = 1 + 0.014 * ramp(f, 0, TOTAL_FRAMES, easeSwift);
+        camEl.style.transform = `scale(${push.toFixed(5)})`;
+      }
+    }
+
+    let lastFrame = reduced ? TOTAL_FRAMES : 0;
+    let externalLocked = false;
+    let rafId = 0;
+    let startTs = performance.now();
+    let destroyed = false;
+
+    function tickLoop(now) {
+      if (destroyed || reduced || externalLocked) {
+        rafId = 0;
+        return;
+      }
+      const totalCycle = TOTAL_FRAMES + HOLD_FRAMES;
+      const elapsedF = (((now - startTs) / 1000) * 30) % totalCycle;
+      lastFrame = Math.min(TOTAL_FRAMES, elapsedF);
+      applyFrame(lastFrame);
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function startAuto() {
+      if (reduced || rafId) return;
+      startTs = performance.now();
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastFrame = p * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      externalLocked = false;
+      startTs = performance.now();
+      lastFrame = 0;
+      applyFrame(0);
+      if (!rafId) rafId = requestAnimationFrame(tickLoop);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+    root.setMotionProgress = setProgress;
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            resize();
+            applyFrame(lastFrame);
+          })
+        : null;
+    if (ro) ro.observe(root);
+
+    const mo =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => {
+            colorCache.clear();
+            applyFrame(lastFrame);
+          })
+        : null;
+    if (mo) {
+      mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
+      if (document.body) {
+        mo.observe(document.body, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
+      }
+    }
+
+    resize();
+    applyFrame(lastFrame);
+    if (!reduced) startAuto();
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        if (mo) mo.disconnect();
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

@@ -1,0 +1,787 @@
+<!-- MOTION BLOCK: mb-text-mask-zoom-portal | ShotCraft text-as-mask (Apache-2.0) + DesignPod Ethereal Mist & Obsidian -->
+<section
+  class="mb-tmask"
+  data-motion-id="mb-text-mask-zoom-portal"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播巨型字形镂空缩放穿门动效"
+>
+  <!-- Hidden source text slot for accessibility & dynamic canvas knockout -->
+  <span class="mb-tmask__word-src" data-slot="headline">SCALE</span>
+
+  <!-- Inner living hero scene visible through the typography aperture & full-bleed on takeover -->
+  <div class="mb-tmask__world">
+    <div class="mb-tmask__pan">
+      <img class="mb-tmask__photo" data-slot="photo_1" alt="字形镂空视窗内透出的工作室主视觉场景" />
+      <div class="mb-tmask__scrim" aria-hidden="true"></div>
+
+      <!-- Crisp atmospheric studio telemetry layer inside the aperture -->
+      <div class="mb-tmask__hud" aria-hidden="true">
+        <div class="mb-tmask__hud-top">
+          <div class="mb-tmask__hud-brand">
+            <span class="mb-tmask__live-dot"></span>
+            <span>Render throughput</span>
+            <span class="mb-tmask__pill">Live</span>
+          </div>
+          <span class="mb-tmask__hud-range">Last 24 hours</span>
+        </div>
+
+        <div class="mb-tmask__hud-band">
+          <div class="mb-tmask__kpi">
+            <span class="mb-tmask__kpi-label">FRAMES RENDERED</span>
+            <strong class="mb-tmask__kpi-val"><span class="mb-tmask__frames-num">1.92</span>M</strong>
+          </div>
+          <div class="mb-tmask__kpi">
+            <span class="mb-tmask__kpi-label">AVG SHOT</span>
+            <strong class="mb-tmask__kpi-val">42<small>s</small></strong>
+          </div>
+          <div class="mb-tmask__kpi mb-tmask__kpi--bars">
+            <span class="mb-tmask__kpi-label">QUEUE ENERGY</span>
+            <div class="mb-tmask__bars">
+              <span></span><span></span><span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="mb-tmask__hud-foot">
+          <div class="mb-tmask__progress-item">
+            <div class="mb-tmask__prog-meta"><span>opening</span><b>92%</b></div>
+            <div class="mb-tmask__prog-bar"><i style="width:92%"></i></div>
+          </div>
+          <div class="mb-tmask__progress-item">
+            <div class="mb-tmask__prog-meta"><span>camera</span><b>74%</b></div>
+            <div class="mb-tmask__prog-bar"><i style="width:74%"></i></div>
+          </div>
+          <div class="mb-tmask__progress-item">
+            <div class="mb-tmask__prog-meta"><span>transition</span><b>58%</b></div>
+            <div class="mb-tmask__prog-bar"><i style="width:58%"></i></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Crisp DPR-scaled knockout aperture canvas (uses live computed --surface + --bg) -->
+  <canvas class="mb-tmask__mask" aria-hidden="true"></canvas>
+
+  <!-- Subtle architectural typography chrome around the letter window -->
+  <div class="mb-tmask__eyebrow" data-slot="eyebrow">
+    <span class="mb-tmask__eyebrow-dot" aria-hidden="true"></span>
+    <span class="mb-tmask__eyebrow-text">designpod studio</span>
+  </div>
+
+  <p class="mb-tmask__subtitle" data-slot="subtitle">
+    From one frame to <strong>a finished launch film.</strong>
+  </p>
+
+  <footer class="mb-tmask__meta">
+    <span class="mb-tmask__tag">
+      <span class="mb-tmask__dot" aria-hidden="true"></span>
+      MASK PORTAL · LOG T^1.8
+    </span>
+    <span class="mb-tmask__cue">点击重播</span>
+  </footer>
+</section>
+<style data-motion-block="mb-text-mask-zoom-portal">
+  .mb-tmask {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, 0 28px 64px color-mix(in srgb, var(--ink) 12%, transparent));
+    user-select: none;
+  }
+  .mb-tmask:focus-visible {
+    box-shadow: 0 0 0 2px var(--ink), var(--shadow-elevated, 0 28px 64px color-mix(in srgb, var(--ink) 12%, transparent));
+  }
+  .mb-tmask__word-src {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .mb-tmask__world {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .mb-tmask__pan {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 50%;
+    will-change: transform;
+  }
+  .mb-tmask__photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+    filter: contrast(1.08) saturate(1.16) brightness(0.72);
+  }
+  .mb-tmask__scrim {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(
+        ellipse 72% 62% at 52% 48%,
+        color-mix(in srgb, var(--accent-soft, var(--ink)) 34%, transparent) 0%,
+        color-mix(in srgb, var(--accent-warm, var(--ink)) 22%, transparent) 44%,
+        transparent 78%
+      ),
+      linear-gradient(
+        180deg,
+        rgba(10, 12, 18, 0.56) 0%,
+        rgba(10, 12, 18, 0.34) 46%,
+        rgba(10, 12, 18, 0.78) 100%
+      );
+  }
+  .mb-tmask__hud {
+    position: absolute;
+    inset: 28px 34px 48px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    pointer-events: none;
+    color: rgba(245, 245, 248, 0.96);
+  }
+  .mb-tmask__hud-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mb-tmask__hud-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: rgba(245, 245, 248, 0.96);
+  }
+  .mb-tmask__live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+    box-shadow: 0 0 12px var(--accent-warm, var(--accent));
+  }
+  .mb-tmask__pill {
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: color-mix(in srgb, var(--accent-warm, var(--accent)) 28%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent-warm, var(--accent)) 56%, transparent);
+    color: rgba(245, 245, 248, 0.96);
+  }
+  .mb-tmask__hud-range {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    color: rgba(245, 245, 248, 0.84);
+    background: rgba(10, 12, 18, 0.42);
+    border: 1px solid rgba(245, 245, 248, 0.22);
+  }
+  .mb-tmask__hud-band {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    align-items: stretch;
+  }
+  .mb-tmask__kpi {
+    padding: 16px 18px;
+    border-radius: 16px;
+    background: rgba(10, 12, 18, 0.48);
+    border: 1px solid rgba(245, 245, 248, 0.18);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .mb-tmask__kpi-label {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.12em;
+    color: rgba(245, 245, 248, 0.68);
+  }
+  .mb-tmask__kpi-val {
+    font-size: clamp(26px, 3.6vw, 40px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+    color: rgba(245, 245, 248, 0.98);
+  }
+  .mb-tmask__kpi-val small {
+    font-size: 0.5em;
+    font-weight: 600;
+    margin-left: 3px;
+    color: rgba(245, 245, 248, 0.72);
+  }
+  .mb-tmask__bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    height: 36px;
+  }
+  .mb-tmask__bars span {
+    flex: 1;
+    height: 45%;
+    border-radius: 3px;
+    background: linear-gradient(
+      180deg,
+      var(--accent-warm, rgba(245, 245, 248, 0.95)) 0%,
+      var(--accent-soft, rgba(245, 245, 248, 0.75)) 100%
+    );
+    opacity: 0.92;
+    will-change: transform;
+    transform-origin: bottom center;
+  }
+  .mb-tmask__hud-foot {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    padding: 14px 18px;
+    border-radius: 16px;
+    background: rgba(10, 12, 18, 0.52);
+    border: 1px solid rgba(245, 245, 248, 0.16);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  .mb-tmask__prog-meta {
+    display: flex;
+    justify-content: space-between;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    color: rgba(245, 245, 248, 0.8);
+    margin-bottom: 6px;
+  }
+  .mb-tmask__prog-meta b {
+    font-weight: 700;
+    color: rgba(245, 245, 248, 0.98);
+  }
+  .mb-tmask__prog-bar {
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(245, 245, 248, 0.18);
+    overflow: hidden;
+  }
+  .mb-tmask__prog-bar i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(
+      90deg,
+      var(--accent-soft, rgba(245, 245, 248, 0.9)),
+      var(--accent-warm, rgba(245, 245, 248, 0.9))
+    );
+  }
+  .mb-tmask__mask {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+  }
+  .mb-tmask__eyebrow {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    top: clamp(46px, 14%, 82px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    pointer-events: none;
+    will-change: opacity, transform;
+  }
+  .mb-tmask__eyebrow-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--ink));
+  }
+  .mb-tmask__eyebrow-text {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: clamp(12px, 1.5vw, 14px);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink);
+    will-change: letter-spacing;
+  }
+  .mb-tmask__subtitle {
+    margin: 0;
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    bottom: clamp(54px, 14%, 86px);
+    text-align: center;
+    font-size: clamp(15px, 2.2vw, 20px);
+    font-weight: 480;
+    letter-spacing: -0.015em;
+    color: var(--muted);
+    pointer-events: none;
+    will-change: opacity, transform;
+  }
+  .mb-tmask__subtitle strong {
+    color: var(--ink);
+    font-weight: 720;
+  }
+  .mb-tmask__meta {
+    position: absolute;
+    left: 22px;
+    right: 22px;
+    bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+    z-index: 3;
+  }
+  .mb-tmask__tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 78%, transparent);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .mb-tmask__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--ink));
+  }
+  .mb-tmask__cue {
+    font-size: 11.5px;
+    color: var(--muted);
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 78%, transparent);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  @media (max-width: 640px) {
+    .mb-tmask {
+      border-radius: 20px;
+      min-height: 320px;
+    }
+    .mb-tmask__hud {
+      inset: 20px 18px 54px;
+    }
+    .mb-tmask__hud-band {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .mb-tmask__kpi--bars {
+      display: none;
+    }
+    .mb-tmask__hud-foot {
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-tmask__pan,
+    .mb-tmask__eyebrow,
+    .mb-tmask__subtitle {
+      transform: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-text-mask-zoom-portal">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-text-mask-zoom-portal"] = function mountTextMaskZoomPortal(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const canvas = root.querySelector(".mb-tmask__mask");
+    const ctx = canvas ? canvas.getContext("2d") : null;
+    const wordSrc = root.querySelector(".mb-tmask__word-src");
+    const panEl = root.querySelector(".mb-tmask__pan");
+    const eyebrowEl = root.querySelector(".mb-tmask__eyebrow");
+    const eyebrowText = root.querySelector(".mb-tmask__eyebrow-text");
+    const subtitleEl = root.querySelector(".mb-tmask__subtitle");
+    const framesNumEl = root.querySelector(".mb-tmask__frames-num");
+    const barEls = Array.from(root.querySelectorAll(".mb-tmask__bars span"));
+
+    const TOTAL_FRAMES = 165;
+    const IN_END = 18;
+    const DRIFT0 = 18;
+    const DRIFT1 = 96;
+    const BREATH0 = 96;
+    const RUSH0 = 104;
+    const RUSH1 = 128;
+    const LAND1 = 132;
+    const DASH_S0 = 1.24;
+    const MAX_S = typeof opts.max_zoom === "number" ? opts.max_zoom : 42;
+    const RUSH_EXP = typeof opts.rush_exponent === "number" ? opts.rush_exponent : 1.8;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp(u - x / dx, 0, 1);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    const easeOut = bezier(0.16, 1, 0.3, 1);
+    const easeSnappy = bezier(0.2, 0.9, 0.25, 1);
+    const easeSwift = bezier(0.4, 0, 0.2, 1);
+    const easeExit = bezier(0.4, 0, 1, 1);
+    const easeDrift = bezier(0.3, 0, 0.7, 1);
+
+    function ramp(f, start, dur, fn) {
+      return fn(clamp((f - start) / dur, 0, 1));
+    }
+
+    let size = { w: 924, h: 520, dpr: 1, fontSize: 196, originX: 462, originY: 260, word: "SCALE" };
+    let palette = { surface: "", bg: "", ink: "", accentSoft: "", accentWarm: "" };
+
+    function readPalette() {
+      const cs = getComputedStyle(root);
+      palette.surface = cs.getPropertyValue("--surface").trim() || cs.backgroundColor;
+      palette.bg = cs.getPropertyValue("--bg").trim() || palette.surface;
+      palette.ink = cs.getPropertyValue("--ink").trim() || "currentColor";
+      palette.accentSoft = cs.getPropertyValue("--accent-soft").trim() || palette.ink;
+      palette.accentWarm = cs.getPropertyValue("--accent-warm").trim() || palette.ink;
+    }
+
+    // Measure actual thick vertical stem of the headline so zoom ALWAYS enters solid ink even if text changes
+    function findSolidStemOrigin(word, fontSize, w, h) {
+      const probe = document.createElement("canvas");
+      const pw = Math.max(200, Math.round(w));
+      const ph = Math.max(120, Math.round(h));
+      probe.width = pw;
+      probe.height = ph;
+      const pctx = probe.getContext("2d");
+      if (!pctx) return { x: w * 0.5, y: h * 0.5 };
+      pctx.font = `900 ${fontSize}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", system-ui, sans-serif`;
+      pctx.textAlign = "center";
+      pctx.textBaseline = "middle";
+      if ("letterSpacing" in pctx) pctx.letterSpacing = `${(-0.045 * fontSize).toFixed(1)}px`;
+      pctx.fillText(word, pw / 2, ph / 2);
+      const data = pctx.getImageData(0, 0, pw, ph).data;
+
+      // Score each column near the center-right (preferred editorial aperture) for solid vertical stroke run
+      let bestX = pw / 2;
+      let bestY = ph / 2;
+      let bestScore = -1;
+      for (let x = Math.round(pw * 0.3); x < Math.round(pw * 0.72); x += 2) {
+        let filled = 0;
+        let sumY = 0;
+        let minY = ph;
+        let maxY = 0;
+        for (let y = 0; y < ph; y += 2) {
+          const a = data[(y * pw + x) * 4 + 3];
+          if (a > 200) {
+            filled++;
+            sumY += y;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+        // Favor continuous dense vertical bar around the middle-third
+        const density = maxY > minY ? (filled * 2) / (maxY - minY) : 0;
+        const centerBias = 1 - Math.abs(x - pw * 0.56) / (pw * 0.5);
+        const score = filled * density * centerBias;
+        if (score > bestScore && filled > fontSize * 0.16) {
+          bestScore = score;
+          bestX = x;
+          bestY = sumY / filled;
+        }
+      }
+      return { x: bestX, y: bestY };
+    }
+
+    function measure() {
+      readPalette();
+      const rect = root.getBoundingClientRect();
+      const w = Math.max(280, Math.round(rect.width || 924));
+      const h = Math.max(240, Math.round(rect.height || 520));
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (canvas) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      const word = (wordSrc && wordSrc.textContent ? wordSrc.textContent.trim() : "SCALE") || "SCALE";
+      // Fit giant black display word across ~78% of stage width
+      const probe = document.createElement("canvas").getContext("2d");
+      let fontSize = Math.round(h * 0.44);
+      if (probe) {
+        probe.font = `900 ${fontSize}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", system-ui, sans-serif`;
+        if ("letterSpacing" in probe) probe.letterSpacing = `${(-0.045 * fontSize).toFixed(1)}px`;
+        const measuredW = probe.measureText(word).width || 1;
+        const targetW = w * 0.8;
+        fontSize = Math.round(clamp(fontSize * (targetW / measuredW), 68, h * 0.48));
+      }
+      const origin = findSolidStemOrigin(word, fontSize, w, h);
+      size = { w, h, dpr, fontSize, originX: origin.x, originY: origin.y, word };
+    }
+
+    function drawMaskFrame(f, maskS, cdx, cdy, wipe, rush, rim) {
+      if (!ctx) return;
+      const { w, h, dpr, fontSize, originX, originY, word } = size;
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      // Once zoomed deeply past stem width, smoothly dissolve the mask sheet so full-bleed scene shines cleanly
+      const sheetAlpha = 1 - clamp((rush - 0.82) / 0.14, 0, 1);
+      if (sheetAlpha <= 0.002) {
+        ctx.restore();
+        return;
+      }
+
+      ctx.globalAlpha = sheetAlpha;
+      ctx.fillStyle = palette.surface;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle architectural ambient keylight over the matte sheet
+      const key = ctx.createRadialGradient(w * 0.42, h * 0.08, 12, w * 0.48, h * 0.25, w * 0.72);
+      key.addColorStop(0, "rgba(180, 170, 210, 0.16)");
+      key.addColorStop(1, "rgba(180, 170, 210, 0)");
+      ctx.fillStyle = key;
+      ctx.fillRect(0, 0, w, h);
+
+      // Apply exact same transform origin + zoom + camera recentering
+      const fontSpec = `900 ${fontSize}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", system-ui, sans-serif`;
+      const cyBase = h * 0.505;
+      const letterTop = cyBase - fontSize * 0.52;
+      const letterH = fontSize * 1.08;
+      const clipTop = letterTop + (1 - wipe) * letterH;
+
+      // Soft recessed shadow halo beneath the carved letter window before rush takeover
+      if (rim > 0.01) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, clipTop, w, Math.max(0, letterH * wipe + 40));
+        ctx.clip();
+        ctx.translate(originX + cdx, originY + cdy);
+        ctx.scale(maskS, maskS);
+        ctx.translate(-originX, -originY);
+        ctx.font = fontSpec;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        if ("letterSpacing" in ctx) ctx.letterSpacing = `${(-0.045 * fontSize).toFixed(1)}px`;
+        ctx.shadowColor = "rgba(20, 21, 24, 0.24)";
+        ctx.shadowBlur = 22;
+        ctx.shadowOffsetY = 10;
+        ctx.fillStyle = palette.surface;
+        ctx.fillText(word, w / 2, cyBase);
+        ctx.restore();
+      }
+
+      // Punch razor-sharp knockout aperture directly into the opaque surface sheet
+      ctx.save();
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.beginPath();
+      ctx.rect(0, clipTop - 6, w, Math.max(0, letterH * wipe + 24));
+      ctx.clip();
+      ctx.translate(originX + cdx, originY + cdy);
+      ctx.scale(maskS, maskS);
+      ctx.translate(-originX, -originY);
+      ctx.font = fontSpec;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      if ("letterSpacing" in ctx) ctx.letterSpacing = `${(-0.045 * fontSize).toFixed(1)}px`;
+      ctx.fillStyle = "rgba(0,0,0,1)";
+      ctx.fillText(word, w / 2, cyBase);
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function applyFrame(f) {
+      if (reduced) {
+        const showFull = f >= 100;
+        drawMaskFrame(40, 1, 0, 0, 1, showFull ? 1 : 0, 0);
+        if (eyebrowEl) eyebrowEl.style.opacity = showFull ? "0" : "1";
+        if (subtitleEl) subtitleEl.style.opacity = showFull ? "0" : "1";
+        if (panEl) panEl.style.transform = "none";
+        return;
+      }
+
+      // Intro wipe from baseline + 1.04 -> 1 settle
+      const intro = ramp(f, 0, IN_END, easeSnappy);
+      const wipe = ramp(f, 0, 16, easeOut);
+      const introS = 1.04 - 0.04 * intro;
+
+      // Breath-in anticipation (96..104f: 1 -> 0.965) then exponential rush (104..128f: log space t^1.8 -> MAX_S)
+      const breath = ramp(f, BREATH0, RUSH0 - BREATH0, easeSwift);
+      const rush = Math.pow(ramp(f, RUSH0, RUSH1 - RUSH0, (x) => x), RUSH_EXP);
+      const s0 = introS * (1 - 0.035 * breath);
+      const maskS = s0 * Math.pow(MAX_S / s0, rush);
+
+      // Recenter solid vertical stem toward viewport center during zoom rush
+      const cdx = (size.w * 0.5 - size.originX) * rush;
+      const cdy = (size.h * 0.5 - size.originY) * rush;
+      const rim = 1 - clamp(rush / 0.25, 0, 1);
+
+      drawMaskFrame(f, maskS, cdx, cdy, wipe, rush, rim);
+
+      // Inner hero world drifts smoothly horizontally then settles with expo-out follow-through (1.24 -> 1.0)
+      const drift = ramp(f, DRIFT0, DRIFT1 - DRIFT0, easeDrift);
+      const land = ramp(f, RUSH0, LAND1 - RUSH0, easeSnappy);
+      const dx = (64 - 128 * drift) * (1 - land);
+      const dy = -16 * (1 - land);
+      const dashS = mix(DASH_S0, 1, land);
+      if (panEl) {
+        panEl.style.transform = `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${dashS.toFixed(4)})`;
+      }
+
+      // Live HUD breathing motion inside the scene
+      if (framesNumEl) {
+        const reqs = 1.92 + 0.56 * ramp(f, 10, 110, easeOut);
+        framesNumEl.textContent = reqs.toFixed(2);
+      }
+      barEls.forEach((bar, i) => {
+        const energy = 0.28 + 0.68 * Math.abs(Math.sin(i * 1.45 + f * 0.08)) * (0.65 + 0.35 * Math.sin(i * 0.5));
+        bar.style.transform = `scaleY(${energy.toFixed(3)})`;
+      });
+
+      // Eyebrow & subtitle chrome exit cleanly during breath-in
+      const out = 1 - ramp(f, BREATH0, 9, easeExit);
+      const eyeIn = ramp(f, 5, 18, easeOut);
+      if (eyebrowEl) {
+        eyebrowEl.style.opacity = (eyeIn * out).toFixed(3);
+        eyebrowEl.style.transform = `translateY(${((1 - eyeIn) * 8 - (1 - out) * 10).toFixed(2)}px)`;
+      }
+      if (eyebrowText) {
+        eyebrowText.style.letterSpacing = `${(0.14 + (1 - eyeIn) * 0.24).toFixed(3)}em`;
+      }
+      const subIn = ramp(f, 12, 18, easeOut);
+      if (subtitleEl) {
+        subtitleEl.style.opacity = (subIn * out).toFixed(3);
+        subtitleEl.style.transform = `translateY(${((1 - subIn) * 14 + (1 - out) * 10).toFixed(2)}px)`;
+      }
+    }
+
+    let lastFrame = reduced ? 48 : 0;
+    let manualLock = false;
+    let replayRaf = 0;
+    let replayStartTs = 0;
+
+    function tickReplay(now) {
+      const elapsedF = ((now - replayStartTs) / 1000) * 30;
+      lastFrame = Math.min(TOTAL_FRAMES, elapsedF);
+      applyFrame(lastFrame);
+      if (elapsedF < TOTAL_FRAMES) {
+        replayRaf = requestAnimationFrame(tickReplay);
+      } else {
+        replayRaf = 0;
+      }
+    }
+
+    function triggerReplay() {
+      manualLock = true;
+      if (reduced) {
+        lastFrame = lastFrame < 80 ? 120 : 48;
+        applyFrame(lastFrame);
+        return;
+      }
+      if (replayRaf) cancelAnimationFrame(replayRaf);
+      replayStartTs = performance.now();
+      lastFrame = 0;
+      applyFrame(0);
+      replayRaf = requestAnimationFrame(tickReplay);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          measure();
+          applyFrame(lastFrame);
+        })
+      : null;
+    if (ro) ro.observe(root);
+
+    const mo = typeof MutationObserver !== "undefined"
+      ? new MutationObserver(() => {
+          readPalette();
+          applyFrame(lastFrame);
+        })
+      : null;
+    if (mo) mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-preview-theme", "style", "class"] });
+
+    measure();
+    applyFrame(lastFrame);
+
+    function setProgress(t) {
+      if (manualLock) return;
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastFrame = p * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        if (replayRaf) cancelAnimationFrame(replayRaf);
+        if (ro) ro.disconnect();
+        if (mo) mo.disconnect();
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+      },
+    };
+  };
+</script>

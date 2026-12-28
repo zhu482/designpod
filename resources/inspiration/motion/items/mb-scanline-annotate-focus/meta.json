@@ -1,0 +1,129 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-scanline-annotate-focus",
+  "name": "扫描线过境对焦标注",
+  "name_en": "Scanline Annotate Focus",
+  "category": "data-callouts",
+  "tags": [
+    "scanline",
+    "annotate",
+    "spring-brackets",
+    "typewriter",
+    "brand-read",
+    "focus",
+    "扫描标注",
+    "弹簧角标",
+    "机器读数",
+    "逐字打标"
+  ],
+  "content_shape": "multi-item-cards",
+  "narrative_jobs": [
+    "unpack-steps",
+    "focus-on-detail"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline"
+  ],
+  "placements": [
+    "section",
+    "hero",
+    "card"
+  ],
+  "intents": [
+    "callout",
+    "reveal",
+    "showcase"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "crisp",
+  "quality_score": 9.4,
+  "risk_tier": "safe",
+  "summary": "一条严格匀速的水平激光扫描线自上而下掠过结构化页面，每越过一个区块下缘，四角取景框即带一次弹簧过冲收拢咬合，随后盖出逐字打出的机器注释药丸并实时累加状态计数。",
+  "use_when": [
+    "AI 自动识别网页结构、品牌规范或设计系统要素的能力演示",
+    "需要先扫到再框选、因果清晰的设计评审或拆解说明段",
+    "希望同时呈现完整页面风貌与机器视觉标注层次的产品镜头"
+  ],
+  "avoid_when": [
+    "页面高度极短或仅含单个元素（缺乏逐层过境触发的节奏层次）",
+    "需要用户实时点击交互而非时序播放演示的表单区域"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏等比收紧浏览器窗与标注字号，隐藏外侧坐标游标避免溢出",
+    "reduced_motion": "隐藏动态扫描线，静态显示全部已收拢的取景角标、注释标签与完成计数"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "site_url",
+      "type": "text",
+      "required": false,
+      "desc": "浏览器地址栏展示域名"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": false,
+      "desc": "页面内被扫描的主标题文案"
+    },
+    {
+      "key": "cta_label",
+      "type": "text",
+      "required": false,
+      "desc": "页面内主按钮文案"
+    }
+  ],
+  "params": {
+    "duration_sec": {
+      "default": 5,
+      "range": [
+        3,
+        8
+      ],
+      "desc": "匀速扫描、角标弹簧收拢与定格推进的总时长（秒）"
+    },
+    "spring_pad_px": {
+      "default": 34,
+      "range": [
+        18,
+        56
+      ],
+      "desc": "角标触发瞬间的初始外扩距离（像素）"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:scanline-annotate-focus",
+    "license": "Apache-2.0"
+  }
+}

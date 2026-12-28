@@ -131,10 +131,13 @@ export interface PromptGalleryFacetsResponse {
   readonly domains?: readonly PromptGalleryFacetValue[] | undefined;
 }
 
+export type VisualSubjectMode = "all" | "no_human" | "object" | "graphic" | "human";
+
 export interface PromptGallerySearchInput {
   readonly q?: string | undefined;
   readonly negQuery?: string | undefined;
   readonly mode?: "gallery" | "ai_reference" | undefined;
+  readonly subjectMode?: VisualSubjectMode | undefined;
   readonly source?: string | undefined;
   readonly model?: string | undefined;
   readonly tag?: string | undefined;
@@ -794,4 +797,111 @@ export interface InspirationCanvasDropDetail {
   readonly y: number;
   readonly clientX: number;
   readonly clientY: number;
+}
+
+export type MotionInspirationPreviewTheme = "paper" | "obsidian" | "editorial";
+
+export interface MotionInspirationIndexItem {
+  readonly id: string;
+  readonly name: string;
+  readonly name_en?: string | undefined;
+  readonly category: string;
+  readonly content_shape?: string | undefined;
+  readonly narrative_jobs?: readonly string[] | undefined;
+  readonly energy_role?: string | undefined;
+  readonly footprint?: string | undefined;
+  readonly tags: readonly string[];
+  readonly mediums: readonly string[];
+  readonly drivers: readonly string[];
+  readonly placements?: readonly string[] | undefined;
+  readonly intents?: readonly string[] | undefined;
+  readonly requires_assets: readonly string[];
+  readonly feel: string;
+  readonly quality_score: number;
+  readonly risk_tier: string;
+  readonly summary: string;
+  readonly use_when: readonly string[];
+  readonly engine: string;
+  readonly dependencies: readonly string[];
+  readonly supports_progress_t: boolean;
+  readonly slot_keys: readonly string[];
+  readonly origin?: "bundled" | "overlay" | undefined;
+}
+
+export interface MotionInspirationFacetEntry {
+  readonly value: string;
+  readonly count: number;
+}
+
+export interface MotionInspirationFacets {
+  readonly total: number;
+  readonly categories: readonly MotionInspirationFacetEntry[];
+  readonly content_shapes: readonly MotionInspirationFacetEntry[];
+  readonly narrative_jobs: readonly MotionInspirationFacetEntry[];
+  readonly energy_roles: readonly MotionInspirationFacetEntry[];
+  readonly footprints: readonly MotionInspirationFacetEntry[];
+  readonly mediums: readonly MotionInspirationFacetEntry[];
+  readonly drivers: readonly MotionInspirationFacetEntry[];
+  readonly feels: readonly MotionInspirationFacetEntry[];
+  readonly requires_assets: readonly MotionInspirationFacetEntry[];
+}
+
+export interface MotionInspirationSearchInput {
+  readonly q?: string | undefined;
+  readonly category?: string | undefined;
+  readonly contentShape?: string | undefined;
+  readonly narrativeJob?: string | undefined;
+  readonly energyRole?: string | undefined;
+  readonly footprint?: string | undefined;
+  readonly feel?: string | undefined;
+  readonly driver?: string | undefined;
+  readonly limit?: number | undefined;
+}
+
+export interface MotionInspirationSearchResponse {
+  readonly ok: true;
+  readonly total: number;
+  readonly items: readonly MotionInspirationIndexItem[];
+  readonly facets: MotionInspirationFacets;
+  readonly relaxedFilters?: readonly string[] | undefined;
+}
+
+export interface MotionInspirationItemDetail {
+  readonly ok: true;
+  readonly meta: {
+    readonly id: string;
+    readonly name: string;
+    readonly name_en?: string | undefined;
+    readonly category: string;
+    readonly content_shape?: string | undefined;
+    readonly narrative_jobs?: readonly string[] | undefined;
+    readonly energy_role?: string | undefined;
+    readonly footprint?: string | undefined;
+    readonly tags: readonly string[];
+    readonly mediums: readonly string[];
+    readonly drivers: readonly string[];
+    readonly requires_assets: readonly string[];
+    readonly feel: string;
+    readonly quality_score: number;
+    readonly risk_tier: string;
+    readonly summary: string;
+    readonly use_when?: readonly string[] | undefined;
+    readonly avoid_when?: readonly string[] | undefined;
+    readonly runtime: {
+      readonly engine: string;
+      readonly dependencies: readonly string[];
+      readonly supports_progress_t: boolean;
+      readonly fallback: string;
+    };
+    readonly tokens_contract: readonly string[];
+    readonly source?: {
+      readonly origin: string;
+      readonly reference?: string | undefined;
+      readonly license: string;
+    };
+  };
+  readonly templateHtml: string;
+  readonly origin: "bundled" | "overlay";
+  readonly requestedTarget: "html" | "react" | "vue";
+  readonly adapterHint?: string | undefined;
 }

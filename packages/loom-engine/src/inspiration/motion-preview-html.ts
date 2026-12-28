@@ -11,6 +11,15 @@ export interface MotionPreviewOptions {
   readonly mode?: MotionPreviewMode | undefined;
   readonly autoplay?: boolean | undefined;
   readonly speed?: number | undefined;
+  /**
+   * Optional static asset URL prefix (e.g. `/api/loom/inspiration/motion/assets`).
+   * When set, preview HTML references cached URLs instead of inlining ~900KB of base64 photos.
+   */
+  readonly assetBaseUrl?: string | undefined;
+  /**
+   * Optional initial deterministic progress value `t` in `[0, 1]` for golden-frame capture.
+   */
+  readonly initialProgress?: number | undefined;
 }
 
 const THEME_TOKENS: Readonly<Record<MotionPreviewTheme, Readonly<Record<string, string>>>> = {
@@ -60,9 +69,12 @@ interface StudioPreviewFixtures {
   readonly outer: string;
   readonly xray: string;
   readonly gallery: readonly string[];
+  readonly named?: Readonly<Record<string, string>> | undefined;
 }
 
 const PREVIEW_ASSETS_SUBPATH = path.join("resources", "inspiration", "motion", "preview-assets");
+const SAFE_ASSET_FILENAME_RE = /^[a-z0-9._-]+\.(?:jpg|jpeg|png|webp)$/i;
+const SAFE_MOTION_ID_RE = /^mb-[a-z0-9-]+$/;
 let cachedFixtures: StudioPreviewFixtures | null = null;
 
 function resolvePreviewAssetsDir(): string | null {
@@ -76,6 +88,68 @@ function resolvePreviewAssetsDir(): string | null {
     if (fs.existsSync(dir)) return dir;
   }
   return null;
+}
+
+export function readMotionPreviewAsset(
+  filename: string,
+): { readonly body: Buffer; readonly contentType: string } | null {
+  const clean = path.basename(filename);
+  if (clean !== filename || !SAFE_ASSET_FILENAME_RE.test(clean)) return null;
+  const dir = resolvePreviewAssetsDir();
+  if (!dir) return null;
+  const fullPath = path.resolve(dir, clean);
+  if (!fullPath.startsWith(dir + path.sep) || !fs.existsSync(fullPath)) return null;
+  const contentType = clean.endsWith(".webp")
+    ? "image/webp"
+    : clean.endsWith(".png")
+      ? "image/png"
+      : "image/jpeg";
+  return { body: fs.readFileSync(fullPath), contentType };
+}
+
+export function readMotionPosterAsset(
+  id: string,
+  theme: MotionPreviewTheme = "paper",
+): { readonly body: Buffer; readonly contentType: string } | null {
+  if (!SAFE_MOTION_ID_RE.test(id)) return null;
+  const normalizedTheme: MotionPreviewTheme = theme === "obsidian" ? "obsidian" : "paper";
+  const dir = resolvePreviewAssetsDir();
+  if (!dir) return null;
+  const postersDir = path.join(dir, "posters");
+  for (const ext of ["webp", "jpg"]) {
+    const fullPath = path.resolve(postersDir, `${id}.${normalizedTheme}.${ext}`);
+    if (fullPath.startsWith(postersDir + path.sep) && fs.existsSync(fullPath)) {
+      return {
+        body: fs.readFileSync(fullPath),
+        contentType: ext === "webp" ? "image/webp" : "image/jpeg",
+      };
+    }
+  }
+  return null;
+}
+
+function getUrlStudioFixtures(assetBaseUrl: string): StudioPreviewFixtures {
+  const base = assetBaseUrl.replace(/\/+$/, "");
+  const studioMac = `${base}/dp-studio-macbook.jpg`;
+  const archPrism = `${base}/dp-arch-prism.jpg`;
+  const sculpturalWave = `${base}/dp-sculptural-wave.jpg`;
+  const lavenderSlope = `${base}/dp-lavender-slope.jpg`;
+  const koboOuter = `${base}/dp-kobo-outer.jpg`;
+  const koboXray = `${base}/dp-kobo-xray.jpg`;
+  const archDay = `${base}/dp-arch-daylight.jpg`;
+  const archNight = `${base}/dp-arch-twilight.jpg`;
+  const archGolden = `${base}/dp-arch-golden.jpg`;
+  return {
+    hero: studioMac,
+    outer: koboOuter,
+    xray: koboXray,
+    gallery: [studioMac, archPrism, sculpturalWave, lavenderSlope],
+    named: {
+      arch_day: archDay,
+      arch_night: archNight,
+      arch_golden: archGolden,
+    },
+  };
 }
 
 function readPhotoDataUri(assetsDir: string | null, filename: string): string {
@@ -104,12 +178,20 @@ function getStudioFixtures(): StudioPreviewFixtures {
   const lavenderSlope = readPhotoDataUri(dir, "dp-lavender-slope.jpg");
   const koboOuter = readPhotoDataUri(dir, "dp-kobo-outer.jpg");
   const koboXray = readPhotoDataUri(dir, "dp-kobo-xray.jpg");
+  const archDay = readPhotoDataUri(dir, "dp-arch-daylight.jpg");
+  const archNight = readPhotoDataUri(dir, "dp-arch-twilight.jpg");
+  const archGolden = readPhotoDataUri(dir, "dp-arch-golden.jpg");
 
   cachedFixtures = {
     hero: studioMac || koboOuter,
     outer: koboOuter || studioMac,
     xray: koboXray || archPrism || studioMac,
     gallery: [studioMac, archPrism, sculpturalWave, lavenderSlope].filter(Boolean),
+    named: {
+      ...(archDay ? { arch_day: archDay } : {}),
+      ...(archNight ? { arch_night: archNight } : {}),
+      ...(archGolden ? { arch_golden: archGolden } : {}),
+    },
   };
   return cachedFixtures;
 }
@@ -142,7 +224,13 @@ export function buildMotionPreviewHtml(input: {
   const speed = typeof input.options?.speed === "number" ? input.options.speed : 1;
   const supportsProgress = Boolean(input.meta?.runtime?.supports_progress_t);
   const drivers = input.meta?.drivers ?? [];
-  const fixtures = getStudioFixtures();
+  const fixtures = input.options?.assetBaseUrl
+    ? getUrlStudioFixtures(input.options.assetBaseUrl)
+    : getStudioFixtures();
+  const initialProgress =
+    typeof input.options?.initialProgress === "number"
+      ? Math.max(0, Math.min(1, input.options.initialProgress))
+      : undefined;
 
   const configJson = escapeJsonForScript({
     id: input.id,
@@ -150,6 +238,7 @@ export function buildMotionPreviewHtml(input: {
     mode,
     autoplay,
     speed,
+    initialProgress,
     supportsProgress,
     drivers,
     themes: THEME_TOKENS,
@@ -187,6 +276,13 @@ export function buildMotionPreviewHtml(input: {
       padding: ${mode === "card" ? "18px" : "36px"};
       position: relative;
       overflow: ${mode === "card" ? "hidden" : "auto"};
+    }
+    #dp-preview-stage:has([data-full-bleed="true"]) {
+      padding: 0;
+      overflow: hidden;
+    }
+    #dp-preview-stage:has([data-full-bleed="true"]) > * {
+      max-width: none;
     }
     #dp-preview-stage > * {
       width: 100%;
@@ -246,11 +342,14 @@ export function buildMotionPreviewHtml(input: {
         if (!el) return;
         const imgs = el.querySelectorAll("img");
         const gallery = cfg.fixtures.gallery || [];
+        const named = cfg.fixtures.named || {};
         imgs.forEach((img, idx) => {
           if (img.getAttribute("src")) return;
           const slot = (img.getAttribute("data-slot") || "").toLowerCase();
-          const indexed = /^(?:image|photo)[_-]?(d+)$/.exec(slot);
-          if (indexed && gallery.length > 0) {
+          const indexed = /^(?:image|photo)[_-]?(\\d+)$/.exec(slot);
+          if (slot && named[slot]) {
+            img.src = named[slot];
+          } else if (indexed && gallery.length > 0) {
             const n = Math.max(0, Number.parseInt(indexed[1], 10) - 1);
             img.src = gallery[n % gallery.length];
           } else if (slot.includes("inner") || slot.includes("xray") || slot.includes("after")) {
@@ -330,6 +429,9 @@ export function buildMotionPreviewHtml(input: {
         if (inst && typeof inst.setProgress === "function") {
           if (typeof manualProgress === "number") {
             inst.setProgress(manualProgress, 0);
+          } else if (inst.ownsLoop) {
+            // Self-driven multi-act / real-time choreography manages its own true-speed rAF loop
+            return;
           } else if (playing && !(userInteracting && cfg.drivers.includes("pointer"))) {
             phase += (dt * speed) / 4.8;
             const t = computeCycleProgress(phase);
@@ -340,8 +442,17 @@ export function buildMotionPreviewHtml(input: {
         requestAnimationFrame(tick);
       }
       if (inst && typeof inst.setProgress === "function") {
-        inst.setProgress(cfg.mode === "card" ? 0.62 : 0.45, 0);
-        requestAnimationFrame(tick);
+        if (typeof cfg.initialProgress === "number") {
+          inst.setProgress(cfg.initialProgress, 0);
+        } else if (!inst.ownsLoop) {
+          const initT = cfg.mode === "card" ? 0.62 : 0.45;
+          inst.setProgress(initT, 0);
+          if (playing) {
+            requestAnimationFrame(tick);
+          }
+        } else if (playing && typeof inst.play === "function") {
+          inst.play();
+        }
       }
 
       window.addEventListener("message", (event) => {
@@ -351,7 +462,13 @@ export function buildMotionPreviewHtml(input: {
           applyTheme(msg.theme);
         }
         if (msg.type === "dp-motion-control") {
-          if (typeof msg.playing === "boolean") playing = msg.playing;
+          if (typeof msg.playing === "boolean") {
+            playing = msg.playing;
+            if (inst && inst.ownsLoop) {
+              if (playing && typeof inst.play === "function") inst.play();
+              if (!playing && typeof inst.pause === "function") inst.pause();
+            }
+          }
           if (typeof msg.speed === "number" && msg.speed > 0) speed = msg.speed;
           if (typeof msg.progress === "number") {
             manualProgress = Math.max(0, Math.min(1, msg.progress));
@@ -360,6 +477,9 @@ export function buildMotionPreviewHtml(input: {
             }
           } else if (msg.progress === null) {
             manualProgress = null;
+            if (inst && inst.ownsLoop && playing && typeof inst.play === "function") {
+              inst.play();
+            }
           }
         }
       });

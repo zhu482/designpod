@@ -1,0 +1,133 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-lead-word-zoom-assemble",
+  "name": "首词推近锚定基线组句",
+  "name_en": "Lead Word Zoom Baseline Assemble",
+  "category": "typography",
+  "tags": [
+    "lead-word",
+    "zoom-assemble",
+    "baseline-anchor",
+    "headline",
+    "introducing",
+    "product-launch",
+    "首词放大",
+    "基线锚定",
+    "推近组句",
+    "新品发布"
+  ],
+  "content_shape": "headline-only",
+  "narrative_jobs": [
+    "reveal-payoff",
+    "establish-atmosphere"
+  ],
+  "energy_role": "signature",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "hero",
+    "section"
+  ],
+  "intents": [
+    "reveal",
+    "callout"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "heavy",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "首词以 2.3× 超大字号独占中央并带瞬时失焦与 +6% 推近，支点精确锚定在首词中心与实测基线尺上，随后用一条重缓入缓出曲线同步缩回并左滑归位，后续词从右侧 0.5em 带着短促显现与微过冲依次推入槽位，强调品牌词并同步浮现副行。",
+  "use_when": [
+    "新品发布会式 Introducing 字卡与重磅功能上线第一屏",
+    "需要把阅读顺序做成物理先后顺序的核心主张标题",
+    "3–5 个词的短句标题配合一句克制副标与品牌强调词"
+  ],
+  "avoid_when": [
+    "超过两行或首词过长（>14 字符）会导致 2.3× 缩放时两侧溢出",
+    "同时高亮多个词会削弱“单一焦点词”的视觉层级"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏自动缩放终字号与起始放大倍率，保持基线锚点测量不抖动",
+    "reduced_motion": "直接呈现终字号完整标题、强调词与副标，跳过推近失焦与滑动"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "落定后轻柔显现的极简顶部眉题"
+    },
+    {
+      "key": "lead_word",
+      "type": "text",
+      "required": true,
+      "desc": "开场以 2.3× 独占中央的首词"
+    },
+    {
+      "key": "trailing_words",
+      "type": "list",
+      "required": true,
+      "desc": "从右侧推入槽位的后续词（可标记强调词）"
+    },
+    {
+      "key": "subtitle",
+      "type": "text",
+      "required": false,
+      "desc": "整行上移时同帧浮出的副标说明"
+    }
+  ],
+  "params": {
+    "initial_scale": {
+      "default": 2.3,
+      "range": [
+        1.6,
+        2.8
+      ],
+      "desc": "首词开场时的初始放大倍率"
+    },
+    "push_scale": {
+      "default": 1.06,
+      "range": [
+        1.0,
+        1.14
+      ],
+      "desc": "首词停留期间继续向观众推近的比例"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:lead-word-zoom-assemble",
+    "license": "Apache-2.0"
+  }
+}

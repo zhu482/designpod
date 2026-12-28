@@ -1,0 +1,669 @@
+<!-- MOTION BLOCK: mb-marker-underline-title | ShotCraft Apache-2.0 (marker-underline-title) + DesignPod Ethereal Mist & Obsidian | High-DPI Canvas dry-brush tapered stroke -->
+<section
+  class="mb-marker"
+  data-motion-id="mb-marker-underline-title"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播马克笔干笔划强调标题动效"
+>
+  <div class="mb-marker__backdrop" aria-hidden="true">
+    <div class="mb-marker__dots"></div>
+    <div class="mb-marker__keylight"></div>
+    <div class="mb-marker__rule mb-marker__rule--top"></div>
+    <div class="mb-marker__rule mb-marker__rule--bottom"></div>
+  </div>
+
+  <div class="mb-marker__cam">
+    <div class="mb-marker__eyebrow" data-slot="eyebrow">// editorial emphasis · dry-brush stroke</div>
+
+    <div class="mb-marker__headline">
+      <div class="mb-marker__line mb-marker__line--lead">
+        <span class="mb-marker__lead" data-slot="lead_text">Meet the</span>
+        <span class="mb-marker__focus-wrap">
+          <span class="mb-marker__focus" data-slot="focus_word">new</span>
+          <canvas class="mb-marker__stroke" aria-hidden="true"></canvas>
+        </span>
+      </div>
+
+      <div class="mb-marker__line mb-marker__line--brand">
+        <span class="mb-marker__mark" aria-hidden="true">
+          <i class="mb-marker__bar mb-marker__bar--a"></i>
+          <i class="mb-marker__bar mb-marker__bar--b"></i>
+        </span>
+        <span class="mb-marker__brand" data-slot="brand_line">DesignPod</span>
+      </div>
+    </div>
+
+    <p class="mb-marker__caption" data-slot="caption">标题落定停一拍，斜体笔势下干笔一气扫过。</p>
+  </div>
+
+  <footer class="mb-marker__meta">
+    <span class="mb-marker__tag">
+      <span class="mb-marker__dot" aria-hidden="true"></span>
+      DRY-BRUSH · 10F SWEEP
+    </span>
+    <span class="mb-marker__cue">点击画面重播</span>
+  </footer>
+</section>
+<style data-motion-block="mb-marker-underline-title">
+  .mb-marker {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 340px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+  }
+  .mb-marker:focus-visible {
+    box-shadow:
+      0 0 0 2px var(--accent, var(--ink)),
+      var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-marker__backdrop {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .mb-marker__dots {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--ink) 11%, transparent) 1px,
+      transparent 1.4px
+    );
+    background-size: 26px 26px;
+    background-position: 13px 13px;
+    -webkit-mask-image: radial-gradient(
+      ellipse 70% 62% at 50% 48%,
+      rgba(0, 0, 0, 0.72) 0%,
+      rgba(0, 0, 0, 0.2) 60%,
+      transparent 90%
+    );
+    mask-image: radial-gradient(
+      ellipse 70% 62% at 50% 48%,
+      rgba(0, 0, 0, 0.72) 0%,
+      rgba(0, 0, 0, 0.2) 60%,
+      transparent 90%
+    );
+  }
+  .mb-marker__keylight {
+    position: absolute;
+    inset: -18% 8% auto;
+    height: 78%;
+    background: radial-gradient(
+      ellipse 60% 54% at 44% 26%,
+      color-mix(in srgb, var(--accent-soft, var(--accent)) 22%, transparent),
+      color-mix(in srgb, var(--accent-warm, var(--accent)) 8%, transparent) 46%,
+      transparent 76%
+    );
+  }
+  .mb-marker__rule {
+    position: absolute;
+    left: 7%;
+    right: 7%;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--ink) 10%, transparent) 18%,
+      color-mix(in srgb, var(--ink) 10%, transparent) 82%,
+      transparent
+    );
+  }
+  .mb-marker__rule--top {
+    top: 14%;
+  }
+  .mb-marker__rule--bottom {
+    bottom: 16%;
+  }
+  .mb-marker__cam {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(28px, 5vw, 56px);
+    transform-origin: 50% 48%;
+    will-change: transform;
+  }
+  .mb-marker__eyebrow {
+    margin-bottom: clamp(18px, 3vh, 26px);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: clamp(11px, 1.3vw, 13px);
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    text-transform: lowercase;
+    opacity: 0;
+    will-change: opacity, transform;
+  }
+  .mb-marker__headline {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: clamp(4px, 1vh, 10px);
+    font-size: clamp(44px, 8.2vw, 82px);
+    font-weight: 760;
+    line-height: 1.08;
+    letter-spacing: -0.036em;
+    color: var(--ink);
+  }
+  .mb-marker__line {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.24em;
+    will-change: transform, opacity, filter;
+  }
+  .mb-marker__line--brand {
+    gap: clamp(12px, 1.8vw, 18px);
+  }
+  .mb-marker__focus-wrap {
+    position: relative;
+    display: inline-block;
+    padding-right: 0.06em;
+    isolation: isolate;
+  }
+  .mb-marker__focus {
+    position: relative;
+    z-index: 2;
+    font-style: italic;
+    font-family: Georgia, "Times New Roman", "Songti SC", serif;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-size: 1.08em;
+    color: var(--ink);
+  }
+  .mb-marker__stroke {
+    position: absolute;
+    z-index: 1;
+    left: -10%;
+    bottom: -0.22em;
+    width: 124%;
+    height: 0.44em;
+    pointer-events: none;
+    overflow: visible;
+  }
+  .mb-marker__mark {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: clamp(34px, 5.4vw, 54px);
+    height: clamp(34px, 5.4vw, 54px);
+    border-radius: 14px;
+    background: var(--ink);
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--ink) 18%, transparent);
+    flex: none;
+  }
+  .mb-marker__bar {
+    position: absolute;
+    width: 48%;
+    height: 15%;
+    border-radius: 999px;
+    background: var(--surface);
+  }
+  .mb-marker__bar--a {
+    transform: translate(-10%, -18%) rotate(-24deg);
+  }
+  .mb-marker__bar--b {
+    transform: translate(12%, 20%) rotate(-24deg);
+    background: var(--accent-warm, var(--surface));
+  }
+  .mb-marker__brand {
+    letter-spacing: -0.04em;
+  }
+  .mb-marker__caption {
+    margin: clamp(24px, 4.2vh, 36px) 0 0;
+    font-size: clamp(13px, 1.55vw, 15.5px);
+    font-weight: 460;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+    text-align: center;
+    opacity: 0;
+    will-change: opacity, transform;
+  }
+  .mb-marker__meta {
+    position: absolute;
+    left: 22px;
+    right: 22px;
+    bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .mb-marker__tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-marker__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--ink));
+    transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .mb-marker.is-marked .mb-marker__dot {
+    transform: scale(1.35);
+  }
+  .mb-marker__cue {
+    font-size: 11.5px;
+    color: var(--muted);
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+    border: 1px solid var(--line);
+  }
+  @media (max-width: 620px) {
+    .mb-marker {
+      border-radius: 20px;
+      min-height: 300px;
+    }
+    .mb-marker__headline {
+      font-size: clamp(34px, 10.5vw, 52px);
+    }
+    .mb-marker__meta {
+      left: 16px;
+      right: 16px;
+      bottom: 14px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-marker__cam,
+    .mb-marker__line,
+    .mb-marker__eyebrow,
+    .mb-marker__caption {
+      opacity: 1 !important;
+      transform: none !important;
+      filter: none !important;
+    }
+    .mb-marker__dot {
+      transition: none;
+    }
+  }
+</style>
+<script data-motion-block="mb-marker-underline-title">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-marker-underline-title"] = function mountMarkerUnderlineTitle(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const camEl = root.querySelector(".mb-marker__cam");
+    const eyebrowEl = root.querySelector(".mb-marker__eyebrow");
+    const line1 = root.querySelector(".mb-marker__line--lead");
+    const line2 = root.querySelector(".mb-marker__line--brand");
+    const captionEl = root.querySelector(".mb-marker__caption");
+    const canvas = root.querySelector(".mb-marker__stroke");
+    const ctx = canvas ? canvas.getContext("2d") : null;
+
+    const TOTAL_FRAMES = 96;
+    const HOLD_FRAMES = 44; // quiet tail hold before gentle auto-loop
+    const DRAW_START = 32;
+    const DRAW_DUR = typeof opts.draw_frames === "number" ? Math.max(8, Math.min(14, opts.draw_frames)) : 10;
+    const SEED = typeof opts.seed === "number" ? Math.floor(opts.seed) : 77;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp(u - x / dx, 0, 1);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    const easeSnappy = bezier(0.18, 0.9, 0.22, 1);
+    const easeSmooth = bezier(0.45, 0, 0.2, 1);
+    const easeOut = bezier(0.16, 1, 0.3, 1);
+
+    function ramp(f, start, dur, easeFn) {
+      return easeFn(clamp((f - start) / dur, 0, 1));
+    }
+
+    function mulberry32(a) {
+      return () => {
+        let t = (a += 0x6d2b79f5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // Read resolved CSS color token with fallback
+    function readTokenColor(name, fallback) {
+      const val = getComputedStyle(root).getPropertyValue(name).trim();
+      return val || fallback;
+    }
+
+    // Build deterministic tapered organic marker polygon & dry-brush offscreen texture
+    let strokeCache = null;
+    let cachedColorKey = "";
+    let cw = 220;
+    let ch = 40;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    function ensureStrokeBuffer() {
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const nextW = Math.max(80, Math.round(rect.width || 220));
+      const nextH = Math.max(24, Math.round(rect.height || 40));
+      const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+      const warm = readTokenColor("--accent-warm", "");
+      const soft = readTokenColor("--accent-soft", "");
+      const ink = readTokenColor("--ink", "");
+      const colorKey = `${nextW}x${nextH}@${nextDpr}|${warm}|${soft}|${ink}`;
+
+      if (strokeCache && cachedColorKey === colorKey) return;
+      cachedColorKey = colorKey;
+      cw = nextW;
+      ch = nextH;
+      dpr = nextDpr;
+      canvas.width = Math.round(cw * dpr);
+      canvas.height = Math.round(ch * dpr);
+
+      const off = document.createElement("canvas");
+      off.width = canvas.width;
+      off.height = canvas.height;
+      const o = off.getContext("2d");
+      if (!o) return;
+      o.scale(dpr, dpr);
+
+      const rand = mulberry32(SEED);
+      const N = 46;
+      const padX = cw * 0.03;
+      const span = cw - padX * 2;
+      const topPts = [];
+      const botPts = [];
+      const midPts = [];
+      const widths = [];
+
+      // Deterministic rough edge wobble
+      const wob = Array.from({ length: N + 1 }, () => rand() - 0.5);
+      for (let i = 0; i <= N; i++) {
+        const t = i / N;
+        const x = padX + t * span;
+        // Midline follows italic tilt: LEFT-LOW → RIGHT-HIGH (crucial ShotCraft rule)
+        const midY = ch * (0.64 - t * 0.25) + Math.sin(t * Math.PI * 1.55 + 0.35) * (ch * 0.065) + wob[i] * (ch * 0.045);
+        // Tapered marker thickness: fine entry → lush belly → fine flick tail
+        const entryTaper = Math.max(0, 0.08 - t) / 0.08;
+        const exitTaper = Math.max(0, t - 0.84) / 0.16;
+        const baseW = ch * (0.34 + Math.sin(t * Math.PI) * 0.16) - entryTaper * ch * 0.21 - exitTaper * ch * 0.23;
+        const w = Math.max(ch * 0.065, baseW + wob[i] * (ch * 0.075));
+        midPts.push([x, midY]);
+        widths.push(w);
+        topPts.push([x, midY - w * 0.5]);
+        botPts.push([x, midY + w * 0.5]);
+      }
+
+      const drawPoly = (target) => {
+        target.beginPath();
+        target.moveTo(topPts[0][0], topPts[0][1]);
+        for (let i = 1; i < topPts.length; i++) {
+          const prev = topPts[i - 1];
+          const cur = topPts[i];
+          const mx = (prev[0] + cur[0]) * 0.5;
+          const my = (prev[1] + cur[1]) * 0.5;
+          target.quadraticCurveTo(prev[0], prev[1], mx, my);
+        }
+        const lastTop = topPts[topPts.length - 1];
+        target.lineTo(lastTop[0], lastTop[1]);
+        for (let i = botPts.length - 1; i >= 0; i--) {
+          const cur = botPts[i];
+          const next = botPts[Math.max(0, i - 1)];
+          const mx = (cur[0] + next[0]) * 0.5;
+          const my = (cur[1] + next[1]) * 0.5;
+          target.quadraticCurveTo(cur[0], cur[1], mx, my);
+        }
+        target.closePath();
+      };
+
+      // Choose warm marker pigment derived from theme tokens (fallback to ink if warm missing)
+      const markerPrimary = warm || ink || "currentColor";
+      const markerSecondary = soft || markerPrimary;
+
+      // Subtle under-pass halo for soft paper bleed
+      o.save();
+      drawPoly(o);
+      o.fillStyle = markerSecondary;
+      o.globalAlpha = 0.28;
+      o.translate(0, 1.5);
+      o.fill();
+      o.restore();
+
+      // Primary bold marker fill
+      o.save();
+      drawPoly(o);
+      o.fillStyle = markerPrimary;
+      o.globalAlpha = 0.92;
+      o.fill();
+
+      // Clip interior for subtle bristle striations & pigment variation
+      o.clip();
+      const fiberRand = mulberry32(SEED + 109);
+      for (let k = 0; k < 18; k++) {
+        const yOff = (fiberRand() - 0.5) * ch * 0.48;
+        o.beginPath();
+        for (let i = 0; i <= N; i++) {
+          const px = midPts[i][0];
+          const py = midPts[i][1] + yOff + (fiberRand() - 0.5) * 0.8;
+          if (i === 0) o.moveTo(px, py);
+          else o.lineTo(px, py);
+        }
+        o.strokeStyle = k % 3 === 0 ? ink || markerPrimary : markerSecondary;
+        o.globalAlpha = 0.08 + fiberRand() * 0.1;
+        o.lineWidth = 0.6 + fiberRand() * 1.1;
+        o.stroke();
+      }
+      o.restore();
+
+      // Deterministic dry-brush cutouts (飞白 speckles & stretched bristle streaks near tail)
+      o.save();
+      o.globalCompositeOperation = "destination-out";
+      const dryRand = mulberry32(SEED + 431);
+      for (let s = 0; s < 58; s++) {
+        const u = dryRand();
+        // Bias dry-brush gaps slightly toward edges and tail flick
+        const bias = u > 0.68 ? 1 : 0.42;
+        if (dryRand() > bias) continue;
+        const idx = Math.min(N, Math.floor(u * N));
+        const px = midPts[idx][0] + (dryRand() - 0.5) * (span / N) * 1.4;
+        const side = (dryRand() - 0.5) * widths[idx] * 0.92;
+        const py = midPts[idx][1] + side;
+        const len = 2.4 + dryRand() * (u > 0.72 ? 12 : 6.5);
+        const thick = 0.55 + dryRand() * 1.15;
+        o.fillStyle = "rgba(0,0,0,1)";
+        o.globalAlpha = 0.28 + dryRand() * 0.58;
+        o.beginPath();
+        o.ellipse(px, py, len * 0.5, thick * 0.5, -0.08, 0, Math.PI * 2);
+        o.fill();
+      }
+      o.restore();
+
+      strokeCache = off;
+    }
+
+    function paintStroke(drawProgress) {
+      if (!ctx || !canvas) return;
+      ensureStrokeBuffer();
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (drawProgress > 0.001 && strokeCache) {
+        const revealW = Math.ceil(canvas.width * clamp(drawProgress, 0, 1));
+        ctx.beginPath();
+        ctx.rect(0, 0, revealW, canvas.height);
+        ctx.clip();
+        ctx.drawImage(strokeCache, 0, 0);
+      }
+      ctx.restore();
+    }
+
+    function applyLine(el, f, delay) {
+      if (!el) return;
+      const e = ramp(f, delay, 22, easeSnappy);
+      const op = Math.min(1, e * 1.45);
+      const y = (1 - e) * 28;
+      const b = (1 - e) * 7.5;
+      el.style.opacity = op.toFixed(3);
+      el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
+      el.style.filter = b > 0.12 ? `blur(${b.toFixed(2)}px)` : "none";
+    }
+
+    function applyFrame(f) {
+      if (reduced) {
+        paintStroke(1);
+        root.classList.add("is-marked");
+        return;
+      }
+
+      applyLine(line1, f, 0);
+      applyLine(line2, f, 4);
+
+      const ey = ramp(f, 8, 16, easeOut);
+      if (eyebrowEl) {
+        eyebrowEl.style.opacity = ey.toFixed(3);
+        eyebrowEl.style.transform = `translate3d(0, ${((1 - ey) * 10).toFixed(2)}px, 0)`;
+      }
+
+      const rawDraw = clamp((f - DRAW_START) / DRAW_DUR, 0, 1);
+      const drawEased = rawDraw <= 0 ? 0 : 1 - Math.pow(1 - rawDraw, 2.2);
+      paintStroke(drawEased);
+      root.classList.toggle("is-marked", rawDraw >= 0.92);
+
+      const cap = ramp(f, DRAW_START + DRAW_DUR + 2, 16, easeOut);
+      if (captionEl) {
+        captionEl.style.opacity = cap.toFixed(3);
+        captionEl.style.transform = `translate3d(0, ${((1 - cap) * 10).toFixed(2)}px, 0)`;
+      }
+
+      if (camEl) {
+        const push = 1 + 0.014 * ramp(f, 0, TOTAL_FRAMES, easeSmooth);
+        camEl.style.transform = `scale(${push.toFixed(5)})`;
+      }
+    }
+
+    let lastFrame = reduced ? TOTAL_FRAMES : 0;
+    let externalLocked = false;
+    let rafId = 0;
+    let startTs = performance.now();
+    let destroyed = false;
+
+    function tickLoop(now) {
+      if (destroyed || reduced || externalLocked) {
+        rafId = 0;
+        return;
+      }
+      const totalCycle = TOTAL_FRAMES + HOLD_FRAMES;
+      const elapsedF = (((now - startTs) / 1000) * 30) % totalCycle;
+      lastFrame = Math.min(TOTAL_FRAMES, elapsedF);
+      applyFrame(lastFrame);
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function startAuto() {
+      if (reduced || rafId) return;
+      startTs = performance.now();
+      rafId = requestAnimationFrame(tickLoop);
+    }
+
+    function setProgress(t) {
+      externalLocked = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastFrame = p * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      externalLocked = false;
+      startTs = performance.now();
+      lastFrame = 0;
+      applyFrame(0);
+      if (!rafId) rafId = requestAnimationFrame(tickLoop);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+    root.setMotionProgress = setProgress;
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            strokeCache = null;
+            applyFrame(lastFrame);
+          })
+        : null;
+    if (ro) ro.observe(root);
+
+    const mo =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => {
+            strokeCache = null;
+            applyFrame(lastFrame);
+          })
+        : null;
+    if (mo) {
+      mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
+      if (document.body) {
+        mo.observe(document.body, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
+      }
+    }
+
+    applyFrame(lastFrame);
+    if (!reduced) startAuto();
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ro) ro.disconnect();
+        if (mo) mo.disconnect();
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

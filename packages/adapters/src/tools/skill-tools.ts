@@ -254,14 +254,18 @@ const BUILTIN_SKILL_REF_DIRS: Readonly<Record<string, readonly string[]>> = {
   "DesignPod Web Design": ["skills/dp-web-design/references"],
   "DesignPod App Design": ["skills/dp-app-design/references"],
   "DesignPod UI Craft": ["skills/dp-web-design/references"],
-  "DesignPod Motion Craft": [
-    "skills/dp-motion-director/references",
-    "skills/dp-web-design/references",
-  ],
-  "DesignPod SVG Craft": ["skills/dp-web-design/references"],
+  "DesignPod Visual Director": ["skills/dp-visual-director/references"],
+  "DesignPod Motion Craft": ["skills/dp-motion-director/references"],
+  "DesignPod SVG Craft": ["skills/dp-svg-craft/references"],
   "DesignPod Design Review": ["skills/dp-web-review/references"],
   "DesignPod Web QA": ["skills/dp-web-review/references"],
   "DesignPod Slides": ["skills/dp-slides-design/references", "skills/dp-slides-review/references"],
+};
+
+const BUILTIN_SKILL_KERNEL_FILES: Readonly<Record<string, string>> = {
+  "DesignPod Visual Director": "skills/dp-visual-director/SKILL.md",
+  "DesignPod Motion Craft": "skills/dp-motion-director/SKILL.md",
+  "DesignPod SVG Craft": "skills/dp-svg-craft/SKILL.md",
 };
 
 const builtinSkillFilesCache = new Map<string, Record<string, string>>();
@@ -282,16 +286,27 @@ function resolveRepoRootForBuiltinRefs(): string | undefined {
   return undefined;
 }
 
-/** Loads on-demand `references/*.md` files bundled with a built-in DesignPod skill so `skill_read({ name, file })` works out of the box. */
+/** Loads on-demand `references/*.md` (and on-disk `SKILL.md` kernel for cross-medium skills) so `skill_read({ name, file })` works cleanly with zero cross-medium bleed. */
 export function loadBuiltinSkillReferenceFiles(skillName: string): Record<string, string> {
   const relDirs = BUILTIN_SKILL_REF_DIRS[skillName];
-  if (!relDirs) return {};
+  const kernelRelPath = BUILTIN_SKILL_KERNEL_FILES[skillName];
+  if (!relDirs && !kernelRelPath) return {};
   const cached = builtinSkillFilesCache.get(skillName);
   if (cached) return cached;
   const repoRoot = resolveRepoRootForBuiltinRefs();
   if (!repoRoot) return {};
   const files: Record<string, string> = {};
-  for (const relDir of relDirs) {
+  if (kernelRelPath) {
+    const absKernel = join(repoRoot, kernelRelPath);
+    if (existsSync(absKernel)) {
+      try {
+        files["SKILL.md"] = readFileSync(absKernel, "utf8");
+      } catch {
+        // Ignore unreadable kernel file
+      }
+    }
+  }
+  for (const relDir of relDirs ?? []) {
     const absDir = join(repoRoot, relDir);
     if (!existsSync(absDir)) continue;
     try {

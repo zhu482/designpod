@@ -1,0 +1,836 @@
+<!-- MOTION BLOCK: mb-worm-pagination-dots | 1:1 juandinella/microinteractions.dev WormDots physics (TRAIL_START=0.5, SNAP=180ms, TRAVEL=280ms, PER_DOT=20ms, CATCH_UP=60ms, smoothstep stretch, cubic-bezier(0.23,1,0.32,1)) -->
+<div class="mb-wd" data-motion-id="mb-worm-pagination-dots" dir="ltr" role="region" aria-roledescription="carousel" aria-label="Studio workflow steps">
+  <div class="mb-wd__card">
+    <div class="mb-wd__aura" aria-hidden="true"></div>
+
+    <header class="mb-wd__head">
+      <div>
+        <span class="mb-wd__kicker">STEP PAGINATION · ELASTIC</span>
+        <h3 class="mb-wd__title" data-slot="title">Design Workflow</h3>
+      </div>
+      <div class="mb-wd__nav-btns">
+        <button type="button" class="mb-wd__icon-btn" data-wd-prev aria-label="Previous step">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 3.5 5.5 8l4.5 4.5"></path>
+          </svg>
+        </button>
+        <button type="button" class="mb-wd__icon-btn" data-wd-next aria-label="Next step">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 3.5 10.5 8 6 12.5"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="mb-wd__track" tabindex="-1" data-wd-track data-slot="slides">
+      <div class="mb-wd__slide" role="group" aria-roledescription="slide" aria-label="1 of 6" data-wd-slide>
+        <span class="mb-wd__slide-num">01</span>
+        <div class="mb-wd__slide-body">
+          <strong>Frame Brief</strong>
+          <span>Define intent, audience, and core constraints.</span>
+        </div>
+      </div>
+      <div class="mb-wd__slide" role="group" aria-roledescription="slide" aria-label="2 of 6" data-wd-slide>
+        <span class="mb-wd__slide-num">02</span>
+        <div class="mb-wd__slide-body">
+          <strong>Explore Form</strong>
+          <span>Compare layout directions on one open canvas.</span>
+        </div>
+      </div>
+      <div class="mb-wd__slide" role="group" aria-roledescription="slide" aria-label="3 of 6" data-wd-slide>
+        <span class="mb-wd__slide-num">03</span>
+        <div class="mb-wd__slide-body">
+          <strong>Bind Tokens</strong>
+          <span>Unify color, contrast, and spacing contracts.</span>
+        </div>
+      </div>
+      <div class="mb-wd__slide" role="group" aria-roledescription="slide" aria-label="4 of 6" data-wd-slide>
+        <span class="mb-wd__slide-num">04</span>
+        <div class="mb-wd__slide-body">
+          <strong>Tune Motion</strong>
+          <span>Calibrate crisp spring feel and reduced motion.</span>
+        </div>
+      </div>
+      <div class="mb-wd__slide" role="group" aria-roledescription="slide" aria-label="5 of 6" data-wd-slide>
+        <span class="mb-wd__slide-num">05</span>
+        <div class="mb-wd__slide-body">
+          <strong>Audit Craft</strong>
+          <span>Inspect light and dark surfaces side by side.</span>
+        </div>
+      </div>
+      <div class="mb-wd__slide" role="group" aria-roledescription="slide" aria-label="6 of 6" data-wd-slide>
+        <span class="mb-wd__slide-num">06</span>
+        <div class="mb-wd__slide-body">
+          <strong>Ship Release</strong>
+          <span>Publish verified artifacts across every client.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="mb-wd__pager">
+      <span class="mb-wd__spacer" aria-hidden="true"></span>
+      <div class="mb-wd__strip" role="group" aria-label="Choose slide" data-wd-strip>
+        <span class="mb-wd__ring" aria-hidden="true" data-wd-ring></span>
+        <span class="mb-wd__worm" aria-hidden="true" data-wd-worm></span>
+        <button class="mb-wd__dot" type="button" aria-label="Slide 1 of 6" aria-current="true" data-wd-dot></button>
+        <button class="mb-wd__dot" type="button" aria-label="Slide 2 of 6" tabindex="-1" data-wd-dot></button>
+        <button class="mb-wd__dot" type="button" aria-label="Slide 3 of 6" tabindex="-1" data-wd-dot></button>
+        <button class="mb-wd__dot" type="button" aria-label="Slide 4 of 6" tabindex="-1" data-wd-dot></button>
+        <button class="mb-wd__dot" type="button" aria-label="Slide 5 of 6" tabindex="-1" data-wd-dot></button>
+        <button class="mb-wd__dot" type="button" aria-label="Slide 6 of 6" tabindex="-1" data-wd-dot></button>
+      </div>
+      <p class="mb-wd__counter" aria-hidden="true" data-wd-counter>1 / 6</p>
+    </div>
+
+    <footer class="mb-wd__foot">
+      <span>Tap, scrub the dots, or swipe cards</span>
+      <span class="mb-wd__mono">trail 0.5 · 280ms</span>
+    </footer>
+
+    <p class="mb-wd__vh" aria-live="polite" data-wd-status></p>
+  </div>
+</div>
+
+<style data-motion-block="mb-worm-pagination-dots">
+  @property --wd-dot {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 6px;
+  }
+  @property --wd-pill {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 14px;
+  }
+  @property --wd-gap {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 26px;
+  }
+  @property --wd-ring {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 18px;
+  }
+
+  .mb-wd {
+    --wd-dot: 6px;
+    --wd-pill: 14px;
+    --wd-gap: 26px;
+    --wd-hit: 40px;
+    --wd-reach: 12px;
+    --wd-ring: 18px;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 28px 20px;
+    color: var(--ink);
+  }
+  .mb-wd__card {
+    position: relative;
+    overflow: hidden;
+    width: min(460px, 100%);
+    padding: 24px 0 18px;
+    border-radius: 24px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 16px 40px color-mix(in srgb, var(--ink) 8%, transparent));
+    container-type: inline-size;
+  }
+  .mb-wd__aura {
+    position: absolute;
+    top: -64px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 300px;
+    height: 170px;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent-soft, var(--line)) 30%, transparent) 0%,
+      color-mix(in srgb, var(--accent-warm, var(--line)) 14%, transparent) 55%,
+      transparent 78%
+    );
+    pointer-events: none;
+  }
+  .mb-wd__head {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding-inline: 24px;
+    margin-bottom: 18px;
+  }
+  .mb-wd__kicker {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-wd__title {
+    margin: 4px 0 0;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+  .mb-wd__nav-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mb-wd__icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--ink) 4%, var(--surface-subtle, var(--bg)));
+    color: var(--ink);
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .mb-wd__icon-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--ink) 10%, var(--surface-subtle, var(--bg)));
+    border-color: color-mix(in srgb, var(--ink) 20%, var(--line));
+  }
+  .mb-wd__icon-btn:active:not(:disabled) {
+    transform: scale(0.94);
+  }
+  .mb-wd__icon-btn:disabled {
+    opacity: 0.36;
+    cursor: not-allowed;
+  }
+  .mb-wd__icon-btn:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  .mb-wd__track,
+  .mb-wd__pager {
+    --wd-peek: clamp(24px, 9cqi, 46px);
+    --wd-slide: min(100cqi - 2 * var(--wd-peek), 356px);
+  }
+  .mb-wd__track {
+    position: relative;
+    display: flex;
+    gap: 12px;
+    padding-inline: calc((100cqi - var(--wd-slide)) / 2);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      black var(--wd-peek),
+      black calc(100% - var(--wd-peek)),
+      transparent
+    );
+  }
+  .mb-wd__track::-webkit-scrollbar {
+    display: none;
+  }
+  .mb-wd__slide {
+    flex: 0 0 var(--wd-slide);
+    height: 146px;
+    padding: 18px 20px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--ink) 3%, var(--surface-subtle, var(--bg)));
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    scroll-snap-align: center;
+    scroll-snap-stop: always;
+    box-sizing: border-box;
+  }
+  .mb-wd__slide-num {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+  .mb-wd__slide-body {
+    display: grid;
+    gap: 5px;
+  }
+  .mb-wd__slide-body strong {
+    font-size: 19px;
+    font-weight: 680;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+    color: var(--ink);
+  }
+  .mb-wd__slide-body span {
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+  .mb-wd__pager {
+    position: relative;
+    display: grid;
+    margin: 10px auto 0;
+    width: var(--wd-slide);
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+  }
+  .mb-wd__strip {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    grid-column: 2;
+    padding-inline: var(--wd-reach);
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mb-wd[data-scrubbing] .mb-wd__strip {
+    cursor: grabbing;
+  }
+  @media (pointer: coarse) {
+    .mb-wd__strip {
+      --wd-hit: 44px;
+    }
+  }
+  .mb-wd__dot {
+    position: relative;
+    width: var(--wd-gap);
+    height: var(--wd-hit);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: inherit;
+  }
+  .mb-wd__dot::before {
+    content: "";
+    position: absolute;
+    top: calc(50% - var(--wd-dot) / 2);
+    left: calc(50% - var(--wd-dot) / 2);
+    width: var(--wd-dot);
+    height: var(--wd-dot);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--muted) 42%, transparent);
+    transition: background-color 150ms ease-out;
+  }
+  .mb-wd__dot[data-pressed]::before {
+    background: var(--muted);
+  }
+  .mb-wd__dot:focus-visible {
+    outline: none;
+  }
+  /* Elastic worm pill: positioned & sized purely from scroll position each frame. */
+  .mb-wd__worm {
+    position: absolute;
+    top: calc(50% - var(--wd-dot) / 2);
+    left: var(--wd-reach);
+    z-index: 1;
+    width: var(--wd-pill);
+    height: var(--wd-dot);
+    border-radius: 999px;
+    background: var(--ink);
+    pointer-events: none;
+    transform: translateX(calc(var(--wd-gap) / 2 - var(--wd-pill) / 2));
+  }
+  .mb-wd__strip:has(.mb-wd__dot:focus-visible) .mb-wd__worm {
+    outline: 2px solid var(--ink);
+    outline-offset: 3px;
+  }
+  .mb-wd__ring {
+    position: absolute;
+    top: calc(50% - var(--wd-ring) / 2);
+    left: var(--wd-reach);
+    width: var(--wd-ring);
+    height: var(--wd-ring);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 10%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition-property: transform, width, opacity;
+    transition-duration: 80ms;
+    transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .mb-wd__ring[data-visible] {
+    opacity: 1;
+  }
+  .mb-wd__counter {
+    justify-self: end;
+    margin: 0;
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .mb-wd__foot {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 8px 24px 0;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .mb-wd__mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.05em;
+    opacity: 0.82;
+    white-space: nowrap;
+  }
+  .mb-wd__vh {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-wd__ring {
+      transition-property: opacity;
+    }
+    .mb-wd__dot::before,
+    .mb-wd__icon-btn {
+      transition: none !important;
+      transform: none !important;
+    }
+  }
+  @media (forced-colors: active) {
+    .mb-wd__strip {
+      forced-color-adjust: none;
+    }
+    .mb-wd__dot::before {
+      background: GrayText;
+    }
+    .mb-wd__dot[data-pressed]::before,
+    .mb-wd__worm {
+      background: CanvasText;
+    }
+    .mb-wd__ring {
+      background: transparent;
+      box-shadow: inset 0 0 0 1px CanvasText;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-worm-pagination-dots">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-worm-pagination-dots"] = function mountWormPaginationDots(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const track = root.querySelector("[data-wd-track]");
+    const strip = root.querySelector("[data-wd-strip]");
+    const worm = root.querySelector("[data-wd-worm]");
+    const halo = root.querySelector("[data-wd-ring]");
+    const counter = root.querySelector("[data-wd-counter]");
+    const status = root.querySelector("[data-wd-status]");
+    const prevBtn = root.querySelector("[data-wd-prev]");
+    const nextBtn = root.querySelector("[data-wd-next]");
+    const slides = Array.from(root.querySelectorAll("[data-wd-slide]"));
+    const dots = Array.from(root.querySelectorAll("[data-wd-dot]"));
+
+    if (!track || !strip || !worm || !halo || slides.length < 2 || slides.length !== dots.length) {
+      return { setProgress() {}, destroy() {} };
+    }
+
+    // Verbatim upstream juandinella/microinteractions.dev WormDots physics constants.
+    const TRAIL_START = typeof opts.trail_start === "number" ? opts.trail_start : 0.5;
+    const MOUSE_SLOP = 4;
+    const TOUCH_SLOP = 10;
+    const SNAP = typeof opts.snap_ms === "number" ? opts.snap_ms : 180;
+    const TRAVEL = typeof opts.travel_ms === "number" ? opts.travel_ms : 280;
+    const PER_DOT = 20;
+    const CATCH_UP = 60;
+    const PRESS_DELAY = 100;
+    const TOUCH_GHOST = 50;
+    const ANNOUNCE_AFTER = 250;
+
+    // cubic-bezier(0.23, 1, 0.32, 1), solved for x.
+    const easeOut = (t) => {
+      const at = (a, b, s) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
+      let lo = 0;
+      let hi = 1;
+      let s = t;
+      for (let i = 0; i < 20; i++) {
+        const x = at(0.23, 0.32, s);
+        if (Math.abs(x - t) < 1e-5) break;
+        if (x < t) lo = s;
+        else hi = s;
+        s = (lo + hi) / 2;
+      }
+      return at(1, 1, s);
+    };
+
+    const clamp = (value, min = 0, max = 1) => Math.min(Math.max(value, min), max);
+    const smoothstep = (t) => t * t * (3 - 2 * t);
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    const count = slides.length;
+    const last = count - 1;
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const finePointer = window.matchMedia?.("(hover: hover) and (pointer: fine)");
+
+    let size = { dot: 6, pill: 14, gap: 26, ring: 18, step: 1 };
+    const measure = () => {
+      const style = getComputedStyle(root);
+      const read = (name, fallback) => parseFloat(style.getPropertyValue(name)) || fallback;
+      size = {
+        dot: read("--wd-dot", 6),
+        pill: read("--wd-pill", 14),
+        gap: read("--wd-gap", 26),
+        ring: read("--wd-ring", 18),
+        step: Math.max(slides[1].offsetLeft - slides[0].offsetLeft, 1),
+      };
+    };
+
+    let current = -1;
+    let drawn = 0;
+    let frame = 0;
+    let driving = false;
+    let manualLocked = false;
+    let pointer;
+    let hovered = -1;
+
+    const position = () => (size.step > 0 ? clamp(track.scrollLeft / size.step, 0, last) : drawn);
+
+    const placeRing = (index, instant) => {
+      hovered = index;
+      const pad = size.ring - size.dot;
+      const width = index === current ? Math.max(size.ring, size.pill + pad) : size.ring;
+      if (instant) halo.style.transition = "none";
+      halo.style.transform = `translateX(${index * size.gap + size.gap / 2 - width / 2}px)`;
+      halo.style.width = `${width}px`;
+      if (instant) {
+        void halo.offsetWidth;
+        halo.style.transition = "";
+      }
+    };
+
+    const hideRing = () => {
+      hovered = -1;
+      halo.removeAttribute("data-visible");
+    };
+
+    let spoken = 0;
+    let quiet = 0;
+    const announceLater = () => {
+      clearTimeout(quiet);
+      quiet = window.setTimeout(() => {
+        if (pointer !== undefined || current === spoken) return;
+        spoken = current;
+        if (strip.contains(document.activeElement)) dots[current]?.focus({ preventScroll: true });
+        else if (status) status.textContent = `Slide ${current + 1} of ${count}`;
+      }, ANNOUNCE_AFTER);
+    };
+
+    const render = (overridePos) => {
+      const p = typeof overridePos === "number" ? clamp(overridePos, 0, last) : position();
+      drawn = p;
+      const i = Math.min(Math.floor(p), last);
+      const f = p - i;
+      const span = Math.max(1 - TRAIL_START, 0.001);
+      const lead = smoothstep(clamp(f / span));
+      const trail = smoothstep(clamp((f - TRAIL_START) / span));
+      const left = i * size.gap + size.gap / 2 - size.pill / 2 + size.gap * trail;
+      const right = i * size.gap + size.gap / 2 + size.pill / 2 + size.gap * lead;
+      worm.style.transform = `translateX(${left}px)`;
+      worm.style.width = `${right - left}px`;
+
+      const nearest = Math.round(p);
+      if (nearest === current) return;
+      current = nearest;
+      dots.forEach((dot, index) => {
+        dot.tabIndex = index === nearest ? 0 : -1;
+        if (index === nearest) dot.setAttribute("aria-current", "true");
+        else dot.removeAttribute("aria-current");
+      });
+      if (counter) counter.textContent = `${nearest + 1} / ${count}`;
+      if (prevBtn) prevBtn.disabled = nearest <= 0;
+      if (nextBtn) nextBtn.disabled = nearest >= last;
+      if (hovered >= 0) placeRing(hovered, false);
+    };
+
+    track.addEventListener("scroll", () => {
+      render();
+      announceLater();
+    }, { passive: true, signal });
+
+    const takeOver = () => {
+      cancelAnimationFrame(frame);
+      driving = true;
+      track.style.scrollSnapType = "none";
+    };
+
+    const release = () => {
+      cancelAnimationFrame(frame);
+      driving = false;
+      track.style.scrollSnapType = "";
+    };
+
+    const jump = (index) => {
+      takeOver();
+      track.scrollLeft = index * size.step;
+      render(index);
+      release();
+    };
+
+    const travel = (index, duration) => {
+      const fromPos = position();
+      if (reduceMotion?.matches || Math.abs(index - fromPos) < 0.001) {
+        jump(index);
+        return;
+      }
+      takeOver();
+      const start = performance.now();
+      const tick = (now) => {
+        const t = clamp((now - start) / duration);
+        const pos = fromPos + (index - fromPos) * easeOut(t);
+        track.scrollLeft = pos * size.step;
+        render(pos);
+        if (t < 1) frame = requestAnimationFrame(tick);
+        else release();
+      };
+      frame = requestAnimationFrame(tick);
+    };
+
+    const settle = (index, duration) => {
+      manualLocked = true;
+      if (strip.contains(document.activeElement)) {
+        spoken = index;
+        dots[index]?.focus({ preventScroll: true });
+      }
+      travel(index, duration);
+    };
+
+    const yieldToTrack = () => {
+      if (driving && pointer === undefined) release();
+    };
+    track.addEventListener("pointerdown", (event) => {
+      manualLocked = true;
+      if (event.pointerType !== "mouse") yieldToTrack();
+    }, { signal });
+    track.addEventListener("wheel", (event) => {
+      if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+        manualLocked = true;
+        yieldToTrack();
+      }
+    }, { passive: true, signal });
+
+    const toPosition = (clientX) => {
+      const firstRect = dots[0].getBoundingClientRect();
+      return clamp((clientX - firstRect.left - size.gap / 2) / size.gap, 0, last);
+    };
+
+    let downX = 0;
+    let slop = MOUSE_SLOP;
+    let goal = 0;
+    let from = 0;
+    let caught = false;
+    let scrubbing = false;
+    let pressed;
+    let pressTimer = 0;
+    let lastTouch = -Infinity;
+
+    const unpress = () => {
+      clearTimeout(pressTimer);
+      pressed?.removeAttribute("data-pressed");
+      pressed = undefined;
+    };
+
+    const follow = () => {
+      caught = false;
+      let then = performance.now();
+      const tick = (now) => {
+        const elapsed = Math.max(now - then, 0);
+        then = now;
+        const p = position();
+        if (!caught && Math.abs(goal - p) < 0.05) caught = true;
+        const blend = reduceMotion?.matches || caught ? 1 : 1 - Math.exp(-elapsed / CATCH_UP);
+        const nextPos = p + (goal - p) * blend;
+        track.scrollLeft = nextPos * size.step;
+        render(nextPos);
+        frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
+    };
+
+    strip.addEventListener("pointerdown", (event) => {
+      if (pointer !== undefined || event.button !== 0) return;
+      manualLocked = true;
+      pointer = event.pointerId;
+      downX = event.clientX;
+      const fine = event.pointerType === "mouse";
+      slop = fine ? MOUSE_SLOP : TOUCH_SLOP;
+      const target = dots[Math.round(toPosition(downX))];
+      pressed = target;
+      if (fine) target.setAttribute("data-pressed", "");
+      else pressTimer = window.setTimeout(() => target.setAttribute("data-pressed", ""), PRESS_DELAY);
+      try {
+        strip.setPointerCapture(event.pointerId);
+      } catch {}
+    }, { signal });
+
+    strip.addEventListener("pointermove", (event) => {
+      if (event.pointerId !== pointer) return;
+      if (!scrubbing) {
+        if (Math.abs(event.clientX - downX) < slop) return;
+        scrubbing = true;
+        from = Math.round(position());
+        unpress();
+        takeOver();
+        root.toggleAttribute("data-scrubbing", true);
+        follow();
+      }
+      goal = toPosition(event.clientX);
+    }, { signal });
+
+    const end = (event) => {
+      if (event.pointerId !== pointer) return;
+      const committed = event.type === "pointerup";
+      pointer = undefined;
+      unpress();
+      root.removeAttribute("data-scrubbing");
+      if (hovered >= 0 && !strip.matches(":hover")) hideRing();
+      const wasScrubbing = scrubbing;
+      scrubbing = false;
+      if (wasScrubbing) cancelAnimationFrame(frame);
+      if (!committed) {
+        if (wasScrubbing) travel(Math.round(position()), SNAP);
+        return;
+      }
+      if (!wasScrubbing) {
+        const index = Math.round(toPosition(downX));
+        settle(index, TRAVEL + PER_DOT * Math.max(Math.abs(index - position()) - 1, 0));
+        return;
+      }
+      settle(Math.round(goal), SNAP);
+    };
+
+    strip.addEventListener("pointerup", end, { signal });
+    strip.addEventListener("pointercancel", end, { signal });
+    strip.addEventListener("lostpointercapture", end, { signal });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || pointer === undefined) return;
+      event.preventDefault();
+      const id = pointer;
+      pointer = undefined;
+      unpress();
+      root.removeAttribute("data-scrubbing");
+      if (strip.hasPointerCapture?.(id)) strip.releasePointerCapture(id);
+      if (scrubbing) travel(from, SNAP);
+      scrubbing = false;
+    }, { signal });
+
+    strip.addEventListener("pointerup", (event) => {
+      if (event.pointerType !== "mouse") lastTouch = performance.now();
+    }, { signal });
+    const afterTouch = () => performance.now() - lastTouch < TOUCH_GHOST;
+
+    strip.addEventListener("click", (event) => {
+      const dot = event.target.closest?.("[data-wd-dot]");
+      if (!dot || event.detail !== 0) return;
+      manualLocked = true;
+      spoken = dots.indexOf(dot);
+      jump(spoken);
+    }, { signal });
+
+    strip.addEventListener("keydown", (event) => {
+      let next;
+      if (event.key === "ArrowRight") next = Math.min(current + 1, last);
+      else if (event.key === "ArrowLeft") next = Math.max(current - 1, 0);
+      else if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = last;
+      if (next === undefined) return;
+      event.preventDefault();
+      manualLocked = true;
+      spoken = next;
+      jump(next);
+      dots[next]?.focus({ preventScroll: true });
+    }, { signal });
+
+    strip.addEventListener("pointerenter", (event) => {
+      if (event.pointerType !== "mouse" || !finePointer?.matches || afterTouch()) return;
+      placeRing(Math.round(toPosition(event.clientX)), true);
+      halo.setAttribute("data-visible", "");
+    }, { signal });
+
+    strip.addEventListener("pointermove", (event) => {
+      if (hovered < 0 || event.pointerType !== "mouse" || afterTouch()) return;
+      const index = Math.round(toPosition(event.clientX));
+      if (index !== hovered) placeRing(index, false);
+    }, { signal });
+
+    strip.addEventListener("pointerleave", () => {
+      if (pointer === undefined) hideRing();
+    }, { signal });
+
+    prevBtn?.addEventListener("click", () => {
+      const target = Math.max(current - 1, 0);
+      settle(target, TRAVEL);
+    }, { signal });
+
+    nextBtn?.addEventListener("click", () => {
+      const target = Math.min(current + 1, last);
+      settle(target, TRAVEL);
+    }, { signal });
+
+    let observer;
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(() => {
+        measure();
+        if (!driving) track.scrollLeft = drawn * size.step;
+        render(drawn);
+      });
+      observer.observe(track);
+    }
+
+    measure();
+    render(0);
+
+    const setProgress = (t, force = false) => {
+      if (manualLocked && !force) return;
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1) * last;
+      cancelAnimationFrame(frame);
+      track.style.scrollSnapType = "none";
+      track.scrollLeft = p * size.step;
+      render(p);
+    };
+
+    return {
+      setProgress,
+      goTo(index) {
+        settle(clamp(index, 0, last), TRAVEL);
+      },
+      unlock() {
+        manualLocked = false;
+        track.style.scrollSnapType = "";
+      },
+      destroy() {
+        controller.abort();
+        observer?.disconnect();
+        cancelAnimationFrame(frame);
+        clearTimeout(quiet);
+        track.style.scrollSnapType = "";
+        unpress();
+        hideRing();
+        root.removeAttribute("data-scrubbing");
+      },
+    };
+  };
+</script>

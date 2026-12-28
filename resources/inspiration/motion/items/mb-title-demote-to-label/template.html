@@ -1,0 +1,661 @@
+<!-- MOTION BLOCK: mb-title-demote-to-label | ShotCraft title-demote-to-label (Apache-2.0) + DesignPod Ethereal Mist & Obsidian -->
+<section
+  class="mb-demote"
+  data-motion-id="mb-title-demote-to-label"
+  tabindex="0"
+  role="button"
+  aria-label="点击重播主标题降格为节标签动效"
+>
+  <div class="mb-demote__keylight" aria-hidden="true"></div>
+
+  <!-- Top-right subtle editorial page index -->
+  <div class="mb-demote__header-meta" aria-hidden="true">
+    <span class="mb-demote__brand">designpod</span>
+    <span class="mb-demote__pg"><strong>01</strong> / 04</span>
+  </div>
+
+  <!-- Left-aligned prefix that wipes in as hero lands in label slot -->
+  <div class="mb-demote__prefix" aria-hidden="true">01 <span>/</span></div>
+
+  <!-- Single continuous tweening hero title -> top-left eyebrow label -->
+  <div class="mb-demote__title-wrap">
+    <div class="mb-demote__eyebrow" data-slot="eyebrow">CHAPTER 01</div>
+    <h2 class="mb-demote__title" data-slot="headline">
+      <span class="mb-demote__chars">Frame</span><span class="mb-demote__period">.</span>
+    </h2>
+  </div>
+
+  <!-- Overlapping content region revealed mid-demote -->
+  <div class="mb-demote__content">
+    <div class="mb-demote__rule" aria-hidden="true"></div>
+
+    <p class="mb-demote__lead" data-slot="subtitle">
+      Pick a shot. <span>Each one comes with a tuned recipe.</span>
+    </p>
+
+    <div class="mb-demote__grid">
+      <article class="mb-demote__card" data-grow="0">
+        <span class="mb-demote__tag"><i class="mb-demote__tdot"></i>RECIPE CARD</span>
+        <h3 class="mb-demote__ctitle">Crash zoom punch</h3>
+        <p class="mb-demote__cdesc">Slam cleanly into the one number that decides the frame.</p>
+        <div class="mb-demote__cfoot">
+          <span>camera / punch-in</span>
+          <span>18f</span>
+        </div>
+      </article>
+
+      <article class="mb-demote__card mb-demote__card--ink" data-grow="1">
+        <span class="mb-demote__tag mb-demote__tag--ink"><i class="mb-demote__tdot"></i>REVIEW</span>
+        <blockquote class="mb-demote__quote">
+          “Camera moves I’d have keyframed for a <em>week</em>.”
+        </blockquote>
+        <div class="mb-demote__cfoot mb-demote__cfoot--ink">
+          <span>Saved from launch day · 03:12</span>
+        </div>
+      </article>
+
+      <article class="mb-demote__card" data-grow="2">
+        <span class="mb-demote__tag"><i class="mb-demote__tdot mb-demote__tdot--soft"></i>BEAT GRID</span>
+        <h3 class="mb-demote__ctitle">Launch BGM, 128 BPM</h3>
+        <div class="mb-demote__wave" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span>
+        </div>
+        <div class="mb-demote__cfoot">
+          <span>Cuts locked to beat</span>
+          <span>00:32</span>
+        </div>
+      </article>
+    </div>
+  </div>
+
+  <!-- Editorial footer hairline -->
+  <footer class="mb-demote__footer">
+    <div class="mb-demote__frule" aria-hidden="true"></div>
+    <div class="mb-demote__fmeta">
+      <span class="mb-demote__ftag">DEMOTE · 1.0 → 0.34×</span>
+      <span class="mb-demote__cue">点击重播</span>
+    </div>
+  </footer>
+</section>
+<style data-motion-block="mb-title-demote-to-label">
+  .mb-demote {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+    user-select: none;
+  }
+  .mb-demote:focus-visible {
+    box-shadow: 0 0 0 2px var(--ink), var(--shadow-card, 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent));
+  }
+  .mb-demote__keylight {
+    position: absolute;
+    inset: -24% 8% auto;
+    height: 70%;
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse 56% 52% at 28% 12%,
+      color-mix(in srgb, var(--accent-soft, var(--ink)) 22%, transparent),
+      transparent 72%
+    );
+  }
+  .mb-demote__header-meta {
+    position: absolute;
+    right: 44px;
+    top: 46px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    pointer-events: none;
+    opacity: 0;
+  }
+  .mb-demote__brand {
+    letter-spacing: 0.04em;
+  }
+  .mb-demote__pg strong {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .mb-demote__prefix {
+    position: absolute;
+    left: 44px;
+    top: 56px;
+    transform: translateY(-50%);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 14px;
+    font-weight: 750;
+    color: var(--accent-warm, var(--ink));
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    will-change: clip-path, opacity;
+  }
+  .mb-demote__prefix span {
+    color: var(--muted);
+    margin-left: 2px;
+  }
+  .mb-demote__title-wrap {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%) scale(1);
+    transform-origin: left center;
+    white-space: nowrap;
+    pointer-events: none;
+    will-change: left, top, transform, text-shadow;
+    z-index: 2;
+  }
+  .mb-demote__eyebrow {
+    position: absolute;
+    left: 4px;
+    top: -28px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.24em;
+    color: var(--accent-warm, var(--ink));
+    white-space: nowrap;
+    opacity: 0;
+    will-change: opacity, letter-spacing;
+  }
+  .mb-demote__title {
+    margin: 0;
+    font-size: clamp(58px, 9.6vw, 94px);
+    font-weight: 850;
+    line-height: 0.96;
+    letter-spacing: -0.055em;
+    color: var(--ink);
+    padding: 2px 4px;
+  }
+  .mb-demote__char {
+    display: inline-block;
+    opacity: 0;
+    transform: translateY(28px);
+    will-change: transform, opacity;
+  }
+  .mb-demote__period {
+    display: inline-block;
+    color: var(--accent-warm, var(--ink));
+    transform-origin: 50% 84%;
+    transform: scale(0);
+    will-change: transform;
+  }
+  .mb-demote__content {
+    position: absolute;
+    left: 44px;
+    right: 44px;
+    top: 90px;
+    bottom: 62px;
+    display: flex;
+    flex-direction: column;
+    pointer-events: none;
+  }
+  .mb-demote__rule {
+    height: 1.5px;
+    width: 100%;
+    background: color-mix(in srgb, var(--ink) 72%, transparent);
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
+  }
+  .mb-demote__lead {
+    margin: 18px 0 0;
+    font-size: clamp(19px, 2.7vw, 27px);
+    font-weight: 660;
+    letter-spacing: -0.025em;
+    line-height: 1.25;
+    color: var(--ink);
+    opacity: 0;
+    will-change: transform, opacity, clip-path;
+  }
+  .mb-demote__lead span {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .mb-demote__grid {
+    margin-top: 24px;
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .mb-demote__card {
+    position: relative;
+    border-radius: 18px;
+    padding: 20px 22px;
+    background: var(--surface-subtle, var(--bg));
+    border: 1px solid var(--line);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--ink) 5%, transparent);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    opacity: 0;
+    will-change: transform, opacity, clip-path;
+  }
+  .mb-demote__card--ink {
+    background: var(--ink);
+    border-color: color-mix(in srgb, var(--ink) 92%, transparent);
+    color: var(--surface);
+  }
+  .mb-demote__tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .mb-demote__tag--ink {
+    color: color-mix(in srgb, var(--surface) 64%, transparent);
+  }
+  .mb-demote__tdot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--ink));
+  }
+  .mb-demote__tdot--soft {
+    background: var(--accent-soft, var(--ink));
+  }
+  .mb-demote__ctitle {
+    margin: 16px 0 0;
+    font-size: clamp(18px, 2.2vw, 22px);
+    font-weight: 720;
+    letter-spacing: -0.025em;
+    line-height: 1.18;
+    color: var(--ink);
+  }
+  .mb-demote__cdesc {
+    margin: 10px 0 0;
+    font-size: 13px;
+    line-height: 1.48;
+    color: var(--muted);
+  }
+  .mb-demote__quote {
+    margin: 16px 0 0;
+    font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+    font-style: italic;
+    font-size: clamp(18px, 2.3vw, 23px);
+    line-height: 1.24;
+    letter-spacing: -0.015em;
+    color: var(--surface);
+  }
+  .mb-demote__quote em {
+    font-style: italic;
+    color: var(--accent-warm, var(--surface));
+  }
+  .mb-demote__wave {
+    margin-top: 22px;
+    height: 54px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .mb-demote__wave span {
+    flex: 1;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 18%, transparent);
+  }
+  .mb-demote__wave span:nth-child(-n+8) {
+    background: var(--accent-soft, var(--ink));
+  }
+  .mb-demote__cfoot {
+    margin-top: auto;
+    padding-top: 12px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+  .mb-demote__cfoot--ink {
+    color: color-mix(in srgb, var(--surface) 54%, transparent);
+  }
+  .mb-demote__footer {
+    position: absolute;
+    left: 44px;
+    right: 44px;
+    bottom: 16px;
+    pointer-events: none;
+  }
+  .mb-demote__frule {
+    height: 1px;
+    background: var(--line);
+    transform-origin: left center;
+    transform: scaleX(0);
+    margin-bottom: 10px;
+  }
+  .mb-demote__fmeta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mb-demote__ftag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .mb-demote__cue {
+    font-size: 11.5px;
+    color: var(--muted);
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+    border: 1px solid var(--line);
+  }
+  @media (max-width: 680px) {
+    .mb-demote {
+      border-radius: 20px;
+    }
+    .mb-demote__content,
+    .mb-demote__footer {
+      left: 20px;
+      right: 20px;
+    }
+    .mb-demote__header-meta {
+      right: 20px;
+      top: 34px;
+    }
+    .mb-demote__prefix {
+      left: 20px;
+      top: 44px;
+    }
+    .mb-demote__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .mb-demote__grid .mb-demote__card:nth-child(3) {
+      display: none;
+    }
+    .mb-demote__card {
+      padding: 14px 16px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-demote__title-wrap {
+      left: 92px !important;
+      top: 56px !important;
+      transform: translate(0%, -50%) scale(0.34) !important;
+      text-shadow: none !important;
+    }
+    .mb-demote__eyebrow {
+      opacity: 0 !important;
+    }
+    .mb-demote__char,
+    .mb-demote__period,
+    .mb-demote__prefix,
+    .mb-demote__header-meta,
+    .mb-demote__lead,
+    .mb-demote__card {
+      opacity: 1 !important;
+      transform: none !important;
+      clip-path: none !important;
+    }
+    .mb-demote__rule,
+    .mb-demote__frule {
+      transform: scaleX(1) !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-title-demote-to-label">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-title-demote-to-label"] = function mountTitleDemoteToLabel(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const titleWrap = root.querySelector(".mb-demote__title-wrap");
+    const charsHost = root.querySelector(".mb-demote__chars");
+    const periodEl = root.querySelector(".mb-demote__period");
+    const eyebrowEl = root.querySelector(".mb-demote__eyebrow");
+    const prefixEl = root.querySelector(".mb-demote__prefix");
+    const headerMeta = root.querySelector(".mb-demote__header-meta");
+    const ruleEl = root.querySelector(".mb-demote__rule");
+    const fruleEl = root.querySelector(".mb-demote__frule");
+    const leadEl = root.querySelector(".mb-demote__lead");
+    const cards = Array.from(root.querySelectorAll(".mb-demote__card"));
+    const waveBars = Array.from(root.querySelectorAll(".mb-demote__wave span"));
+
+    // Split headline word into individual rise-masked characters (preserving editable slot text)
+    let charEls = [];
+    if (charsHost) {
+      // Read strictly from .mb-demote__chars so the sibling accent period never leaks into charEls
+      const rawText = charsHost.textContent.replace(/\.$/, "").trim() || "Frame";
+      charsHost.textContent = "";
+      charEls = Array.from(rawText).map((ch) => {
+        const span = document.createElement("span");
+        span.className = "mb-demote__char";
+        span.textContent = ch === " " ? "\u00A0" : ch;
+        charsHost.appendChild(span);
+        return span;
+      });
+    }
+
+    // Deterministic editorial beat waveform bar heights
+    waveBars.forEach((bar, i) => {
+      const pct = 18 + 78 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.43));
+      bar.style.height = `${pct.toFixed(1)}%`;
+    });
+
+    const TOTAL_FRAMES = 120;
+    const DEMOTE_START = 34;
+    const DEMOTE_DUR = 26;
+    const LABEL_SCALE = typeof opts.demote_scale === "number" ? opts.demote_scale : 0.34;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp(u - x / dx, 0, 1);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    const easeOut = bezier(0.16, 1, 0.3, 1);
+    const easeDemote = bezier(0.6, 0, 0.18, 1);
+    const easeExit = bezier(0.4, 0, 1, 1);
+    const easeOvershoot = bezier(0.22, 1.38, 0.36, 1);
+
+    function ramp(f, start, dur, fn) {
+      return fn(clamp((f - start) / dur, 0, 1));
+    }
+
+    let geom = { w: 924, h: 520, slotX: 96, slotY: 56 };
+    function measure() {
+      const rect = root.getBoundingClientRect();
+      const w = Math.max(280, rect.width || 924);
+      const h = Math.max(300, rect.height || 520);
+      const narrow = w <= 680;
+      geom = {
+        w,
+        h,
+        slotX: narrow ? 62 : 90,
+        slotY: narrow ? 44 : 56,
+      };
+    }
+
+    function applyGrow(el, f, at, dur) {
+      if (!el) return;
+      const p = ramp(f, at, dur, easeOut);
+      el.style.opacity = Math.min(1, p * 1.65).toFixed(3);
+      el.style.transform = `translateY(${((1 - p) * 26).toFixed(2)}px)`;
+      if (p < 0.999) {
+        const rightInset = (1 - (0.28 + 0.72 * p)) * 100;
+        el.style.clipPath = `inset(-20px ${rightInset.toFixed(2)}% -20px -12px)`;
+      } else {
+        el.style.clipPath = "none";
+      }
+    }
+
+    function applyFrame(f) {
+      if (reduced) return;
+
+      // 1. Character-by-character title rise (0..18f) + overshoot accent period
+      charEls.forEach((ch, i) => {
+        const cp = ramp(f, i * 1.6, 15, easeOut);
+        ch.style.opacity = cp.toFixed(3);
+        ch.style.transform = `translateY(${((1 - cp) * 28).toFixed(2)}px)`;
+      });
+      if (periodEl) {
+        const pp = ramp(f, 10, 14, easeOvershoot);
+        periodEl.style.transform = `scale(${Math.max(0, pp).toFixed(3)})`;
+      }
+
+      // 2. Eyebrow tightens tracking then exits cleanly on first 6f of takeoff
+      if (eyebrowEl) {
+        const eyeIn = ramp(f, 0, 16, easeOut);
+        const eyeOut = ramp(f, DEMOTE_START, 6, easeExit);
+        eyebrowEl.style.opacity = (eyeIn * (1 - eyeOut)).toFixed(3);
+        eyebrowEl.style.letterSpacing = `${mix(0.32, 0.16, eyeIn).toFixed(3)}em`;
+      }
+
+      // 3. Single continuous demote tween (scale 1 -> 0.34, center -> top-left slot)
+      const demAt = (fr) => ramp(fr, DEMOTE_START, DEMOTE_DUR, easeDemote);
+      const dem = demAt(f);
+      const vel = demAt(f + 0.5) - demAt(f - 0.5);
+      const holdPush = ramp(f, 14, DEMOTE_START - 14, (x) => x);
+      const sc = mix(1 + 0.015 * holdPush, LABEL_SCALE, dem);
+      const cx = mix(geom.w * 0.5, geom.slotX, dem);
+      const cy = mix(geom.h * 0.5, geom.slotY, dem);
+      const txPct = -(1 - dem) * 50;
+
+      if (titleWrap) {
+        titleWrap.style.left = `${cx.toFixed(2)}px`;
+        titleWrap.style.top = `${cy.toFixed(2)}px`;
+        titleWrap.style.transform = `translate(${txPct.toFixed(3)}%, -50%) scale(${sc.toFixed(4)})`;
+        const speedMag = Math.min(10, Math.hypot(vel * (geom.slotX - geom.w * 0.5), vel * (geom.slotY - geom.h * 0.5)) * 0.22);
+        if (speedMag > 0.4) {
+          const sx = (vel * (geom.w * 0.5 - geom.slotX) * 0.08).toFixed(2);
+          const sy = (vel * (geom.h * 0.5 - geom.slotY) * 0.08).toFixed(2);
+          titleWrap.style.textShadow = `${sx}px ${sy}px ${speedMag.toFixed(1)}px color-mix(in srgb, var(--ink) 22%, transparent)`;
+        } else {
+          titleWrap.style.textShadow = "none";
+        }
+      }
+
+      // 4. "01 /" prefix wipes in left-to-right right before title lands
+      if (prefixEl) {
+        const pre = ramp(f, DEMOTE_START + 18, 12, easeOut);
+        prefixEl.style.opacity = pre.toFixed(3);
+        prefixEl.style.clipPath = `inset(-8px ${((1 - pre) * 100).toFixed(1)}% -8px 0)`;
+      }
+
+      if (headerMeta) {
+        headerMeta.style.opacity = ramp(f, DEMOTE_START + 8, 18, easeOut).toFixed(3);
+      }
+
+      // 5. Mid-flight overlapping content growth (starts at DEMOTE_START + 12 = 46f)
+      const growBase = DEMOTE_START + 12;
+      if (ruleEl) {
+        ruleEl.style.transform = `scaleX(${ramp(f, growBase + 6, 18, easeOut).toFixed(4)})`;
+      }
+      applyGrow(leadEl, f, growBase + 4, 20);
+      applyGrow(cards[0], f, growBase + 10, 22);
+      applyGrow(cards[1], f, growBase + 16, 22);
+      applyGrow(cards[2], f, growBase + 24, 22);
+
+      if (fruleEl) {
+        fruleEl.style.transform = `scaleX(${ramp(f, growBase + 20, 22, easeOut).toFixed(4)})`;
+      }
+    }
+
+    let lastFrame = reduced ? TOTAL_FRAMES : 0;
+    let manualLock = false;
+    let replayRaf = 0;
+    let replayStartTs = 0;
+
+    function tickReplay(now) {
+      const elapsedF = ((now - replayStartTs) / 1000) * 30;
+      lastFrame = Math.min(TOTAL_FRAMES, elapsedF);
+      applyFrame(lastFrame);
+      if (elapsedF < TOTAL_FRAMES) {
+        replayRaf = requestAnimationFrame(tickReplay);
+      } else {
+        replayRaf = 0;
+      }
+    }
+
+    function triggerReplay() {
+      if (reduced) return;
+      manualLock = true;
+      if (replayRaf) cancelAnimationFrame(replayRaf);
+      replayStartTs = performance.now();
+      lastFrame = 0;
+      applyFrame(0);
+      replayRaf = requestAnimationFrame(tickReplay);
+    }
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerReplay();
+      }
+    };
+
+    root.addEventListener("click", triggerReplay);
+    root.addEventListener("keydown", onKeyDown);
+
+    const ro = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          measure();
+          applyFrame(lastFrame);
+        })
+      : null;
+    if (ro) ro.observe(root);
+
+    measure();
+    applyFrame(lastFrame);
+
+    function setProgress(t) {
+      if (manualLock) return;
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      lastFrame = p * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        if (replayRaf) cancelAnimationFrame(replayRaf);
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", triggerReplay);
+        root.removeEventListener("keydown", onKeyDown);
+      },
+    };
+  };
+</script>

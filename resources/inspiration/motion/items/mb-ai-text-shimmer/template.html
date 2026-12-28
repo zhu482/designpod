@@ -1,0 +1,304 @@
+<!-- MOTION BLOCK: mb-ai-text-shimmer | 1:1 upstream ibelick/motion-primitives TextShimmer (dynamicSpread background-clip linear sweep) -->
+<div class="mb-ashim" data-motion-id="mb-ai-text-shimmer">
+  <div class="mb-ashim__stage">
+    <div class="mb-ashim__aura" aria-hidden="true"></div>
+
+    <div class="mb-ashim__capsule" role="status" aria-live="polite">
+      <span class="mb-ashim__indicator" aria-hidden="true">
+        <span class="mb-ashim__ring"></span>
+        <span class="mb-ashim__dot"></span>
+      </span>
+      <span class="mb-ashim__text" data-slot="status_text">正在解析版式网格与视觉层级...</span>
+      <span class="mb-ashim__badge" aria-hidden="true">2.0s</span>
+    </div>
+
+    <div class="mb-ashim__steps" role="tablist" aria-label="生成阶段切换">
+      <button
+        class="mb-ashim__step is-active"
+        type="button"
+        data-text="正在解析版式网格与视觉层级..."
+        data-done="已完成语义结构抽取"
+      >
+        <span class="mb-ashim__num">01</span>
+        <span>解析需求</span>
+      </button>
+      <button
+        class="mb-ashim__step"
+        type="button"
+        data-text="正在编排弹簧曲线与光学遮罩..."
+        data-done="已完成版式网格对齐"
+      >
+        <span class="mb-ashim__num">02</span>
+        <span>编排动效</span>
+      </button>
+      <button
+        class="mb-ashim__step"
+        type="button"
+        data-text="正在输出无损 HTML 与语义变量..."
+        data-done="已完成动效时序校验"
+      >
+        <span class="mb-ashim__num">03</span>
+        <span>生成代码</span>
+      </button>
+    </div>
+
+    <p class="mb-ashim__log">
+      <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3.5 8.5 6.5 11.5 12.5 5" />
+      </svg>
+      <span data-slot="hint">已完成语义结构抽取</span>
+    </p>
+  </div>
+</div>
+<style data-motion-block="mb-ai-text-shimmer">
+  .mb-ashim {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100%;
+    padding: clamp(24px, 4.5vw, 44px) 20px;
+    color: var(--ink);
+  }
+  .mb-ashim__stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    width: min(560px, 100%);
+    padding: clamp(32px, 5vw, 48px) clamp(20px, 4vw, 36px);
+    border-radius: 26px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 18px 44px color-mix(in srgb, var(--ink) 7%, transparent));
+    overflow: hidden;
+  }
+  .mb-ashim__aura {
+    position: absolute;
+    top: -80px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 340px;
+    height: 190px;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent-soft, var(--line)) 32%, transparent) 0%,
+      color-mix(in srgb, var(--accent-warm, var(--line)) 12%, transparent) 52%,
+      transparent 76%
+    );
+    pointer-events: none;
+  }
+  .mb-ashim__capsule {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 100%;
+    padding: 13px 18px 13px 16px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface-subtle, var(--bg)) 86%, transparent);
+    border: 1px solid var(--line);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--bg) 55%, transparent),
+      0 8px 24px color-mix(in srgb, var(--ink) 5%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .mb-ashim__indicator {
+    position: relative;
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+  }
+  .mb-ashim__ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 20%, transparent);
+    animation: mb-ashim-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+  .mb-ashim__dot {
+    position: relative;
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--ink);
+  }
+  @keyframes mb-ashim-ping {
+    0% { transform: scale(0.75); opacity: 0.75; }
+    75%, 100% { transform: scale(1.9); opacity: 0; }
+  }
+  /* Verbatim upstream ibelick/motion-primitives TextShimmer formula using semantic tokens only */
+  .mb-ashim__text {
+    --base-color: var(--muted);
+    --base-gradient-color: var(--ink);
+    --spread: 34px;
+    --shimmer-duration: 2s;
+    position: relative;
+    display: inline-block;
+    font-size: clamp(14.5px, 2.2vw, 17px);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.3;
+    white-space: nowrap;
+    color: transparent;
+    background-size: 250% 100%, auto;
+    background-repeat: no-repeat, padding-box;
+    background-image:
+      linear-gradient(
+        90deg,
+        transparent calc(50% - var(--spread)),
+        var(--base-gradient-color),
+        transparent calc(50% + var(--spread))
+      ),
+      linear-gradient(var(--base-color), var(--base-color));
+    -webkit-background-clip: text;
+    background-clip: text;
+    background-position: 100% center;
+    animation: mb-ashim-sweep var(--shimmer-duration) linear infinite;
+    will-change: background-position;
+  }
+  @keyframes mb-ashim-sweep {
+    0% {
+      background-position: 100% center;
+    }
+    100% {
+      background-position: 0% center;
+    }
+  }
+  .mb-ashim__badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    flex-shrink: 0;
+  }
+  .mb-ashim__steps {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+  .mb-ashim__step {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-subtle, var(--bg));
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 560;
+    cursor: pointer;
+    transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+  }
+  .mb-ashim__step:hover {
+    color: var(--ink);
+    border-color: color-mix(in srgb, var(--ink) 26%, transparent);
+  }
+  .mb-ashim__step.is-active {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--bg);
+  }
+  .mb-ashim__step:focus-visible {
+    outline: 2px solid var(--accent, var(--ink));
+    outline-offset: 2px;
+  }
+  .mb-ashim__num {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.68;
+  }
+  .mb-ashim__log {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  @media (max-width: 520px) {
+    .mb-ashim__capsule {
+      border-radius: 18px;
+      padding: 12px 14px;
+    }
+    .mb-ashim__text {
+      white-space: normal;
+    }
+    .mb-ashim__badge {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-ashim__text {
+      animation: none !important;
+      background-image: none !important;
+      color: var(--ink) !important;
+    }
+    .mb-ashim__ring {
+      animation: none !important;
+      opacity: 0 !important;
+    }
+    .mb-ashim__step {
+      transition: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-ai-text-shimmer">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-ai-text-shimmer"] = function mountAiTextShimmer(root, opts = {}) {
+    if (!root) return { destroy() {} };
+    const textEl = root.querySelector(".mb-ashim__text");
+    const badgeEl = root.querySelector(".mb-ashim__badge");
+    const logEl = root.querySelector("[data-slot='hint']");
+    const steps = Array.from(root.querySelectorAll(".mb-ashim__step"));
+    if (!textEl) return { destroy() {} };
+
+    // Verbatim upstream defaults: duration = 2, spread = 2, dynamicSpread = text.length * spread
+    const duration = typeof opts.duration_sec === "number" ? opts.duration_sec : 2;
+    const spread = typeof opts.spread === "number" ? opts.spread : 2;
+    textEl.style.setProperty("--shimmer-duration", `${duration}s`);
+    if (badgeEl) badgeEl.textContent = `${duration.toFixed(1)}s`;
+
+    function applyText(nextText, doneText) {
+      const value = String(nextText || "").trim();
+      textEl.textContent = value;
+      const dynamicSpread = Math.max(18, Math.round(value.length * spread));
+      textEl.style.setProperty("--spread", `${dynamicSpread}px`);
+      if (logEl && doneText) logEl.textContent = doneText;
+    }
+
+    applyText(textEl.textContent, logEl ? logEl.textContent : "");
+
+    const handlers = [];
+    steps.forEach((btn) => {
+      const fn = () => {
+        steps.forEach((s) => s.classList.remove("is-active"));
+        btn.classList.add("is-active");
+        applyText(btn.dataset.text, btn.dataset.done);
+      };
+      btn.addEventListener("click", fn);
+      handlers.push([btn, "click", fn]);
+    });
+
+    return {
+      destroy() {
+        handlers.forEach(([el, evt, fn]) => el.removeEventListener(evt, fn));
+      },
+    };
+  };
+</script>

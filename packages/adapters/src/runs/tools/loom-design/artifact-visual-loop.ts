@@ -54,6 +54,10 @@ import { buildVisualRepairPrompt, evaluateRenderedArtifactVisually } from "./vis
 import { loadLocalImageFileBytes } from "./visual-tool-results.js";
 
 export {
+  type CanvasThumbnailSeedStore,
+  seedCanvasThumbnailCacheFromAuditShot,
+} from "./artifact-audit-runner.js";
+export {
   formatProjectConstitutionPromptBlock,
   loadProjectConstitution,
   type ProjectConstitution,
@@ -72,6 +76,34 @@ export {
 } from "./surgical-patch.js";
 export type { VisualEvaluationResult } from "./visual-evaluator.js";
 export { buildVisualRepairPrompt, evaluateRenderedArtifactVisually } from "./visual-evaluator.js";
+
+/**
+ * Hard 60fps runtime performance redlines decoupled from subjective visual review:
+ * even when `enableSubjectiveVisualReview` is false, hitting one of these deterministic traps
+ * triggers a targeted surgical repair pass so runtime jank never slips through silently.
+ */
+export const HARD_PERF_GATE_CODES: ReadonlySet<WebpageAuditIssue["code"]> = new Set([
+  "perf-unpaused-raf-loop",
+  "perf-layout-thrash-anim",
+  "perf-bloated-dom",
+]);
+
+/**
+ * Strict allowlist of purely markup-localizable webpage defects safe for single-block slice isolation.
+ * CSS/script/layout/global issues (e.g. `slop-gradient-text`, `low-contrast-text`, `text-overlap`,
+ * `runtime-js-error`, `perf-*`) stay on full-document surgical patch so `<style>` / `<script>` and
+ * sibling sections remain reachable.
+ */
+const LOCALIZABLE_MARKUP_DEFECT_CODES: ReadonlySet<WebpageAuditIssue["code"]> = new Set([
+  "broken-image",
+  "placeholder-text",
+  "slop-emoji-chrome",
+  "slop-fake-pulse-dot",
+  "slop-invented-metrics",
+  "slop-bilingual-leakage",
+  "slop-large-inline-svg",
+  "unhydrated-icon",
+]);
 
 /** High-signal typography & layout warnings that warrant webpage polish when subjective review is enabled. */
 const ACTIONABLE_WEBPAGE_CRAFT_WARNINGS: ReadonlySet<WebpageAuditIssue["code"]> = new Set([
@@ -109,6 +141,7 @@ export interface L5RepairRegressionCheckResult {
     | "dropped-native-scripts"
     | "collapsed-sections"
     | "blocking-errors-increased"
+    | "post-audit-failed"
     | undefined;
 }
 
@@ -137,11 +170,15 @@ export function evaluateL5RepairRegressionGuard(input: {
     return { accepted: false, reason: "lost-embedded-asset" };
   }
 
-  // Guard 2a: Zero native script wipeout
+  // Guard 2a: Zero native script wipeout (ignore injected dp:lifecycle shim so authored scripts stay protected)
+  const LIFECYCLE_SHIM_RE =
+    /<script\b[^>]*\bdata-loom-lifecycle-shim\s*=[^>]*>[\s\S]*?<\/script>/gi;
   const SUBSTANTIVE_SCRIPT_RE = /<script\b[^>]*>[\s\S]{25,}<\/script>/i;
+  const beforeAuthoredHtml = input.beforeHtml.replace(LIFECYCLE_SHIM_RE, "");
+  const afterAuthoredHtml = input.afterHtml.replace(LIFECYCLE_SHIM_RE, "");
   if (
-    SUBSTANTIVE_SCRIPT_RE.test(input.beforeHtml) &&
-    !SUBSTANTIVE_SCRIPT_RE.test(input.afterHtml)
+    SUBSTANTIVE_SCRIPT_RE.test(beforeAuthoredHtml) &&
+    !SUBSTANTIVE_SCRIPT_RE.test(afterAuthoredHtml)
   ) {
     return { accepted: false, reason: "dropped-native-scripts" };
   }
@@ -285,16 +322,16 @@ export async function auditAndPolishRenderedArtifact(
     slideOutline: input.slideOutline,
     ...(isMobileApp ? { isMobileApp: true } : {}),
   } as const;
-  const beforeRaw = await runArtifactAudit({ ...auditArgs, html: input.html });
-  const extraAppIssues = isAppUi
-    ? auditAppUiStaticSignals(input.html, { isAppUi: true, isMobileApp }).filter(
-        (iss) => !beforeRaw.issues.some((existing) => existing.code === iss.code),
-      )
-    : [];
-  const before =
-    extraAppIssues.length > 0
-      ? { ...beforeRaw, issues: [...beforeRaw.issues, ...extraAppIssues] }
-      : beforeRaw;
+  const runFullAudit = async (htmlToAudit: string, cardKey: string) => {
+    const raw = await runArtifactAudit({ ...auditArgs, cardKey, html: htmlToAudit });
+    if (!isAppUi) return raw;
+    const extraAppIssues = auditAppUiStaticSignals(htmlToAudit, {
+      isAppUi: true,
+      isMobileApp,
+    }).filter((iss) => !raw.issues.some((existing) => existing.code === iss.code));
+    return extraAppIssues.length > 0 ? { ...raw, issues: [...raw.issues, ...extraAppIssues] } : raw;
+  };
+  const before = await runFullAudit(input.html, input.cardId);
   const renderedScreenshots = [...before.screenshots];
 
   const enableSubjectiveReview = Boolean(input.enableSubjectiveVisualReview);
@@ -326,23 +363,34 @@ export async function auditAndPolishRenderedArtifact(
   }
 
   const blockingErrors = before.issues.filter((issue) => issue.severity === "error");
+  const hardPerfIssues =
+    input.format === "webpage"
+      ? before.issues.filter((issue) => HARD_PERF_GATE_CODES.has(issue.code))
+      : [];
   const actionableWarnings =
     enableSubjectiveReview && input.format === "webpage"
       ? before.issues.filter(
           (issue) =>
             issue.severity === "warning" &&
+            !HARD_PERF_GATE_CODES.has(issue.code) &&
             ACTIONABLE_WEBPAGE_CRAFT_WARNINGS.has(issue.code) &&
             !(isRouteAFull && ROUTE_A_STYLE_OPINION_WARNINGS.has(issue.code)),
         )
       : [];
   const warningTriggeredRepair =
     enableSubjectiveReview && input.format === "webpage" && actionableWarnings.length >= 2;
+  const repairWarningIssues = [
+    ...hardPerfIssues,
+    ...(warningTriggeredRepair || enableSubjectiveReview ? actionableWarnings : []),
+  ];
   const defectCount =
     blockingErrors.length +
+    hardPerfIssues.length +
     (visualReview && !visualReview.skipped ? visualReview.topFixes.length : 0) +
     (warningTriggeredRepair ? actionableWarnings.length : 0);
   const needsRepair =
     blockingErrors.length > 0 ||
+    hardPerfIssues.length > 0 ||
     warningTriggeredRepair ||
     Boolean(visualReview && !visualReview.skipped && !visualReview.passed);
 
@@ -394,18 +442,57 @@ export async function auditAndPolishRenderedArtifact(
         ...referenceCompareImages.slice(0, 1),
         ...renderedScreenshots,
       ];
+      // Isolate webpage repair strictly to one semantic block ONLY when:
+      // 1. Every active deterministic defect code is in the strict markup-only allowlist, AND
+      // 2. Every active defect/topFix message resolves to the EXACT SAME single semantic block.
+      // Otherwise fall back to full-document surgical patch so `<style>`, `<script>`, and sibling
+      // broken sections remain cleanly patchable.
+      const activeDefectCodes = [
+        ...blockingErrors.map((i) => i.code),
+        ...repairWarningIssues.map((i) => i.code),
+      ];
+      const allCodesLocalizable =
+        activeDefectCodes.length > 0 &&
+        activeDefectCodes.every((code) => LOCALIZABLE_MARKUP_DEFECT_CODES.has(code));
+      const activeDefectMessages = [
+        ...blockingErrors.map((i) => i.message),
+        ...repairWarningIssues.map((i) => i.message),
+        ...(visualReview && !visualReview.passed ? visualReview.topFixes : []),
+      ].filter((m) => m.trim().length > 0);
+      let isolatedWebpageSlice: ReturnType<typeof extractWebpageTargetSlice> = null;
+      if (input.format === "webpage" && allCodesLocalizable && activeDefectMessages.length > 0) {
+        const slices = activeDefectMessages.map((msg) =>
+          extractWebpageTargetSlice(input.html, msg),
+        );
+        const first = slices[0] ?? null;
+        if (
+          first &&
+          slices.every(
+            (s) => s !== null && s.sliceStart === first.sliceStart && s.sliceEnd === first.sliceEnd,
+          )
+        ) {
+          isolatedWebpageSlice = first;
+        }
+      }
+
       const repairPrompt = buildVisualRepairPrompt({
-        html: input.html,
+        html: isolatedWebpageSlice ? isolatedWebpageSlice.slice : input.html,
         format: input.format,
         ...(effectiveQaProfile ? { qaProfile: effectiveQaProfile } : {}),
         blockingIssues: blockingErrors,
-        ...(actionableWarnings.length > 0 ? { warningIssues: actionableWarnings } : {}),
+        ...(repairWarningIssues.length > 0 ? { warningIssues: repairWarningIssues } : {}),
         visualReview,
         ...(input.referenceCraftChecklist
           ? { referenceCraftChecklist: input.referenceCraftChecklist }
           : {}),
         hasReferenceImages: referenceCompareImages.length > 0,
         embeddedAssetUrls,
+        ...(isolatedWebpageSlice
+          ? {
+              isolatedSliceLabel: isolatedWebpageSlice.label,
+              headCssSummary: isolatedWebpageSlice.headCssSummary,
+            }
+          : {}),
       });
 
       const repairChunks: string[] = [];
@@ -444,9 +531,23 @@ export async function auditAndPolishRenderedArtifact(
       const repairedRaw = repairChunks.join("").trim() || repairDone || "";
       const repairBlocks = parseSurgicalPatchBlocks(repairedRaw);
       if (repairBlocks.length > 0) {
-        const patched = applySurgicalPatches(input.html, repairBlocks, input.format);
-        if (patched.appliedCount > 0 && patched.changed) {
-          repairedHtml = patched.content;
+        if (isolatedWebpageSlice) {
+          const patchedSlice = applySurgicalPatches(
+            isolatedWebpageSlice.slice,
+            repairBlocks,
+            "webpage",
+          );
+          if (patchedSlice.appliedCount > 0 && patchedSlice.changed) {
+            repairedHtml =
+              input.html.slice(0, isolatedWebpageSlice.sliceStart) +
+              patchedSlice.content +
+              input.html.slice(isolatedWebpageSlice.sliceEnd);
+          }
+        } else {
+          const patched = applySurgicalPatches(input.html, repairBlocks, input.format);
+          if (patched.appliedCount > 0 && patched.changed) {
+            repairedHtml = patched.content;
+          }
         }
       }
       // Never accept an ungrounded full-document rewrite dump inside L5 repair.
@@ -474,13 +575,15 @@ export async function auditAndPolishRenderedArtifact(
       let postAuditBlockingErrors: readonly WebpageAuditIssue[] | undefined;
       let finalGuard = preAuditGuard;
       if (preAuditGuard.accepted) {
-        const after = await runArtifactAudit({ ...auditArgs, html: polishedBody }).catch(
+        // Use a distinct screenshot key so a rejected post-repair audit never overwrites v1's anchor PNG.
+        let after = await runFullAudit(polishedBody, `${input.cardId}-after`).catch(
           () => undefined,
         );
         let afterBlocking = after?.issues.filter((issue) => issue.severity === "error") ?? [];
 
         // Per-slide selective rollback: if one repaired slide introduced more blocking errors
         // while sibling repaired slides improved, roll back ONLY the regressed slide.
+        let rollbackRecheckFailed = false;
         if (after && isolatedPreRepairBySlide && isolatedRepairedSlides.length > 0) {
           let rolledBackAny = false;
           for (const slideNum of isolatedRepairedSlides) {
@@ -498,34 +601,51 @@ export async function auditAndPolishRenderedArtifact(
             }
           }
           if (rolledBackAny) {
-            const recheck = await runArtifactAudit({ ...auditArgs, html: polishedBody }).catch(
+            const recheck = await runFullAudit(polishedBody, `${input.cardId}-recheck`).catch(
               () => undefined,
             );
             if (recheck) {
+              after = recheck;
               afterBlocking = recheck.issues.filter((issue) => issue.severity === "error");
+            } else {
+              rollbackRecheckFailed = true;
             }
           }
         }
 
-        finalGuard = evaluateL5RepairRegressionGuard({
-          beforeHtml: input.html,
-          afterHtml: polishedBody,
-          embeddedAssetUrls,
-          beforeBlockingCount: blockingErrors.length,
-          ...(after ? { afterBlockingCount: afterBlocking.length } : {}),
-        });
-        // In deterministic P0 gate mode, only accept a repair that actually reduced blocking P0
-        // errors (never swap in a mutation that left the exact same or worse P0 defect count).
-        const strictlyImprovedP0 =
-          enableSubjectiveReview ||
-          !after ||
-          blockingErrors.length === 0 ||
-          afterBlocking.length < blockingErrors.length;
-        if (after && finalGuard.accepted && strictlyImprovedP0) {
-          postAuditBlockingErrors = afterBlocking;
-          if (after.primaryShotPath) finalAnchorShot = after.primaryShotPath;
-        } else if (!strictlyImprovedP0) {
-          finalGuard = { accepted: false, reason: "blocking-errors-increased" };
+        if (!after || rollbackRecheckFailed) {
+          // Never blindly commit unverified HTML or stamp v1's screenshot onto v2 when re-audit fails.
+          finalGuard = { accepted: false, reason: "post-audit-failed" };
+        } else {
+          finalGuard = evaluateL5RepairRegressionGuard({
+            beforeHtml: input.html,
+            afterHtml: polishedBody,
+            embeddedAssetUrls,
+            beforeBlockingCount: blockingErrors.length,
+            afterBlockingCount: afterBlocking.length,
+          });
+          // In deterministic P0 + hard-perf gate mode, only accept a repair that strictly reduced
+          // blocking P0 + hard perf gate defects without increasing blocking errors.
+          // Even in subjective review mode, never allow hard 60fps perf violations to regress.
+          const beforeDeterministicCount = blockingErrors.length + hardPerfIssues.length;
+          const afterHardPerf =
+            input.format === "webpage"
+              ? after.issues.filter((issue) => HARD_PERF_GATE_CODES.has(issue.code))
+              : [];
+          const afterDeterministicCount = afterBlocking.length + afterHardPerf.length;
+          const perfNonRegressing = afterHardPerf.length <= hardPerfIssues.length;
+          const strictlyImprovedP0 =
+            perfNonRegressing &&
+            (enableSubjectiveReview ||
+              beforeDeterministicCount === 0 ||
+              (afterBlocking.length <= blockingErrors.length &&
+                afterDeterministicCount < beforeDeterministicCount));
+          if (finalGuard.accepted && strictlyImprovedP0) {
+            postAuditBlockingErrors = afterBlocking;
+            finalAnchorShot = after.primaryShotPath;
+          } else if (!strictlyImprovedP0) {
+            finalGuard = { accepted: false, reason: "blocking-errors-increased" };
+          }
         }
       }
 

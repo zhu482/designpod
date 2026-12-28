@@ -42,12 +42,13 @@ import type { OnboardingModel } from "./use-onboarding-model";
 const CUSTOM_MODEL_OPTION = "__odb_custom_model__";
 type ModelTab = "cli" | "subscription" | "api";
 
-const HIDDEN_CLI_IDS = new Set<LoomCliProviderId>(["gemini-cli", "antigravity", "pi"]);
+const HIDDEN_CLI_IDS = new Set<LoomCliProviderId>(["gemini-cli", "pi"]);
 
 const FEATURED_CLI_IDS: readonly LoomCliProviderId[] = [
   "claude-code",
   "codex",
   "cursor-agent",
+  "antigravity",
   "opencode",
   "kimi",
   "grok",
@@ -120,6 +121,13 @@ function computeCliJobProgress(job: LoomCliJobRecord, nowMs: number): CliJobProg
   const elapsedSec = Number.isFinite(startedMs) ? Math.max(0, (nowMs - startedMs) / 1000) : 0;
 
   if (!isInstall) {
+    if (job.awaitingInput) {
+      return {
+        percent: 78,
+        stage: coreT`Waiting for authorization code…`,
+        detail: coreT`Sign in via the link below, then paste the code here`,
+      };
+    }
     if (job.verificationUrl || job.deviceCode) {
       return {
         percent: 68,
@@ -275,6 +283,8 @@ export function ModelStep({
   const [activeJobByProvider, setActiveJobByProvider] = useState<
     Partial<Record<LoomCliProviderId, LoomCliJobRecord>>
   >({});
+  const [authCodeByJobId, setAuthCodeByJobId] = useState<Record<string, string>>({});
+  const [submittingJobInputId, setSubmittingJobInputId] = useState<string | null>(null);
   const [progressNowMs, setProgressNowMs] = useState(() => Date.now());
   const [savingCliId, setSavingCliId] = useState<LoomCliProviderId | null>(null);
   const [savingSubProvider, setSavingSubProvider] = useState<string | null>(null);
@@ -983,39 +993,106 @@ export function ModelStep({
                         />
                       ) : null}
 
-                      {/* Browser OAuth / Device code prompt during CLI login */}
-                      {jobRunning && (job.verificationUrl || job.deviceCode) ? (
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-border bg-card px-3 py-2 text-label">
-                          <div className="flex items-center gap-2 text-muted-foreground">
-                            <span>
-                              {job.deviceCode
-                                ? t`Code: ${job.deviceCode}`
-                                : t`Complete authorization in your browser`}
-                            </span>
-                            {job.deviceCode ? (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  void navigator.clipboard?.writeText(job.deviceCode ?? "");
-                                  setCopiedCodeId(job.jobId);
-                                }}
-                                className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-caption font-medium text-foreground hover:bg-secondary"
+                      {/* Browser OAuth / Device code / Interactive paste-code prompt during CLI login */}
+                      {jobRunning &&
+                      (job.verificationUrl || job.deviceCode || job.awaitingInput) ? (
+                        <div className="flex flex-col gap-2 rounded-[12px] border border-border bg-card px-3 py-2 text-label">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 text-muted-foreground">
+                              <span>
+                                {job.deviceCode
+                                  ? t`Code: ${job.deviceCode}`
+                                  : job.awaitingInput
+                                    ? t`Sign in in your browser, then paste the code below`
+                                    : t`Complete authorization in your browser`}
+                              </span>
+                              {job.deviceCode ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    void navigator.clipboard?.writeText(job.deviceCode ?? "");
+                                    setCopiedCodeId(job.jobId);
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-caption font-medium text-foreground hover:bg-secondary"
+                                >
+                                  <Copy className="size-3" />
+                                  {copiedCodeId === job.jobId ? t`Copied` : t`Copy`}
+                                </button>
+                              ) : null}
+                            </div>
+                            {job.verificationUrl ? (
+                              <a
+                                href={job.verificationUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 font-medium text-foreground underline"
                               >
-                                <Copy className="size-3" />
-                                {copiedCodeId === job.jobId ? t`Copied` : t`Copy`}
-                              </button>
+                                {t`Open auth page`}
+                                <ExternalLink className="size-3" />
+                              </a>
                             ) : null}
                           </div>
-                          {job.verificationUrl ? (
-                            <a
-                              href={job.verificationUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 font-medium text-foreground underline"
+                          {job.awaitingInput ? (
+                            <form
+                              className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-2"
+                              onSubmit={(event) => {
+                                event.preventDefault();
+                                const code = (authCodeByJobId[job.jobId] ?? "").trim();
+                                if (!code || submittingJobInputId === job.jobId) return;
+                                setSubmittingJobInputId(job.jobId);
+                                setCliError(null);
+                                void loomCliProvidersApi
+                                  .submitJobInput(job.jobId, code)
+                                  .then((updated) => {
+                                    setActiveJobByProvider((prev) => ({
+                                      ...prev,
+                                      [item.id]: updated,
+                                    }));
+                                    setAuthCodeByJobId((prev) => {
+                                      const next = { ...prev };
+                                      delete next[job.jobId];
+                                      return next;
+                                    });
+                                  })
+                                  .catch((err) => {
+                                    setCliError(
+                                      errorText(err, t`Failed to submit authorization code`),
+                                    );
+                                  })
+                                  .finally(() => {
+                                    setSubmittingJobInputId((curr) =>
+                                      curr === job.jobId ? null : curr,
+                                    );
+                                  });
+                              }}
                             >
-                              {t`Open auth page`}
-                              <ExternalLink className="size-3" />
-                            </a>
+                              <Input
+                                value={authCodeByJobId[job.jobId] ?? ""}
+                                onChange={(event) =>
+                                  setAuthCodeByJobId((prev) => ({
+                                    ...prev,
+                                    [job.jobId]: event.target.value,
+                                  }))
+                                }
+                                placeholder={t`Paste authorization code (e.g. 4/0Abc…) or callback URL`}
+                                disabled={submittingJobInputId === job.jobId}
+                                className="h-8 min-w-[180px] flex-1 font-mono text-caption"
+                              />
+                              <Button
+                                type="submit"
+                                size="sm"
+                                disabled={
+                                  submittingJobInputId === job.jobId ||
+                                  !(authCodeByJobId[job.jobId] ?? "").trim()
+                                }
+                                className="h-8 rounded-full px-3 text-caption"
+                              >
+                                {submittingJobInputId === job.jobId ? (
+                                  <Spinner className="size-3" />
+                                ) : null}
+                                {t`Complete sign-in`}
+                              </Button>
+                            </form>
                           ) : null}
                         </div>
                       ) : null}

@@ -1,0 +1,134 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-document-typewriter-reveal",
+  "name": "悬浮文档光标成对书写揭示",
+  "name_en": "Floating Document Caret Typewriter Reveal",
+  "category": "typography",
+  "tags": [
+    "document",
+    "typewriter",
+    "caret",
+    "highlight-wash",
+    "history-rail",
+    "perspective",
+    "文档书写",
+    "光标揭示",
+    "侧栏落入",
+    "透视拉远"
+  ],
+  "content_shape": "overlay-sheet",
+  "narrative_jobs": [
+    "unpack-steps",
+    "focus-on-detail"
+  ],
+  "energy_role": "choreographed",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides",
+    "video"
+  ],
+  "drivers": [
+    "timeline",
+    "click"
+  ],
+  "placements": [
+    "section",
+    "card"
+  ],
+  "intents": [
+    "reveal",
+    "showcase"
+  ],
+  "requires_assets": [
+    "none"
+  ],
+  "feel": "smooth",
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "悬浮应用文档窗从斜侧近景平滑后撤至全窗，正文内容块两两成对由右锚底色遮罩擦出，全局始终只有一枚发光强调色光标骑在最新前沿，关键词落笔后延迟刷出强调高亮底色，左右侧栏自上而下揭开并逐条弹落历史记录条目。",
+  "use_when": [
+    "AI 写作助手、周报生成、知识库与文档协作产品的核心功能演示",
+    "需要在一拍里同时展现“实时生成过程”与“完整排版质感”的场景",
+    "以真实文字层次与历史纵深替代空洞骨架屏的产品说明段"
+  ],
+  "avoid_when": [
+    "窄到无法容纳双栏缩略文档的极小内联卡片槽位",
+    "需要极快 300ms 内完成瞬时交互反馈的工具按钮场景"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏自动隐藏右栏并转为平视居中缩放，保留成对书写光标与左侧历史列表",
+    "reduced_motion": "取消斜侧透视推拉与遮罩擦写，直接完整展示排好版的文档窗口与历史记录"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-soft",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "doc_title",
+      "type": "text",
+      "required": true,
+      "desc": "文档窗口顶部的报告主标题"
+    },
+    {
+      "key": "doc_meta",
+      "type": "text",
+      "required": false,
+      "desc": "文档副标或更新时间戳"
+    },
+    {
+      "key": "sections",
+      "type": "list",
+      "required": true,
+      "desc": "文档正文小节与要点列表"
+    },
+    {
+      "key": "history_items",
+      "type": "list",
+      "required": false,
+      "desc": "左侧历史周报或版本记录条目"
+    }
+  ],
+  "params": {
+    "tilt_deg": {
+      "default": 13,
+      "range": [
+        0,
+        22
+      ],
+      "desc": "开场特写时文档窗口的水平透视倾角（度）"
+    },
+    "wipe_speed": {
+      "default": 1.0,
+      "range": [
+        0.6,
+        1.6
+      ],
+      "desc": "正文内容块成对擦写的相对速度倍率"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "shotcraft-adapted",
+    "reference": "Vincentwei1021/video-shotcraft:document-typewriter-reveal",
+    "license": "Apache-2.0"
+  }
+}

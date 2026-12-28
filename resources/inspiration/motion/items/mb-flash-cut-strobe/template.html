@@ -1,0 +1,635 @@
+<!-- MOTION BLOCK: mb-flash-cut-strobe | ShotCraft Apache-2.0 Type-A push-to-white exposure flash cut -->
+<section class="mb-fcs" data-motion-id="mb-flash-cut-strobe">
+  <header class="mb-fcs__head">
+    <span class="mb-fcs__eyebrow" data-slot="eyebrow">
+      <span class="mb-fcs__dot" aria-hidden="true"></span>
+      FLASH CUT · 推进流白曝光闪切
+    </span>
+    <span class="mb-fcs__ev" aria-live="polite">
+      <span class="mb-fcs__ev-val">+0.0 EV</span>
+      <span class="mb-fcs__ev-sep">·</span>
+      <span class="mb-fcs__ev-shot"><b class="mb-fcs__cur">01</b> / 02</span>
+    </span>
+  </header>
+
+  <div class="mb-fcs__stage" role="button" tabindex="0" aria-label="点击触发推进流白曝光闪切">
+    <div class="mb-fcs__pool" aria-hidden="true">
+      <img data-pool="0" data-slot="photo_1" alt="前幕摄影画幅" />
+      <img data-pool="1" data-slot="photo_2" alt="后幕摄影画幅" />
+    </div>
+
+    <!-- Outgoing & incoming photographic viewports (hard swap occurs under the peak 2-frame flash!) -->
+    <div class="mb-fcs__frame mb-fcs__frame--a" aria-hidden="true">
+      <div class="mb-fcs__plate mb-fcs__plate--a"></div>
+      <div class="mb-fcs__photo mb-fcs__photo--a"></div>
+    </div>
+    <div class="mb-fcs__frame mb-fcs__frame--b" aria-hidden="true">
+      <div class="mb-fcs__plate mb-fcs__plate--b"></div>
+      <div class="mb-fcs__photo mb-fcs__photo--b"></div>
+    </div>
+
+    <!-- Subtle optical tightening vignette on push-in -->
+    <div class="mb-fcs__vignette" aria-hidden="true"></div>
+    <div class="mb-fcs__scrim" aria-hidden="true"></div>
+
+    <!-- Minimal editorial reticle corners framing the lens axis -->
+    <div class="mb-fcs__marks" aria-hidden="true">
+      <span class="mb-fcs__corner mb-fcs__corner--tl"></span>
+      <span class="mb-fcs__corner mb-fcs__corner--tr"></span>
+      <span class="mb-fcs__corner mb-fcs__corner--bl"></span>
+      <span class="mb-fcs__corner mb-fcs__corner--br"></span>
+      <span class="mb-fcs__cross"></span>
+    </div>
+
+    <!-- Editorial caption rising cleanly after hard cut settles -->
+    <div class="mb-fcs__caption">
+      <div class="mb-fcs__mask">
+        <span class="mb-fcs__kicker">01 · PUSH IN</span>
+      </div>
+      <div class="mb-fcs__mask">
+        <h2 class="mb-fcs__title">光学急推，直抵切点</h2>
+      </div>
+      <div class="mb-fcs__mask">
+        <p class="mb-fcs__sub">在最亮的 2 帧流白曝光峰下完成硬切，后幕以指数回落稳稳咬合。</p>
+      </div>
+    </div>
+
+    <!-- Signature ShotCraft FlashCut luminous exposure radial bloom layer -->
+    <div class="mb-fcs__flash" aria-hidden="true"></div>
+
+    <!-- Bottom shutter envelope timeline marking the exact flash window -->
+    <div class="mb-fcs__meter" aria-hidden="true">
+      <div class="mb-fcs__track">
+        <div class="mb-fcs__zone"></div>
+        <div class="mb-fcs__cut"></div>
+        <div class="mb-fcs__play"></div>
+      </div>
+      <div class="mb-fcs__meter-meta">
+        <span>00F HOLD</span>
+        <span class="mb-fcs__cut-tag">CUT · ±5F BLOOM</span>
+        <span>120F SETTLE</span>
+      </div>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-flash-cut-strobe">
+  .mb-fcs {
+    --fcs-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    margin: 0 auto;
+    padding: 8px 6px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    color: var(--ink);
+    box-sizing: border-box;
+  }
+  .mb-fcs__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .mb-fcs__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .mb-fcs__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-warm, var(--accent));
+  }
+  .mb-fcs__ev {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+  .mb-fcs__ev-val {
+    color: var(--accent-warm, var(--ink));
+    font-weight: 700;
+  }
+  .mb-fcs__cur {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .mb-fcs__stage {
+    position: relative;
+    flex: 1;
+    min-height: 260px;
+    width: 100%;
+    border-radius: 22px;
+    overflow: hidden;
+    background: var(--surface-subtle, var(--surface));
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, var(--shadow-card));
+    cursor: pointer;
+    user-select: none;
+  }
+  .mb-fcs__stage:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .mb-fcs__pool {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .mb-fcs__frame {
+    position: absolute;
+    inset: 0;
+    will-change: transform, filter;
+    transform-origin: center center;
+  }
+  .mb-fcs__frame--b {
+    visibility: hidden;
+  }
+  .mb-fcs__plate,
+  .mb-fcs__photo {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+  .mb-fcs__plate--a {
+    background:
+      radial-gradient(ellipse 68% 72% at 32% 36%, color-mix(in srgb, var(--accent-warm, var(--accent)) 46%, transparent), transparent 64%),
+      radial-gradient(ellipse 75% 75% at 78% 74%, color-mix(in srgb, var(--accent) 28%, transparent), transparent 68%),
+      linear-gradient(135deg, color-mix(in srgb, var(--surface) 74%, var(--bg)) 0%, color-mix(in srgb, var(--ink) 18%, var(--surface-subtle)) 100%);
+  }
+  .mb-fcs__plate--b {
+    background:
+      radial-gradient(ellipse 66% 74% at 68% 34%, color-mix(in srgb, var(--accent) 56%, transparent), transparent 64%),
+      radial-gradient(ellipse 58% 60% at 24% 80%, color-mix(in srgb, var(--accent-warm, var(--accent)) 36%, transparent), transparent 66%),
+      linear-gradient(155deg, color-mix(in srgb, var(--ink) 88%, var(--bg)) 0%, color-mix(in srgb, var(--ink) 70%, var(--accent)) 100%);
+  }
+  .mb-fcs__vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse 78% 76% at 50% 48%, transparent 48%, color-mix(in srgb, var(--ink) 52%, transparent) 100%);
+    opacity: 0.45;
+    will-change: opacity;
+  }
+  .mb-fcs__scrim {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ink) 8%, transparent) 0%,
+      transparent 40%,
+      color-mix(in srgb, var(--ink) 64%, transparent) 100%
+    );
+  }
+  .mb-fcs__marks {
+    position: absolute;
+    inset: 22px;
+    pointer-events: none;
+    z-index: 4;
+  }
+  .mb-fcs__corner {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border-color: color-mix(in srgb, var(--surface) 64%, transparent);
+    border-style: solid;
+    border-width: 0;
+  }
+  .mb-fcs__corner--tl { top: 0; left: 0; border-top-width: 1.5px; border-left-width: 1.5px; }
+  .mb-fcs__corner--tr { top: 0; right: 0; border-top-width: 1.5px; border-right-width: 1.5px; }
+  .mb-fcs__corner--bl { bottom: 30px; left: 0; border-bottom-width: 1.5px; border-left-width: 1.5px; }
+  .mb-fcs__corner--br { bottom: 30px; right: 0; border-bottom-width: 1.5px; border-right-width: 1.5px; }
+  .mb-fcs__cross {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    width: 18px;
+    height: 18px;
+    transform: translate(-50%, -50%);
+    opacity: 0.45;
+  }
+  .mb-fcs__cross::before,
+  .mb-fcs__cross::after {
+    content: "";
+    position: absolute;
+    background: var(--surface);
+  }
+  .mb-fcs__cross::before {
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 1px;
+    transform: translateY(-50%);
+  }
+  .mb-fcs__cross::after {
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 1px;
+    transform: translateX(-50%);
+  }
+  .mb-fcs__caption {
+    position: absolute;
+    left: clamp(24px, 3.8vw, 40px);
+    right: clamp(24px, 3.8vw, 40px);
+    bottom: clamp(46px, 8vh, 66px);
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    pointer-events: none;
+  }
+  .mb-fcs__mask {
+    overflow: hidden;
+  }
+  .mb-fcs__kicker,
+  .mb-fcs__title,
+  .mb-fcs__sub {
+    display: block;
+    margin: 0;
+    color: var(--surface);
+    will-change: transform, opacity;
+  }
+  .mb-fcs__kicker {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 680;
+    letter-spacing: 0.16em;
+    opacity: 0.86;
+  }
+  .mb-fcs__title {
+    font-size: clamp(24px, 3.8vw, 38px);
+    font-weight: 760;
+    letter-spacing: -0.03em;
+    line-height: 1.12;
+  }
+  .mb-fcs__sub {
+    font-size: 12.5px;
+    line-height: 1.48;
+    max-width: 48ch;
+    opacity: 0.84;
+  }
+  .mb-fcs__flash {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(
+      ellipse 95% 90% at 50% 45%,
+      var(--surface) 0%,
+      color-mix(in srgb, var(--surface) 88%, var(--accent-warm, var(--surface))) 42%,
+      color-mix(in srgb, var(--bg) 62%, transparent) 78%,
+      transparent 100%
+    );
+    will-change: opacity;
+  }
+  .mb-fcs__meter {
+    position: absolute;
+    left: clamp(22px, 3.6vw, 36px);
+    right: clamp(22px, 3.6vw, 36px);
+    bottom: 14px;
+    z-index: 6;
+    pointer-events: none;
+  }
+  .mb-fcs__track {
+    position: relative;
+    height: 3px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 24%, transparent);
+  }
+  .mb-fcs__zone {
+    position: absolute;
+    top: -1px;
+    bottom: -1px;
+    left: 44%;
+    width: 12%;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent-warm, var(--surface)) 78%, transparent);
+  }
+  .mb-fcs__cut {
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    left: 50%;
+    width: 1.5px;
+    transform: translateX(-50%);
+    background: var(--surface);
+  }
+  .mb-fcs__play {
+    position: absolute;
+    top: -3px;
+    left: 0;
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: var(--surface);
+    transform: translateX(-50%);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--ink) 40%, transparent);
+    will-change: left;
+  }
+  .mb-fcs__meter-meta {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    letter-spacing: 0.08em;
+    color: color-mix(in srgb, var(--surface) 72%, transparent);
+  }
+  .mb-fcs__cut-tag {
+    color: var(--surface);
+    font-weight: 700;
+  }
+  [data-preview-theme="obsidian"] .mb-fcs__plate--a {
+    background:
+      radial-gradient(ellipse 68% 72% at 30% 36%, color-mix(in srgb, var(--accent-warm, var(--accent)) 44%, transparent), transparent 64%),
+      radial-gradient(ellipse 75% 75% at 78% 72%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 68%),
+      linear-gradient(140deg, var(--surface) 0%, var(--bg) 100%);
+  }
+  [data-preview-theme="obsidian"] .mb-fcs__plate--b {
+    background:
+      radial-gradient(ellipse 66% 74% at 68% 34%, color-mix(in srgb, var(--accent) 52%, transparent), transparent 64%),
+      radial-gradient(ellipse 58% 60% at 24% 80%, color-mix(in srgb, var(--accent-warm, var(--accent)) 36%, transparent), transparent 66%),
+      linear-gradient(155deg, color-mix(in srgb, var(--accent) 18%, var(--bg)) 0%, var(--bg) 100%);
+  }
+  [data-preview-theme="obsidian"] .mb-fcs__kicker,
+  [data-preview-theme="obsidian"] .mb-fcs__title,
+  [data-preview-theme="obsidian"] .mb-fcs__sub,
+  [data-preview-theme="obsidian"] .mb-fcs__cut-tag {
+    color: var(--ink);
+  }
+  [data-preview-theme="obsidian"] .mb-fcs__meter-meta {
+    color: color-mix(in srgb, var(--ink) 68%, transparent);
+  }
+  [data-preview-theme="obsidian"] .mb-fcs__corner {
+    border-color: color-mix(in srgb, var(--ink) 52%, transparent);
+  }
+  [data-preview-theme="obsidian"] .mb-fcs__cross::before,
+  [data-preview-theme="obsidian"] .mb-fcs__cross::after,
+  [data-preview-theme="obsidian"] .mb-fcs__cut,
+  [data-preview-theme="obsidian"] .mb-fcs__play {
+    background: var(--ink);
+  }
+  [data-preview-theme="obsidian"] .mb-fcs__flash {
+    background: radial-gradient(
+      ellipse 95% 90% at 50% 45%,
+      var(--ink) 0%,
+      color-mix(in srgb, var(--ink) 74%, var(--accent-soft, var(--ink))) 44%,
+      color-mix(in srgb, var(--accent) 32%, transparent) 78%,
+      transparent 100%
+    );
+  }
+  [data-preview-theme="obsidian"] .mb-fcs__scrim {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bg) 18%, transparent) 0%,
+      transparent 40%,
+      color-mix(in srgb, var(--bg) 78%, transparent) 100%
+    );
+  }
+  @media (max-width: 680px) {
+    .mb-fcs__sub { display: none; }
+    .mb-fcs__ev-val { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-fcs__flash {
+      display: none !important;
+    }
+    .mb-fcs__frame,
+    .mb-fcs__kicker,
+    .mb-fcs__title,
+    .mb-fcs__sub {
+      transform: none !important;
+      filter: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-flash-cut-strobe">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-flash-cut-strobe"] = function mountFlashCutStrobe(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const stage = root.querySelector(".mb-fcs__stage");
+    const frameA = root.querySelector(".mb-fcs__frame--a");
+    const frameB = root.querySelector(".mb-fcs__frame--b");
+    const photoA = root.querySelector(".mb-fcs__photo--a");
+    const photoB = root.querySelector(".mb-fcs__photo--b");
+    const vignette = root.querySelector(".mb-fcs__vignette");
+    const flashEl = root.querySelector(".mb-fcs__flash");
+    const kickerEl = root.querySelector(".mb-fcs__kicker");
+    const titleEl = root.querySelector(".mb-fcs__title");
+    const subEl = root.querySelector(".mb-fcs__sub");
+    const evValEl = root.querySelector(".mb-fcs__ev-val");
+    const curEl = root.querySelector(".mb-fcs__cur");
+    const playDot = root.querySelector(".mb-fcs__play");
+    const poolImgs = Array.from(root.querySelectorAll(".mb-fcs__pool img"));
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const durationMs = typeof opts.duration_ms === "number" ? opts.duration_ms : 3600;
+    const flashPeak = typeof opts.flash_peak === "number" ? opts.flash_peak : 0.94;
+    const TOTAL_F = 120;
+
+    const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+    const easeInQuart = (t) => t * t * t * t;
+    const easeOutExpo = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -9 * t));
+
+    const SCENES = [
+      {
+        kicker: "01 · PUSH IN",
+        title: "光学急推，直抵切点",
+        sub: "在最亮的 2 帧流白曝光峰下完成硬切，后幕以指数回落稳稳咬合。",
+      },
+      {
+        kicker: "02 · EXPOSURE LOCK",
+        title: "曝光收束，新幕落定",
+        sub: "切点不留半透明叠影，两帧洁净白闪直接托出下一幅视觉焦点。",
+      },
+    ];
+
+    function syncPhotos() {
+      [photoA, photoB].forEach((el, idx) => {
+        const img = poolImgs[idx];
+        const src = img ? img.getAttribute("src") || "" : "";
+        if (el && src && el.dataset.bgSrc !== src) {
+          el.dataset.bgSrc = src;
+          el.style.backgroundImage = `url("${src.replace(/"/g, '\\"')}")`;
+        }
+      });
+    }
+
+    function applyFrame(rawF) {
+      syncPhotos();
+      const f = clamp(rawF, 0, TOTAL_F);
+      const t = f / TOTAL_F;
+      const showB = f >= 60;
+
+      if (playDot) playDot.style.left = `${(t * 100).toFixed(2)}%`;
+
+      // Update caption strictly on the hard cut (no crossfade ghosting)
+      const meta = SCENES[showB ? 1 : 0];
+      if (kickerEl) kickerEl.textContent = meta.kicker;
+      if (titleEl) titleEl.textContent = meta.title;
+      if (subEl) subEl.textContent = meta.sub;
+      if (curEl) curEl.textContent = showB ? "02" : "01";
+
+      if (frameA) frameA.style.visibility = showB ? "hidden" : "visible";
+      if (frameB) frameB.style.visibility = showB ? "visible" : "hidden";
+
+      if (reduced) {
+        if (evValEl) evValEl.textContent = "+0.0 EV";
+        return;
+      }
+
+      // 0..36f gentle editorial breathing drift, 36..60f high-velocity optical push-in
+      const drift = clamp(f / 36, 0, 1);
+      const push = easeInQuart(clamp((f - 34) / 26, 0, 1));
+      const scaleA = 1 + drift * 0.03 + push * 0.24;
+      const brightA = 1 + push * 0.36;
+      const blurA = push * 1.4;
+
+      if (frameA && !showB) {
+        frameA.style.transform = `scale(${scaleA.toFixed(4)})`;
+        frameA.style.filter = `brightness(${brightA.toFixed(3)}) blur(${blurA.toFixed(2)}px)`;
+      }
+
+      // Post-cut (60..120f): crisp 1.14 -> 1.00 exponential settle + micro exposure recovery
+      const settle = easeOutExpo(clamp((f - 60) / 38, 0, 1));
+      const scaleB = mix(1.14, 1.0, settle);
+      const brightB = mix(1.26, 1.0, settle);
+      const blurB = mix(1.6, 0, settle);
+      if (frameB && showB) {
+        frameB.style.transform = `scale(${scaleB.toFixed(4)})`;
+        frameB.style.filter = `brightness(${brightB.toFixed(3)}) blur(${blurB.toFixed(2)}px)`;
+      }
+
+      // ShotCraft FlashCut envelope: straddles hard cut 60f (53f -> 67f) with 2-frame luminous crest (59..61f)
+      let flash = 0;
+      if (f >= 53 && f <= 67) {
+        if (f < 59) {
+          flash = Math.pow((f - 53) / 6, 1.8) * flashPeak;
+        } else if (f <= 61) {
+          flash = flashPeak; // Crisp 2-frame peak crest concealing the hard cut
+        } else {
+          flash = Math.pow(1 - (f - 61) / 6, 1.65) * flashPeak;
+        }
+      }
+      if (flashEl) flashEl.style.opacity = flash.toFixed(3);
+      if (vignette) vignette.style.opacity = (0.42 + push * 0.32 - (showB ? settle * 0.25 : 0)).toFixed(3);
+
+      const ev = flash * 3.4 + (showB ? (1 - settle) * 0.6 : push * 0.8);
+      if (evValEl) evValEl.textContent = `+${ev.toFixed(1)} EV`;
+
+      // Masked caption choreography: tuck out on push, crisp rise on post-cut settle
+      const capP = showB
+        ? easeOutExpo(clamp((f - 64) / 24, 0, 1))
+        : 1 - easeInQuart(clamp((f - 40) / 14, 0, 1));
+      [kickerEl, titleEl, subEl].forEach((el, idx) => {
+        if (!el) return;
+        const lag = showB ? clamp(capP - idx * 0.08, 0, 1) : capP;
+        el.style.transform = `translateY(${((1 - lag) * 105).toFixed(2)}%)`;
+        el.style.opacity = (0.1 + 0.9 * lag).toFixed(3);
+      });
+    }
+
+    let rafId = 0;
+    let startTs = 0;
+    let externalDriven = false;
+    let currentFrame = 0;
+
+    function stopLoop() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function playLoop(fromF = 0) {
+      stopLoop();
+      if (reduced) {
+        applyFrame(fromF);
+        return;
+      }
+      startTs = performance.now() - (fromF / TOTAL_F) * durationMs;
+      const tick = (now) => {
+        if (externalDriven) return;
+        let f = ((now - startTs) / durationMs) * TOTAL_F;
+        if (f >= TOTAL_F) {
+          f = f % TOTAL_F;
+          startTs = now - (f / TOTAL_F) * durationMs;
+        }
+        currentFrame = f;
+        applyFrame(f);
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function setProgress(t) {
+      externalDriven = true;
+      stopLoop();
+      const p = clamp(typeof t === "number" ? t : 0, 0, 1);
+      currentFrame = p * TOTAL_F;
+      applyFrame(currentFrame);
+    }
+
+    const onStageClick = () => {
+      externalDriven = false;
+      playLoop(36);
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        onStageClick();
+      }
+    };
+    if (stage) {
+      stage.addEventListener("click", onStageClick);
+      stage.addEventListener("keydown", onKeyDown);
+    }
+
+    const mo = new MutationObserver(() => applyFrame(currentFrame));
+    poolImgs.forEach((img) => mo.observe(img, { attributes: true, attributeFilter: ["src"] }));
+
+    applyFrame(reduced ? 92 : 0);
+    if (!reduced) playLoop(0);
+
+    root.setMotionProgress = setProgress;
+
+    return {
+      setProgress,
+      destroy() {
+        stopLoop();
+        mo.disconnect();
+        if (stage) {
+          stage.removeEventListener("click", onStageClick);
+          stage.removeEventListener("keydown", onKeyDown);
+        }
+      },
+    };
+  };
+</script>

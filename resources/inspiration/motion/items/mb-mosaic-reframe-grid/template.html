@@ -1,0 +1,699 @@
+<!-- MOTION BLOCK: mb-mosaic-reframe-grid | ShotCraft mosaic-reframe (Apache-2.0) + DesignPod tokens -->
+<section
+  class="mb-mos"
+  data-motion-id="mb-mosaic-reframe-grid"
+  tabindex="0"
+  role="region"
+  aria-label="马赛克三态重排转场，点击切换网格、拼贴与瀑布排版"
+>
+  <div class="mb-mos__cam">
+    <!-- Top Header & Segmented Switch (Parent Leads Child) -->
+    <header class="mb-mos__header">
+      <div class="mb-mos__brand">
+        <span class="mb-mos__mark" aria-hidden="true"></span>
+        <strong>DESIGNPOD</strong>
+        <span>分镜板 · 12 帧</span>
+      </div>
+      <div class="mb-mos__seg" role="tablist" aria-label="布局模式">
+        <div class="mb-mos__seg-pill" aria-hidden="true"></div>
+        <button type="button" class="mb-mos__seg-btn" data-mode="0" role="tab">网格</button>
+        <button type="button" class="mb-mos__seg-btn" data-mode="1" role="tab">拼贴</button>
+        <button type="button" class="mb-mos__seg-btn" data-mode="2" role="tab">瀑布</button>
+      </div>
+    </header>
+
+    <!-- Cascade State Editorial Headline (Bottom-Left Open Space) -->
+    <div class="mb-mos__cascade-copy" aria-hidden="true">
+      <div class="mb-mos__cascade-title">
+        <span class="mb-mos__mask"><span class="mb-mos__cline" data-cl="0">每一帧，</span></span>
+        <span class="mb-mos__mask"><span class="mb-mos__cline is-accent" data-cl="1">皆有顺序。</span></span>
+      </div>
+      <p class="mb-mos__cascade-sub">同一组摄影素材在档案、策展与摊牌三态间自然流动。</p>
+    </div>
+
+    <!-- 12 Reframing Tiles -->
+    <div class="mb-mos__board">
+      <div class="mb-mos__tile mb-mos__tile--0" data-tile="0">
+        <div class="mb-mos__frame">
+          <img class="mb-mos__img" data-slot="photo_1" alt="分镜主画面 01" draggable="false" />
+          <div class="mb-mos__shade mb-mos__shade--hero" aria-hidden="true"></div>
+          <div class="mb-mos__hero-cap" aria-hidden="true">
+            <span class="mb-mos__cap-kicker">FEATURED SHOT</span>
+            <strong>黄金时刻</strong>
+            <small>Shot 01 · 推镜 · 4.5s</small>
+          </div>
+        </div>
+      </div>
+      <div class="mb-mos__tile mb-mos__tile--1" data-tile="1"><div class="mb-mos__frame"><img class="mb-mos__img" data-slot="photo_2" alt="分镜画面 02" draggable="false" /><span class="mb-mos__idx">02</span></div></div>
+      <div class="mb-mos__tile mb-mos__tile--2" data-tile="2"><div class="mb-mos__frame"><img class="mb-mos__img" data-slot="photo_3" alt="分镜画面 03" draggable="false" /><span class="mb-mos__idx">03</span></div></div>
+      <div class="mb-mos__tile mb-mos__tile--3" data-tile="3"><div class="mb-mos__frame"><img class="mb-mos__img" data-slot="photo_4" alt="分镜画面 04" draggable="false" /><span class="mb-mos__idx">04</span></div></div>
+      <div class="mb-mos__tile mb-mos__tile--4" data-tile="4"><div class="mb-mos__frame"><img class="mb-mos__img" data-slot="photo_1" alt="分镜画面 05" draggable="false" /><span class="mb-mos__idx">05</span></div></div>
+      <div class="mb-mos__tile mb-mos__tile--5" data-tile="5"><div class="mb-mos__frame"><img class="mb-mos__img" data-slot="photo_2" alt="分镜画面 06" draggable="false" /><span class="mb-mos__idx">06</span></div></div>
+      <div class="mb-mos__tile mb-mos__tile--6" data-tile="6"><div class="mb-mos__frame"><img class="mb-mos__img" data-slot="photo_3" alt="分镜画面 07" draggable="false" /><span class="mb-mos__idx">07</span></div></div>
+      <div class="mb-mos__tile mb-mos__tile--7" data-tile="7"><div class="mb-mos__frame"><img class="mb-mos__img" data-slot="photo_4" alt="分镜画面 08" draggable="false" /><span class="mb-mos__idx">08</span></div></div>
+      <div class="mb-mos__tile mb-mos__tile--8" data-tile="8"><div class="mb-mos__frame"><img class="mb-mos__img" data-slot="photo_1" alt="分镜画面 09" draggable="false" /><span class="mb-mos__idx">09</span></div></div>
+      <div class="mb-mos__tile mb-mos__tile--9" data-tile="9"><div class="mb-mos__frame"><img class="mb-mos__img" data-slot="photo_2" alt="分镜画面 10" draggable="false" /><span class="mb-mos__idx">10</span></div></div>
+      <div class="mb-mos__tile mb-mos__tile--10" data-tile="10"><div class="mb-mos__frame"><img class="mb-mos__img" data-slot="photo_3" alt="分镜画面 11" draggable="false" /><span class="mb-mos__idx">11</span></div></div>
+      <div class="mb-mos__tile mb-mos__tile--11" data-tile="11"><div class="mb-mos__frame"><img class="mb-mos__img" data-slot="photo_4" alt="分镜画面 12" draggable="false" /><span class="mb-mos__idx">12</span></div></div>
+    </div>
+  </div>
+</section>
+<style data-motion-block="mb-mosaic-reframe-grid">
+  .mb-mos {
+    position: relative;
+    width: 100%;
+    max-width: 924px;
+    height: min(520px, calc(100vh - 36px));
+    min-height: 360px;
+    margin: 0 auto;
+    border-radius: 24px;
+    overflow: hidden;
+    outline: none;
+    cursor: pointer;
+    background:
+      radial-gradient(ellipse 64% 58% at 24% 4%, color-mix(in srgb, var(--surface) 76%, transparent) 0%, transparent 66%),
+      radial-gradient(ellipse 70% 62% at 92% 96%, color-mix(in srgb, var(--accent-soft) 34%, transparent) 0%, transparent 70%),
+      var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-elevated, 0 22px 56px color-mix(in srgb, var(--ink) 12%, transparent));
+    user-select: none;
+    font-family: "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  }
+  .mb-mos:focus-visible {
+    box-shadow: 0 0 0 2px var(--accent), var(--shadow-elevated, 0 22px 56px color-mix(in srgb, var(--ink) 12%, transparent));
+  }
+  .mb-mos__cam {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 46%;
+    will-change: transform;
+  }
+  .mb-mos__header {
+    position: absolute;
+    left: 28px;
+    right: 28px;
+    top: 22px;
+    height: 38px;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mb-mos__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .mb-mos__mark {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    background: linear-gradient(135deg, var(--accent-warm) 0%, var(--accent) 100%);
+    flex: none;
+  }
+  .mb-mos__brand strong {
+    font-size: 12.5px;
+    font-weight: 780;
+    letter-spacing: 0.08em;
+    color: var(--ink);
+  }
+  .mb-mos__brand span {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .mb-mos__seg {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, 66px);
+    padding: 3px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 78%, transparent);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 6px 18px color-mix(in srgb, var(--ink) 8%, transparent));
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  .mb-mos__seg-pill {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 66px;
+    height: 28px;
+    border-radius: 999px;
+    background: var(--accent-warm);
+    box-shadow: 0 5px 14px color-mix(in srgb, var(--accent-warm) 42%, transparent);
+    transform-origin: center;
+    will-change: transform;
+  }
+  .mb-mos__seg-btn {
+    position: relative;
+    z-index: 1;
+    height: 28px;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 660;
+    color: var(--muted);
+  }
+  .mb-mos__seg-btn.is-active {
+    color: var(--surface);
+  }
+  .mb-mos__board {
+    position: absolute;
+    inset: 0;
+  }
+  .mb-mos__tile {
+    position: absolute;
+    box-sizing: border-box;
+    background: var(--surface);
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+    will-change: left, top, width, height, transform, opacity, box-shadow;
+  }
+  .mb-mos__frame {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: 11px;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent);
+  }
+  /* Distinct art-directed tonal backdrops per tile before photo hydration */
+  .mb-mos__tile--0 .mb-mos__frame {
+    background: linear-gradient(160deg, color-mix(in srgb, var(--accent-warm) 54%, var(--surface)) 0%, color-mix(in srgb, var(--ink) 52%, var(--accent-warm)) 100%);
+  }
+  .mb-mos__tile--1 .mb-mos__frame {
+    background: linear-gradient(145deg, color-mix(in srgb, var(--accent-soft) 84%, var(--surface)) 0%, color-mix(in srgb, var(--accent-warm) 36%, var(--bg)) 100%);
+  }
+  .mb-mos__tile--2 .mb-mos__frame {
+    background: linear-gradient(155deg, color-mix(in srgb, var(--accent) 44%, var(--surface)) 0%, color-mix(in srgb, var(--accent) 68%, var(--ink)) 100%);
+  }
+  .mb-mos__tile--3 .mb-mos__frame {
+    background: linear-gradient(150deg, color-mix(in srgb, var(--surface-subtle, var(--bg)) 78%, var(--accent-warm) 22%) 0%, color-mix(in srgb, var(--ink) 44%, var(--bg)) 100%);
+  }
+  .mb-mos__tile--4 .mb-mos__frame {
+    background: linear-gradient(165deg, color-mix(in srgb, var(--accent) 26%, var(--surface)) 0%, color-mix(in srgb, var(--ink) 56%, var(--bg)) 100%);
+  }
+  .mb-mos__tile--5 .mb-mos__frame {
+    background: linear-gradient(140deg, color-mix(in srgb, var(--accent-warm) 38%, var(--surface)) 0%, color-mix(in srgb, var(--accent-warm) 62%, var(--ink)) 100%);
+  }
+  .mb-mos__tile--6 .mb-mos__frame {
+    background: linear-gradient(158deg, color-mix(in srgb, var(--accent-soft) 72%, var(--surface)) 0%, color-mix(in srgb, var(--muted) 42%, var(--bg)) 100%);
+  }
+  .mb-mos__tile--7 .mb-mos__frame {
+    background: linear-gradient(152deg, color-mix(in srgb, var(--accent-warm) 48%, var(--surface)) 0%, color-mix(in srgb, var(--accent) 32%, var(--bg)) 100%);
+  }
+  .mb-mos__tile--8 .mb-mos__frame {
+    background: linear-gradient(148deg, color-mix(in srgb, var(--surface-subtle, var(--bg)) 60%, var(--accent) 40%) 0%, color-mix(in srgb, var(--ink) 48%, var(--accent)) 100%);
+  }
+  .mb-mos__tile--9 .mb-mos__frame {
+    background: linear-gradient(162deg, color-mix(in srgb, var(--accent-soft) 60%, var(--surface)) 0%, color-mix(in srgb, var(--accent-warm) 52%, var(--ink)) 100%);
+  }
+  .mb-mos__tile--10 .mb-mos__frame {
+    background: linear-gradient(142deg, color-mix(in srgb, var(--accent-warm) 62%, var(--surface)) 0%, color-mix(in srgb, var(--ink) 38%, var(--bg)) 100%);
+  }
+  .mb-mos__tile--11 .mb-mos__frame {
+    background: linear-gradient(156deg, color-mix(in srgb, var(--accent) 36%, var(--surface)) 0%, color-mix(in srgb, var(--ink) 62%, var(--bg)) 100%);
+  }
+  .mb-mos__img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+  }
+  .mb-mos__img:not([src]) {
+    opacity: 0;
+  }
+  .mb-mos__idx {
+    position: absolute;
+    right: 8px;
+    top: 7px;
+    z-index: 2;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--surface);
+    padding: 2px 5px;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--ink) 42%, transparent);
+    pointer-events: none;
+  }
+  .mb-mos__shade--hero {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    opacity: 0;
+    background: linear-gradient(200deg, transparent 32%, color-mix(in srgb, var(--ink) 68%, transparent) 100%);
+    pointer-events: none;
+  }
+  .mb-mos__hero-cap {
+    position: absolute;
+    left: 18px;
+    bottom: 14px;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: var(--surface);
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+  .mb-mos__cap-kicker {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    opacity: 0.86;
+  }
+  .mb-mos__hero-cap strong {
+    font-size: clamp(22px, 3.2vw, 30px);
+    font-weight: 780;
+    letter-spacing: -0.03em;
+    line-height: 1.08;
+  }
+  .mb-mos__hero-cap small {
+    font-size: 11px;
+    opacity: 0.8;
+  }
+  .mb-mos__cascade-copy {
+    position: absolute;
+    left: 28px;
+    bottom: 34px;
+    z-index: 5;
+    max-width: 310px;
+    pointer-events: none;
+  }
+  .mb-mos__cascade-title {
+    font-size: clamp(32px, 4.8vw, 48px);
+    font-weight: 780;
+    letter-spacing: -0.04em;
+    line-height: 1.02;
+    color: var(--ink);
+  }
+  .mb-mos__mask {
+    display: block;
+    overflow: hidden;
+    padding: 0.04em 0 0.08em;
+    margin: -0.04em 0 -0.08em;
+  }
+  .mb-mos__cline {
+    display: block;
+    will-change: transform;
+  }
+  .mb-mos__cline.is-accent {
+    color: var(--accent-warm);
+    font-style: italic;
+  }
+  .mb-mos__cascade-sub {
+    margin: 12px 0 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--muted);
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  @media (max-width: 600px) {
+    .mb-mos__header {
+      left: 16px;
+      right: 16px;
+      top: 14px;
+    }
+    .mb-mos__brand span {
+      display: none;
+    }
+    .mb-mos__seg {
+      grid-template-columns: repeat(3, 54px);
+    }
+    .mb-mos__seg-pill {
+      width: 54px;
+    }
+    .mb-mos__cascade-copy {
+      left: 16px;
+      bottom: 20px;
+      max-width: 220px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-mos__cam,
+    .mb-mos__tile,
+    .mb-mos__cline,
+    .mb-mos__cascade-sub,
+    .mb-mos__hero-cap {
+      transform: none !important;
+    }
+  }
+</style>
+<script data-motion-block="mb-mosaic-reframe-grid">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-mosaic-reframe-grid"] = function mountMosaicReframeGrid(root, opts = {}) {
+    if (!root) return { setProgress() {}, destroy() {} };
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const camEl = root.querySelector(".mb-mos__cam");
+    const segPill = root.querySelector(".mb-mos__seg-pill");
+    const segBtns = Array.from(root.querySelectorAll(".mb-mos__seg-btn"));
+    const tiles = Array.from(root.querySelectorAll(".mb-mos__tile"));
+    const heroShade = root.querySelector(".mb-mos__shade--hero");
+    const heroCap = root.querySelector(".mb-mos__hero-cap");
+    const cLines = Array.from(root.querySelectorAll(".mb-mos__cline"));
+    const cSub = root.querySelector(".mb-mos__cascade-sub");
+
+    const N = 12;
+    const TOTAL_FRAMES = 214;
+    const T_AB = 52;
+    const T_BC = 128;
+    const LAG = clamp(typeof opts.lag_frames === "number" ? opts.lag_frames : 4, 0, 8);
+    const STAGGER_BC = clamp(typeof opts.stagger_bc === "number" ? opts.stagger_bc : 14, 6, 24);
+    const D_AB = 26;
+    const D_BC = 30;
+    const AUTO_MS = 7200;
+
+    // Upstream 6x4 mosaic slots table
+    const SLOTS = [
+      [0, 0, 3, 2], [3, 0, 1, 1], [4, 0, 1, 1], [5, 0, 1, 1], [3, 1, 2, 1], [5, 1, 1, 1],
+      [0, 2, 1, 1], [1, 2, 2, 1], [3, 2, 1, 2], [4, 2, 2, 1], [0, 3, 3, 1], [4, 3, 2, 1],
+    ];
+
+    function clamp(v, a, b) {
+      return Math.max(a, Math.min(b, v));
+    }
+    const mix = (a, b, t) => a + (b - a) * t;
+    const ramp = (f, s, d, fn) => fn(clamp((f - s) / d, 0, 1));
+    const stagger = (i, count, span, fn) => fn(count <= 1 ? 0 : i / (count - 1)) * span;
+
+    function bezier(x1, y1, x2, y2) {
+      return (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+          const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+          if (Math.abs(dx) < 1e-6) break;
+          u = clamp(u - x / dx, 0, 1);
+        }
+        return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+      };
+    }
+
+    const easeOut = bezier(0.16, 1, 0.3, 1);
+    const easeSnappy = bezier(0.2, 0.9, 0.25, 1);
+    const easeSmooth = bezier(0.45, 0, 0.2, 1);
+    const easeExit = bezier(0.4, 0, 1, 1);
+    const MOVE = bezier(0.75, 0, 0.15, 1);
+    const ROT_SETTLE = bezier(0.45, 0, 0.3, 1.22);
+
+    let layoutA = [];
+    let layoutB = [];
+    let layoutC = [];
+    let segW = 66;
+
+    function computeLayouts() {
+      const rect = root.getBoundingClientRect();
+      const W = Math.max(300, rect.width || 924);
+      const H = Math.max(340, rect.height || 520);
+      const narrow = W < 600;
+      segW = narrow ? 54 : 66;
+
+      const x0 = narrow ? 16 : 28;
+      const x1 = W - x0;
+      const y0 = narrow ? 62 : 76;
+      const y1 = H - (narrow ? 18 : 26);
+
+      // A: 4x3 regular grid
+      const ag = narrow ? 8 : 12;
+      const aw = (x1 - x0 - 3 * ag) / 4;
+      const ah = (y1 - y0 - 2 * ag) / 3;
+      layoutA = Array.from({ length: N }, (_, i) => ({
+        x: x0 + (i % 4) * (aw + ag),
+        y: y0 + Math.floor(i / 4) * (ah + ag),
+        w: aw,
+        h: ah,
+        rot: 0,
+      }));
+
+      // B: 6x4 editorial mosaic (hero slot 0 spans 3x2)
+      const bg = narrow ? 6 : 8;
+      const uw = (x1 - x0 - 5 * bg) / 6;
+      const uh = (y1 - y0 - 3 * bg) / 4;
+      layoutB = SLOTS.map(([c, r, cw, rh]) => ({
+        x: x0 + c * (uw + bg),
+        y: y0 + r * (uh + bg),
+        w: cw * uw + (cw - 1) * bg,
+        h: rh * uh + (rh - 1) * bg,
+        rot: 0,
+      }));
+
+      // C: Diagonal waterfall cascade (portrait print cards rotating -15 -> +18 deg)
+      const cw = W * (narrow ? 0.24 : 0.165);
+      const ch = cw * 1.24;
+      layoutC = Array.from({ length: N }, (_, i) => {
+        const s = i / (N - 1);
+        const cx = W * (narrow ? 0.36 : 0.44) + W * (narrow ? 0.56 : 0.46) * s;
+        const cy = H * 0.22 + H * 0.64 * s;
+        return {
+          x: cx - cw / 2,
+          y: cy - ch / 2,
+          w: cw,
+          h: ch,
+          rot: -15 + i * 3,
+        };
+      });
+    }
+
+    function applyFrame(f) {
+      if (!layoutA.length) computeLayouts();
+
+      // Segmented pill (parent leads child by LAG frames)
+      const s1 = ramp(f, T_AB, 12, easeSnappy);
+      const s2 = ramp(f, T_BC, 12, easeSnappy);
+      const pos = reduced ? (f < T_AB ? 0 : f < T_BC ? 1 : 2) : s1 + s2;
+      const stretch = reduced ? 1 : 1 + 0.18 * (Math.sin(Math.PI * s1) + Math.sin(Math.PI * s2));
+      if (segPill) {
+        segPill.style.transform = `translateX(${(pos * segW).toFixed(2)}px) scaleX(${stretch.toFixed(4)})`;
+      }
+      segBtns.forEach((btn, k) => {
+        const on = Math.max(0, 1 - Math.abs(pos - k));
+        btn.classList.toggle("is-active", on > 0.5);
+      });
+
+      if (camEl) {
+        const cam = reduced ? 1 : mix(1, 1.024, ramp(f, 0, TOTAL_FRAMES, easeSmooth));
+        camEl.style.transform = `scale(${cam.toFixed(4)})`;
+      }
+
+      const capOut = ramp(f, T_BC, 10, easeExit);
+      if (heroShade) {
+        const shIn = reduced ? (f >= T_AB && f < T_BC ? 1 : 0) : ramp(f, T_AB + LAG + 16, 14, easeOut) * (1 - capOut);
+        heroShade.style.opacity = shIn.toFixed(3);
+      }
+      if (heroCap) {
+        const ci = reduced ? (f >= T_AB && f < T_BC ? 1 : 0) : ramp(f, T_AB + LAG + 22, 16, easeSnappy) * (1 - capOut);
+        heroCap.style.opacity = ci.toFixed(3);
+        heroCap.style.transform = reduced ? "none" : `translateY(${((1 - ci) * 12).toFixed(2)}px)`;
+      }
+
+      const HEAD = 158;
+      cLines.forEach((ln, idx) => {
+        const lp = reduced ? (f >= T_BC ? 1 : 0) : ramp(f, HEAD + idx * 6, 20, easeSnappy);
+        ln.style.transform = `translateY(${((1 - lp) * 108).toFixed(2)}%)`;
+      });
+      if (cSub) {
+        const sp = reduced ? (f >= T_BC ? 1 : 0) : ramp(f, HEAD + 14, 16, easeOut);
+        cSub.style.opacity = sp.toFixed(3);
+        cSub.style.transform = reduced ? "none" : `translateY(${((1 - sp) * 10).toFixed(2)}px)`;
+      }
+
+      const inC = f >= T_BC + LAG;
+      tiles.forEach((tile, i) => {
+        const frameEl = tile.querySelector(".mb-mos__frame");
+        const a = layoutA[i];
+        const b = layoutB[i];
+        const c = layoutC[i];
+
+        let cx, cy, w, h, rot, lift, pBC, inP;
+        if (reduced) {
+          const box = f < T_AB ? a : f < T_BC ? b : c;
+          cx = box.x + box.w / 2;
+          cy = box.y + box.h / 2;
+          w = box.w;
+          h = box.h;
+          rot = f < T_BC ? 0 : box.rot;
+          lift = 0;
+          pBC = f < T_BC ? 0 : 1;
+          inP = 1;
+        } else {
+          const sAB = T_AB + LAG + stagger(i, N, 10, easeOut);
+          const sBC = T_BC + LAG + stagger(i, N, STAGGER_BC, (t) => t);
+          const pAB = ramp(f, sAB, D_AB, MOVE);
+          const rawBC = ramp(f, sBC, D_BC, MOVE);
+          const sizeAB = ramp(f, sAB + 2, D_AB, MOVE);
+          const sizeBC = ramp(f, sBC + 2, D_BC, MOVE);
+          const rotBC = ramp(f, sBC + 4, D_BC, ROT_SETTLE);
+
+          const cxA = a.x + a.w / 2, cyA = a.y + a.h / 2;
+          const cxB = b.x + b.w / 2, cyB = b.y + b.h / 2;
+          const cxC = c.x + c.w / 2, cyC = c.y + c.h / 2;
+
+          cx = mix(mix(cxA, cxB, pAB), cxC, rawBC);
+          cy = mix(mix(cyA, cyB, pAB), cyC, rawBC);
+          w = mix(mix(a.w, b.w, sizeAB), c.w, sizeBC);
+          h = mix(mix(a.h, b.h, sizeAB), c.h, sizeBC);
+          rot = mix(0, c.rot, rotBC);
+          lift = Math.max(Math.sin(Math.PI * pAB), Math.sin(Math.PI * rawBC));
+          pBC = sizeBC;
+
+          const diagOrder = (i % 4) + Math.floor(i / 4);
+          inP = ramp(f, stagger(diagOrder, 6, 14, easeOut) - 2, 16, easeSnappy);
+        }
+
+        const pad = 7 * pBC;
+        const radius = mix(12, 5, pBC);
+        const scale = mix(0.94, 1, inP) * (1 + 0.035 * lift);
+        const blur = 10 + 26 * lift + 10 * pBC;
+        const spreadY = 4 + 14 * lift + 6 * pBC;
+        const alphaPct = Math.round(9 + 14 * lift + 8 * pBC);
+
+        tile.style.left = `${(cx - w / 2).toFixed(2)}px`;
+        tile.style.top = `${(cy - h / 2 + (1 - inP) * 22).toFixed(2)}px`;
+        tile.style.width = `${w.toFixed(2)}px`;
+        tile.style.height = `${h.toFixed(2)}px`;
+        tile.style.borderRadius = `${radius.toFixed(1)}px`;
+        tile.style.opacity = inP.toFixed(3);
+        tile.style.zIndex = String(inC ? 10 + i : i === 0 ? 30 : 10);
+        tile.style.transform = `rotate(${rot.toFixed(3)}deg) scale(${scale.toFixed(4)})`;
+        tile.style.boxShadow = `0 ${spreadY.toFixed(1)}px ${blur.toFixed(1)}px color-mix(in srgb, var(--ink) ${alphaPct}%, transparent)`;
+
+        if (frameEl) {
+          frameEl.style.inset = `${pad.toFixed(2)}px`;
+          frameEl.style.borderRadius = `${Math.max(2, radius - pad * 0.65).toFixed(1)}px`;
+        }
+      });
+    }
+
+    let lastFrame = reduced ? 104 : 0;
+    let externalLocked = false;
+    let destroyed = false;
+    let rafId = 0;
+    let autoStart = 0;
+    let tweenRaf = 0;
+
+    function stopAuto() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function tickAuto(now) {
+      if (destroyed || externalLocked) return;
+      const elapsed = (now - autoStart) % (AUTO_MS + 900);
+      lastFrame = clamp(elapsed / AUTO_MS, 0, 1) * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+      rafId = requestAnimationFrame(tickAuto);
+    }
+
+    const modeFrames = [34, 108, 198];
+    function goMode(idx) {
+      stopAuto();
+      externalLocked = true;
+      const target = modeFrames[idx % 3];
+      if (reduced) {
+        lastFrame = target;
+        applyFrame(lastFrame);
+        return;
+      }
+      if (tweenRaf) cancelAnimationFrame(tweenRaf);
+      const from = lastFrame;
+      const start = performance.now();
+      const dur = Math.max(520, Math.abs(target - from) * 14);
+      const step = (now) => {
+        if (destroyed) return;
+        const p = clamp((now - start) / dur, 0, 1);
+        lastFrame = mix(from, target, p);
+        applyFrame(lastFrame);
+        if (p < 1) {
+          tweenRaf = requestAnimationFrame(step);
+        } else {
+          tweenRaf = 0;
+        }
+      };
+      tweenRaf = requestAnimationFrame(step);
+    }
+
+    segBtns.forEach((btn, idx) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        goMode(idx);
+      });
+    });
+
+    const onStageClick = () => {
+      const next = lastFrame < T_AB ? 1 : lastFrame < T_BC ? 2 : 0;
+      goMode(next);
+    };
+
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        onStageClick();
+      }
+    };
+
+    root.addEventListener("click", onStageClick);
+    root.addEventListener("keydown", onKeyDown);
+
+    function setProgress(t) {
+      externalLocked = true;
+      stopAuto();
+      if (tweenRaf) {
+        cancelAnimationFrame(tweenRaf);
+        tweenRaf = 0;
+      }
+      lastFrame = clamp(typeof t === "number" ? t : 0, 0, 1) * TOTAL_FRAMES;
+      applyFrame(lastFrame);
+    }
+
+    root.setMotionProgress = setProgress;
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            computeLayouts();
+            applyFrame(lastFrame);
+          })
+        : null;
+    if (ro) ro.observe(root);
+
+    computeLayouts();
+    applyFrame(lastFrame);
+    if (!reduced) {
+      autoStart = performance.now();
+      rafId = requestAnimationFrame(tickAuto);
+    }
+
+    return {
+      setProgress,
+      destroy() {
+        destroyed = true;
+        stopAuto();
+        if (tweenRaf) cancelAnimationFrame(tweenRaf);
+        if (ro) ro.disconnect();
+        root.removeEventListener("click", onStageClick);
+        root.removeEventListener("keydown", onKeyDown);
+        if (root.setMotionProgress === setProgress) delete root.setMotionProgress;
+      },
+    };
+  };
+</script>

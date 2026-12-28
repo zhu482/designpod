@@ -409,8 +409,17 @@ export function normalizeRunError(
     typeof payload.message === "string" ? asRecord(asRecord(parseJson(payload.message)).error) : {};
   if (Object.keys(wrapped).length) payload = wrapped;
   const message = typeof payload.message === "string" ? payload.message : body;
+  const embeddedJsonStatus = /(?:\\?")code(?:\\?")\s*:\s*(\d{3})\b/.exec(body)?.[1];
   const status =
-    [prefix?.[1], prefix?.[2], record.status, record.code, payload.code, payload.httpCode]
+    [
+      prefix?.[1],
+      prefix?.[2],
+      record.status,
+      record.code,
+      payload.code,
+      payload.httpCode,
+      embeddedJsonStatus,
+    ]
       .map(Number)
       .find((value) => Number.isInteger(value) && value >= 100 && value <= 599) ??
     // Bedrock names its modeled exception instead of reporting the HTTP status.
@@ -477,7 +486,7 @@ export function normalizeRunError(
   } else if (
     status === 402 ||
     quotaResetAt !== undefined ||
-    /\b(?:daily|weekly|monthly|usage)[\s\S]{0,30}limit|(?<![a-z])current[_ ]quota|\b(?:quota|insufficient[_ ](?:quota|credits?|funds|balance)|credit[_ ]balance|(?:no|out of|more|any) credits?)\b|(?:key|credit|spend|spending|budget|billing)[\s\S]{0,40}(?:limit|exceed|exhaust|insufficient)|(?:limit|insufficient)[\s\S]{0,30}(?:credit|spend|budget)|\blimit exceeded\b[\s\S]{0,120}\bupgrade to a paid account\b/i.test(
+    /\b(?:daily|weekly|monthly|usage)[\s\S]{0,30}(?:limit|cap)|(?<![a-z])current[_ ]quota|\b(?:quota|insufficient[_ ](?:quota|credits?|funds|balance)|credit[_ ]balance|(?:no|out of|more|any) credits?)\b|(?:key|credit|spend|spending|budget|billing)[\s\S]{0,40}(?:limit|cap|exceed|exhaust|insufficient)|(?:limit|cap|insufficient)[\s\S]{0,30}(?:credit|spend|budget)|(?:exceed|exhaust)\w*[\s\S]{0,35}spend(?:ing)?\s+(?:limit|cap)|\blimit exceeded\b[\s\S]{0,120}\bupgrade to a paid account\b/i.test(
       signals,
     )
   ) {

@@ -20,6 +20,7 @@ import type {
   HydratedInspirationReference,
   L1AppViewport,
   LoomImageSafeZone,
+  LoomImageShotRole,
   LoomImageTreatment,
   LoomMediaCapabilities,
   LoomMediaTierPreference,
@@ -54,23 +55,14 @@ import {
   activateSlideInStreamingPreviewHtml,
   awaitSlideImageReady,
   buildDeckSlide1Prompt,
-  composeInFlightSlidePreviewHtml,
   DECK_PARALLEL_MIN_SLIDES,
-  extractSharedHeadStyleForBatch,
-  extractTopLevelSlideSections,
-  extractValidStandaloneSlideSvg,
-  mergeParallelDeckSlidesHtml,
-  replaceSingleSlideInDeckHtml,
   runParallelDeckSlidesAuthoring,
-  selectDedicatedSvgSlideNumbers,
-  slideNeedsSvgCraft,
 } from "./deck-slide-authoring.js";
 import type { GeneratedImageSurfaceReport } from "./image-surface-probe.js";
 import { formatImageSurfaceDirective } from "./image-surface-probe.js";
 import {
   buildWebpageImageSlotProtocol,
   buildWebpageVideoSlotProtocol,
-  materializeVerifiedCutoutForL4Slot,
   normalizeReferenceImagesForL4Stream,
 } from "./l4-media-orchestrator.js";
 import type { ComplexSlideStructureRef } from "./presentation-pipeline.js";
@@ -130,7 +122,6 @@ export {
   type HydrateL4VideoSlotsInput,
   type HydrateL4VideoSlotsResult,
   hydrateDeclaredVideoSlotsForL4,
-  materializeVerifiedCutoutForL4Slot,
   normalizeReferenceImagesForL4Stream,
   stampDeclaredVideoSlotIds,
   toPersonalVisualAssetCandidates,
@@ -149,7 +140,10 @@ export {
   planSlideOutline,
   type SlideOutline,
 } from "./slide-outline.js";
-export type { PersonalVisualAssetCandidate } from "./streaming-image-slots.js";
+export {
+  finalizeDeclaredImageSlotsInHtml,
+  type PersonalVisualAssetCandidate,
+} from "./streaming-image-slots.js";
 export {
   formatWebpageBlueprintMarkdown,
   formatWebpageBlueprintPromptBlock,
@@ -159,7 +153,6 @@ export {
   type PlanWebpageProcessInput,
   planWebpageProcessMilestones,
   shouldSkipWebpageProcessPlanner,
-  type WebpageHeroImageSlot,
   type WebpageProcessPlanResult,
 } from "./webpage-process-planner.js";
 
@@ -168,6 +161,7 @@ export interface ArtifactImageSpec {
   readonly prompt: string;
   readonly aspectRatio?: string;
   readonly role?: "subject" | "atmosphere";
+  readonly shotRole?: LoomImageShotRole;
   readonly treatment?: LoomImageTreatment;
   readonly cutout?: boolean;
   readonly nativeTransparent?: boolean;
@@ -189,9 +183,10 @@ const STREAM_PREVIEW_MIN_BODY_CHARS = 80;
 export const HTML_GENERATOR_INSTRUCTIONS = [
   "You are a dedicated high-speed, text-only HTML5 visual design & presentation generator for Loom Canvas with NO tools.",
   "Output ONLY one complete, self-contained HTML5 document starting with <!DOCTYPE html> and ending with </html>.",
-  'STREAMING RENDER ORDER (MANDATORY): emit `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>...</title><style>...</style></head><body>` FIRST (putting ALL CSS inside `<head><style>` BEFORE `<body>`), then emit `<header>` and each semantic `<section>` strictly top-to-bottom in visual reading order, and put any inline `<script>` ONLY at the very end right before `</body>`.',
+  'STREAMING RENDER ORDER (MANDATORY): emit `<!DOCTYPE html><html lang="zh-CN"><head>` → immediately emit a compact 8-line `<!-- DP_DESIGN_PLAN ... -->` comment (风格基调 / 绝对忌讳 / 节奏分工 / `派出导演: visual=true|false, motion=true|false, svg=true|false`) → `<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>...</title><style>...</style></head><body>` FIRST, then emit semantic `<section id="sec-01" data-loom-motion-tier="subtle|signature|static">` blocks top-to-bottom (marking 1–2 climax sections `data-loom-motion-tier="signature"` for Stage 3 Motion Director unless the bound full DESIGN.md already owns all motion or the page is a simple/App UI), and put inline `<script>` ONLY right before `</body>`.',
+  "DESIGN.md ARCHITECTURAL AUTHORITY (UNBREAKABLE): Whenever a bound `DESIGN.md` is provided, its layout skeleton (e.g. 50/50 split checkerboard, asymmetric Swiss grid, editorial monograph, crosshair framing), surface polarity, palette tokens, typography scale, border-radius discipline, and native motion are the SOLE visual & structural authority. Treat chat brief text strictly as product facts, copy, and features — NEVER collapse a distinctive bound `DESIGN.md` into a generic 6-band dark-hero / alternating-section AI template.",
   "NEVER call any tools, NEVER read local files or skills, NEVER ask clarifying questions, NEVER include markdown prose or explanations outside the HTML.",
-  'STRICT SVG RULE: NEVER hand-draw large decorative/illustration/device/portrait/scene inline `<svg>` (>120px or ≥8 primitives). Use `<i data-loom-icon="lucide:...">` for UI icons (≤48px), keep minimal geometric brand marks to ≤6 primitives, and use real `<img data-loom-image-prompt="..." ... />` slots for hero/feature visuals.',
+  'STRICT IMAGE & SVG SLOT RULE: NEVER hand-draw large decorative/illustration/device/portrait/scene inline `<svg>` (>120px or ≥8 primitives) — use `<img data-loom-image-prompt="..." data-loom-aspect="..." data-loom-bg-hex="..." data-loom-safe-zone="..." data-loom-placement="..." data-loom-intent="..." />` (omit fake `src="data:image/gif..."` placeholders; style the box with a calm ground-matched background) for photography/scenes, and `<i data-loom-icon="lucide:...">` for UI icons (≤48px). For precision technical blueprints, cutaways, architecture diagrams, or complex data charts on webpages, declare an EMPTY container `<div data-loom-svg-slot="svg-01" data-loom-aspect="16:9" data-loom-svg-brief="..."></div>` (max 2 per page) so Stage 3 Precision SVG Director authors a 4-layer engineered `<svg>` in-place.',
   "Craft rules: clear typographic hierarchy, crisp contrast, generous spacing, cohesive light or dark surface palette, responsive layout, zero broken external links or fake local file paths, zero placeholder TODO/Lorem ipsum text.",
 ].join("\n");
 
@@ -512,7 +507,18 @@ export function buildLoomArtifactPrompt(input: {
   /** Presentation density; inferred from the brief when omitted. */
   deckMode?: DeckReadingMode;
 }): string {
-  const lines: string[] = [`产物标题：${input.title}`];
+  // Prompt Cache-first prefix ordering:
+  // 1) Pure static format/protocol prefix
+  // 2) Project-stable authority (`DESIGN.md` up to 42K + habits + project constitution) — placed AHEAD
+  //    of per-turn L3 skill slices so consecutive generations AND edit turns (`hasExistingContent=true`)
+  //    keep the entire 18K–42K DESIGN.md prefix hot in KV Cache!
+  // 3) Route/turn-scoped L3 specialist handbooks & deck header
+  // 4) Volatile per-turn payload (title, user prompt, slide outline, design packet, slots, existing HTML)
+  const staticPrefixLines: string[] = [];
+  const projectStableLines: string[] = [];
+  const l3TurnSkillLines: string[] = [];
+  const dynamicTurnLines: string[] = [];
+
   const refResolution =
     input.format === "webpage"
       ? (input.preResolvedRef ??
@@ -570,7 +576,7 @@ export function buildLoomArtifactPrompt(input: {
       : undefined;
 
   if (input.format === "presentation") {
-    lines.push(
+    l3TurnSkillLines.push(
       ...buildDeckPromptHeader({
         slides: input.slides,
         mode: input.deckMode ?? inferDeckReadingMode(`${input.title}\n${input.prompt}`),
@@ -578,7 +584,7 @@ export function buildLoomArtifactPrompt(input: {
       }),
     );
   } else if (input.format === "document") {
-    lines.push(
+    staticPrefixLines.push(
       "输出形态：结构清晰、文风自然的完整 Markdown 文档/故事，直接输出正文（首行以 `# 标题` 开头），不附带多余解释。",
     );
   } else if (isAppReference) {
@@ -589,7 +595,7 @@ export function buildLoomArtifactPrompt(input: {
     const mediaNote = l3?.appNeedsGeneratedImages
       ? '3. 按需实图：确需人物、封面、专辑或沉浸氛围摄影时，优先用个人库真图或声明 `<img data-loom-image-prompt="..." data-loom-aspect="..." />`（最多 3 槽，画内零文字）；严禁用粗糙 SVG 或圆球冒充主视觉。'
       : "3. 零冗余生图：当前属于纯数据/效率工作台，无需插入无关摄影配图；靠排版、1px 细线、Lucide 图标与精细 SVG 微图表立质感。";
-    lines.push(
+    staticPrefixLines.push(
       viewportHeader,
       [
         "应用统一工艺底线（皮肤与组件解耦，严格还原参考图，绝不乱发挥）：",
@@ -619,10 +625,10 @@ export function buildLoomArtifactPrompt(input: {
       ? "1. 风格锚定：严格执行本次绑定的设计系统与参考图极性、字体气质、字重与表面工艺，参考里没有的眉标/卡片框绝不强行补回；美学创意、中文可读底线与反 AI 味细则直接遵照系统指令中的「网页硬工程与中文排版底线（美学创意 · 反 AI 味 · 唯一常驻总纲）」。"
       : "1. 无参考兜底：结合系统指令总纲（美学创意、中文可读与反 AI 味）与按需骨架手册主动构图（打破默认左右分栏），锁定清晰的单一视觉主角、可读排版阶差与真实业务文案。";
     const mediaLaneNote = hasImageCapability
-      ? '2. 视觉介质：具备实时并发生图能力，主视觉与章节配图优先用个人库真图或直接声明 `<img data-loom-image-prompt="..." />` 槽位；严禁手绘 >120px 或 ≥8 图元的大尺寸 SVG。'
-      : "2. 视觉介质：当前为纯代码无图档，靠巨型排字、真实交互界面或规格档案撑场面，严禁用手绘大尺寸 SVG 或外链占位图。";
+      ? '2. 视觉介质：具备实时并发生图能力，主视觉与章节配图优先用个人库真图或直接声明 `<img data-loom-image-prompt="..." />` 槽位（由 Stage ③ 视觉导演整组统筹大片回填）；严禁手绘大尺寸装饰插画/人物/场景 SVG；需要精密工程剖面、架构拓扑或复杂数据图表时，请留干净空盒 `<div data-loom-svg-slot="svg-01" data-loom-aspect="16:9" data-loom-svg-brief="..."></div>` 交由 Stage ③ 精密矢量导演四层精雕原位替换。'
+      : '2. 视觉介质：当前为纯代码无图档，靠巨型排字、真实交互界面或规格档案撑场面，严禁用手绘装饰性大尺寸 SVG 或外链占位图；需要精密工程架构/数据图解时留空盒 `<div data-loom-svg-slot="svg-01" data-loom-aspect="16:9" data-loom-svg-brief="..."></div>` 交给 Stage ③ 精密矢量导演精雕。';
 
-    lines.push(
+    staticPrefixLines.push(
       "输出形态：具备真实审美判断、清晰版式节奏与克制交互的响应式单页 HTML5 网页。",
       [
         "本次生成重点：",
@@ -634,16 +640,101 @@ export function buildLoomArtifactPrompt(input: {
     );
   }
 
-  lines.push(`创作与修改要求：\n${input.prompt.trim()}`);
-  if (input.format === "presentation" && input.slideOutlineBlock?.trim()) {
-    lines.push(input.slideOutlineBlock.trim());
+  // Static media slot protocols belong in the cache-stable prefix.
+  if (
+    !input.pendingImageSlots?.length &&
+    input.format === "webpage" &&
+    input.mediaCapabilities?.hasImage &&
+    input.preferredTier !== "code-only"
+  ) {
+    staticPrefixLines.push(
+      buildWebpageImageSlotProtocol({
+        isRouteAFull: Boolean(l3?.singleAuthorityLocked),
+      }),
+    );
+  } else if (
+    !input.pendingImageSlots?.length &&
+    input.format === "presentation" &&
+    !input.generatedImages?.length &&
+    input.mediaCapabilities?.hasImage &&
+    input.preferredTier !== "code-only"
+  ) {
+    staticPrefixLines.push(buildDeckImageSlotProtocol());
   }
 
+  if (
+    !input.pendingVideoSlots?.length &&
+    input.format === "webpage" &&
+    !isAppReference &&
+    input.mediaCapabilities?.hasVideo &&
+    input.preferredTier !== "code-only" &&
+    input.preferredTier !== "image-only"
+  ) {
+    staticPrefixLines.push(buildWebpageVideoSlotProtocol());
+  }
+
+  // Route/turn-scoped L3 specialist handbooks sit AFTER project-stable `DESIGN.md` so edit turns
+  // (where L3 clears full-page handbooks) still preserve KV Cache hits on the 18K–42K design spec.
+  if (l3 && l3.skillBlocks.length > 0) {
+    l3TurnSkillLines.push(...l3.skillBlocks);
+  }
+
+  // Project-stable authority (`DESIGN.md` + habits + project constitution).
+  if (input.format !== "document" && hasExplicitL0DesignSystem && input.designSystem?.markdown) {
+    const maxSpecChars = l3 ? l3.maxDesignSystemChars : 18_000;
+    const clippedSpec = input.designSystem.markdown.trim().slice(0, maxSpecChars);
+    const authorityNote = l3?.singleAuthorityLocked
+      ? "本规范为完整整站/区块规范（`depth: full`，路线 A 唯一权威），请忠实执行其色彩、字阶、多幕骨架与**每一幕的原生动效内核（Motion Kernel / `@keyframes` / `IntersectionObserver` 滚入揭示 / 视差与微交互，严禁为了省字数删掉动效交付死静态页）**，仅按用户需求替换品牌、业务文案与真实配图："
+      : "严格使用该规范中的主色、背景、卡片表面、字体、圆角与阴影纪律：";
+    projectStableLines.push(
+      `[必须严格遵循的用户设计系统规范：${input.designSystem.name}]\n${authorityNote}\n\`\`\`markdown\n${clippedSpec}\n\`\`\``,
+    );
+  }
+  if (input.habitsPrompt?.trim()) {
+    projectStableLines.push(input.habitsPrompt.trim());
+  }
   if (input.projectConstitutionBlock?.trim()) {
-    lines.push(input.projectConstitutionBlock.trim());
+    if (
+      input.format === "webpage" &&
+      !isAppReference &&
+      hasExplicitL0DesignSystem &&
+      input.designSystem?.name
+    ) {
+      projectStableLines.push(
+        `[项目背景与品牌事实（仅作业务事实参考；其中任何旧视觉/配色/风格备注一律让位于上方已绑定的《${input.designSystem.name}》设计系统，严禁反向覆盖版式与色板）]\n${input.projectConstitutionBlock.trim()}`,
+      );
+    } else {
+      projectStableLines.push(input.projectConstitutionBlock.trim());
+    }
+  }
+
+  // Volatile per-turn payload comes LAST so Prompt Cache retains the entire prefix above.
+  dynamicTurnLines.push(`产物标题：${input.title}`);
+  dynamicTurnLines.push(`创作与修改要求：\n${input.prompt.trim()}`);
+  if (input.format === "presentation" && input.slideOutlineBlock?.trim()) {
+    dynamicTurnLines.push(input.slideOutlineBlock.trim());
   }
   if (input.designPacketBlock?.trim()) {
-    lines.push(input.designPacketBlock.trim());
+    dynamicTurnLines.push(input.designPacketBlock.trim());
+  }
+
+  // Recency-anchored visual & architectural authority arbitration: prevents verbose chat-agent
+  // layout/color essays from flattening a real bound `DESIGN.md` into a generic 6-band AI template.
+  if (
+    input.format === "webpage" &&
+    !isAppReference &&
+    hasExplicitL0DesignSystem &&
+    input.designSystem?.name
+  ) {
+    dynamicTurnLines.push(
+      [
+        `[架构与视觉权威最终仲裁（高优先级 · 严禁退化成通用六段 AI 模板）]`,
+        `- 本页已绑定真实设计系统 **《${input.designSystem.name}》**${l3?.singleAuthorityLocked ? "（完整版 `depth: full` 唯一权威）" : ""}。`,
+        `- **版式骨架、分栏几何（如无框悬浮暗室、50/50 棋盘格、瑞士网格、杂志跨页、直角/圆角纪律）、明暗极性、色板变量与字阶体系 100% 以《${input.designSystem.name}》为准**；上方「创作与修改要求」仅作为**产品事实、文案内容、价格参数与功能范围**来读取——如果其中混有泛泛的配色描写或常规模板描述，**一律服从《${input.designSystem.name}》的真实版式基因！**`,
+        `- **看图对齐实感（视觉保真铁律）**：若随附了《${input.designSystem.name}》的封面实拍参考图，请目测严格对齐它的**顶栏轻重（原封面顶栏是无框极简就绝不硬加粗框胶囊遮挡首屏）、首屏主体是否无框悬浮在留白中、以及图文留白比例**。`,
+        `- **绝不把摄影画框降级成文字指标卡**：凡是原规范里由产品大片、微距摄影画廊或双拼影像承载的区块（例如首屏下方 3 格硬件微距托盘），**一律保留干净的 \`<img data-loom-img-slot="..." data-loom-image-prompt="..." ... />\` 摄影槽位交由 Stage 3 视觉导演填真图**，严禁擅自改成纯文字数字/参数卡片墙！中文主标题务必拉足显示级字号与紧凑行高（字少、字狠、留白大），不要写成冗长解释句。`,
+      ].join("\n"),
+    );
   }
 
   if (
@@ -651,12 +742,12 @@ export function buildLoomArtifactPrompt(input: {
     (!l3 || l3.allowFallbackTokens || (!l3.singleAuthorityLocked && isL1VisualRef))
   ) {
     if (isL1VisualRef && input.hydratedRefs && input.hydratedRefs.length > 0) {
-      lines.push(formatHydratedReferencePromptBlock(input.hydratedRefs));
+      dynamicTurnLines.push(formatHydratedReferencePromptBlock(input.hydratedRefs));
       if (refResolution.compactTokensBlock && (!l3 || l3.allowFallbackTokens)) {
-        lines.push(refResolution.compactTokensBlock);
+        dynamicTurnLines.push(refResolution.compactTokensBlock);
       }
     } else if (!l3 || l3.allowFallbackTokens) {
-      lines.push(refResolution.promptBlock);
+      dynamicTurnLines.push(refResolution.promptBlock);
     }
   }
 
@@ -673,7 +764,7 @@ export function buildLoomArtifactPrompt(input: {
         hasVideo: Boolean(input.pendingVideoSlots?.length),
       },
     });
-    lines.push(routed.promptBlock);
+    dynamicTurnLines.push(routed.promptBlock);
   }
 
   if (input.format !== "document" && input.generatedImages?.length) {
@@ -681,7 +772,7 @@ export function buildLoomArtifactPrompt(input: {
       (img, idx) =>
         `${idx + 1}. [${img.slot}] URL: \`${img.url}\`（画面说明：${img.prompt.slice(0, 120)}）`,
     );
-    lines.push(
+    dynamicTurnLines.push(
       `[已为你准备好的真实配图资源（请直接以 <img src="..."> 嵌入页面对应位置，勿改写路径）]\n${imageLines.join("\n")}`,
     );
   }
@@ -694,7 +785,7 @@ export function buildLoomArtifactPrompt(input: {
       }
       return `${idx + 1}. 槽位 \`${spec.slot}\`（比例 ${spec.aspectRatio ?? "16:9"}，画面：${spec.prompt.slice(0, 120)}）→ 必须写为 \`<div data-loom-img-slot="${spec.slot}" style="aspect-ratio:${(spec.aspectRatio ?? "16:9").replace(":", "/")};width:100%;overflow:hidden;"></div>\``;
     });
-    lines.push(
+    dynamicTurnLines.push(
       input.format === "presentation"
         ? `[后台正在并发绘制以下真实配图，完成后系统会自动原地无刷新淡入到对应槽位。请直接在幻灯片布局对应位置写入带 \`data-loom-img-slot\` 的 \`<img>\` 槽位（每页同一槽位仅 1 次），严禁虚构不存在的本地图片路径]\n${slotLines.join("\n")}`
         : `[后台正在并发绘制以下真实配图，完成后系统会自动原地无刷新淡入到对应槽位。请直接在网页布局对应位置写入带 \`data-loom-img-slot\` 的占位容器（给容器配好圆角、比例与优雅底色），严禁虚构不存在的本地图片路径]\n${slotLines.join("\n")}`,
@@ -704,25 +795,8 @@ export function buildLoomArtifactPrompt(input: {
       input.mediaCapabilities?.hasImage &&
       input.preferredTier !== "code-only"
     ) {
-      lines.push(buildDeckImageSlotProtocol());
+      dynamicTurnLines.push(buildDeckImageSlotProtocol());
     }
-  } else if (
-    input.format === "webpage" &&
-    input.mediaCapabilities?.hasImage &&
-    input.preferredTier !== "code-only"
-  ) {
-    lines.push(
-      buildWebpageImageSlotProtocol({
-        isRouteAFull: Boolean(l3?.singleAuthorityLocked),
-      }),
-    );
-  } else if (
-    input.format === "presentation" &&
-    !input.generatedImages?.length &&
-    input.mediaCapabilities?.hasImage &&
-    input.preferredTier !== "code-only"
-  ) {
-    lines.push(buildDeckImageSlotProtocol());
   }
 
   if (input.format !== "document" && input.pendingVideoSlots?.length) {
@@ -734,17 +808,9 @@ export function buildLoomArtifactPrompt(input: {
       }
       return `${idx + 1}. 槽位 \`${spec.slot}\`（全幅循环氛围视频 · ${spec.aspectRatio ?? "16:9"} · ${spec.duration ?? 6}s，画面：${spec.prompt.slice(0, 120)}）→ 必须写为 \`<div data-loom-video-slot="${spec.slot}" style="aspect-ratio:${ratioCss};width:100%;overflow:hidden;"></div>\`（或直接写 \`<video data-loom-video-slot="${spec.slot}" autoplay muted loop playsinline style="width:100%;height:100%;object-fit:cover;"></video>\`），并附带极简暂停/播放与慢镜切换按钮。`;
     });
-    lines.push(
+    dynamicTurnLines.push(
       `[后台正在并发渲染以下真实 AI 视频（含自动提取首帧 poster 与可选 ffmpeg 滚控拆帧），完成后系统会自动原地回填到对应槽位并刷新卡片。请按以下槽位规范编写容器与零黑屏兜底，严禁虚构不存在的本地视频路径]\n${videoLines.join("\n")}`,
     );
-  } else if (
-    input.format === "webpage" &&
-    !isAppReference &&
-    input.mediaCapabilities?.hasVideo &&
-    input.preferredTier !== "code-only" &&
-    input.preferredTier !== "image-only"
-  ) {
-    lines.push(buildWebpageVideoSlotProtocol());
   }
 
   if (
@@ -768,29 +834,10 @@ export function buildLoomArtifactPrompt(input: {
       visualLines.push(input.designSystemCraftBrief);
     }
     if (visualLines.length > 0) {
-      lines.push(
+      dynamicTurnLines.push(
         `[${isAppReference ? "应用界面视觉与工艺落地锚点" : "整站视觉与工艺落地锚点"}]\n${visualLines.join("\n")}`,
       );
     }
-  }
-
-  if (input.format !== "document" && hasExplicitL0DesignSystem && input.designSystem?.markdown) {
-    const maxSpecChars = l3 ? l3.maxDesignSystemChars : 18_000;
-    const clippedSpec = input.designSystem.markdown.trim().slice(0, maxSpecChars);
-    const authorityNote = l3?.singleAuthorityLocked
-      ? "本规范为完整整站/区块规范（`depth: full`，路线 A 唯一权威），请忠实执行其色彩、字阶、多幕骨架与**每一幕的原生动效内核（Motion Kernel / `@keyframes` / `IntersectionObserver` 滚入揭示 / 视差与微交互，严禁为了省字数删掉动效交付死静态页）**，仅按用户需求替换品牌、业务文案与真实配图："
-      : "严格使用该规范中的主色、背景、卡片表面、字体、圆角与阴影纪律：";
-    lines.push(
-      `[必须严格遵循的用户设计系统规范：${input.designSystem.name}]\n${authorityNote}\n\`\`\`markdown\n${clippedSpec}\n\`\`\``,
-    );
-  }
-
-  if (input.habitsPrompt?.trim()) {
-    lines.push(input.habitsPrompt.trim());
-  }
-
-  if (l3 && l3.skillBlocks.length > 0) {
-    lines.push(...l3.skillBlocks);
   }
 
   if (input.existingContent?.trim()) {
@@ -799,12 +846,17 @@ export function buildLoomArtifactPrompt(input: {
         ? `${input.existingContent.slice(0, EXISTING_SOURCE_MAX_CHARS)}\n<!-- truncated -->`
         : input.existingContent;
     const fenceLang = input.format === "document" ? "markdown" : "html";
-    lines.push(
+    dynamicTurnLines.push(
       `[当前已有内容，请在其基础上按要求修改并输出完整更新后的成品]\n\`\`\`${fenceLang}\n${clipped}\n\`\`\``,
     );
   }
 
-  return lines.join("\n\n");
+  return [
+    ...staticPrefixLines,
+    ...projectStableLines,
+    ...l3TurnSkillLines,
+    ...dynamicTurnLines,
+  ].join("\n\n");
 }
 
 export interface StreamingHtmlArtifactMediaHost {
@@ -925,6 +977,11 @@ export interface RunStreamingHtmlArtifactInput {
   readonly deckGeneratedImagesBySlide?: ReadonlyMap<number, AgentInputImage>;
   readonly deckImageInspectionsBySlide?: ReadonlyMap<number, GeneratedImageSurfaceReport>;
   readonly maxStreamSlots?: number;
+  /**
+   * When true on non-App webpages, personal library assets still hydrate at 0ms during streaming
+   * while AI-generated slots defer to Stage 3 Visual Director for cohesive whole-page art direction.
+   */
+  readonly deferMultiSlotImagesForVisualDirector?: boolean;
   readonly enableStreamSlotsInTests?: boolean;
   readonly enablePerSlideDeckInTests?: boolean;
   readonly enableDedicatedSvgInTests?: boolean;
@@ -1049,6 +1106,13 @@ export async function runStreamingHtmlArtifactGeneration(
       ) {
         continue;
       }
+      if (
+        input.deferMultiSlotImagesForVisualDirector &&
+        input.format === "webpage" &&
+        !isAppUiStream
+      ) {
+        continue;
+      }
       const host = input.mediaHost;
       launchedStreamSlotIds.add(slotSpec.slot);
       const taskPromise = (async () => {
@@ -1061,6 +1125,7 @@ export async function runStreamingHtmlArtifactGeneration(
               rawPrompt: slotSpec.prompt,
               safeZone: slotSpec.safeZone,
               role: slotSpec.role,
+              ...(slotSpec.shotRole ? { shotRole: slotSpec.shotRole } : {}),
               treatment: slotSpec.treatment,
               cutout: slotSpec.cutout,
               nativeTransparent: Boolean(input.mediaCapabilities?.hasNativeTransparent),
@@ -1079,23 +1144,17 @@ export async function runStreamingHtmlArtifactGeneration(
               prompt: slotSpec.prompt,
               aspectRatio: slotSpec.aspectRatio,
               role: slotSpec.role,
+              ...(slotSpec.shotRole ? { shotRole: slotSpec.shotRole } : {}),
+              ...(slotSpec.treatment ? { treatment: slotSpec.treatment } : {}),
+              ...(slotSpec.cutout ? { cutout: true } : {}),
+              ...(slotSpec.bgHex ? { bgHex: slotSpec.bgHex } : {}),
             },
             taskId: task.taskId,
           });
-          const done = await host.mediaService.waitForTask(task.taskId, 0);
+          const done = await host.mediaService.waitForTask(task.taskId, 45_000);
           input.onActivity?.();
           if (done.status === "done" && done.file?.name) {
-            const finalRelFile =
-              slotSpec.cutout && host.resolveSafeFilePath && host.writeFile
-                ? await materializeVerifiedCutoutForL4Slot({
-                    relFileName: done.file.name,
-                    bgHex: slotSpec.bgHex,
-                    scopedKey: host.scopedKey,
-                    resolveSafeFilePath: host.resolveSafeFilePath,
-                    writeFile: host.writeFile,
-                  })
-                : done.file.name;
-            const url = encodeWorkspaceFileUrl(host.agentId, finalRelFile);
+            const url = encodeWorkspaceFileUrl(host.agentId, done.file.name);
             resolvedImages.set(slotSpec.slot, url);
             await input.onImageSlotReady?.({ slot: slotSpec.slot, url });
           }

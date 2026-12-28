@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { L3QaProfile, WebpageAuditIssue } from "@designpod/studio-engine/web-design";
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
+import type { L3QaProfile, WebpageAuditIssue } from "@designpod/studio-engine/web-design";
 import { APP_EVALUATOR_INSTRUCTIONS } from "./app-evaluator.prompt.js";
 import { DECK_EVALUATOR_INSTRUCTIONS, DECK_REPAIR_RULES } from "./deck-evaluator.prompt.js";
 
@@ -24,6 +24,7 @@ const EVALUATOR_INSTRUCTIONS = [
   "  4. 3-second failure: cannot identify the single hero focal point or primary action within 3 seconds.",
   "  5. Image-Text & Ground Seam failure: a pasted square photo clashes starkly with the page ground color showing an ugly rectangular seam, OR the photo subject collides directly behind primary headline text making it messy/unintegrated — fix via CSS object-position offset, radial/linear mask-image edge feathering, or scrim gradient blend.",
   "Also catch reference polarity/typography/craft drift, text-on-text overlap, cramped or uniform spacing (weak intra-group vs inter-group proximity), broken left-alignment axes jumping across sections, undersized/over-wide/low-contrast body text, competing primary CTA buttons, dead whitespace voids, decorative pastel icon circles, filler poetic copy with no real product meaning, or broken/missing expected assets.",
+  "DUAL-RUBRIC UPPER BAR (when a Scene Sheet / Design Brief is provided for a persuasive webpage, judge BOTH safety floor AND creative impact): check whether (a) the declared Signature Climax act truly stands out rather than flattening into a uniform brochure, (b) multiple photos show real shot-role variety (hero establishing / macro detail / lived-in scene / angle) instead of 6 repetitive front-on catalog packshots, (c) copy stays sharp and scannable instead of sprawling manual walls, and (d) typography and photography lock cleanly together. If ONE specific act falls flat, target ONLY that single act in `top_fixes` for minimal in-place repair — never ask to rewrite the whole page.",
   "Always include `keep` (1-2 strongest distinctive craft elements that surgical repair MUST preserve and NEVER flatten into blandness).",
   'Return ONLY strict JSON matching: {"passed": boolean, "vetoed": boolean, "score": number (1-10), "summary": string, "keep": string[] (1-2 distinctive strengths to preserve), "top_fixes": string[] (max 3 crisp, actionable CSS/HTML fixes; empty when passed=true)}.',
 ].join("\n");
@@ -155,7 +156,7 @@ export async function evaluateRenderedArtifactVisually(input: {
     contextLines.push(`目标工艺与反模式红线：\n${input.referenceCraftChecklist.slice(0, 1400)}`);
   }
   if (input.designBrief) {
-    contextLines.push(`设计简报：\n${input.designBrief.slice(0, 1200)}`);
+    contextLines.push(`总分镜主 SPEC / 设计简报：\n${input.designBrief.slice(0, 2400)}`);
   }
   if (input.embeddedAssetUrls && input.embeddedAssetUrls.length > 0) {
     contextLines.push(
@@ -257,6 +258,8 @@ export function buildVisualRepairPrompt(input: {
   readonly referenceCraftChecklist?: string;
   readonly hasReferenceImages?: boolean;
   readonly embeddedAssetUrls?: readonly string[];
+  readonly isolatedSliceLabel?: string;
+  readonly headCssSummary?: string;
 }): string {
   const defectLines: string[] = [];
   for (const issue of input.blockingIssues) {
@@ -299,6 +302,14 @@ export function buildVisualRepairPrompt(input: {
     lines.push(
       `请确保保留并正确展示以下真实资产 URL（不得替换成占位图）：${input.embeddedAssetUrls.join(", ")}`,
     );
+  }
+  if (input.isolatedSliceLabel) {
+    lines.push(
+      `[原地单块隔离修补模式] 以下 HTML 仅为定位到的目标区块（${input.isolatedSliceLabel}），页面其他健康区块已被物理锁定，绝不会被修改。请仅针对该区块输出精确的 <<<SEARCH/===>>>REPLACE 补丁。`,
+    );
+    if (input.headCssSummary) {
+      lines.push(`[页面根样式变量参考（只读）]\n${input.headCssSummary.slice(0, 1200)}`);
+    }
   }
   lines.push(
     "精修要求（严格手术刀局部修补模式）：",

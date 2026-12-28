@@ -1,7 +1,8 @@
-import { t as coreT, msg } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
 import { formatCleanModelLabel } from "@designpod/canvas-components";
-import type { LoomMediaConfigSnapshot, LoomMediaModelsResult } from "@designpod/canvas-contracts/ipc";
+import type {
+  LoomMediaConfigSnapshot,
+  LoomMediaModelsResult,
+} from "@designpod/canvas-contracts/ipc";
 import type { Bot, ThinkingLevel } from "@designpod/contracts";
 import { canonicalPiProviderId, planUsagePercent } from "@designpod/contracts";
 import type { ChatModelChoice } from "@designpod/core";
@@ -9,6 +10,8 @@ import { botModelPick, botModelState, formatTimeUntil, modelOptionKey } from "@d
 import { localizeModelEntry } from "@designpod/i18n/model-provider";
 import { thinkingLevelLabel } from "@designpod/i18n/thinking-level";
 import { Kbd, toast } from "@designpod/ui-web";
+import { t as coreT, msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ProviderBrandIcon } from "../../../components/models/ProviderBrandIcon";
@@ -25,6 +28,7 @@ const MODE_TAB_IMAGE = msg({ message: "Image", context: "composer-model-mode" })
 
 /** Local ACP CLI providers that benefit from silent background pre-warming. */
 const ACP_PREWARM_PROVIDERS = new Set([
+  "antigravity-cli",
   "grok-cli",
   "opencode-cli",
   "kimi-cli",

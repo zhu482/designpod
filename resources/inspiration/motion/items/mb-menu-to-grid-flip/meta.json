@@ -1,0 +1,142 @@
+{
+  "$schema": "../../motion-item.schema.json",
+  "id": "mb-menu-to-grid-flip",
+  "name": "菜单行至四列画册 FLIP 展开",
+  "name_en": "Menu Row to 4-Column Grid FLIP",
+  "category": "transitions",
+  "tags": [
+    "menu-to-grid",
+    "flip-morph",
+    "row-navigation",
+    "thumbnail-strip",
+    "showcase-grid",
+    "cover-expand",
+    "菜单展开",
+    "缩略图飞入",
+    "四列画册",
+    "无跳变转场"
+  ],
+  "content_shape": "nav-links-or-icons",
+  "narrative_jobs": [
+    "organize-items",
+    "reward-interaction"
+  ],
+  "energy_role": "signature",
+  "feel": "crisp",
+  "footprint": "section-block",
+  "mediums": [
+    "web",
+    "slides"
+  ],
+  "drivers": [
+    "click",
+    "pointer",
+    "timeline"
+  ],
+  "placements": [
+    "nav",
+    "section",
+    "modal"
+  ],
+  "intents": [
+    "navigate",
+    "morph",
+    "showcase",
+    "reveal"
+  ],
+  "requires_assets": [
+    "multi-image"
+  ],
+  "quality_score": 9.3,
+  "risk_tier": "safe",
+  "summary": "紧凑型目录导航列表。每行右侧携带 4 张微型内联缩略图条带；悬停时缩略图自右向左级联显影并伴随标题遮罩翻转，点击任意行后背景幕布纵向铺开、上下兄弟标题双向退场，4 张缩略图通过真实 FLIP 位移直接飞入并展开为全画幅四列展示网格与错峰图注，支持干脆反向收起。",
+  "use_when": [
+    "作品集目录、系列档案导航或章节索引需要在列表与画廊之间丝滑切换",
+    "希望避免页面跳转白屏，保留缩略图到展示大图的连续空间记忆",
+    "画册型官网或品牌年度索引的核心导航模块"
+  ],
+  "avoid_when": [
+    "单页仅有一个主图或无分类层级的纯文本菜单",
+    "需要同时平铺超过 12 列高密度业务字段的表格视图"
+  ],
+  "runtime": {
+    "engine": "vanilla-js",
+    "dependencies": [],
+    "supports_progress_t": true,
+    "mobile_fallback": "窄屏下紧凑行保留标题与精简缩略图，展开态自动重排为 2×2 双列展示网格",
+    "reduced_motion": "禁用 FLIP 飞行与标题旋转遮罩，点击后直接切换紧凑菜单与四列网格的显示状态"
+  },
+  "tokens_contract": [
+    "--bg",
+    "--surface",
+    "--surface-subtle",
+    "--ink",
+    "--muted",
+    "--accent",
+    "--accent-warm",
+    "--line",
+    "--shadow-card",
+    "--shadow-elevated"
+  ],
+  "slots": [
+    {
+      "key": "eyebrow",
+      "type": "text",
+      "required": false,
+      "desc": "顶部眉题标签"
+    },
+    {
+      "key": "headline",
+      "type": "text",
+      "required": false,
+      "desc": "目录区域主标题"
+    },
+    {
+      "key": "photo_1",
+      "type": "image",
+      "required": true,
+      "desc": "第 1 张缩略图与展示图"
+    },
+    {
+      "key": "photo_2",
+      "type": "image",
+      "required": true,
+      "desc": "第 2 张缩略图与展示图"
+    },
+    {
+      "key": "photo_3",
+      "type": "image",
+      "required": true,
+      "desc": "第 3 张缩略图与展示图"
+    },
+    {
+      "key": "photo_4",
+      "type": "image",
+      "required": true,
+      "desc": "第 4 张缩略图与展示图"
+    }
+  ],
+  "params": {
+    "duration_ms": {
+      "default": 880,
+      "range": [500, 1400],
+      "desc": "菜单行展开至四列画册的 FLIP 主时长（毫秒）"
+    },
+    "stagger_step": {
+      "default": 0.045,
+      "range": [0.0, 0.1],
+      "desc": "四张缩略图依次飞入与图注浮现的错峰步长"
+    }
+  },
+  "media": {
+    "aspect_ratio": "16:10"
+  },
+  "files": {
+    "template": "template.html"
+  },
+  "source": {
+    "origin": "mit-adapted",
+    "reference": "codrops/MenuToGrid",
+    "license": "MIT"
+  }
+}

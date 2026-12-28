@@ -1,10 +1,7 @@
-import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { promisify } from "node:util";
-import { resolveAgentBrowserBin } from "../browser/agent-browser-service.js";
 import type { DeckAuditOptions } from "./deck-audit-eval.js";
 import {
   auditDeckStatic,
@@ -14,10 +11,12 @@ import {
 import type { DeckSlideMetrics } from "./deck-audit-script.js";
 import { DECK_ACTIVATE_FN, DECK_METRICS_SCRIPT } from "./deck-audit-script.js";
 import { DECK_STAGE } from "./deck-spec.js";
+import {
+  rewriteWorkspaceFileUrlsForHeadlessHtml,
+  withWarmBrowserSession,
+} from "./render-html-thumbnail.js";
 import type { WebpageAuditIssue } from "./visual-audit.js";
 import { auditAiSlopSignals } from "./visual-audit.js";
-
-const execFileAsync = promisify(execFile);
 
 export interface DeckAuditReport {
   readonly passed: boolean;
@@ -83,27 +82,13 @@ export async function auditRenderedDeckHtml(
 
   const dir = mkdtempSync(join(tmpdir(), "loom-deck-audit-"));
   const htmlPath = join(dir, "audit-deck.html");
-  const sessionId = `loom-deck-audit-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   const effectiveWorkspaceDir = options.baseDir
     ? options.baseDir.replace(/\/outputs(?:\/[^/]+)*\/?$/, "")
     : undefined;
-  const rewrittenHtml = effectiveWorkspaceDir
-    ? html.replace(
-        /\/api\/loom\/files\/(?:agent|group)\/[^/"'\s)]+\/([^"'\s)?]+)(?:\?[^"'\s)]*)?/gi,
-        (match, rawRel: string) => {
-          try {
-            const decodedRel = decodeURIComponent(rawRel).replace(/^\/+/, "");
-            const absPath = join(effectiveWorkspaceDir, decodedRel);
-            if (existsSync(absPath)) {
-              return pathToFileURL(absPath).href;
-            }
-          } catch {
-            // Fall back to original URL if decode fails
-          }
-          return match;
-        },
-      )
-    : html;
+  const rewrittenHtml = rewriteWorkspaceFileUrlsForHeadlessHtml(
+    html,
+    effectiveWorkspaceDir,
+  ).replace(/\s*\bloading\s*=\s*(?:"lazy"|'lazy')/gi, "");
   const baseTag =
     options.baseDir && !/<base\b/i.test(rewrittenHtml)
       ? `<base href="${pathToFileURL(`${options.baseDir.replace(/\/+$/, "")}/`).href}" />`
@@ -113,87 +98,88 @@ export async function auditRenderedDeckHtml(
     : `${baseTag}${RUNTIME_ERROR_TRAP}${rewrittenHtml}`;
   writeFileSync(htmlPath, auditHtml, "utf8");
 
-  const run = async (args: string[]): Promise<{ ok: boolean; stdout: string; stderr: string }> => {
-    try {
-      const env = { ...process.env, PATH: `/opt/homebrew/bin:${process.env.PATH ?? ""}` };
-      const { stdout, stderr } = await execFileAsync(
-        resolveAgentBrowserBin(env),
-        ["--session", sessionId, ...args],
-        {
-          encoding: "utf8",
-          timeout: 25_000,
-          maxBuffer: 16 * 1024 * 1024,
-          env,
-        },
-      );
-      return { ok: true, stdout: stdout ?? "", stderr: stderr ?? "" };
-    } catch (err) {
-      const e = err as { stdout?: string; stderr?: string; message?: string };
-      return { ok: false, stdout: e.stdout ?? "", stderr: e.stderr ?? e.message ?? "" };
-    }
-  };
-
   try {
-    await run(["set", "viewport", String(DECK_STAGE.width), String(DECK_STAGE.height)]);
-    const open = await run(["open", pathToFileURL(htmlPath).href]);
-    if (!open.ok)
-      return staticReport(`agent-browser unavailable: ${open.stderr.trim().slice(0, 120)}`);
-    await run(["wait", "900"]);
-
-    const metricsRes = await run(["eval", DECK_METRICS_SCRIPT]);
-    const metrics = metricsRes.ok
-      ? parseEvalJson<DeckSlideMetrics[]>(metricsRes.stdout)
-      : undefined;
-    if (!metrics || metrics.length === 0) {
-      return staticReport("deck metrics unavailable");
-    }
-    issues.push(...evaluateDeckSlideMetrics(metrics, options));
-
-    const errorsRes = await run(["eval", "JSON.stringify(window.__loomRuntimeErrors || [])"]);
-    const runtimeErrors = parseEvalJson<string[]>(errorsRes.stdout) ?? [];
-    if (runtimeErrors.length > 0) {
-      issues.push({
-        severity: "error",
-        code: "runtime-js-error",
-        message: `运行时 JS 报错：${runtimeErrors[0]}`,
-        viewport: "desktop",
-      });
-    }
-
-    const screenshots: { slide: number; path: string }[] = [];
-    if (options.screenshotDir) {
-      mkdirSync(options.screenshotDir, { recursive: true });
-      const priority = [
-        ...new Set(
-          issues
-            .filter((i) => i.slideIndex)
-            .sort((a, b) => (a.severity === "error" ? -1 : 1) - (b.severity === "error" ? -1 : 1))
-            .map((i) => (i.slideIndex as number) - 1),
-        ),
-      ];
-      const picks = pickDeckScreenshotIndices(
-        metrics.length,
-        options.maxScreenshots ?? 12,
-        priority,
-      );
-      for (const idx of picks) {
-        const path = join(options.screenshotDir, `slide-${String(idx + 1).padStart(2, "0")}.png`);
-        await run(["eval", `window.${DECK_ACTIVATE_FN}(${idx})`]);
-        await run(["wait", "180"]);
-        const shot = await run(["screenshot", path]);
-        if (shot.ok) screenshots.push({ slide: idx + 1, path });
+    const report = await withWarmBrowserSession({ priority: "high" }, async (session) => {
+      await session.run(["set", "viewport", String(DECK_STAGE.width), String(DECK_STAGE.height)]);
+      const open = await session.run(["open", pathToFileURL(htmlPath).href]);
+      if (!open.ok) {
+        return staticReport(`agent-browser unavailable: ${open.stderr.trim().slice(0, 120)}`);
       }
-    }
 
-    return {
-      passed: !issues.some((i) => i.severity === "error"),
-      issues,
-      slideCount: metrics.length,
-      screenshots,
-      elapsedMs: Date.now() - start,
-    };
+      // Single collapsed fonts/images settle + metrics collection + runtime error snapshot
+      const combinedRes = await session.run(
+        [
+          "eval",
+          `(async () => {
+            try { if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 700))]); } catch {}
+            await new Promise(r => setTimeout(r, 500));
+            const rawMetrics = ${DECK_METRICS_SCRIPT};
+            const metrics = typeof rawMetrics === "string" ? JSON.parse(rawMetrics) : rawMetrics;
+            return JSON.stringify({ metrics, runtimeErrors: window.__loomRuntimeErrors || [] });
+          })()`,
+        ],
+        25_000,
+      );
+      const parsed = combinedRes.ok
+        ? parseEvalJson<{ metrics?: DeckSlideMetrics[]; runtimeErrors?: string[] }>(
+            combinedRes.stdout,
+          )
+        : undefined;
+      const metrics = parsed?.metrics;
+      if (!metrics || metrics.length === 0) {
+        return staticReport("deck metrics unavailable");
+      }
+      issues.push(...evaluateDeckSlideMetrics(metrics, options));
+
+      const runtimeErrors = parsed?.runtimeErrors ?? [];
+      if (runtimeErrors.length > 0) {
+        issues.push({
+          severity: "error",
+          code: "runtime-js-error",
+          message: `运行时 JS 报错：${runtimeErrors[0]}`,
+          viewport: "desktop",
+        });
+      }
+
+      const screenshots: { slide: number; path: string }[] = [];
+      if (options.screenshotDir) {
+        mkdirSync(options.screenshotDir, { recursive: true });
+        const priority = [
+          ...new Set(
+            issues
+              .filter((i) => i.slideIndex)
+              .sort((a, b) => (a.severity === "error" ? -1 : 1) - (b.severity === "error" ? -1 : 1))
+              .map((i) => (i.slideIndex as number) - 1),
+          ),
+        ];
+        const picks = pickDeckScreenshotIndices(
+          metrics.length,
+          options.maxScreenshots ?? 12,
+          priority,
+        );
+        for (const idx of picks) {
+          const path = join(options.screenshotDir, `slide-${String(idx + 1).padStart(2, "0")}.png`);
+          // Collapsed slide activation + paint settle in one eval call
+          await session.run([
+            "eval",
+            `(async () => { window.${DECK_ACTIVATE_FN}(${idx}); await new Promise(r => setTimeout(r, 150)); return true; })()`,
+          ]);
+          const shot = await session.run(["screenshot", path]);
+          if (shot.ok) screenshots.push({ slide: idx + 1, path });
+        }
+      }
+
+      return {
+        passed: !issues.some((i) => i.severity === "error"),
+        issues,
+        slideCount: metrics.length,
+        screenshots,
+        elapsedMs: Date.now() - start,
+      } satisfies DeckAuditReport;
+    });
+
+    return report ?? staticReport("warm browser session unavailable");
   } finally {
-    await run(["close"]).catch(() => undefined);
     rmSync(dir, { recursive: true, force: true });
   }
 }

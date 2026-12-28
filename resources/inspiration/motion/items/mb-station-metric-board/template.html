@@ -1,0 +1,1269 @@
+<!-- MOTION BLOCK: mb-station-metric-board | Architectural 28x7 3D split-flap matrix with live data binding API (original, MIT) -->
+<section class="mb-smb" data-motion-id="mb-station-metric-board" aria-label="建筑感真 3D 翻牌遥测墙">
+  <div class="mb-smb__card">
+    <div class="mb-smb__aura" aria-hidden="true"></div>
+
+    <header class="mb-smb__head">
+      <h2 class="mb-smb__headline" data-slot="headline">242.4M+ 每月稳定交付</h2>
+      <p class="mb-smb__subline" data-slot="subline">覆盖用户、服务与实时请求吞吐</p>
+    </header>
+
+    <div class="mb-smb__wall">
+      <div class="mb-smb__board" data-slot="rows" role="table" aria-label="实时指标 3D 翻牌矩阵"></div>
+      <div class="mb-smb__vignette" aria-hidden="true"></div>
+    </div>
+  </div>
+</section>
+
+<style data-motion-block="mb-station-metric-board">
+  .mb-smb {
+    --smb-card-bg: var(--surface);
+    --smb-wall-bg: color-mix(in srgb, var(--ink) 5.5%, var(--surface));
+    --smb-tile-empty-top: color-mix(in srgb, var(--ink) 2.2%, var(--surface));
+    --smb-tile-empty-bot: color-mix(in srgb, var(--ink) 3.8%, var(--surface));
+    --smb-tile-empty-border: color-mix(in srgb, var(--ink) 8.5%, transparent);
+    --smb-tile-top: linear-gradient(
+      180deg,
+      var(--surface) 0%,
+      color-mix(in srgb, var(--ink) 2%, var(--surface)) 100%
+    );
+    --smb-tile-bot: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ink) 4.5%, var(--surface)) 0%,
+      color-mix(in srgb, var(--ink) 2.5%, var(--surface)) 100%
+    );
+    --smb-tile-label-top: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ink) 1.6%, var(--surface)) 0%,
+      color-mix(in srgb, var(--ink) 3.6%, var(--surface)) 100%
+    );
+    --smb-tile-label-bot: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ink) 4.5%, var(--surface)) 0%,
+      color-mix(in srgb, var(--ink) 2.5%, var(--surface)) 100%
+    );
+    --smb-tile-border: color-mix(in srgb, var(--ink) 13%, transparent);
+    --smb-tile-highlight: rgba(255, 255, 255, 0.92);
+    --smb-tile-shadow: 0 2px 6px color-mix(in srgb, var(--ink) 7%, transparent);
+    --smb-ghost-bg: color-mix(in srgb, var(--ink) 8%, var(--surface));
+    --smb-ghost-border: color-mix(in srgb, var(--ink) 10%, transparent);
+    --smb-hinge-bg: color-mix(in srgb, var(--ink) 13%, transparent);
+    --smb-hinge-lip: transparent;
+    --smb-bot-lip: rgba(255, 255, 255, 0.55);
+    --smb-empty-hinge-bg: color-mix(in srgb, var(--ink) 9%, transparent);
+    --smb-empty-hinge-lip: transparent;
+    --smb-label-ink: color-mix(in srgb, var(--ink) 48%, transparent);
+    --smb-comma-ink: color-mix(in srgb, var(--ink) 72%, transparent);
+    --smb-digit-ink: var(--ink);
+    --smb-digit-shadow: none;
+    --smb-shade-color: rgba(18, 20, 26, 0.34);
+    --smb-glint-color: rgba(255, 255, 255, 0.7);
+    --smb-cast-color: rgba(18, 20, 26, 0.22);
+    --smb-aura-a: 12%;
+    --smb-aura-b: 7%;
+    --smb-fade-bg: var(--smb-card-bg);
+    --smb-tile-radius: 5px;
+    --smb-gap: 3px;
+    --smb-tile-h: 40px;
+    --smb-digit-fs: 22px;
+    --smb-label-fs: 17px;
+    --smb-hinge-h: 1px;
+    --flip-duration: 300ms;
+    --flip-duration-fast: 150ms;
+
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 14px 16px;
+    box-sizing: border-box;
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    user-select: none;
+  }
+
+  :is(html[data-preview-theme="obsidian"], [data-preview-theme="obsidian"], [data-theme="dark"], .dark) .mb-smb,
+  .mb-smb[data-preview-theme="obsidian"] {
+    --smb-card-bg: color-mix(in srgb, var(--bg) 56%, var(--surface));
+    --smb-wall-bg: color-mix(in srgb, var(--bg) 88%, rgba(0, 0, 0, 1));
+    --smb-tile-empty-top: color-mix(in srgb, var(--ink) 2.2%, var(--bg));
+    --smb-tile-empty-bot: color-mix(in srgb, var(--ink) 1.4%, var(--bg));
+    --smb-tile-empty-border: color-mix(in srgb, var(--ink) 6%, transparent);
+    --smb-tile-top: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ink) 7.5%, var(--surface)) 0%,
+      color-mix(in srgb, var(--ink) 4.2%, var(--surface)) 100%
+    );
+    --smb-tile-bot: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ink) 2.2%, var(--bg)) 0%,
+      color-mix(in srgb, var(--ink) 4.8%, var(--surface)) 52%,
+      color-mix(in srgb, var(--ink) 6%, var(--surface)) 100%
+    );
+    --smb-tile-label-top: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ink) 4.6%, var(--bg)) 0%,
+      color-mix(in srgb, var(--ink) 3%, var(--bg)) 100%
+    );
+    --smb-tile-label-bot: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ink) 1.6%, var(--bg)) 0%,
+      color-mix(in srgb, var(--ink) 3.4%, var(--bg)) 58%,
+      color-mix(in srgb, var(--ink) 4%, var(--bg)) 100%
+    );
+    --smb-tile-border: rgba(0, 0, 0, 0.72);
+    --smb-tile-highlight: color-mix(in srgb, var(--ink) 12%, transparent);
+    --smb-tile-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+    --smb-ghost-bg: color-mix(in srgb, var(--ink) 4%, var(--bg));
+    --smb-ghost-border: color-mix(in srgb, var(--ink) 7%, transparent);
+    --smb-hinge-bg: color-mix(in srgb, var(--bg) 78%, transparent);
+    --smb-hinge-lip: transparent;
+    --smb-bot-lip: color-mix(in srgb, var(--ink) 6%, transparent);
+    --smb-empty-hinge-bg: color-mix(in srgb, var(--bg) 52%, transparent);
+    --smb-empty-hinge-lip: transparent;
+    --smb-label-ink: color-mix(in srgb, var(--ink) 45%, transparent);
+    --smb-comma-ink: color-mix(in srgb, var(--ink) 80%, transparent);
+    --smb-digit-ink: var(--ink);
+    --smb-digit-shadow: 0 1px 0 rgba(0, 0, 0, 0.65);
+    --smb-shade-color: rgba(0, 0, 0, 0.62);
+    --smb-glint-color: rgba(255, 255, 255, 0.24);
+    --smb-cast-color: rgba(0, 0, 0, 0.46);
+    --smb-aura-a: 6%;
+    --smb-aura-b: 2%;
+  }
+
+  .mb-smb__card {
+    position: relative;
+    overflow: hidden;
+    border-radius: 26px;
+    background: var(--smb-card-bg);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-card, 0 18px 46px color-mix(in srgb, var(--ink) 8%, transparent));
+    display: flex;
+    flex-direction: column;
+    padding-top: var(--smb-head-pt, 36px);
+  }
+
+  .mb-smb__aura {
+    position: absolute;
+    top: -110px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 62%;
+    height: 220px;
+    border-radius: 999px;
+    background: radial-gradient(
+      ellipse at center,
+      color-mix(in srgb, var(--accent-soft, var(--line)) var(--smb-aura-a, 12%), transparent) 0%,
+      color-mix(in srgb, var(--accent-warm, var(--line)) var(--smb-aura-b, 6%), transparent) 46%,
+      transparent 72%
+    );
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .mb-smb__head {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+    padding: 0 28px var(--smb-head-pb, 26px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--smb-head-gap, 9px);
+  }
+
+  .mb-smb__headline {
+    margin: 0;
+    font-size: var(--smb-headline-fs, 32px);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.16;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mb-smb__subline {
+    margin: 0;
+    font-size: var(--smb-subline-fs, 14px);
+    font-weight: 450;
+    letter-spacing: 0.01em;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+
+  /* Full-bleed edge-to-edge 28x7 architectural tile wall */
+  .mb-smb__wall {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    background: var(--smb-wall-bg);
+    border-top: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
+    overflow: hidden;
+    padding: var(--smb-gap) 0 calc(var(--smb-gap) * 1.4);
+  }
+
+  .mb-smb__board {
+    position: relative;
+    width: calc(100% + var(--smb-bleed, 12px) * 2);
+    margin-left: calc(var(--smb-bleed, 12px) * -1);
+    display: flex;
+    flex-direction: column;
+    gap: var(--smb-gap);
+  }
+
+  .mb-smb__vignette {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    pointer-events: none;
+    background:
+      linear-gradient(
+        90deg,
+        var(--smb-fade-bg) 0%,
+        color-mix(in srgb, var(--smb-fade-bg) 42%, transparent) 3.5%,
+        transparent 10%,
+        transparent 90%,
+        color-mix(in srgb, var(--smb-fade-bg) 42%, transparent) 96.5%,
+        var(--smb-fade-bg) 100%
+      ),
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--smb-fade-bg) 52%, transparent) 0%,
+        transparent 9%,
+        transparent 89%,
+        color-mix(in srgb, var(--smb-fade-bg) 58%, transparent) 100%
+      );
+  }
+
+  .mb-smb__row {
+    display: grid;
+    grid-template-columns: repeat(28, minmax(0, 1fr));
+    gap: var(--smb-gap);
+    height: var(--smb-tile-h);
+    border-radius: var(--smb-tile-radius);
+    outline: none;
+  }
+
+  .mb-smb__row--metric {
+    cursor: pointer;
+  }
+
+  .mb-smb__row--metric:focus-visible {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink) 32%, transparent);
+  }
+
+  /* Outer tile shell: carries stacked ghost-flap card-deck silhouette in flat 2D z-order */
+  .mb-smb__tile {
+    position: relative;
+    min-width: 0;
+    height: 100%;
+    border-radius: var(--smb-tile-radius);
+    font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--smb-digit-fs);
+    font-weight: 620;
+    line-height: 1;
+    color: var(--smb-digit-ink);
+    isolation: isolate;
+  }
+
+  /* Ghost stacked-deck silhouettes behind every flap tile for physical plastic card thickness */
+  .mb-smb__tile::before,
+  .mb-smb__tile::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    border-radius: inherit;
+    background: var(--smb-ghost-bg);
+    border: 1px solid var(--smb-ghost-border);
+  }
+
+  .mb-smb__tile::before {
+    inset: -1px 0 -2px 0;
+    opacity: 0.28;
+    z-index: 0;
+  }
+
+  .mb-smb__tile::after {
+    inset: 3px 3px -3px 3px;
+    opacity: 0.55;
+    z-index: 1;
+  }
+
+  .mb-smb__tile--empty::before,
+  .mb-smb__tile--empty::after {
+    opacity: 0.16;
+  }
+
+  /* Inner 3D perspective stage: prevents ghost-flap z-fighting across browsers */
+  .mb-smb__stage {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    perspective: 200px;
+    transform-style: preserve-3d;
+  }
+
+  .mb-smb__tile--empty .mb-smb__stage {
+    box-shadow: inset 0 0 0 1px var(--smb-tile-empty-border);
+  }
+
+  .mb-smb__tile--label .mb-smb__stage {
+    font-size: var(--smb-label-fs);
+    font-weight: 560;
+    color: var(--smb-label-ink);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--smb-tile-border) 68%, transparent),
+      inset 0 1px 0 color-mix(in srgb, var(--smb-tile-highlight) 52%, transparent);
+  }
+
+  .mb-smb__tile--digit .mb-smb__stage {
+    color: var(--smb-digit-ink);
+    font-weight: 660;
+    box-shadow:
+      0 0 0 1px var(--smb-tile-border),
+      inset 0 1px 0 var(--smb-tile-highlight),
+      var(--smb-tile-shadow);
+    transition: box-shadow 180ms ease;
+  }
+
+  .mb-smb__row--metric:hover .mb-smb__tile--digit .mb-smb__stage {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--ink) 26%, transparent),
+      inset 0 1px 0 var(--smb-tile-highlight),
+      var(--smb-tile-shadow);
+  }
+
+  .mb-smb__tile--comma .mb-smb__stage {
+    color: var(--smb-comma-ink);
+    font-weight: 600;
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--smb-tile-border) 78%, transparent),
+      inset 0 1px 0 color-mix(in srgb, var(--smb-tile-highlight) 62%, transparent);
+  }
+
+  /* Static top/bottom halves & dynamic rotating top/bottom flaps */
+  .mb-smb__half,
+  .mb-smb__flap {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 50%;
+    overflow: hidden;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    pointer-events: none;
+  }
+
+  .mb-smb__half--top,
+  .mb-smb__flap--top {
+    top: 0;
+    border-radius: var(--smb-tile-radius) var(--smb-tile-radius) 0 0;
+    background: var(--smb-tile-top);
+  }
+
+  .mb-smb__half--bottom,
+  .mb-smb__flap--bottom {
+    bottom: 0;
+    border-radius: 0 0 var(--smb-tile-radius) var(--smb-tile-radius);
+    background: var(--smb-tile-bot);
+    box-shadow: inset 0 1px 0 var(--smb-bot-lip);
+  }
+
+  .mb-smb__tile--empty .mb-smb__half--top,
+  .mb-smb__tile--empty .mb-smb__flap--top {
+    background: var(--smb-tile-empty-top);
+  }
+
+  .mb-smb__tile--empty .mb-smb__half--bottom,
+  .mb-smb__tile--empty .mb-smb__flap--bottom {
+    background: var(--smb-tile-empty-bot);
+  }
+
+  .mb-smb__tile--label .mb-smb__half--top,
+  .mb-smb__tile--label .mb-smb__flap--top {
+    background: var(--smb-tile-label-top);
+  }
+
+  .mb-smb__tile--label .mb-smb__half--bottom,
+  .mb-smb__tile--label .mb-smb__flap--bottom {
+    background: var(--smb-tile-label-bot);
+  }
+
+  .mb-smb__flap--top {
+    z-index: 10;
+    transform-origin: 50% 100%;
+    transform: rotateX(0deg);
+    will-change: transform;
+  }
+
+  .mb-smb__flap--bottom {
+    z-index: 12;
+    transform-origin: 50% 0%;
+    transform: rotateX(90deg);
+    will-change: transform;
+  }
+
+  .mb-smb__glyph {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 200%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-shadow: var(--smb-digit-shadow);
+  }
+
+  .mb-smb__tile--label .mb-smb__glyph {
+    text-shadow: none;
+  }
+
+  .mb-smb__tile--comma .mb-smb__glyph {
+    transform: translateY(14%);
+  }
+
+  .mb-smb__half--top .mb-smb__glyph,
+  .mb-smb__flap--top .mb-smb__glyph {
+    top: 0;
+  }
+
+  .mb-smb__half--bottom .mb-smb__glyph,
+  .mb-smb__flap--bottom .mb-smb__glyph {
+    bottom: 0;
+  }
+
+  /* Optical shading during mid-flip rotation */
+  .mb-smb__shade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 0%, var(--smb-shade-color) 100%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .mb-smb__glint {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, var(--smb-glint-color) 0%, transparent 74%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .mb-smb__cast {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, var(--smb-cast-color) 0%, transparent 66%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Ultra-thin 1px recessed hairline seam across every tile plate */
+  .mb-smb__hinge {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: var(--smb-hinge-h);
+    margin-top: calc(var(--smb-hinge-h) * -0.5);
+    z-index: 20;
+    transform: translateZ(1px);
+    background: var(--smb-hinge-bg);
+    box-shadow: none;
+    pointer-events: none;
+  }
+
+  .mb-smb__tile--empty .mb-smb__hinge {
+    background: var(--smb-empty-hinge-bg);
+    box-shadow: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mb-smb__tile--digit .mb-smb__stage {
+      transition: none !important;
+    }
+
+    .mb-smb__flap {
+      display: none !important;
+    }
+  }
+</style>
+
+<script data-motion-block="mb-station-metric-board">
+  window.DesignPodMotion = window.DesignPodMotion || {};
+  window.DesignPodMotion["mb-station-metric-board"] = function mountStationMetricBoard(root, opts = {}) {
+    const noop = () => {};
+    if (!root) {
+      return { setProgress: noop, setData: noop, updateValue: noop, replay: noop, pause: noop, play: noop, destroy: noop };
+    }
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const cardEl = root.querySelector(".mb-smb__card");
+    const boardEl = root.querySelector(".mb-smb__board");
+
+    const TOTAL_COLS = 28;
+    const EDGE_PAD_COLS = 2;
+    const LABEL_START_COL = EDGE_PAD_COLS; // col 2
+    const VALUE_END_COL = TOTAL_COLS - EDGE_PAD_COLS - 1; // col 25 (24 inner cols)
+
+    const DEFAULT_FLIP_MS = typeof opts.flip_duration_ms === "number" ? opts.flip_duration_ms : 300;
+    const FAST_FLIP_MS = typeof opts.flip_duration_fast_ms === "number" ? opts.flip_duration_fast_ms : 150;
+    root.style.setProperty("--flip-duration", `${DEFAULT_FLIP_MS}ms`);
+    root.style.setProperty("--flip-duration-fast", `${FAST_FLIP_MS}ms`);
+
+    const DEFAULT_ROWS = [
+      { label: "USERS", value: 5327563, step: 1, intervalMs: 3400, flipMs: DEFAULT_FLIP_MS },
+      { label: "SERVICES", value: 18853161, step: 1, intervalMs: 2500, flipMs: DEFAULT_FLIP_MS },
+      { label: "DEPLOYMENTS", value: 242402444, step: 3, intervalMs: 860, flipMs: 220 },
+      { label: "REQUESTS", value: 382696087379, step: 137, intervalMs: 260, flipMs: FAST_FLIP_MS },
+      { label: "LOGS", value: 1023402072439, step: 421, intervalMs: 200, flipMs: FAST_FLIP_MS },
+    ];
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+    function normalizeRow(raw, idx) {
+      const fallback = DEFAULT_ROWS[idx] || {
+        label: `METRIC ${idx + 1}`,
+        value: 0,
+        step: 1,
+        intervalMs: idx >= 3 ? 240 : 1800,
+        flipMs: idx >= 3 ? FAST_FLIP_MS : DEFAULT_FLIP_MS,
+      };
+      const labelSource = typeof raw?.label === "string" ? raw.label : typeof raw?.key === "string" ? raw.key : fallback.label;
+      const cleanLabel = String(labelSource).trim().toUpperCase();
+      const rawVal = raw?.value !== undefined ? raw.value : raw?.base !== undefined ? raw.base : fallback.value;
+      const parsedVal = Number(rawVal);
+      const value = Number.isFinite(parsedVal) ? Math.max(0, Math.floor(parsedVal)) : fallback.value;
+      const step = Number.isFinite(Number(raw?.step)) && Number(raw.step) > 0 ? Math.floor(Number(raw.step)) : fallback.step;
+      const intervalMs =
+        Number.isFinite(Number(raw?.intervalMs)) && Number(raw.intervalMs) >= 80
+          ? Number(raw.intervalMs)
+          : fallback.intervalMs;
+      const flipMs =
+        Number.isFinite(Number(raw?.flipMs)) && Number(raw.flipMs) >= 80
+          ? Number(raw.flipMs)
+          : fallback.flipMs;
+      return { label: cleanLabel, value, step, intervalMs, flipMs };
+    }
+
+    function readInitialRows() {
+      const attr = root.getAttribute("data-rows");
+      if (attr && attr.trim()) {
+        try {
+          const parsed = JSON.parse(attr);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return { rows: parsed.slice(0, 7).map(normalizeRow), bound: true };
+          }
+        } catch (_err) {
+          // Invalid JSON falls back cleanly to opts.rows / defaults
+        }
+      }
+      if (Array.isArray(opts.rows) && opts.rows.length > 0) {
+        return { rows: opts.rows.slice(0, 7).map(normalizeRow), bound: true };
+      }
+      return { rows: DEFAULT_ROWS.map((r, i) => normalizeRow(r, i)), bound: false };
+    }
+
+    const init = readInitialRows();
+    let rows = init.rows;
+    let isDataBound = init.bound;
+    let rowValues = rows.map((r) => r.value);
+    let rowBaseValues = rows.map((r) => r.value);
+    let rowPinned = rows.map(() => isDataBound);
+    let rowTimers = rows.map((r, i) => (i >= 3 ? 0 : r.intervalMs * 0.35));
+
+    // Exact cubic-bezier(0.4, 0, 1, 1) gravity drop for upper flap
+    function gravityEase(x) {
+      const xc = clamp(x, 0, 1);
+      const x1 = 0.4, y1 = 0, x2 = 1.0, y2 = 1.0;
+      const cx = 3 * x1;
+      const bx = 3 * (x2 - x1) - cx;
+      const ax = 1 - cx - bx;
+      const cy = 3 * y1;
+      const by = 3 * (y2 - y1) - cy;
+      const ay = 1 - cy - by;
+      let t = xc;
+      for (let i = 0; i < 6; i++) {
+        const fx = ((ax * t + bx) * t + cx) * t - xc;
+        const dfx = (3 * ax * t + 2 * bx) * t + cx;
+        if (Math.abs(dfx) < 1e-6) break;
+        t = clamp(t - fx / dfx, 0, 1);
+      }
+      return ((ay * t + by) * t + cy) * t;
+    }
+
+    // Tactile latch settle with tiny mechanical rebound on lower flap
+    function latchEase(x) {
+      const p = clamp(x, 0, 1);
+      if (p < 0.84) {
+        const k = p / 0.84;
+        return 1 - Math.pow(1 - k, 2.2);
+      }
+      const b = (p - 0.84) / 0.16;
+      return 1 - Math.sin(b * Math.PI) * 0.04;
+    }
+
+    function formatInt(n) {
+      return Math.max(0, Math.floor(n)).toLocaleString("en-US");
+    }
+
+    function detHash(seed) {
+      const s = Math.sin(seed * 127.1 + 311.7) * 43758.5453123;
+      return s - Math.floor(s);
+    }
+
+    // Compute collision-free label & formatted value column slices inside cols 2..25
+    function computeRowLayout(label, formatted) {
+      const innerWidth = VALUE_END_COL - LABEL_START_COL + 1; // 24
+      const maxLabelLen = Math.max(0, innerWidth - formatted.length - 1);
+      const displayLabel = label.length > maxLabelLen ? label.slice(0, maxLabelLen) : label;
+      const valueStartCol = Math.max(
+        LABEL_START_COL + displayLabel.length + (displayLabel.length > 0 ? 1 : 0),
+        VALUE_END_COL - formatted.length + 1,
+      );
+      return { displayLabel, valueStartCol };
+    }
+
+    function createTile(ch, kind) {
+      const el = document.createElement("div");
+      el.className = `mb-smb__tile mb-smb__tile--${kind}`;
+
+      const stage = document.createElement("div");
+      stage.className = "mb-smb__stage";
+
+      const topHalf = document.createElement("div");
+      topHalf.className = "mb-smb__half mb-smb__half--top";
+      const topGlyph = document.createElement("span");
+      topGlyph.className = "mb-smb__glyph";
+      topGlyph.textContent = ch;
+      topHalf.appendChild(topGlyph);
+
+      const botHalf = document.createElement("div");
+      botHalf.className = "mb-smb__half mb-smb__half--bottom";
+      const botGlyph = document.createElement("span");
+      botGlyph.className = "mb-smb__glyph";
+      botGlyph.textContent = ch;
+      const castEl = document.createElement("i");
+      castEl.className = "mb-smb__cast";
+      botHalf.appendChild(botGlyph);
+      botHalf.appendChild(castEl);
+
+      const topFlap = document.createElement("div");
+      topFlap.className = "mb-smb__flap mb-smb__flap--top";
+      const topFlapGlyph = document.createElement("span");
+      topFlapGlyph.className = "mb-smb__glyph";
+      topFlapGlyph.textContent = ch;
+      const shadeEl = document.createElement("i");
+      shadeEl.className = "mb-smb__shade";
+      topFlap.appendChild(topFlapGlyph);
+      topFlap.appendChild(shadeEl);
+
+      const botFlap = document.createElement("div");
+      botFlap.className = "mb-smb__flap mb-smb__flap--bottom";
+      const botFlapGlyph = document.createElement("span");
+      botFlapGlyph.className = "mb-smb__glyph";
+      botFlapGlyph.textContent = ch;
+      const glintEl = document.createElement("i");
+      glintEl.className = "mb-smb__glint";
+      botFlap.appendChild(botFlapGlyph);
+      botFlap.appendChild(glintEl);
+
+      const hinge = document.createElement("i");
+      hinge.className = "mb-smb__hinge";
+      hinge.setAttribute("aria-hidden", "true");
+
+      stage.appendChild(topHalf);
+      stage.appendChild(botHalf);
+      stage.appendChild(topFlap);
+      stage.appendChild(botFlap);
+      stage.appendChild(hinge);
+      el.appendChild(stage);
+
+      return {
+        el,
+        topGlyph,
+        botGlyph,
+        topFlap,
+        topFlapGlyph,
+        shadeEl,
+        botFlap,
+        botFlapGlyph,
+        glintEl,
+        castEl,
+        current: ch,
+        target: ch,
+        isLabel: kind === "label",
+        flipping: false,
+        delayLeft: 0,
+        elapsed: 0,
+        duration: DEFAULT_FLIP_MS,
+      };
+    }
+
+    function setTileKind(tile, ch, isLabel) {
+      tile.isLabel = isLabel;
+      if (isLabel) {
+        tile.el.className = "mb-smb__tile mb-smb__tile--label";
+      } else if (ch === "" || ch === " ") {
+        tile.el.className = "mb-smb__tile mb-smb__tile--empty";
+      } else if (ch === ",") {
+        tile.el.className = "mb-smb__tile mb-smb__tile--comma";
+      } else {
+        tile.el.className = "mb-smb__tile mb-smb__tile--digit";
+      }
+    }
+
+    function paintTileStatic(tile, ch, isLabel) {
+      tile.current = ch;
+      tile.target = ch;
+      tile.flipping = false;
+      tile.delayLeft = 0;
+      tile.elapsed = 0;
+      tile.topGlyph.textContent = ch;
+      tile.botGlyph.textContent = ch;
+      tile.topFlapGlyph.textContent = ch;
+      tile.botFlapGlyph.textContent = ch;
+      tile.topFlap.style.transform = "rotateX(0deg)";
+      tile.topFlap.style.visibility = "hidden";
+      tile.botFlap.style.transform = "rotateX(90deg)";
+      tile.botFlap.style.visibility = "hidden";
+      tile.shadeEl.style.opacity = "0";
+      tile.glintEl.style.opacity = "0";
+      tile.castEl.style.opacity = "0";
+      setTileKind(tile, ch, isLabel);
+    }
+
+    function paintTileFlipPhase(tile, prevCh, nextCh, pRaw) {
+      const p = clamp(pRaw, 0, 1);
+      tile.topGlyph.textContent = nextCh;
+      tile.botGlyph.textContent = prevCh;
+      tile.topFlapGlyph.textContent = prevCh;
+      tile.botFlapGlyph.textContent = nextCh;
+
+      if (p < 0.5) {
+        const t = gravityEase(p / 0.5);
+        const angle = -90 * t;
+        tile.topFlap.style.visibility = "visible";
+        tile.topFlap.style.transform = `rotateX(${angle.toFixed(2)}deg)`;
+        tile.shadeEl.style.opacity = (t * 0.5).toFixed(3);
+        tile.castEl.style.opacity = (t * 0.32).toFixed(3);
+        tile.botFlap.style.visibility = "hidden";
+        tile.botFlap.style.transform = "rotateX(90deg)";
+        tile.glintEl.style.opacity = "0";
+      } else {
+        const t = latchEase((p - 0.5) / 0.5);
+        const angle = 90 * (1 - t);
+        tile.topFlap.style.visibility = "hidden";
+        tile.topFlap.style.transform = "rotateX(-90deg)";
+        tile.shadeEl.style.opacity = "0";
+        tile.botFlap.style.visibility = "visible";
+        tile.botFlap.style.transform = `rotateX(${angle.toFixed(2)}deg)`;
+        tile.glintEl.style.opacity = (Math.max(0, 1 - t) * 0.42).toFixed(3);
+        tile.castEl.style.opacity = (Math.max(0, 1 - t) * 0.18).toFixed(3);
+      }
+    }
+
+    // Build full-bleed 28x7 architectural matrix (1 full empty row top + 5 metric rows + 1 full empty row bottom)
+    let metricRowMatrix = [];
+    let metricRowEls = [];
+    let rowListeners = [];
+
+    function clearRowListeners() {
+      rowListeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+      rowListeners = [];
+    }
+
+    function createEmptyRowEl() {
+      const rowEl = document.createElement("div");
+      rowEl.className = "mb-smb__row mb-smb__row--empty";
+      rowEl.setAttribute("aria-hidden", "true");
+      for (let c = 0; c < TOTAL_COLS; c++) {
+        rowEl.appendChild(createTile("", "empty").el);
+      }
+      return rowEl;
+    }
+
+    function buildBoard() {
+      if (!boardEl) return;
+      clearRowListeners();
+      boardEl.innerHTML = "";
+      metricRowMatrix = [];
+      metricRowEls = [];
+
+      // Full top border row of empty hinged mechanical flaps
+      boardEl.appendChild(createEmptyRowEl());
+
+      // Pad with extra empty flap rows if fewer than 5 metric rows are supplied
+      const topExtra = rows.length < 5 ? Math.floor((5 - rows.length) / 2) : 0;
+      const bottomExtra = rows.length < 5 ? 5 - rows.length - topExtra : 0;
+      for (let i = 0; i < topExtra; i++) {
+        boardEl.appendChild(createEmptyRowEl());
+      }
+
+      rows.forEach((row, rIdx) => {
+        const rowEl = document.createElement("div");
+        rowEl.className = "mb-smb__row mb-smb__row--metric";
+        rowEl.setAttribute("role", "row");
+        rowEl.setAttribute("tabindex", "0");
+        rowEl.setAttribute("aria-label", `${row.label} 指标行，点击触发级联翻牌`);
+
+        const formatted = formatInt(rowValues[rIdx]);
+        const { displayLabel, valueStartCol } = computeRowLayout(row.label, formatted);
+        const tiles = [];
+
+        for (let c = 0; c < TOTAL_COLS; c++) {
+          let ch = "";
+          let kind = "empty";
+          let isLabel = false;
+          if (c >= LABEL_START_COL && c < LABEL_START_COL + displayLabel.length) {
+            ch = displayLabel[c - LABEL_START_COL];
+            if (ch !== " ") {
+              kind = "label";
+              isLabel = true;
+            }
+          } else if (c >= valueStartCol && c <= VALUE_END_COL) {
+            ch = formatted[c - valueStartCol];
+            kind = ch === "," ? "comma" : "digit";
+          }
+          const tile = createTile(ch, kind);
+          paintTileStatic(tile, ch, isLabel);
+          rowEl.appendChild(tile.el);
+          tiles.push(tile);
+        }
+
+        const onClick = () => triggerRowCascade(rIdx);
+        const onKey = (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            triggerRowCascade(rIdx);
+          }
+        };
+        rowEl.addEventListener("click", onClick);
+        rowEl.addEventListener("keydown", onKey);
+        rowListeners.push([rowEl, "click", onClick]);
+        rowListeners.push([rowEl, "keydown", onKey]);
+
+        metricRowEls.push(rowEl);
+        metricRowMatrix.push(tiles);
+        boardEl.appendChild(rowEl);
+      });
+
+      for (let i = 0; i < bottomExtra; i++) {
+        boardEl.appendChild(createEmptyRowEl());
+      }
+
+      // Full bottom border row of empty hinged mechanical flaps
+      boardEl.appendChild(createEmptyRowEl());
+    }
+
+    // Responsive proportional sizing via ResizeObserver — crisp pixels at 560x350 through 1200x750
+    function updateScale() {
+      if (!cardEl) return;
+      const cardW = cardEl.clientWidth || root.clientWidth || 920;
+      const bleed = Math.round(clamp(cardW * 0.015, 6, 18));
+      const gap = clamp(Math.round(cardW / 245), 2, 4);
+      const wallW = cardW + bleed * 2;
+      const tileW = (wallW - gap * (TOTAL_COLS - 1)) / TOTAL_COLS;
+      const tileH = Math.round(clamp(tileW * 1.24, 20, 48));
+      const radius = Math.round(clamp(tileW * 0.16, 2.5, 6));
+      const digitFs = Math.round(clamp(tileH * 0.62, 11, 28) * 10) / 10;
+      const labelFs = Math.round(clamp(tileH * 0.52, 9, 23) * 10) / 10;
+      const hingeH = 1;
+      const headPt = Math.round(clamp(cardW * 0.036, 16, 40));
+      const headPb = Math.round(clamp(cardW * 0.026, 12, 30));
+      const headGap = Math.round(clamp(cardW * 0.01, 5, 11));
+      const headlineFs = Math.round(clamp(cardW * 0.035, 19, 36));
+      const sublineFs = Math.round(clamp(cardW * 0.015, 11, 15));
+
+      root.style.setProperty("--smb-bleed", `${bleed}px`);
+      root.style.setProperty("--smb-gap", `${gap}px`);
+      root.style.setProperty("--smb-tile-h", `${tileH}px`);
+      root.style.setProperty("--smb-tile-radius", `${radius}px`);
+      root.style.setProperty("--smb-digit-fs", `${digitFs}px`);
+      root.style.setProperty("--smb-label-fs", `${labelFs}px`);
+      root.style.setProperty("--smb-hinge-h", `${hingeH}px`);
+      root.style.setProperty("--smb-head-pt", `${headPt}px`);
+      root.style.setProperty("--smb-head-pb", `${headPb}px`);
+      root.style.setProperty("--smb-head-gap", `${headGap}px`);
+      root.style.setProperty("--smb-headline-fs", `${headlineFs}px`);
+      root.style.setProperty("--smb-subline-fs", `${sublineFs}px`);
+    }
+
+    buildBoard();
+    updateScale();
+
+    let resizeObserver = null;
+    if (typeof ResizeObserver !== "undefined" && cardEl) {
+      resizeObserver = new ResizeObserver(updateScale);
+      resizeObserver.observe(cardEl);
+    }
+
+    function queueTileFlip(tile, nextCh, isLabel, durationMs, delayMs, explicitPrevCh) {
+      if (reduced) {
+        paintTileStatic(tile, nextCh, isLabel);
+        return;
+      }
+      if (explicitPrevCh !== undefined) {
+        tile.current = explicitPrevCh;
+      } else if (tile.flipping) {
+        tile.current = tile.target;
+      } else {
+        tile.current = tile.target;
+      }
+      tile.target = nextCh;
+      tile.duration = durationMs || DEFAULT_FLIP_MS;
+      tile.delayLeft = Math.max(0, delayMs || 0);
+      tile.elapsed = 0;
+      tile.flipping = true;
+      setTileKind(tile, nextCh, isLabel);
+      if (tile.delayLeft === 0) {
+        paintTileFlipPhase(tile, tile.current, tile.target, 0.02);
+      }
+    }
+
+    function applyRowValue(rIdx, nextValue, animate, cascadeGapMs, forceAllDigits, overrideFlipMs) {
+      const row = rows[rIdx];
+      const tiles = metricRowMatrix[rIdx];
+      if (!row || !tiles) return;
+      const safeVal = Math.max(0, Math.floor(Number.isFinite(Number(nextValue)) ? Number(nextValue) : 0));
+      rowValues[rIdx] = safeVal;
+      const formatted = formatInt(safeVal);
+      const { displayLabel, valueStartCol } = computeRowLayout(row.label, formatted);
+      const labelEndCol = LABEL_START_COL + displayLabel.length;
+      const flipDuration = overrideFlipMs || row.flipMs || DEFAULT_FLIP_MS;
+
+      for (let c = LABEL_START_COL; c <= VALUE_END_COL; c++) {
+        const tile = tiles[c];
+        if (c < labelEndCol) {
+          const ch = displayLabel[c - LABEL_START_COL];
+          const isLbl = ch !== " ";
+          const changed = ch !== tile.target || isLbl !== tile.isLabel;
+          if (changed) {
+            if (animate && ch !== " ") {
+              queueTileFlip(tile, ch, true, Math.min(200, flipDuration), (c - LABEL_START_COL) * 16);
+            } else {
+              paintTileStatic(tile, ch, isLbl);
+            }
+          }
+          continue;
+        }
+
+        const ch = c >= valueStartCol && c <= VALUE_END_COL ? formatted[c - valueStartCol] : "";
+        const changed = ch !== tile.target || tile.isLabel;
+        if (animate && ch !== "" && ch !== "," && (changed || forceAllDigits)) {
+          const distFromRight = VALUE_END_COL - c;
+          const prevChar =
+            forceAllDigits && !changed
+              ? String((Number(ch) + 9) % 10)
+              : tile.target && tile.target !== "," && tile.target !== ""
+                ? tile.target
+                : "0";
+          queueTileFlip(tile, ch, false, flipDuration, distFromRight * cascadeGapMs, prevChar);
+        } else if (changed) {
+          paintTileStatic(tile, ch, false);
+        }
+      }
+    }
+
+    function triggerRowCascade(rIdx) {
+      const row = rows[rIdx];
+      const tiles = metricRowMatrix[rIdx];
+      if (!row || !tiles) return;
+      const targetVal = rowPinned[rIdx]
+        ? rowValues[rIdx]
+        : rowValues[rIdx] + Math.max(row.step, Math.round(row.step * (2 + rIdx * 1.4)));
+      applyRowValue(rIdx, targetVal, true, 22, true, row.flipMs);
+      if (!reduced) {
+        const { displayLabel } = computeRowLayout(row.label, formatInt(targetVal));
+        for (let i = 0; i < displayLabel.length; i++) {
+          const ch = displayLabel[i];
+          if (ch === " ") continue;
+          const tile = tiles[LABEL_START_COL + i];
+          queueTileFlip(tile, ch, true, 165, i * 18, ch);
+        }
+      }
+      ensureLoop();
+    }
+
+    function triggerGlobalBurst() {
+      rows.forEach((_, rIdx) => {
+        setTimeout(() => {
+          if (!destroyed) triggerRowCascade(rIdx);
+        }, rIdx * 55);
+      });
+    }
+
+    // Real-Data Binding API 1: updateValue(rowIndexOrLabel, nextNumber)
+    function updateValue(rowIndexOrLabel, nextNumber) {
+      const num = Number(nextNumber);
+      if (!Number.isFinite(num)) return false;
+      let rIdx = -1;
+      if (typeof rowIndexOrLabel === "number" && Number.isInteger(rowIndexOrLabel)) {
+        rIdx = rowIndexOrLabel;
+      } else if (typeof rowIndexOrLabel === "string") {
+        const needle = rowIndexOrLabel.trim().toUpperCase();
+        rIdx = rows.findIndex((r) => r.label === needle);
+      }
+      if (rIdx < 0 || rIdx >= rows.length) return false;
+
+      const targetVal = Math.max(0, Math.floor(num));
+      rowPinned[rIdx] = true;
+      rowBaseValues[rIdx] = targetVal;
+      rows[rIdx].value = targetVal;
+      // Clear external scrub lock so real pushed updates visibly cascade to target
+      externalControl = false;
+      const oldVal = rowValues[rIdx];
+      const deltaDigits = Math.abs(targetVal - oldVal).toString().length;
+      const flipDuration = deltaDigits >= 3 ? FAST_FLIP_MS : rows[rIdx].flipMs || DEFAULT_FLIP_MS;
+      applyRowValue(rIdx, targetVal, true, deltaDigits >= 3 ? 24 : 32, false, flipDuration);
+      ensureLoop();
+      return true;
+    }
+
+    // Real-Data Binding API 2: setData(rowsArray)
+    function setData(rowsArray) {
+      if (!Array.isArray(rowsArray) || rowsArray.length === 0) return false;
+      const nextRows = rowsArray.slice(0, 7).map(normalizeRow);
+      isDataBound = true;
+      externalControl = false;
+      const sameLength = nextRows.length === rows.length;
+      const sameLabels = sameLength && nextRows.every((r, i) => r.label === rows[i].label);
+
+      if (sameLabels) {
+        nextRows.forEach((nextRow, rIdx) => {
+          rows[rIdx] = nextRow;
+          rowBaseValues[rIdx] = nextRow.value;
+          rowPinned[rIdx] = true;
+          rowTimers[rIdx] = 0;
+          applyRowValue(rIdx, nextRow.value, true, 22, false, nextRow.flipMs);
+        });
+      } else {
+        rows = nextRows;
+        rowValues = rows.map((r) => r.value);
+        rowBaseValues = rows.map((r) => r.value);
+        rowPinned = rows.map(() => true);
+        rowTimers = rows.map(() => 0);
+        buildBoard();
+        rows.forEach((_, rIdx) => triggerRowCascade(rIdx));
+      }
+      ensureLoop();
+      return true;
+    }
+
+    // Deterministic timeline renderer for setProgress(t ∈ [0, 1])
+    function renderDeterministic(t) {
+      const tc = clamp(typeof t === "number" ? t : 0, 0, 1);
+      const totalSec = 10;
+      const nowSec = tc * totalSec;
+
+      rows.forEach((row, rIdx) => {
+        const tiles = metricRowMatrix[rIdx];
+        if (!tiles) return;
+        const periodSec = row.intervalMs / 1000;
+        const rawStep = nowSec / periodSec;
+        const stepIdx = Math.floor(rawStep);
+        const frac = rawStep - stepIdx;
+        const flipWindow = Math.min(0.84, (row.flipMs || DEFAULT_FLIP_MS) / row.intervalMs + 0.36);
+
+        const curVal = rowPinned[rIdx] ? rowValues[rIdx] : rowBaseValues[rIdx] + stepIdx * row.step;
+        const prevVal = rowPinned[rIdx] ? curVal : rowBaseValues[rIdx] + Math.max(0, stepIdx - 1) * row.step;
+        rowValues[rIdx] = curVal;
+
+        const curStr = formatInt(curVal);
+        const prevStr = formatInt(prevVal);
+        const { displayLabel, valueStartCol } = computeRowLayout(row.label, curStr);
+        const prevLayout = computeRowLayout(row.label, prevStr);
+        const labelEndCol = LABEL_START_COL + displayLabel.length;
+
+        for (let c = 0; c < TOTAL_COLS; c++) {
+          const tile = tiles[c];
+          if (c < LABEL_START_COL || c > VALUE_END_COL) {
+            paintTileStatic(tile, "", false);
+            continue;
+          }
+          if (c < labelEndCol) {
+            const ch = displayLabel[c - LABEL_START_COL];
+            paintTileStatic(tile, ch, ch !== " ");
+            continue;
+          }
+
+          const ch = c >= valueStartCol && c <= VALUE_END_COL ? curStr[c - valueStartCol] : "";
+          const pCh = c >= prevLayout.valueStartCol && c <= VALUE_END_COL ? prevStr[c - prevLayout.valueStartCol] : ch;
+          setTileKind(tile, ch, false);
+
+          const isChanged = !rowPinned[rIdx] && ch !== pCh && ch !== "" && ch !== ",";
+          const showcaseFast =
+            !reduced &&
+            !rowPinned[rIdx] &&
+            tc > 0.02 &&
+            ch !== "" &&
+            ch !== "," &&
+            ((rIdx === 4 && c >= VALUE_END_COL - 1) ||
+              (rIdx === 3 && c === VALUE_END_COL) ||
+              (rIdx === 2 && c === VALUE_END_COL && frac < 0.72));
+
+          if (!reduced && (isChanged || showcaseFast)) {
+            const stagger = (VALUE_END_COL - c) * 0.08;
+            const localPhase = isChanged
+              ? clamp((frac - stagger) / flipWindow, 0, 1)
+              : clamp((tc * 4.5 + detHash(rIdx * 17 + c * 3)) % 1, 0.24, 0.76);
+            if (localPhase > 0.01 && localPhase < 0.99) {
+              const fromChar = isChanged ? pCh : String((Number(ch) + 9) % 10);
+              tile.current = fromChar;
+              tile.target = ch;
+              tile.flipping = false;
+              paintTileFlipPhase(tile, fromChar, ch, localPhase);
+              continue;
+            }
+          }
+          paintTileStatic(tile, ch, false);
+        }
+      });
+    }
+
+    let running = !reduced;
+    let externalControl = false;
+    let rafId = 0;
+    let lastTs = 0;
+    let destroyed = false;
+
+    function syncPausedState() {
+      root.classList.toggle("is-paused", !running);
+    }
+
+    function stepFrame(now) {
+      rafId = 0;
+      if (destroyed) return;
+      if (!lastTs) lastTs = now;
+      const dtMs = clamp(now - lastTs, 1, 50);
+      lastTs = now;
+
+      let activeFlips = false;
+
+      for (let r = 0; r < metricRowMatrix.length; r++) {
+        const tiles = metricRowMatrix[r];
+        for (let c = 0; c < tiles.length; c++) {
+          const tile = tiles[c];
+          if (!tile.flipping) continue;
+          activeFlips = true;
+          if (tile.delayLeft > 0) {
+            tile.delayLeft -= dtMs;
+            if (tile.delayLeft <= 0) {
+              tile.elapsed = -tile.delayLeft;
+              tile.delayLeft = 0;
+            } else {
+              continue;
+            }
+          } else {
+            tile.elapsed += dtMs;
+          }
+          const p = tile.elapsed / tile.duration;
+          if (p >= 1) {
+            paintTileStatic(tile, tile.target, tile.isLabel);
+          } else {
+            paintTileFlipPhase(tile, tile.current, tile.target, p);
+          }
+        }
+      }
+
+      if (running && !externalControl && !reduced) {
+        for (let r = 0; r < rows.length; r++) {
+          if (rowPinned[r]) continue;
+          rowTimers[r] += dtMs;
+          const jitter = r >= 3 ? 0.85 + 0.3 * detHash(rowValues[r] * 0.13 + r) : 1;
+          const targetInterval = rows[r].intervalMs * jitter;
+          if (rowTimers[r] >= targetInterval) {
+            rowTimers[r] -= targetInterval;
+            const delta = Math.max(
+              1,
+              Math.round(rows[r].step * (0.75 + 0.55 * detHash(rowValues[r] * 0.07 + r * 3.1))),
+            );
+            applyRowValue(r, rowValues[r] + delta, true, r >= 3 ? 18 : 26, false, rows[r].flipMs);
+            activeFlips = true;
+          }
+        }
+        if (rowPinned.some((p) => !p)) {
+          activeFlips = true;
+        }
+      }
+
+      if (activeFlips) {
+        rafId = requestAnimationFrame(stepFrame);
+      } else {
+        lastTs = 0;
+      }
+    }
+
+    function ensureLoop() {
+      if (!rafId && !destroyed) {
+        lastTs = 0;
+        rafId = requestAnimationFrame(stepFrame);
+      }
+    }
+
+    function setProgress(t) {
+      externalControl = true;
+      running = false;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      syncPausedState();
+      renderDeterministic(t);
+    }
+
+    function pause() {
+      running = false;
+      syncPausedState();
+    }
+
+    function play() {
+      if (reduced) return;
+      externalControl = false;
+      running = true;
+      syncPausedState();
+      ensureLoop();
+    }
+
+    function replay() {
+      externalControl = false;
+      rows.forEach((row, rIdx) => {
+        rowTimers[rIdx] = 0;
+        applyRowValue(rIdx, rowBaseValues[rIdx], false, 0, false);
+      });
+      if (!reduced) {
+        running = true;
+        syncPausedState();
+        triggerGlobalBurst();
+      } else {
+        running = false;
+        syncPausedState();
+      }
+    }
+
+    syncPausedState();
+    root.setMotionProgress = setProgress;
+    window.__MOTION_DEMO__ = { setProgress, setData, updateValue, replay, pause, play };
+    if (!reduced && !isDataBound) {
+      ensureLoop();
+    }
+
+    return {
+      ownsLoop: true,
+      setProgress,
+      setData,
+      updateValue,
+      replay,
+      pause,
+      play,
+      destroy() {
+        destroyed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (resizeObserver) resizeObserver.disconnect();
+        clearRowListeners();
+      },
+    };
+  };
+</script>

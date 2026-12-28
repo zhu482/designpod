@@ -50,6 +50,13 @@ const testCipher: LoomMediaSecretCipher = {
 };
 
 class FakeChildProcess extends EventEmitter implements CliSpawnedProcess {
+  readonly stdinChunks: string[] = [];
+  readonly stdin = {
+    write: (chunk: string) => {
+      this.stdinChunks.push(chunk);
+      return true;
+    },
+  };
   readonly stdout = new PassThrough();
   readonly stderr = new PassThrough();
   killedSignals: Array<string | number | undefined> = [];
@@ -67,6 +74,11 @@ describe("LoomCliRuntimeManager", () => {
     const homeDir = join(root, "home");
     mkdirSync(join(homeDir, ".codex"), { recursive: true });
     writeFileSync(join(homeDir, ".codex", "auth.json"), JSON.stringify({ access_token: "tok" }));
+    mkdirSync(join(homeDir, ".gemini", "antigravity-acp"), { recursive: true });
+    writeFileSync(
+      join(homeDir, ".gemini", "antigravity-acp", "antigravity-oauth-token"),
+      "oauth-token-payload",
+    );
 
     const manager = new LoomCliRuntimeManager({
       configFilePath: join(root, "loom-cli-config.json"),
@@ -84,6 +96,9 @@ describe("LoomCliRuntimeManager", () => {
           }
           if (file === "codex" && args[0] === "--version") {
             return { stdout: "codex-cli 0.98.0", stderr: "" };
+          }
+          if (file === "agy" && args[0] === "--version") {
+            return { stdout: "1.6.4", stderr: "" };
           }
           throw new Error(`ENOENT ${file}`);
         },
@@ -125,7 +140,12 @@ describe("LoomCliRuntimeManager", () => {
     expect(grok?.installed).toBe(false);
     expect(grok?.enabled).toBe(false);
     expect(snapshot.providers.find((p) => p.id === "gemini-cli")).toBeUndefined();
-    expect(snapshot.providers.find((p) => p.id === "antigravity")).toBeUndefined();
+    expect(snapshot.providers.find((p) => p.id === "antigravity")).toMatchObject({
+      installed: true,
+      version: "1.6.4",
+      loggedIn: true,
+      adapterProviderId: "antigravity-cli",
+    });
 
     // Uninstalled / unlogged-in CLIs cannot be enabled
     await expect(manager.saveConfig("grok", { enabled: true })).rejects.toThrow(/登录后再启用/);
@@ -225,7 +245,55 @@ describe("LoomCliRuntimeManager", () => {
     );
   });
 
-  it("exposes the 10 supported active CLIs (excluding hidden gemini/antigravity/pi) and probes auth", async () => {
+  it("supports interactive paste-code login for Antigravity CLI without leaking codes or false device codes", async () => {
+    const root = makeTempDir("loom-cli-agy-login-");
+    const processes: Array<{ command: string; args: readonly string[]; child: FakeChildProcess }> =
+      [];
+
+    const manager = new LoomCliRuntimeManager({
+      configFilePath: join(root, "loom-cli-config.json"),
+      cipher: testCipher,
+      managementEnabled: true,
+      deps: {
+        homedir: () => root,
+        env: {},
+        execFileImpl: async () => ({ stdout: "1.6.4", stderr: "" }),
+        spawnImpl: (command, args) => {
+          const child = new FakeChildProcess();
+          processes.push({ command, args, child });
+          return child;
+        },
+      },
+    });
+
+    const job = await manager.startAction("antigravity", "login");
+    expect(processes[0]?.command).toBe("agy");
+    expect(processes[0]?.args).toEqual(["acp", "--login"]);
+
+    processes[0]!.child.stdout.write(
+      "Open this link in a browser to log in with Google:\n\n" +
+        "  https://accounts.google.com/o/oauth2/auth?client_id=1071&code_challenge=ABCD-1234&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback\n\n" +
+        "Then paste the authorization code, or the full URL of the page you land on, and press Enter:\n",
+    );
+    await new Promise((r) => setTimeout(r, 15));
+
+    const waiting = manager.getJob(job.jobId);
+    expect(waiting?.verificationUrl).toContain("https://accounts.google.com/o/oauth2/auth");
+    expect(waiting?.deviceCode).toBeUndefined();
+    expect(waiting?.awaitingInput).toBe(true);
+
+    const submitted = manager.submitJobInput(job.jobId, "  4/0AbcoTestCode123  \n");
+    expect(submitted?.awaitingInput).toBe(false);
+    expect(processes[0]?.child.stdinChunks).toEqual(["4/0AbcoTestCode123\n"]);
+    expect(submitted?.logs.join("\n")).not.toContain("4/0AbcoTestCode123");
+
+    processes[0]!.child.emit("close", 0, null);
+    expect(manager.getJob(job.jobId)?.status).toBe("succeeded");
+    expect(manager.getJob(job.jobId)?.awaitingInput).toBe(false);
+    manager.dispose();
+  });
+
+  it("exposes supported active CLIs (excluding hidden gemini-cli/pi) and probes auth", async () => {
     const root = makeTempDir("loom-cli-expanded-");
     const homeDir = join(root, "home");
     mkdirSync(join(homeDir, ".cursor"), { recursive: true });
@@ -277,6 +345,7 @@ describe("LoomCliRuntimeManager", () => {
       "minimax-cli",
       "ark-cli",
       "opencode",
+      "antigravity",
       "kimi",
       "hermes",
       "deepseek-cli",
@@ -448,13 +517,13 @@ Available models:
       },
     });
 
-    // Parallel listSnapshot calls share one in-flight probe (15 visible CLIs total)
+    // Parallel listSnapshot calls share one in-flight probe (16 visible CLIs total)
     const [s1, s2, s3] = await Promise.all([
       manager.listSnapshot(),
       manager.listSnapshot(),
       manager.listSnapshot(),
     ]);
-    expect(probeCalls).toBe(15);
+    expect(probeCalls).toBe(16);
     expect(s1.providers.find((p) => p.id === "kimi")?.models).toEqual([
       {
         id: "kimi-code/k3",
