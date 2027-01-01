@@ -24,10 +24,10 @@ import {
   injectResolvedVideoSlotsIntoHtml,
 } from "@designpod/studio-engine/web-design";
 import { normalizeReferenceImageSlicesForModel } from "../../../media/tool-result-image.js";
+import { upgradeImageSlotToVideoInHtml } from "../loom-pipeline/html-design-spec.js";
 import type { StagedExistingAsset } from "./design-packet.js";
 
 const L4_VIDEO_INITIAL_WAIT_BUDGET_MS = 15_000;
-const L4_VIDEO_LATE_WAIT_TIMEOUT_MS = 300_000;
 
 import type { PersonalVisualAssetCandidate } from "./streaming-image-slots.js";
 
@@ -124,7 +124,7 @@ export function buildWebpageImageSlotProtocol(options?: {
 
   return [
     "[按区块布局实时并发配图协议（流式闭合即并发出图，优先 0ms 直填个人库真图）]",
-    '在需要视觉画面的位置声明 **1～6 个** `<img data-loom-image-prompt="..." ... />` 槽位（仅使用以下声明属性，画内严禁文字/水印/UI 框）：',
+    '按当前 `DESIGN.md` 的真实分幕结构、画廊卡片、轨道元素与场景密度，**按需声明全部所需**的 `<img data-loom-image-prompt="..." ... />` 槽位（**严禁人为卡死张数上限**——长页旗舰站、多卡片画廊或 2.5D 轨道幕该配多少张就完整声明多少张；纯软件/极简文字页则克制留白、绝不硬凑废图；画内严禁文字/水印/UI 框）：',
     "- **视觉导演级提示词铁律（`data-loom-image-prompt` 严禁敷衍短词）**：按当前 `DESIGN.md` 真实媒介（实景摄影 / 棚拍静物 / 出版版画插画 / 精工 3D）用简洁精准的英文写清 4 要素——① 主体形态与真实材质微纹理（如拉丝金属/哑光陶瓷/织物或纸面肌理）；② 机位构图与景深/画面比例（摄影写焦段景深，插画/版画写构图与线面层次）；③ **全页统一的主光源方向与色温气质**（所有槽位同源同光向，绝不首屏暖胶片、中屏白棚拍、尾屏赛博霓虹）；④ 氛围克制与文字呼吸留白（严禁塑料感 3D CGI、过度 HDR 或蓝紫霓虹雾）。",
     "- 核心属性：`data-loom-aspect`（按容器选 `16:9` / `21:9` / `4:3` / `3:2` / `1:1` / `4:5` / `3:4` / `2:3`）、`data-loom-bg-hex`（当前区块实际底色 Hex，便于光影自然融合）。",
     "- 文字压图留白属性 `data-loom-safe-zone`：按文字真实落位选取 `center-clear` / `top-40` / `bottom-40` / `left-50` / `right-50` / `edge-frame` / `full-bleed-clean` / `atmosphere-backdrop`。",
@@ -144,7 +144,7 @@ export function buildWebpageImageSlotProtocol(options?: {
 export function buildWebpageVideoSlotProtocol(): string {
   return [
     "[实时 AI 视频路由与并发槽位协议（当前已具备真实视频生成能力）]",
-    "先判断**何时用视频、何时用静态图**（克制精准，整页最多声明 **1 个**视频槽，尺寸与视觉样式完全遵循当前 `DESIGN.md`）：",
+    "先判断**何时用视频、何时用静态图**（按当前 `DESIGN.md` 与整页叙事真实需求按需声明视频槽，不人为写死 1 个的上限——如旗舰硬件页可同时配首屏 `scroll-scrub` 环绕搓帧 + 中段内嵌 `ambient-loop` 视频卡 + 右下角预览短片；纯工具/阅读/极简文字页则不插视频）：",
     '- **全幅氛围循环（`data-loom-video-role="ambient-loop"`）**：适合品牌旗舰首屏或核心故事幕的缓慢自然光影、材质流动或空间氛围动态背景；在 `<video>` 上声明 `data-loom-video-slot="hero-video"`、`data-loom-video-prompt`（连贯克制镜头，零文字水印蓝紫霓虹）、`data-loom-video-role="ambient-loop"`、`data-loom-aspect` 及 `autoplay muted loop playsinline`，外层配优雅底色兜底与轻量暂停/播放控制。',
     '- **滚控拆帧舞台（`data-loom-video-role="scroll-scrub"`）**：适合硬件/工业产品/空间结构随滚动逐步演变的钉屏叙事幕；声明 `data-loom-video-role="scroll-scrub"` 与单镜匀速演变提示词，系统会自动抽取首帧 poster 与轻量 WebP 帧序列（≤45 帧，≤960px）写入 `#loom-video-manifest`（前端 Canvas 搓帧必须仅常驻当前进度前后 `±4` 帧 `ImageBitmap`、出窗调用 `.close()` 控内存 `<25MB`，移动端自动降级静帧 + CSS 2.5D 运镜，未就绪或无帧时自动回退底色/首帧或原片循环，绝不黑屏）。',
     '- **改用静态图而非视频**：人物特写、产品多图展陈、需要透明分层叠压（`layered-depth` / `cutout`）的前景物件、以及追求秒开静态构图张力的区块一律用 `<img data-loom-image-prompt="..." />`；纯工具/阅读/极简文字页不插视频。',
@@ -156,9 +156,12 @@ export function buildWebpageVideoSlotProtocol(): string {
  * `data-loom-video-prompt` tag missing an explicit slot ID so both immediate hydration and
  * late background video backfill always match the exact DOM element.
  */
-export function stampDeclaredVideoSlotIds(html: string, maxSlots = 2): string {
+export function stampDeclaredVideoSlotIds(html: string, maxSlots?: number): string {
   if (!html?.includes("data-loom-video-prompt")) return html;
-  const cap = Math.max(1, Math.min(3, Math.round(maxSlots)));
+  const cap =
+    maxSlots !== undefined && Number.isFinite(maxSlots) && maxSlots > 0
+      ? Math.round(maxSlots)
+      : Number.POSITIVE_INFINITY;
   let count = 0;
   const seen = new Set<string>();
 
@@ -196,10 +199,13 @@ export function stampDeclaredVideoSlotIds(html: string, maxSlots = 2): string {
  */
 export function extractDeclaredVideoSlotsFromHtml(
   html: string,
-  maxSlots = 2,
+  maxSlots?: number,
 ): readonly LoomVideoSlotSpec[] {
   if (!html?.includes("data-loom-video-prompt")) return [];
-  const cap = Math.max(1, Math.min(3, Math.round(maxSlots)));
+  const cap =
+    maxSlots !== undefined && Number.isFinite(maxSlots) && maxSlots > 0
+      ? Math.round(maxSlots)
+      : Number.POSITIVE_INFINITY;
   const slots: LoomVideoSlotSpec[] = [];
   const seen = new Set<string>();
 
@@ -222,6 +228,8 @@ export function extractDeclaredVideoSlotsFromHtml(
     const rawRole = readAttr(attrs, "data-loom-video-role");
     const role: LoomVideoRole = rawRole === "scroll-scrub" ? "scroll-scrub" : "ambient-loop";
     const aspectRatio = readAttr(attrs, "data-loom-aspect") || "16:9";
+    const keyframeSlot = readAttr(attrs, "data-loom-keyframe-slot");
+    const endframeSlot = readAttr(attrs, "data-loom-endframe-slot");
     const rawDuration = Number.parseInt(readAttr(attrs, "data-loom-duration") ?? "", 10);
     const duration =
       Number.isFinite(rawDuration) && rawDuration >= 3 && rawDuration <= 12
@@ -234,6 +242,8 @@ export function extractDeclaredVideoSlotsFromHtml(
       aspectRatio,
       role,
       ...(duration ? { duration } : {}),
+      ...(keyframeSlot ? { keyframeSlot } : {}),
+      ...(endframeSlot ? { endframeSlot } : {}),
     });
   }
 
@@ -262,6 +272,12 @@ export interface HydrateL4VideoSlotsInput {
   readonly projectId?: string | undefined;
   readonly designSystemMarkdown?: string | undefined;
   readonly styleAnchor?: string | undefined;
+  /** Generated photo local paths by image slot ID so videos run keyframe-driven i2v/firstlast. */
+  readonly resolvedImageFilePaths?: ReadonlyMap<string, string> | undefined;
+  /** Generated photo URLs by image slot ID for instant zero-black-frame video poster fallback. */
+  readonly resolvedImageUrls?: ReadonlyMap<string, string> | undefined;
+  /** Additional video upgrade intents autonomously planned by Stage 3 Media Director. */
+  readonly extraVideoSpecs?: readonly LoomVideoSlotSpec[] | undefined;
   readonly encodeFileUrl: (agentId: string, fileName: string) => string;
   readonly resolveSafeFilePath?: ((relPath: string) => Promise<string>) | undefined;
   /** Short wait budget for fast videos to land in v1 HTML; slow videos backfill asynchronously. */
@@ -298,8 +314,15 @@ export async function hydrateDeclaredVideoSlotsForL4(
     return { html: input.html, resolvedVideos: [], pendingLateCount: 0 };
   }
 
-  const stampedHtml = stampDeclaredVideoSlotIds(input.html, 2);
-  const videoSpecs = extractDeclaredVideoSlotsFromHtml(stampedHtml, 2);
+  const stampedHtml = stampDeclaredVideoSlotIds(input.html);
+  const declaredSpecs = extractDeclaredVideoSlotsFromHtml(stampedHtml);
+  const seenSlots = new Set(declaredSpecs.map((s) => s.slot));
+  const videoSpecs: LoomVideoSlotSpec[] = [...declaredSpecs];
+  for (const extra of input.extraVideoSpecs ?? []) {
+    if (!extra.slot || !extra.prompt || seenSlots.has(extra.slot)) continue;
+    seenSlots.add(extra.slot);
+    videoSpecs.push(extra);
+  }
   if (videoSpecs.length === 0) {
     return { html: stampedHtml, resolvedVideos: [], pendingLateCount: 0 };
   }
@@ -339,10 +362,13 @@ export async function hydrateDeclaredVideoSlotsForL4(
         // Non-blocking: raw MP4 remains playable even without ffmpeg frames.
       }
     }
+    const fallbackPosterUrl = spec.keyframeSlot
+      ? input.resolvedImageUrls?.get(spec.keyframeSlot)
+      : undefined;
     return {
       slot: spec.slot,
       url,
-      ...(posterUrl ? { posterUrl } : {}),
+      ...(posterUrl || fallbackPosterUrl ? { posterUrl: posterUrl ?? fallbackPosterUrl } : {}),
       ...(frameUrls.length > 0 ? { frameUrls } : {}),
       role,
       prompt: spec.prompt,
@@ -351,8 +377,27 @@ export async function hydrateDeclaredVideoSlotsForL4(
 
   try {
     await input.mediaReady;
+    const firstHeroImagePath = input.resolvedImageFilePaths?.values().next().value;
     await Promise.allSettled(
       videoSpecs.map(async (spec) => {
+        const keyframePath =
+          (spec.keyframeSlot ? input.resolvedImageFilePaths?.get(spec.keyframeSlot) : undefined) ??
+          (spec.role !== "scroll-scrub" ? firstHeroImagePath : undefined);
+        const endframePath = spec.endframeSlot
+          ? input.resolvedImageFilePaths?.get(spec.endframeSlot)
+          : undefined;
+        const canFirstLast =
+          Boolean(keyframePath && endframePath) &&
+          Boolean(input.mediaCapabilities?.supportsFirstLastFrameVideo);
+        const canI2v =
+          Boolean(keyframePath) && Boolean(input.mediaCapabilities?.supportsImageToVideo);
+        const videoRefPaths = canFirstLast
+          ? [keyframePath!, endframePath!]
+          : canI2v
+            ? [keyframePath!]
+            : [];
+        const videoMode = canFirstLast ? "firstlast" : canI2v ? "i2v" : undefined;
+
         const task = await input.mediaService!.generate({
           agentId: input.scopedKey,
           surface: "video",
@@ -363,6 +408,8 @@ export async function hydrateDeclaredVideoSlotsForL4(
             styleAnchor: input.styleAnchor,
           }),
           aspect: spec.aspectRatio ?? "16:9",
+          ...(videoMode ? { videoMode } : {}),
+          ...(videoRefPaths.length > 0 ? { images: videoRefPaths } : {}),
           ...(spec.duration ? { length: spec.duration } : {}),
           ...(input.projectId ? { projectId: input.projectId } : {}),
         });
@@ -382,10 +429,7 @@ export async function hydrateDeclaredVideoSlotsForL4(
     for (const late of lateTasks) {
       void (async () => {
         try {
-          const done = await input.mediaService!.waitForTask(
-            late.taskId,
-            L4_VIDEO_LATE_WAIT_TIMEOUT_MS,
-          );
+          const done = await input.mediaService!.waitForTask(late.taskId, 0);
           if (done.status === "done" && done.file?.name) {
             const asset = await materializeVideo(late.spec, done.file.name);
             if (input.readyToBackfill) {
@@ -400,10 +444,20 @@ export async function hydrateDeclaredVideoSlotsForL4(
     }
   }
 
-  const nextHtml =
-    resolvedMap.size > 0
-      ? injectResolvedVideoSlotsIntoHtml(stampedHtml, resolvedMap, videoSpecs)
-      : stampedHtml;
+  let nextHtml = stampedHtml;
+  if (resolvedMap.size > 0) {
+    nextHtml = injectResolvedVideoSlotsIntoHtml(nextHtml, resolvedMap, videoSpecs);
+    for (const asset of resolvedMap.values()) {
+      nextHtml = upgradeImageSlotToVideoInHtml({
+        html: nextHtml,
+        slot: asset.slot,
+        videoUrl: asset.url,
+        posterUrl: asset.posterUrl,
+        role: asset.role,
+        frameUrls: asset.frameUrls,
+      });
+    }
+  }
 
   return {
     html: nextHtml,

@@ -344,6 +344,51 @@ describe("L4 unified video slot extraction & non-blocking late backfill", () => 
       expect(order).toEqual(["v1-saved", "backfill:video-slot-1"]);
     });
   });
+
+  it("drives scroll-scrub videos via keyframe/endframe firstlast mode and sets instant keyframe poster", async () => {
+    const html = `<!DOCTYPE html><html><body>
+      <video data-loom-video-slot="scrub-1" data-loom-video-role="scroll-scrub" data-loom-keyframe-slot="frame-a" data-loom-endframe-slot="frame-b" data-loom-video-prompt="Smooth 45deg turn of brushed aluminum speaker"></video>
+    </body></html>`;
+    const generateMock = vi.fn(async () => ({ taskId: "vid-fl-1" }));
+    const fakeMediaService = {
+      generate: generateMock,
+      waitForTask: vi.fn(async () => ({
+        status: "done",
+        file: { name: "scrub.mp4" },
+      })),
+    };
+
+    const hydrated = await hydrateDeclaredVideoSlotsForL4({
+      html,
+      mediaService: fakeMediaService as never,
+      mediaCapabilities: {
+        hasImage: true,
+        hasVideo: true,
+        supportsImageToVideo: true,
+        supportsFirstLastFrameVideo: true,
+      },
+      effectiveMediaTier: "full-media",
+      scopedKey: "s::default",
+      agentId: "default",
+      resolvedImageFilePaths: new Map([
+        ["frame-a", "/tmp/ws/frame-a.jpg"],
+        ["frame-b", "/tmp/ws/frame-b.jpg"],
+      ]),
+      resolvedImageUrls: new Map([["frame-a", "/api/loom/files/default/frame-a.jpg"]]),
+      encodeFileUrl: (a, f) => `/api/loom/files/${a}/${f}`,
+      initialWaitBudgetMs: 1_000,
+    });
+
+    expect(generateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        surface: "video",
+        videoMode: "firstlast",
+        images: ["/tmp/ws/frame-a.jpg", "/tmp/ws/frame-b.jpg"],
+      }),
+    );
+    expect(hydrated.resolvedVideos[0]?.posterUrl).toBe("/api/loom/files/default/frame-a.jpg");
+    expect(hydrated.html).toContain('poster="/api/loom/files/default/frame-a.jpg"');
+  });
 });
 
 describe("L4 webpage video-vs-image protocol, layered cutout PNG post-processing & non-boxy stamping", () => {

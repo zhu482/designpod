@@ -275,7 +275,7 @@ export const DESIGNPOD_MCP_TOOLS = {
   designpod_design_system: {
     title: "Manage DESIGN.md design systems",
     description:
-      "First-class DESIGN.md V6 manager: list (personal and/or official design systems), get (full DESIGN.md Markdown + metadata), adopt (copy an official preset into the Space's Personal Library), save (import or save custom DESIGN.md Markdown), extract_from_url (capture and extract a DESIGN.md V6 spec from a public website URL).",
+      "First-class DESIGN.md V7.7 manager: list (personal and/or official design systems), get (full DESIGN.md Markdown + metadata), adopt (copy an official preset into the Space's Personal Library), save (import or save custom DESIGN.md Markdown), extract_from_url (capture and extract a full V7.7 DESIGN.md spec from a public website URL).",
     inputSchema: {
       action: z
         .enum(["list", "get", "adopt", "save", "extract_from_url"])
@@ -302,7 +302,7 @@ export const DESIGNPOD_MCP_TOOLS = {
       capture_mode: z
         .enum(["quick", "deep"])
         .optional()
-        .describe("Capture depth for extract_from_url (default 'quick')."),
+        .describe("Capture depth for extract_from_url (default 'deep' V7.7 full spec)."),
       tags: z.array(z.string()).optional().describe("Tags for save."),
       limit: z.number().int().min(1).max(50).optional(),
     },

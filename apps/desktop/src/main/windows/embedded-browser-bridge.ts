@@ -38,6 +38,7 @@ export interface DesktopBrowserBridgeDescriptor {
   readonly token: string;
   readonly pid: number;
   readonly updatedAt: number;
+  readonly engineDataRoot?: string;
 }
 
 export interface EmbeddedBrowserBridgeHandle {
@@ -286,11 +287,15 @@ export async function startEmbeddedBrowserBridge(
     });
   });
 
+  const engineDataRoot = options?.userDataDir
+    ? path.join(options.userDataDir, "stack", "data", "loom-engine")
+    : undefined;
   const descriptor: DesktopBrowserBridgeDescriptor = {
     port,
     token,
     pid: process.pid,
     updatedAt: Date.now(),
+    ...(engineDataRoot ? { engineDataRoot } : {}),
   };
 
   for (const filePath of descriptorPaths) {

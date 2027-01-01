@@ -654,4 +654,74 @@ describe("L2 unified search & priority weighting", () => {
     });
     expect(res.items).toEqual([]);
   });
+
+  it("parses loom.design-system/v7 multi-dimensional YAML facets and filters by archetype, block, and motion", () => {
+    const v7Md = `---
+schema: "loom.design-system/v7"
+schema_version: "7.0"
+depth: "full"
+granularity: "site"
+name: "Twilight Voice · v7"
+page_archetype: "product-flagship"
+section_blocks: ["hero-fullbleed-inset", "pricing-3tier-toggle", "faq-accordion"]
+motion_primitives: ["scroll-tilt-parallax", "scroll-clip-reveal"]
+interaction_patterns: ["billing-cycle-toggle", "faq-accordion"]
+search_tags: ["暗黑桌面软件旗舰", "微倾角视差", "三档价格表"]
+aesthetic_summary_zh: "暗黑影院感桌面软件旗舰，带微倾角视差与三档价格表。"
+---
+
+# WEB TEMPLATE CAPSULE
+
+\`\`\`css
+:root {
+  --surface-base: #000000;
+  --surface-subtle: #111111;
+  --surface-accent: #5C1694;
+  --ink-primary: #FFFFFF;
+  --ink-muted: #9E9EA8;
+}
+\`\`\`
+
+### Act 0 [CORE | role: hero]
+`;
+    const parsed = parseDesignSystemMarkdown(v7Md);
+    expect(parsed.v3?.schema).toBe("loom.design-system/v7");
+    expect(parsed.v3?.depth).toBe("full");
+    expect(parsed.v3?.pageArchetype).toBe("product-flagship");
+    expect(parsed.v3?.sectionBlocks).toContain("pricing-3tier-toggle");
+    expect(parsed.v3?.motionPrimitives).toContain("scroll-tilt-parallax");
+
+    const v7Summary = makeSummary({
+      id: "v7-twilight-voice",
+      name: "Twilight Voice · v7",
+      schemaVersion: "7.0",
+      depth: "full",
+      granularity: "site",
+      pageArchetype: "product-flagship",
+      sectionBlocks: ["hero-fullbleed-inset", "pricing-3tier-toggle", "faq-accordion"],
+      motionPrimitives: ["scroll-tilt-parallax", "scroll-clip-reveal"],
+      interactionPatterns: ["billing-cycle-toggle", "faq-accordion"],
+      tags: ["暗黑桌面软件旗舰", "微倾角视差", "三档价格表"],
+    });
+    const otherSummary = makeSummary({
+      id: "v7-editorial-dial",
+      name: "Dial Editorial · v7",
+      schemaVersion: "7.0",
+      depth: "full",
+      granularity: "site",
+      pageArchetype: "saas-tool",
+      sectionBlocks: ["hero", "faq-accordion"],
+      motionPrimitives: ["scroll-blur-focus"],
+      tags: ["浅色大留白", "景深模糊"],
+    });
+
+    const byMotion = searchDesignSystemCatalog([otherSummary, v7Summary], {
+      pageArchetype: "product-flagship",
+      sectionBlock: "pricing",
+      motionPrimitive: "scroll-tilt-parallax",
+      limit: 5,
+      recordRecent: false,
+    });
+    expect(byMotion.items.map((x) => x.id)).toEqual(["v7-twilight-voice"]);
+  });
 });

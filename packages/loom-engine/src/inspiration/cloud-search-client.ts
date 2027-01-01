@@ -6,6 +6,8 @@ import type {
 import type { DesignSystemFilterCounts } from "@designpod/canvas-contracts/design-system-filters";
 import type {
   PromptGalleryFacetsResponse,
+  PromptGalleryImageSearchInput,
+  PromptGalleryImageSearchResponse,
   PromptGalleryItem,
   PromptGalleryListItem,
   PromptGalleryPaletteSwatch,
@@ -77,9 +79,46 @@ const SHARED_ANON_SESSIONS = new Map<string, CachedAnonSession>();
 const INFLIGHT_ANON_SESSIONS = new Map<string, Promise<string | null>>();
 const ANON_SESSION_REFRESH_SKEW_MS = 5 * 60 * 1000;
 
+interface CachedSwrEntry {
+  readonly value: unknown;
+  readonly fetchedAt: number;
+}
+
+const SWR_FRESH_TTL_MS = 2 * 60 * 1000;
+const SWR_STALE_TTL_MS = 20 * 60 * 1000;
+const SWR_MAX_ENTRIES = 160;
+const SHARED_SWR_CACHE = new Map<string, CachedSwrEntry>();
+const INFLIGHT_SWR_REQUESTS = new Map<string, Promise<unknown>>();
+
+function canonicalJson(value: unknown): string {
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => canonicalJson(item)).join(",")}]`;
+  }
+  const keys = Object.keys(value as Record<string, unknown>).sort();
+  return `{${keys
+    .filter((k) => (value as Record<string, unknown>)[k] !== undefined)
+    .map((k) => `${JSON.stringify(k)}:${canonicalJson((value as Record<string, unknown>)[k])}`)
+    .join(",")}}`;
+}
+
+function writeSwrCache(key: string, value: unknown): void {
+  SHARED_SWR_CACHE.delete(key);
+  SHARED_SWR_CACHE.set(key, { value, fetchedAt: Date.now() });
+  while (SHARED_SWR_CACHE.size > SWR_MAX_ENTRIES) {
+    const oldest = SHARED_SWR_CACHE.keys().next().value as string | undefined;
+    if (oldest === undefined) break;
+    SHARED_SWR_CACHE.delete(oldest);
+  }
+}
+
 export function clearCachedCloudSearchSessions(): void {
   SHARED_ANON_SESSIONS.clear();
   INFLIGHT_ANON_SESSIONS.clear();
+  SHARED_SWR_CACHE.clear();
+  INFLIGHT_SWR_REQUESTS.clear();
 }
 
 export interface CloudSchemaFacetOption {
@@ -214,13 +253,95 @@ function mapCloudCardToFullItem(raw: CloudRawCard): PromptGalleryItem {
 
 export class CloudAestheticSearchClient {
   private readonly fetchImpl: typeof fetch;
+  private readonly useSwrCache: boolean;
 
-  constructor(fetchImpl: typeof fetch = fetch) {
+  constructor(
+    fetchImpl: typeof fetch = fetch,
+    options?: { readonly swrCache?: boolean | undefined },
+  ) {
     this.fetchImpl = fetchImpl;
+    this.useSwrCache = options?.swrCache ?? (fetchImpl === fetch && process.env.VITEST !== "true");
   }
 
   isConfigured(): boolean {
     return resolveCloudSearchApiConfig() !== null;
+  }
+
+  /**
+   * Non-blocking startup warm-up: pre-acquires the anonymous session token and warms
+   * default first-page gallery responses into the shared SWR cache so first UI open is instant.
+   */
+  async warmCatalogDefaults(): Promise<void> {
+    const cfg = resolveCloudSearchApiConfig();
+    if (!cfg) return;
+    const hasExplicitAuth = Boolean(cfg.headers.Authorization || cfg.headers.authorization);
+    if (!hasExplicitAuth) {
+      await this.ensureAnonSessionToken(cfg.baseUrl, { timeoutMs: 8_000 });
+    }
+    await Promise.allSettled([
+      this.searchDesignSystems(
+        { granularity: "site", offset: 0, limit: 36, includeCounts: true },
+        { timeoutMs: 8_000 },
+      ),
+      this.searchChannel("web", { platform: "mobile", offset: 0, limit: 36 }, { timeoutMs: 8_000 }),
+      this.searchChannel("slides", { offset: 0, limit: 36 }, { timeoutMs: 8_000 }),
+    ]);
+  }
+
+  private async requestJsonSwr<T>(
+    path: string,
+    init: { method: "GET" | "POST"; body?: unknown; timeoutMs?: number | undefined },
+  ): Promise<T> {
+    const cfg = resolveCloudSearchApiConfig();
+    if (!cfg || !this.useSwrCache) {
+      return this.requestJson<T>(path, init);
+    }
+    const cacheKey = `${cfg.baseUrl}|${init.method}|${path}|${canonicalJson(init.body ?? null)}`;
+    const now = Date.now();
+    const cached = SHARED_SWR_CACHE.get(cacheKey);
+
+    const launchRefresh = (): Promise<T> => {
+      const existing = INFLIGHT_SWR_REQUESTS.get(cacheKey) as Promise<T> | undefined;
+      if (existing) return existing;
+      const promise = this.requestJson<T>(path, init)
+        .then((fresh) => {
+          writeSwrCache(cacheKey, fresh);
+          return fresh;
+        })
+        .finally(() => {
+          if (INFLIGHT_SWR_REQUESTS.get(cacheKey) === promise) {
+            INFLIGHT_SWR_REQUESTS.delete(cacheKey);
+          }
+        });
+      INFLIGHT_SWR_REQUESTS.set(cacheKey, promise);
+      return promise;
+    };
+
+    if (cached) {
+      const age = now - cached.fetchedAt;
+      if (age < SWR_FRESH_TTL_MS) {
+        return cached.value as T;
+      }
+      if (age < SWR_STALE_TTL_MS) {
+        void (async () => {
+          try {
+            await launchRefresh();
+          } catch {
+            // Non-fatal background SWR refresh; caller already received valid cached data.
+          }
+        })();
+        return cached.value as T;
+      }
+    }
+
+    try {
+      return await launchRefresh();
+    } catch (err) {
+      if (cached) {
+        return cached.value as T;
+      }
+      throw err;
+    }
   }
 
   private async ensureAnonSessionToken(
@@ -379,6 +500,8 @@ export class CloudAestheticSearchClient {
         ? { subject_mode: input.subjectMode }
         : {}),
       ...(input.excludeWords?.length ? { exclude_words: input.excludeWords } : {}),
+      ...(input.excludeIds?.length ? { exclude_ids: input.excludeIds.slice(0, 200) } : {}),
+      ...(input.diversify !== undefined ? { diversify: input.diversify } : {}),
       ...(input.colors?.length ? { colors: input.colors } : {}),
       ...(input.sort ? { sort: input.sort } : {}),
       ...(input.seed !== undefined ? { seed: input.seed } : {}),
@@ -429,6 +552,42 @@ export class CloudAestheticSearchClient {
     };
   }
 
+  async searchVisualByImage(
+    input: PromptGalleryImageSearchInput,
+  ): Promise<PromptGalleryImageSearchResponse> {
+    const body = {
+      channel: "visual",
+      image_base64: input.imageBase64,
+      ...(input.q ? { q: input.q } : {}),
+      ...(input.negQuery ? { neg_query: input.negQuery } : {}),
+      ...(input.mixAlpha !== undefined ? { mix_alpha: input.mixAlpha } : {}),
+      ...(input.domain ? { domain: input.domain } : {}),
+      ...(input.purpose ? { purpose: input.purpose } : {}),
+      ...(input.style ? { style: input.style } : {}),
+      ...(input.aspect ? { aspect: input.aspect } : {}),
+      ...(input.tone ? { tone: input.tone } : {}),
+      ...(input.hue ? { hue: input.hue } : {}),
+      ...(input.excludeWords?.length ? { exclude_words: input.excludeWords } : {}),
+      ...(input.limit !== undefined ? { limit: input.limit } : {}),
+    };
+    const data = await this.requestJson<{
+      readonly searchId?: string | undefined;
+      readonly totalMatched?: number | undefined;
+      readonly items?: readonly CloudRawCard[] | undefined;
+      readonly nextCursor?: string | null | undefined;
+      readonly latencyMs?: number | undefined;
+      readonly encodeMs?: number | undefined;
+    }>("/v1/search-by-image", { method: "POST", body });
+    return {
+      items: (data.items ?? []).map(mapCloudCardToListItem),
+      nextCursor: data.nextCursor ?? null,
+      totalCount: data.totalMatched,
+      searchId: data.searchId,
+      latencyMs: data.latencyMs,
+      encodeMs: data.encodeMs,
+    };
+  }
+
   async getVisualItemPayload(
     id: string,
     searchId?: string,
@@ -450,7 +609,7 @@ export class CloudAestheticSearchClient {
   }
 
   async getVisualFacets(): Promise<PromptGalleryFacetsResponse> {
-    const data = await this.requestJson<{
+    const data = await this.requestJsonSwr<{
       readonly purposes?: ReadonlyArray<{ readonly value: string; readonly count: number }>;
       readonly styles?: ReadonlyArray<{ readonly value: string; readonly count: number }>;
       readonly aspects?: ReadonlyArray<{ readonly value: string; readonly count: number }>;
@@ -475,7 +634,7 @@ export class CloudAestheticSearchClient {
   }
 
   async getSchema(): Promise<CloudInspirationSchema> {
-    return this.requestJson<CloudInspirationSchema>("/v1/schema", { method: "GET" });
+    return this.requestJsonSwr<CloudInspirationSchema>("/v1/schema", { method: "GET" });
   }
 
   async searchChannel(
@@ -504,7 +663,7 @@ export class CloudAestheticSearchClient {
       ...(input.offset !== undefined ? { offset: input.offset } : {}),
       ...(input.limit !== undefined ? { limit: input.limit } : {}),
     };
-    return this.requestJson<WebInspirationResponse>("/v1/search", {
+    return this.requestJsonSwr<WebInspirationResponse>("/v1/search", {
       method: "POST",
       body,
       timeoutMs: options?.timeoutMs,
@@ -558,7 +717,7 @@ export class CloudAestheticSearchClient {
       ...(input.limit !== undefined ? { limit: input.limit } : {}),
       ...(input.includeCounts !== undefined ? { includeCounts: input.includeCounts } : {}),
     };
-    return this.requestJson<CloudDesignSystemSearchResponse>("/v1/design-systems/search", {
+    return this.requestJsonSwr<CloudDesignSystemSearchResponse>("/v1/design-systems/search", {
       method: "POST",
       body,
       timeoutMs: options?.timeoutMs,

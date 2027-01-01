@@ -17,7 +17,7 @@ import { finalizeDeclaredImageSlotsInHtml } from "../loom-design/streaming-image
 import type { UnifiedArtifactCanvasStore } from "./unified-artifact-pipeline.js";
 
 const LATE_IMAGE_WAIT_TIMEOUT_MS = 180_000;
-const DEFAULT_MAX_FINALIZE_IMAGE_SLOTS = 6;
+const DEFAULT_MAX_FINALIZE_IMAGE_SLOTS = Number.POSITIVE_INFINITY;
 
 export type UnifiedMediaWaitService = Pick<LoomMediaService, "waitForTask">;
 

@@ -200,6 +200,44 @@ export function loadSvgCraftDirective(
 }
 
 /**
+ * Loads the layered cross-medium Motion Director directive (`skills/dp-motion-director/SKILL.md`
+ * kernel, plus full on-demand web handbooks `01`..`04` when targeting `"web"`, or dedicated
+ * medium lens `app.md` / `slides.md` when targeting `"app"` / `"slides"`). Uses the shared
+ * `mtimeMs` hot-reload cache with ZERO text truncation so edits take effect immediately.
+ */
+export function loadMotionDirectorDirective(
+  medium: "web" | "slides" | "app" = "web",
+  motionRefsDirOverride?: string,
+  options?: {
+    readonly webRefs?: readonly MotionDirectorRefId[] | undefined;
+  },
+): string | undefined {
+  const refsDir = motionRefsDirOverride ?? resolveMotionDirectorReferencesDir();
+  if (!refsDir) return undefined;
+  const skillRoot = dirname(refsDir);
+  const rawKernel = readCachedMarkdownFile(join(skillRoot, "SKILL.md"), true);
+  const kernel = rawKernel ? stripSkillRoutingSection(rawKernel) : undefined;
+  const parts: string[] = [];
+  if (kernel?.trim()) parts.push(kernel.trim());
+
+  if (medium === "slides" || medium === "app") {
+    const lens = loadMotionDirectorMediumLens(medium, refsDir);
+    if (lens?.trim()) parts.push(lens.trim());
+  } else {
+    const requestedRefs: readonly MotionDirectorRefId[] =
+      options?.webRefs && options.webRefs.length > 0 ? options.webRefs : ["01"];
+    const seen = new Set<MotionDirectorRefId>();
+    for (const refId of requestedRefs) {
+      if (seen.has(refId)) continue;
+      seen.add(refId);
+      const doc = loadMotionDirectorReferenceMarkdown(refId, refsDir);
+      if (doc?.trim()) parts.push(doc.trim());
+    }
+  }
+  return parts.length > 0 ? parts.join("\n\n---\n\n") : undefined;
+}
+
+/**
  * Loads the layered cross-medium Visual & Media Director directive (`skills/dp-visual-director/SKILL.md`
  * kernel + the single matching medium lens `web` | `slides` | `video`).
  */

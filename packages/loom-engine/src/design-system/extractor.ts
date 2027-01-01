@@ -1,23 +1,34 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, extname, join } from "node:path";
 import { promisify } from "node:util";
 import type {
   DesignSystemAsset,
+  DesignSystemCaptureMode,
   DesignSystemDepth,
   DesignSystemExtractInput,
   DesignSystemPreviewFrame,
 } from "@designpod/canvas-contracts/design-system";
-import { pickLoomText } from "../locale-utils.js";
 import { getSharedLoomBrowserService } from "../browser/agent-browser-service.js";
+import { pickLoomText } from "../locale-utils.js";
 import { resolveFfmpegBinary } from "../web-design/video-hydrator.js";
-import { auditDesignSystemMarkdown } from "./compiler.js";
+import type {
+  ExtractedDesignEvidence,
+  WebDeepFrameRecord,
+  WebDeepStructureBundle,
+  WebEvalPayload,
+} from "./preprocessors.js";
 import {
-  type ExtractedDesignEvidence,
-  type WebDeepStructureBundle,
-  type WebEvalPayload,
   evidenceFromWebPayload,
   extractHtmlEvidence,
   extractImageEvidence,
@@ -30,6 +41,9 @@ import {
   writeTempMediaFile,
 } from "./preprocessors.js";
 import type { LoomDesignSystemStore } from "./store.js";
+import { buildV7FullDistillationPrompt, buildV7RepairPrompt } from "./v7-distill.prompt.js";
+import { buildPaletteSummary, classifyMotionPrimitives } from "./v7-motion-metrics.js";
+import { validateDistilledFullMarkdown } from "./v7-validator.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -65,7 +79,7 @@ export interface ExtractDesignSystemRequest {
   readonly extraTags?: readonly string[];
   /** Optional fetcher for remote `imageUrl` payloads (SSRF-guarded by API caller). */
   readonly fetchImageUrl?: (imageUrl: string) => Promise<RemoteImagePayload | null>;
-  /** Optional multimodal LLM runner enabling `captureMode: "deep"` -> `v6 full` capsule synthesis. */
+  /** Optional multimodal LLM runner enabling `captureMode: "deep"` -> `v7.7 full` capsule synthesis. */
   readonly runMultimodalPrompt?: DesignSystemMultimodalRunner;
 }
 
@@ -163,115 +177,39 @@ function unwrapMarkdownFences(raw: string): string {
   return inner;
 }
 
-function extractSourceDomain(rawUrl: string | undefined): string {
-  if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) return "";
-  try {
-    return new URL(rawUrl).hostname.replace(/^www\./i, "").toLowerCase();
-  } catch {
-    return "";
-  }
-}
-
 /**
- * Hard QA gate for LLM-distilled `v6.0` `depth: "full"` capsules.
- * Guarantees Canvas 6-Tab compatibility, >=3 modular Acts, zero hex inside Section 2,
- * and zero source-domain leakage before accepting the deep output.
+ * Backwards-compatible alias for the upgraded V7.7 + V6.0 full-capsule deterministic QA gate.
  */
-export function validateDistilledV6FullMarkdown(
-  markdown: string,
-  options?: { readonly sourceUrl?: string },
-): { readonly valid: boolean; readonly reasons: readonly string[] } {
-  const reasons: string[] = [];
-  const text = markdown.trim();
-  if (!text.startsWith("---")) {
-    return { valid: false, reasons: ["Missing YAML frontmatter"] };
-  }
-  const { parsed, audit } = auditDesignSystemMarkdown(text);
-  if (!parsed.v3 || parsed.v3.schema !== "loom.design-system/v6") {
-    reasons.push("Frontmatter must declare schema: loom.design-system/v6 / schema_version: 6.0");
-  }
-  if (parsed.v3?.depth !== "full") {
-    reasons.push('Frontmatter must resolve depth: "full"');
-  }
-  if (!audit.gates.yamlParsedOk || !audit.gates.frontmatterOk || audit.totalScore < 80) {
-    reasons.push(`Design system compiler audit failed (${audit.totalScore}/100)`);
-  }
-  if (!/##\s*1\.\s+/i.test(text) || !/##\s*2\.\s+/i.test(text)) {
-    reasons.push("Missing required Section 1 (Global World Kernel) or Section 2 (Modular Acts)");
-  }
-  const sec2Match = /##\s*2\.[^\n]*\n([\s\S]*?)(?=\n##\s*3\.|$)/i.exec(text);
-  const sec2Body = sec2Match?.[1] ?? "";
-  const actHeaders = sec2Body.match(/^###\s+Act\s+\d+/gim) ?? [];
-  if (actHeaders.length < 3) {
-    reasons.push(`Need at least 3 modular Acts in Section 2 (found ${actHeaders.length})`);
-  }
-  if (/#[0-9a-fA-F]{3,8}\b/.test(sec2Body)) {
-    reasons.push("Section 2 must not contain raw #HEX values (use Section 1 CSS variables only)");
-  }
-  const domain = extractSourceDomain(options?.sourceUrl);
-  if (domain && domain.length >= 5) {
-    const bodyWithoutFm = text.replace(/^---[\s\S]*?---/, "").toLowerCase();
-    if (bodyWithoutFm.includes(domain)) {
-      reasons.push(`Leaked source domain '${domain}' in template body`);
-    }
-  }
-  return { valid: reasons.length === 0, reasons };
-}
+export const validateDistilledV6FullMarkdown = validateDistilledFullMarkdown;
 
-function buildV6FullDistillationPrompt(input: {
-  readonly baselineVisualMarkdown: string;
-  readonly structure?: WebDeepStructureBundle;
-  readonly rawHtmlSnippet?: string;
-  readonly sourceUrl?: string;
-  readonly frameCount: number;
-}): string {
-  const fmMatch = /^---\r?\n([\s\S]*?)\r?\n---/.exec(input.baselineVisualMarkdown);
-  const baselineFm = (fmMatch?.[1] ?? "")
-    .replace(/^depth\s*:.*$/m, 'depth: "full"')
-    .trim();
-  const domainHint = extractSourceDomain(input.sourceUrl);
-  const structureBlock = input.structure
-    ? JSON.stringify(input.structure, null, 2).slice(0, 7000)
-    : undefined;
-  const htmlBlock = input.rawHtmlSnippet ? input.rawHtmlSnippet.slice(0, 14_000) : undefined;
-
-  return [
-    "You are a senior Swiss/awwwards web design architect compiling a **100% business-stripped, cross-industry reusable `v6.0` Full Web Template Capsule (`depth: \"full\"`)**.",
-    "",
-    "### MANDATORY OUTPUT CONTRACT (Return ONLY the raw Markdown document starting with `---`, NO explanations)",
-    "1. **Keep & Upgrade Frontmatter**: Start with the exact measured YAML tokens below (`colors`, `typography`, `rounded`, `spacing`, `motion`, `components`) so the visual card renders with 100% measured fidelity, keeping `schema: \"loom.design-system/v6\"`, `schema_version: \"6.0\"`, `depth: \"full\"`, `granularity: \"site\"`, adding `acts_total`, `act_roles`, `core_acts`, bilingual `tags` (EN + ZH), and concise pure-visual `aesthetic_summary` + `aesthetic_summary_zh` (ZERO code tokens like `gsap`, `border-radius`, `px;`, `rgba(` in summaries).",
-    "2. **Strict Business Stripping**: ZERO mentions of the source domain" +
-      (domainHint ? ` (\`${domainHint}\`)` : "") +
-      ", brand names, client logos, or original marketing copy in the body.",
-    "3. **Section Structure**:",
-    "   - `## 1. GLOBAL WORLD KERNEL`: Fixed 10-Token Semantic `:root` CSS contract (`--surface-base`, `--surface-subtle`, `--surface-invert`, `--surface-accent`, `--ink-primary`, `--ink-muted`, `--ink-invert`, `--ink-invert-muted`, `--ink-on-accent`, `--hairline`, `--radius-base`, `--ease-editorial`), master grid + `overflow-x: clip`, typography pairing & CJK optical scale, anti-AI-slop rules.",
-    "   - `## 2. MODULAR SELF-CONTAINED ACTS`: At least 4 concrete Acts formatted as `### Act N [CORE|SWAP|OPTIONAL | role: <slug> | span: <X.Xvh> | y_px: [start, end]]` with **Desktop Layout** (grid cols, gaps, ratios), **Mobile (`<768px`)** collapse rules, **Copy Budget**, **Art-Direction Media Slots** (lighting/material/contrast), and **Scoped Motion Kernel** inside valid ` ```js ` (GPU-only `transform`/`opacity`/`clip-path`).",
-    "   - **CRITICAL**: ZERO raw `#HEX` colors inside `## 2.` — consume ONLY Section 1 CSS variables!",
-    "   - `## 3. ELASTICITY & CROSS-TEMPLATE REMIX CONTRACT`: Spine / swap rules + responsive breakpoints.",
-    "",
-    "### MEASURED BASELINE FRONTMATTER (Preserve all measured hexes, fonts, radii, motion)",
-    "```yaml",
-    baselineFm,
-    "```",
-    ...(structureBlock
-      ? [
-          "",
-          `### MEASURED LIVE DOM STRUCTURE & SCROLL ACTS (${input.frameCount} viewport frame(s) attached)`,
-          "```json",
-          structureBlock,
-          "```",
-        ]
-      : []),
-    ...(htmlBlock
-      ? [
-          "",
-          "### SOURCE HTML STRUCTURE (Strip all business copy; distill pure spatial geometry, tokens, and motion)",
-          "```html",
-          htmlBlock,
-          "```",
-        ]
-      : []),
-  ].join("\n");
+function persistDeepPreviewFrames(
+  engineDataRoot: string,
+  spaceKey: string,
+  cover: { readonly url: string; readonly absPath: string } | undefined,
+  coverLabel: string,
+  frameRecords: readonly WebDeepFrameRecord[],
+): readonly DesignSystemPreviewFrame[] | undefined {
+  const frames: DesignSystemPreviewFrame[] = [];
+  const seenPaths = new Set<string>();
+  const hasHeroCover = Boolean(cover);
+  if (cover) {
+    frames.push({ url: cover.url, label: coverLabel, scrollRatio: 0 });
+    seenPaths.add(cover.absPath);
+  }
+  for (const rec of frameRecords) {
+    if (!existsSync(rec.path) || seenPaths.has(rec.path)) continue;
+    // Avoid duplicating Hero (`scrollRatio === 0`) when a clean cover frame is already persisted.
+    if (hasHeroCover && rec.scrollRatio === 0 && rec.yVh === 0) continue;
+    seenPaths.add(rec.path);
+    const copied = copyLocalImageToDesignSystemMedia(engineDataRoot, spaceKey, rec.path);
+    if (!copied) continue;
+    frames.push({
+      url: copied.url,
+      label: rec.label || `y=${rec.yVh}vh`,
+      scrollRatio: rec.scrollRatio,
+    });
+  }
+  return frames.length > 0 ? frames : undefined;
 }
 
 function mergeTags(
@@ -285,19 +223,32 @@ function mergeTags(
 
 /**
  * Unified Design System Extraction Engine (Single Source of Truth for API routes, Chat tools,
- * Browser canvas card, Browser detail workspace, Inspiration gallery, and local HTML cards).
+ * Browser canvas card, Browser detail workspace, Inspiration gallery, MCP server, and local HTML).
  *
- * - Always emits clean `loom.design-system/v6` (`schema_version: "6.0"`).
- * - `image` / `video` / `quick` web modes -> deterministic `depth: "visual"` (~1-3s, 0 LLM cost).
- * - `url` / `browser-session` / `browser-snapshot` / `html` with `captureMode: "deep"` and an
- *   available multimodal runner -> distills full multi-act `depth: "full"` v6 capsule with hard
- *   QA validation and automatic fallback to `depth: "visual"`.
+ * - Always produces a deterministic baseline (`loom.design-system/v6`, `depth: "visual"`).
+ * - `url` / `browser-session` / `browser-snapshot` / `html` default to `captureMode: "deep"`,
+ *   distilling a full multi-act `loom.design-system/v7` (`schema_version: "7.0"`, `depth: "full"`)
+ *   capsule with hard QA + repair, gracefully falling back to the visual baseline if unavailable.
  */
+/**
+ * Single Source of Truth for extraction depth policy across EVERY product & CLI entry point:
+ * - Web / browser / HTML modes default to `"deep"` (full V7.7 capsule) unless caller explicitly
+ *   requests `"quick"`.
+ * - Pure static image / video modes default to `"quick"` (deterministic visual tokens).
+ */
+export function resolveDefaultCaptureMode(
+  mode: DesignSystemExtractInput["mode"],
+  explicit?: DesignSystemCaptureMode,
+): DesignSystemCaptureMode {
+  if (explicit === "quick" || explicit === "deep") return explicit;
+  return mode === "image" || mode === "video" ? "quick" : "deep";
+}
+
 export async function extractDesignSystemAsset(
   req: ExtractDesignSystemRequest,
 ): Promise<ExtractDesignSystemResult> {
   const { store, engineDataRoot, spaceKey, input, locale } = req;
-  const captureMode = input.captureMode === "deep" ? "deep" : "quick";
+  const captureMode = resolveDefaultCaptureMode(input.mode, input.captureMode);
   const initialCover = saveCoverBase64ToDesignSystemMedia(
     engineDataRoot,
     spaceKey,
@@ -315,6 +266,7 @@ export async function extractDesignSystemAsset(
     let deepStructure: WebDeepStructureBundle | undefined;
     let deepHtmlSource: string | undefined;
     let deepFramePaths: string[] = [];
+    let deepFrameRecords: WebDeepFrameRecord[] = [];
     let supportsDeepFull = false;
 
     if (input.mode === "html") {
@@ -326,7 +278,9 @@ export async function extractDesignSystemAsset(
         throw new Error("html content or local HTML file path is required for html mode");
       }
       const sourceLabel =
-        req.sourceOverride || input.sourceLabel || (req.localFilePath ? basename(req.localFilePath) : "local-html");
+        req.sourceOverride ||
+        input.sourceLabel ||
+        (req.localFilePath ? basename(req.localFilePath) : "local-html");
       evidence = extractHtmlEvidence(rawHtml, {
         sourceLabel,
         ...(input.name ? { name: input.name } : {}),
@@ -364,6 +318,7 @@ export async function extractDesignSystemAsset(
           };
           deepStructure = deepRes.structure;
           deepFramePaths = [...deepRes.framePaths];
+          deepFrameRecords = [...(deepRes.frameRecords ?? [])];
         } else {
           throw new Error("use snapshot");
         }
@@ -373,7 +328,8 @@ export async function extractDesignSystemAsset(
           captureMode,
         });
       }
-      if (resolvedCover?.absPath && !deepFramePaths.includes(resolvedCover.absPath)) {
+      // Only prepend snapshot cover when headless deep capture yielded no frames (e.g. login-gated page).
+      if (deepFramePaths.length === 0 && resolvedCover?.absPath) {
         deepFramePaths.unshift(resolvedCover.absPath);
       }
     } else if (input.mode === "browser-session") {
@@ -426,6 +382,56 @@ export async function extractDesignSystemAsset(
       coverLabel = pickLoomText(locale, "浏览器视觉", "Browser Visual");
       modeFallbackTags = [pickLoomText(locale, "浏览器提取", "Browser extract")];
       if (resolvedCover?.absPath) deepFramePaths = [resolvedCover.absPath];
+      // Best-effort multi-screen V7.7 keyframe capture for public URLs without scrolling the user's open tab.
+      const isTestEnvSession = process.env.NODE_ENV === "test" || Boolean(process.env.VITEST);
+      const AUTH_WALL_RE = /\/(?:login|signin|sign-in|auth|sso|oauth)(?:[/?#]|$)/i;
+      if (captureMode === "deep" && !isTestEnvSession && resolvedLiveUrl) {
+        try {
+          const deepDir = mkdtempSync(join(tmpdir(), "loom-ds-deep-"));
+          cleanupDirs.push(deepDir);
+          const deepRes = await extractWebDeepCaptureViaAgentBrowser(resolvedLiveUrl, {
+            captureMode: "deep",
+            deepFramesDir: deepDir,
+          });
+          const redirectedToAuthWall =
+            !AUTH_WALL_RE.test(resolvedLiveUrl) &&
+            Boolean(deepRes.structure?.finalUrl && AUTH_WALL_RE.test(deepRes.structure.finalUrl));
+          if (!redirectedToAuthWall) {
+            if (deepRes.structure) {
+              deepStructure = deepRes.structure;
+            }
+            if (deepRes.framePaths.length > 0) {
+              // Replace single live-tab cover with the clean overlay-free multi-screen V7.7 sweep
+              // so Hero is never sent twice to the multimodal distiller.
+              deepFramePaths = [...deepRes.framePaths];
+            }
+            if (deepRes.frameRecords && deepRes.frameRecords.length > 0) {
+              deepFrameRecords = [...deepRes.frameRecords];
+            }
+          }
+        } catch {
+          // Keep live browser-session V7.7 probe + cover (essential for auth-gated / local pages).
+        }
+      }
+      if (deepStructure && (!deepStructure.palette || !deepStructure.motionPrimitives)) {
+        const palette = deepStructure.palette ?? buildPaletteSummary(deepStructure);
+        const classified = classifyMotionPrimitives({
+          motionLibsDetail: deepStructure.motionLibsDetail,
+          canvases: deepStructure.canvases,
+          layeredDepthStages: deepStructure.layeredDepthStages,
+          stickyTracks: deepStructure.stickyTracks,
+          videos: deepStructure.videos,
+          scrollTriggers: deepStructure.scrollTriggers,
+          opticalMasks: deepStructure.opticalMasks,
+          selectorTransitions: deepStructure.selectorTransitions,
+        });
+        deepStructure = {
+          ...deepStructure,
+          palette,
+          motionPrimitives: deepStructure.motionPrimitives ?? classified.motionPrimitives,
+          parsedMotionTracks: deepStructure.parsedMotionTracks ?? classified.parsedMotionTracks,
+        };
+      }
       supportsDeepFull = true;
     } else if (input.mode === "url") {
       if (!input.url || !/^https?:\/\//i.test(input.url.trim())) {
@@ -438,7 +444,12 @@ export async function extractDesignSystemAsset(
       modeFallbackTags = [pickLoomText(locale, "网页提取", "Web extract")];
 
       let fetchedCover: RemoteImagePayload | null = null;
-      if (!resolvedCover && input.imageUrl && req.fetchImageUrl && /^https?:\/\//i.test(input.imageUrl.trim())) {
+      if (
+        !resolvedCover &&
+        input.imageUrl &&
+        req.fetchImageUrl &&
+        /^https?:\/\//i.test(input.imageUrl.trim())
+      ) {
         fetchedCover = await req.fetchImageUrl(input.imageUrl.trim());
         if (fetchedCover) {
           resolvedCover = saveCoverBase64ToDesignSystemMedia(
@@ -464,14 +475,23 @@ export async function extractDesignSystemAsset(
       try {
         const deepRes = await extractWebDeepCaptureViaAgentBrowser(targetUrl, {
           captureMode,
-          ...(localShotPath ? { screenshotPath: localShotPath } : {}),
+          ...(!deepDir && localShotPath ? { screenshotPath: localShotPath } : {}),
           ...(deepDir ? { deepFramesDir: deepDir } : {}),
         });
         evidence = deepRes.evidence;
         deepStructure = deepRes.structure;
         deepFramePaths = [...deepRes.framePaths];
-        if (!resolvedCover && localShotPath && localShotUrl && existsSync(localShotPath)) {
-          resolvedCover = { url: localShotUrl, absPath: localShotPath };
+        deepFrameRecords = [...(deepRes.frameRecords ?? [])];
+        if (!resolvedCover) {
+          if (deepFrameRecords[0]?.path && existsSync(deepFrameRecords[0].path)) {
+            resolvedCover = copyLocalImageToDesignSystemMedia(
+              engineDataRoot,
+              spaceKey,
+              deepFrameRecords[0].path,
+            );
+          } else if (localShotPath && localShotUrl && existsSync(localShotPath)) {
+            resolvedCover = { url: localShotUrl, absPath: localShotPath };
+          }
         }
         supportsDeepFull = true;
       } catch (webErr) {
@@ -590,37 +610,78 @@ export async function extractDesignSystemAsset(
 
     if (captureMode === "deep" && supportsDeepFull && req.runMultimodalPrompt) {
       try {
-        const existingFrames = deepFramePaths.filter((p) => existsSync(p)).slice(0, 4);
-        const prompt = buildV6FullDistillationPrompt({
+        const existingFrames = deepFramePaths.filter((p) => existsSync(p));
+        const frameSummary = existingFrames.map((fp, idx) => {
+          const rec = deepFrameRecords.find((r) => r.path === fp);
+          return {
+            file: `kf_${String(idx).padStart(2, "0")}.webp`,
+            yVh: rec?.yVh ?? 0,
+            label: rec?.label || (idx === 0 ? "hero" : `screen-${idx}`),
+          };
+        });
+        const prompt = buildV7FullDistillationPrompt({
           baselineVisualMarkdown: baselineMarkdown,
           ...(deepStructure ? { structure: deepStructure } : {}),
           ...(deepHtmlSource ? { rawHtmlSnippet: deepHtmlSource } : {}),
           ...(resolvedLiveUrl ? { sourceUrl: resolvedLiveUrl } : {}),
+          ...(frameSummary.length > 0 ? { frameSummary } : {}),
           frameCount: existingFrames.length,
         });
         const rawLlm = await req.runMultimodalPrompt(
           prompt,
           existingFrames.length > 0 ? existingFrames : undefined,
-          { maxTokens: 6000, reasoning: "low" },
+          // Explicitly request full output budget (model-oneshot defaults to 1200 tokens when omitted,
+          // which would truncate V7.7 capsules; resolveCompletionMaxTokens clamps safely per model).
+          { reasoning: "medium", maxTokens: 65_536 },
         );
-        const candidateMd = unwrapMarkdownFences(rawLlm);
-        const qa = validateDistilledV6FullMarkdown(candidateMd, {
+        let candidateMd = unwrapMarkdownFences(rawLlm);
+        let qa = validateDistilledFullMarkdown(candidateMd, {
           ...(resolvedLiveUrl ? { sourceUrl: resolvedLiveUrl } : {}),
+          ...(deepStructure ? { structure: deepStructure } : {}),
         });
+        // Single targeted self-healing repair pass when deterministic V7.7 QA spots concrete defects.
+        if (!qa.valid && candidateMd.startsWith("---")) {
+          try {
+            const repairPrompt = buildV7RepairPrompt({
+              draftMarkdown: candidateMd,
+              reasons: qa.reasons,
+              ...(resolvedLiveUrl ? { sourceUrl: resolvedLiveUrl } : {}),
+            });
+            const repairedRaw = await req.runMultimodalPrompt(repairPrompt, undefined, {
+              reasoning: "medium",
+              maxTokens: 65_536,
+            });
+            const repairedCandidate = unwrapMarkdownFences(repairedRaw);
+            const repairedQa = validateDistilledFullMarkdown(repairedCandidate, {
+              ...(resolvedLiveUrl ? { sourceUrl: resolvedLiveUrl } : {}),
+              ...(deepStructure ? { structure: deepStructure } : {}),
+            });
+            if (repairedQa.valid) {
+              candidateMd = repairedCandidate;
+              qa = repairedQa;
+            }
+          } catch {
+            // Fall through to graceful visual fallback with original QA reasons.
+          }
+        }
         if (qa.valid) {
           finalMarkdown = candidateMd;
           extractedDepth = "full";
         } else {
-          fallbackReason = `deep-qa-fallback: ${qa.reasons.slice(0, 2).join("; ")}`;
+          fallbackReason = `deep-qa-fallback: ${qa.reasons.slice(0, 3).join("; ")}`;
         }
       } catch (err) {
         fallbackReason = `deep-llm-error: ${err instanceof Error ? err.message : String(err)}`;
       }
     }
 
-    const previewFrames: readonly DesignSystemPreviewFrame[] | undefined = resolvedCover
-      ? [{ url: resolvedCover.url, label: coverLabel, scrollRatio: 0 }]
-      : undefined;
+    const previewFrames = persistDeepPreviewFrames(
+      engineDataRoot,
+      spaceKey,
+      resolvedCover,
+      coverLabel,
+      deepFrameRecords,
+    );
 
     const asset = store.importMarkdown({
       markdown: finalMarkdown,

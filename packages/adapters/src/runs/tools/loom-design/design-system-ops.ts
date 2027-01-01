@@ -244,10 +244,12 @@ export async function getScopedDesignSystem(input: {
   const resolvedGranularity = asset.granularity || asset.parsed.v3?.granularity || "site";
 
   const previewImages: MultiToolImageInput[] = [];
-  // Route A (`depth: "full"`) is pure-text driven and does not need to drag source screenshots;
-  // Route B (`depth: "visual"`) attaches its visual reference image when the model supports vision.
-  if (ctx.computer?.modelSeesImages && resolvedDepth !== "full") {
-    const dsVisuals = await prepareDesignSystemReferenceImages(store, asset, { maxImages: 1 });
+  // Attach crisp real preview frames whenever the model supports vision (up to 2 frames for full
+  // specs so template selection sees the real medium/UI density instead of guessing from prose).
+  if (ctx.computer?.modelSeesImages) {
+    const dsVisuals = await prepareDesignSystemReferenceImages(store, asset, {
+      maxImages: resolvedDepth === "full" ? 2 : 1,
+    });
     for (let i = 0; i < dsVisuals.images.length; i += 1) {
       const img = dsVisuals.images[i]!;
       const label = dsVisuals.sliceLabels[i] ?? `${asset.name} (${img.name})`;

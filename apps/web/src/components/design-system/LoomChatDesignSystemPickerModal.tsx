@@ -5,6 +5,7 @@ import { useLingui } from "@lingui/react/macro";
 import { Check, X } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { resolveGalleryImageSources } from "../../lib/loom/gallery-image-url";
 import { loomDesignSystemsApi } from "../../lib/loom/loom-api-client";
 
 export interface LoomChatDesignSystemPickerModalProps {
@@ -24,6 +25,60 @@ function swatchesOf(item: DesignSystemAssetSummary): readonly string[] {
       : item.previewSwatches.map((s) => s.value);
   const valid = raw.filter((v) => /^#[0-9a-f]{3,8}$/i.test(v));
   return valid.length > 0 ? valid.slice(0, 4) : ["#141518", "#6C727B", "#F5F5F7", "#FFFFFF"];
+}
+
+function PickerCoverImage({
+  coverImageUrl,
+  isPreset,
+  alt,
+  displayFont,
+  ink,
+}: {
+  readonly coverImageUrl?: string | undefined;
+  readonly isPreset: boolean;
+  readonly alt: string;
+  readonly displayFont: string;
+  readonly ink: string;
+}) {
+  const sources = useMemo(
+    () => resolveGalleryImageSources(coverImageUrl, { allowDirectCdn: isPreset }),
+    [coverImageUrl, isPreset],
+  );
+  const [useFallback, setUseFallback] = useState(false);
+  const [broken, setBroken] = useState(false);
+  const src = useFallback ? sources.fallback : sources.primary;
+
+  if (!src || broken) {
+    return (
+      <div
+        className="absolute inset-0 flex h-full w-full items-center justify-center text-[30px] font-semibold tracking-[-0.04em]"
+        style={{
+          color: ink,
+          fontFamily: `"${displayFont}", sans-serif`,
+        }}
+      >
+        Aa
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      onError={() => {
+        if (!useFallback && sources.fallback && sources.fallback !== sources.primary) {
+          setUseFallback(true);
+          return;
+        }
+        setBroken(true);
+      }}
+      className="absolute inset-0 h-full w-full object-cover object-top"
+    />
+  );
 }
 
 export function LoomChatDesignSystemPickerModal({
@@ -362,24 +417,13 @@ export function LoomChatDesignSystemPickerModal({
                       }`}
                       style={{ backgroundColor: bg }}
                     >
-                      {item.coverImageUrl ? (
-                        <img
-                          src={item.coverImageUrl}
-                          alt={item.name}
-                          loading="lazy"
-                          className="absolute inset-0 h-full w-full object-cover object-top"
-                        />
-                      ) : (
-                        <div
-                          className="absolute inset-0 flex h-full w-full items-center justify-center text-[30px] font-semibold tracking-[-0.04em]"
-                          style={{
-                            color: ink,
-                            fontFamily: `"${item.displayFont}", sans-serif`,
-                          }}
-                        >
-                          Aa
-                        </div>
-                      )}
+                      <PickerCoverImage
+                        coverImageUrl={item.coverImageUrl}
+                        isPreset={item.isPreset}
+                        alt={item.name}
+                        displayFont={item.displayFont}
+                        ink={ink}
+                      />
                       {checked ? (
                         <span className="absolute top-2 right-2 flex size-5.5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
                           <Check className="size-3" />

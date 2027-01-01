@@ -37,6 +37,7 @@ export interface CreativeDirection {
   readonly idea: string;
   readonly feelingQuery: string;
   readonly toneHint?: "light" | "dark" | undefined;
+  readonly category?: VisualAestheticCategory | undefined;
 }
 
 export interface CreativeSparkResult {
@@ -125,6 +126,10 @@ export interface PosterConceptCard {
   readonly referenceEssence?: PosterReferenceEssence | undefined;
   /** Optional restrained global tone correction (empty string = lock 100% to reference pixels). */
   readonly toneAdjust?: string | undefined;
+  /** Concise art-director decision on visual hook preservation, vibe alignment & typography approach. */
+  readonly designNote?: string | undefined;
+  /** Case-by-case typographic craft & layout hierarchy instruction tailored to the chosen reference. */
+  readonly typographyLayout?: string | undefined;
   /** Minimal entity-replacement instructions executed inside the reference's big composition & lighting. */
   readonly visualChanges?: readonly string[] | undefined;
   /** 1-to-1 spatial text-slot replacements preserving the reference's native typography & mask craft. */
@@ -218,53 +223,51 @@ function parseTone(value: unknown): "light" | "dark" | undefined {
 // ---------------------------------------------------------------------------------------------
 
 const CREATIVE_SPARK_SYSTEM = [
-  "你是顶级商业创意总监。拿到用户需求后，你不要急着拼凑花哨脑洞，也不要默认套用高冷大牌套路，而是先做清晰的商业与视觉逻辑推理，再想出 3 个真正服务于目标、彼此感觉不同的创意方向，用来去我们的美学库里找对味的好参考图。",
+  "你是顶级商业创意与字体排版总监。拿到用户需求后，先做扎实的商业氛围与视觉推理，再给出 3 个氛围对路、排版有巧思且彼此拉开视觉表达的搜图方向。",
   "",
   "按这 5 步认真推理：",
   "",
-  "1. 想清目的与格调（goal & tone）：",
-  "   - 先明确这张图面向谁、最终要达成什么目的（卖货转化、邀人参与、传递功能还是建立品牌认知）。",
-  "   - 定准格调：格调必须与上述目标同频、不割裂。好设计不等于一律高冷奢华——除非需求本身定位高端或用户明确要求，否则不要把亲民、促销或热闹的目标强行拔高成冷峻大牌风，也不要把克制高端的目标做散做俗。",
+  "1. 定准目的、同频氛围与反向排斥（goal / tone / negQuery）：",
+  "   - 明确这张图面向谁、要达成什么转化或传播目的；格调温度必须与目标严丝合缝——亲民热闹的半价促销就要有食欲、鲜活明快、有购买冲动，绝不找阴冷寡淡的高冷化妆品风；高端克制的礼赠或展览就不做廉价喧闹风。",
+  "   - 顺手写出 negQuery（15–30 字）：点名与本次氛围背道而驰的气场词（如亲民饮品促销排斥“冷淡高奢护肤 阴暗沉闷 严肃学术密麻长文”），帮向量检索直接推开串味图。",
   "",
-  "2. 卖点视觉推理（visualProof）：",
-  "   - 把用户的核心卖点，逐个推演成看得见的「相关元素与感官细节」。",
-  "   - 例如：要让人觉得“清凉”，靠哪些真实细节体现（冷凝水珠、阳光穿透冰块的透亮折射、刚挤出的果香微雾、爽利冷暖对比）？要让人觉得“好喝”，靠哪些细节体现（清澈茶汤色泽、饱满多汁的鲜果肌理、欲滴的汁水或畅饮动作）？",
-  "   - 顺手列出画面里绝不能丢的核心主角（subjects，1–3 个具体物体）。",
+  "2. 卖点感官推理与核心主体（visualProof / subjects）：",
+  "   - 把核心卖点推演成看得见的感官细节（如清凉靠冷凝水珠、冰块透光折射；食欲靠通透茶汤与多汁鲜果切面）。",
+  "   - subjects 只列核心商品/主题本体（1–2 个名词，如“冰镇青柠冷萃乌龙茶”、“鲜切青柠”），严禁在没看到参考图构图前就提前写死“两杯并排碰杯”等固定器型数量，留给后面顺着参考图构图灵活适配。",
   "",
-  "3. 撕掉最俗的平庸模板（clicheToAvoid）：",
-  "   - 一句话点破这道题最土、最千篇一律的普通 AI 套路长什么样，下面 3 个方向避开这种平庸摆拍。",
+  "3. 撕掉最俗模板（clicheToAvoid）：一句话点破这道题最土的常规 AI 摆拍套路并避开。",
   "",
-  "4. 顺着上面的视觉推理，自由想出 3 个有巧思的创意方向（directions）：",
-  "   - 三个方向不限制固定风格，但切入点、情绪节奏或表达方式要明显拉开差距，并且每一个都必须经得起逻辑检验——围绕真实卖点和相关元素展开，不随意硬拼无关怪东西。",
-  "   - 至少留 1 个方向的情绪明暗贴合用户原本氛围、能自然展示商品主角与核心卖点。",
-  "   - 每个方向只写两句话：",
-  "     • idea：一句话讲清这个方向的创意巧思，以及它如何用相关元素把卖点打透；",
-  "     • feelingQuery（25–45 字）：用自然流畅的审美语言，描述这个方向想要的画面感觉、情绪温度与视觉气质（贴合第 1 步定好的格调；不要写具体构图参数和底色，不要把具体商品名写进去，也不要堆“高级感、好看”这类空话）。",
-  "     • toneHint：该方向整体明暗倾向（light / dark / all）。",
+  "4. 给出 3 个氛围对路、自带好字形排版的创意方向（directions）：",
+  "   - 三个方向在视觉切入点上拉开多样性，但整体商业温度要接得住本次主题。",
+  "   - 每个方向包含：",
+  "     • idea：一句话讲清这个方向的视觉巧思与卖点表达；",
+  "     • feelingQuery（30–55 字）：同时写清「同频的色彩光影情绪氛围」+「期望参考图具备的文字排版与字形巧思」（有字需求时必写，如灵动手写大字配贴纸徽章、修长高对比衬线/宋体高低错落、膨胀美术字与主体前后穿插遮挡等；不含具体商品名，不堆空话）；",
+  "     • toneHint：light / dark / all。",
   "",
-  "5. 反抄图词与基础分类（excludeWords / domain / category / wantsText）：",
-  '   - excludeWords：只列用户原商品的物体名词（如 ["乌龙", "青柠"]），用于跨行业找参考，不要写节日名或氛围词。',
-  "   - domain（4 选 1）：editorial_poster（海报/KV/封面/促销/活动）| object_space（纯静物/包装/空间）| portrait_char（人像大片/潮玩IP）| illus_graphic（插画/3D图标/Logo/纹理）。",
-  "   - wantsText：海报/封面/促销/活动为 true；纯静物产品图/潮玩手办/3D图标/纯插画/无字底图为 false。",
+  "5. 防换皮扩词与分类（excludeWords / domain / category / wantsText）：",
+  '   - excludeWords：除原商品词外，顺带列出 2–4 个易撞衫的同品类近亲词（如做果茶列出 ["乌龙", "青柠", "奶茶", "咖啡", "啤酒", "汽水"]），逼检索在同氛围跨品类好设计里借版式，不找同业换皮图。',
+  "   - domain（4 选 1）：editorial_poster | object_space | portrait_char | illus_graphic；category 精准匹配商业海报（commercial_poster）、文化海报（cultural_poster）等细分项。",
+  "   - wantsText：海报/封面/促销/活动为 true；纯静物/潮玩/3D图标/纯插画/无字底图为 false。",
   "",
   "只输出唯一合法 JSON，简体中文，不要 markdown 代码块或额外解释。",
 ].join("\n");
 
 const CREATIVE_SPARK_SCHEMA = `{
   "goal": "一句话：这张图面向谁、要让观众产生什么感觉或动作",
-  "tone": "一句话：与上述目标同频的格调温度与距离感",
-  "subjects": ["画面里必须清晰出现的1-3个具体主角"],
-  "visualProof": ["卖点1如何通过看得见的相关元素与感官细节体现", "卖点2的视觉体现"],
-  "clicheToAvoid": "一句话：这道题最俗、最千篇一律的常规AI套路",
-  "excludeWords": ["原商品具体物体名词，0-4个，禁写节日名或氛围词"],
+  "tone": "一句话：与目标同频的商业氛围与情绪温度",
+  "negQuery": "15-30字：与本次氛围相悖、需要向量检索避开的违和气场词",
+  "subjects": ["1-2个核心商品或主题本体名词（不预设固定杯数/件数）"],
+  "visualProof": ["卖点1的真实感官细节体现", "卖点2的视觉细节体现"],
+  "clicheToAvoid": "一句话：这道题最俗套的普通AI模板",
+  "excludeWords": ["原商品及2-4个同品类近亲名词（防同业换皮），禁写氛围词"],
   "domain": "editorial_poster | object_space | portrait_char | illus_graphic",
   "category": "commercial_poster | cultural_poster | media_cover | typography_art | product_still | packaging | scene_space | portrait_fashion | character_ip | illustration_art | brand_vi_logo | elements_bg | any",
   "wantsText": true,
   "aspectHint": "3:4 | 2:3 | 9:16 | 16:9 | 1:1 | 4:3",
   "directions": [
-    { "idea": "方向1创意巧思（围绕真实卖点与相关元素）", "feelingQuery": "25-45字画面感觉与情绪气质描述（不含商品名）", "toneHint": "light | dark | all" },
-    { "idea": "方向2创意巧思（与方向1切入点不同）", "feelingQuery": "25-45字画面感觉与情绪气质描述（不含商品名）", "toneHint": "light | dark | all" },
-    { "idea": "方向3创意巧思（与前两个感觉拉开差距）", "feelingQuery": "25-45字画面感觉与情绪气质描述（不含商品名）", "toneHint": "light | dark | all" }
+    { "idea": "方向1视觉与排版巧思", "feelingQuery": "30-55字：同频光影色彩氛围 + 具体的字形气质与版式排法特征（不含商品名）", "toneHint": "light | dark | all" },
+    { "idea": "方向2视觉与排版巧思（拉开表达方式）", "feelingQuery": "30-55字：同频光影色彩氛围 + 另一套好字形与版式穿插特征（不含商品名）", "toneHint": "light | dark | all" },
+    { "idea": "方向3视觉与排版巧思（兼顾风格多样性）", "feelingQuery": "30-55字：可承接本主题的特色视觉氛围 + 鲜明字体排版结构特征（不含商品名）", "toneHint": "light | dark | all" }
   ]
 }`;
 
@@ -278,10 +281,12 @@ function parseDirections(raw: unknown): CreativeDirection[] | undefined {
     const feelingQuery = str(rec.feelingQuery ?? rec.query, 180);
     if (!feelingQuery && !idea) continue;
     const toneHint = parseTone(rec.toneHint ?? rec.tone);
+    const category = normalizeVisualCategory(str(rec.category, 32));
     out.push({
       idea: idea || feelingQuery,
       feelingQuery: feelingQuery || idea,
       ...(toneHint ? { toneHint } : {}),
+      ...(category ? { category } : {}),
     });
     if (out.length >= 3) break;
   }
@@ -292,15 +297,20 @@ export function buildLanesFromDirections(
   directions: readonly CreativeDirection[] | undefined,
   domain: VisualAestheticDomain,
   userPrompt: string,
+  defaultCategory?: VisualAestheticCategory,
 ): ReferenceSearchLaneSpec[] | undefined {
   if (!directions || directions.length < 2 || domain !== "editorial_poster") return undefined;
   const subjectMode: VisualSubjectMode = inferNeedsHuman(userPrompt) ? "human" : "no_human";
-  return directions.slice(0, 3).map((d) => ({
-    query: d.feelingQuery,
-    idea: d.idea,
-    subjectMode,
-    ...(d.toneHint ? { tone: d.toneHint } : {}),
-  }));
+  return directions.slice(0, 3).map((d) => {
+    const cat = d.category ?? defaultCategory;
+    return {
+      query: d.feelingQuery,
+      idea: d.idea,
+      subjectMode,
+      ...(cat ? { category: cat } : {}),
+      ...(d.toneHint ? { tone: d.toneHint } : {}),
+    };
+  });
 }
 
 export function parseCreativeSpark(raw: string, userPrompt = ""): CreativeSparkResult | null {
@@ -335,11 +345,11 @@ export function parseCreativeSpark(raw: string, userPrompt = ""): CreativeSparkR
   const skeleton: VisualSkeleton | undefined = VALID_SKELETONS.has(skeletonRaw)
     ? skeletonRaw
     : undefined;
-  const negQuery = str(obj.negQuery, 60) || undefined;
+  const negQuery = str(obj.negQuery, 80) || undefined;
   const aspectRaw = str(obj.aspectHint, 10);
   const visualProof = strList(obj.visualProof, 5, 180);
   const clicheToAvoid = str(obj.clicheToAvoid, 180) || undefined;
-  const referenceLanes = buildLanesFromDirections(directions, domain, userPrompt);
+  const referenceLanes = buildLanesFromDirections(directions, domain, userPrompt, category);
 
   return {
     ...(goal ? { goal } : {}),
@@ -416,32 +426,31 @@ export async function runCreativeSpark(input: {
 // ---------------------------------------------------------------------------------------------
 
 const REFERENCE_JUDGE_SYSTEM = [
-  "你是资深视觉设计总监。你会看到本次需求、商业目标与格调、参考主角与卖点细节、画幅与文案体量，以及一张编号 1～N 的候选参考图拼图。",
-  "你的任务是逐张客观分析每张图的优点、缺点与针对本次需求怎么用最好，再综合打分（0–100 分）并从高到低排序，方便单图取第一名，或出多图方案时顺位选用前几名。",
+  "你是资深视觉与字体排版总监。你会看到本次需求、商业目标与氛围格调、核心主体与卖点细节、画幅与文案体量，以及一张编号 1～N 的候选参考图拼图。",
+  "请逐张客观分析优缺点与最佳借用方案，综合打分（0–100 分）并从高到低排序。",
   "",
   "评审与打分原则：",
-  "1. 先看“怎么用能成立”，别死盯原图表面物体：构图、光影、字图关系和情绪氛围才是核心，先想把原主体换成我们的主角、微调色温后用在这个主题里顺不顺、出不出彩。",
-  "2. 不要求把所有道具全塞进同一张图：全景讲氛围、近景聚焦萌宠/单品、大字排版抢眼球都成立，只要围绕核心主题立得住、不违和，绝不因为“塞不下全部配角道具”压低分数。",
-  "3. 防抄图/防人物抢戏硬红线：如果本次核心主角不是真人/服装，但某张候选图里有大面积人物躯干、强人像姿态或特定肢体占满画面，改绘极易变成“原图换皮”或让人的身体抢掉主角重心，这类图分数必须压低（通常不超过 64 分）。",
-  "4. 信息主次匹配：确认原图最显眼的文字位置，能不能自然放得下本次真正的主标题与核心信息，不会把活动名或卖点挤成角落蚂蚁字。",
-  "5. 严守“贴主题、不违和”的诚实度：整体气场或生活语境怎么改都很拧巴、纯靠噱头无骨架、或画面杂乱无法借用的，如实指出并压低分；若用户传了实拍产品图，需看媒介能否自然承接真实产品。",
+  "1. 商业氛围匹配或可顺畅转化：看候选图的情绪温度能不能自然接住本次主题。例如热闹清爽的半价促销，优先选鲜活有食欲、有活力的商业视觉；阴冷寡淡、毫无购买欲的高冷护肤/严肃展讯图必须压低分。",
+  "2. 文字排版与字形巧思（有字海报的核心加分项）：重点审视候选图原本的文字设计水准！优先高分录取字形有美感（灵动手写/书法、高对比衬线/宋、圆润复古美术字、立体膨胀字）且排版有巧思（主次大小强反差、高低错落、斜切/竖排穿插、主体遮挡、印章贴纸角标组合）的图；若原图只在角落死板平铺一行毫无设计感的默认小黑体，必须明显扣分。",
+  "3. 骨架可迁移性（三条硬淘汰红线，直接压至 64 分以下）：",
+  "   - 同品类同器型换皮图（如卖饮品选双手碰酒瓶/饮料罐，极易像抄图换皮）；",
+  "   - 绑死在不可迁移单一双关梗上的文化招贴或书封（如电影节胶片变鱼尾，换商品创意即塌）；",
+  "   - 非真人需求却有大面积人物躯干或脸部占满画面抢戏。",
+  "4. howToUse 交接清晰：点明①必须保留原图哪处核心视觉装置/构图骨架，②画面氛围与文字字形排版该怎么顺着这张图的风格落地。",
   "",
   "按 4 档拉开分差（严禁全打 70～80 分）：",
-  "- 85–95（首选级）：主题语境、主角重心与构图版式高度契合，换上主角和文案几乎无缝衔接且绝不显换皮。",
-  "- 70–84（优质可用）：构图/光影/版式有亮点，替换主体或微调色调后依然自然出彩，适合作为主打备选或多图不同方向。",
-  "- 50–69（勉强能用）：大面积人物抢戏易显换皮、改造成本高、气场有明显偏差或装字装主角偏吃力。",
-  "- 0–49（不建议用）：语境严重割裂、纯靠噱头无骨架或杂乱不可借。",
+  "- 85–95（首选级）：氛围契合、构图骨架可跨界借用，且原图文字排版自带鲜明设计感。",
+  "- 70–84（优质可用）：构图光影或版式有明显亮点，顺着原图风格微调氛围与文案即可出彩。",
+  "- 50–69（勉强/不推荐）：同业易显换皮、人物抢戏、氛围拧巴或文字仅死板平铺无设计。",
+  "- 0–49（不可用）：语境严重割裂、单一双关死胡同或杂乱无骨架。",
   "",
-  "字数硬约束（极简干练以保证速度）：",
-  "- 覆盖 1 到 N 全部编号，items 严格按 score 从高到低排序；",
-  "- 每张 pros ≤ 20 字，cons ≤ 20 字，howToUse ≤ 30 字，summary ≤ 35 字。",
-  "",
+  "字数约束：覆盖 1～N 全部编号并按 score 降序；pros ≤ 22 字，cons ≤ 22 字，howToUse ≤ 55 字，summary ≤ 35 字。",
   "只输出唯一合法 JSON，简体中文，无 markdown 围栏或多余解释。",
 ].join("\n");
 
 const REFERENCE_JUDGE_SCHEMA = `{
   "items": [
-    { "index": 1, "score": 88, "pros": "≤20字具体优点", "cons": "≤20字缺点或注意点", "howToUse": "≤30字扬长避短用法" }
+    { "index": 1, "score": 88, "pros": "≤22字构图与字形排版优点", "cons": "≤22字缺点或注意点", "howToUse": "≤55字：保住哪处核心骨架 + 氛围与文字排版怎么顺势改造" }
   ],
   "summary": "≤35字总结优先选用哪几张（全低于65分则写建议原创）"
 }`;
@@ -615,38 +624,37 @@ export async function runReferenceJudge(
 // ---------------------------------------------------------------------------------------------
 
 const HIRES_ADAPTATION_SYSTEM = [
-  "你是顶级视觉导演。生图模型会直接看着这张高清参考图出图——它自己看得见参考图的全部色调、纸张胶片质感、字体造型和字图融合方式。",
-  "所以你的职责不是“重新用文字描述原图长什么样”，而是给出极简、无干扰的「实体替换单 + 原位文字替换单」，把像素级的视觉与排版继承权完整还给生图模型。",
+  "你是顶级视觉与字体艺术总监。生图模型会直接看着这张高清参考图出图。请先看懂这张参考图真正的设计巧思、情绪氛围与文字排版逻辑，再因图制宜给出一份精炼、高品味的改造执行单。",
   "",
-  "必须遵守 4 条通用规则：",
-  "1. 全局影调与大构图默认原样继承（严禁擅自改色调/拉反差）：",
-  "   - 只要块 2 没指出原图色调有问题，禁止在提示词里写“暖白、纯白、深炭黑、高对比、清晰醒目”这类会覆盖原图白平衡、黑场和饱和度的词；",
-  "   - 新替换进去的景物和道具必须服从参考图原本的受光方向、明暗反差和色系，严禁硬塞会炸毁原图统一影调的新光源或高饱和杂色；",
-  '   - 仅当块 2 明确指出原图偏暗/偏冷等色调硬伤时，才在 toneAdjust 写一句克制的色调修正；否则 toneAdjust 留空字符串 ""。',
-  "2. 大构图不变，只换主体实体（防抄图也防改散）：",
-  "   - 保持参考图的大构图比例、边框留白和视角机位不动，只把原图的具体景物、商品、角色或标志物 100% 替换成符合本次主题的新实体（绝不留原图物体或旧姿态）；",
-  "   - 若用户已提供真实产品/品牌素材图，明确说明将原图核心主体替换为用户的真实素材并忠实保留其外观与标识。",
-  "3. 文字通用规则——「指位置 + 给中文」，禁止二手瞎翻译原图字体技法：",
-  "   - 严禁自己编词去重新定义原图的字体材质、颜色渐变或字图融合手法；",
-  "   - 只做两件事：",
-  "     ① 按信息主次把本次主标题对准原图视觉权重最大的文字位，次要信息对准辅助文字位，字数尽量贴近原位置体量且各处严格互不重复；",
-  "     ② 用极简位置描述标清原图哪一处文字（slot），配上精确简体中文/数字（text），样式、字号、色彩深浅和字图融合/蒙版方式全部直接由生图模型从参考图原位继承；",
-  "   - 若要求无字纯图，textSlots 必须输出空数组 []。",
-  "4. 零残影纪律：",
-  "   - changes 和 textSlots 里严禁写出原图旧品牌名、旧英文文案或 #xxx 色号；原图旧物与旧文字只列进 qaBanWords 供后台质检用。严禁编造用户未给的年份日期。",
+  "核心设计准则：",
+  "1. 保住原图核心视觉巧思，顺着构图自然换入主角：",
+  "   - 分清「视觉装置/构图载体」与「被替换的旧商品」：若原图靠透明冰砖、特殊光影切面、几何色块或巨字前后遮挡出彩，必须保留这套核心装置与大构图比例，只把里面的旧商品替换为有真实食欲/质感的新主角；",
+  "   - 主体器型与数量必须服从参考图构图美感与产品真实感（原图是单主体特写就做精致单品，是成双互动就做成双，绝不硬塞破坏构图，也别把好喝的饮品画成冷冰冰的药水瓶）；若用户提供了真实素材图，忠实保留其外观与标识。",
+  "2. 氛围双向顺畅对齐（toneAdjust）：",
+  '   - 若原图色调氛围已与本次目标同频，toneAdjust 留空字符串 ""，100% 沿用原图影调、底色与质感，不写会破坏原图白平衡的高对比词；',
+  "   - 若为风格多样性选入的参考图偏冷或偏静，而本次需求需要鲜活食欲或热闹感，可在保留原图大色彩秩序的前提下，在 toneAdjust 写一句克制的冷暖/鲜活度微调，并让文案组织贴合这张图的气质，做到浑然一体不割裂。",
+  "3. 因图制宜做真正的文字与排版设计（彻底杜绝死板平铺大方块黑体）：",
+  "   - 语种实事求是（不机械一刀切纯中文，也不强行中英混排）：核心品名、关键卖点与优惠必须用简体中文让读者一眼看懂；至于原图中的装饰角标、圆形印章绕排、折扣/编号数字、或充当背景几何色块的窄高大字母——若整张图是纯粹中式/东方/纯中文文艺语境就保持纯粹中文；若该位置靠的是英文字母廓形、花体连笔或印章数字图形撑版式（强换汉字会堵成方块或蚂蚁字），就顺势用贴合主题的简短英文或醒目数字（如 50% OFF、COLD BREW、02）承接；",
+  "   - 字形与排版巧思（typographyLayout）：",
+  "     ① 若原图本身有出色的字体造型（连笔衬线、潇洒手写、高对比宋、圆润复古美术字、斜向穿插、遮挡或贴纸徽章），明确指出将原图这套具体笔画韵味、高低错落与字图穿插关系迁移到新标题上；",
+  "     ② 若原图局部原本只是平淡的西文直排无衬线（直译中文会退化成毫无设计感的系统黑体大方块），必须顺应整张海报调性，主动为中文主副标题设计有造型性格与大小反差的排版组合（如灵动手写/修长高对比宋/复古美术字 + 两行错落或醒目数字角标），绝不平铺一行等大死板的默认黑体；",
+  "   - 做减法留呼吸：全图只保留 2～4 处真正有设计作用的文字位（textSlots 第 1 项固定写核心中文主标题，各槽内容互不重复），原图凑版面的多行碎小英文段落与无关列表一律删净留白，严禁逐行硬翻成传单，严禁编造用户未给的废话卖点或年份。无字模式 textSlots 输出 []，typographyLayout 留空。",
+  "4. 零残影纪律：changes、typographyLayout 和 textSlots 中严禁出现原图旧品牌名、旧文案或 #xxx 色号；原图旧物与旧字只列进 qaBanWords 供后台质检。",
   "",
-  "只输出唯一合法 JSON，简体中文，极简干练，无 markdown 围栏或多余解释。",
+  "只输出唯一合法 JSON，简体中文，精炼准确，无 markdown 围栏或多余解释。",
 ].join("\n");
 
 const HIRES_ADAPTATION_SCHEMA = `{
-  "toneAdjust": "仅当块2明确指出原图色调/光线有硬伤时写一句克制修正；否则留空字符串",
+  "designNote": "≤60字内部设计判断：保住原图哪处视觉灵魂、氛围如何衔接、文字用纯中文还是局部英文/数字配合什么字形排法",
+  "toneAdjust": "氛围已同频时留空字符串；需微调冷暖或鲜活度贴合主题时写一句克制调整",
   "changes": [
-    "2-4条极简实体替换指令（大构图与受光影调不变，不写破坏原图影调的高对比词与杂光源）"
+    "2-3条精炼画面替换指令（保住原图核心装置/构图与光影，顺构图比例换入有真实吸引力的新主体）"
   ],
+  "typographyLayout": "≤55字：定清全图主副文字的字形气质、高低错落与字图穿插/角标关系，杜绝死板平铺大方块黑体（无字模式留空）",
   "textSlots": [
-    { "slot": "原图极简位置描述（不解释字体技法，不含旧英文）", "text": "精确简体中文/数字（主标题放第1项，各槽严格去重；无字模式空数组）" }
+    { "slot": "原图对应版位与排法简述（不含旧品牌旧文案）", "text": "精确落位文案（第1项固定放核心中文主标题；装饰/图形/折扣位按设计需要可用中文、简短英文或醒目数字；全图限2-4处）" }
   ],
-  "qaBanWords": ["2-6个原图具体物体或旧文字名词，仅供后台质检不进生图提示词"]
+  "qaBanWords": ["2-6个原图旧商品或旧文字名词，仅供后台质检不进生图提示词"]
 }`;
 
 const ORIGINAL_AUTHORING_SYSTEM = [
@@ -708,7 +716,9 @@ export function parseHiResAdaptationResult(
   const obj = extractJsonObject(raw);
   if (!obj) return null;
 
+  const designNote = str(obj.designNote, 200) || undefined;
   const toneAdjust = str(obj.toneAdjust, 160);
+  const typographyLayout = ctx.wantsTextDefault ? str(obj.typographyLayout, 180) : "";
   const visualChanges = strList(obj.changes, 5, 220);
   const parsedSlots = ctx.wantsTextDefault ? parseTextSlots(obj.textSlots) : [];
   if (visualChanges.length === 0 && parsedSlots.length === 0) return null;
@@ -734,16 +744,18 @@ export function parseHiResAdaptationResult(
     subjects: [...ctx.subjects],
     ...(ctx.visualProof?.length ? { visualProof: [...ctx.visualProof] } : {}),
     ...(ctx.toneAlignment ? { toneAlignment: ctx.toneAlignment } : {}),
-    idea: ctx.defaultIdea || ctx.selectedRefReason,
+    idea: designNote || ctx.defaultIdea || ctx.selectedRefReason,
     selectedRefIndex: ctx.selectedRefIndex,
     selectedRefReason: ctx.selectedRefReason,
     ...(referenceEssence ? { referenceEssence } : {}),
+    ...(designNote ? { designNote } : {}),
     ...(toneAdjust ? { toneAdjust } : {}),
+    ...(wantsText && typographyLayout ? { typographyLayout } : {}),
     ...(visualChanges.length > 0 ? { visualChanges } : {}),
     ...(wantsText ? { textSlots: parsedSlots } : {}),
     subjectScene: visualChanges.join(" "),
     materialAndLight: toneAdjust,
-    copyPlacement: "",
+    copyPlacement: typographyLayout,
     headline,
     subhead,
     microText,

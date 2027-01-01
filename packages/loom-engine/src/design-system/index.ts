@@ -5,3 +5,8 @@ export * from "./l2-asset-retrieval.js";
 export * from "./preprocessors.js";
 export * from "./presets.js";
 export * from "./store.js";
+export * from "./v7-distill.prompt.js";
+export * from "./v7-frame-filter.js";
+export * from "./v7-motion-metrics.js";
+export * from "./v7-validator.js";
+export * from "./v7-web-probes.js";

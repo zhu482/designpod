@@ -465,12 +465,15 @@ export async function handleDesignSystemTool(
     if (!url || !/^https?:\/\//i.test(url)) {
       return errResult("A valid http(s) url is required for action='extract_from_url'.");
     }
+    const rawCaptureMode = cleanStr(args.capture_mode);
     const extracted = await ctx.runtime.extractDesignSystem({
       spaceId: scope.spaceId,
       userId: ctx.caller.userId,
       url,
       name: cleanStr(args.name) || undefined,
-      captureMode: cleanStr(args.capture_mode) === "deep" ? "deep" : "quick",
+      ...(rawCaptureMode === "quick" || rawCaptureMode === "deep"
+        ? { captureMode: rawCaptureMode }
+        : {}),
       locale: ctx.locale,
     });
     return okResult({

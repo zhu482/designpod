@@ -167,14 +167,17 @@ export function composeReferenceAdaptationPrompt(
     parts.push(`完全清除图${refNum}所有原有文字与标识，画面内严禁出现任何文字、字母、数字或水印。`);
   } else if (card.textSlots && card.textSlots.length > 0) {
     const slotLines = card.textSlots.map((s) => `- ${cleanClause(s.slot)} → 「${s.text}」`);
+    const layoutLine = card.typographyLayout?.trim()
+      ? `\n整体字形与排版设计：${sentence(cleanClause(card.typographyLayout))}`
+      : "";
     parts.push(
-      `文字原位替换（完全清除图${refNum}原有全部文字与标识，直接沿用图${refNum}对应位置原本的字体风格、字号比例、色彩质感与字图融合方式，仅将内容逐字替换为以下简体中文/数字，笔画完整不增删）：\n${slotLines.join("\n")}`,
+      `文字原位替换与排版设计（完全清除图${refNum}原有全部文字、标识及未列出的细碎装饰段落，留作干净呼吸空间；承接图${refNum}的版式秩序、色彩质感与字图融合关系，绝不退化为死板等大平铺黑体，仅在以下版位清晰准确呈现对应文字）：${layoutLine}\n${slotLines.join("\n")}`,
     );
   } else {
     const copyLines = buildCopyLines(card);
     if (copyLines.length > 0) {
       parts.push(
-        `文字原位替换（完全清除图${refNum}原有全部文字与标识，直接沿用图${refNum}原有字体风格与版位，仅替换为以下简体中文/数字，笔画完整不增删）：\n${copyLines.join("\n")}`,
+        `文字原位替换与排版设计（完全清除图${refNum}原有全部文字与标识，沿用图${refNum}原有版式秩序与字形美感，仅呈现以下文字，字符与笔画完整不增删）：\n${copyLines.join("\n")}`,
       );
     }
   }

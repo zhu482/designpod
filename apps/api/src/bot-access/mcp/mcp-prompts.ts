@@ -9,8 +9,8 @@ export function registerDesignPodPrompts(server: McpServer, locale: LoomLocale):
     {
       description: pickLoomText(
         locale,
-        "结合 V6 DESIGN.md、工艺手册、动效库与真实生图，打造高质感页面或组件。",
-        "Build a high-craft webpage or UI using a V6 DESIGN.md spec, craft handbooks, Motion Library block, and real generated imagery.",
+        "结合 V7.7 DESIGN.md、工艺手册、动效库与真实生图，打造高质感页面或组件。",
+        "Build a high-craft webpage or UI using a V7.7 DESIGN.md spec, craft handbooks, Motion Library block, and real generated imagery.",
       ),
       argsSchema: {
         topic: z.string().describe("Page or component goal"),
@@ -28,12 +28,12 @@ export function registerDesignPodPrompts(server: McpServer, locale: LoomLocale):
               `请围绕「${topic}」打造高质感页面：1) 先读 designpod://craft/dp-web-design/web-engineering-floor.md 与 designpod://habits 对齐工艺与审美红线；2) ${
                 design_system_id
                   ? `读取 designpod://design-systems/${design_system_id} 与 designpod://design-systems/${design_system_id}/tokens.css`
-                  : `调用 designpod_design_system(action="list") 选定一套 V6 DESIGN.md 规范并读取其 tokens.css`
+                  : `调用 designpod_design_system(action="list") 选定一套 V7.7 DESIGN.md 规范并读取其 tokens.css`
               }；3) 用 designpod_inspiration(action="search_motion", medium="web") 挑 1 个标志性动效块并用 get_motion 拿完整代码；4) 用 designpod_media(action="generate_image") 生成核心视觉配图替代占位图；5) 完成后同步写入 DesignPod 画布（designpod_canvas_write）。`,
               `Build a high-craft UI for "${topic}": 1) Read designpod://craft/dp-web-design/web-engineering-floor.md and designpod://habits to lock craft and taste guardrails; 2) ${
                 design_system_id
                   ? `Read designpod://design-systems/${design_system_id} and designpod://design-systems/${design_system_id}/tokens.css`
-                  : `Pick a fitting V6 DESIGN.md via designpod_design_system(action="list") and read its tokens.css`
+                  : `Pick a fitting V7.7 DESIGN.md via designpod_design_system(action="list") and read its tokens.css`
               }; 3) Pick 1 signature motion block via designpod_inspiration(action="search_motion", medium="web") + get_motion; 4) Generate real hero visuals via designpod_media(action="generate_image"); 5) Place the finished artifact onto the live canvas with designpod_canvas_write.`,
             ),
           },
@@ -47,8 +47,8 @@ export function registerDesignPodPrompts(server: McpServer, locale: LoomLocale):
     {
       description: pickLoomText(
         locale,
-        "从参考网站 URL 提取完整 V6 DESIGN.md 设计规范并保存到当前空间。",
-        "Extract a complete V6 DESIGN.md design system from a reference website URL and save it to your Space.",
+        "从参考网站 URL 提取完整 V7.7 DESIGN.md 设计规范并保存到当前空间。",
+        "Extract a complete V7.7 DESIGN.md design system from a reference website URL and save it to your Space.",
       ),
       argsSchema: {
         url: z.string().describe("Reference http(s) website URL"),
@@ -65,10 +65,10 @@ export function registerDesignPodPrompts(server: McpServer, locale: LoomLocale):
               locale,
               `请调用 designpod_design_system(action="extract_from_url", url="${url}"${
                 name ? `, name="${name}"` : ""
-              }) 提取完整 V6 DESIGN.md 设计规范，并读取生成的 tokens.css 总结色彩、字体、圆角与版式 Token。`,
+              }) 提取完整 V7.7 DESIGN.md 设计规范，并读取生成的 tokens.css 总结色彩、字体、圆角与版式 Token。`,
               `Call designpod_design_system(action="extract_from_url", url="${url}"${
                 name ? `, name="${name}"` : ""
-              }) to extract a complete V6 DESIGN.md spec, then inspect its generated tokens.css and summarize the key color, typography, radius, and layout tokens.`,
+              }) to extract a complete V7.7 DESIGN.md spec, then inspect its generated tokens.css and summarize the key color, typography, radius, and layout tokens.`,
             ),
           },
         },

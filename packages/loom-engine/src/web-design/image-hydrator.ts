@@ -359,7 +359,10 @@ export async function hydrateLoomImagesInHtml(
     req: LoomImageSlotRequest;
   }> = [];
 
-  const maxSlots = Math.max(1, Math.min(8, options?.maxSlots ?? 6));
+  const maxSlots =
+    options?.maxSlots !== undefined && Number.isFinite(options.maxSlots)
+      ? Math.max(1, Math.round(options.maxSlots))
+      : Number.POSITIVE_INFINITY;
   for (const m of html.matchAll(IMAGE_SLOT_RE)) {
     const attrs = m[1] || "";
     const rawPrompt = (m[2] || m[3] || "").trim();

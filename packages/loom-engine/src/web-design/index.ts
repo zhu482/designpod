@@ -44,6 +44,26 @@ const HALLUCINATED_STOCK_BG_URL_RE =
   /url\(\s*["']?https?:\/\/(?:[a-z0-9-]+\.)?(?:unsplash\.com|placehold\.co|picsum\.photos|via\.placeholder\.com|placeholder\.com|dummyimage\.com)[^)"']*["']?\s*\)/gi;
 
 /**
+ * Strips dead `<video>` shells that carry neither a real `src`/`<source>` nor a pending
+ * `data-loom-video-prompt` (so disabled-video runs never ship hollow black `<video>` boxes
+ * while active `full-media` video hydration slots remain intact).
+ */
+export function stripEmptyUnhydratedVideoSlots(html: string): string {
+  if (!html || !/<video\b/i.test(html)) return html;
+  return html.replace(
+    /(<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>|<textarea\b[^>]*>[\s\S]*?<\/textarea>)|<video\b([^>]*)>([\s\S]*?)<\/video>/gi,
+    (full, skip: string | undefined, attrs: string | undefined, inner: string | undefined) => {
+      if (skip !== undefined || attrs === undefined || inner === undefined) return full;
+      const hasSrc = /\bsrc\s*=\s*(?:"[^"]+"|'[^']+')/i.test(attrs);
+      const hasSourceChild = /<source\b[^>]*\bsrc\s*=/i.test(inner);
+      const hasPendingPrompt = /\bdata-loom-video-prompt\s*=\s*(?:"[^"]+"|'[^']+')/i.test(attrs);
+      if (hasSrc || hasSourceChild || hasPendingPrompt) return full;
+      return "";
+    },
+  );
+}
+
+/**
  * Strips hallucinated external placeholder/stock image URLs (unsplash/placehold/picsum)
  * so generated webpages and slide decks never ship broken third-party `<img>` boxes.
  */
@@ -165,7 +185,7 @@ export async function postProcessGeneratedWebpageHtml(
     ...(options?.maxImageSlots !== undefined ? { maxSlots: options.maxImageSlots } : {}),
   });
   const sanitizedImagesHtml = optimizeGeneratedWebpageRuntimeHtml(
-    stripHallucinatedExternalStockImages(imageRes.html),
+    stripEmptyUnhydratedVideoSlots(stripHallucinatedExternalStockImages(imageRes.html)),
   );
   const fontRes = injectWebFontsIntoHtml(sanitizedImagesHtml, {
     pairing: options?.fontPairing,

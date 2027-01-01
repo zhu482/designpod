@@ -209,12 +209,31 @@ export type DesignSystemDepth = "full" | "visual";
 
 export type DesignSystemGranularity = "site" | "section";
 
+export type DesignSystemPageArchetype =
+  | "product-flagship"
+  | "saas-tool"
+  | "brand-commerce"
+  | "editorial-story"
+  | "studio-portfolio";
+
 export interface DesignSystemV3Blueprint {
-  readonly schema: "loom.design-system/v3" | "loom.design-system/v4" | "loom.design-system/v6";
+  readonly schema:
+    | "loom.design-system/v3"
+    | "loom.design-system/v4"
+    | "loom.design-system/v6"
+    | "loom.design-system/v7";
   /** L2 2x2 depth: `full` carries modular acts & native motion; `visual` carries visual tokens/skin only. */
   readonly depth?: DesignSystemDepth;
   /** L2 2x2 granularity: whole-site specification vs single reusable section module. */
   readonly granularity?: DesignSystemGranularity;
+  /** Standardized 5-way page archetype for high-precision routing before vibe scoring. */
+  readonly pageArchetype?: DesignSystemPageArchetype;
+  /** Detected semantic section blocks (e.g. pricing, faq-accordion, comparison, marquee). */
+  readonly sectionBlocks?: readonly string[];
+  /** Live-measured motion primitives (e.g. scroll-tilt-parallax, scroll-blur-focus, sticky-chapter-stage). */
+  readonly motionPrimitives?: readonly string[];
+  /** Detected interactive UI patterns (e.g. billing-cycle-toggle, tab-content-switch). */
+  readonly interactionPatterns?: readonly string[];
   /** Concise aesthetic & structural summary used for structured ranking and future vector embedding. */
   readonly aestheticSummary?: string;
   readonly tagline?: string;
@@ -288,11 +307,15 @@ export interface DesignSystemAsset {
   readonly descriptionEn?: string;
   readonly source: string;
   readonly liveUrl?: string;
-  readonly schemaVersion?: "2.4" | "3.0" | "4.0" | "6.0";
+  readonly schemaVersion?: "2.4" | "3.0" | "4.0" | "6.0" | "7.0";
   /** L2 2x2 depth: `full` (complete modular skeleton & motion) vs `visual` (skin/tokens only, default for legacy). */
   readonly depth?: DesignSystemDepth;
   /** L2 2x2 granularity: `site` (whole website) vs `section` (single reusable section block). */
   readonly granularity?: DesignSystemGranularity;
+  readonly pageArchetype?: DesignSystemPageArchetype;
+  readonly sectionBlocks?: readonly string[];
+  readonly motionPrimitives?: readonly string[];
+  readonly interactionPatterns?: readonly string[];
   /** For `granularity: "section"` blocks sliced from a full-site parent spec. */
   readonly parentSpecId?: string;
   /** Concise aesthetic & structural summary persisted for structured retrieval and future vector slot. */
@@ -329,11 +352,15 @@ export interface DesignSystemAssetSummary {
   readonly descriptionEn?: string;
   readonly source: string;
   readonly liveUrl?: string;
-  readonly schemaVersion?: "2.4" | "3.0" | "4.0" | "6.0";
+  readonly schemaVersion?: "2.4" | "3.0" | "4.0" | "6.0" | "7.0";
   /** L2 2x2 depth: `full` (complete modular skeleton & motion) vs `visual` (skin/tokens only, default for legacy). */
   readonly depth?: DesignSystemDepth;
   /** L2 2x2 granularity: `site` (whole website) vs `section` (single reusable section block). */
   readonly granularity?: DesignSystemGranularity;
+  readonly pageArchetype?: DesignSystemPageArchetype;
+  readonly sectionBlocks?: readonly string[];
+  readonly motionPrimitives?: readonly string[];
+  readonly interactionPatterns?: readonly string[];
   /** For `granularity: "section"` blocks sliced from a full-site parent spec. */
   readonly parentSpecId?: string;
   /** Concise aesthetic & structural summary persisted for structured retrieval and future vector slot. */
@@ -426,7 +453,7 @@ export interface DesignSystemCanvasCardSnapshot {
   readonly name: string;
   readonly description: string;
   readonly source: string;
-  readonly schemaVersion?: "2.4" | "3.0" | "4.0" | "6.0";
+  readonly schemaVersion?: "2.4" | "3.0" | "4.0" | "6.0" | "7.0";
   readonly depth?: DesignSystemDepth;
   readonly granularity?: DesignSystemGranularity;
   readonly coverImageUrl?: string;
@@ -479,8 +506,9 @@ export function buildDesignSystemPreviewSnapshot(
         ? false
         : bgLumDark !== null
           ? bgLumDark
-          : /dark|obsidian-beam|metal-beams/i.test(String(asset.parsed.materials.archetype || "")) ||
-            /dark|暗黑/i.test(`${asset.name} ${asset.tags.join(" ")}`);
+          : /dark|obsidian-beam|metal-beams/i.test(
+              String(asset.parsed.materials.archetype || ""),
+            ) || /dark|暗黑/i.test(`${asset.name} ${asset.tags.join(" ")}`);
   const active = isDark ? dark : light;
   const dots = Array.from(
     new Set(

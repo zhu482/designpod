@@ -349,8 +349,8 @@ describe("poster-references (Phase B 6-candidate + 2x3 contact sheet + payload h
     expect(seenQueries).toHaveLength(3);
     expect(seenQueries.map((q) => q.subjectMode)).toEqual(["no_human", "no_human", "no_human"]);
     expect(seenQueries.map((q) => q.tone)).toEqual(["light", undefined, "dark"]);
-    // Cross-industry editorial search widens across editorial_poster without locking narrow purpose
-    expect(seenQueries.every((q) => q.purpose === undefined)).toBe(true);
+    // Commercial poster category stays locked across lanes so cultural/book posters do not pollute commercial promos
+    expect(seenQueries.every((q) => q.purpose === "commercial_poster")).toBe(true);
     expect(refs.map((r) => r.id)).toEqual([
       "dir1_1",
       "shared_dup",

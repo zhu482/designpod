@@ -24,6 +24,7 @@ export interface DesktopBridgeDescriptor {
   readonly token: string;
   readonly pid: number;
   readonly updatedAt: number;
+  readonly engineDataRoot?: string;
 }
 
 export interface DesktopBridgeAiActivity {
@@ -98,6 +99,9 @@ function readValidDescriptor(filePath: string): DesktopBridgeDescriptor | null {
       token: raw.token,
       pid: raw.pid,
       updatedAt: typeof raw.updatedAt === "number" ? raw.updatedAt : Date.now(),
+      ...(typeof raw.engineDataRoot === "string" && raw.engineDataRoot.trim()
+        ? { engineDataRoot: raw.engineDataRoot.trim() }
+        : {}),
     };
   } catch {
     return null;
@@ -129,7 +133,21 @@ export function discoverDesktopBrowserBridge(
   }
 
   const userFallbackPath = path.join(os.homedir(), ".designpod", "desktop-browser-bridge.json");
-  return readValidDescriptor(userFallbackPath);
+  const fallback = readValidDescriptor(userFallbackPath);
+  if (!fallback) return null;
+  // Never let an unrelated installed Desktop app hijack a standalone web / `pnpm dev` server's
+  // browser sessions: accept the per-user fallback ONLY when this server belongs to the Desktop
+  // stack (`DESIGNPOD_DESKTOP_STACK_TOKEN`) or matches the bridge's exact `engineDataRoot`.
+  if (process.env.DESIGNPOD_DESKTOP_STACK_TOKEN?.trim()) {
+    return fallback;
+  }
+  if (
+    fallback.engineDataRoot &&
+    path.resolve(fallback.engineDataRoot) === path.resolve(engineDataRoot)
+  ) {
+    return fallback;
+  }
+  return null;
 }
 
 export class DesktopNativeBridgeClient {

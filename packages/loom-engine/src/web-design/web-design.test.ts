@@ -1040,4 +1040,61 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
     expect(callArgs[1]).toMatchObject({ platform: "web", tone: "dark", industry: "电商" });
     expect(res.inspirationRefs[0]?.id).toBe("web:promo-landing");
   });
+
+  it("loads schemaVersion 7.0 official presets alongside 6.0 and 4.0 from local index.json", async () => {
+    const { loadLocalV4DesignSystems } = await import("./inspiration-retriever.js");
+    const tmpRoot = await mkdtemp(path.join(os.tmpdir(), "loom-v7-idx-"));
+    try {
+      const idxDir = path.join(tmpRoot, "loom-engine", "design-systems", "default");
+      await mkdir(idxDir, { recursive: true });
+      await writeFile(
+        path.join(idxDir, "index.json"),
+        JSON.stringify({
+          summaries: [
+            {
+              id: "preset-v7-voice",
+              name: "Obsidian Voice Studio",
+              description: "Dark voice dictation flagship",
+              isPreset: true,
+              schemaVersion: "7.0",
+              depth: "full",
+              granularity: "site",
+              tags: ["voice", "ai"],
+              previewSwatches: ["#0A0B0E"],
+            },
+          ],
+        }),
+        "utf8",
+      );
+      const loaded = loadLocalV4DesignSystems(tmpRoot, "default");
+      expect(loaded.map((s) => s.id)).toEqual(["preset-v7-voice"]);
+      expect(loaded[0]?.schemaVersion).toBe("7.0");
+    } finally {
+      await rm(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("hydrates all declared image slots without arbitrary 6/8 caps and strips only dead unhydrated <video> shells", async () => {
+    const { hydrateLoomImagesInHtml, stripEmptyUnhydratedVideoSlots } = await import("./index.js");
+    const twelveImgs = Array.from(
+      { length: 12 },
+      (_, idx) => `<img data-loom-image-prompt="Editorial frame ${idx + 1}" />`,
+    ).join("\n");
+    const hydrated = await hydrateLoomImagesInHtml(twelveImgs, {
+      generateImage: async (req) => ({ url: `/img-${req.index + 1}.png` }),
+    });
+    expect(hydrated.totalSlots).toBe(12);
+    expect(hydrated.hydratedCount).toBe(12);
+    expect(hydrated.html).toContain('src="/img-12.png"');
+
+    const videoSample = [
+      '<video data-loom-video-slot="dead-shell" autoplay muted loop></video>',
+      '<video data-loom-video-slot="pending" data-loom-video-prompt="slow macro pan"></video>',
+      '<video src="/real.mp4" autoplay muted loop></video>',
+    ].join("\n");
+    const cleaned = stripEmptyUnhydratedVideoSlots(videoSample);
+    expect(cleaned).not.toContain("dead-shell");
+    expect(cleaned).toContain("data-loom-video-prompt=");
+    expect(cleaned).toContain('src="/real.mp4"');
+  });
 });

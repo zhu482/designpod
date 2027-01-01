@@ -206,7 +206,7 @@ export function createFallbackMcpRuntime(dataDir: string): DesignPodMcpRuntime {
           mode: "url",
           url: input.url,
           ...(input.name ? { name: input.name } : {}),
-          captureMode: input.captureMode === "deep" ? "deep" : "quick",
+          ...(input.captureMode ? { captureMode: input.captureMode } : {}),
         },
         locale: input.locale ?? "en",
         browserActor: "user",

@@ -269,13 +269,17 @@ export async function auditAndPolishRenderedArtifact(
 ): Promise<AuditAndPolishArtifactResult> {
   const signal = input.signal ?? new AbortController().signal;
   const embeddedAssetUrls = input.embeddedAssetUrls ?? [];
+  const isV7FullSpec = Boolean(
+    input.designSystemMarkdown &&
+      /^schema:\s*["']?loom\.design-system\/v7["']?/im.test(input.designSystemMarkdown),
+  );
   const effectiveQaProfile: L3QaProfile | undefined =
     input.qaProfile ??
     (input.format === "webpage" && input.designSystemDepth === "full"
       ? {
           route: "A1-full-site",
           preserveNativeMotion: true,
-          verifyReferenceFidelity: false,
+          verifyReferenceFidelity: isV7FullSpec,
           sectionOnly: false,
         }
       : input.format === "webpage"
@@ -290,14 +294,19 @@ export async function auditAndPolishRenderedArtifact(
     effectiveQaProfile &&
       (effectiveQaProfile.route === "A1-full-site" ||
         effectiveQaProfile.route === "A2-full-section" ||
-        (effectiveQaProfile.preserveNativeMotion && !effectiveQaProfile.verifyReferenceFidelity)),
+        effectiveQaProfile.preserveNativeMotion),
   );
-  // Route A full-spec builds never feed unrelated source screenshots into blind QA or repair.
-  // Route B reference images pass through L4's tall-screenshot slicer so 1440x8000 refs stay crisp.
-  const rawReferenceImages = isRouteAFull ? [] : (input.referenceImages ?? []);
+  // Honor explicit `verifyReferenceFidelity === false` (legacy V6 text-only specs);
+  // V7.7 full specs & Route B pass crisp captured keyframes into Visual QA for craft/spacing/collision audit.
+  const suppressReferenceImages = Boolean(
+    effectiveQaProfile && effectiveQaProfile.verifyReferenceFidelity === false,
+  );
+  const rawReferenceImages = suppressReferenceImages ? [] : (input.referenceImages ?? []);
   const referenceCompareImages =
     rawReferenceImages.length > 0
-      ? await normalizeReferenceImagesForL4Stream(rawReferenceImages, 2, { maxEdge: 1024 })
+      ? await normalizeReferenceImagesForL4Stream(rawReferenceImages, isV7FullSpec ? 4 : 2, {
+          maxEdge: 1024,
+        })
       : [];
 
   await input.onPhase?.("auditing");

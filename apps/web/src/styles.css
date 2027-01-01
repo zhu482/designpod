@@ -149,7 +149,11 @@ html[data-loom-dock="true"] #root {
     linear-gradient(45deg, transparent 75%, rgba(20, 21, 24, 0.05) 75%),
     linear-gradient(-45deg, transparent 75%, rgba(20, 21, 24, 0.05) 75%);
   background-size: 16px 16px;
-  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  background-position:
+    0 0,
+    0 8px,
+    8px -8px,
+    -8px 0;
 }
 
 [data-theme="dark"] .loom-svg-checker,
@@ -311,6 +315,27 @@ html[data-loom-dock="true"] #root {
 
 .loom-pulse-soft {
   animation: loom-pulse-soft 2.2s ease-in-out infinite;
+}
+
+@keyframes loom-gallery-card-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.loom-gallery-card-enter {
+  animation: loom-gallery-card-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loom-gallery-card-enter {
+    animation: none;
+  }
 }
 
 /* Rich inline composer: keep text selection hugging the glyph height (~18px) even on lines with 42px inline images. */

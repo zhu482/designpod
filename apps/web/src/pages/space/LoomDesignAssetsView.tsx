@@ -62,6 +62,7 @@ import {
 import {
   PrefetchPageBuffer,
   resolveAmbientPlaceholderStyle,
+  trackPriorityImageLoad,
   warmImageUrls,
 } from "../../components/inspiration/inspiration-prefetch";
 import { resolveGalleryImageSources } from "../../lib/loom/gallery-image-url";
@@ -197,13 +198,27 @@ const DesignSystemGalleryCard = memo(function DesignSystemGalleryCard({
     [item.coverImageUrl, item.isPreset],
   );
   const coverSrc = useFallbackSrc ? coverSources.fallback : coverSources.primary;
+  const priorityReleaseRef = useRef<(() => void) | null>(null);
+  const eager = index < 9;
+  const isFirstFoldPriority = index < 6;
   useEffect(() => {
     const el = imgRef.current;
     if (el?.complete && el.naturalWidth > 0) {
       setImgLoaded(true);
+      priorityReleaseRef.current?.();
+      priorityReleaseRef.current = null;
+      return;
     }
-  }, [coverSrc]);
-  const eager = index < 12;
+    if (!isFirstFoldPriority || !coverSrc) return;
+    const release = trackPriorityImageLoad();
+    priorityReleaseRef.current = release;
+    return () => {
+      release();
+      if (priorityReleaseRef.current === release) {
+        priorityReleaseRef.current = null;
+      }
+    };
+  }, [coverSrc, isFirstFoldPriority]);
   const hasCover = Boolean(coverSrc) && !imgBroken;
   const showDelete = scope !== "market" && !item.isPreset;
 
@@ -245,7 +260,11 @@ const DesignSystemGalleryCard = memo(function DesignSystemGalleryCard({
               decoding="async"
               fetchPriority={eager ? "high" : "low"}
               referrerPolicy="no-referrer"
-              onLoad={() => setImgLoaded(true)}
+              onLoad={() => {
+                priorityReleaseRef.current?.();
+                priorityReleaseRef.current = null;
+                setImgLoaded(true);
+              }}
               onError={() => {
                 if (
                   !useFallbackSrc &&
@@ -255,6 +274,8 @@ const DesignSystemGalleryCard = memo(function DesignSystemGalleryCard({
                   setUseFallbackSrc(true);
                   return;
                 }
+                priorityReleaseRef.current?.();
+                priorityReleaseRef.current = null;
                 setImgBroken(true);
                 setImgLoaded(true);
               }}
@@ -400,7 +421,9 @@ export interface LoomDesignAssetsViewProps {
   ) => void;
 }
 
-const DESIGN_SYSTEMS_CACHE_TTL_MS = 60_000;
+const DESIGN_SYSTEMS_CACHE_TTL_MS = 5 * 60_000;
+const MARKET_SNAPSHOT_STORAGE_KEY = "dp:ds-market-first-page:v2";
+const MARKET_SNAPSHOT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 let cachedPersonalDesignSystems: {
   at: number;
   assets: readonly DesignSystemAssetSummary[];
@@ -410,6 +433,44 @@ let cachedMarketFirstPage: {
   key: string;
   response: DesignSystemSearchResponse;
 } | null = null;
+
+function readPersistedMarketSnapshot(key: string): DesignSystemSearchResponse | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(MARKET_SNAPSHOT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
+      at?: number;
+      key?: string;
+      response?: DesignSystemSearchResponse;
+    };
+    if (
+      !parsed ||
+      parsed.key !== key ||
+      typeof parsed.at !== "number" ||
+      Date.now() - parsed.at > MARKET_SNAPSHOT_MAX_AGE_MS ||
+      !Array.isArray(parsed.response?.items) ||
+      parsed.response.items.length === 0
+    ) {
+      return null;
+    }
+    return parsed.response;
+  } catch {
+    return null;
+  }
+}
+
+function writePersistedMarketSnapshot(key: string, response: DesignSystemSearchResponse): void {
+  if (typeof window === "undefined" || response.items.length === 0) return;
+  try {
+    window.localStorage.setItem(
+      MARKET_SNAPSHOT_STORAGE_KEY,
+      JSON.stringify({ at: Date.now(), key, response }),
+    );
+  } catch {
+    // non-fatal storage quota / privacy mode
+  }
+}
 
 /**
  * Refero-inspired Editorial Design Assets Gallery & Detail View.
@@ -483,7 +544,19 @@ export function LoomDesignAssetsView({
     [serverScope, deferredQuery, effectiveTagFilter, mergedFilters],
   );
 
-  const initialMarketHit =
+  const isDefaultUnfilteredMarketQuery =
+    serverScope === "market" &&
+    !deferredQuery &&
+    !effectiveTagFilter &&
+    mergedFilters.tone === "all" &&
+    !mergedFilters.colorHue &&
+    !mergedFilters.domain &&
+    !mergedFilters.websiteCategory &&
+    !mergedFilters.style &&
+    !mergedFilters.layout &&
+    !mergedFilters.fontStyle;
+
+  const memoryMarketHit =
     isServerPaginated &&
     !isTestMode &&
     cachedMarketFirstPage &&
@@ -491,6 +564,24 @@ export function LoomDesignAssetsView({
     Date.now() - cachedMarketFirstPage.at < DESIGN_SYSTEMS_CACHE_TTL_MS
       ? cachedMarketFirstPage.response
       : null;
+
+  const persistedMarketHit = useMemo(
+    () =>
+      !memoryMarketHit && isServerPaginated && !isTestMode && isDefaultUnfilteredMarketQuery
+        ? readPersistedMarketSnapshot(marketQueryKey)
+        : null,
+    [
+      isDefaultUnfilteredMarketQuery,
+      isServerPaginated,
+      isTestMode,
+      marketQueryKey,
+      memoryMarketHit,
+    ],
+  );
+  const hasPersistedSnapshotRef = useRef(Boolean(persistedMarketHit));
+  hasPersistedSnapshotRef.current = Boolean(persistedMarketHit);
+
+  const initialMarketHit = memoryMarketHit ?? persistedMarketHit;
 
   const initialPersonalHit =
     !isServerPaginated &&
@@ -547,7 +638,7 @@ export function LoomDesignAssetsView({
   const [createMode, setCreateMode] = useState<CreateMode>("url");
   const [createName, setCreateName] = useState("");
   const [createUrl, setCreateUrl] = useState("");
-  const [captureMode, setCaptureMode] = useState<DesignSystemCaptureMode>("quick");
+  const [captureMode, setCaptureMode] = useState<DesignSystemCaptureMode>("deep");
   const [createMarkdown, setCreateMarkdown] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [creating, setCreating] = useState(false);
@@ -594,15 +685,24 @@ export function LoomDesignAssetsView({
     }
   }, [assets, onAssetsLoaded, scope]);
 
+  const cancelWarmRef = useRef<(() => void) | null>(null);
   const warmPageCovers = useCallback((items: readonly DesignSystemAssetSummary[]) => {
-    warmImageUrls(
+    cancelWarmRef.current?.();
+    cancelWarmRef.current = warmImageUrls(
       items.map(
         (it) =>
           resolveGalleryImageSources(it.coverImageUrl, { allowDirectCdn: it.isPreset }).primary,
       ),
-      { maxCount: 24 },
+      { maxCount: 18 },
     );
   }, []);
+  useEffect(
+    () => () => {
+      cancelWarmRef.current?.();
+      cancelWarmRef.current = null;
+    },
+    [],
+  );
 
   const fetchMarketPage = useCallback(
     (pageOffset: number, includeCounts: boolean) =>
@@ -675,6 +775,8 @@ export function LoomDesignAssetsView({
           return;
         }
 
+        cancelWarmRef.current?.();
+        cancelWarmRef.current = null;
         prefetcherRef.current?.clear();
         loadingMoreRef.current = false;
         setLoadingMore(false);
@@ -692,6 +794,9 @@ export function LoomDesignAssetsView({
           if (listReqSeqRef.current !== seq) return;
           if (!isTestMode) {
             cachedMarketFirstPage = { at: Date.now(), key: marketQueryKey, response: res };
+            if (isDefaultUnfilteredMarketQuery) {
+              writePersistedMarketSnapshot(marketQueryKey, res);
+            }
           }
           setAssets(res.items);
           setServerTotal(res.total);
@@ -758,6 +863,7 @@ export function LoomDesignAssetsView({
     [
       countForScope,
       fetchMarketPage,
+      isDefaultUnfilteredMarketQuery,
       isServerPaginated,
       isTestMode,
       marketQueryKey,
@@ -809,8 +915,21 @@ export function LoomDesignAssetsView({
     }
   }, [fetchMarketPage, isServerPaginated, marketQueryKey, scheduleMarketPrefetch, serverHasMore]);
 
+  // Hydrate parent sidebar counts immediately from persisted snapshot on mount (zero flash)
+  const hydratedSnapshotMetaRef = useRef(false);
   useEffect(() => {
-    void loadList();
+    if (hydratedSnapshotMetaRef.current || !persistedMarketHit) return;
+    hydratedSnapshotMetaRef.current = true;
+    onCountChange?.(persistedMarketHit.catalogTotal);
+    onMarketMetaChange?.({
+      counts: persistedMarketHit.counts,
+      total: persistedMarketHit.total,
+      catalogTotal: persistedMarketHit.catalogTotal,
+    });
+  }, [onCountChange, onMarketMetaChange, persistedMarketHit]);
+
+  useEffect(() => {
+    void loadList(hasPersistedSnapshotRef.current);
   }, [loadList]);
 
   useEffect(() => {
@@ -1250,6 +1369,7 @@ export function LoomDesignAssetsView({
     setCreateName("");
     setCreateUrl("");
     setCreateMarkdown("");
+    setCaptureMode("deep");
     setSelectedFile(null);
     setCreateError(null);
     setCreating(false);
@@ -1373,7 +1493,11 @@ export function LoomDesignAssetsView({
         }
         onUseInChat={
           (selectedSummary ?? selectedAsset) && onUseInChat
-            ? () => onUseInChat((selectedSummary ?? selectedAsset)!)
+            ? () => {
+                const target = (selectedSummary ?? selectedAsset)!;
+                closeDetail();
+                onUseInChat(target);
+              }
             : undefined
         }
         onExport={activeModalId ? () => void handleExport(activeModalId) : undefined}

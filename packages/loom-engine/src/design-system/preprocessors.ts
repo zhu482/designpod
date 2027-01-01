@@ -6,6 +6,7 @@ import { basename, join } from "node:path";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
+
 import type {
   DesignSystemBrowserSnapshotInput,
   DesignSystemCaptureMode,
@@ -15,8 +16,43 @@ import type {
   DesignSystemSpecIR,
 } from "@designpod/canvas-contracts/design-system";
 import { resolveAgentBrowserBin } from "../browser/agent-browser-service.js";
-import { contrastHex, hexToRgb, mixHex, rgbToHex } from "./compiler.js";
 import { resolveFfmpegBinary } from "../web-design/video-hydrator.js";
+import { contrastHex, hexToRgb, mixHex, rgbToHex } from "./compiler.js";
+import {
+  analyzeImageFrameMetrics,
+  computeFrameDiffRatio,
+  computeSmartScrollStops,
+  convertFrameToWebp,
+  isBlankVoidFrame,
+  isDuplicateFrame,
+  writeContactSheetJpg,
+  writeFullpagePreviewWebp,
+} from "./v7-frame-filter.js";
+import {
+  buildPaletteSummary,
+  classifyMotionPrimitives,
+  isBotChallengeTitle,
+} from "./v7-motion-metrics.js";
+import type {
+  V7ProbeCanvasEntry,
+  V7ProbeHoverInteraction,
+  V7ProbeLayeredDepthStage,
+  V7ProbeMotionLibsDetail,
+  V7ProbeNavAtTop,
+  V7ProbePaletteSummary,
+  V7ProbeParsedMotionTrack,
+  V7ProbeScrollDeltaResult,
+  V7ProbeScrollTriggerEntry,
+  V7ProbeSpacingBaseUnit,
+  V7ProbeVideoEntry,
+  V7ProbeVisualModule,
+} from "./v7-web-probes.js";
+import {
+  buildHoverStyleSnapshotScript,
+  V7_DEEP_PROBE_SCRIPT,
+  V7_SCROLL_DELTA_SCRIPT,
+  WEB_CLEAN_OVERLAYS_SCRIPT,
+} from "./v7-web-probes.js";
 
 export interface RawColorCluster {
   readonly hex: string;
@@ -135,9 +171,15 @@ export const WEB_EXTRACTION_DOM_SCRIPT = `(() => {
     return out;
   };
   const isEmojiFont = (f) => /emoji|symbol|dingbat|wingding/i.test(f || "");
+  const normalizeBuildFont = (raw) => {
+    const f = String(raw || "").trim().replace(/^["']|["']$/g, "");
+    const nextMatch = /^__([A-Za-z][A-Za-z0-9_]*?)(?:_Fallback)?_[0-9a-f]{4,12}$/i.exec(f);
+    if (nextMatch) return nextMatch[1].replace(/_/g, " ").trim();
+    return f;
+  };
   const cleanFont = (stack) => {
     for (const part of String(stack || "").split(",")) {
-      const f = part.trim().replace(/^["']|["']$/g, "");
+      const f = normalizeBuildFont(part);
       if (f && !isEmojiFont(f) && !/^(system-ui|-apple-system|blinkmacsystemfont|sans-serif|serif|monospace)$/i.test(f)) {
         return f;
       }
@@ -904,122 +946,102 @@ export interface WebDeepStructureSection {
 
 export interface WebDeepStructureBundle {
   readonly url: string;
+  readonly finalUrl?: string;
   readonly title: string;
+  readonly docH?: number;
   readonly scrollHeight: number;
   readonly viewportHeight: number;
   readonly heightVh: number;
   readonly cssRootVars: Readonly<Record<string, string>>;
+  readonly bodyBg?: string;
+  readonly surfaceBgs?: ReadonlyArray<readonly [string, number]>;
+  readonly textInks?: ReadonlyArray<readonly [string, number]>;
+  readonly accentCandidates?: ReadonlyArray<readonly [string, number]>;
+  readonly borderColors?: ReadonlyArray<readonly [string, number]>;
+  readonly topRadii?: ReadonlyArray<readonly [string, number]>;
+  readonly containerMaxWidths?: ReadonlyArray<readonly [string, number]>;
+  readonly fonts?: readonly string[];
+  readonly easings?: readonly string[];
+  readonly palette?: V7ProbePaletteSummary;
   readonly motionLibs: readonly string[];
+  readonly motionLibsDetail?: V7ProbeMotionLibsDetail;
+  readonly scrollTriggers?: readonly V7ProbeScrollTriggerEntry[];
+  readonly videos?: readonly V7ProbeVideoEntry[];
+  readonly canvases?: readonly V7ProbeCanvasEntry[];
+  readonly layeredDepthStages?: readonly V7ProbeLayeredDepthStage[];
+  readonly navAtTop?: V7ProbeNavAtTop | null;
+  readonly navGeometry?: Readonly<Record<string, unknown>> | null;
+  readonly gradients?: ReadonlyArray<{
+    readonly yVh: number;
+    readonly size: string;
+    readonly css: string;
+  }>;
+  readonly bgTextures?: ReadonlyArray<{
+    readonly yVh: number;
+    readonly size: string;
+    readonly css: string;
+  }>;
+  readonly shadows?: readonly string[];
+  readonly backdropBlurs?: readonly string[];
+  readonly typography?: Readonly<Record<string, unknown>>;
   readonly keyframeNames: readonly string[];
+  readonly keyframesRules?: ReadonlyArray<{ readonly name: string; readonly css: string }>;
+  readonly selectorTransitions?: readonly string[];
+  readonly opticalMasks?: readonly string[];
+  readonly blurCraftRules?: readonly string[];
+  readonly stickyCssRules?: readonly string[];
+  readonly stickyTracks?: ReadonlyArray<{
+    readonly cls: string;
+    readonly parentHeightVh: number;
+    readonly yVh: number;
+  }>;
+  readonly heroTopOffsetPx?: number | null;
+  readonly spacingBaseUnit?: V7ProbeSpacingBaseUnit | null;
+  readonly visualModules?: readonly V7ProbeVisualModule[];
+  readonly componentRecipes?: Readonly<Record<string, unknown>>;
+  readonly detectedBlocks?: readonly string[];
+  readonly interactionPatterns?: readonly string[];
+  readonly motionPrimitives?: readonly string[];
+  readonly parsedMotionTracks?: readonly V7ProbeParsedMotionTrack[];
+  readonly hoverMicroInteractions?: readonly V7ProbeHoverInteraction[];
+  readonly keyframes?: ReadonlyArray<{
+    readonly file: string;
+    readonly yPx: number;
+    readonly yVh: number;
+    readonly std?: number;
+    readonly dominantSolidRatio?: number;
+  }>;
+  readonly captureStats?: {
+    readonly totalStops: number;
+    readonly keptFrames: number;
+    readonly skippedBlank: number;
+    readonly skippedStickyDup: number;
+    readonly elapsedSec: number;
+  };
   readonly sections: readonly WebDeepStructureSection[];
   readonly inlineScriptHints: readonly string[];
+}
+
+export interface WebDeepFrameRecord {
+  readonly path: string;
+  readonly yVh: number;
+  readonly scrollRatio: number;
+  readonly label: string;
 }
 
 export interface WebDeepCaptureResult {
   readonly evidence: ExtractedDesignEvidence;
   readonly structure?: WebDeepStructureBundle;
   readonly framePaths: readonly string[];
+  readonly frameRecords?: readonly WebDeepFrameRecord[];
 }
 
 /**
- * Compact browser script that extracts scroll-act structure, CSS custom properties,
- * motion libraries, and section y_px coordinates for `captureMode: "deep"` v6 full distillation.
+ * Unified V7.7 browser probe script (single source of truth from `v7-web-probes.ts`):
+ * captures visual-first modules, motion engines, GSAP ScrollTriggers, videos/canvases/2.5D stages,
+ * untruncated gradients/textures, Portal top-nav geometry, and micro-component CSS recipes.
  */
-export const WEB_DEEP_STRUCTURE_SCRIPT = `(() => {
-  const vh = window.innerHeight || 900;
-  const scrollHeight = Math.min(16000, Math.max(document.documentElement.scrollHeight || 0, document.body?.scrollHeight || 0, vh));
-  const rootStyle = getComputedStyle(document.documentElement);
-  const cssRootVars = {};
-  try {
-    for (const sheet of Array.from(document.styleSheets)) {
-      let rules;
-      try { rules = sheet.cssRules; } catch { continue; }
-      for (const rule of Array.from(rules || [])) {
-        if (rule.selectorText && /:root|html|body/i.test(rule.selectorText) && rule.style) {
-          for (let i = 0; i < rule.style.length; i++) {
-            const prop = rule.style[i];
-            if (prop && prop.startsWith("--") && Object.keys(cssRootVars).length < 48) {
-              const val = rootStyle.getPropertyValue(prop).trim() || rule.style.getPropertyValue(prop).trim();
-              if (val) cssRootVars[prop] = val.slice(0, 80);
-            }
-          }
-        }
-      }
-    }
-  } catch {}
-  const keyframeNames = [];
-  try {
-    for (const sheet of Array.from(document.styleSheets)) {
-      let rules;
-      try { rules = sheet.cssRules; } catch { continue; }
-      for (const rule of Array.from(rules || [])) {
-        if (rule.type === 7 && rule.name && keyframeNames.length < 24) keyframeNames.push(rule.name);
-      }
-    }
-  } catch {}
-  const motionLibs = [];
-  const win = window;
-  if (win.gsap) motionLibs.push("GSAP");
-  if (win.ScrollTrigger) motionLibs.push("ScrollTrigger");
-  if (win.Lenis) motionLibs.push("Lenis");
-  if (win.THREE) motionLibs.push("Three.js");
-  if (document.querySelector("[data-aos]")) motionLibs.push("AOS");
-  if (document.querySelector("[data-framer-appear-id], [data-framer-name]")) motionLibs.push("Framer-Motion");
-
-  const candidates = Array.from(document.querySelectorAll("header, nav, main > section, main > div, body > section, section, footer"))
-    .filter((el) => {
-      const r = el.getBoundingClientRect();
-      return r.width >= window.innerWidth * 0.55 && r.height >= 80 && r.height <= scrollHeight * 0.85;
-    });
-  const sections = [];
-  const seenRanges = [];
-  for (const el of candidates) {
-    if (sections.length >= 12) break;
-    const r = el.getBoundingClientRect();
-    const yStart = Math.max(0, Math.round(r.top + window.scrollY));
-    const yEnd = Math.round(r.bottom + window.scrollY);
-    if (seenRanges.some(([s, e]) => Math.abs(s - yStart) < 60 && Math.abs(e - yEnd) < 80)) continue;
-    seenRanges.push([yStart, yEnd]);
-    const cs = getComputedStyle(el);
-    const headingEl = el.querySelector("h1, h2, h3");
-    const gridCols = cs.display === "grid" && cs.gridTemplateColumns !== "none" ? cs.gridTemplateColumns.split(" ").length : 0;
-    const layoutHint = cs.display === "grid"
-      ? ("grid-" + gridCols + "col")
-      : cs.display === "flex"
-        ? ("flex-" + cs.flexDirection)
-        : "block";
-    sections.push({
-      index: sections.length,
-      tag: el.tagName.toLowerCase(),
-      idOrClass: (el.id || String(el.className || "").split(/\\s+/).slice(0, 2).join(".")).slice(0, 48),
-      yStart,
-      yEnd,
-      heightPx: Math.round(r.height),
-      bgHex: cs.backgroundColor && cs.backgroundColor !== "rgba(0, 0, 0, 0)" ? cs.backgroundColor : undefined,
-      heading: (headingEl?.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 60) || undefined,
-      layoutHint,
-      imageCount: el.querySelectorAll("img, video, svg, canvas").length,
-      buttonCount: el.querySelectorAll("button, a").length,
-    });
-  }
-  const inlineScriptHints = Array.from(document.querySelectorAll("script:not([src])"))
-    .map((s) => (s.textContent || "").trim())
-    .filter((t) => /IntersectionObserver|requestAnimationFrame|scroll|gsap|transform|clip-path/i.test(t))
-    .slice(0, 3)
-    .map((t) => t.slice(0, 600));
-  return {
-    url: location.href,
-    title: document.title || "",
-    scrollHeight,
-    viewportHeight: vh,
-    heightVh: Math.round((scrollHeight / vh) * 10) / 10,
-    cssRootVars,
-    motionLibs,
-    keyframeNames,
-    sections,
-    inlineScriptHints,
-  };
-})()`;
+export const WEB_DEEP_STRUCTURE_SCRIPT = V7_DEEP_PROBE_SCRIPT;
 
 /**
  * Normalizes a lightweight Electron/Browser DOM snapshot into a `WebEvalPayload`
@@ -1070,7 +1092,11 @@ export function webEvalPayloadFromSnapshot(
     ctas,
     borders: borderCandidates,
     displayFonts:
-      displayFonts.length > 0 ? displayFonts : fonts[0] ? [{ key: fonts[0].family, weight: 20 }] : [],
+      displayFonts.length > 0
+        ? displayFonts
+        : fonts[0]
+          ? [{ key: fonts[0].family, weight: 20 }]
+          : [],
     bodyFonts:
       bodyFonts.length > 0 ? bodyFonts : fonts[1] ? [{ key: fonts[1].family, weight: 20 }] : [],
     monoFonts,
@@ -1150,8 +1176,12 @@ export function extractHtmlEvidence(
     rankedHexes[0]?.key ??
     "#FFFFFF";
   const surfaceHex = pickHexVar([/^--(surface-subtle|surface|card-bg|panel|surface-card)$/]);
-  const inkHex = pickHexVar([/^--(ink-primary|ink|text|text-primary|foreground|fg|on-background)$/]);
-  const mutedInkHex = pickHexVar([/^--(ink-muted|text-muted|muted|secondary-ink|on-surface-variant)$/]);
+  const inkHex = pickHexVar([
+    /^--(ink-primary|ink|text|text-primary|foreground|fg|on-background)$/,
+  ]);
+  const mutedInkHex = pickHexVar([
+    /^--(ink-muted|text-muted|muted|secondary-ink|on-surface-variant)$/,
+  ]);
   const accentHex = pickHexVar([/^--(surface-accent|accent|primary|brand|cta|accent-1)$/]);
   const borderHex = pickHexVar([/^--(hairline|border|outline|divider|line)$/]);
 
@@ -1262,18 +1292,23 @@ export async function extractWebDeepCaptureViaAgentBrowser(
     captureMode?: DesignSystemCaptureMode;
     screenshotPath?: string;
     deepFramesDir?: string;
+    /** When true alongside `deepFramesDir`, persists `v7_probe.json`, `fullpage_clean.webp`, and `keyframes_sheet.jpg`. */
+    writeCaptureArtifacts?: boolean;
   },
 ): Promise<WebDeepCaptureResult> {
   const start = Date.now();
   const isDeep = options?.captureMode === "deep";
   const browserBin = resolveAgentBrowserBin();
   const sessionId = `loom-ds-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-  const run = async (args: string[]): Promise<{ ok: boolean; stdout: string; stderr: string }> => {
+  const run = async (
+    args: string[],
+    timeoutMs = 25_000,
+  ): Promise<{ ok: boolean; stdout: string; stderr: string }> => {
     try {
       const { stdout, stderr } = await execFileAsync(
         browserBin,
         ["--session", sessionId, ...args],
-        { encoding: "utf8", timeout: 22_000, maxBuffer: 8 * 1024 * 1024 },
+        { encoding: "utf8", timeout: timeoutMs, maxBuffer: 12 * 1024 * 1024 },
       );
       return { ok: true, stdout: stdout ?? "", stderr: stderr ?? "" };
     } catch (err) {
@@ -1289,56 +1324,287 @@ export async function extractWebDeepCaptureViaAgentBrowser(
 
   try {
     await run(["set", "viewport", "1440", "900"]);
-    const openRes = await run(["open", url]);
+    const openRes = await run(["open", url], 35_000);
     if (!openRes.ok) {
       throw new Error(openRes.stderr.trim() || "Failed to open URL in agent-browser");
     }
-    await run(["wait", isDeep ? "2000" : "1600"]);
+    await run(["wait", isDeep ? "2400" : "1600"]);
+    if (isDeep) {
+      try {
+        await run(["eval", WEB_CLEAN_OVERLAYS_SCRIPT]);
+      } catch {
+        // Best-effort initial overlay dismissal
+      }
+      await run(["wait", "350"]);
+    }
     const evalRes = await run(["eval", `JSON.stringify(${WEB_EXTRACTION_DOM_SCRIPT})`]);
+    const payload = parseJsonStdout<WebEvalPayload>(evalRes.stdout);
+    if (isBotChallengeTitle(payload.title)) {
+      throw new Error(`Target site returned bot/challenge interstitial (${payload.title})`);
+    }
     if (options?.screenshotPath) {
       await run(["screenshot", options.screenshotPath]);
     }
-    const payload = parseJsonStdout<WebEvalPayload>(evalRes.stdout);
     const framePaths: string[] = [];
-    if (options?.screenshotPath && existsSync(options.screenshotPath)) {
+    const frameRecords: WebDeepFrameRecord[] = [];
+    if (options?.screenshotPath && existsSync(options.screenshotPath) && !options?.deepFramesDir) {
       framePaths.push(options.screenshotPath);
+      frameRecords.push({
+        path: options.screenshotPath,
+        yVh: 0,
+        scrollRatio: 0,
+        label: "hero",
+      });
     }
 
     let structure: WebDeepStructureBundle | undefined;
     if (isDeep) {
+      // Promote lazy media to eager before full-page probing & keyframe sweeps.
       try {
-        const structRes = await run(["eval", `JSON.stringify(${WEB_DEEP_STRUCTURE_SCRIPT})`]);
+        await run([
+          "eval",
+          `(() => { for (const img of document.querySelectorAll('img')) { img.setAttribute('loading', 'eager'); const ds = img.getAttribute('data-src') || img.getAttribute('data-lazy-src'); if (ds && (!img.src || img.src.startsWith('data:'))) img.src = ds; } return 'ok'; })()`,
+        ]);
+      } catch {
+        // Best-effort lazy image hydration
+      }
+      try {
+        const structRes = await run(
+          ["eval", `JSON.stringify(${WEB_DEEP_STRUCTURE_SCRIPT})`],
+          30_000,
+        );
         if (structRes.ok && structRes.stdout.trim()) {
           structure = parseJsonStdout<WebDeepStructureBundle>(structRes.stdout);
         }
       } catch {
         // Structure probe is best-effort
       }
+
+      // 24-step scroll-delta motion tracker + live hover micro-interaction probing.
+      let scrollDelta: V7ProbeScrollDeltaResult | undefined;
+      try {
+        const sdRes = await run(["eval", V7_SCROLL_DELTA_SCRIPT], 35_000);
+        if (sdRes.ok && sdRes.stdout.trim()) {
+          scrollDelta = parseJsonStdout<V7ProbeScrollDeltaResult>(sdRes.stdout);
+        }
+      } catch {
+        // Scroll-delta tracker is best-effort
+      }
+
+      const hoverMicroInteractions: V7ProbeHoverInteraction[] = [];
+      for (const target of (scrollDelta?.hoverTargets ?? []).slice(0, 6)) {
+        try {
+          const safeHoverId = target.id.replace(/[^a-zA-Z0-9_-]/g, "");
+          await run(
+            [
+              "eval",
+              `(() => { const el = document.querySelector('[data-__v7h="${safeHoverId}"]'); if (el) el.scrollIntoView({ block: 'center', behavior: 'instant' }); return 'ok'; })()`,
+            ],
+            6_000,
+          );
+          await run(["wait", "80"], 6_000);
+          const beforeRes = await run(["eval", buildHoverStyleSnapshotScript(target.id)], 6_000);
+          if (!beforeRes.ok) continue;
+          const before = parseJsonStdout<Record<string, string> | null>(beforeRes.stdout);
+          if (!before) continue;
+          const hovRes = await run(["hover", `[data-__v7h="${safeHoverId}"]`], 6_000);
+          if (!hovRes.ok) continue;
+          await run(["wait", "240"]);
+          const afterRes = await run(["eval", buildHoverStyleSnapshotScript(target.id)], 6_000);
+          if (!afterRes.ok) continue;
+          const after = parseJsonStdout<Record<string, string> | null>(afterRes.stdout);
+          if (!after) continue;
+          const changes: Record<string, string> = {};
+          for (const prop of Object.keys(before)) {
+            if (before[prop] !== after[prop]) {
+              changes[prop] =
+                `${String(before[prop]).slice(0, 48)} -> ${String(after[prop]).slice(0, 48)}`;
+            }
+          }
+          if (Object.keys(changes).length > 0) {
+            hoverMicroInteractions.push({
+              tag: target.tag,
+              cls: target.cls,
+              text: target.text,
+              transition: target.transition,
+              changes,
+            });
+          }
+        } catch {
+          // Single hover target failure never aborts capture
+        }
+      }
+      if ((scrollDelta?.hoverTargets?.length ?? 0) > 0) {
+        try {
+          await run(["eval", "window.scrollTo({ top: 0, behavior: 'instant' })"], 6_000);
+        } catch {
+          // Best-effort scroll reset after hover pass
+        }
+      }
+
+      if (structure) {
+        const palette = buildPaletteSummary(structure);
+        const classified = classifyMotionPrimitives({
+          motionLibsDetail: structure.motionLibsDetail,
+          canvases: structure.canvases,
+          layeredDepthStages: structure.layeredDepthStages,
+          stickyTracks: structure.stickyTracks,
+          videos: structure.videos,
+          scrollTriggers: structure.scrollTriggers,
+          opticalMasks: structure.opticalMasks,
+          selectorTransitions: structure.selectorTransitions,
+          topAnimated: scrollDelta?.topAnimated,
+        });
+        const motionPrimitives =
+          hoverMicroInteractions.length > 0
+            ? Array.from(
+                new Set([...classified.motionPrimitives, "hover-micro-interaction"]),
+              ).sort()
+            : classified.motionPrimitives;
+        structure = {
+          ...structure,
+          palette,
+          motionPrimitives,
+          parsedMotionTracks: classified.parsedMotionTracks,
+          hoverMicroInteractions,
+        };
+      }
+
       if (options?.deepFramesDir) {
         mkdirSync(options.deepFramesDir, { recursive: true });
-        // Promote lazy images to eager before scrolling so deep viewport frames never capture blank placeholders.
-        await run([
-          "eval",
-          `(() => { for (const img of document.querySelectorAll('img')) { img.setAttribute('loading', 'eager'); const ds = img.getAttribute('data-src') || img.getAttribute('data-lazy-src'); if (ds && (!img.src || img.src.startsWith('data:'))) img.src = ds; } return 'ok'; })()`,
-        ]).catch(() => undefined);
-        const totalH = Math.max(900, structure?.scrollHeight ?? 3200);
-        const maxScroll = Math.max(0, totalH - 900);
-        const scrollStops =
-          maxScroll > 300 ? [0.33, 0.66, 1.0].map((r) => Math.round(maxScroll * r)) : [];
-        let curY = 0;
-        for (let i = 0; i < scrollStops.length; i += 1) {
-          const y = scrollStops[i]!;
-          const midY = Math.round((curY + y) / 2);
-          if (midY > curY + 200) {
-            await run(["eval", `window.scrollTo(0, ${midY})`]);
-            await run(["wait", "200"]);
+        try {
+          await run(["eval", WEB_CLEAN_OVERLAYS_SCRIPT]);
+          await run(["eval", "window.scrollTo({ top: 0, behavior: 'instant' })"]);
+        } catch {
+          // Best-effort pre-sweep overlay cleanup & scroll reset
+        }
+        await run(["wait", "400"]);
+
+        const vh = Math.max(600, structure?.viewportHeight ?? 900);
+        const totalH = Math.max(vh, structure?.scrollHeight ?? 3200);
+        const maxScroll = Math.max(0, totalH - vh);
+        const { stops } = computeSmartScrollStops(
+          {
+            scrollHeight: totalH,
+            viewportHeight: vh,
+            canvases: structure?.canvases,
+            scrollTriggers: structure?.scrollTriggers,
+            layeredDepthStages: structure?.layeredDepthStages,
+            visualModules: structure?.visualModules,
+          },
+          vh,
+        );
+
+        let skippedBlank = 0;
+        let skippedStickyDup = 0;
+        let prevSmallRgb: Uint8Array | undefined;
+        const keptKeyframesMeta: Array<{
+          readonly file: string;
+          readonly yPx: number;
+          readonly yVh: number;
+          readonly std?: number;
+          readonly dominantSolidRatio?: number;
+        }> = [];
+
+        for (let i = 0; i < stops.length; i += 1) {
+          const stop = stops[i]!;
+          await run(["eval", `window.scrollTo({ top: ${stop.y}, behavior: 'instant' })`]);
+          await run(["wait", "520"]);
+          if (i === 1 || i === 3 || i === 6) {
+            // Catch scroll-triggered newsletter/promo/cookie popups before capturing
+            try {
+              await run(["eval", WEB_CLEAN_OVERLAYS_SCRIPT]);
+            } catch {
+              // Best-effort mid-sweep overlay cleanup
+            }
           }
-          await run(["eval", `window.scrollTo(0, ${y})`]);
-          await run(["wait", "800"]);
-          curY = y;
-          const fp = join(options.deepFramesDir, `frame_${i + 1}.png`);
-          await run(["screenshot", fp]);
-          if (existsSync(fp)) framePaths.push(fp);
+          const rawShotPath = join(
+            options.deepFramesDir,
+            `__raw_${String(i).padStart(2, "0")}.png`,
+          );
+          await run(["screenshot", rawShotPath]);
+          if (!existsSync(rawShotPath)) continue;
+
+          const metrics = await analyzeImageFrameMetrics(rawShotPath);
+          if (metrics) {
+            if (isBlankVoidFrame(metrics, i === 0)) {
+              skippedBlank += 1;
+              rmSync(rawShotPath, { force: true });
+              continue;
+            }
+            if (prevSmallRgb) {
+              const diff = computeFrameDiffRatio(prevSmallRgb, metrics.smallRgb);
+              if (isDuplicateFrame(diff, stop.inScrub)) {
+                skippedStickyDup += 1;
+                rmSync(rawShotPath, { force: true });
+                continue;
+              }
+            }
+            prevSmallRgb = metrics.smallRgb;
+          }
+
+          const kfIdx = String(framePaths.length).padStart(2, "0");
+          const webpName = `kf_${kfIdx}.webp`;
+          const webpPath = join(options.deepFramesDir, webpName);
+          const converted = await convertFrameToWebp(rawShotPath, webpPath, 84);
+          let finalPath = webpPath;
+          let finalFile = webpName;
+          if (converted) {
+            rmSync(rawShotPath, { force: true });
+          } else {
+            // Fallback to PNG if ffmpeg libwebp encoder is unavailable
+            finalPath = rawShotPath;
+            finalFile = basename(rawShotPath);
+          }
+
+          const yVh = +(stop.y / vh).toFixed(2);
+          framePaths.push(finalPath);
+          frameRecords.push({
+            path: finalPath,
+            yVh,
+            scrollRatio: maxScroll > 0 ? +(stop.y / maxScroll).toFixed(2) : 0,
+            label: stop.label,
+          });
+          keptKeyframesMeta.push({
+            file: finalFile,
+            yPx: stop.y,
+            yVh,
+            ...(metrics
+              ? { std: metrics.avgStd, dominantSolidRatio: metrics.dominantSolidRatio }
+              : {}),
+          });
+        }
+
+        if (structure) {
+          structure = {
+            ...structure,
+            keyframes: keptKeyframesMeta,
+            captureStats: {
+              totalStops: stops.length,
+              keptFrames: framePaths.length,
+              skippedBlank,
+              skippedStickyDup,
+              elapsedSec: Math.round(((Date.now() - start) / 1000) * 10) / 10,
+            },
+          };
+        }
+
+        if (options.writeCaptureArtifacts && framePaths.length > 0) {
+          await writeFullpagePreviewWebp(
+            framePaths,
+            join(options.deepFramesDir, "fullpage_clean.webp"),
+          );
+          await writeContactSheetJpg(
+            framePaths,
+            join(options.deepFramesDir, "keyframes_sheet.jpg"),
+          );
+          if (structure) {
+            writeFileSync(
+              join(options.deepFramesDir, "v7_probe.json"),
+              JSON.stringify(structure, null, 2),
+              "utf8",
+            );
+          }
         }
       }
     }
@@ -1347,9 +1613,14 @@ export async function extractWebDeepCaptureViaAgentBrowser(
       evidence: evidenceFromWebPayload(payload, Date.now() - start, options),
       ...(structure ? { structure } : {}),
       framePaths,
+      ...(frameRecords.length > 0 ? { frameRecords } : {}),
     };
   } finally {
-    await run(["close"]).catch(() => undefined);
+    try {
+      await run(["close"]);
+    } catch {
+      // Session already closed
+    }
   }
 }
 
@@ -1840,9 +2111,13 @@ export function renderDesignSystemV3Markdown(
 
   const isImageOnly = evidence.modality === "image";
   const fontEvidence = isImageOnly ? "visual-estimate" : "live-surface-use";
-  const surfaceLow = isDark ? mixHex(canvasHex, surfaceHex, 0.4) : mixHex(canvasHex, "#FFFFFF", 0.5);
+  const surfaceLow = isDark
+    ? mixHex(canvasHex, surfaceHex, 0.4)
+    : mixHex(canvasHex, "#FFFFFF", 0.5);
   const surfaceHigh = surfaceElevated;
-  const primaryHover = isDark ? mixHex(primaryHex, "#FFFFFF", 0.14) : mixHex(primaryHex, "#000000", 0.14);
+  const primaryHover = isDark
+    ? mixHex(primaryHex, "#FFFFFF", 0.14)
+    : mixHex(primaryHex, "#000000", 0.14);
 
   const aestheticSummary = isDark
     ? `${styleTag}暗黑视觉体系，以深邃画布搭配高对比主字阶与${materialMetaphor}，展现${layoutTag}空间秩序。Dark ${styleTag} aesthetic anchored on deep low-glare surfaces, crisp primary ink, and restrained accent hierarchy.`

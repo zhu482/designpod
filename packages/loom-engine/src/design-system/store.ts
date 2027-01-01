@@ -197,13 +197,20 @@ export function summarizeAsset(asset: DesignSystemAsset): DesignSystemAssetSumma
   const resolvedMotionTier = asset.motionTier ?? asset.parsed.v3?.motionTier;
   const resolvedSchemaVersion =
     asset.schemaVersion ||
-    (asset.parsed.v3?.schema === "loom.design-system/v6"
-      ? "6.0"
-      : asset.parsed.v3?.schema === "loom.design-system/v4"
-        ? "4.0"
-        : asset.parsed.v3
-          ? "3.0"
-          : undefined);
+    (asset.parsed.v3?.schema === "loom.design-system/v7"
+      ? "7.0"
+      : asset.parsed.v3?.schema === "loom.design-system/v6"
+        ? "6.0"
+        : asset.parsed.v3?.schema === "loom.design-system/v4"
+          ? "4.0"
+          : asset.parsed.v3
+            ? "3.0"
+            : undefined);
+  const resolvedPageArchetype = asset.pageArchetype || asset.parsed.v3?.pageArchetype;
+  const resolvedSectionBlocks = asset.sectionBlocks || asset.parsed.v3?.sectionBlocks;
+  const resolvedMotionPrimitives = asset.motionPrimitives || asset.parsed.v3?.motionPrimitives;
+  const resolvedInteractionPatterns =
+    asset.interactionPatterns || asset.parsed.v3?.interactionPatterns;
   const resolvedDepth =
     asset.depth ||
     asset.parsed.v3?.depth ||
@@ -226,6 +233,16 @@ export function summarizeAsset(asset: DesignSystemAsset): DesignSystemAssetSumma
     ...(resolvedSchemaVersion ? { schemaVersion: resolvedSchemaVersion } : {}),
     depth: resolvedDepth,
     granularity: resolvedGranularity,
+    ...(resolvedPageArchetype ? { pageArchetype: resolvedPageArchetype } : {}),
+    ...(resolvedSectionBlocks && resolvedSectionBlocks.length > 0
+      ? { sectionBlocks: resolvedSectionBlocks }
+      : {}),
+    ...(resolvedMotionPrimitives && resolvedMotionPrimitives.length > 0
+      ? { motionPrimitives: resolvedMotionPrimitives }
+      : {}),
+    ...(resolvedInteractionPatterns && resolvedInteractionPatterns.length > 0
+      ? { interactionPatterns: resolvedInteractionPatterns }
+      : {}),
     ...(asset.parentSpecId ? { parentSpecId: asset.parentSpecId } : {}),
     ...(resolvedAestheticSummary ? { aestheticSummary: resolvedAestheticSummary } : {}),
     modality: asset.modality,
@@ -913,11 +930,13 @@ export class LoomDesignSystemStore {
         ? parsed.frontmatter.descriptionEn.trim()
         : undefined;
     const resolvedSchemaVersion = parsed.v3
-      ? ((parsed.v3.schema === "loom.design-system/v6"
-          ? "6.0"
-          : parsed.v3.schema === "loom.design-system/v4"
-            ? "4.0"
-            : "3.0") as "3.0" | "4.0" | "6.0")
+      ? ((parsed.v3.schema === "loom.design-system/v7"
+          ? "7.0"
+          : parsed.v3.schema === "loom.design-system/v6"
+            ? "6.0"
+            : parsed.v3.schema === "loom.design-system/v4"
+              ? "4.0"
+              : "3.0") as "3.0" | "4.0" | "6.0" | "7.0")
       : undefined;
     const resolvedDepth =
       parsed.v3?.depth ||
@@ -940,6 +959,14 @@ export class LoomDesignSystemStore {
       ...(resolvedSchemaVersion ? { schemaVersion: resolvedSchemaVersion } : {}),
       depth: resolvedDepth,
       granularity: resolvedGranularity,
+      ...(parsed.v3?.pageArchetype ? { pageArchetype: parsed.v3.pageArchetype } : {}),
+      ...(parsed.v3?.sectionBlocks?.length ? { sectionBlocks: parsed.v3.sectionBlocks } : {}),
+      ...(parsed.v3?.motionPrimitives?.length
+        ? { motionPrimitives: parsed.v3.motionPrimitives }
+        : {}),
+      ...(parsed.v3?.interactionPatterns?.length
+        ? { interactionPatterns: parsed.v3.interactionPatterns }
+        : {}),
       ...(resolvedAestheticSummary ? { aestheticSummary: resolvedAestheticSummary } : {}),
       modality: normalizeModality(parsed.frontmatter.modality || "markdown"),
       density: normalizeDensity(parsed.frontmatter.density),
@@ -1014,11 +1041,13 @@ export class LoomDesignSystemStore {
       : existing.versions;
 
     const nextSchemaVersion = parsed.v3
-      ? ((parsed.v3.schema === "loom.design-system/v6"
-          ? "6.0"
-          : parsed.v3.schema === "loom.design-system/v4"
-            ? "4.0"
-            : "3.0") as "3.0" | "4.0" | "6.0")
+      ? ((parsed.v3.schema === "loom.design-system/v7"
+          ? "7.0"
+          : parsed.v3.schema === "loom.design-system/v6"
+            ? "6.0"
+            : parsed.v3.schema === "loom.design-system/v4"
+              ? "4.0"
+              : "3.0") as "3.0" | "4.0" | "6.0" | "7.0")
       : existing.schemaVersion;
     const nextDepth =
       parsed.v3?.depth ||
@@ -1038,6 +1067,26 @@ export class LoomDesignSystemStore {
       ...(nextSchemaVersion ? { schemaVersion: nextSchemaVersion } : {}),
       depth: nextDepth,
       granularity: nextGranularity,
+      ...(parsed.v3?.pageArchetype
+        ? { pageArchetype: parsed.v3.pageArchetype }
+        : existing.pageArchetype
+          ? { pageArchetype: existing.pageArchetype }
+          : {}),
+      ...(parsed.v3?.sectionBlocks?.length
+        ? { sectionBlocks: parsed.v3.sectionBlocks }
+        : existing.sectionBlocks?.length
+          ? { sectionBlocks: existing.sectionBlocks }
+          : {}),
+      ...(parsed.v3?.motionPrimitives?.length
+        ? { motionPrimitives: parsed.v3.motionPrimitives }
+        : existing.motionPrimitives?.length
+          ? { motionPrimitives: existing.motionPrimitives }
+          : {}),
+      ...(parsed.v3?.interactionPatterns?.length
+        ? { interactionPatterns: parsed.v3.interactionPatterns }
+        : existing.interactionPatterns?.length
+          ? { interactionPatterns: existing.interactionPatterns }
+          : {}),
       ...(nextAestheticSummary ? { aestheticSummary: nextAestheticSummary } : {}),
       tags: input.tags ?? existing.tags,
       currentVersionId: versionId,

@@ -132,6 +132,52 @@ export interface PromptGalleryFacetsResponse {
 }
 
 export type VisualSubjectMode = "all" | "no_human" | "object" | "graphic" | "human";
+const VISUAL_SUBJECT_MODES: readonly VisualSubjectMode[] = [
+  "all",
+  "no_human",
+  "object",
+  "graphic",
+  "human",
+];
+
+export function isVisualSubjectMode(value: unknown): value is VisualSubjectMode {
+  return typeof value === "string" && (VISUAL_SUBJECT_MODES as readonly string[]).includes(value);
+}
+
+export interface PromptGalleryColorTarget {
+  readonly hex: string;
+  readonly pct?: number | undefined;
+}
+
+const GALLERY_COLOR_TOKEN = /^#?([0-9a-f]{6})(?::(\d{1,3}))?$/i;
+const MAX_GALLERY_COLORS = 3;
+
+/** Query-string form of gallery color targets: `RRGGBB:pct,RRGGBB`. */
+export function serializeGalleryColors(colors: readonly PromptGalleryColorTarget[]): string {
+  return colors
+    .slice(0, MAX_GALLERY_COLORS)
+    .map((c) => {
+      const hex = c.hex.replace(/^#/, "").toUpperCase();
+      return c.pct === undefined ? hex : `${hex}:${Math.round(c.pct)}`;
+    })
+    .join(",");
+}
+
+export function parseGalleryColors(raw: string | undefined): PromptGalleryColorTarget[] {
+  if (!raw) return [];
+  const out: PromptGalleryColorTarget[] = [];
+  for (const token of raw.split(",")) {
+    const match = GALLERY_COLOR_TOKEN.exec(token.trim());
+    if (!match?.[1]) continue;
+    const pct = match[2] === undefined ? undefined : Number(match[2]);
+    out.push({
+      hex: `#${match[1].toUpperCase()}`,
+      ...(pct !== undefined && pct >= 1 && pct <= 100 ? { pct } : {}),
+    });
+    if (out.length === MAX_GALLERY_COLORS) break;
+  }
+  return out;
+}
 
 export interface PromptGallerySearchInput {
   readonly q?: string | undefined;
@@ -152,9 +198,9 @@ export interface PromptGallerySearchInput {
   readonly hasText?: "all" | "yes" | "no" | undefined;
   readonly angle?: string | undefined;
   readonly excludeWords?: readonly string[] | undefined;
-  readonly colors?:
-    | ReadonlyArray<{ readonly hex: string; readonly pct?: number | undefined }>
-    | undefined;
+  readonly excludeIds?: readonly string[] | undefined;
+  readonly diversify?: number | undefined;
+  readonly colors?: readonly PromptGalleryColorTarget[] | undefined;
   readonly sort?: "score" | "latest" | "random" | undefined;
   readonly seed?: number | undefined;
   readonly cursor?: string | undefined;
@@ -180,6 +226,30 @@ export interface PromptGallerySimilarResponse {
   readonly remixQuery?: string | null | undefined;
   readonly items: readonly PromptGalleryListItem[];
   readonly latencyMs?: number | undefined;
+}
+
+export interface PromptGalleryImageSearchInput {
+  readonly imageBase64: string;
+  readonly q?: string | undefined;
+  readonly negQuery?: string | undefined;
+  readonly mixAlpha?: number | undefined;
+  readonly domain?: string | undefined;
+  readonly purpose?: string | undefined;
+  readonly style?: string | undefined;
+  readonly aspect?: string | undefined;
+  readonly tone?: string | undefined;
+  readonly hue?: string | undefined;
+  readonly excludeWords?: readonly string[] | undefined;
+  readonly limit?: number | undefined;
+}
+
+export interface PromptGalleryImageSearchResponse {
+  readonly items: readonly PromptGalleryListItem[];
+  readonly nextCursor: string | null;
+  readonly totalCount?: number | undefined;
+  readonly searchId?: string | undefined;
+  readonly latencyMs?: number | undefined;
+  readonly encodeMs?: number | undefined;
 }
 
 export interface PromptGalleryFacetsInput {

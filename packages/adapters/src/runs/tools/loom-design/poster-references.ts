@@ -344,7 +344,7 @@ function resolveDefaultCategory(
     if (/(?:字效|艺术字|创意字体|字体海报)/i.test(text)) return "typography_art";
     if (/(?:封面|杂志|专辑|书封)/i.test(text)) return "media_cover";
     if (
-      /(?:大促|促销|双11|双十一|618|年货节|狂欢|满减|立减|特惠|秒杀|折扣|上新|新品发布|商业海报|运营海报|活动海报|电商海报|营销海报|首图|主图)/i.test(
+      /(?:大促|促销|双11|双十一|618|年货节|狂欢|满减|立减|半价|买一送一|第二[杯件份]|买赠|立省|特惠|秒杀|折扣|早鸟|拼单|尝鲜|上新|新品|限定|商业海报|运营海报|活动海报|电商海报|营销海报|首图|主图)/i.test(
         text,
       )
     ) {
@@ -550,6 +550,15 @@ export async function searchPosterReferences(
       });
     };
 
+    const recentExcludeIds =
+      !process.env.VITEST && typeof service.getRecentVisualPicks === "function"
+        ? service.getRecentVisualPicks(100)
+        : [];
+    const recentExcludeSet = new Set(recentExcludeIds);
+    const liveRng = input.rng ?? (process.env.VITEST ? undefined : Math.random);
+    const baseSeed = liveRng ? Math.floor(liveRng() * 0x7ffffffe) + 1 : undefined;
+    const searchDiversify = 0.38;
+
     // Multi-lane orthogonal parallel search (`object` + `graphic` + `contrast` -> 3×2 = 6 diverse high-craft refs).
     if (referenceLanes && publicNeeded >= 2) {
       const laneCount = referenceLanes.length;
@@ -560,7 +569,7 @@ export async function searchPosterReferences(
       const laneResults = await Promise.all(
         referenceLanes.map(async (lane, idx) => {
           const laneCategory =
-            lane.category ?? (domain === "editorial_poster" ? undefined : category);
+            lane.category !== undefined ? normalizeVisualCategory(lane.category) : category;
           try {
             const res = await service.searchGallery({
               mode: "ai_reference",
@@ -575,7 +584,10 @@ export async function searchPosterReferences(
               ...(lane.density ? { density: lane.density } : {}),
               ...(hasText ? { hasText } : {}),
               ...(excludeWords.length > 0 ? { excludeWords } : {}),
-              limit: Math.max((laneQuotas[idx] ?? 2) * 3, 6),
+              ...(recentExcludeIds.length > 0 ? { excludeIds: recentExcludeIds } : {}),
+              diversify: searchDiversify,
+              ...(baseSeed !== undefined ? { seed: baseSeed + idx * 7919 } : {}),
+              limit: Math.max((laneQuotas[idx] ?? 2) * 4, 10),
             });
             return { items: res.items, searchId: res.searchId };
           } catch {
@@ -584,12 +596,19 @@ export async function searchPosterReferences(
         }),
       );
 
-      // Phase A: Take each lane's quota cleanly with strict global cross-lane ID dedup.
+      // Phase A: Take each lane's quota cleanly with strict global cross-lane ID dedup, preferring non-cooldown items.
       const overflow: CandidateMeta[] = [];
       laneResults.forEach((lr, laneIdx) => {
         const quota = laneQuotas[laneIdx] ?? 2;
         let taken = 0;
-        lr.items.forEach((item, rankIdx) => {
+        const orderedLaneItems =
+          recentExcludeSet.size > 0
+            ? [
+                ...lr.items.filter((it) => !recentExcludeSet.has(it.id)),
+                ...lr.items.filter((it) => recentExcludeSet.has(it.id)),
+              ]
+            : lr.items;
+        orderedLaneItems.forEach((item, rankIdx) => {
           const meta = toMeta(item, rankIdx, lr.searchId);
           if (!meta || pool.has(meta.id)) return;
           if (taken < quota) {
@@ -625,7 +644,10 @@ export async function searchPosterReferences(
           ...(skeleton ? { skeleton } : {}),
           ...(hasText ? { hasText } : {}),
           ...(excludeWords.length > 0 ? { excludeWords } : {}),
-          limit: Math.max(publicNeeded * 2, 12),
+          ...(recentExcludeIds.length > 0 ? { excludeIds: recentExcludeIds } : {}),
+          diversify: searchDiversify,
+          ...(baseSeed !== undefined ? { seed: baseSeed } : {}),
+          limit: Math.max(publicNeeded * 4, 24),
         });
         pass1Items = primary.items;
         addItems(primary.items, primary.searchId);
@@ -667,7 +689,10 @@ export async function searchPosterReferences(
             ...(isScarceAspect ? { aspect } : {}),
             ...(hasText ? { hasText } : {}),
             ...(excludeWords.length > 0 ? { excludeWords } : {}),
-            limit: Math.max(publicNeeded * 2, 12),
+            ...(recentExcludeIds.length > 0 ? { excludeIds: recentExcludeIds } : {}),
+            diversify: searchDiversify,
+            ...(baseSeed !== undefined ? { seed: baseSeed + 101 } : {}),
+            limit: Math.max(publicNeeded * 3, 18),
           });
           const retryBetter =
             retried.items.length > 0 &&
@@ -697,7 +722,10 @@ export async function searchPosterReferences(
           ...(density ? { density } : {}),
           ...(isScarceAspect ? { aspect } : {}),
           ...(excludeWords.length > 0 ? { excludeWords } : {}),
-          limit: Math.max(publicNeeded * 2, 12),
+          ...(recentExcludeIds.length > 0 ? { excludeIds: recentExcludeIds } : {}),
+          diversify: searchDiversify,
+          ...(baseSeed !== undefined ? { seed: baseSeed + 211 } : {}),
+          limit: Math.max(publicNeeded * 3, 18),
         });
         addItems(sameCategory.items, sameCategory.searchId);
       } catch {
@@ -716,7 +744,10 @@ export async function searchPosterReferences(
           ...(subjectMode && subjectMode !== "all" ? { subjectMode } : {}),
           ...(density ? { density } : {}),
           ...(excludeWords.length > 0 ? { excludeWords } : {}),
-          limit: Math.max(publicNeeded * 2, 12),
+          ...(recentExcludeIds.length > 0 ? { excludeIds: recentExcludeIds } : {}),
+          diversify: searchDiversify,
+          ...(baseSeed !== undefined ? { seed: baseSeed + 307 } : {}),
+          limit: Math.max(publicNeeded * 3, 18),
         });
         addItems(relaxed.items, relaxed.searchId);
       } catch {
@@ -724,8 +755,17 @@ export async function searchPosterReferences(
       }
     }
 
-    // Strictly preserve pure-aesthetic rank order (Top 6 highest-scoring matches; no rank-3..10 shuffle).
-    const allOrdered = [...pool.values()].slice(0, publicNeeded + 3);
+    // Client-side cooldown ordering safeguard: always surface fresh candidates before recently used ones
+    // while keeping recently used items as a safe fallback for scarce buckets.
+    const rawOrdered = [...pool.values()];
+    const orderedPool =
+      recentExcludeSet.size > 0
+        ? [
+            ...rawOrdered.filter((c) => !recentExcludeSet.has(c.id)),
+            ...rawOrdered.filter((c) => recentExcludeSet.has(c.id)),
+          ]
+        : rawOrdered;
+    const allOrdered = orderedPool.slice(0, publicNeeded + 3);
     const loadRef = async (c: CandidateMeta): Promise<PosterReference | null> => {
       const bufRes = await service.getOriginalImageBuffer({
         url: c.url,
@@ -769,6 +809,14 @@ export async function searchPosterReferences(
             )),
           ]
         : primaryRefs;
+
+    if (
+      !process.env.VITEST &&
+      publicRefs.length > 0 &&
+      typeof service.recordRecentVisualPicks === "function"
+    ) {
+      service.recordRecentVisualPicks(publicRefs.map((ref) => ref.id));
+    }
 
     return [...personalRefs, ...publicRefs].slice(0, maxRefs);
   };
@@ -880,6 +928,9 @@ export async function hydrateChosenReference(
 ): Promise<PosterReference> {
   if (chosen.origin === "personal-library" || !service) {
     return chosen;
+  }
+  if (!process.env.VITEST && typeof service.recordRecentVisualPicks === "function") {
+    service.recordRecentVisualPicks([chosen.id]);
   }
 
   let dnaZh = chosen.dnaZh;

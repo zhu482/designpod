@@ -129,14 +129,18 @@ export async function evaluateRenderedArtifactVisually(input: {
   const evalRunId = `loom-visual-eval-${randomUUID()}`;
   const signal = input.parentSignal ?? new AbortController().signal;
 
-  // Route A (`A1-full-site` / `A2-full-section`): never mislead blind QA with unrelated source screenshots.
+  // Honor explicit `verifyReferenceFidelity === false` (legacy V6 text-only QA);
+  // V7.7 full specs (`verifyReferenceFidelity: true`) attach captured keyframes strictly for craft/spacing/collision audit.
   const isRouteAFull = Boolean(
     input.qaProfile &&
       (input.qaProfile.route === "A1-full-site" ||
         input.qaProfile.route === "A2-full-section" ||
-        (input.qaProfile.preserveNativeMotion && !input.qaProfile.verifyReferenceFidelity)),
+        input.qaProfile.preserveNativeMotion),
   );
-  const refImages = isRouteAFull ? [] : (input.referenceImages ?? []).slice(0, 2);
+  const suppressRefImages = Boolean(
+    input.qaProfile && input.qaProfile.verifyReferenceFidelity === false,
+  );
+  const refImages = suppressRefImages ? [] : (input.referenceImages ?? []).slice(0, 4);
   const combinedImages: AgentInputImage[] = [...refImages, ...input.screenshots];
 
   const contextLines: string[] = [
@@ -149,7 +153,9 @@ export async function evaluateRenderedArtifactVisually(input: {
   }
   if (isRouteAFull) {
     contextLines.push(
-      "【L3 → L5 路线 A 完整版保真口径】：本页由新版完整设计系统（v6）纯文本直驱生成。严禁要求推倒重组其原生多幕骨架、配色极性或交互动效脚本；请专注核查真实渲染硬伤、文字可读性、图文融合度（有无生硬矩形底色接缝或主体撞字）、移动端 390px 适配与 60fps 流畅度问题。",
+      refImages.length > 0
+        ? "【L3 → L5 路线 A 完整版保真口径（V7.7 关键帧工艺对标）】：本页由 V7.7 完整设计系统直驱生成。附带的参考关键帧**仅用于核查工艺、明暗极性、留白间距、字阶层级、元素防碰撞重叠与图文融底精度**（严禁要求照搬原站品牌/文案/产品主体），也严禁要求推倒重组其原生多幕骨架、GSAP/Lenis/视频搓帧或 2.5D 动效脚本。"
+        : "【L3 → L5 路线 A 完整版保真口径】：本页由新版完整设计系统（v6/v7）直驱生成。严禁要求推倒重组其原生多幕骨架、配色极性或交互动效脚本；请专注核查真实渲染硬伤、文字可读性、图文融合度（有无生硬矩形底色接缝或主体撞字）、移动端 390px 适配与 60fps 流畅度问题。",
     );
   }
   if (input.referenceCraftChecklist) {

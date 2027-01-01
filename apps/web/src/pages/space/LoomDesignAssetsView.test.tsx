@@ -9,6 +9,7 @@ import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resolveDesignSystemPreviewFrames } from "../../components/design-system/DesignSystemDetailModal";
 import { loomDesignSystemsApi } from "../../lib/loom/loom-api-client";
 import { LoomDesignAssetsView } from "./LoomDesignAssetsView";
 
@@ -432,5 +433,93 @@ describe("LoomDesignAssetsView", () => {
       findButtonByText(container, "Ethereal Mist & Sculpted Obsidian Studio").click();
     });
     expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("steps through current site screens first with the single next/prev control, then advances to the next site", async () => {
+    const firstSummary: DesignSystemAssetSummary = {
+      ...sampleSummary,
+      id: "v7-site-web_0047",
+      name: "Circadian Flow · v7",
+      coverImageUrl: "/api/loom/design-systems/media/v7-web_0047-thumb.webp",
+      previewFrames: [
+        { url: "/api/loom/design-systems/media/v7-web_0047-kf_00.webp", label: "首屏实景" },
+        { url: "/api/loom/design-systems/media/v7-web_0047-kf_03.webp", label: "实景关键帧 2" },
+        {
+          url: "/api/loom/design-systems/media/v7-web_0047-fullpage.webp",
+          label: "全站零空白长图",
+        },
+      ],
+    };
+    const secondSummary: DesignSystemAssetSummary = {
+      ...sampleSummary,
+      id: "v7-site-web_0049",
+      name: "Painterly Editorial · v7",
+      coverImageUrl: "/api/loom/design-systems/media/v7-web_0049-thumb.webp",
+      previewFrames: [
+        { url: "/api/loom/design-systems/media/v7-web_0049-kf_00.webp", label: "首屏实景" },
+        { url: "/api/loom/design-systems/media/v7-web_0049-kf_03.webp", label: "实景关键帧 2" },
+      ],
+    };
+    expect(resolveDesignSystemPreviewFrames(firstSummary).map((f) => f.url)).toEqual([
+      "/api/loom/design-systems/media/v7-web_0047-kf_00.webp",
+      "/api/loom/design-systems/media/v7-web_0047-kf_03.webp",
+    ]);
+
+    vi.mocked(loomDesignSystemsApi.search).mockResolvedValue({
+      ok: true,
+      items: [firstSummary, secondSummary],
+      total: 2,
+      browsableTotal: 2,
+      catalogTotal: 2,
+      offset: 0,
+      limit: 36,
+      hasMore: false,
+    });
+    vi.mocked(loomDesignSystemsApi.get).mockImplementation(async (id) => ({
+      ok: true,
+      asset:
+        id === secondSummary.id
+          ? { ...sampleDetail, ...secondSummary }
+          : { ...sampleDetail, ...firstSummary },
+    }));
+
+    await act(async () => {
+      root.render(<LoomDesignAssetsView embedded scope="market" hideToolbar />);
+    });
+    await act(async () => {
+      findButtonByText(container, "Circadian Flow · v7").click();
+    });
+
+    const dialog = document.body.querySelector('[role="dialog"]')!;
+    expect(dialog).not.toBeNull();
+    expect(dialog.querySelector('nav[aria-label="Screen pages"]')).toBeNull();
+    expect((dialog.querySelector('img[alt="Circadian Flow"]') as HTMLImageElement)?.src).toContain(
+      "v7-web_0047-kf_00.webp",
+    );
+    expect(dialog.textContent).toContain("1 / 2");
+
+    await act(async () => {
+      (dialog.querySelector('button[aria-label="Next screen (→)"]') as HTMLButtonElement).click();
+    });
+    expect((dialog.querySelector('img[alt="Circadian Flow"]') as HTMLImageElement)?.src).toContain(
+      "v7-web_0047-kf_03.webp",
+    );
+    expect(dialog.textContent).toContain("2 / 2");
+
+    await act(async () => {
+      (dialog.querySelector('button[aria-label="Next (→)"]') as HTMLButtonElement).click();
+    });
+    expect(
+      (dialog.querySelector('img[alt="Painterly Editorial"]') as HTMLImageElement)?.src,
+    ).toContain("v7-web_0049-kf_00.webp");
+    expect(dialog.textContent).toContain("1 / 2");
+
+    await act(async () => {
+      (dialog.querySelector('button[aria-label="Previous (←)"]') as HTMLButtonElement).click();
+    });
+    expect((dialog.querySelector('img[alt="Circadian Flow"]') as HTMLImageElement)?.src).toContain(
+      "v7-web_0047-kf_03.webp",
+    );
+    expect(dialog.textContent).toContain("2 / 2");
   });
 });

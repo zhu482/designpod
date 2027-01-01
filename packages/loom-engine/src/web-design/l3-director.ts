@@ -128,7 +128,7 @@ export interface L3OrchestrationDecision {
   readonly reasons: readonly string[];
 }
 
-export const L3_ROUTE_A_MAX_SPEC_CHARS = 42_000;
+export const L3_ROUTE_A_MAX_SPEC_CHARS = 120_000;
 export const L3_ROUTE_B_MAX_SPEC_CHARS = 18_000;
 
 const EXPLICIT_SIGNATURE_FX_RE =
@@ -418,6 +418,10 @@ export function orchestrateWebpageL3(input: L3OrchestrationInput): L3Orchestrati
 
   // Primary 2x2 Route Split (A1 / A2 / B1 / B2)
   const isRouteA = hasBoundSpec && resolvedDepth === "full";
+  const isV7Full =
+    isRouteA &&
+    (input.designSystem?.schemaVersion === "7.0" ||
+      /^schema:\s*["']?loom\.design-system\/v7["']?/im.test(input.designSystem?.markdown ?? ""));
   const route: L3WebpageRoute = isRouteA
     ? resolvedGranularity === "section"
       ? "A2-full-section"
@@ -428,7 +432,9 @@ export function orchestrateWebpageL3(input: L3OrchestrationInput): L3Orchestrati
 
   if (isRouteA) {
     reasons.push(
-      `${route}: full DESIGN.md locked as visual authority + orthogonal craft skills co-mounted (zero source screenshots)`,
+      isV7Full
+        ? `${route}: V7.7 full DESIGN.md locked as visual & motion authority + multi-screen V7 keyframe craft grounding`
+        : `${route}: full DESIGN.md locked as visual authority + orthogonal craft skills co-mounted (zero source screenshots)`,
     );
     if (resolvedGranularity === "section") {
       skillBlocks.push(SECTION_INHERIT_THEME_BLOCK);
@@ -572,7 +578,7 @@ export function orchestrateWebpageL3(input: L3OrchestrationInput): L3Orchestrati
     depth: resolvedDepth,
     granularity: resolvedGranularity,
     singleAuthorityLocked: isRouteA,
-    allowReferenceImages: !isRouteA,
+    allowReferenceImages: !isRouteA || isV7Full,
     allowFallbackTokens: !hasExplicitAuthority && resolvedGranularity === "site",
     allowAutoStyleRecall: !isRouteA && !input.hasUserReferenceImages,
     maxDesignSystemChars: isRouteA ? L3_ROUTE_A_MAX_SPEC_CHARS : L3_ROUTE_B_MAX_SPEC_CHARS,
@@ -582,7 +588,7 @@ export function orchestrateWebpageL3(input: L3OrchestrationInput): L3Orchestrati
     qaProfile: {
       route,
       preserveNativeMotion: isRouteA,
-      verifyReferenceFidelity: !isRouteA && hasExplicitAuthority,
+      verifyReferenceFidelity: isV7Full || (!isRouteA && hasExplicitAuthority),
       sectionOnly: resolvedGranularity === "section",
     },
     reasons,

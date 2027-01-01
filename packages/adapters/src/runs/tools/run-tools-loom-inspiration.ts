@@ -329,15 +329,29 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
               : undefined;
 
         const firstQuery = rawQuery ?? aiQueries[0];
-        const cloudPoolLimit =
-          sortRaw === "latest" || optString(call.args.cursor)
-            ? requestedLimit
-            : Math.min(24, Math.max(requestedLimit * 3, 18));
+        const isFreshPagedSearch = sortRaw !== "latest" && !optString(call.args.cursor);
+        const recentVisualIds =
+          !process.env.VITEST &&
+          isFreshPagedSearch &&
+          typeof inspirationService.getRecentVisualPicks === "function"
+            ? inspirationService.getRecentVisualPicks(100)
+            : [];
+        const cloudPoolLimit = !isFreshPagedSearch
+          ? requestedLimit
+          : Math.min(48, Math.max(requestedLimit * 4, 48));
+        const liveCloudSeed =
+          effectiveSeed !== undefined
+            ? effectiveSeed
+            : !process.env.VITEST && isFreshPagedSearch
+              ? Math.floor(Math.random() * 0x7ffffffe) + 1
+              : undefined;
         const res = await inspirationService.searchGallery({
           ...baseFilters,
           ...(firstQuery ? { q: firstQuery } : {}),
           ...(effectiveSort ? { sort: effectiveSort } : {}),
-          ...(effectiveSeed !== undefined ? { seed: effectiveSeed } : {}),
+          ...(liveCloudSeed !== undefined ? { seed: liveCloudSeed } : {}),
+          ...(recentVisualIds.length > 0 ? { excludeIds: recentVisualIds } : {}),
+          ...(isFreshPagedSearch ? { diversify: 0.35 } : {}),
           limit: inspirationService.cloudSearch.isConfigured() ? cloudPoolLimit : fetchLimit,
         });
 
@@ -479,14 +493,21 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
             getGroupKey: (entry) => entry.item.author || entry.item.source || entry.item.id,
             getStyleKey: (entry) =>
               `${entry.item.style ?? ""}:${entry.item.purpose ?? ""}:${entry.item.tone ?? ""}`,
-            poolKey: "gallery-search",
+            poolKey: "visual-reference",
             minScoreRatio: isCloudRanked ? 0.72 : 0.5,
-            candidatePoolCap: isCloudRanked ? 24 : 48,
+            candidatePoolCap: isCloudRanked ? 48 : 64,
             recordRecent: !process.env.VITEST,
             ...(process.env.VITEST ? { seed: 1 } : {}),
           }).map((entry) => entry.item);
         } else {
           candidateItems = candidateItems.slice(0, requestedLimit);
+        }
+        if (
+          !process.env.VITEST &&
+          candidateItems.length > 0 &&
+          typeof inspirationService.recordRecentVisualPicks === "function"
+        ) {
+          inspirationService.recordRecentVisualPicks(candidateItems.map((it) => it.id));
         }
 
         const itemsWithRef = candidateItems.map((item) => ({

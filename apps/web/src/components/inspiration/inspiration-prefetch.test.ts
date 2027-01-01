@@ -1,6 +1,12 @@
 import { deferred } from "@designpod/core/test-async";
-import { describe, expect, it, vi } from "vitest";
-import { PrefetchPageBuffer, resolveAmbientPlaceholderStyle } from "./inspiration-prefetch";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  __resetPreloadSchedulerForTests,
+  PrefetchPageBuffer,
+  resolveAmbientPlaceholderStyle,
+  trackPriorityImageLoad,
+  warmImageUrls,
+} from "./inspiration-prefetch";
 
 describe("PrefetchPageBuffer", () => {
   it("reuses an in-flight prefetch without issuing a duplicate request", async () => {
@@ -56,5 +62,88 @@ describe("resolveAmbientPlaceholderStyle", () => {
     );
     expect(resolveAmbientPlaceholderStyle(undefined, "blue")?.backgroundColor).toContain("oklch(");
     expect(resolveAmbientPlaceholderStyle("url(javascript:alert(1))")).toBeUndefined();
+  });
+});
+
+describe("warmImageUrls scheduler", () => {
+  const originalImage = globalThis.Image;
+
+  afterEach(() => {
+    __resetPreloadSchedulerForTests();
+    globalThis.Image = originalImage;
+    vi.restoreAllMocks();
+  });
+
+  function installMockImage() {
+    const created: Array<{
+      src: string;
+      onload: (() => void) | null;
+      onerror: (() => void) | null;
+    }> = [];
+    class MockImage {
+      decoding = "";
+      referrerPolicy = "";
+      fetchPriority = "";
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      private _src = "";
+      get src() {
+        return this._src;
+      }
+      set src(value: string) {
+        this._src = value;
+        created.push(this);
+      }
+    }
+    globalThis.Image = MockImage as unknown as typeof Image;
+    return created;
+  }
+
+  it("caps concurrent background preloads at 3 and drains queued items as slots free", () => {
+    const created = installMockImage();
+    warmImageUrls(
+      [
+        "https://assets.bezier.top/1.webp",
+        "https://assets.bezier.top/2.webp",
+        "https://assets.bezier.top/3.webp",
+        "https://assets.bezier.top/4.webp",
+        "https://assets.bezier.top/5.webp",
+      ],
+      { force: true },
+    );
+
+    expect(created.map((img) => img.src)).toEqual([
+      "https://assets.bezier.top/1.webp",
+      "https://assets.bezier.top/2.webp",
+      "https://assets.bezier.top/3.webp",
+    ]);
+
+    created[0]!.onload?.();
+    expect(created.map((img) => img.src)).toEqual([
+      "https://assets.bezier.top/1.webp",
+      "https://assets.bezier.top/2.webp",
+      "https://assets.bezier.top/3.webp",
+      "https://assets.bezier.top/4.webp",
+    ]);
+
+    created[1]!.onload?.();
+    expect(created).toHaveLength(5);
+  });
+
+  it("yields background preloads while above-the-fold priority images are active and skips cancelled items", () => {
+    const created = installMockImage();
+    const release = trackPriorityImageLoad();
+    const cancel = warmImageUrls(
+      ["https://assets.bezier.top/a.webp", "https://assets.bezier.top/b.webp"],
+      { force: true },
+    );
+
+    expect(created).toHaveLength(0);
+    cancel();
+    release();
+
+    // Cancelled batch must not start even after priority gate clears
+    warmImageUrls(["https://assets.bezier.top/c.webp"], { force: true });
+    expect(created.map((img) => img.src)).toEqual(["https://assets.bezier.top/c.webp"]);
   });
 });

@@ -144,6 +144,7 @@ export {
   finalizeDeclaredImageSlotsInHtml,
   type PersonalVisualAssetCandidate,
 } from "./streaming-image-slots.js";
+export { prepareDesignSystemReferenceImages } from "./visual-tool-results.js";
 export {
   formatWebpageBlueprintMarkdown,
   formatWebpageBlueprintPromptBlock,
@@ -183,11 +184,8 @@ const STREAM_PREVIEW_MIN_BODY_CHARS = 80;
 export const HTML_GENERATOR_INSTRUCTIONS = [
   "You are a dedicated high-speed, text-only HTML5 visual design & presentation generator for Loom Canvas with NO tools.",
   "Output ONLY one complete, self-contained HTML5 document starting with <!DOCTYPE html> and ending with </html>.",
-  'STREAMING RENDER ORDER (MANDATORY): emit `<!DOCTYPE html><html lang="zh-CN"><head>` → immediately emit a compact 8-line `<!-- DP_DESIGN_PLAN ... -->` comment (风格基调 / 绝对忌讳 / 节奏分工 / `派出导演: visual=true|false, motion=true|false, svg=true|false`) → `<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>...</title><style>...</style></head><body>` FIRST, then emit semantic `<section id="sec-01" data-loom-motion-tier="subtle|signature|static">` blocks top-to-bottom (marking 1–2 climax sections `data-loom-motion-tier="signature"` for Stage 3 Motion Director unless the bound full DESIGN.md already owns all motion or the page is a simple/App UI), and put inline `<script>` ONLY right before `</body>`.',
-  "DESIGN.md ARCHITECTURAL AUTHORITY (UNBREAKABLE): Whenever a bound `DESIGN.md` is provided, its layout skeleton (e.g. 50/50 split checkerboard, asymmetric Swiss grid, editorial monograph, crosshair framing), surface polarity, palette tokens, typography scale, border-radius discipline, and native motion are the SOLE visual & structural authority. Treat chat brief text strictly as product facts, copy, and features — NEVER collapse a distinctive bound `DESIGN.md` into a generic 6-band dark-hero / alternating-section AI template.",
-  "NEVER call any tools, NEVER read local files or skills, NEVER ask clarifying questions, NEVER include markdown prose or explanations outside the HTML.",
-  'STRICT IMAGE & SVG SLOT RULE: NEVER hand-draw large decorative/illustration/device/portrait/scene inline `<svg>` (>120px or ≥8 primitives) — use `<img data-loom-image-prompt="..." data-loom-aspect="..." data-loom-bg-hex="..." data-loom-safe-zone="..." data-loom-placement="..." data-loom-intent="..." />` (omit fake `src="data:image/gif..."` placeholders; style the box with a calm ground-matched background) for photography/scenes, and `<i data-loom-icon="lucide:...">` for UI icons (≤48px). For precision technical blueprints, cutaways, architecture diagrams, or complex data charts on webpages, declare an EMPTY container `<div data-loom-svg-slot="svg-01" data-loom-aspect="16:9" data-loom-svg-brief="..."></div>` (max 2 per page) so Stage 3 Precision SVG Director authors a 4-layer engineered `<svg>` in-place.',
-  "Craft rules: clear typographic hierarchy, crisp contrast, generous spacing, cohesive light or dark surface palette, responsive layout, zero broken external links or fake local file paths, zero placeholder TODO/Lorem ipsum text.",
+  'STREAMING RENDER ORDER (MANDATORY): emit `<!DOCTYPE html><html lang="zh-CN"><head>` → compact 8-line `<!-- DP_DESIGN_PLAN ... -->` comment (风格基调 / 绝对忌讳 / 节奏分工 / `派出导演: visual=true|false, motion=true|false, svg=true|false`) → `<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>...</title><style>...</style></head><body>` FIRST, then semantic `<section id="sec-01" data-loom-motion-tier="subtle|signature|static">` blocks top-to-bottom (marking 1–2 climax sections `signature` for Stage 3 Motion Director when appropriate), and inline `<script>` ONLY right before `</body>`.',
+  "NEVER call tools, read files, ask questions, or emit prose outside the HTML. All visual fidelity, anti-AI-slop, SVG restraint, typography, and 60fps rules come from the single-source `web-engineering-floor.md` mounted below — obey it strictly without inventing shortcuts.",
 ].join("\n");
 
 export const DOCUMENT_GENERATOR_INSTRUCTIONS = [
@@ -625,8 +623,8 @@ export function buildLoomArtifactPrompt(input: {
       ? "1. 风格锚定：严格执行本次绑定的设计系统与参考图极性、字体气质、字重与表面工艺，参考里没有的眉标/卡片框绝不强行补回；美学创意、中文可读底线与反 AI 味细则直接遵照系统指令中的「网页硬工程与中文排版底线（美学创意 · 反 AI 味 · 唯一常驻总纲）」。"
       : "1. 无参考兜底：结合系统指令总纲（美学创意、中文可读与反 AI 味）与按需骨架手册主动构图（打破默认左右分栏），锁定清晰的单一视觉主角、可读排版阶差与真实业务文案。";
     const mediaLaneNote = hasImageCapability
-      ? '2. 视觉介质：具备实时并发生图能力，主视觉与章节配图优先用个人库真图或直接声明 `<img data-loom-image-prompt="..." />` 槽位（由 Stage ③ 视觉导演整组统筹大片回填）；严禁手绘大尺寸装饰插画/人物/场景 SVG；需要精密工程剖面、架构拓扑或复杂数据图表时，请留干净空盒 `<div data-loom-svg-slot="svg-01" data-loom-aspect="16:9" data-loom-svg-brief="..."></div>` 交由 Stage ③ 精密矢量导演四层精雕原位替换。'
-      : '2. 视觉介质：当前为纯代码无图档，靠巨型排字、真实交互界面或规格档案撑场面，严禁用手绘装饰性大尺寸 SVG 或外链占位图；需要精密工程架构/数据图解时留空盒 `<div data-loom-svg-slot="svg-01" data-loom-aspect="16:9" data-loom-svg-brief="..."></div>` 交给 Stage ③ 精密矢量导演精雕。';
+      ? '2. 介质槽位：具备实时并发生图能力，摄影与视觉卡片优先用个人库真图或留 `<img data-loom-image-prompt="..." />` 槽位交 Stage ③ 视觉导演统筹出图；精密图表/工程剖面/矢量动效留 `<div data-loom-svg-slot="svg-01" ...></div>` 交 Stage ③ 矢量导演精雕（其余严格遵守总纲「SVG 能不画就绝不画」）。'
+      : '2. 介质槽位：当前为纯代码无图档，靠大字阶排字与克制留白撑场面；仅精密图表/工程剖面/矢量动效留 `<div data-loom-svg-slot="svg-01" ...></div>` 交 Stage ③ 矢量导演精雕（严禁手画装饰小 SVG）。';
 
     staticPrefixLines.push(
       "输出形态：具备真实审美判断、清晰版式节奏与克制交互的响应式单页 HTML5 网页。",
@@ -681,8 +679,11 @@ export function buildLoomArtifactPrompt(input: {
 
   // Project-stable authority (`DESIGN.md` + habits + project constitution).
   if (input.format !== "document" && hasExplicitL0DesignSystem && input.designSystem?.markdown) {
-    const maxSpecChars = l3 ? l3.maxDesignSystemChars : 18_000;
-    const clippedSpec = input.designSystem.markdown.trim().slice(0, maxSpecChars);
+    const rawSpec = input.designSystem.markdown.trim();
+    // Never clip full Route A V7.7/V6 specs mid-Act; only apply visual budget on non-full specs.
+    const clippedSpec = l3?.singleAuthorityLocked
+      ? rawSpec
+      : rawSpec.slice(0, l3 ? l3.maxDesignSystemChars : 18_000);
     const authorityNote = l3?.singleAuthorityLocked
       ? "本规范为完整整站/区块规范（`depth: full`，路线 A 唯一权威），请忠实执行其色彩、字阶、多幕骨架与**每一幕的原生动效内核（Motion Kernel / `@keyframes` / `IntersectionObserver` 滚入揭示 / 视差与微交互，严禁为了省字数删掉动效交付死静态页）**，仅按用户需求替换品牌、业务文案与真实配图："
       : "严格使用该规范中的主色、背景、卡片表面、字体、圆角与阴影纪律：";
@@ -728,11 +729,9 @@ export function buildLoomArtifactPrompt(input: {
   ) {
     dynamicTurnLines.push(
       [
-        `[架构与视觉权威最终仲裁（高优先级 · 严禁退化成通用六段 AI 模板）]`,
-        `- 本页已绑定真实设计系统 **《${input.designSystem.name}》**${l3?.singleAuthorityLocked ? "（完整版 `depth: full` 唯一权威）" : ""}。`,
-        `- **版式骨架、分栏几何（如无框悬浮暗室、50/50 棋盘格、瑞士网格、杂志跨页、直角/圆角纪律）、明暗极性、色板变量与字阶体系 100% 以《${input.designSystem.name}》为准**；上方「创作与修改要求」仅作为**产品事实、文案内容、价格参数与功能范围**来读取——如果其中混有泛泛的配色描写或常规模板描述，**一律服从《${input.designSystem.name}》的真实版式基因！**`,
-        `- **看图对齐实感（视觉保真铁律）**：若随附了《${input.designSystem.name}》的封面实拍参考图，请目测严格对齐它的**顶栏轻重（原封面顶栏是无框极简就绝不硬加粗框胶囊遮挡首屏）、首屏主体是否无框悬浮在留白中、以及图文留白比例**。`,
-        `- **绝不把摄影画框降级成文字指标卡**：凡是原规范里由产品大片、微距摄影画廊或双拼影像承载的区块（例如首屏下方 3 格硬件微距托盘），**一律保留干净的 \`<img data-loom-img-slot="..." data-loom-image-prompt="..." ... />\` 摄影槽位交由 Stage 3 视觉导演填真图**，严禁擅自改成纯文字数字/参数卡片墙！中文主标题务必拉足显示级字号与紧凑行高（字少、字狠、留白大），不要写成冗长解释句。`,
+        `[视觉权威仲裁] 本页唯一视觉与架构真源为《${input.designSystem.name}》${l3?.singleAuthorityLocked ? "（full 完整版）" : ""} + 随附的全站多图高清切片；上方「创作要求」只提供产品事实与文案范围。请逐屏对照 MD 与切片的真实底色、隐形描边与留白执行（具体细则见系统指令唯一总纲 ` +
+          "`web-engineering-floor.md`" +
+          `）。`,
       ].join("\n"),
     );
   }
@@ -892,6 +891,7 @@ export interface StreamingHtmlArtifactMediaHost {
 export interface LoomMediaCapabilityProbeHost {
   readonly getConfig: () => Promise<{
     readonly defaultImageModel?: string | undefined;
+    readonly defaultVideoModel?: string | undefined;
     readonly cliStatus?: {
       readonly codex?: { readonly available?: boolean };
       readonly grok?: { readonly available?: boolean };
@@ -923,12 +923,28 @@ export async function detectLoomMediaCapabilities(
     const readyVideos = catalog.video.filter((m) => isReady(m.provider));
     const activeDefaultModel =
       readyImages.find((m) => m.id === mediaCfg.defaultImageModel) ?? readyImages[0];
+    const activeDefaultVideo =
+      readyVideos.find((m) => m.id === mediaCfg.defaultVideoModel) ?? readyVideos[0];
     return {
       hasImage: readyImages.length > 0,
       hasCutout: readyImages.length > 0,
       hasNativeTransparent: Boolean(activeDefaultModel?.imageCapabilities?.transparentBackground),
       supportsReferenceImages: Boolean(activeDefaultModel?.imageCapabilities?.imageEdit),
+      ...(activeDefaultModel
+        ? {
+            activeImageModelId: activeDefaultModel.id,
+            activeImageModelLabel: activeDefaultModel.label,
+          }
+        : {}),
       hasVideo: readyVideos.length > 0,
+      ...(activeDefaultVideo
+        ? {
+            activeVideoModelId: activeDefaultVideo.id,
+            activeVideoModelLabel: activeDefaultVideo.label,
+            supportsImageToVideo: activeDefaultVideo.caps.includes("i2v"),
+            supportsFirstLastFrameVideo: activeDefaultVideo.caps.includes("firstlast"),
+          }
+        : {}),
     };
   } catch {
     return {
@@ -1231,7 +1247,7 @@ export async function runStreamingHtmlArtifactGeneration(
         : buildWebpageGeneratorInstructions(HTML_GENERATOR_INSTRUCTIONS)
       : buildDeckShellOrchestratedInstructions({ enableMotionCraft: deckMotionEnabled });
   const allowVision = input.allowVisionInput ?? true;
-  const maxRefImages = input.format === "presentation" ? 5 : 4;
+  const maxRefImages = input.format === "presentation" ? 5 : 6;
   const rawRefImages = (input.referenceTurnImages ?? []).slice(0, maxRefImages);
   const refImages: AgentInputImage[] =
     allowVision && rawRefImages.length > 0
@@ -1270,6 +1286,12 @@ export async function runStreamingHtmlArtifactGeneration(
       withImages.length > 0 ? `${genRunId}${suffix}` : `${genRunId}${suffix}-textfallback`;
     const startedAt = Date.now();
     const eventCounts: Record<string, number> = {};
+    const needsMediumReasoning =
+      (input.runModel.id ?? "").toLowerCase().includes("helium") &&
+      input.runModel.thinkingLevel !== "off" &&
+      input.runModel.thinkingLevel !== "minimal" &&
+      input.runModel.thinkingLevel !== "low" &&
+      input.runModel.thinkingLevel !== "medium";
     const needsCrispReasoning =
       input.runModel.provider === "grok-cli" ||
       (input.runModel.provider === "openai-codex" && withImages.length >= 2);
@@ -1280,7 +1302,9 @@ export async function runStreamingHtmlArtifactGeneration(
       input.runModel.thinkingLevel !== "low";
     const effectiveGeneratorModel: AgentRunModel = shouldCapThinkingLow
       ? { ...input.runModel, thinkingLevel: "low" }
-      : input.runModel;
+      : needsMediumReasoning
+        ? { ...input.runModel, thinkingLevel: "medium" }
+        : input.runModel;
     const passSignal = input.signal;
     for await (const event of input.runtime.run(
       {
@@ -1384,7 +1408,9 @@ export async function runStreamingHtmlArtifactGeneration(
     : `${input.builtPrompt}${slide1ImageAuditBlock}`;
 
   const passDiags: GeneratorPassDiag[] = [];
-  const baseSlide1Refs = shouldPerSlideDeck ? refImages.slice(0, 3) : refImages.slice(0, 4);
+  const baseSlide1Refs = shouldPerSlideDeck
+    ? refImages.slice(0, 3)
+    : refImages.slice(0, maxRefImages);
   const slide1RefImages: AgentInputImage[] = [];
   if (allowVision) {
     if (slide1GeneratedImg) slide1RefImages.push(slide1GeneratedImg);

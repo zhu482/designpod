@@ -222,11 +222,12 @@ Acts 1, 2, 4 form the core spine.
       runPersonalAssetPrompt: async () => validDeepV6,
     });
 
-    const snapRes = await app.request("/api/loom/design-systems/extract", {
+    const snapQuickRes = await app.request("/api/loom/design-systems/extract", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         mode: "browser-snapshot",
+        captureMode: "quick",
         snapshot: {
           url: "https://linear.app/features",
           title: "Linear Features",
@@ -244,8 +245,8 @@ Acts 1, 2, 4 form the core spine.
         },
       }),
     });
-    expect(snapRes.status).toBe(201);
-    const snapJson = (await snapRes.json()) as {
+    expect(snapQuickRes.status).toBe(201);
+    const snapJson = (await snapQuickRes.json()) as {
       ok: boolean;
       extractedDepth: string;
       asset: {
@@ -266,6 +267,35 @@ Acts 1, 2, 4 form the core spine.
     expect(snapJson.asset.isPreset).toBe(false);
     expect(snapJson.asset.name).toBe("Linear Features");
     expect(snapJson.asset.audit.gates.allPassed).toBe(true);
+
+    // Omitting captureMode on browser-snapshot now defaults to unified `deep` -> `full`
+    const snapDefaultRes = await app.request("/api/loom/design-systems/extract", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        mode: "browser-snapshot",
+        snapshot: {
+          url: "https://linear.app/features",
+          title: "Linear Features Deep",
+          viewportWidth: 1440,
+          colors: [
+            { hex: "#08090A", role: "页面背景", count: 42 },
+            { hex: "#F7F8F8", role: "文字", count: 35 },
+          ],
+          fonts: [{ role: "display", family: "Inter Display", sizePx: 48, weight: "600" }],
+          layoutSummary: "深色高对比导航与卡片网格布局",
+        },
+      }),
+    });
+    expect(snapDefaultRes.status).toBe(201);
+    const snapDefaultJson = (await snapDefaultRes.json()) as {
+      ok: boolean;
+      extractedDepth: string;
+      asset: { depth: string };
+    };
+    expect(snapDefaultJson.ok).toBe(true);
+    expect(snapDefaultJson.extractedDepth).toBe("full");
+    expect(snapDefaultJson.asset.depth).toBe("full");
 
     // HTML deep mode -> full v6 capsule via runPersonalAssetPrompt
     const htmlDeepRes = await app.request("/api/loom/design-systems/extract", {

@@ -10,6 +10,8 @@ import type {
 import {
   auditDesignSystemMarkdown,
   extractDesignSystemAsset,
+  resolveDefaultCaptureMode,
+  V7_DISTILL_SYSTEM_INSTRUCTIONS,
 } from "@designpod/studio-engine/design-system";
 import type { RunContext } from "../../assembly/run-context.js";
 import type { getLoomServices, scopedKeyForRun } from "../run-tools-loom-shared.js";
@@ -48,35 +50,41 @@ async function resolveInputMediaFile(
 }
 
 function buildChatMultimodalRunner(ctx: RunContext): DesignSystemMultimodalRunner | undefined {
-  if (!ctx.computer?.run) return undefined;
-  const computer = ctx.computer;
-  return async (prompt, imagePaths) => {
+  const runtime = ctx.deps?.runtime;
+  const runModel = ctx.runModel;
+  if (!runtime || !runModel) return undefined;
+  return async (prompt, imagePaths, options) => {
     const images = (imagePaths ?? [])
       .filter((p) => existsSync(p))
-      .slice(0, 4)
       .map((p, idx) => {
         const ext = extname(p).toLowerCase();
         const mimeType =
           ext === ".jpg" || ext === ".jpeg"
-            ? "image/jpeg"
+            ? ("image/jpeg" as const)
             : ext === ".webp"
-              ? "image/webp"
-              : "image/png";
+              ? ("image/webp" as const)
+              : ("image/png" as const);
         return {
           name: `frame-${idx + 1}${ext || ".png"}`,
           mimeType,
-          data: readFileSync(p),
+          data: new Uint8Array(readFileSync(p)),
         };
       });
     const chunks: string[] = [];
     let doneText = "";
     const subRunId = `ds-extract-${Date.now().toString(36)}`;
-    for await (const event of computer.run(
+    const effectiveModel = options?.reasoning
+      ? { ...runModel, thinkingLevel: options.reasoning }
+      : runModel;
+    for await (const event of runtime.run(
       {
-        instructions:
-          "You are a senior web design system architect. Return ONLY the complete v6.0 DESIGN.md starting with --- YAML frontmatter.",
+        botId: ctx.run.botId,
+        threadId: subRunId,
+        runId: subRunId,
+        model: effectiveModel,
+        instructions: V7_DISTILL_SYSTEM_INSTRUCTIONS,
         prompt,
-        currentTurnImages: images,
+        ...(images.length > 0 ? { currentTurnImages: images } : {}),
         history: [],
         tools: [],
         allowSilentEmpty: true,
@@ -114,7 +122,8 @@ export async function extractCustomDesignSystem(input: {
   const sessionId = cleanOptionalString(args.session_id);
   const filePathRaw = cleanOptionalString(args.file_path) ?? cleanOptionalString(args.path);
   const inlineHtml = cleanOptionalString(args.html);
-  const captureMode = args.capture_mode === "deep" ? "deep" : "quick";
+  const explicitCaptureMode =
+    args.capture_mode === "quick" || args.capture_mode === "deep" ? args.capture_mode : undefined;
   const name = cleanOptionalString(args.name);
 
   let mode = explicitFrom;
@@ -129,6 +138,9 @@ export async function extractCustomDesignSystem(input: {
       else mode = "image";
     }
   }
+  const canonicalMode: DesignSystemExtractInput["mode"] =
+    mode === "browser" ? "browser-session" : ((mode as DesignSystemExtractInput["mode"]) ?? "url");
+  const captureMode = resolveDefaultCaptureMode(canonicalMode, explicitCaptureMode);
 
   let extractInput: DesignSystemExtractInput;
   let localFilePath: string | undefined;

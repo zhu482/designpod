@@ -1,26 +1,44 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { Script } from "node:vm";
 import { buildDesignSystemPreviewSnapshot } from "@designpod/canvas-contracts/design-system";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   auditDesignSystemMarkdown,
   BUILT_IN_DESIGN_SYSTEM_PRESETS,
+  buildHoverStyleSnapshotScript,
+  buildPaletteSummary,
   buildSpecIrFromEvidence,
+  classifyMotionPrimitives,
   compileDesignSystemSpec,
+  computeFrameDiffRatio,
+  computeRgbMetricsFromBuffer,
+  computeSmartScrollStops,
   contrastHex,
   DesignSystemReferencedError,
+  decomposeCssMatrix,
+  deriveSourceBrandTokens,
   ensureContrastPair,
   evidenceFromWebPayload,
   extractDesignSystemAsset,
   extractHtmlEvidence,
+  isBlankVoidFrame,
+  isBotChallengeTitle,
+  isDuplicateFrame,
   LoomDesignSystemStore,
   localizeDesignSystemAsset,
   localizeDesignSystemSummary,
+  parseCssBlur,
   renderDesignSystemV4Markdown,
   renderDesignSystemV6VisualMarkdown,
+  resolveDefaultCaptureMode,
   summarizeAsset,
+  V7_DEEP_PROBE_SCRIPT,
+  V7_SCROLL_DELTA_SCRIPT,
+  validateDistilledFullMarkdown,
   validateDistilledV6FullMarkdown,
+  WEB_CLEAN_OVERLAYS_SCRIPT,
 } from "./index.js";
 
 const tempDirs: string[] = [];
@@ -331,13 +349,18 @@ Minimal dark footer consuming \`var(--surface-base)\`.
 ## 3. ELASTICITY & CROSS-TEMPLATE REMIX CONTRACT
 Core acts 1, 2, 4 form the invariant spine; Act 3 may be swapped freely.
 `;
+    let seenMaxTokens: number | undefined;
     const deepOkRes = await extractDesignSystemAsset({
       store,
       engineDataRoot: dir,
       spaceKey: "space-test",
       input: { mode: "html", html: sampleHtml, captureMode: "deep", name: "Monolith Audio Deep" },
-      runMultimodalPrompt: async () => validDeepMd,
+      runMultimodalPrompt: async (_prompt, _images, opts) => {
+        seenMaxTokens = opts?.maxTokens;
+        return validDeepMd;
+      },
     });
+    expect(seenMaxTokens).toBeGreaterThanOrEqual(32_768);
     expect(deepOkRes.extractedDepth).toBe("full");
     expect(deepOkRes.asset.depth).toBe("full");
     expect(deepOkRes.asset.schemaVersion).toBe("6.0");
@@ -358,6 +381,224 @@ Core acts 1, 2, 4 form the invariant spine; Act 3 may be swapped freely.
     expect(deepFallbackRes.fallbackReason).toContain("deep-qa-fallback");
     expect(deepFallbackRes.asset.depth).toBe("visual");
     expect(deepFallbackRes.asset.audit.gates.allPassed).toBe(true);
+  });
+
+  it("compiles valid V7.7 browser probes, validates JS/Lucide/video gates, and self-heals on repair", async () => {
+    // All browser-injected scripts must parse cleanly as valid JS
+    expect(() => new Script(WEB_CLEAN_OVERLAYS_SCRIPT)).not.toThrow();
+    expect(() => new Script(V7_DEEP_PROBE_SCRIPT)).not.toThrow();
+    expect(() => new Script(V7_SCROLL_DELTA_SCRIPT)).not.toThrow();
+    expect(() => new Script(buildHoverStyleSnapshotScript("v7h1"))).not.toThrow();
+
+    // Centralized single-source captureMode policy
+    expect(resolveDefaultCaptureMode("url")).toBe("deep");
+    expect(resolveDefaultCaptureMode("browser-session")).toBe("deep");
+    expect(resolveDefaultCaptureMode("browser-snapshot")).toBe("deep");
+    expect(resolveDefaultCaptureMode("html")).toBe("deep");
+    expect(resolveDefaultCaptureMode("image")).toBe("quick");
+    expect(resolveDefaultCaptureMode("video")).toBe("quick");
+    expect(resolveDefaultCaptureMode("url", "quick")).toBe("quick");
+    expect(resolveDefaultCaptureMode("image", "deep")).toBe("deep");
+
+    // Motion math, bot detection, palette summary & pixel frame-filter parity
+    expect(isBotChallengeTitle("Just a moment...")).toBe(true);
+    expect(isBotChallengeTitle("Biograph | Preventive Health")).toBe(false);
+    expect(decomposeCssMatrix("matrix(1, 0, 0, 1, 12.5, -40)")).toEqual({
+      tx: 12.5,
+      ty: -40,
+      rotDeg: 0,
+      sx: 1,
+      sy: 1,
+    });
+    expect(parseCssBlur("blur(6.5px)")).toBe(6.5);
+    const primRes = classifyMotionPrimitives({
+      motionLibsDetail: {
+        gsap: true,
+        scrollTrigger: true,
+        lenis: true,
+        splitText: false,
+        drawSvg: true,
+        draggable: false,
+        three: false,
+        framer: false,
+        hlsVideo: false,
+      },
+      videos: [
+        {
+          role: "inline-video-card",
+          cls: "v",
+          absY: 1200,
+          yVh: 1.33,
+          w: 600,
+          h: 400,
+          aspect: 1.5,
+          fullBleed: false,
+          autoplay: true,
+          loop: true,
+          duration: 8,
+          hasHlsOrStream: false,
+          srcHint: "a.mp4",
+        },
+      ],
+    });
+    expect(primRes.motionPrimitives).toContain("lenis-smooth-scroll");
+    expect(primRes.motionPrimitives).toContain("gsap-scrolltrigger-choreography");
+    expect(primRes.motionPrimitives).toContain("svg-path-draw-with-tracking-marker");
+    expect(primRes.motionPrimitives).toContain("video-stage-backdrop");
+    expect(
+      buildPaletteSummary({
+        bodyBg: "#0A0B0E",
+        surfaceBgs: [
+          ["#0A0B0E", 500],
+          ["#F5F3EF", 400],
+        ],
+      }).tone,
+    ).toBe("mixed");
+
+    const stopsRes = computeSmartScrollStops({
+      scrollHeight: 5400,
+      viewportHeight: 900,
+      canvases: [
+        {
+          role: "scroll-scrub-canvas",
+          cls: "c",
+          parentCls: "p",
+          absY: 0,
+          yVh: 0,
+          w: 1440,
+          h: 900,
+          insideSticky: true,
+          trackHeightVh: 2.5,
+        },
+      ],
+    });
+    expect(stopsRes.stops.length).toBeGreaterThanOrEqual(7);
+    expect(stopsRes.stops.some((s) => s.inScrub)).toBe(true);
+
+    const flatWhite = new Uint8Array(160 * 100 * 3).fill(250);
+    const flatMetrics = computeRgbMetricsFromBuffer(flatWhite);
+    expect(isBlankVoidFrame(flatMetrics, false)).toBe(true);
+    expect(isDuplicateFrame(computeFrameDiffRatio(flatWhite, flatWhite), false)).toBe(true);
+    expect(deriveSourceBrandTokens("https://www.biograph.com/")).toContain("biograph");
+
+    const makeV7Md = (extraBody = "") => `---
+schema: "loom.design-system/v7"
+schema_version: "7.0"
+depth: "full"
+granularity: "site"
+name: "Sanctuary Editorial · v7"
+description: "Warm stone luxury sanctuary flagship with ambient video stages."
+template_id: "TPL-SANCTUARY"
+page_archetype: "brand-commerce"
+tone: "light"
+color_hue: "warm"
+style: ["luxury-editorial"]
+density: "airy"
+surface_craft: "editorial-hairline"
+font_style: "editorial-serif"
+hero_medium: "video"
+aesthetic_score: 9
+page_length_vh: 12.0
+acts_total: 4
+section_blocks: ["hero", "editorial-split", "video-cards", "footer"]
+has_video: true
+motion_tier: "cinematic-gsap"
+motion_feel: "heavy-damped"
+motion_primitives: ["gsap-scrolltrigger-choreography", "video-stage-backdrop"]
+interaction_patterns: ["accordion"]
+search_tags: ["轻奢杂志", "editorial-luxury"]
+aesthetic_summary: "Warm alabaster stone flagship with serene serif headlines and subtle ambient motion."
+aesthetic_summary_zh: "暖石白轻奢杂志官网，配克制衬线大标与舒缓氛围视频舞台。"
+colors:
+  background: "#F5F3EF"
+  on-background: "#171614"
+  surface: "#FFFFFF"
+  on-surface: "#171614"
+  on-surface-variant: "#66625B"
+  primary: "#171614"
+  on-primary: "#F5F3EF"
+  outline: "#DFDCD6"
+typography:
+  display-xl: { fontFamily: "Cormorant Garamond, Noto Serif SC, serif", fontSize: "64px", fontWeight: 500, lineHeight: 1.06 }
+  headline-lg: { fontFamily: "Cormorant Garamond, Noto Serif SC, serif", fontSize: "40px", fontWeight: 500, lineHeight: 1.15 }
+  body-md: { fontFamily: "Inter, PingFang SC, sans-serif", fontSize: "16px", fontWeight: 400, lineHeight: 1.65 }
+rounded:
+  none: "0px"
+  md: "8px"
+  full: "9999px"
+motion:
+  micro: { duration: "220ms", delay: "0ms", timingFunction: "cubic-bezier(0.22, 1, 0.36, 1)" }
+---
+
+# WEB TEMPLATE CAPSULE — \`TPL-SANCTUARY\`
+
+## 1. GLOBAL WORLD KERNEL
+\`\`\`html
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+\`\`\`
+\`\`\`css
+:root { --surface-base: #F5F3EF; --ink-primary: #171614; --accent-warm: #C5A880; }
+\`\`\`
+
+## 2. MODULAR ACTS
+
+### Act 0 [CORE | role: hero | span: 1.0vh | preview_kf: kf_00.webp]
+- **Media & SVG**: \`<video data-loom-video-slot="hero-loop" data-loom-video-role="ambient-loop" autoplay muted loop playsinline></video>\`
+\`\`\`js
+const initHero = () => { document.documentElement.dataset.ready = "1"; };
+\`\`\`
+
+### Act 1 [CORE | role: editorial-split | span: 1.2vh | preview_kf: kf_01.webp]
+- **Layout & Cards**: 2-column editorial split with \`#C5A880\` micro-accent hairline.
+
+### Act 2 [CORE | role: footer | span: 0.8vh | preview_kf: kf_02.webp]
+- **Layout & Cards**: Clean index footer.
+${extraBody}
+
+## 3. DIRECTOR ROUTING
+- Media: Keep bespoke ambient video and serene warm photography.
+`;
+
+    // Valid V7.7 capsule passes all gates (including micro-accent hex in Section 2)
+    const okQa = validateDistilledFullMarkdown(makeV7Md());
+    expect(okQa.valid).toBe(true);
+    expect(okQa.schemaVersion).toBe("7.0");
+
+    // Broken JS syntax & deferred Lucide script are caught deterministically
+    const brokenQa = validateDistilledFullMarkdown(
+      makeV7Md("\n```js\nfunction broken( { return ;;\n```").replace(
+        'lucide.min.js"></script>',
+        'lucide.min.js" defer></script>',
+      ),
+    );
+    expect(brokenQa.valid).toBe(false);
+    expect(brokenQa.reasons.some((r) => r.includes("JS syntax error"))).toBe(true);
+    expect(brokenQa.reasons.some((r) => r.includes("defer"))).toBe(true);
+
+    // Self-healing repair loop: attempt 1 fails Lucide defer gate -> attempt 2 repairs -> succeeds as v7 full
+    const dir = createTempDir();
+    const store = new LoomDesignSystemStore(dir);
+    let calls = 0;
+    const repairedRes = await extractDesignSystemAsset({
+      store,
+      engineDataRoot: dir,
+      spaceKey: "space-v7-test",
+      input: {
+        mode: "html",
+        html: "<!doctype html><html><head><title>Sanctuary</title><style>:root{--bg:#F5F3EF;--ink:#171614;}</style></head><body><h1>Quiet Luxury</h1></body></html>",
+        captureMode: "deep",
+      },
+      runMultimodalPrompt: async () => {
+        calls += 1;
+        return calls === 1
+          ? makeV7Md().replace('lucide.min.js"></script>', 'lucide.min.js" defer></script>')
+          : makeV7Md();
+      },
+    });
+    expect(calls).toBe(2);
+    expect(repairedRes.extractedDepth).toBe("full");
+    expect(repairedRes.asset.schemaVersion).toBe("7.0");
+    expect(repairedRes.asset.depth).toBe("full");
   });
 });
 
@@ -591,6 +832,78 @@ describe("design-system localization", () => {
       if (prevCdnBase === undefined) delete process.env.DESIGNPOD_DESIGN_SYSTEMS_CDN_BASE;
       else process.env.DESIGNPOD_DESIGN_SYSTEMS_CDN_BASE = prevCdnBase;
       mkdirSync(join(spaceDir, "media"), { recursive: true });
+    }
+  });
+
+  it("serves warm SWR cache hits in 0ms and coalesces duplicate in-flight cloud search requests", async () => {
+    const { CloudAestheticSearchClient, clearCachedCloudSearchSessions } = await import(
+      "../inspiration/cloud-search-client.js"
+    );
+    clearCachedCloudSearchSessions();
+    const prevSearchUrl = process.env.DESIGNPOD_SEARCH_API_URL;
+    process.env.DESIGNPOD_SEARCH_API_URL = "https://search.example.test";
+
+    let searchHits = 0;
+    const mockFetch = (async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url === "https://search.example.test/v1/session/anon") {
+        return new Response(JSON.stringify({ ok: true, token: "dp_anon.swr-tok", ttlSec: 3600 }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (url === "https://search.example.test/v1/design-systems/search") {
+        searchHits += 1;
+        return new Response(
+          JSON.stringify({
+            items: [],
+            total: 189,
+            browsableTotal: 189,
+            catalogTotal: 189,
+            offset: 0,
+            limit: 36,
+            hasMore: true,
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      return new Response("not found", { status: 404 });
+    }) as typeof fetch;
+
+    try {
+      const client = new CloudAestheticSearchClient(mockFetch, { swrCache: true });
+      // Concurrent identical cold queries coalesce into a single upstream request
+      const [r1, r2] = await Promise.all([
+        client.searchDesignSystems({
+          granularity: "site",
+          offset: 0,
+          limit: 36,
+          includeCounts: true,
+        }),
+        client.searchDesignSystems({
+          includeCounts: true,
+          limit: 36,
+          offset: 0,
+          granularity: "site",
+        }),
+      ]);
+      expect(searchHits).toBe(1);
+      expect(r1.catalogTotal).toBe(189);
+      expect(r2.catalogTotal).toBe(189);
+
+      // Subsequent fresh hit serves immediately from shared SWR cache without hitting upstream
+      const r3 = await client.searchDesignSystems({
+        granularity: "site",
+        offset: 0,
+        limit: 36,
+        includeCounts: true,
+      });
+      expect(searchHits).toBe(1);
+      expect(r3.catalogTotal).toBe(189);
+    } finally {
+      clearCachedCloudSearchSessions();
+      if (prevSearchUrl === undefined) delete process.env.DESIGNPOD_SEARCH_API_URL;
+      else process.env.DESIGNPOD_SEARCH_API_URL = prevSearchUrl;
     }
   });
 });

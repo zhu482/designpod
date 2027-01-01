@@ -175,10 +175,12 @@ export interface PosterQaContext {
   readonly expectedCopy: readonly string[];
   /** Optional planned decorative/secondary copy allowed on-poster without being treated as reference leakage. */
   readonly allowedCopy?: readonly string[] | undefined;
-  readonly concept?: {
-    readonly idea: string;
-    readonly subjectScene?: string | undefined;
-  } | undefined;
+  readonly concept?:
+    | {
+        readonly idea: string;
+        readonly subjectScene?: string | undefined;
+      }
+    | undefined;
   readonly referenceImage?: AgentInputImage | undefined;
   readonly referenceEssence?: PosterReferenceEssence | undefined;
 }
@@ -199,7 +201,9 @@ export function buildPosterQaPrompt(ctx: PosterQaContext): string {
         `模式：P0 硬伤筛查。必须准确呈现的核心文案：\n${ctx.expectedCopy.map((t) => `「${t}」`).join("\n")}`,
       );
     } else {
-      lines.push("模式：P0 硬伤筛查。检查画面已出现的文字是否存在错别字/乱码/糊字，以及是否有严重画面崩坏。");
+      lines.push(
+        "模式：P0 硬伤筛查。检查画面已出现的文字是否存在错别字/乱码/糊字，以及是否有严重画面崩坏。",
+      );
     }
     if (ctx.referenceImage || ctx.referenceEssence) {
       lines.push(
@@ -244,7 +248,8 @@ function parseIssues(value: unknown): PosterQaIssue[] {
   for (const raw of value) {
     if (!raw || typeof raw !== "object") continue;
     const r = raw as Record<string, unknown>;
-    const severity = r.severity === "P0" || r.severity === "P1" || r.severity === "P2" ? r.severity : "P2";
+    const severity =
+      r.severity === "P0" || r.severity === "P1" || r.severity === "P2" ? r.severity : "P2";
     const dimension = DIMENSIONS.includes(r.dimension as PosterQaDimension)
       ? (r.dimension as PosterQaDimension)
       : "quality";
@@ -261,7 +266,9 @@ export function interpretPosterQa(raw: string, ctx: PosterQaContext): PosterQaRe
   if (!obj) return null;
 
   const found = Array.isArray(obj.text_found)
-    ? obj.text_found.filter((t): t is string => typeof t === "string" && t.trim().length > 0).map((t) => t.trim())
+    ? obj.text_found
+        .filter((t): t is string => typeof t === "string" && t.trim().length > 0)
+        .map((t) => t.trim())
     : [];
 
   // Sentinel only acts on objective P0 hard defects; drop subjective P1/P2 taste nitpicks.
@@ -273,7 +280,10 @@ export function interpretPosterQa(raw: string, ctx: PosterQaContext): PosterQaRe
       issues.unshift({
         severity: "P0",
         dimension: "text",
-        note: `纯图底版里出现了文字：${stray.slice(0, 3).map((s) => `「${s}」`).join("")}`,
+        note: `纯图底版里出现了文字：${stray
+          .slice(0, 3)
+          .map((s) => `「${s}」`)
+          .join("")}`,
         fix: "移除画面中所有文字、字母、数字和水印，用与周围一致的背景自然补全。",
       });
     }
@@ -299,8 +309,14 @@ export function interpretPosterQa(raw: string, ctx: PosterQaContext): PosterQaRe
       issues.unshift({
         severity: "P0",
         dimension: "text",
-        note: `出现了不在文案清单里的残留文字：${check.extra.slice(0, 3).map((e) => `「${e}」`).join("")}`,
-        fix: `删除这些多余/残留文字：${check.extra.slice(0, 3).map((e) => `「${e}」`).join("")}，用周围的背景自然补全。`,
+        note: `出现了不在文案清单里的残留文字：${check.extra
+          .slice(0, 3)
+          .map((e) => `「${e}」`)
+          .join("")}`,
+        fix: `删除这些多余/残留文字：${check.extra
+          .slice(0, 3)
+          .map((e) => `「${e}」`)
+          .join("")}，用周围的背景自然补全。`,
       });
     }
   }
@@ -314,7 +330,10 @@ export function interpretPosterQa(raw: string, ctx: PosterQaContext): PosterQaRe
       if (g.ok === false && typeof g.char === "string" && g.char.trim()) {
         const seen =
           typeof g.seen_as === "string" && g.seen_as.trim()
-            ? `（${g.seen_as.trim().replace(/[「」]/g, "").slice(0, 18)}）`
+            ? `（${g.seen_as
+                .trim()
+                .replace(/[「」]/g, "")
+                .slice(0, 18)}）`
             : "";
         bad.push({ char: g.char.trim(), seen });
       }
@@ -334,7 +353,10 @@ export function interpretPosterQa(raw: string, ctx: PosterQaContext): PosterQaRe
   const score = passed ? 100 : Math.max(0, 100 - p0Count * 30);
 
   const keep = Array.isArray(obj.keep)
-    ? obj.keep.filter((k): k is string => typeof k === "string" && k.trim().length > 0).map((k) => k.trim()).slice(0, 2)
+    ? obj.keep
+        .filter((k): k is string => typeof k === "string" && k.trim().length > 0)
+        .map((k) => k.trim())
+        .slice(0, 2)
     : [];
   const summary = typeof obj.summary === "string" ? obj.summary.trim().slice(0, 80) : "";
 
@@ -378,7 +400,10 @@ export async function isRepairVisuallyIdentical(
   return mad !== null && mad < thresholdMad;
 }
 
-export async function normalizePosterForQa(buf: Buffer, name: string): Promise<AgentInputImage | null> {
+export async function normalizePosterForQa(
+  buf: Buffer,
+  name: string,
+): Promise<AgentInputImage | null> {
   try {
     const out = await sharp(buf)
       .rotate()
@@ -449,7 +474,7 @@ export function buildPosterRepairPrompt(
     lines.push("成图仍必须零文字、零字母、零数字、零水印。");
   } else if (expectedCopy.length > 0) {
     lines.push(
-      `画面中的文字必须逐字为：${expectedCopy.map((t) => `「${t}」`).join("")}，简体中文、笔画完整，除此之外不得有任何其他文字。`,
+      `画面中的核心文字必须包含并逐字准确呈现：${expectedCopy.map((t) => `「${t}」`).join("")}，字符与笔画清晰完整，严禁残留参考图旧文字。`,
     );
   }
   if (qa.keep.length > 0) {

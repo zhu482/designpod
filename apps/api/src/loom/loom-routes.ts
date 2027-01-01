@@ -53,7 +53,11 @@ import {
 } from "@designpod/adapters/visual-contact-sheet";
 import { computeMoodboardPlacement } from "@designpod/canvas-contracts/canvas-layout";
 import type { DailyReportKind } from "@designpod/canvas-contracts/inspiration";
-import { isDailyReportKind } from "@designpod/canvas-contracts/inspiration";
+import {
+  isDailyReportKind,
+  isVisualSubjectMode,
+  parseGalleryColors,
+} from "@designpod/canvas-contracts/inspiration";
 import type {
   LoomCanvasRecord,
   LoomCliActionKind,
@@ -127,6 +131,7 @@ import type {
 } from "@designpod/studio-engine/design-system";
 import { extractDesignSystemAsset } from "@designpod/studio-engine/design-system";
 import { imageSizeOfBytes } from "@designpod/studio-engine/image-size";
+import { CloudAestheticSearchClient } from "@designpod/studio-engine/inspiration/cloud-search-client";
 import { isValidReportDate } from "@designpod/studio-engine/inspiration/daily-report/report";
 import {
   LoomInspirationImageNotFoundError,
@@ -3753,6 +3758,8 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const hasTextRaw = c.req.query("has_text");
       const angle = c.req.query("angle");
       const excludeRaw = c.req.query("exclude_words");
+      const colors = parseGalleryColors(c.req.query("colors"));
+      const subjectModeRaw = c.req.query("subject_mode");
       const sortRaw = c.req.query("sort");
       const seedRaw = c.req.query("seed");
       const cursor = c.req.query("cursor");
@@ -3784,6 +3791,8 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           : {}),
         ...(angle ? { angle } : {}),
         ...(excludeWords?.length ? { excludeWords } : {}),
+        ...(colors.length ? { colors } : {}),
+        ...(isVisualSubjectMode(subjectModeRaw) ? { subjectMode: subjectModeRaw } : {}),
         ...(sortRaw === "score" || sortRaw === "random" || sortRaw === "latest"
           ? { sort: sortRaw }
           : {}),
@@ -3830,6 +3839,54 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         ...(Array.isArray(body.excludeWords) ? { excludeWords: body.excludeWords } : {}),
         ...(body.searchId ? { searchId: body.searchId } : {}),
         ...(typeof body.rankPos === "number" ? { rankPos: body.rankPos } : {}),
+        ...(typeof body.limit === "number" ? { limit: body.limit } : {}),
+      });
+      return c.json(result);
+    } catch (error) {
+      return jsonError(c, error, 400);
+    }
+  });
+
+  app.post("/api/loom/inspiration/gallery/search-by-image", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    if (!isLoomVisualGalleryEnabled()) {
+      return c.json({ ok: false, error: "Visual gallery is disabled" }, 404);
+    }
+    try {
+      const body = (await c.req.json()) as {
+        imageBase64?: string;
+        q?: string;
+        negQuery?: string;
+        mixAlpha?: number;
+        domain?: string;
+        purpose?: string;
+        style?: string;
+        aspect?: string;
+        tone?: string;
+        hue?: string;
+        excludeWords?: string[];
+        limit?: number;
+      };
+      const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64.trim() : "";
+      if (!imageBase64) {
+        return c.json({ ok: false, error: "imageBase64 is required" }, 400);
+      }
+      if (imageBase64.length > 4 * 1024 * 1024) {
+        return c.json({ ok: false, error: "Image payload too large (max 4MB base64)" }, 413);
+      }
+      const result = await inspirationService.searchGalleryByImage({
+        imageBase64,
+        ...(body.q ? { q: body.q } : {}),
+        ...(body.negQuery ? { negQuery: body.negQuery } : {}),
+        ...(typeof body.mixAlpha === "number" ? { mixAlpha: body.mixAlpha } : {}),
+        ...(body.domain ? { domain: body.domain } : {}),
+        ...(body.purpose ? { purpose: body.purpose } : {}),
+        ...(body.style ? { style: body.style } : {}),
+        ...(body.aspect ? { aspect: body.aspect } : {}),
+        ...(body.tone ? { tone: body.tone } : {}),
+        ...(body.hue ? { hue: body.hue } : {}),
+        ...(Array.isArray(body.excludeWords) ? { excludeWords: body.excludeWords } : {}),
         ...(typeof body.limit === "number" ? { limit: body.limit } : {}),
       });
       return c.json(result);
@@ -7114,6 +7171,13 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     ...(deps.runPersonalAssetPrompt ? { runPersonalAssetPrompt: deps.runPersonalAssetPrompt } : {}),
   });
 
+  if (process.env.VITEST !== "true" && process.env.NODE_ENV !== "test") {
+    void bestEffort(
+      "cloud-search.startup-warmup",
+      new CloudAestheticSearchClient().warmCatalogDefaults(),
+    );
+  }
+
   const getCanvasDesignSystemsForBot = async (spaceId: string, botId: string) => {
     const cleanSpace = sanitizeSegment(spaceId) ?? "default";
     const cleanBot = sanitizeSegment(botId);
@@ -7309,7 +7373,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           mode: "url",
           url: input.url,
           ...(input.name ? { name: input.name } : {}),
-          captureMode: input.captureMode === "deep" ? "deep" : "quick",
+          ...(input.captureMode ? { captureMode: input.captureMode } : {}),
         },
         locale: input.locale ?? "en",
         browserActor: "user",

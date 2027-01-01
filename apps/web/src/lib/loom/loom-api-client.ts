@@ -35,6 +35,8 @@ import type {
   PromptGalleryCollectStatus,
   PromptGalleryFacetsInput,
   PromptGalleryFacetsResponse,
+  PromptGalleryImageSearchInput,
+  PromptGalleryImageSearchResponse,
   PromptGalleryItem,
   PromptGallerySafetyResponse,
   PromptGallerySearchInput,
@@ -46,6 +48,7 @@ import type {
   WebInspirationQueryInput,
   WebInspirationResponse,
 } from "@designpod/canvas-contracts/inspiration";
+import { serializeGalleryColors } from "@designpod/canvas-contracts/inspiration";
 import type {
   LoomCliActionKind,
   LoomCliCatalogSnapshot,
@@ -1091,7 +1094,10 @@ export const loomInspirationApi = {
     if (input.skeleton) params.set("skeleton", input.skeleton);
     if (input.hasText) params.set("has_text", input.hasText);
     if (input.angle) params.set("angle", input.angle);
+    if (input.subjectMode && input.subjectMode !== "all")
+      params.set("subject_mode", input.subjectMode);
     if (input.excludeWords?.length) params.set("exclude_words", input.excludeWords.join(","));
+    if (input.colors?.length) params.set("colors", serializeGalleryColors(input.colors));
     if (input.sort) params.set("sort", input.sort);
     if (input.seed !== undefined) params.set("seed", String(input.seed));
     if (input.cursor) params.set("cursor", input.cursor);
@@ -1101,6 +1107,14 @@ export const loomInspirationApi = {
   },
   similarGallery(input: PromptGallerySimilarInput): Promise<PromptGallerySimilarResponse> {
     return loomJsonFetch("/api/loom/inspiration/gallery/similar", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+  searchGalleryByImage(
+    input: PromptGalleryImageSearchInput,
+  ): Promise<PromptGalleryImageSearchResponse> {
+    return loomJsonFetch("/api/loom/inspiration/gallery/search-by-image", {
       method: "POST",
       body: JSON.stringify(input),
     });

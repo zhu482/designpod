@@ -19,6 +19,7 @@ import type {
   DesignSystemAssetSummary,
   DesignSystemDepth,
   DesignSystemGranularity,
+  DesignSystemPageArchetype,
 } from "@designpod/canvas-contracts/design-system";
 import type {
   DesignSystemColorHue,
@@ -54,6 +55,9 @@ export interface L2DesignSystemSearchInput {
   readonly layout?: string | undefined;
   readonly fontStyle?: DesignSystemFontStyle | undefined;
   readonly pageType?: string | undefined;
+  readonly pageArchetype?: DesignSystemPageArchetype | undefined;
+  readonly sectionBlock?: string | undefined;
+  readonly motionPrimitive?: string | undefined;
   readonly heroMedium?: string | undefined;
   readonly surfaceCraft?: string | undefined;
   readonly density?: string | undefined;
@@ -131,7 +135,7 @@ export function computeDesignSystemPriorityBoost(input: {
         // Strong proportional preference for full-depth v6 specs so shallow visual stubs
         // (e.g. off-domain visual cards) never outrank complete multi-act design systems.
         boost += Math.min(L2_DEPTH_FULL_QUERY_BOOST, relevanceScore * 0.48);
-      } else if (item.schemaVersion === "6.0") {
+      } else if (item.schemaVersion === "7.0" || item.schemaVersion === "6.0") {
         boost += Math.min(L2_V6_VISUAL_QUERY_BOOST, relevanceScore * 0.12);
       } else if (item.schemaVersion === "4.0") {
         boost += L2_V4_LEGACY_QUERY_BOOST;
@@ -143,7 +147,7 @@ export function computeDesignSystemPriorityBoost(input: {
   } else {
     if (depth === "full") {
       boost += 28;
-    } else if (item.schemaVersion === "6.0") {
+    } else if (item.schemaVersion === "7.0" || item.schemaVersion === "6.0") {
       boost += 10;
     } else if (item.schemaVersion === "4.0") {
       boost += 6;
@@ -187,8 +191,16 @@ function getPrebuiltL2SearchEntry(item: DesignSystemAssetSummary): PrebuiltL2Sea
     ...taxTerms,
   ].join(" ");
 
+  const v7FacetText = [
+    item.pageArchetype ?? "",
+    ...(item.sectionBlocks ?? []),
+    ...(item.motionPrimitives ?? []),
+    ...(item.interactionPatterns ?? []),
+  ].join(" ");
+
   const rawFields: Array<{ readonly text: string; readonly weight: number }> = [
     { text: item.name, weight: 10 },
+    ...(v7FacetText.trim() ? [{ text: v7FacetText, weight: 9 }] : []),
     {
       text: `${item.tags.join(" ")} ${(item.tagsEn ?? []).join(" ")} ${facetText}`,
       weight: 8,
@@ -244,6 +256,25 @@ export function searchDesignSystemCatalog(
     if (scope === "custom" && item.isPreset) return false;
     if (granularity !== "all" && resolveSummaryGranularity(item) !== granularity) return false;
     if (depthFilter !== "all" && resolveSummaryDepth(item) !== depthFilter) return false;
+    if (input.pageArchetype && item.pageArchetype && item.pageArchetype !== input.pageArchetype) {
+      return false;
+    }
+    if (
+      input.sectionBlock &&
+      !(item.sectionBlocks ?? []).some((b) =>
+        b.toLowerCase().includes(input.sectionBlock!.toLowerCase()),
+      )
+    ) {
+      return false;
+    }
+    if (
+      input.motionPrimitive &&
+      !(item.motionPrimitives ?? []).some((m) =>
+        m.toLowerCase().includes(input.motionPrimitive!.toLowerCase()),
+      )
+    ) {
+      return false;
+    }
     return true;
   });
 

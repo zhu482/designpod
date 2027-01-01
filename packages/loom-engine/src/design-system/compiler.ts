@@ -1,20 +1,21 @@
-import {
-  DESIGN_SYSTEM_REQUIRED_THEME_KEYS,
-  type DesignSystemAuditGates,
-  type DesignSystemAuditReport,
-  type DesignSystemCompositionSpec,
-  type DesignSystemContrastAuditSummary,
-  type DesignSystemDepth,
-  type DesignSystemFacets,
-  type DesignSystemGranularity,
-  type DesignSystemMotionToken,
-  type DesignSystemParsedView,
-  type DesignSystemSpecIR,
-  type DesignSystemThemeColors,
-  type DesignSystemThemeKey,
-  type DesignSystemTypographyTier,
-  type DesignSystemV3Blueprint,
+import type {
+  DesignSystemAuditGates,
+  DesignSystemAuditReport,
+  DesignSystemCompositionSpec,
+  DesignSystemContrastAuditSummary,
+  DesignSystemDepth,
+  DesignSystemFacets,
+  DesignSystemGranularity,
+  DesignSystemMotionToken,
+  DesignSystemPageArchetype,
+  DesignSystemParsedView,
+  DesignSystemSpecIR,
+  DesignSystemThemeColors,
+  DesignSystemThemeKey,
+  DesignSystemTypographyTier,
+  DesignSystemV3Blueprint,
 } from "@designpod/canvas-contracts/design-system";
+import { DESIGN_SYSTEM_REQUIRED_THEME_KEYS } from "@designpod/canvas-contracts/design-system";
 
 export interface CompiledDesignSystemResult {
   readonly markdown: string;
@@ -51,10 +52,12 @@ export function resolveDesignSystemDepth(input: {
   if (rawDepth === "full" || rawDepth === "full-site") return "full";
   if (rawDepth === "visual" || rawDepth === "simple") return "visual";
 
-  const isV6 =
+  const isV6OrV7 =
     input.schema === "loom.design-system/v6" ||
-    String(input.schemaVersion ?? "").trim() === "6.0";
-  if (!isV6) return "visual";
+    input.schema === "loom.design-system/v7" ||
+    String(input.schemaVersion ?? "").trim() === "6.0" ||
+    String(input.schemaVersion ?? "").trim() === "7.0";
+  if (!isV6OrV7) return "visual";
 
   if (typeof input.actsTotal === "number" && input.actsTotal >= 2) return "full";
   if (input.markdown && V6_MODULAR_ACTS_RE.test(input.markdown)) return "full";
@@ -62,28 +65,67 @@ export function resolveDesignSystemDepth(input: {
 }
 
 function extractCssRootColorsFallback(markdown: string): Record<string, string> {
-  const rootMatch = /:root\s*\{([\s\S]*?)\}/i.exec(markdown);
-  if (!rootMatch) return {};
   const vars: Record<string, string> = {};
-  for (const m of rootMatch[1]!.matchAll(/--([a-z0-9_-]+)\s*:\s*([^;}\r\n]+)/gi)) {
-    const key = m[1]!.toLowerCase();
-    const hex = /#([0-9a-f]{6}|[0-9a-f]{3})\b/i.exec(m[2]!);
-    if (!hex) continue;
-    const raw = hex[0]!;
-    vars[key] =
-      raw.length === 4
-        ? `#${raw[1]}${raw[1]}${raw[2]}${raw[2]}${raw[3]}${raw[3]}`.toUpperCase()
-        : raw.toUpperCase();
+  const orderedHexes: Array<[string, string]> = [];
+  for (const rootMatch of markdown.matchAll(/:root\s*\{([\s\S]*?)\}/gi)) {
+    for (const m of rootMatch[1]!.matchAll(/--([a-z0-9_-]+)\s*:\s*([^;}\r\n]+)/gi)) {
+      const key = m[1]!.toLowerCase();
+      const hex = /#([0-9a-f]{6}|[0-9a-f]{3})\b/i.exec(m[2]!);
+      if (!hex) continue;
+      const raw = hex[0]!;
+      const norm =
+        raw.length === 4
+          ? `#${raw[1]}${raw[1]}${raw[2]}${raw[2]}${raw[3]}${raw[3]}`.toUpperCase()
+          : raw.toUpperCase();
+      if (!(key in vars)) {
+        vars[key] = norm;
+        orderedHexes.push([key, norm]);
+      }
+    }
   }
+  if (orderedHexes.length === 0) return {};
   const out: Record<string, string> = {};
   const pick = (...keys: string[]) => keys.map((k) => vars[k]).find(Boolean);
-  const bg = pick("surface-base", "bg-canvas", "bg", "canvas", "background");
-  const surface = pick("surface-subtle", "surface-card", "surface", "surface-1", "card");
-  const ink = pick("ink-primary", "ink", "fg", "text-primary");
-  const inkMuted = pick("ink-muted", "ink-secondary", "muted");
-  const primary = pick("surface-accent", "accent-primary", "accent", "primary");
+  const pickByRe = (re: RegExp) => orderedHexes.find(([k]) => re.test(k))?.[1];
+
+  const bg =
+    pick(
+      "surface-base",
+      "bg-canvas",
+      "bg-page",
+      "bg-base",
+      "bg-w",
+      "bg",
+      "canvas",
+      "background",
+      "w",
+    ) || pickByRe(/^(?:bg|surface|canvas)(?:[-_]|$)/);
+  const surface =
+    pick(
+      "surface-subtle",
+      "surface-card",
+      "bg-surface-soft",
+      "bg-surface",
+      "bg-a",
+      "surface",
+      "surface-1",
+      "card",
+      "a",
+    ) || pickByRe(/(?:surface|card|panel|elev|subtle|soft)/);
+  const ink =
+    pick("ink-primary", "ink", "fg", "text-primary", "ik-d", "id") ||
+    pickByRe(/^(?:ink|ik|fg|text)(?:[-_]|$)/);
+  const inkMuted =
+    pick("ink-muted", "ink-secondary", "ik-m", "im", "muted", "text-muted") ||
+    pickByRe(/(?:muted|secondary|subtle-ink)/);
+  const primary =
+    pick("surface-accent", "accent-primary", "accent", "primary", "brand", "ac-lk", "alk") ||
+    pickByRe(/(?:accent|primary|brand)/);
   const onPrimary = pick("ink-on-accent", "on-primary");
-  const border = pick("border-subtle", "hairline", "border");
+  const border =
+    pick("border-subtle", "hairline", "border", "ln-l", "ll") ||
+    pickByRe(/(?:border|hairline|divider|outline|line)/);
+
   if (bg) out.background = bg;
   if (surface) out.surface = surface;
   if (ink) out["on-background"] = ink;
@@ -91,6 +133,10 @@ function extractCssRootColorsFallback(markdown: string): Record<string, string> 
   if (primary) out.primary = primary;
   if (onPrimary) out["on-primary"] = onPrimary;
   if (border) out["outline-variant"] = border;
+  // Fallback: if author used ultra-short variable names, still surface first measured color as background
+  if (Object.keys(out).length === 0) {
+    out.background = orderedHexes[0]![1];
+  }
   return out;
 }
 
@@ -555,7 +601,10 @@ function buildThemeFromV3Colors(
   };
   const isDark = polarity === "dark";
   const canvas = getHex(["canvas", "background"], isDark ? "#07080A" : "#F5F5F7");
-  const surface = getHex(["surface", "surface-container-low", "background"], isDark ? "#141518" : "#FFFFFF");
+  const surface = getHex(
+    ["surface", "surface-container-low", "background"],
+    isDark ? "#141518" : "#FFFFFF",
+  );
   const surfaceElevated = getHex(
     ["surface-elevated", "surface-container-high", "surface-container"],
     isDark ? mixHex(surface, "#FFFFFF", 0.08) : mixHex(surface, "#000000", 0.04),
@@ -567,7 +616,9 @@ function buildThemeFromV3Colors(
   );
   const primary = getHex(["primary"], isDark ? "#FFFFFF" : "#141518");
   const onPrimary = getHex(["on-primary"], pickBestOn(primary));
-  const borderRaw = String(colorsRaw.border || colorsRaw["outline-variant"] || colorsRaw.hairline || "").trim();
+  const borderRaw = String(
+    colorsRaw.border || colorsRaw["outline-variant"] || colorsRaw.hairline || "",
+  ).trim();
   const borderHex = /^#[0-9A-Fa-f]{6}$/.test(borderRaw)
     ? borderRaw.toUpperCase()
     : isDark
@@ -642,7 +693,11 @@ export function parseDesignSystemMarkdown(markdown: string): DesignSystemParsedV
 
   const fmColors = fmObj("colors");
   const yamlColors = (yamlBlocks.find((b) => b.colors)?.colors as Record<string, unknown>) || {};
+  const isV7 =
+    frontmatter.schema === "loom.design-system/v7" ||
+    String(frontmatter.schema_version ?? "").trim() === "7.0";
   const isV6 =
+    isV7 ||
     frontmatter.schema === "loom.design-system/v6" ||
     String(frontmatter.schema_version ?? "").trim() === "6.0";
   const cssRootFallback =
@@ -694,9 +749,7 @@ export function parseDesignSystemMarkdown(markdown: string): DesignSystemParsedV
   const explicitPolarity = String(frontmatter.polarity || colorsRaw.polarity || "")
     .trim()
     .toLowerCase();
-  const polarityHint = String(
-    frontmatter.palette_polarity || frontmatter.tone || "",
-  ).toLowerCase();
+  const polarityHint = String(frontmatter.palette_polarity || frontmatter.tone || "").toLowerCase();
   const bgHexCandidate =
     typeof colorsRaw.background === "string"
       ? colorsRaw.background
@@ -917,9 +970,8 @@ export function parseDesignSystemMarkdown(markdown: string): DesignSystemParsedV
   }
 
   const fmComponentsObj = fmObj("components");
-  const componentsMatch = /##\s+(?:7\.\s+)?Components[^\r\n]*\r?\n+([\s\S]*?)(?=\r?\n##\s+|$)/i.exec(
-    markdown,
-  );
+  const componentsMatch =
+    /##\s+(?:7\.\s+)?Components[^\r\n]*\r?\n+([\s\S]*?)(?=\r?\n##\s+|$)/i.exec(markdown);
   const componentsFromBody = componentsMatch
     ? componentsMatch[1]!
         .split(/\r?\n/)
@@ -927,9 +979,7 @@ export function parseDesignSystemMarkdown(markdown: string): DesignSystemParsedV
         .filter((line) => Boolean(line) && !line.startsWith("-"))
     : [];
   const components =
-    Object.keys(fmComponentsObj).length > 0
-      ? Object.keys(fmComponentsObj)
-      : componentsFromBody;
+    Object.keys(fmComponentsObj).length > 0 ? Object.keys(fmComponentsObj) : componentsFromBody;
 
   let v3: DesignSystemV3Blueprint | undefined;
   if (isV3) {
@@ -1027,9 +1077,7 @@ export function parseDesignSystemMarkdown(markdown: string): DesignSystemParsedV
         .map((l) => l.replace(/^-\s+/, ""));
     }
 
-    const sec5Elev = isV4
-      ? extractMarkdownSection(markdown, /##\s+5\.\s+Elevation[^\r\n]*/i)
-      : "";
+    const sec5Elev = isV4 ? extractMarkdownSection(markdown, /##\s+5\.\s+Elevation[^\r\n]*/i) : "";
     const microCraft = isV4
       ? sec5Elev
           .split(/\r?\n/)
@@ -1061,8 +1109,7 @@ export function parseDesignSystemMarkdown(markdown: string): DesignSystemParsedV
     ]) {
       if (secImageryBullets[key]) mediaPlacement[key] = secImageryBullets[key]!;
     }
-    const promptQuoteMatch =
-      />\s*`([^`]+)`/.exec(secImagery) || />\s*([^\r\n]+)/.exec(secImagery);
+    const promptQuoteMatch = />\s*`([^`]+)`/.exec(secImagery) || />\s*([^\r\n]+)/.exec(secImagery);
     const imagePromptDna = promptQuoteMatch ? promptQuoteMatch[1]!.trim() : undefined;
 
     const secMotion = extractMarkdownSection(
@@ -1128,16 +1175,47 @@ export function parseDesignSystemMarkdown(markdown: string): DesignSystemParsedV
     const rawTier = Number(frontmatter.motionTier ?? motionRaw.tier ?? 1);
     const motionTier = (rawTier >= 0 && rawTier <= 3 ? Math.round(rawTier) : 1) as 0 | 1 | 2 | 3;
 
+    const resolvedSchema = isV7
+      ? "loom.design-system/v7"
+      : isV6
+        ? "loom.design-system/v6"
+        : isV4
+          ? "loom.design-system/v4"
+          : "loom.design-system/v3";
     const resolvedDepth = resolveDesignSystemDepth({
-      schema: isV6 ? "loom.design-system/v6" : isV4 ? "loom.design-system/v4" : "loom.design-system/v3",
-      schemaVersion: typeof frontmatter.schema_version === "string" ? frontmatter.schema_version : undefined,
+      schema: resolvedSchema,
+      schemaVersion:
+        typeof frontmatter.schema_version === "string" ? frontmatter.schema_version : undefined,
       explicitDepth: typeof frontmatter.depth === "string" ? frontmatter.depth : undefined,
       actsTotal: typeof frontmatter.acts_total === "number" ? frontmatter.acts_total : undefined,
       markdown,
     });
-    const rawGranularity = String(frontmatter.granularity || "").trim().toLowerCase();
+    const rawGranularity = String(frontmatter.granularity || "")
+      .trim()
+      .toLowerCase();
     const resolvedGranularity: DesignSystemGranularity =
       rawGranularity === "section" ? "section" : "site";
+    const rawPageArchetype = String(frontmatter.page_archetype || "")
+      .trim()
+      .toLowerCase();
+    const resolvedPageArchetype: DesignSystemPageArchetype | undefined =
+      rawPageArchetype === "product-flagship" ||
+      rawPageArchetype === "saas-tool" ||
+      rawPageArchetype === "brand-commerce" ||
+      rawPageArchetype === "editorial-story" ||
+      rawPageArchetype === "studio-portfolio"
+        ? rawPageArchetype
+        : undefined;
+    const readStrList = (key: string): string[] =>
+      Array.isArray(rawFm[key])
+        ? (rawFm[key] as unknown[]).filter(
+            (t): t is string => typeof t === "string" && t.trim().length > 0,
+          )
+        : [];
+    const sectionBlocks = readStrList("section_blocks");
+    const motionPrimitives = readStrList("motion_primitives");
+    const interactionPatterns = readStrList("interaction_patterns");
+    const searchTags = readStrList("search_tags");
     const aesEn =
       (typeof frontmatter.aesthetic_summary === "string" && frontmatter.aesthetic_summary.trim()) ||
       (typeof frontmatter.aestheticSummary === "string" && frontmatter.aestheticSummary.trim()) ||
@@ -1150,19 +1228,19 @@ export function parseDesignSystemMarkdown(markdown: string): DesignSystemParsedV
       (aesZh && aesEn ? `${aesZh} ${aesEn}` : aesZh || aesEn) ||
       (typeof frontmatter.tone === "string" && frontmatter.tone.trim()) ||
       undefined;
-    const extraMoodTags = Array.isArray(rawFm.mood_tags)
-      ? rawFm.mood_tags.filter((t): t is string => typeof t === "string" && t.trim().length > 0)
-      : [];
-    const mergedV3Tags = fmTags.length > 0 ? fmTags : extraMoodTags;
+    const extraMoodTags = readStrList("mood_tags");
+    const mergedV3Tags = Array.from(
+      new Set([...(fmTags.length > 0 ? fmTags : extraMoodTags), ...searchTags]),
+    );
 
     v3 = {
-      schema: isV6
-        ? "loom.design-system/v6"
-        : isV4
-          ? "loom.design-system/v4"
-          : "loom.design-system/v3",
+      schema: resolvedSchema,
       depth: resolvedDepth,
       granularity: resolvedGranularity,
+      ...(resolvedPageArchetype ? { pageArchetype: resolvedPageArchetype } : {}),
+      ...(sectionBlocks.length > 0 ? { sectionBlocks } : {}),
+      ...(motionPrimitives.length > 0 ? { motionPrimitives } : {}),
+      ...(interactionPatterns.length > 0 ? { interactionPatterns } : {}),
       ...(resolvedAestheticSummary ? { aestheticSummary: resolvedAestheticSummary } : {}),
       ...(typeof frontmatter.tagline === "string"
         ? { tagline: frontmatter.tagline }
@@ -1188,7 +1266,9 @@ export function parseDesignSystemMarkdown(markdown: string): DesignSystemParsedV
       ...(sec3Bullets["排印气质"] || sec3Bullets["单一字族 + 极端字号比"]
         ? { typographyVoice: sec3Bullets["排印气质"] || sec3Bullets["单一字族 + 极端字号比"] }
         : {}),
-      ...(sec3Bullets["中文适配建议"] || sec3Bullets["光学字号与行高补偿"] || sec3Bullets["暗底字重微调"]
+      ...(sec3Bullets["中文适配建议"] ||
+      sec3Bullets["光学字号与行高补偿"] ||
+      sec3Bullets["暗底字重微调"]
         ? {
             cjkGuidance:
               sec3Bullets["中文适配建议"] ||
@@ -1246,11 +1326,9 @@ export function parseDesignSystemMarkdown(markdown: string): DesignSystemParsedV
 
     const nativeTheme = v3Polarity === "dark" ? darkColors : lightColors;
     const stylePrimary = facets.style?.[0] ?? "";
-    const layoutText = [
-      ...(facets.layout ?? []),
-      v3.heroArchetype || "",
-      v3.navPattern || "",
-    ].join(" ");
+    const layoutText = [...(facets.layout ?? []), v3.heroArchetype || "", v3.navPattern || ""].join(
+      " ",
+    );
     const btnComp = (fmComponentsObj["button-primary"] ||
       fmComponentsObj["btn-primary"] ||
       fmComponentsObj["cta-primary"] ||
@@ -1270,16 +1348,15 @@ export function parseDesignSystemMarkdown(markdown: string): DesignSystemParsedV
     const pillRadius = rounded.full || rounded.badge || "9999px";
 
     if (Object.keys(materials).length === 0) {
-      const archetype =
-        /玻璃|glass/i.test(stylePrimary)
-          ? v3Polarity === "dark"
-            ? "obsidian-glass"
-            : "frosted-glass"
-          : /暗黑|极客|obsidian/i.test(stylePrimary) || v3Polarity === "dark"
-            ? "obsidian-beam"
-            : /编辑|瑞士|editorial|swiss|极简/i.test(stylePrimary)
-              ? "editorial-hairline"
-              : "editorial-studio";
+      const archetype = /玻璃|glass/i.test(stylePrimary)
+        ? v3Polarity === "dark"
+          ? "obsidian-glass"
+          : "frosted-glass"
+        : /暗黑|极客|obsidian/i.test(stylePrimary) || v3Polarity === "dark"
+          ? "obsidian-beam"
+          : /编辑|瑞士|editorial|swiss|极简/i.test(stylePrimary)
+            ? "editorial-hairline"
+            : "editorial-studio";
       materials = {
         archetype,
         polarity: v3Polarity,
@@ -1324,25 +1401,30 @@ export function parseDesignSystemMarkdown(markdown: string): DesignSystemParsedV
             : /单栏|杂志|editorial/i.test(layoutText)
               ? "editorial-column"
               : "12-column";
-      const heroArchetype: DesignSystemCompositionSpec["heroArchetype"] =
-        /居中|center/i.test(layoutText)
-          ? "centered-focus"
-          : /分栏|split/i.test(layoutText)
-            ? "split-media"
-            : /全幅|full-bleed|沉浸/i.test(layoutText)
-              ? "full-bleed-immersive"
-              : /工作台|workbench|preview/i.test(layoutText)
-                ? "workbench-preview"
-                : "editorial-left";
-      const heroAlignment: DesignSystemCompositionSpec["heroAlignment"] =
-        /居中|center/i.test(layoutText) ? "center" : "left";
+      const heroArchetype: DesignSystemCompositionSpec["heroArchetype"] = /居中|center/i.test(
+        layoutText,
+      )
+        ? "centered-focus"
+        : /分栏|split/i.test(layoutText)
+          ? "split-media"
+          : /全幅|full-bleed|沉浸/i.test(layoutText)
+            ? "full-bleed-immersive"
+            : /工作台|workbench|preview/i.test(layoutText)
+              ? "workbench-preview"
+              : "editorial-left";
+      const heroAlignment: DesignSystemCompositionSpec["heroAlignment"] = /居中|center/i.test(
+        layoutText,
+      )
+        ? "center"
+        : "left";
       const rawNavPattern = v3.navPattern || "";
-      const navPatternValue: DesignSystemCompositionSpec["navPattern"] =
-        /侧栏|rail|sidebar/i.test(rawNavPattern)
-          ? "sidebar-rail"
-          : /胶囊|pill|dock|悬浮/i.test(rawNavPattern)
-            ? "minimal-pill-cta"
-            : "standard-links";
+      const navPatternValue: DesignSystemCompositionSpec["navPattern"] = /侧栏|rail|sidebar/i.test(
+        rawNavPattern,
+      )
+        ? "sidebar-rail"
+        : /胶囊|pill|dock|悬浮/i.test(rawNavPattern)
+          ? "minimal-pill-cta"
+          : "standard-links";
       const cadenceSummary =
         sectionCadence.length > 0
           ? sectionCadence
@@ -1468,7 +1550,7 @@ export function auditDesignSystemMarkdown(
   // Native v3.0 / v4.0 / v6.0 Audit Path (Google-compatible superset; no fake opposite-polarity Material 3 keys required)
   if (parsed.v3) {
     const v3 = parsed.v3;
-    const isV6Doc = v3.schema === "loom.design-system/v6";
+    const isV6Doc = v3.schema === "loom.design-system/v6" || v3.schema === "loom.design-system/v7";
     const isV4Doc = isV6Doc || v3.schema === "loom.design-system/v4";
     const tokenRefsValid = (v3.tokenRefErrors?.length ?? 0) === 0;
     const yamlParsedOk = isV6Doc
@@ -1481,7 +1563,8 @@ export function auditDesignSystemMarkdown(
           tokenRefsValid
         : rawYamlBlocks.length >= 4;
     const frontmatterOk = Boolean(
-      parsed.frontmatter.name && (v3.tagline || parsed.frontmatter.description || v3.aestheticSummary),
+      parsed.frontmatter.name &&
+        (v3.tagline || parsed.frontmatter.description || v3.aestheticSummary),
     );
     const nativeTheme = v3.polarity === "dark" ? parsed.colors.dark : parsed.colors.light;
     const nativeAudit = measureThemeContrast(nativeTheme);
@@ -1498,7 +1581,9 @@ export function auditDesignSystemMarkdown(
         4.5 &&
       contrastHex(nativeTheme["on-primary"] || "#FFFFFF", nativeTheme.primary || "#141518") >= 4.5;
     const typoCompleteOk = isV6Doc
-      ? Object.values(parsed.typography).length >= 4 || Boolean(parsed.frontmatter.typography_pairing)
+      ? Object.values(parsed.typography).length >= 4 ||
+        Boolean(parsed.frontmatter.typography_pairing) ||
+        Boolean(parsed.frontmatter.font_style)
       : Object.values(parsed.typography).length >= 4;
     const motionCleanOk = isV6Doc
       ? Object.keys(parsed.motion).length >= 1 ||
@@ -1506,9 +1591,7 @@ export function auditDesignSystemMarkdown(
         Boolean(parsed.frontmatter.motion_tier)
       : Object.keys(parsed.motion).length >= 1 && Boolean(v3.motionCharacter);
     const sigComponentsOk = isV6Doc
-      ? Object.keys(parsed.rounded).length >= 3 ||
-        Boolean(v3.imagePromptDna) ||
-        v3.depth === "full"
+      ? Object.keys(parsed.rounded).length >= 3 || Boolean(v3.imagePromptDna) || v3.depth === "full"
       : Object.keys(parsed.rounded).length >= 3 && Boolean(v3.imagePromptDna);
     const dosDontsOk = isV6Doc
       ? (v3.knownGaps?.length ?? 0) >= 1 ||
@@ -1537,7 +1620,9 @@ export function auditDesignSystemMarkdown(
       motionCleanOk,
       sigComponentsOk,
       dosDontsOk,
-      elementRadiiOk: Object.keys(parsed.rounded).length >= 3,
+      elementRadiiOk:
+        Object.keys(parsed.rounded).length >= 3 ||
+        (isV6Doc && Boolean(parsed.frontmatter.surface_craft || parsed.frontmatter.corner_grammar)),
       proseYamlConsistentOk: true,
       materialsCraftOk,
       visualizerFlatCoreOk: true,

@@ -10,7 +10,9 @@ import type { PosterReference } from "./poster-references.js";
 
 const adaptCard = parseHiResAdaptationResult(
   JSON.stringify({
+    designNote: "东方仪式感纯中文语境，继承古典竖排衬线韵味",
     toneAdjust: "",
+    typographyLayout: "沿用原图竖排修长高对比古典宋体韵味，主副字号拉开强烈留白反差",
     changes: [
       "将原石木台面上的原有器皿整体替换为哑光黑金中秋月饼礼盒与切面月饼，保持同等受光与柔和长影",
       "将右上角原有小标替换为极简月相线条徽标",
@@ -74,7 +76,8 @@ describe("poster-prompt", () => {
     expect(p).toContain("不要自动提亮底色、拉高对比度或改变整体色偏");
     expect(p).toContain("画面实体替换");
     expect(p).toContain("将原石木台面上的原有器皿整体替换为哑光黑金中秋月饼礼盒");
-    expect(p).toContain("文字原位替换");
+    expect(p).toContain("文字原位替换与排版设计");
+    expect(p).toContain("整体字形与排版设计：沿用原图竖排修长高对比古典宋体韵味");
     expect(p).toContain("- 顶部居中主竖排大字位 → 「月满归途」");
     expect(p).toContain("- 底栏横排小字位 → 「限量发售」");
     // Pink-elephant protection: qaBanWords & old raw dnaZh must NOT leak into the image prompt!

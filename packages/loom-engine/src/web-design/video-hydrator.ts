@@ -29,6 +29,8 @@ export interface LoomVideoSlotSpec {
   readonly aspectRatio?: string;
   readonly duration?: number;
   readonly role?: LoomVideoRole;
+  readonly keyframeSlot?: string;
+  readonly endframeSlot?: string;
 }
 
 export interface ResolvedArtifactVideoAsset {

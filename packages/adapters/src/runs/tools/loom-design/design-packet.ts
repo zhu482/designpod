@@ -480,9 +480,7 @@ export async function resolveDesignPacketForArtifact(input: {
           { name: path.basename(absPath), mimeType: mime, data: new Uint8Array(bytes) },
           MAX_REFERENCE_IMAGES,
         );
-        if (!slot.startsWith("auto-library-")) {
-          hasExplicitUserReferenceImages = true;
-        }
+        hasExplicitUserReferenceImages = true;
       }
     } catch {
       // Skip invalid reference path.

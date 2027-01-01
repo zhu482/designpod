@@ -58,14 +58,34 @@ export function resolveAmbientPlaceholderStyle(
 }
 
 const MAX_WARMED_URLS = 600;
+const MAX_CONCURRENT_PRELOADS = 3;
+const PRIORITY_GATE_MAX_HOLD_MS = 4_000;
 const warmedUrls = new Set<string>();
 const activePreloads = new Set<string>();
+
+interface QueuedPreloadEntry {
+  readonly url: string;
+  cancelled: boolean;
+}
+
+const preloadQueue: QueuedPreloadEntry[] = [];
+const queuedUrlCounts = new Map<string, number>();
+const priorityHoldTimestamps = new Map<symbol, number>();
+let drainScheduled = false;
 
 function rememberWarmedUrl(url: string): void {
   warmedUrls.add(url);
   if (warmedUrls.size > MAX_WARMED_URLS) {
     const oldest = warmedUrls.values().next().value as string | undefined;
     if (oldest !== undefined) warmedUrls.delete(oldest);
+  }
+}
+
+function pruneExpiredPriorityHolds(now: number): void {
+  for (const [token, startedAt] of priorityHoldTimestamps) {
+    if (now - startedAt >= PRIORITY_GATE_MAX_HOLD_MS) {
+      priorityHoldTimestamps.delete(token);
+    }
   }
 }
 
@@ -91,10 +111,90 @@ function scheduleLowPriorityWork(work: () => void): () => void {
   };
 }
 
+function scheduleDrain(): void {
+  if (drainScheduled || preloadQueue.length === 0) return;
+  drainScheduled = true;
+  scheduleLowPriorityWork(() => {
+    drainScheduled = false;
+    drainPreloadQueue();
+  });
+}
+
+function drainPreloadQueue(): void {
+  if (typeof Image === "undefined" || preloadQueue.length === 0) return;
+  pruneExpiredPriorityHolds(Date.now());
+  if (priorityHoldTimestamps.size > 0) {
+    // Yield to active above-the-fold priority images; resumes immediately when they settle.
+    scheduleDrain();
+    return;
+  }
+
+  while (activePreloads.size < MAX_CONCURRENT_PRELOADS && preloadQueue.length > 0) {
+    const entry = preloadQueue.shift();
+    if (!entry) break;
+    const prevCount = queuedUrlCounts.get(entry.url) ?? 0;
+    if (prevCount <= 1) {
+      queuedUrlCounts.delete(entry.url);
+    } else {
+      queuedUrlCounts.set(entry.url, prevCount - 1);
+    }
+    if (entry.cancelled || warmedUrls.has(entry.url) || activePreloads.has(entry.url)) {
+      continue;
+    }
+
+    const url = entry.url;
+    activePreloads.add(url);
+    const img = new Image();
+    img.decoding = "async";
+    img.referrerPolicy = "no-referrer";
+    if ("fetchPriority" in img) {
+      (img as HTMLImageElement & { fetchPriority?: string }).fetchPriority = "low";
+    }
+    const finish = (succeeded: boolean) => {
+      activePreloads.delete(url);
+      if (succeeded) {
+        rememberWarmedUrl(url);
+      }
+      drainPreloadQueue();
+    };
+    img.onload = () => finish(true);
+    img.onerror = () => finish(false);
+    img.src = url;
+  }
+}
+
 /**
- * Warms a bounded batch of upcoming thumbnail URLs into the browser HTTP cache at low priority
- * so scrolling into the next page reveals decoded images immediately without contending with
- * first-paint viewport requests.
+ * Registers an above-the-fold viewport image as active so low-priority background prefetching
+ * waits until critical first-screen cards finish loading (or the safety ceiling elapses).
+ * Returns an idempotent release callback for onLoad / onError / unmount cleanup.
+ */
+export function trackPriorityImageLoad(): () => void {
+  const token = Symbol("priority-image");
+  priorityHoldTimestamps.set(token, Date.now());
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    priorityHoldTimestamps.delete(token);
+    if (priorityHoldTimestamps.size === 0 && preloadQueue.length > 0) {
+      scheduleDrain();
+    }
+  };
+}
+
+/** Test-only helper to reset module-level image preload state deterministically. */
+export function __resetPreloadSchedulerForTests(): void {
+  warmedUrls.clear();
+  activePreloads.clear();
+  preloadQueue.length = 0;
+  queuedUrlCounts.clear();
+  priorityHoldTimestamps.clear();
+  drainScheduled = false;
+}
+
+/**
+ * Warms a bounded batch of upcoming thumbnail URLs into the browser HTTP cache through a shared
+ * concurrency-limited queue (max 3 in-flight) that yields to active above-the-fold images.
  */
 export function warmImageUrls(
   urls: readonly (string | null | undefined)[],
@@ -103,36 +203,39 @@ export function warmImageUrls(
   if (!options?.force && !shouldAutoPrefetch()) return () => undefined;
   if (typeof Image === "undefined") return () => undefined;
   const maxCount = options?.maxCount ?? 18;
-  const candidates: string[] = [];
+  const batchEntries: QueuedPreloadEntry[] = [];
+  const batchSeen = new Set<string>();
   for (const raw of urls) {
     const clean = raw?.trim();
-    if (!clean || warmedUrls.has(clean) || activePreloads.has(clean)) continue;
-    candidates.push(clean);
-    if (candidates.length >= maxCount) break;
-  }
-  if (candidates.length === 0) return () => undefined;
-
-  return scheduleLowPriorityWork(() => {
-    for (const url of candidates) {
-      if (warmedUrls.has(url) || activePreloads.has(url)) continue;
-      activePreloads.add(url);
-      const img = new Image();
-      img.decoding = "async";
-      img.referrerPolicy = "no-referrer";
-      if ("fetchPriority" in img) {
-        (img as HTMLImageElement & { fetchPriority?: string }).fetchPriority = "low";
-      }
-      const finish = () => {
-        activePreloads.delete(url);
-        rememberWarmedUrl(url);
-      };
-      img.onload = finish;
-      img.onerror = () => {
-        activePreloads.delete(url);
-      };
-      img.src = url;
+    if (
+      !clean ||
+      batchSeen.has(clean) ||
+      warmedUrls.has(clean) ||
+      activePreloads.has(clean) ||
+      queuedUrlCounts.has(clean)
+    ) {
+      continue;
     }
-  });
+    batchSeen.add(clean);
+    const entry: QueuedPreloadEntry = { url: clean, cancelled: false };
+    batchEntries.push(entry);
+    preloadQueue.push(entry);
+    queuedUrlCounts.set(clean, (queuedUrlCounts.get(clean) ?? 0) + 1);
+    if (batchEntries.length >= maxCount) break;
+  }
+  if (batchEntries.length === 0) return () => undefined;
+
+  if (options?.force) {
+    drainPreloadQueue();
+  } else {
+    scheduleDrain();
+  }
+
+  return () => {
+    for (const entry of batchEntries) {
+      entry.cancelled = true;
+    }
+  };
 }
 
 interface BufferedPageEntry<TPage> {

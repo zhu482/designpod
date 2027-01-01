@@ -25,6 +25,8 @@ import type {
   PromptGalleryCollectStatus,
   PromptGalleryFacetsInput,
   PromptGalleryFacetsResponse,
+  PromptGalleryImageSearchInput,
+  PromptGalleryImageSearchResponse,
   PromptGalleryItem,
   PromptGalleryListItem,
   PromptGallerySafetyResponse,
@@ -68,6 +70,7 @@ import { MotionLibraryService } from "./motion-library-service.js";
 import type { MotionPreviewOptions, MotionPreviewTheme } from "./motion-preview-html.js";
 import { readMotionPosterAsset, readMotionPreviewAsset } from "./motion-preview-html.js";
 import { fetchPublicResource } from "./public-fetch.js";
+import { RecentPicksStore } from "./recent-picks-store.js";
 import { isNsfwText, loadSafety, saveSafety } from "./safety.js";
 import {
   ensureGalleryPerformanceIndexes,
@@ -205,6 +208,7 @@ export class LoomInspirationService {
   readonly datavizInspiration: WebInspirationService;
   readonly slidesInspiration: WebInspirationService;
   readonly motionLibrary: MotionLibraryService;
+  readonly recentPicks: RecentPicksStore;
   #seedChecked = false;
   readonly #resourcesDir: string | null;
   private jimengSceneRefreshedAt = new Map<string, number>();
@@ -277,6 +281,15 @@ export class LoomInspirationService {
       resourcesDir: this.#resourcesDir,
       overlayDir: path.join(this.inspirationDir, "motion-library"),
     });
+    this.recentPicks = new RecentPicksStore(this.inspirationDir);
+  }
+
+  getRecentVisualPicks(limit = 100): string[] {
+    return this.recentPicks.getRecentIds("visual-reference", limit);
+  }
+
+  recordRecentVisualPicks(ids: readonly string[]): void {
+    this.recentPicks.recordPicks("visual-reference", ids);
   }
 
   ensureSeeded(): void {
@@ -489,6 +502,15 @@ export class LoomInspirationService {
     } catch {
       return { seedId: input.seedId, items: [] };
     }
+  }
+
+  async searchGalleryByImage(
+    input: PromptGalleryImageSearchInput,
+  ): Promise<PromptGalleryImageSearchResponse> {
+    if (!this.cloudSearch.isConfigured()) {
+      throw new Error("Cloud visual search is not configured");
+    }
+    return await this.cloudSearch.searchVisualByImage(input);
   }
 
   submitCopyrightReport(input: CopyrightReportInput): {

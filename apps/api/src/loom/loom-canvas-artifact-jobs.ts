@@ -17,6 +17,7 @@ import {
   extractGeneratedArtifactHtml,
   inspectTargetUpstreamProcessState,
   orchestrateWebpageProcessMilestones,
+  prepareDesignSystemReferenceImages,
   preparePresentationDeckContext,
   resolveDesignSystemFromCanvasState,
   resolveL1WebpageEntry,
@@ -242,6 +243,8 @@ export function buildBackgroundArtifactPrompt(input: {
     readonly depth?: "full" | "visual";
     readonly granularity?: "site" | "section";
   };
+  designSystemHasFullPageSlices?: boolean;
+  designSystemReferenceLabels?: readonly string[];
   preResolvedRef?: WebDesignReferenceResolution;
   hydratedRefs?: readonly HydratedInspirationReference[];
   appViewport?: Parameters<typeof buildLoomArtifactPrompt>[0]["appViewport"];
@@ -280,6 +283,10 @@ export function buildBackgroundArtifactPrompt(input: {
               : {}),
           },
           ...(input.designSystem.hasCoverReference ? { designSystemHasCoverImage: true } : {}),
+          ...(input.designSystemHasFullPageSlices ? { designSystemHasFullPageSlices: true } : {}),
+          ...(input.designSystemReferenceLabels?.length
+            ? { designSystemReferenceLabels: input.designSystemReferenceLabels }
+            : {}),
         }
       : {}),
     ...(input.preResolvedRef ? { preResolvedRef: input.preResolvedRef } : {}),
@@ -1730,6 +1737,28 @@ export function mountLoomCanvasArtifactJobRoutes(
           .join("\n\n")
           .trim();
 
+        // Load up to 6 crisp full-page multi-slice reference images for the bound Design System
+        // BEFORE prompt assembly so Canvas builds receive the exact same top-to-bottom visual
+        // slices AND slice labels as Chat builds.
+        const dsCanvasRefImages: AgentInputImage[] = [];
+        let dsCanvasHasFullPageSlices = false;
+        let dsCanvasSliceLabels: readonly string[] = [];
+        if (format === "html" && designSystemAsset && dsStore) {
+          try {
+            const dsVisuals = await prepareDesignSystemReferenceImages(dsStore, designSystemAsset, {
+              maxImages: 6,
+            });
+            dsCanvasRefImages.push(...dsVisuals.images);
+            dsCanvasHasFullPageSlices = dsVisuals.hasFullPageSlices;
+            dsCanvasSliceLabels = dsVisuals.sliceLabels;
+            if (designSystem && (dsVisuals.hasHeroCover || dsVisuals.images.length > 0)) {
+              designSystem = { ...designSystem, hasCoverReference: true };
+            }
+          } catch {
+            // Non-fatal: continue with cover fallback if slice prep fails
+          }
+        }
+
         const wrappedPrompt = buildBackgroundArtifactPrompt({
           prompt: effectivePrompt,
           format,
@@ -1753,6 +1782,10 @@ export function mountLoomCanvasArtifactJobRoutes(
           ...(projectConstitutionBlock ? { projectConstitutionBlock } : {}),
           ...(effectiveDesignPacketBlock ? { designPacketBlock: effectiveDesignPacketBlock } : {}),
           ...(designSystem ? { designSystem } : {}),
+          ...(dsCanvasHasFullPageSlices ? { designSystemHasFullPageSlices: true } : {}),
+          ...(dsCanvasSliceLabels.length > 0
+            ? { designSystemReferenceLabels: dsCanvasSliceLabels }
+            : {}),
           ...(habitsPrompt ? { habitsPrompt } : {}),
           mediaCapabilities,
           ...(deckContext?.earlyImageSpecs.length
@@ -1771,14 +1804,26 @@ export function mountLoomCanvasArtifactJobRoutes(
         const referenceImages =
           format === "presentation" && deckContext
             ? [...deckContext.referenceTurnImages]
-            : baseReferenceImages;
+            : dsCanvasRefImages.length > 0
+              ? [
+                  ...dsCanvasRefImages,
+                  ...baseReferenceImages.filter(
+                    (img) =>
+                      !dsCanvasRefImages.some(
+                        (dsImg) =>
+                          dsImg.name === img.name && dsImg.data.byteLength === img.data.byteLength,
+                      ),
+                  ),
+                ].slice(0, 8)
+              : baseReferenceImages;
         const isAppSurface =
           format === "html" &&
           (htmlTrack !== "c-side-showcase" ||
             shouldAttachAppUiCraft(effectivePrompt, effectiveTitle));
         const styleReferenceCandidate = isAppSurface
           ? undefined
-          : ((dsCoverPath ? loadReferenceImagesFromPaths([dsCoverPath], 1)[0] : undefined) ??
+          : (dsCanvasRefImages[0] ??
+            (dsCoverPath ? loadReferenceImagesFromPaths([dsCoverPath], 1)[0] : undefined) ??
             referenceImages[0]);
 
         liveState.streamingStarted = true;
@@ -2190,9 +2235,14 @@ export function mountLoomCanvasArtifactJobRoutes(
                 deckContext &&
                 deckContext.styleAnchorImages.length > 0
                   ? { referenceImages: deckContext.styleAnchorImages.slice(0, 2) }
-                  : designSystem?.depth !== "full" && referenceImages.length > 0
-                    ? { referenceImages: referenceImages.slice(0, 2) }
-                    : {}),
+                  : designSystem?.depth === "full" &&
+                      designSystem.markdown &&
+                      /loom\.design-system\/v7/i.test(designSystem.markdown) &&
+                      referenceImages.length > 0
+                    ? { referenceImages: referenceImages.slice(0, 4) }
+                    : designSystem?.depth !== "full" && referenceImages.length > 0
+                      ? { referenceImages: referenceImages.slice(0, 2) }
+                      : {}),
                 ...(resolvedImageUrls.length > 0 || resolvedVideoUrls.length > 0
                   ? {
                       embeddedAssetUrls: [...new Set([...resolvedImageUrls, ...resolvedVideoUrls])],

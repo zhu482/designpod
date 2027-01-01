@@ -110,7 +110,7 @@ export function normalizeImageAspectRatio(raw?: string): string {
   return "16:9";
 }
 
-export const DEFAULT_MAX_STREAMING_IMAGE_SLOTS = 6;
+export const DEFAULT_MAX_STREAMING_IMAGE_SLOTS = Number.POSITIVE_INFINITY;
 
 export interface PersonalVisualAssetCandidate {
   readonly id?: string | undefined;
@@ -255,7 +255,9 @@ export function extractDeclaredImageSlotsFromHtml(
   maxSlots = DEFAULT_MAX_STREAMING_IMAGE_SLOTS,
 ): readonly StreamingHtmlImageSlot[] {
   if (!html?.includes("data-loom-image-prompt")) return [];
-  const cap = Math.max(1, Math.min(10, Math.round(maxSlots)));
+  const cap = Number.isFinite(maxSlots)
+    ? Math.max(1, Math.round(maxSlots))
+    : Number.POSITIVE_INFINITY;
   const slots: StreamingHtmlImageSlot[] = [];
   const seenIds = new Set<string>();
 
@@ -323,7 +325,9 @@ export function stampStreamingImageSlotIds(
   maxSlots = DEFAULT_MAX_STREAMING_IMAGE_SLOTS,
 ): string {
   if (!html?.includes("data-loom-image-prompt")) return html;
-  const cap = Math.max(1, Math.min(10, Math.round(maxSlots)));
+  const cap = Number.isFinite(maxSlots)
+    ? Math.max(1, Math.round(maxSlots))
+    : Number.POSITIVE_INFINITY;
   let cursor = 0;
   const seenIds = new Set<string>();
 
@@ -381,7 +385,7 @@ export function stampStreamingImageSlotIds(
 export function finalizeDeclaredImageSlotsInHtml(
   html: string,
   resolvedImages: ReadonlyMap<string, string>,
-  maxSlots = 4,
+  maxSlots = DEFAULT_MAX_STREAMING_IMAGE_SLOTS,
 ): string {
   const stamped = stampStreamingImageSlotIds(html, maxSlots);
   if (resolvedImages.size === 0) return stamped;

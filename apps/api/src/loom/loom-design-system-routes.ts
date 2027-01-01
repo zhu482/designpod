@@ -1,13 +1,15 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { extname, join } from "node:path";
-import { sanitizeBrowserSessionId } from "@designpod/canvas-contracts/browser-protocol";
+import { scopedBrowserSessionId } from "@designpod/canvas-contracts/browser-protocol";
 import type {
   DesignSystemExtractInput,
   DesignSystemImportInput,
   DesignSystemPatchInput,
 } from "@designpod/canvas-contracts/design-system";
 import type { Actor } from "@designpod/contracts";
+import { bestEffort } from "@designpod/logging";
 import { pickLoomText, resolveRequestLocale } from "@designpod/studio-engine";
 import {
   DesignSystemReferencedError,
@@ -48,13 +50,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function scopedSpaceKey(spaceId: string): string {
   const clean = spaceId.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 128);
   return clean || "default";
-}
-
-function scopedBrowserSessionId(spaceId: string, rawSessionId: string): string {
-  const cleanSpace = sanitizeBrowserSessionId(spaceId).slice(0, 16);
-  const cleanSession = sanitizeBrowserSessionId(rawSessionId);
-  if (cleanSession.startsWith(`${cleanSpace}-`)) return cleanSession;
-  return `${cleanSpace}-${cleanSession}`;
 }
 
 function extFromMime(mime: string): string {
@@ -111,6 +106,10 @@ export function mountLoomDesignSystemRoutes(
   readonly getStore: (spaceId: string) => LoomDesignSystemStore;
 } {
   const stores = new Map<string, LoomDesignSystemStore>();
+  const inflightMediaFetches = new Map<
+    string,
+    Promise<{ readonly bytes: Buffer; readonly contentType: string } | null>
+  >();
   const getStore = (spaceId: string): LoomDesignSystemStore => {
     const key = scopedSpaceKey(spaceId);
     let store = stores.get(key);
@@ -299,11 +298,16 @@ export function mountLoomDesignSystemRoutes(
       }
       const etag = `W/"${info.size}-${Math.trunc(info.mtimeMs)}"`;
       const isPrivateSpaceFile = filePath === spaceMedia;
+      const isImmutableShared = !isPrivateSpaceFile && /^v\d+-/.test(rawName);
       const headers = new Headers({
         "content-type": mime,
         etag,
         "x-content-type-options": "nosniff",
-        "cache-control": isPrivateSpaceFile ? "private, max-age=3600" : "public, max-age=3600",
+        "cache-control": isPrivateSpaceFile
+          ? "private, max-age=3600"
+          : isImmutableShared
+            ? "public, max-age=31536000, immutable"
+            : "public, max-age=3600",
         ...(mime === "image/svg+xml" ? { "content-security-policy": "sandbox" } : {}),
       });
       const ifNoneMatch = c.req.header("if-none-match");
@@ -317,33 +321,52 @@ export function mountLoomDesignSystemRoutes(
       return new Response(bytes, { status: 200, headers });
     }
 
-    // Read-through cloud mirror fallback (shared default mirror or explicit env override)
+    // Coalesced non-blocking read-through cloud mirror fallback (avoids duplicate fetches & sync I/O)
     const cdnBase = resolveDesignSystemsMirrorBase();
     if (cdnBase) {
-      try {
-        const remoteRes = await fetch(`${cdnBase}/media/${encodeURIComponent(rawName)}`, {
-          signal: AbortSignal.timeout(8_000),
-        });
-        if (remoteRes.ok) {
-          const buf = Buffer.from(await remoteRes.arrayBuffer());
+      let pending = inflightMediaFetches.get(rawName);
+      if (!pending) {
+        pending = (async () => {
           try {
-            mkdirSync(join(deps.engineDataRoot, "design-systems", "shared-media"), {
-              recursive: true,
+            const remoteRes = await fetch(`${cdnBase}/media/${encodeURIComponent(rawName)}`, {
+              signal: AbortSignal.timeout(15_000),
             });
-            writeFileSync(sharedMedia, buf);
+            if (!remoteRes.ok) return null;
+            const buf = Buffer.from(await remoteRes.arrayBuffer());
+            if (buf.byteLength === 0) return null;
+            const contentType = remoteRes.headers.get("content-type") || mime;
+            const sharedDir = join(deps.engineDataRoot, "design-systems", "shared-media");
+            const tmpPath = `${sharedMedia}.${randomUUID().slice(0, 8)}.tmp`;
+            try {
+              await mkdir(sharedDir, { recursive: true });
+              await writeFile(tmpPath, buf);
+              await rename(tmpPath, sharedMedia);
+            } catch {
+              void bestEffort("design-systems.media-tmp-cleanup", unlink(tmpPath));
+            }
+            return { bytes: buf, contentType };
           } catch {
-            // non-fatal disk cache miss
+            return null;
           }
-          return new Response(buf, {
-            status: 200,
-            headers: {
-              "content-type": remoteRes.headers.get("content-type") || mime,
-              "cache-control": "public, max-age=3600",
-            },
-          });
-        }
-      } catch {
-        // fall through to 404
+        })().finally(() => {
+          inflightMediaFetches.delete(rawName);
+        });
+        inflightMediaFetches.set(rawName, pending);
+      }
+
+      const fetched = await pending;
+      if (fetched) {
+        const isImmutableShared = /^v\d+-/.test(rawName);
+        return new Response(new Uint8Array(fetched.bytes), {
+          status: 200,
+          headers: {
+            "content-type": fetched.contentType,
+            "x-content-type-options": "nosniff",
+            "cache-control": isImmutableShared
+              ? "public, max-age=31536000, immutable"
+              : "public, max-age=3600",
+          },
+        });
       }
     }
 

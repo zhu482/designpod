@@ -154,6 +154,63 @@ describe("L3 -> L5 aligned blind QA & Route A protection", () => {
     });
     expect(repairPrompt).toContain("路线 A 完整版保护红线");
     expect(repairPrompt).toContain("mask-image");
+
+    // V7.7 full specs (`verifyReferenceFidelity: true`) attach reference keyframes for craft/spacing/collision audit
+    let v7SeenImageCount = -1;
+    let v7SeenPrompt = "";
+    const v7Runtime: AgentRuntime = {
+      async *run(req: {
+        readonly currentTurnImages?: readonly unknown[];
+        readonly prompt: string;
+      }) {
+        v7SeenImageCount = req.currentTurnImages?.length ?? 0;
+        v7SeenPrompt = req.prompt;
+        yield {
+          type: "done",
+          text: JSON.stringify({
+            passed: true,
+            vetoed: false,
+            score: 9.1,
+            summary: "V7.7 craft, spacing, and typography fidelity verified",
+            keep: ["Warm stone editorial spacing"],
+            top_fixes: [],
+          }),
+        };
+      },
+    } as unknown as AgentRuntime;
+
+    const v7Res = await evaluateRenderedArtifactVisually({
+      runtime: v7Runtime,
+      runModel: STUB_MODEL,
+      botId: "qa",
+      spaceId: "s",
+      userId: "u",
+      format: "webpage",
+      qaProfile: {
+        route: "A1-full-site",
+        preserveNativeMotion: true,
+        verifyReferenceFidelity: true,
+        sectionOnly: false,
+      },
+      title: "栖声空间",
+      userPrompt: "做一个暖石轻奢声学官网",
+      designSystemName: "Sanctuary · v7",
+      referenceImages: [
+        { name: "ds-ref-slice-1.webp", mimeType: "image/webp", data: new Uint8Array([1, 2]) },
+        { name: "ds-ref-slice-2.webp", mimeType: "image/webp", data: new Uint8Array([3, 4]) },
+      ],
+      screenshots: [
+        {
+          name: "rendered-desktop-hero.webp",
+          mimeType: "image/webp",
+          data: new Uint8Array([5, 6]),
+        },
+      ],
+      deterministicIssues: [],
+    });
+    expect(v7Res.passed).toBe(true);
+    expect(v7SeenImageCount).toBe(3);
+    expect(v7SeenPrompt).toContain("V7.7 关键帧工艺对标");
   });
 });
 

@@ -61,7 +61,11 @@ import type { ComplexSlideStructureRef } from "../loom-design/presentation-pipel
 import type { SlideOutline } from "../loom-design/slide-outline.js";
 import type { PersonalVisualAssetCandidate } from "../loom-design/streaming-image-slots.js";
 import type { ArtifactEditMode } from "../loom-design/surgical-patch.js";
-import { buildEmbeddedSpecAndSlotsProtocol } from "./html-design-spec.js";
+import {
+  buildEmbeddedSpecAndSlotsProtocol,
+  upgradeImageSlotToVideoInHtml,
+} from "./html-design-spec.js";
+import type { MediaDirectorVideoUpgrade, Stage3DirectorTimings } from "./stage3-directors.js";
 import { runStage3WebpageDirectors } from "./stage3-directors.js";
 
 export {
@@ -214,7 +218,9 @@ export interface UnifiedArtifactProductionRequest {
     | ReadonlyMap<number, GeneratedImageSurfaceReport>
     | undefined;
   readonly enableStreamSlotsInTests?: boolean | undefined;
-  /** Allows unit tests to exercise Stage 3 parallel Visual/Motion/SVG directors deterministically. */
+  /** Opt-in flag for heavy Stage 3 Motion Director per-section rewrites (default OFF). */
+  readonly enableStage3Motion?: boolean | undefined;
+  /** Allows unit tests to exercise Stage 3 parallel Visual/SVG (and opt-in Motion) directors. */
   readonly enableStage3DirectorsInTests?: boolean | undefined;
   readonly strategies?: UnifiedArtifactStrategies | undefined;
   readonly onActivity?: (() => void) | undefined;
@@ -256,6 +262,17 @@ export interface UnifiedArtifactProductionResult {
         readonly motionUpgradedSections: readonly string[];
         readonly motionBlockIds: readonly string[];
         readonly svgHydratedSlots: readonly string[];
+        readonly timings?: Stage3DirectorTimings | undefined;
+      }
+    | undefined;
+  /** Exact wall-clock timing breakdown across Stage 2, Stage 3, post-process, and video hydration. */
+  readonly timings?:
+    | {
+        readonly skeletonStreamMs: number;
+        readonly stage3Ms: number;
+        readonly postProcessMs: number;
+        readonly videoHydrationMs: number;
+        readonly totalMs: number;
       }
     | undefined;
   /**
@@ -274,6 +291,7 @@ const REPAIR_IMAGE_WAIT_TIMEOUT_MS = 45_000;
 export async function executeUnifiedArtifactProduction(
   request: UnifiedArtifactProductionRequest,
 ): Promise<UnifiedArtifactProductionResult> {
+  const productionStartAt = Date.now();
   const strategies = request.strategies ?? {};
   if (strategies.specResolver) {
     await strategies.specResolver();
@@ -427,22 +445,36 @@ export async function executeUnifiedArtifactProduction(
     request.format === "webpage" &&
     !effectiveIsAppUi &&
     (Boolean(request.enableStage3DirectorsInTests) || !process.env.VITEST);
+  const stage3MotionEnabled = stage3Enabled && Boolean(request.enableStage3Motion);
+  const isV7FullDesignSystem =
+    request.designSystemDepth === "full" &&
+    Boolean(
+      request.designSystemMarkdown &&
+        (/^schema:\s*["']?loom\.design-system\/v7["']?/im.test(request.designSystemMarkdown) ||
+          /^schema_version:\s*["']?7\./im.test(request.designSystemMarkdown)),
+    );
 
   if (request.format === "webpage" && !effectiveIsAppUi) {
     const specProtocol = buildEmbeddedSpecAndSlotsProtocol({
       isRouteAFull: request.designSystemDepth === "full",
       hasImageGen:
         Boolean(request.mediaCapabilities?.hasImage) && request.effectiveMediaTier !== "code-only",
+      mediaCapabilities: request.mediaCapabilities,
+      enableStage3Motion: stage3MotionEnabled,
+      hasSvgDirector: stage3Enabled,
     });
     if (!effectiveBuiltPrompt.includes("DP_DESIGN_PLAN")) {
       effectiveBuiltPrompt = `${effectiveBuiltPrompt}\n\n${specProtocol}`;
     }
   }
 
-  // Deterministic 0ms-LLM Motion Library auto-casting for webpages across BOTH Chat and Canvas-New
-  // when Stage 3 post-skeleton Motion Director is inactive (e.g. unit-test fallback or no runtime).
+  // Deterministic 0ms-LLM Motion Library auto-casting for non-V7 webpages when Stage 3 Motion
+  // Director is inactive. V7 full DESIGN.md specs already own their native motion choreography.
   const autoMotionCast =
-    request.format === "webpage" && !effectiveIsAppUi && !stage3Enabled
+    request.format === "webpage" &&
+    !effectiveIsAppUi &&
+    !stage3MotionEnabled &&
+    !isV7FullDesignSystem
       ? buildAutoMotionCastPromptBlock(request.inspirationService, {
           title: request.title,
           prompt: request.prompt,
@@ -459,6 +491,7 @@ export async function executeUnifiedArtifactProduction(
   }
 
   const assembler = strategies.assembler ?? runStreamingHtmlArtifactGeneration;
+  const skeletonStartAt = Date.now();
   const streamResult = await assembler({
     runtime: request.runtime,
     runModel: request.runModel,
@@ -539,6 +572,7 @@ export async function executeUnifiedArtifactProduction(
   for (const [slot, url] of streamResult.resolvedImages) {
     resolvedImages.set(slot, url);
   }
+  const skeletonStreamMs = Date.now() - skeletonStartAt;
 
   request.onActivity?.();
   if (request.preLaunchedMediaPromises && request.preLaunchedMediaPromises.length > 0) {
@@ -567,7 +601,12 @@ export async function executeUnifiedArtifactProduction(
   // on the real streamed webpage HTML skeleton (single-file truth, zero-collision merge).
   const launchedImageTasks = [...streamResult.launchedImageTasks];
   let stage3Summary: UnifiedArtifactProductionResult["stage3Directors"];
+  let stage3ResolvedImageFilePaths: ReadonlyMap<string, string> | undefined;
+  let stage3PlannedVideoUpgrades: readonly MediaDirectorVideoUpgrade[] | undefined;
+  let stage3Ms = 0;
+  let postProcessMs = 0;
   if (stage3Enabled) {
+    const stage3StartAt = Date.now();
     const stage3 = await runStage3WebpageDirectors({
       html,
       title: request.title,
@@ -583,6 +622,9 @@ export async function executeUnifiedArtifactProduction(
       isRouteAFull: request.designSystemDepth === "full",
       ...(request.designSystemMarkdown
         ? { designSystemMarkdown: request.designSystemMarkdown }
+        : {}),
+      ...(request.referenceTurnImages && request.referenceTurnImages.length > 0
+        ? { referenceImages: request.referenceTurnImages }
         : {}),
       styleAnchor: streamResult.refinedMediaDna.styleAnchor,
       effectiveMediaImageRefs: streamResult.effectiveMediaImageRefs,
@@ -613,27 +655,35 @@ export async function executeUnifiedArtifactProduction(
       ...(request.onActivity ? { onActivity: request.onActivity } : {}),
       ...(request.onStreamPreview ? { onStreamPreview: request.onStreamPreview } : {}),
       ...(request.onImageSlotReady ? { onImageSlotReady: request.onImageSlotReady } : {}),
+      enableMotionDirector: stage3MotionEnabled,
       enableInTests: Boolean(request.enableStage3DirectorsInTests),
     });
+    stage3Ms = Date.now() - stage3StartAt;
     if (stage3.html !== html) {
+      const ppStartAt = Date.now();
       html = (
         await postProcessGeneratedWebpageHtml(stage3.html, {
           designSystemText: request.designSystemMarkdown,
           track: request.webpageTrack,
         }).catch(() => ({ html: stage3.html }))
       ).html;
+      postProcessMs = Date.now() - ppStartAt;
     }
+    stage3ResolvedImageFilePaths = stage3.resolvedImageFilePaths;
+    stage3PlannedVideoUpgrades = stage3.plannedVideoUpgrades;
     stage3Summary = {
       visualDirectorUsed: stage3.visualDirectorUsed,
       visualRefinedSlotCount: stage3.visualRefinedSlotCount,
       motionUpgradedSections: stage3.motionUpgradedSections,
       motionBlockIds: stage3.motionBlockIds,
       svgHydratedSlots: stage3.svgHydratedSlots,
+      ...(stage3.timings ? { timings: stage3.timings } : {}),
     };
   }
 
   // L4 declared video hydration + late video backfill (only when full-media video is active and
   // caller did not already pre-plan explicit video slots).
+  let videoHydrationMs = 0;
   if (
     request.format === "webpage" &&
     request.mediaHost &&
@@ -642,6 +692,7 @@ export async function executeUnifiedArtifactProduction(
     (!request.prePlannedVideoSpecs || request.prePlannedVideoSpecs.length === 0) &&
     !process.env.VITEST
   ) {
+    const videoStartAt = Date.now();
     const host = request.mediaHost;
     let videoWriteChain: Promise<void> = Promise.resolve();
     const videoHydration = await hydrateDeclaredVideoSlotsForL4({
@@ -657,6 +708,23 @@ export async function executeUnifiedArtifactProduction(
       projectId: host.projectId,
       designSystemMarkdown: request.designSystemMarkdown,
       styleAnchor: streamResult.refinedMediaDna.styleAnchor,
+      ...(stage3ResolvedImageFilePaths
+        ? { resolvedImageFilePaths: stage3ResolvedImageFilePaths }
+        : {}),
+      ...(resolvedImages.size > 0 ? { resolvedImageUrls: resolvedImages } : {}),
+      ...(stage3PlannedVideoUpgrades && stage3PlannedVideoUpgrades.length > 0
+        ? {
+            extraVideoSpecs: stage3PlannedVideoUpgrades.map((vu) => ({
+              slot: vu.slot,
+              prompt: vu.prompt,
+              aspectRatio: vu.aspectRatio,
+              role: vu.role,
+              ...(vu.duration ? { duration: vu.duration } : {}),
+              keyframeSlot: vu.slot,
+              ...(vu.endframeSlot ? { endframeSlot: vu.endframeSlot } : {}),
+            })),
+          }
+        : {}),
       encodeFileUrl: encodeWorkspaceFileUrl,
       resolveSafeFilePath: (rel) => host.canvasStore.resolveSafeFilePath(host.scopedKey, rel),
       initialWaitBudgetMs: 15_000,
@@ -670,11 +738,19 @@ export async function executeUnifiedArtifactProduction(
             const targetPath = persistedPath || host.outputPath;
             const current = await host.canvasStore.readTextFile(host.scopedKey, targetPath);
             if (!current.content.trim()) return;
-            const updated = injectResolvedVideoSlotsIntoHtml(
+            let updated = injectResolvedVideoSlotsIntoHtml(
               current.content,
               new Map([[lateVideo.slot, lateVideo]]),
               [{ slot: lateVideo.slot, prompt: lateVideo.prompt, role: lateVideo.role }],
             );
+            updated = upgradeImageSlotToVideoInHtml({
+              html: updated,
+              slot: lateVideo.slot,
+              videoUrl: lateVideo.url,
+              posterUrl: lateVideo.posterUrl,
+              role: lateVideo.role,
+              frameUrls: lateVideo.frameUrls,
+            });
             if (updated !== current.content) {
               await host.canvasStore.writeFile({
                 agentId: host.scopedKey,
@@ -695,6 +771,7 @@ export async function executeUnifiedArtifactProduction(
     for (const v of videoHydration.resolvedVideos) {
       resolvedVideos.set(v.slot, v);
     }
+    videoHydrationMs = Date.now() - videoStartAt;
   }
 
   return {
@@ -717,6 +794,13 @@ export async function executeUnifiedArtifactProduction(
         : {};
     })(),
     ...(stage3Summary ? { stage3Directors: stage3Summary } : {}),
+    timings: {
+      skeletonStreamMs,
+      stage3Ms,
+      postProcessMs,
+      videoHydrationMs,
+      totalMs: Date.now() - productionStartAt,
+    },
     notifyV1Persisted,
   };
 }

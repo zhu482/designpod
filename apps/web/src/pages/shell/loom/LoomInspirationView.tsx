@@ -24,8 +24,10 @@ import {
   Clock,
   Copy,
   GripVertical,
+  ImagePlus,
   LayoutGrid,
   LoaderCircle,
+  Move,
   Newspaper,
   Pause,
   Plus,
@@ -37,7 +39,6 @@ import {
   Wand2,
   X,
 } from "lucide-react";
-import type { ReactNode } from "react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useConfirm } from "../../../components/ConfirmDialog";
 import type { DesignSystemFilterState } from "../../../components/design-system/design-system-filters";
@@ -54,6 +55,17 @@ import {
   hasActiveDesignSystemFilters,
 } from "../../../components/design-system/design-system-filters";
 import {
+  GALLERY_COLOR_NAME_LABELS,
+  GALLERY_COLOR_SECTION_LABEL,
+} from "../../../components/inspiration/color-bar/color-bar-labels";
+import type { GalleryColorPick } from "../../../components/inspiration/color-bar/color-bar-model";
+import { GALLERY_COLOR_TARGET_PCT } from "../../../components/inspiration/color-bar/color-bar-model";
+import {
+  buildColorIndex,
+  scoreColorIndex,
+} from "../../../components/inspiration/color-bar/color-match";
+import { GalleryColorBar } from "../../../components/inspiration/color-bar/GalleryColorBar";
+import {
   InspirationColumnTailSkeletons,
   InspirationMasonrySkeleton,
   InspirationTopProgressBar,
@@ -63,11 +75,20 @@ import {
   PrefetchPageBuffer,
   warmImageUrls,
 } from "../../../components/inspiration/inspiration-prefetch";
+import type { AtlasCatalog, FacetShardCursor } from "../../../components/inspiration/visual-zoom";
+import {
+  buildFacetShardQueue,
+  filterAtlasItems,
+  loadVisualAtlasCatalog,
+  useGalleryZoom,
+  VisualGalleryCanvas,
+} from "../../../components/inspiration/visual-zoom";
 import {
   loomDesignSystemsApi,
   loomInspirationApi,
   resolveInspirationImageUrl,
 } from "../../../lib/loom/loom-api-client";
+import { useEventListener } from "../../../lib/use-event-listener";
 import { LoomDesignAssetsView } from "../../space/LoomDesignAssetsView";
 import { ShellTopBarSlot } from "../shell-topbar-context";
 import type { DailyReportChatPayload, NewsActionItem } from "./LoomDailyReportView";
@@ -306,59 +327,36 @@ const PURPOSE_BUCKET_LABELS: Record<string, MessageDescriptor> = Object.fromEntr
   Object.entries(PURPOSE_BUCKET_META).map(([k, v]) => [k, v.label]),
 );
 
+type GallerySubject = "human" | "object" | "graphic";
+
+const LOCAL_MASONRY_PAGE = 60;
+
+const SUBJECT_OPTIONS: readonly ExploreSegmentedOption<GallerySubject>[] = [
+  {
+    id: "human",
+    label: msg({ id: "gallery.subject.human", message: "People" }),
+    zhFallback: "\u4eba\u7269",
+  },
+  {
+    id: "object",
+    label: msg({ id: "gallery.subject.object", message: "Objects" }),
+    zhFallback: "\u7269\u54c1",
+  },
+  {
+    id: "graphic",
+    label: msg({ id: "gallery.subject.graphic", message: "Graphics" }),
+    zhFallback: "\u56fe\u5f62",
+  },
+];
+
+const SUBJECT_SECTION_LABEL = {
+  label: msg({ id: "gallery.section.main_subject", message: "Main Subject" }),
+  zhFallback: "\u753b\u9762\u4e3b\u4f53",
+} as const;
+
 const STYLE_BUCKET_LABELS: Record<string, MessageDescriptor> = Object.fromEntries(
   Object.entries(STYLE_BUCKET_META).map(([k, v]) => [k, v.label]),
 );
-
-const ASPECT_DECORATORS: Readonly<
-  Record<string, { readonly label: MessageDescriptor; readonly icon: ReactNode }>
-> = {
-  方图: {
-    label: msg`Square`,
-    icon: (
-      <svg
-        className="size-3.5 shrink-0"
-        viewBox="0 0 16 16"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        aria-hidden="true"
-      >
-        <rect x="2.5" y="2.5" width="11" height="11" rx="2" />
-      </svg>
-    ),
-  },
-  竖图: {
-    label: msg`Portrait`,
-    icon: (
-      <svg
-        className="size-3.5 shrink-0"
-        viewBox="0 0 16 16"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        aria-hidden="true"
-      >
-        <rect x="4" y="2" width="8" height="12" rx="2" />
-      </svg>
-    ),
-  },
-  横图: {
-    label: msg`Landscape`,
-    icon: (
-      <svg
-        className="size-3.5 shrink-0"
-        viewBox="0 0 16 16"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        aria-hidden="true"
-      >
-        <rect x="2" y="4" width="12" height="8" rx="2" />
-      </svg>
-    ),
-  },
-};
 
 const SOURCE_LABELS: Record<string, MessageDescriptor> = {
   "odb-curated": msg`Curated`,
@@ -460,7 +458,7 @@ const GalleryCard = memo(function GalleryCard({
               containIntrinsicSize: `260px ${intrinsicHeight}px`,
             }
       }
-      className="group relative cursor-pointer overflow-hidden rounded-xl bg-card shadow-[0_6px_20px_rgba(20,21,24,0.05)] transition-shadow hover:shadow-[0_12px_32px_rgba(20,21,24,0.10)]"
+      className="loom-gallery-card-enter group relative cursor-pointer overflow-hidden rounded-xl bg-card shadow-[0_6px_20px_rgba(20,21,24,0.05)] transition-shadow hover:shadow-[0_12px_32px_rgba(20,21,24,0.10)]"
     >
       {thumbSrc && !broken ? (
         <ProgressiveGalleryImage
@@ -859,11 +857,38 @@ export function LoomInspirationView({
   // --- Gallery state ---
   const [searchInput, setSearchInput] = useState("");
   const [committedQuery, setCommittedQuery] = useState("");
+  const [queryImage, setQueryImage] = useState<{
+    readonly previewUrl: string;
+    readonly imageBase64: string;
+    readonly key: string;
+  } | null>(null);
+  const [imageDragActive, setImageDragActive] = useState(false);
+  const imageFileInputRef = useRef<HTMLInputElement | null>(null);
   const [purpose, setPurpose] = useState<string | undefined>(undefined);
-  const [style, setStyle] = useState<string | undefined>(undefined);
-  const [aspect, setAspect] = useState<string | undefined>(undefined);
-  const [tone, setTone] = useState<"all" | "light" | "dark">("all");
-  const [hue, setHue] = useState<string>("");
+  const [subject, setSubject] = useState<GallerySubject | undefined>(undefined);
+  const [colorPick, setColorPick] = useState<GalleryColorPick | null>(null);
+  const [atlasCatalog, setAtlasCatalog] = useState<AtlasCatalog | null>(null);
+  const [colorBarArmed, setColorBarArmed] = useState(false);
+  // Plain browsing ranks colors on-device from the Atlas palettes so results follow the drag;
+  // keyword, image and subject searches still rank by color on the server.
+  const colorRanksLocally = Boolean(
+    atlasCatalog && !committedQuery.trim() && !queryImage && !subject,
+  );
+  const searchColors = useMemo(
+    () =>
+      colorPick && !colorRanksLocally
+        ? [{ hex: colorPick.hex, pct: GALLERY_COLOR_TARGET_PCT }]
+        : undefined,
+    [colorPick, colorRanksLocally],
+  );
+  const colorIndex = useMemo(
+    () => (atlasCatalog ? buildColorIndex(atlasCatalog.items) : null),
+    [atlasCatalog],
+  );
+  const colorScores = useMemo(
+    () => (colorPick && colorIndex ? scoreColorIndex(colorIndex, colorPick) : undefined),
+    [colorIndex, colorPick],
+  );
   const [sort, setSort] = useState<"score" | "latest" | "random">("score");
   const [seed, setSeed] = useState<number>(() => Math.floor(Math.random() * 100000));
 
@@ -876,6 +901,11 @@ export function LoomInspirationView({
   const [columnCount, setColumnCount] = useState<number>(() => estimateInitialVisualColumnCount());
 
   const galleryScrollRef = useRef<HTMLElement | null>(null);
+  const [galleryScrollEl, setGalleryScrollEl] = useState<HTMLElement | null>(null);
+  const setGalleryScrollNode = useCallback((node: HTMLElement | null) => {
+    galleryScrollRef.current = node;
+    setGalleryScrollEl(node);
+  }, []);
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
   const loadingMoreRef = useRef(false);
   const nextCursorRef = useRef<string | null>(null);
@@ -907,29 +937,33 @@ export function LoomInspirationView({
   const [generatingDaily, setGeneratingDaily] = useState(false);
 
   const fetchGallery = useCallback(
-    async (append = false, cursorOverride?: string | null, bypassCache = false) => {
+    async (
+      append = false,
+      cursorOverride?: string | null,
+      bypassCache = false,
+      limitOverride?: number,
+    ) => {
       const cacheKey = JSON.stringify({
         q: committedQuery || "",
+        img: queryImage?.key || "",
         p: purpose || "",
-        st: style || "",
-        a: aspect || "",
-        tn: tone,
-        hu: hue,
+        sm: subject ?? "",
+        c: searchColors?.[0]?.hex ?? "",
         so: sort,
         sd: sort === "random" ? seed : 0,
       });
 
-      const buildSearchParams = (cursorVal?: string) => ({
+      if (queryImage && append) return;
+
+      const buildSearchParams = (cursorVal?: string, pageLimit?: number) => ({
         q: committedQuery || undefined,
         purpose,
-        style,
-        aspect,
-        tone: tone !== "all" ? tone : undefined,
-        hue: hue || undefined,
+        subjectMode: subject,
+        colors: searchColors,
         sort,
         seed: sort === "random" ? seed : undefined,
         cursor: cursorVal,
-        limit: GALLERY_PAGE_SIZE,
+        limit: pageLimit ?? GALLERY_PAGE_SIZE,
       });
 
       const scheduleNextPagePrefetch = (nextCur: string | null | undefined) => {
@@ -982,12 +1016,22 @@ export function LoomInspirationView({
       }
       const seq = requestSeqRef.current;
       try {
-        const res =
-          append && activeCursor
-            ? await prefetchBufferRef.current!.consumeOrFetch(cacheKey, activeCursor, () =>
-                loomInspirationApi.searchGallery(buildSearchParams(activeCursor ?? undefined)),
-              )
-            : await loomInspirationApi.searchGallery(buildSearchParams(undefined));
+        const res = queryImage
+          ? await loomInspirationApi.searchGalleryByImage({
+              imageBase64: queryImage.imageBase64,
+              q: committedQuery || undefined,
+              purpose,
+              limit: 48,
+            })
+          : append && activeCursor
+            ? limitOverride
+              ? await loomInspirationApi.searchGallery(
+                  buildSearchParams(activeCursor, limitOverride),
+                )
+              : await prefetchBufferRef.current!.consumeOrFetch(cacheKey, activeCursor, () =>
+                  loomInspirationApi.searchGallery(buildSearchParams(activeCursor ?? undefined)),
+                )
+            : await loomInspirationApi.searchGallery(buildSearchParams(undefined, limitOverride));
         if (seq !== requestSeqRef.current) return;
         if (!append) {
           const nextList = [...res.items];
@@ -1015,19 +1059,87 @@ export function LoomInspirationView({
         showToast(err instanceof Error ? err.message : coreT`Failed to load inspiration gallery`);
       } finally {
         if (seq === requestSeqRef.current) {
+          loadingMoreRef.current = false;
           setLoadingGallery(false);
           setLoadingMore(false);
-          if (append && typeof window !== "undefined") {
-            window.requestAnimationFrame(() => {
-              loadingMoreRef.current = false;
-            });
-          } else {
-            loadingMoreRef.current = false;
+        }
+      }
+    },
+    [committedQuery, purpose, queryImage, searchColors, seed, showToast, sort, subject],
+  );
+
+  const handleImageSearchFile = useCallback(
+    async (file: File) => {
+      if (!file.type.startsWith("image/")) {
+        showToast(coreT`Please choose an image file`);
+        return;
+      }
+      if (file.size > 20 * 1024 * 1024) {
+        showToast(coreT`Image is too large (max 20MB)`);
+        return;
+      }
+      try {
+        const objectUrl = URL.createObjectURL(file);
+        try {
+          const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+            const el = new Image();
+            el.onload = () => resolve(el);
+            el.onerror = () => reject(new Error("Failed to decode image"));
+            el.src = objectUrl;
+          });
+          const maxDim = 384;
+          const scale = Math.min(
+            1,
+            maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1),
+          );
+          const w = Math.max(1, Math.round((img.naturalWidth || maxDim) * scale));
+          const h = Math.max(1, Math.round((img.naturalHeight || maxDim) * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) throw new Error("Canvas context unavailable");
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.86);
+          setQueryImage({
+            previewUrl: dataUrl,
+            imageBase64: dataUrl,
+            key: `${Date.now()}-${file.size}-${w}x${h}`,
+          });
+        } finally {
+          URL.revokeObjectURL(objectUrl);
+        }
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : coreT`Failed to read image`);
+      }
+    },
+    [showToast],
+  );
+
+  useEventListener(
+    active &&
+      activeTab === "gallery" &&
+      galleryChannel === "visual" &&
+      selectedIdx === null &&
+      !configOpen
+      ? window
+      : null,
+    "paste",
+    (e: ClipboardEvent) => {
+      const itemsList = e.clipboardData?.items;
+      if (!itemsList) return;
+      for (let i = 0; i < itemsList.length; i += 1) {
+        const entry = itemsList[i];
+        if (entry?.kind === "file" && entry.type.startsWith("image/")) {
+          const file = entry.getAsFile();
+          if (file) {
+            e.preventDefault();
+            void handleImageSearchFile(file);
+            return;
           }
         }
       }
     },
-    [aspect, committedQuery, hue, purpose, seed, showToast, sort, style, tone],
   );
 
   useEffect(() => {
@@ -1075,6 +1187,11 @@ export function LoomInspirationView({
     observer.observe(container);
     return () => observer.disconnect();
   }, [active, activeTab, galleryChannel]);
+
+  useEffect(() => {
+    if (!colorPick) return;
+    galleryScrollRef.current?.scrollTo({ top: 0 });
+  }, [colorPick]);
 
   // Automatic infinite scroll via IntersectionObserver (preloads 1200px before bottom)
   useEffect(() => {
@@ -1223,12 +1340,244 @@ export function LoomInspirationView({
     }
   };
 
+  const filterSignature = useMemo(
+    () =>
+      JSON.stringify({
+        q: committedQuery,
+        p: purpose ?? "",
+        sm: subject ?? "",
+        c: colorPick?.hex ?? "",
+        so: sort,
+        sd: sort === "random" ? seed : 0,
+      }),
+    [colorPick, committedQuery, purpose, seed, sort, subject],
+  );
+
+  const gridResetKey = useMemo(
+    () =>
+      JSON.stringify({
+        q: committedQuery,
+        p: purpose ?? "",
+        sm: subject ?? "",
+        so: sort,
+        sd: sort === "random" ? seed : 0,
+      }),
+    [committedQuery, purpose, seed, sort, subject],
+  );
+
+  // 6-lane parallel facet-sharded expansion for Infinite Wall mode beyond cloud search's 300-item cursor cap
+  const infiniteExpansionBusyRef = useRef(false);
+  const [infiniteExhausted, setInfiniteExhausted] = useState(false);
+  const infiniteExhaustedRef = useRef(false);
+  const infiniteShardsRef = useRef<FacetShardCursor[]>([]);
+  const infiniteShardIdxRef = useRef(0);
+
+  useEffect(() => {
+    infiniteExpansionBusyRef.current = false;
+    infiniteExhaustedRef.current = false;
+    setInfiniteExhausted(false);
+    infiniteShardsRef.current = buildFacetShardQueue(
+      { purpose, colorActive: Boolean(colorPick) },
+      visualFacets,
+    );
+    infiniteShardIdxRef.current = 0;
+  }, [colorPick, filterSignature, purpose, visualFacets]);
+
+  const handleInfiniteExpand = useCallback(
+    (missingVisibleCells: number) => {
+      if (loadingGallery || infiniteExpansionBusyRef.current || infiniteExhaustedRef.current) {
+        return;
+      }
+
+      // Launch 1..6 parallel lanes proportional to visible skeleton cells (~48 items/lane -> ~288 items/round)
+      const laneCount = Math.max(1, Math.min(6, Math.ceil(missingVisibleCells / 48)));
+      const seq = requestSeqRef.current;
+
+      type LaneTask =
+        | { readonly kind: "primary"; readonly cursor: string }
+        | { readonly kind: "shard"; readonly shard: FacetShardCursor };
+
+      const tasks: LaneTask[] = [];
+      if (nextCursorRef.current) {
+        tasks.push({ kind: "primary", cursor: nextCursorRef.current });
+      }
+
+      // Round-robin pick distinct unfinished facet shards for parallel expansion
+      const shards = infiniteShardsRef.current;
+      const pickedKeys = new Set<string>();
+      if (shards.length > 0) {
+        let scanned = 0;
+        while (tasks.length < laneCount && scanned < shards.length) {
+          const idx = infiniteShardIdxRef.current % shards.length;
+          infiniteShardIdxRef.current += 1;
+          scanned += 1;
+          const shard = shards[idx];
+          if (!shard || shard.done || pickedKeys.has(shard.key)) continue;
+          pickedKeys.add(shard.key);
+          tasks.push({ kind: "shard", shard });
+        }
+      }
+
+      if (tasks.length === 0) {
+        infiniteExhaustedRef.current = true;
+        setInfiniteExhausted(true);
+        return;
+      }
+
+      infiniteExpansionBusyRef.current = true;
+
+      const promises = tasks.map((task) => {
+        if (task.kind === "primary") {
+          return loomInspirationApi
+            .searchGallery({
+              q: committedQuery || undefined,
+              purpose,
+              subjectMode: subject,
+              colors: searchColors,
+              sort,
+              seed: sort === "random" ? seed : undefined,
+              cursor: task.cursor,
+              limit: 100,
+            })
+            .then((res) => ({ task, res }))
+            .catch(() => ({ task, res: null as PromptGallerySearchResponse | null }));
+        }
+        return loomInspirationApi
+          .searchGallery({
+            q: committedQuery || undefined,
+            purpose: task.shard.filter.purpose,
+            style: task.shard.filter.style,
+            aspect: task.shard.filter.aspect,
+            tone: task.shard.filter.tone,
+            hue: task.shard.filter.hue,
+            subjectMode: subject,
+            colors: searchColors,
+            sort,
+            seed: sort === "random" ? seed : undefined,
+            cursor: task.shard.cursor ?? undefined,
+            limit: 100,
+          })
+          .then((res) => ({ task, res }))
+          .catch(() => ({ task, res: null as PromptGallerySearchResponse | null }));
+      });
+
+      void Promise.all(promises).then((outcomes) => {
+        // Release lock BEFORE setItems so the canvas can immediately fire the next wave if skeletons remain
+        infiniteExpansionBusyRef.current = false;
+        if (seq !== requestSeqRef.current) return;
+
+        const merged: PromptGalleryListItem[] = [];
+        for (const { task, res } of outcomes) {
+          if (task.kind === "primary") {
+            if (res) {
+              setNextCursor(res.nextCursor);
+              for (const item of res.items) merged.push(item);
+            }
+          } else {
+            task.shard.started = true;
+            if (!res || !res.nextCursor || res.items.length === 0) {
+              task.shard.cursor = null;
+              task.shard.done = true;
+            } else {
+              task.shard.cursor = res.nextCursor;
+            }
+            if (res) {
+              for (const item of res.items) merged.push(item);
+            }
+          }
+        }
+
+        const existingIds = new Set(itemsRef.current.map((x) => x.id));
+        const fresh: PromptGalleryListItem[] = [];
+        for (const item of merged) {
+          if (existingIds.has(item.id)) continue;
+          existingIds.add(item.id);
+          fresh.push(item);
+        }
+
+        if (fresh.length > 0) {
+          setItems((prev) => {
+            const seen = new Set(prev.map((x) => x.id));
+            const uniqueFresh = fresh.filter((x) => !seen.has(x.id));
+            return uniqueFresh.length > 0 ? [...prev, ...uniqueFresh] : prev;
+          });
+        }
+
+        const anyRemainingShard = infiniteShardsRef.current.some((s) => !s.done);
+        if (!nextCursorRef.current && !anyRemainingShard) {
+          infiniteExhaustedRef.current = true;
+          setInfiniteExhausted(true);
+        }
+      });
+    },
+    [committedQuery, loadingGallery, purpose, searchColors, seed, sort, subject],
+  );
+
+  const galleryZoom = useGalleryZoom({
+    enabled: active && activeTab === "gallery" && galleryChannel === "visual",
+    autoColumns: columnCount,
+    scrollContainer: galleryScrollEl,
+  });
+
+  // Lazy-load the R2 Sprite Atlas catalog for the Infinite Wall, or as soon as the color bar is in play
+  const atlasWanted = galleryZoom.isInfiniteMode || colorBarArmed || colorPick !== null;
+  useEffect(() => {
+    if (!atlasWanted || atlasCatalog) return;
+    let cancelled = false;
+    void loadVisualAtlasCatalog().then((cat) => {
+      if (!cancelled && cat) setAtlasCatalog(cat);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [atlasWanted, atlasCatalog]);
+
+  // Plain browsing reads straight from the full in-memory Atlas catalog: always on the Infinite Wall,
+  // and in Masonry while a color is picked (0ms filter switch across the whole library).
+  const usingAtlasCatalog = colorRanksLocally && (galleryZoom.isInfiniteMode || colorPick !== null);
+  const atlasItems = useMemo(() => {
+    if (!usingAtlasCatalog || !atlasCatalog) return null;
+    return filterAtlasItems(atlasCatalog, { query: "", purpose, sort, seed, colorScores });
+  }, [usingAtlasCatalog, atlasCatalog, purpose, sort, seed, colorScores]);
+  const infiniteDisplayItems = atlasItems ?? items;
+
+  // Masonry reveals Atlas results a page at a time; the page count resets whenever filters change.
+  const [localPage, setLocalPage] = useState({ key: "", count: LOCAL_MASONRY_PAGE });
+  const localVisibleCount =
+    localPage.key === filterSignature ? localPage.count : LOCAL_MASONRY_PAGE;
+  const masonryItems = useMemo(
+    () => (atlasItems ? atlasItems.slice(0, localVisibleCount) : items),
+    [atlasItems, items, localVisibleCount],
+  );
+  const localHasMore = atlasItems !== null && localVisibleCount < atlasItems.length;
+
+  useEffect(() => {
+    if (!localHasMore || galleryZoom.isInfiniteMode) return;
+    const root = galleryScrollRef.current;
+    const sentinel = loadMoreSentinelRef.current;
+    if (!root || !sentinel || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        setLocalPage((prev) => ({
+          key: filterSignature,
+          count:
+            (prev.key === filterSignature ? prev.count : LOCAL_MASONRY_PAGE) + LOCAL_MASONRY_PAGE,
+        }));
+      },
+      { root, rootMargin: "0px 0px 900px 0px", threshold: 0 },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [filterSignature, galleryZoom.isInfiniteMode, localHasMore, localVisibleCount]);
+
   // Balanced shortest-column masonry layout using each card's real aspect ratio
   const columns = useMemo(() => {
+    if (galleryZoom.isInfiniteMode) return [];
     const count = Math.max(1, columnCount);
     const cols: PromptGalleryListItem[][] = Array.from({ length: count }, () => []);
     const heights = new Array<number>(count).fill(0);
-    for (const item of items) {
+    for (const item of masonryItems) {
       let shortest = 0;
       for (let c = 1; c < count; c++) {
         if (heights[c]! < heights[shortest]!) shortest = c;
@@ -1238,7 +1587,7 @@ export function LoomInspirationView({
       heights[shortest]! += heightWeight + 0.06;
     }
     return cols;
-  }, [columnCount, items]);
+  }, [columnCount, galleryZoom.isInfiniteMode, masonryItems]);
 
   const toActionPayload = useCallback(
     (item: PromptGalleryListItem): InspirationActionPayload => {
@@ -1262,9 +1611,24 @@ export function LoomInspirationView({
     [i18n],
   );
 
+  const activeDisplayItems = galleryZoom.isInfiniteMode
+    ? infiniteDisplayItems
+    : (atlasItems ?? items);
+  const displayedCount = galleryZoom.isInfiniteMode
+    ? infiniteDisplayItems.length
+    : masonryItems.length;
+  const activeDisplayItemsRef = useRef<readonly PromptGalleryListItem[]>(activeDisplayItems);
+  activeDisplayItemsRef.current = activeDisplayItems;
+
   const handleSelectItem = useCallback((item: PromptGalleryListItem) => {
-    const idx = itemsRef.current.findIndex((x) => x.id === item.id);
-    if (idx >= 0) setSelectedIdx(idx);
+    const idx = activeDisplayItemsRef.current.findIndex((x) => x.id === item.id);
+    if (idx >= 0) {
+      setDetailOverrideItem(null);
+      setSelectedIdx(idx);
+    } else {
+      setDetailOverrideItem(item);
+      setSelectedIdx(null);
+    }
   }, []);
 
   const handleAddCardToCanvas = useCallback(
@@ -1304,7 +1668,10 @@ export function LoomInspirationView({
   );
 
   const selectedItem =
-    detailOverrideItem ?? (selectedIdx !== null && items[selectedIdx] ? items[selectedIdx]! : null);
+    detailOverrideItem ??
+    (selectedIdx !== null && activeDisplayItems[selectedIdx]
+      ? activeDisplayItems[selectedIdx]!
+      : null);
 
   return (
     <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-transparent">
@@ -1530,7 +1897,55 @@ export function LoomInspirationView({
 
         {/* Right Controls */}
         {activeTab === "gallery" && galleryChannel === "visual" ? (
-          <div className="app-no-drag flex shrink-0 items-center gap-2">
+          <div
+            role="group"
+            aria-label={t`Visual search controls`}
+            className={`app-no-drag flex shrink-0 items-center gap-1.5 rounded-full transition-colors ${
+              imageDragActive ? "ring-2 ring-primary/50" : ""
+            }`}
+            onDragOver={(e) => {
+              if (e.dataTransfer?.types?.includes("Files")) {
+                e.preventDefault();
+                setImageDragActive(true);
+              }
+            }}
+            onDragLeave={() => setImageDragActive(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setImageDragActive(false);
+              const file = e.dataTransfer?.files?.[0];
+              if (file) void handleImageSearchFile(file);
+            }}
+          >
+            <input
+              ref={imageFileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void handleImageSearchFile(file);
+              }}
+            />
+            {queryImage ? (
+              <div className="inline-flex h-7 items-center gap-1 rounded-full border border-border/70 bg-card pl-1 pr-1.5 shadow-xs">
+                <img
+                  src={queryImage.previewUrl}
+                  alt=""
+                  aria-hidden="true"
+                  className="size-5 rounded-full object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={() => setQueryImage(null)}
+                  aria-label={t`Clear reference image`}
+                  className="inline-flex size-4 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                  <X className="size-3" />
+                </button>
+              </div>
+            ) : null}
             <form
               role="search"
               onSubmit={(e) => {
@@ -1545,13 +1960,66 @@ export function LoomInspirationView({
                   setSearchInput(val);
                   if (!val) setCommittedQuery("");
                 }}
-                label={t`Search keywords or --sref`}
-                placeholder={t`Search keywords or --sref`}
+                label={queryImage ? t`Refine style with words` : t`Search keywords or --sref`}
+                placeholder={queryImage ? t`Refine style with words` : t`Search keywords or --sref`}
                 shape="pill"
                 size="sm"
                 surface="muted"
               />
             </form>
+            <button
+              type="button"
+              onClick={() => imageFileInputRef.current?.click()}
+              aria-label={t`Search by image`}
+              title={t`Search by image (click, drop, or paste)`}
+              className={`inline-flex size-7 items-center justify-center rounded-full transition-colors duration-120 ${
+                queryImage
+                  ? "bg-foreground text-background"
+                  : "bg-secondary/70 text-muted-foreground hover:bg-secondary hover:text-foreground"
+              }`}
+            >
+              <ImagePlus className="size-3.5" />
+            </button>
+            <div className="inline-flex items-center gap-0.5 rounded-full bg-secondary/70 p-0.5">
+              <button
+                type="button"
+                aria-pressed={galleryZoom.viewMode === "masonry"}
+                onClick={() => galleryZoom.setViewMode("masonry")}
+                className={`inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-label font-medium transition-colors duration-120 ${
+                  galleryZoom.viewMode === "masonry"
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <LayoutGrid className="size-3.5" />
+                <span>
+                  {resolveExploreLabel(
+                    msg({ id: "gallery.view.masonry", message: "Masonry" }),
+                    "瀑布流",
+                    i18n,
+                  )}
+                </span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={galleryZoom.viewMode === "infinite"}
+                onClick={() => galleryZoom.setViewMode("infinite")}
+                className={`inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-label font-medium transition-colors duration-120 ${
+                  galleryZoom.viewMode === "infinite"
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Move className="size-3.5" />
+                <span>
+                  {resolveExploreLabel(
+                    msg({ id: "gallery.view.infinite", message: "Infinite Wall" }),
+                    "无限墙",
+                    i18n,
+                  )}
+                </span>
+              </button>
+            </div>
             <div className="inline-flex items-center gap-0.5 rounded-full bg-secondary/70 p-0.5">
               <button
                 type="button"
@@ -2085,16 +2553,8 @@ export function LoomInspirationView({
             {(visualFacets?.purposes?.length ?? 0) > 0 ? (
               <ExploreFilterSection
                 title={t`Subject`}
-                actionLabel={
-                  purpose || style || aspect || tone !== "all" || hue ? t`Reset` : undefined
-                }
-                onAction={() => {
-                  setPurpose(undefined);
-                  setStyle(undefined);
-                  setAspect(undefined);
-                  setTone("all");
-                  setHue("");
-                }}
+                actionLabel={purpose ? t`Reset` : undefined}
+                onAction={() => setPurpose(undefined)}
               >
                 <ExploreFilterGrid>
                   <ExploreFilterPill
@@ -2124,149 +2584,71 @@ export function LoomInspirationView({
               </ExploreFilterSection>
             ) : null}
 
-            {/* 3. Medium — 100% online API driven */}
-            {(visualFacets?.styles?.length ?? 0) > 0 ? (
-              <ExploreFilterSection
-                title={resolveExploreLabel(
-                  msg({ id: "gallery.section.medium", message: "Medium" }),
-                  "制作媒介",
+            <ExploreFilterSection
+              title={resolveExploreLabel(
+                SUBJECT_SECTION_LABEL.label,
+                SUBJECT_SECTION_LABEL.zhFallback,
+                i18n,
+              )}
+            >
+              <ExploreSegmentedBar
+                ariaLabel={resolveExploreLabel(
+                  SUBJECT_SECTION_LABEL.label,
+                  SUBJECT_SECTION_LABEL.zhFallback,
                   i18n,
                 )}
-              >
-                <ExploreFilterGrid>
-                  <ExploreFilterPill
-                    active={style === undefined}
-                    onClick={() => setStyle(undefined)}
-                  >
-                    <span className="truncate">{t`All`}</span>
-                  </ExploreFilterPill>
-                  {(visualFacets?.styles ?? []).map((entry) => {
-                    const active = style === entry.value;
-                    const meta = STYLE_BUCKET_META[entry.value];
-                    const bucketLabel = meta
-                      ? resolveExploreLabel(meta.label, meta.zh, i18n)
-                      : entry.value;
-                    return (
-                      <ExploreFilterPill
-                        key={entry.value}
-                        title={`${bucketLabel} (${entry.count})`}
-                        active={active}
-                        onClick={() => setStyle(active ? undefined : entry.value)}
-                      >
-                        <span className="truncate">{bucketLabel}</span>
-                      </ExploreFilterPill>
-                    );
-                  })}
-                </ExploreFilterGrid>
-              </ExploreFilterSection>
-            ) : null}
+                columns={3}
+                options={SUBJECT_OPTIONS}
+                activeId={subject}
+                onSelect={(next) => setSubject((cur) => (cur === next ? undefined : next))}
+              />
+            </ExploreFilterSection>
 
-            {/* 3.5 Color Polarity — 100% online API driven */}
-            {(visualFacets?.tones?.length ?? 0) > 0 ? (
-              <ExploreFilterSection title={t`Theme Tone`}>
-                <ExploreSegmentedBar
-                  ariaLabel={t`Theme Tone`}
-                  columns={
-                    (visualFacets?.tones?.length ?? 2) === 1
-                      ? 2
-                      : (visualFacets?.tones?.length ?? 2) >= 3
-                        ? 4
-                        : 3
-                  }
-                  options={[
-                    { id: "all" as const, label: msg`All` },
-                    ...(visualFacets?.tones ?? [])
-                      .filter(
-                        (
-                          entry,
-                        ): entry is { readonly value: "light" | "dark"; readonly count: number } =>
-                          entry.value === "light" || entry.value === "dark",
-                      )
-                      .map((entry) => {
-                        const preset = DESIGN_SYSTEM_TONE_OPTIONS.find((o) => o.id === entry.value);
-                        return {
-                          id: entry.value,
-                          label: preset?.label ?? msg`${entry.value}`,
-                          title: `${preset ? i18n._(preset.label) : entry.value} (${entry.count})`,
-                        };
-                      }),
-                  ]}
-                  activeId={tone}
-                  onSelect={setTone}
-                />
-              </ExploreFilterSection>
-            ) : null}
-
-            {/* 3.6 Dominant Color Hue — 100% online API driven */}
-            {(visualFacets?.hues?.length ?? 0) > 0 ? (
-              <ExploreFilterSection
-                title={resolveExploreLabel(
-                  msg({ id: "gallery.section.color_hue", message: "Color Hue" }),
-                  "主色系",
+            <ExploreFilterSection
+              title={resolveExploreLabel(
+                GALLERY_COLOR_SECTION_LABEL.label,
+                GALLERY_COLOR_SECTION_LABEL.zhFallback,
+                i18n,
+              )}
+              actionLabel={colorPick ? t`All` : undefined}
+              onAction={() => setColorPick(null)}
+            >
+              <GalleryColorBar
+                value={colorPick}
+                onChange={setColorPick}
+                onArm={() => setColorBarArmed(true)}
+                commitIntervalMs={colorRanksLocally ? 0 : 220}
+                ariaLabel={resolveExploreLabel(
+                  GALLERY_COLOR_SECTION_LABEL.label,
+                  GALLERY_COLOR_SECTION_LABEL.zhFallback,
                   i18n,
                 )}
-                actionLabel={hue ? t`All` : undefined}
-                onAction={() => setHue("")}
-              >
-                <ExploreBrandHueRow
-                  ariaLabel={t`Color Hue`}
-                  options={(visualFacets?.hues ?? [])
-                    .map((entry) => DESIGN_SYSTEM_HUE_OPTIONS.find((o) => o.id === entry.value))
-                    .filter((o): o is (typeof DESIGN_SYSTEM_HUE_OPTIONS)[number] => Boolean(o))}
-                  counts={Object.fromEntries(
-                    (visualFacets?.hues ?? []).map((entry) => [entry.value, entry.count]),
-                  )}
-                  showCounts
-                  activeId={hue}
-                  onSelect={(nextHue) => setHue(nextHue)}
-                />
-              </ExploreFilterSection>
-            ) : null}
-
-            {/* 4. Aspect Ratio — 100% online API driven */}
-            {(visualFacets?.aspects?.length ?? 0) > 0 ? (
-              <ExploreFilterSection title={t`Aspect Ratio`}>
-                <ExploreSegmentedBar
-                  ariaLabel={t`Aspect Ratio`}
-                  columns={
-                    (visualFacets?.aspects?.length ?? 3) <= 1
-                      ? 2
-                      : (visualFacets?.aspects?.length ?? 3) === 2
-                        ? 3
-                        : 4
-                  }
-                  options={[
-                    { id: "all", label: msg`All`, zhFallback: "全部" },
-                    ...(visualFacets?.aspects ?? []).map((entry) => {
-                      const dec = ASPECT_DECORATORS[entry.value];
-                      return {
-                        id: entry.value,
-                        label: dec?.label ?? msg`${entry.value}`,
-                        icon: dec?.icon,
-                        title: `${dec ? i18n._(dec.label) : entry.value} (${entry.count})`,
-                      };
-                    }),
-                  ]}
-                  activeId={aspect ?? "all"}
-                  onSelect={(id) => setAspect(id === "all" || aspect === id ? undefined : id)}
-                />
-              </ExploreFilterSection>
-            ) : null}
+                nameOf={(name) =>
+                  resolveExploreLabel(
+                    GALLERY_COLOR_NAME_LABELS[name].label,
+                    GALLERY_COLOR_NAME_LABELS[name].zhFallback,
+                    i18n,
+                  )
+                }
+              />
+            </ExploreFilterSection>
           </LoomExploreFilterSidebar>
 
-          {/* Main Gallery Grid — 100% pure full-bleed waterfall with zero top filter clutter */}
+          {/* Main Gallery Grid — 100% pure full-bleed waterfall or 2D infinite poster canvas */}
           <main
-            ref={galleryScrollRef}
-            className="rk-scroll relative flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4"
+            ref={setGalleryScrollNode}
+            className={`rk-scroll relative flex min-w-0 flex-1 flex-col ${
+              galleryZoom.isInfiniteMode ? "gap-0 overflow-hidden p-0" : "gap-4 overflow-y-auto p-4"
+            }`}
           >
-            {loadingGallery && items.length === 0 ? (
+            {loadingGallery && displayedCount === 0 && !atlasItems ? (
               <InspirationMasonrySkeleton
                 variant="visual"
                 columns={columnCount}
                 itemsPerColumn={4}
                 srLabel={t`Loading inspiration gallery…`}
               />
-            ) : items.length === 0 ? (
+            ) : displayedCount === 0 ? (
               <div className="flex flex-1 items-center justify-center p-6">
                 <section className="flex w-full max-w-[440px] flex-col items-start gap-5">
                   <span className="font-mono text-label tracking-wide text-muted-foreground">
@@ -2277,7 +2659,7 @@ export function LoomInspirationView({
                       {t`No inspiration matches your filters`}
                     </h2>
                     <p className="text-body leading-relaxed text-muted-foreground">
-                      {t`Try broadening category, aspect ratio, or keywords, or click "Surprise Me" for random picks.`}
+                      {t`Try another color, category or keywords, or click "Surprise Me" for random picks.`}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 pt-1">
@@ -2287,8 +2669,8 @@ export function LoomInspirationView({
                         setSearchInput("");
                         setCommittedQuery("");
                         setPurpose(undefined);
-                        setStyle(undefined);
-                        setAspect(undefined);
+                        setSubject(undefined);
+                        setColorPick(null);
                       }}
                       className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-primary px-5 py-2 text-body-sm font-medium text-primary-foreground shadow-[0_4px_14px_rgba(20,21,24,0.16)] transition-colors hover:bg-primary/90"
                     >
@@ -2300,8 +2682,8 @@ export function LoomInspirationView({
                         setSearchInput("");
                         setCommittedQuery("");
                         setPurpose(undefined);
-                        setStyle(undefined);
-                        setAspect(undefined);
+                        setSubject(undefined);
+                        setColorPick(null);
                         setSort("random");
                         setSeed(Math.floor(Math.random() * 100000));
                       }}
@@ -2316,43 +2698,67 @@ export function LoomInspirationView({
             ) : (
               <>
                 <InspirationTopProgressBar active={loadingGallery && items.length > 0} />
-                <div
-                  className={`flex items-start gap-3 transition-opacity duration-150 ${
-                    loadingGallery ? "opacity-75" : "opacity-100"
-                  }`}
-                >
-                  {columns.map((colItems, colIdx) => (
-                    <MasonryColumn
-                      key={colIdx}
-                      columnIndex={colIdx}
-                      items={colItems}
-                      showTailSkeleton={loadingMore}
-                      onSelect={handleSelectItem}
-                      onAddToCanvas={handleAddCardToCanvas}
-                    />
-                  ))}
-                </div>
-
-                {/* Infinite scroll sentinel & status footer */}
-                <div
-                  ref={loadMoreSentinelRef}
-                  className="flex min-h-8 items-center justify-center py-3 text-label text-muted-foreground"
-                >
-                  {loadingMore ? (
-                    <span className="sr-only">{t`Loading more inspiration…`}</span>
-                  ) : loadMoreError && nextCursor ? (
-                    <button
-                      type="button"
-                      onClick={() => void fetchGallery(true, nextCursor)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-card/90 px-4 py-1.5 text-label font-medium text-foreground shadow-[0_2px_8px_rgba(20,21,24,0.04)] transition-colors hover:bg-card"
+                {galleryZoom.isInfiniteMode ? (
+                  <VisualGalleryCanvas
+                    items={infiniteDisplayItems}
+                    initialColumns={galleryZoom.entryColumns}
+                    filterSignature={filterSignature}
+                    loading={usingAtlasCatalog ? false : loadingGallery}
+                    hasMoreExpansion={
+                      usingAtlasCatalog ? false : Boolean(nextCursor) || !infiniteExhausted
+                    }
+                    atlasSlotById={atlasCatalog?.slotById}
+                    atlasSheetBaseUrl={atlasCatalog?.sheetBaseUrl}
+                    onNeedMoreItems={handleInfiniteExpand}
+                    onSelect={handleSelectItem}
+                    onAddToCanvas={handleAddCardToCanvas}
+                  />
+                ) : (
+                  <>
+                    <div
+                      key={gridResetKey}
+                      className={`flex items-start gap-3 transition-opacity duration-150 ${
+                        loadingGallery ? "opacity-75" : "opacity-100"
+                      }`}
                     >
-                      <RefreshCw className="size-3.5" />
-                      <span>{t`Failed to load, click to retry`}</span>
-                    </button>
-                  ) : !nextCursor ? (
-                    <span>{t`Showing all ${items.length} inspirations`}</span>
-                  ) : null}
-                </div>
+                      {columns.map((colItems, colIdx) => (
+                        <MasonryColumn
+                          key={colIdx}
+                          columnIndex={colIdx}
+                          items={colItems}
+                          showTailSkeleton={loadingMore}
+                          onSelect={handleSelectItem}
+                          onAddToCanvas={handleAddCardToCanvas}
+                        />
+                      ))}
+                    </div>
+
+                    {/* Infinite scroll sentinel & status footer */}
+                    <div
+                      ref={loadMoreSentinelRef}
+                      className="flex min-h-8 items-center justify-center py-3 text-label text-muted-foreground"
+                    >
+                      {loadingMore ? (
+                        <span className="sr-only">{t`Loading more inspiration…`}</span>
+                      ) : loadMoreError && nextCursor ? (
+                        <button
+                          type="button"
+                          onClick={() => void fetchGallery(true, nextCursor)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-card/90 px-4 py-1.5 text-label font-medium text-foreground shadow-[0_2px_8px_rgba(20,21,24,0.04)] transition-colors hover:bg-card"
+                        >
+                          <RefreshCw className="size-3.5" />
+                          <span>{t`Failed to load, click to retry`}</span>
+                        </button>
+                      ) : atlasItems ? (
+                        localHasMore ? null : (
+                          <span>{t`Showing all ${atlasItems.length} inspirations`}</span>
+                        )
+                      ) : !nextCursor ? (
+                        <span>{t`Showing all ${items.length} inspirations`}</span>
+                      ) : null}
+                    </div>
+                  </>
+                )}
               </>
             )}
           </main>
@@ -2400,7 +2806,7 @@ export function LoomInspirationView({
         item={selectedItem}
         searchId={lastSearchId}
         onSelectItem={(nextItem) => {
-          const foundIdx = items.findIndex((x) => x.id === nextItem.id);
+          const foundIdx = activeDisplayItems.findIndex((x) => x.id === nextItem.id);
           if (foundIdx >= 0) {
             setDetailOverrideItem(null);
             setSelectedIdx(foundIdx);
@@ -2414,13 +2820,13 @@ export function LoomInspirationView({
         }}
         onPrev={() => {
           setDetailOverrideItem(null);
-          if (selectedIdx === null || items.length === 0) return;
-          setSelectedIdx((selectedIdx - 1 + items.length) % items.length);
+          if (selectedIdx === null || activeDisplayItems.length === 0) return;
+          setSelectedIdx((selectedIdx - 1 + activeDisplayItems.length) % activeDisplayItems.length);
         }}
         onNext={() => {
           setDetailOverrideItem(null);
-          if (selectedIdx === null || items.length === 0) return;
-          setSelectedIdx((selectedIdx + 1) % items.length);
+          if (selectedIdx === null || activeDisplayItems.length === 0) return;
+          setSelectedIdx((selectedIdx + 1) % activeDisplayItems.length);
         }}
         onHide={(it) => void handleHideItem(it)}
         onRemix={async (payload) => {

@@ -51,10 +51,10 @@ describe("parseCreativeSpark (Block 1 logical reasoning & 3 feeling directions)"
     expect(spark?.visualProof).toHaveLength(2);
     expect(spark?.clicheToAvoid).toContain("假草坪");
     expect(spark?.directions).toHaveLength(3);
-    expect(spark?.referenceLanes?.map((l) => [l.subjectMode, l.tone])).toEqual([
-      ["no_human", "light"],
-      ["no_human", undefined],
-      ["no_human", "dark"],
+    expect(spark?.referenceLanes?.map((l) => [l.subjectMode, l.tone, l.category])).toEqual([
+      ["no_human", "light", "commercial_poster"],
+      ["no_human", undefined, "commercial_poster"],
+      ["no_human", "dark", "commercial_poster"],
     ]);
     expect(spark?.aestheticQuery).toContain("午后阳光");
   });
@@ -192,7 +192,10 @@ describe("Block 2 scored ranking & Block 3 hi-res authoring parsers", () => {
   it("parses Block 3 universal zero-patch adaptation JSON, deduplicates textSlots, and enforces wantsTextDefault=false", () => {
     const card = parseHiResAdaptationResult(
       JSON.stringify({
+        designNote: "保留原图落日遮罩大字骨架，用纯中文醒目主标配合极简日期价格小字",
         toneAdjust: "",
+        typographyLayout:
+          "主标题沿用原图横跨照片上沿的剪影遮罩厚重字形，左上小字保持三栏精细克制呼吸",
         changes: [
           "将画面下半部分海面替换为连绵起伏的山野草坪与远景露营帐篷轮廓",
           "将右上角小标志替换为极简山峰落日线条徽标",
@@ -222,6 +225,8 @@ describe("Block 2 scored ranking & Block 3 hi-res authoring parsers", () => {
       headline: "山野落日音乐节",
       subhead: "7月18日",
       microText: ["价格 / 168元"],
+      typographyLayout:
+        "主标题沿用原图横跨照片上沿的剪影遮罩厚重字形，左上小字保持三栏精细克制呼吸",
       visualChanges: [
         "将画面下半部分海面替换为连绵起伏的山野草坪与远景露营帐篷轮廓",
         "将右上角小标志替换为极简山峰落日线条徽标",

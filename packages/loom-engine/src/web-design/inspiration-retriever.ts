@@ -730,7 +730,10 @@ function readV4SummariesFromIndex(candidate: string): {
     };
     const summaries = Array.isArray(parsed.summaries)
       ? parsed.summaries.filter(
-          (s) => s && s.isPreset && (s.schemaVersion === "6.0" || s.schemaVersion === "4.0"),
+          (s) =>
+            s &&
+            s.isPreset &&
+            (s.schemaVersion === "7.0" || s.schemaVersion === "6.0" || s.schemaVersion === "4.0"),
         )
       : [];
     return { filePath: candidate, mtimeMs: stat.mtimeMs, size: stat.size, summaries };
@@ -1431,7 +1434,7 @@ export function retrieveWebDesignReference(input: {
   const matchedDsLine = matchedDesignSystem
     ? matchedDesignSystem.isCustom
       ? `[用户自建设计规范优先匹配：${matchedDesignSystem.name}（id: ${matchedDesignSystem.id}）${matchedDesignSystem.coverImageUrl ? " · 已附带封面截图参考" : ""}]`
-      : `[官方 v4.0 设计系统自动匹配：${matchedDesignSystem.name}（id: ${matchedDesignSystem.id}）${matchedDesignSystem.coverImageUrl ? " · 已附带真实视觉封面截图参考" : ""}]`
+      : `[官方设计系统自动匹配：${matchedDesignSystem.name}（id: ${matchedDesignSystem.id}）${matchedDesignSystem.coverImageUrl ? " · 已附带真实视觉封面截图参考" : ""}]`
     : undefined;
 
   // B-side admin & dashboard, `library_only`, explicit skip, or Route A (`depth: "full"`)
@@ -1592,7 +1595,7 @@ export async function retrieveWebDesignReferenceAsync(input: {
   const matchedDsLine = matchedDesignSystem
     ? matchedDesignSystem.isCustom
       ? `[用户自建设计规范优先匹配：${matchedDesignSystem.name}（id: ${matchedDesignSystem.id}）${matchedDesignSystem.coverImageUrl ? " · 已附带封面截图参考" : ""}]`
-      : `[官方 v4.0 设计系统自动匹配：${matchedDesignSystem.name}（id: ${matchedDesignSystem.id}）${matchedDesignSystem.coverImageUrl ? " · 已附带真实视觉封面截图参考" : ""}]`
+      : `[官方设计系统自动匹配：${matchedDesignSystem.name}（id: ${matchedDesignSystem.id}）${matchedDesignSystem.coverImageUrl ? " · 已附带真实视觉封面截图参考" : ""}]`
     : undefined;
 
   const queryCtx = createV4ScoreContext(fullQuery, track);

@@ -27,7 +27,13 @@ export interface LoomMediaCapabilities {
   readonly hasCutout?: boolean;
   readonly hasNativeTransparent?: boolean;
   readonly supportsReferenceImages?: boolean;
+  readonly activeImageModelId?: string;
+  readonly activeImageModelLabel?: string;
   readonly hasVideo: boolean;
+  readonly activeVideoModelId?: string;
+  readonly activeVideoModelLabel?: string;
+  readonly supportsImageToVideo?: boolean;
+  readonly supportsFirstLastFrameVideo?: boolean;
 }
 
 export interface LoomMotionRecipe {

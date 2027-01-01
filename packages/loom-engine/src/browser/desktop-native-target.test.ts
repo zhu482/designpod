@@ -155,4 +155,25 @@ describe("ElectronNativeTarget & desktop bridge discovery", () => {
     expect(seenSessions.every((id) => id === "node-card-9")).toBe(true);
     expect(seenMethods).toContain("Input.dispatchMouseEvent");
   });
+
+  it("ignores unrelated per-user desktop bridges when engineDataRoot does not match and DESIGNPOD_DESKTOP_STACK_TOKEN is unset", () => {
+    const isolatedRoot = mkdtempSync(path.join(os.tmpdir(), "dp-web-isolated-"));
+    tempDirs.push(isolatedRoot);
+    const prevNodeEnv = process.env.NODE_ENV;
+    const prevVitest = process.env.VITEST;
+    const prevStackToken = process.env.DESIGNPOD_DESKTOP_STACK_TOKEN;
+    try {
+      process.env.NODE_ENV = "development";
+      delete process.env.VITEST;
+      delete process.env.DESIGNPOD_DESKTOP_STACK_TOKEN;
+      expect(discoverDesktopBrowserBridge(isolatedRoot)).toBeNull();
+    } finally {
+      if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = prevNodeEnv;
+      if (prevVitest === undefined) delete process.env.VITEST;
+      else process.env.VITEST = prevVitest;
+      if (prevStackToken === undefined) delete process.env.DESIGNPOD_DESKTOP_STACK_TOKEN;
+      else process.env.DESIGNPOD_DESKTOP_STACK_TOKEN = prevStackToken;
+    }
+  });
 });

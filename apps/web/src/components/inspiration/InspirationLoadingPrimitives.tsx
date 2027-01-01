@@ -74,15 +74,15 @@ export const InspirationMasonrySkeleton = memo(function InspirationMasonrySkelet
           {Array.from({ length: count }).map((_, idx) => (
             <div key={idx} className="flex min-w-0 flex-col">
               <div
-                className="loom-insp-shimmer w-full rounded-2xl border border-border/40 bg-muted/55"
+                className="loom-insp-shimmer w-full rounded-2xl border border-border/60 bg-muted/90"
                 style={{ aspectRatio: "16 / 10" }}
               />
               <div className="mt-2.5 flex items-center justify-between gap-2 px-1">
-                <div className="loom-insp-shimmer h-3.5 w-2/5 rounded-full bg-muted/65" />
+                <div className="loom-insp-shimmer h-3.5 w-2/5 rounded-full bg-muted" />
                 <div className="flex items-center gap-1">
-                  <span className="size-2 rounded-full bg-muted/75" />
-                  <span className="size-2 rounded-full bg-muted/60" />
-                  <span className="size-2 rounded-full bg-muted/45" />
+                  <span className="size-2 rounded-full bg-muted-foreground/25" />
+                  <span className="size-2 rounded-full bg-muted-foreground/20" />
+                  <span className="size-2 rounded-full bg-muted-foreground/15" />
                 </div>
               </div>
             </div>
@@ -111,13 +111,13 @@ export const InspirationMasonrySkeleton = memo(function InspirationMasonrySkelet
             return (
               <div key={rowIdx} className="flex min-w-0 flex-col">
                 <div
-                  className={`loom-insp-shimmer w-full border border-border/35 bg-muted/55 ${radiusClass}`}
+                  className={`loom-insp-shimmer w-full border border-border/55 bg-muted/90 ${radiusClass}`}
                   style={{ aspectRatio: ratio }}
                 />
                 {showFooter ? (
                   <div className="mt-2 flex items-center justify-between gap-2 px-1">
-                    <div className="loom-insp-shimmer h-3.5 w-3/5 rounded-full bg-muted/65" />
-                    <div className="loom-insp-shimmer h-3 w-12 rounded-full bg-muted/50" />
+                    <div className="loom-insp-shimmer h-3.5 w-3/5 rounded-full bg-muted" />
+                    <div className="loom-insp-shimmer h-3 w-12 rounded-full bg-muted/85" />
                   </div>
                 ) : null}
                 {showNewsLines ? (

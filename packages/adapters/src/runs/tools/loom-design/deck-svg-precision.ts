@@ -285,8 +285,8 @@ export function selectDedicatedSvgSlideNumbers(
 
 /**
  * Extracts the complete `:root` CSS variables, hex color tokens, typography, and border/line
- * rules from `Deck DESIGN.md` + Slide 1's shared CSS so the precision SVG pass never loses
- * palette or typography details to blind prefix truncation.
+ * rules from `DESIGN.md` + shared CSS with ZERO artificial character truncation so precision
+ * SVG authoring (both PPT and Webpage) never loses palette or material details.
  */
 export function extractDesignTokensForSvg(
   designSystemMarkdown?: string,
@@ -297,7 +297,7 @@ export function extractDesignTokensForSvg(
   if (sharedCss?.trim()) {
     const rootMatch = /:root\s*\{[\s\S]*?\}/i.exec(sharedCss);
     if (rootMatch?.[0]) {
-      sections.push(`/* Slide 1 锁定 :root 色彩与字阶变量 */\n${rootMatch[0].slice(0, 1400)}`);
+      sections.push(`/* 锁定 :root 色彩与字阶变量 */\n${rootMatch[0].trim()}`);
     }
   }
 
@@ -308,7 +308,7 @@ export function extractDesignTokensForSvg(
     for (const line of lines) {
       if (/^#{1,3}\s+/.test(line)) {
         keepSection =
-          /色|配色|palette|color|字|排版|type|font|材质|线|边|圆角|surface|radius|stroke|token|视觉|风格|美学|grid|布局/i.test(
+          /色|配色|palette|color|字|排版|type|font|材质|线|边|圆角|surface|radius|stroke|token|视觉|风格|美学|grid|布局|polar|contrast|极性|质感/i.test(
             line,
           ) || kept.length < 6;
       }
@@ -316,7 +316,7 @@ export function extractDesignTokensForSvg(
         kept.push(line);
       }
     }
-    const distilled = kept.join("\n").trim().slice(0, 2600);
+    const distilled = kept.join("\n").trim();
     if (distilled) {
       sections.push(distilled);
     }
@@ -381,16 +381,20 @@ function hasOuterBorderFrameRect(svg: string, vbW: number, vbH: number): boolean
 }
 
 /**
- * 0ms deterministic precision gate for standalone slide SVGs.
+ * 0ms deterministic precision gate for standalone slide & webpage SVGs.
  * Blocks bare 3-box drafts, missing `<defs>`, outer border frames, and malformed viewBoxes.
  */
 export function evaluateStandaloneSvgQuality(
   rawText: string,
   slideNumber: number,
   slideTitle?: string,
-  options?: { readonly minPrimitives?: number },
+  options?: {
+    readonly minPrimitives?: number;
+    readonly mode?: "slides" | "web";
+  },
 ): StandaloneSvgQualityReport {
   const issues: string[] = [];
+  const mode = options?.mode ?? "slides";
   const cleaned = rawText
     .replace(/^```(?:svg|xml|html)?\s*\r?\n/i, "")
     .replace(/\r?\n```$/i, "")
@@ -451,7 +455,7 @@ export function evaluateStandaloneSvgQuality(
     issues.push("存在套住整幅画布的外边框 <rect>，必须去框透明落底");
   }
 
-  if (!/\bdata-loom-(?:chart|diagram)\s*=/i.test(svg)) {
+  if (mode === "slides" && !/\bdata-loom-(?:chart|diagram)\s*=/i.test(svg)) {
     svg = svg.replace(/^<svg\b/i, `<svg data-loom-diagram="1"`);
   }
   svg = svg.replace(/^<svg\b([^>]*)>/i, (_m, rawAttrs: string) => {

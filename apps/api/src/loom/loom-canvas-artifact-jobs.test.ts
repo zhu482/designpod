@@ -1079,8 +1079,35 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
       expect(card?.generation?.error).toContain("Upstream model quota exceeded");
     });
 
-    const poll = await app.request(`/api/loom/agents/chief/canvas/generate-artifact/jobs/${job.id}`);
+    const poll = await app.request(
+      `/api/loom/agents/chief/canvas/generate-artifact/jobs/${job.id}`,
+    );
     const body = (await poll.json()) as { job: { status: string } };
     expect(body.job.status).toBe("failed");
+  });
+
+  it("forwards multi-screen V7 designSystemHasFullPageSlices and slice labels in buildBackgroundArtifactPrompt", () => {
+    const prompt = buildBackgroundArtifactPrompt({
+      prompt: "做一个空间设计事务所中文官网",
+      format: "html",
+      outputPath: "outputs/pages/studio.html",
+      title: "素境事务所",
+      designSystem: {
+        name: "Atmospheric Horizon Studio · v7",
+        markdown:
+          '---\nschema: "loom.design-system/v7"\nschema_version: "7.0"\ndepth: "full"\n---\n# Tokens',
+        hasCoverReference: true,
+        schemaVersion: "7.0",
+        depth: "full",
+        granularity: "site",
+      },
+      designSystemHasFullPageSlices: true,
+      designSystemReferenceLabels: [
+        "`ds-ref-slice-1.webp`：首屏实景",
+        "`ds-ref-slice-6.webp`：页脚实景",
+      ],
+    });
+    expect(prompt).toContain("ds-ref-slice-1.webp");
+    expect(prompt).toContain("ds-ref-slice-6.webp");
   });
 });

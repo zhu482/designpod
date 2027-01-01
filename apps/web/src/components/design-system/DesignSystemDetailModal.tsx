@@ -9,6 +9,8 @@ import {
   BookmarkCheck,
   BookmarkPlus,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Download,
   ExternalLink,
@@ -129,18 +131,58 @@ function flattenMaterialRows(obj: unknown): Array<{ key: string; value: string }
   return rows;
 }
 
+export interface DesignSystemStageFrame {
+  readonly url: string;
+  readonly label?: string | undefined;
+}
+
+/**
+ * Extracts ordered single-viewport preview screens for the detail modal stage,
+ * preferring segmented keyframes (`kf_XX`) over heavy stitched `fullpage` dumps.
+ */
+export function resolveDesignSystemPreviewFrames(
+  item: Pick<DesignSystemAssetSummary, "previewFrames" | "coverImageUrl"> & {
+    readonly previewImages?: readonly string[];
+  },
+): readonly DesignSystemStageFrame[] {
+  const seen = new Set<string>();
+  const screens: DesignSystemStageFrame[] = [];
+  const pushUnique = (url: string | undefined, label?: string) => {
+    const clean = url?.trim();
+    if (!clean || seen.has(clean)) return;
+    seen.add(clean);
+    screens.push({ url: clean, ...(label ? { label } : {}) });
+  };
+
+  const frames = item.previewFrames ?? [];
+  for (const f of frames) {
+    if (!FULLPAGE_URL_RE.test(f.url)) {
+      pushUnique(f.url, f.label);
+    }
+  }
+  if (screens.length === 0) {
+    for (const imgUrl of item.previewImages ?? []) {
+      if (!FULLPAGE_URL_RE.test(imgUrl)) {
+        pushUnique(imgUrl);
+      }
+    }
+  }
+  if (screens.length === 0 && item.coverImageUrl) {
+    pushUnique(item.coverImageUrl);
+  }
+  if (screens.length === 0) {
+    const fullpageFrame = frames.find((f) => FULLPAGE_URL_RE.test(f.url));
+    if (fullpageFrame?.url) pushUnique(fullpageFrame.url, fullpageFrame.label);
+  }
+  return screens;
+}
+
 export function resolveDesignSystemPrimaryVisualUrl(
   item: Pick<DesignSystemAssetSummary, "previewFrames" | "coverImageUrl"> & {
     readonly previewImages?: readonly string[];
   },
 ): string | undefined {
-  const frames = item.previewFrames ?? [];
-  const fullpageFrame = frames.find((f) => FULLPAGE_URL_RE.test(f.url));
-  if (fullpageFrame?.url) return fullpageFrame.url;
-  if (item.coverImageUrl) return item.coverImageUrl;
-  if (frames[0]?.url) return frames[0].url;
-  if (item.previewImages?.[0]) return item.previewImages[0];
-  return undefined;
+  return resolveDesignSystemPreviewFrames(item)[0]?.url;
 }
 
 function SimilarDesignSystemTile({
@@ -241,17 +283,34 @@ export function DesignSystemDetailModal({
   const fullAsset = asset && (!summary || asset.id === summary.id) ? asset : null;
   const headerSource = fullAsset ?? summary;
 
-  // Resolve primary modal visual directly via local API route (no remote CDN 404 round-trip flash!)
-  const rawVisualUrl = useMemo(() => {
-    if (fullAsset) return resolveDesignSystemPrimaryVisualUrl(fullAsset);
-    if (summary) return resolveDesignSystemPrimaryVisualUrl(summary);
-    return undefined;
+  const isPresetVisual = Boolean(headerSource?.isPreset);
+  const stageFrames = useMemo(() => {
+    if (fullAsset) return resolveDesignSystemPreviewFrames(fullAsset);
+    if (summary) return resolveDesignSystemPreviewFrames(summary);
+    return [];
   }, [fullAsset, summary]);
+  const [frameIndex, setFrameIndex] = useState(0);
+  const pendingEntrySideRef = useRef<"first" | "last">("first");
+  const safeFrameIndex = stageFrames.length > 0 ? Math.min(frameIndex, stageFrames.length - 1) : 0;
+  const activeFrame = stageFrames[safeFrameIndex] ?? null;
+  const rawVisualUrl = activeFrame?.url;
 
-  const visualSrc = useMemo(
-    () => resolveGalleryImageSources(rawVisualUrl, { allowDirectCdn: false }).primary,
-    [rawVisualUrl],
+  const visualSources = useMemo(
+    () => resolveGalleryImageSources(rawVisualUrl, { allowDirectCdn: isPresetVisual }),
+    [isPresetVisual, rawVisualUrl],
   );
+  const coverUnderlaySrc = useMemo(() => {
+    const rawCover = headerSource?.coverImageUrl;
+    if (!rawCover) return "";
+    return resolveGalleryImageSources(rawCover, { allowDirectCdn: isPresetVisual }).primary;
+  }, [headerSource?.coverImageUrl, isPresetVisual]);
+  const [fallbackForPrimary, setFallbackForPrimary] = useState<string | null>(null);
+  const visualSrc =
+    fallbackForPrimary === visualSources.primary &&
+    visualSources.fallback &&
+    visualSources.fallback !== visualSources.primary
+      ? visualSources.fallback
+      : visualSources.primary;
 
   // Image loading & dynamic geometry state (seeded synchronously from naturalDimCache)
   const [loadedSrc, setLoadedSrc] = useState<string | null>(() =>
@@ -291,15 +350,19 @@ export function DesignSystemDetailModal({
     return false;
   }, [fullAsset, summary]);
 
-  // Reset per-item UI state when switching items (without flashing blank if cached)
+  // Reset per-item UI state when switching items (landing on first frame forward, last frame backward)
+  const stageFrameCount = stageFrames.length;
   useEffect(() => {
     if (!activeId) return;
+    const targetSide = pendingEntrySideRef.current;
+    pendingEntrySideRef.current = "first";
+    setFrameIndex(targetSide === "last" && stageFrameCount > 1 ? stageFrameCount - 1 : 0);
     setSpecTheme(assetPolarityIsDark ? "dark" : "light");
     setDescExpanded(false);
     setFullscreen(false);
     setFailedSrc(null);
     if (longpageScrollRef.current) longpageScrollRef.current.scrollTop = 0;
-  }, [activeId, assetPolarityIsDark]);
+  }, [activeId, assetPolarityIsDark, stageFrameCount]);
 
   // Sync natural dimensions immediately from cache or already-complete DOM image
   useEffect(() => {
@@ -324,14 +387,21 @@ export function DesignSystemDetailModal({
     }
   }, [visualSrc]);
 
-  // Silently preload adjacent prev/next visuals + dimensions for instant zero-flash stepping
+  // Silently preload adjacent screens within the current site + neighboring sites' hero screens
   useEffect(() => {
     if (!activeId) return;
-    for (const raw of [prevVisualUrl, nextVisualUrl]) {
-      const url = resolveGalleryImageSources(raw, { allowDirectCdn: false }).primary;
+    const nextInSite = stageFrames[safeFrameIndex + 1]?.url;
+    const prevInSite = safeFrameIndex > 0 ? stageFrames[safeFrameIndex - 1]?.url : undefined;
+    const targets = [nextInSite, prevInSite, prevVisualUrl, nextVisualUrl];
+    for (const raw of targets) {
+      const url = resolveGalleryImageSources(raw, { allowDirectCdn: isPresetVisual }).primary;
       if (!url || url === visualSrc || naturalDimCache.has(url)) continue;
       const preloader = new Image();
+      preloader.decoding = "async";
       preloader.referrerPolicy = "no-referrer";
+      if ("fetchPriority" in preloader) {
+        (preloader as HTMLImageElement & { fetchPriority?: string }).fetchPriority = "low";
+      }
       preloader.onload = () => {
         if (preloader.naturalWidth > 0 && preloader.naturalHeight > 0) {
           recordNaturalDim(url, preloader.naturalWidth, preloader.naturalHeight);
@@ -339,7 +409,15 @@ export function DesignSystemDetailModal({
       };
       preloader.src = url;
     }
-  }, [activeId, nextVisualUrl, prevVisualUrl, visualSrc]);
+  }, [
+    activeId,
+    isPresetVisual,
+    nextVisualUrl,
+    prevVisualUrl,
+    safeFrameIndex,
+    stageFrames,
+    visualSrc,
+  ]);
 
   // Fetch similar design systems
   useEffect(() => {
@@ -548,7 +626,10 @@ export function DesignSystemDetailModal({
     setCopiedKey(key);
   };
 
-  const isImgReady = Boolean(visualSrc) && loadedSrc === visualSrc && failedSrc !== visualSrc;
+  const isImgReady =
+    Boolean(visualSrc) &&
+    (loadedSrc === visualSrc || naturalDimCache.has(visualSrc)) &&
+    failedSrc !== visualSrc;
   const hasUsableVisual = Boolean(visualSrc) && failedSrc !== visualSrc;
   const isTallLongpage =
     naturalDim !== null && naturalDim.w > 0 && naturalDim.h / naturalDim.w > TALL_ASPECT_RATIO;
@@ -631,7 +712,12 @@ export function DesignSystemDetailModal({
         ))}
       </div>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-2">
+        {activeTab === "visual" && hasUsableVisual && stageFrames.length > 1 ? (
+          <span className="font-mono text-caption font-medium tabular-nums text-muted-foreground">
+            {safeFrameIndex + 1} / {stageFrames.length}
+          </span>
+        ) : null}
         {activeTab === "visual" && hasUsableVisual ? (
           <button
             type="button"
@@ -674,6 +760,32 @@ export function DesignSystemDetailModal({
       </div>
     </>
   );
+
+  const hasMultiFrame = stageFrames.length > 1;
+  const showCoverUnderlay =
+    safeFrameIndex === 0 && Boolean(coverUnderlaySrc) && coverUnderlaySrc !== visualSrc;
+  const canStepPrev = safeFrameIndex > 0 || Boolean(onPrev);
+  const canStepNext = safeFrameIndex < stageFrames.length - 1 || Boolean(onNext);
+  const handleUnifiedPrev = () => {
+    if (safeFrameIndex > 0) {
+      setFrameIndex(safeFrameIndex - 1);
+      return;
+    }
+    if (onPrev) {
+      pendingEntrySideRef.current = "last";
+      onPrev();
+    }
+  };
+  const handleUnifiedNext = () => {
+    if (safeFrameIndex < stageFrames.length - 1) {
+      setFrameIndex(safeFrameIndex + 1);
+      return;
+    }
+    if (onNext) {
+      pendingEntrySideRef.current = "first";
+      onNext();
+    }
+  };
 
   const stageContent =
     activeTab === "markdown" ? (
@@ -843,10 +955,8 @@ export function DesignSystemDetailModal({
       )
     ) : (
       /* Dynamic Visual Stage:
-         - Loads directly from local同源 media endpoint (zero remote CDN 404 flash)
-         - Tall full-page (h/w > 1.15) -> full-stage scrollable sheet
-         - Single-screen / section / non-tall fallback -> tight-fit centered on mist stage (zero white void)
-         - Zero spinner flash during fast local/cached loads */
+         - Defaults to segmented hero screen (`kf_00`) with instant 0ms cached cover underlay (zero white flash)
+         - Single unified left/right controls step through this site's screens first, then advance to prev/next site */
       <div className="relative flex min-h-0 flex-1 items-center justify-center">
         {hasUsableVisual ? (
           <div
@@ -854,15 +964,27 @@ export function DesignSystemDetailModal({
             className={
               isTallLongpage
                 ? "rk-scroll h-full w-full overflow-y-auto overscroll-contain rounded-xl border border-border/60 bg-card shadow-[0_12px_34px_rgba(20,21,24,0.10)]"
-                : "flex max-h-full max-w-full items-center justify-center"
+                : "relative flex aspect-[16/10] max-h-[min(600px,74vh)] w-full max-w-[960px] items-center justify-center overflow-hidden rounded-[14px] bg-muted/40 shadow-[0_18px_48px_rgba(20,21,24,0.14)] ring-1 ring-border/40"
             }
           >
+            {!isTallLongpage && showCoverUnderlay ? (
+              <img
+                src={coverUnderlaySrc}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                referrerPolicy="no-referrer"
+                className="pointer-events-none absolute inset-0 size-full object-cover object-top"
+              />
+            ) : null}
             <img
               ref={imgRef}
               key={visualSrc}
               src={visualSrc}
               alt={cleanTitle}
               draggable={false}
+              decoding="async"
+              fetchPriority="high"
               referrerPolicy="no-referrer"
               onLoad={(e) => {
                 const { naturalWidth, naturalHeight } = e.currentTarget;
@@ -873,12 +995,20 @@ export function DesignSystemDetailModal({
                 setLoadedSrc(visualSrc);
               }}
               onError={() => {
+                if (
+                  visualSrc === visualSources.primary &&
+                  visualSources.fallback &&
+                  visualSources.fallback !== visualSources.primary
+                ) {
+                  setFallbackForPrimary(visualSources.primary);
+                  return;
+                }
                 setFailedSrc(visualSrc);
               }}
               className={
                 isTallLongpage
                   ? `block h-auto w-full ${isImgReady ? "opacity-100" : "opacity-0"}`
-                  : `max-h-[min(600px,74vh)] w-auto max-w-full rounded-[14px] object-contain shadow-[0_18px_48px_rgba(20,21,24,0.16)] ring-1 ring-border/40 ${
+                  : `relative z-10 block size-full object-contain transition-opacity duration-150 ${
                       isImgReady ? "opacity-100" : "opacity-0"
                     }`
               }
@@ -904,8 +1034,10 @@ export function DesignSystemDetailModal({
             onClose();
           }
         }}
-        onPrev={onPrev}
-        onNext={onNext}
+        onPrev={canStepPrev ? handleUnifiedPrev : undefined}
+        onNext={canStepNext ? handleUnifiedNext : undefined}
+        prevLabel={safeFrameIndex > 0 ? t`Previous screen (←)` : undefined}
+        nextLabel={safeFrameIndex < stageFrames.length - 1 ? t`Next screen (→)` : undefined}
         stageMode="bare"
         stageHeader={stageHeader}
         hideNavArrows={activeTab !== "visual"}
@@ -1102,6 +1234,33 @@ export function DesignSystemDetailModal({
                   className="max-h-[88vh] max-w-[92vw] rounded-2xl object-contain shadow-2xl"
                 />
               )}
+              {canStepPrev ? (
+                <button
+                  type="button"
+                  onClick={handleUnifiedPrev}
+                  aria-label={safeFrameIndex > 0 ? t`Previous screen (←)` : t`Previous (←)`}
+                  className="fixed start-5 top-1/2 z-20 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/55 text-white backdrop-blur-md transition-colors hover:bg-black/75"
+                >
+                  <ChevronLeft className="size-5" />
+                </button>
+              ) : null}
+              {canStepNext ? (
+                <button
+                  type="button"
+                  onClick={handleUnifiedNext}
+                  aria-label={
+                    safeFrameIndex < stageFrames.length - 1 ? t`Next screen (→)` : t`Next (→)`
+                  }
+                  className="fixed end-5 top-1/2 z-20 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/55 text-white backdrop-blur-md transition-colors hover:bg-black/75"
+                >
+                  <ChevronRight className="size-5" />
+                </button>
+              ) : null}
+              {hasMultiFrame ? (
+                <span className="fixed start-5 top-5 z-20 rounded-full border border-white/15 bg-black/55 px-3 py-1 font-mono text-label font-medium tabular-nums text-white/90 backdrop-blur-md">
+                  {safeFrameIndex + 1} / {stageFrames.length}
+                </span>
+              ) : null}
             </div>,
             document.body,
           )

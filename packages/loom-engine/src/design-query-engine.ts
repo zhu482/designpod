@@ -700,7 +700,7 @@ export function scoreDesignCandidate(
  * Process-local anti-repeat ring buffer per pool so repeated searches / auto-matches
  * naturally explore across thousands of items instead of locking onto the exact same #1.
  */
-const RECENT_POOL_LIMIT = 48;
+const RECENT_POOL_LIMIT = 120;
 const recentPicksByPool = new Map<string, string[]>();
 
 export function recordRecentPoolPicks(poolKey: string, ids: readonly string[]): void {

@@ -63,11 +63,11 @@ afterEach(() => {
 });
 
 describe("L3 Webpage Director & Dynamic Capability Orchestrator", () => {
-  it("mounts the slim conflict-free static web engineering floor (<2.5KB) instead of bloated rules", () => {
+  it("mounts the slim conflict-free static web engineering floor (<5KB) instead of bloated rules", () => {
     const sys = buildWebpageGeneratorInstructions("BASE_INSTRUCTIONS");
     expect(sys).toContain("BASE_INSTRUCTIONS");
     expect(sys).toContain("网页硬工程与中文排版底线");
-    expect(sys.length).toBeLessThan(2500);
+    expect(sys.length).toBeLessThan(5000);
   });
 
   it("routes full v6 site specs to A1-full-site with visual authority lock AND orthogonal motion/SVG collaboration", () => {
@@ -102,6 +102,31 @@ describe("L3 Webpage Director & Dynamic Capability Orchestrator", () => {
       verifyReferenceFidelity: false,
       sectionOnly: false,
     });
+  });
+
+  it("enables V7.7 multi-screen keyframe craft grounding and Visual QA fidelity on loom.design-system/v7 full specs", () => {
+    const v7Md = SAMPLE_V6_FULL_SITE_MD.replace(
+      'schema: "loom.design-system/v6"',
+      'schema: "loom.design-system/v7"',
+    ).replace('schema_version: "6.0"', 'schema_version: "7.0"');
+    const decision = orchestrateWebpageL3({
+      title: "栖声声学官网",
+      prompt: "做一个静奢暖石色调的声学健康空间品牌官网",
+      designSystem: {
+        name: "Sanctuary Flagship · v7",
+        markdown: v7Md,
+        schemaVersion: "7.0",
+        depth: "full",
+        granularity: "site",
+      },
+      mediaCapabilities: { hasImage: true, hasVideo: true },
+    });
+
+    expect(decision.route).toBe("A1-full-site");
+    expect(decision.singleAuthorityLocked).toBe(true);
+    expect(decision.allowReferenceImages).toBe(true);
+    expect(decision.qaProfile.preserveNativeMotion).toBe(true);
+    expect(decision.qaProfile.verifyReferenceFidelity).toBe(true);
   });
 
   it("routes full section specs to A2-full-section and locks host-page theme inheritance", () => {

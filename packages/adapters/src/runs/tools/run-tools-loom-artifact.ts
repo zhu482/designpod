@@ -856,6 +856,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         };
       }
 
+      const l1EntryStartAt = Date.now();
       const l1WebpageEntry =
         format === "webpage"
           ? await resolveL1WebpageEntry({
@@ -885,6 +886,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
               hasActiveUpstreamProcessNodes: Boolean(upstreamProcessState?.hasAnyProcessNodes),
             })
           : undefined;
+      const l1EntryMs = Date.now() - l1EntryStartAt;
       const preResolvedRef = l1WebpageEntry?.preResolvedRef;
       if (l1WebpageEntry) {
         if (l1WebpageEntry.designSystem) designSystem = l1WebpageEntry.designSystem;
@@ -1119,16 +1121,18 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         referenceTurnImages.push(img);
       };
 
-      // Priority 1: Always attach the bound Design System's own 1 local hero cover (`f_00`) for
-      // visual fidelity (zero network cost for local `shared-media/` `.webp` covers).
+      // Priority 1: Always attach up to 6 crisp multi-slice full-page reference frames of the bound
+      // Design System (Hero -> Upper-Mid -> Mid -> Lower-Mid -> Closing -> Footer) so the generator
+      // compares BOTH the DESIGN.md spec AND real multi-screen visuals side by side.
       let hasDesignSystemCoverImage = false;
       let hasDesignSystemFullPageSlices = false;
       let designSystemReferenceLabels: readonly string[] = [];
       const dsRefImages: AgentInputImage[] = [];
+      const refImagesStartAt = Date.now();
       if (designSystemAsset && dsStore) {
         try {
           const dsVisuals = await prepareDesignSystemReferenceImages(dsStore, designSystemAsset, {
-            maxImages: 1,
+            maxImages: 6,
           });
           hasDesignSystemCoverImage = dsVisuals.hasHeroCover;
           hasDesignSystemFullPageSlices = dsVisuals.hasFullPageSlices;
@@ -1186,6 +1190,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           });
         }
       }
+      const refImagesMs = Date.now() - refImagesStartAt;
 
       // Priority 2: All user uploads, explicit reference_images, inspiration_ids & staged personal assets
       // (Never silently inject an unrelated previous card's screenshot as a hidden project anchor.)
@@ -1253,7 +1258,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           fallbackTitle: initialTitle,
         });
       const referenceCompareImages: AgentInputImage[] =
-        dsRefImages.length > 0 ? dsRefImages.slice(0, 2) : referenceTurnImages.slice(0, 2);
+        dsRefImages.length > 0 ? dsRefImages.slice(0, 6) : referenceTurnImages.slice(0, 6);
 
       // Refine visual DNA with the reference website's craft notes (real visual medium, tone, palette)
       // and stage the reference website cover screenshot so image generation sees the reference style.
@@ -1594,7 +1599,29 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
 
       let generatedBody = "";
       let notifyV1Persisted: ((savedPath: string) => void) | undefined;
+      let stage1PrepMs = 0;
+      let productionTimings:
+        | {
+            readonly skeletonStreamMs: number;
+            readonly stage3Ms: number;
+            readonly postProcessMs: number;
+            readonly videoHydrationMs: number;
+            readonly totalMs: number;
+            readonly stage3Directors?:
+              | {
+                  readonly visualDirectorUsed: boolean;
+                  readonly visualRefinedSlotCount: number;
+                  readonly motionUpgradedSections: readonly string[];
+                  readonly motionBlockIds: readonly string[];
+                  readonly svgHydratedSlots: readonly string[];
+                  readonly timings?: unknown;
+                }
+              | undefined;
+          }
+        | undefined;
+      let visualQaMs = 0;
       if (format !== "document") {
+        stage1PrepMs = Date.now() - startedAt;
         // Unified Stage 1 + Stage 2 pipeline shared identically with Canvas cards & Workflows:
         // handles targeted surgical patching (with strict safety barrier) OR streaming HTML/deck
         // assembly + concurrent image/video hydration + late video backfill.
@@ -1750,6 +1777,12 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           launchedImageTasks.push(...deckContext.earlyLaunchedTasks);
         }
         notifyV1Persisted = (savedPath: string) => production.notifyV1Persisted(savedPath);
+        if (production.timings) {
+          productionTimings = {
+            ...production.timings,
+            ...(production.stage3Directors ? { stage3Directors: production.stage3Directors } : {}),
+          };
+        }
       } else {
         if (trySurgicalPatch && existingContent) {
           await notifyLoomCanvasUpdated(ctx, {
@@ -1948,6 +1981,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         !process.env.VITEST
       ) {
         try {
+          const qaStartAt = Date.now();
           const qaResult = await runUnifiedArtifactQualityAndSeed({
             runtime,
             runModel,
@@ -2041,6 +2075,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           }
           visualReview = loopResult.visualReview;
           visualQaCompleted = true;
+          visualQaMs = Date.now() - qaStartAt;
           visualAutoPolished = loopResult.repaired;
           visualPassedWithoutRepair = loopResult.passedWithoutRepair;
           remainingBlockingErrors = loopResult.blockingErrors.length;
@@ -2240,6 +2275,35 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             ? 'STOP_AND_DELIVER: Card generated and saved to canvas. Deliver the canvas link directly to the user — do NOT call generate again or run loom_webpage(action: "audit") unless the user explicitly asks for an audit.'
             : undefined;
 
+      const finalPipelineTimings = productionTimings
+        ? {
+            filePath: saved.path,
+            title: finalTitle,
+            matchedDesignSystem: autoMatchedDesignSystem?.id,
+            model: runModel.id,
+            thinkingLevel: runModel.thinkingLevel ?? "default",
+            startedAt: new Date(startedAt).toISOString(),
+            finishedAt: new Date().toISOString(),
+            stage1PrepMs,
+            l1EntryMs,
+            refImagesMs,
+            ...productionTimings,
+            visualQaMs,
+            totalMs: Date.now() - startedAt,
+          }
+        : undefined;
+
+      if (finalPipelineTimings && !process.env.VITEST) {
+        await bestEffort(
+          "loom-artifact-write-timings",
+          canvasStore.writeFile({
+            agentId: scoped.key,
+            path: `.loom/projects/${projectId}/last-pipeline-timings.json`,
+            text: JSON.stringify(finalPipelineTimings, null, 2),
+          }),
+        );
+      }
+
       return {
         ok: true,
         nodeId: finished.nodeId,
@@ -2285,6 +2349,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           : {}),
         bytes: saved.size,
         elapsedMs: Date.now() - startedAt,
+        ...(finalPipelineTimings ? { pipelineTimings: finalPipelineTimings } : {}),
       };
     } catch (error) {
       if (cardController.signal.aborted) {

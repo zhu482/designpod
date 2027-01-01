@@ -1,9 +1,9 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
+import type { AgentInputImage } from "@designpod/adapter-kit";
 import type { DesignSystemAsset } from "@designpod/canvas-contracts/design-system";
 import type { LoomDesignSystemStore } from "@designpod/studio-engine/design-system";
 import type { LoomInspirationService } from "@designpod/studio-engine/inspiration/inspiration-service";
 import type { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
-import type { AgentInputImage } from "@designpod/adapter-kit";
 import { detectImageMimeType } from "../../../media/image-mime-type.js";
 
 const MAX_PREVIEW_BYTES = 6 * 1024 * 1024;
@@ -310,10 +310,58 @@ export async function sliceFullPageScreenshotForVision(
   }
 }
 
+const TALL_FULLPAGE_RATIO_THRESHOLD = 2.2;
+const TARGET_SLICE_ASPECT_HEIGHT_RATIO = 1.45;
+
 /**
- * Loads the intact full-page screenshot for a bound Design System directly (no slicing, no separate
- * hero cover) so generation and review models see the complete page cadence in one image.
- * Falls back to `coverImageUrl` only when the Design System has no full-page frame stored.
+ * Slices an ultra-tall full-page screenshot (e.g. 1280x10684, ratio 1:8.35) into crisp equal-width
+ * viewport tiles so multimodal vision encoders never crush the page width down to ~180px blur.
+ */
+async function sliceTallFullPageBytes(
+  rawBytes: Uint8Array,
+  maxSlices: number,
+): Promise<Array<{ readonly bytes: Uint8Array; readonly mime: AgentInputImage["mimeType"] }>> {
+  if (maxSlices <= 1 || process.env.VITEST) return [];
+  try {
+    const { default: sharp } = await import("sharp");
+    const meta = await sharp(rawBytes, { limitInputPixels: false }).metadata();
+    const width = meta.width ?? 0;
+    const height = meta.height ?? 0;
+    if (width < 320 || height <= width * TALL_FULLPAGE_RATIO_THRESHOLD) return [];
+
+    const idealCount = Math.ceil(height / (width * TARGET_SLICE_ASPECT_HEIGHT_RATIO));
+    const sliceCount = Math.max(2, Math.min(maxSlices, idealCount));
+    const sliceHeight = Math.min(Math.round(width * 1.65), Math.floor(height / sliceCount));
+    if (sliceHeight < 240) return [];
+
+    const tiles: Array<{ readonly bytes: Uint8Array; readonly mime: AgentInputImage["mimeType"] }> =
+      [];
+    for (let i = 0; i < sliceCount; i += 1) {
+      const top =
+        sliceCount === 1
+          ? 0
+          : Math.min(
+              height - sliceHeight,
+              Math.round(((height - sliceHeight) * i) / (sliceCount - 1)),
+            );
+      const buf = await sharp(rawBytes, { limitInputPixels: false })
+        .extract({ left: 0, top, width, height: sliceHeight })
+        .jpeg({ quality: 88 })
+        .toBuffer();
+      if (buf.byteLength > 0 && buf.byteLength <= MAX_PREVIEW_BYTES) {
+        tiles.push({ bytes: new Uint8Array(buf), mime: "image/jpeg" });
+      }
+    }
+    return tiles;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Prepares high-clarity multi-slice full-page reference images for a Design System so generation
+ * and review models see EVERY section (hero, upper-mid, lower-mid, footer) at full readable width
+ * instead of a single squashed 10,000px-tall strip.
  */
 export async function prepareDesignSystemReferenceImages(
   store: LoomDesignSystemStore,
@@ -323,7 +371,7 @@ export async function prepareDesignSystemReferenceImages(
   if (!asset) {
     return { images: [], hasHeroCover: false, hasFullPageSlices: false, sliceLabels: [] };
   }
-  const maxImages = Math.max(1, options?.maxImages ?? 1);
+  const maxImages = Math.max(1, Math.min(8, options?.maxImages ?? 6));
   const images: AgentInputImage[] = [];
   const sliceLabels: string[] = [];
   let hasHeroCover = false;
@@ -351,13 +399,79 @@ export async function prepareDesignSystemReferenceImages(
   const extForMime = (mime: AgentInputImage["mimeType"]): string =>
     mime === "image/png" ? "png" : mime === "image/jpeg" ? "jpg" : "webp";
 
-  // Primary: send ONLY the single intact full-page screenshot (no slicing, no separate hero cover)
+  // Priority 1 (when maxImages > 1): Prefer crisp multi-screen keyframe slices (f_00, f_03, f_07, f_11)
+  // so every section's true colors, ultra-subtle borders, card materials, and whitespace stay sharp.
+  const individualFrames = (asset.previewFrames ?? []).filter(
+    (frame) => !isFullPagePreviewFrame(frame) && Boolean(frame.url),
+  );
+  if (maxImages > 1 && individualFrames.length >= 2) {
+    // Evenly sample up to `maxImages` frames spanning Hero -> Mid -> Footer.
+    const selectedFrames: typeof individualFrames = [];
+    if (individualFrames.length <= maxImages) {
+      selectedFrames.push(...individualFrames);
+    } else {
+      for (let i = 0; i < maxImages; i += 1) {
+        const idx = Math.round((i * (individualFrames.length - 1)) / (maxImages - 1));
+        const candidate = individualFrames[idx];
+        if (candidate && !selectedFrames.some((f) => f.url === candidate.url)) {
+          selectedFrames.push(candidate);
+        }
+      }
+    }
+    const seenUrls = new Set<string>();
+    for (const [idx, frame] of selectedFrames.entries()) {
+      if (images.length >= maxImages) break;
+      if (!frame.url || seenUrls.has(frame.url)) continue;
+      seenUrls.add(frame.url);
+      const loaded = await resolveMediaBytes(frame.url);
+      if (!loaded) continue;
+      const name = `ds-ref-slice-${idx + 1}.${extForMime(loaded.mime)}`;
+      images.push({ name, mimeType: loaded.mime, data: loaded.bytes });
+      const label = frame.label?.trim() || `第 ${idx + 1} 屏实景切片`;
+      sliceLabels.push(
+        `\`${name}\`：${label}（请与 DESIGN.md 对照还原真实底色、描边轻重与构图留白）`,
+      );
+      if (idx === 0) hasHeroCover = true;
+    }
+    if (images.length >= 2) {
+      hasFullPageSlices = true;
+      return { images, hasHeroCover, hasFullPageSlices, sliceLabels };
+    }
+    // Reset if fewer than 2 individual frames could actually be loaded from disk.
+    images.length = 0;
+    sliceLabels.length = 0;
+    hasHeroCover = false;
+  }
+
+  // Priority 2: Full-page screenshot — auto-slice tall full-page images into crisp viewport tiles
+  // when maxImages > 1 so vision models never get a squashed ~180px-wide blur.
   const fullPageFrame = asset.previewFrames?.find(
     (frame) => isFullPagePreviewFrame(frame) && Boolean(frame.url),
   );
   if (fullPageFrame && images.length < maxImages) {
     const fullPage = await resolveMediaBytes(fullPageFrame.url);
     if (fullPage) {
+      const slicedTiles =
+        maxImages > 1 ? await sliceTallFullPageBytes(fullPage.bytes, maxImages) : [];
+      if (slicedTiles.length >= 2) {
+        slicedTiles.forEach((tile, idx) => {
+          const name = `ds-ref-slice-${idx + 1}.${extForMime(tile.mime)}`;
+          images.push({ name, mimeType: tile.mime, data: tile.bytes });
+          const band =
+            idx === 0
+              ? "首屏与上段"
+              : idx === slicedTiles.length - 1
+                ? "下段与页脚收口"
+                : `中段第 ${idx + 1} 屏`;
+          sliceLabels.push(
+            `\`${name}\`：整站长图高清切片（${band} — 请与 DESIGN.md 逐屏对照真实色板、隐形描边与留白）`,
+          );
+        });
+        hasHeroCover = true;
+        hasFullPageSlices = true;
+        return { images, hasHeroCover, hasFullPageSlices, sliceLabels };
+      }
+
       const name = `ds-ref-fullpage.${extForMime(fullPage.mime)}`;
       images.push({
         name,
@@ -372,7 +486,7 @@ export async function prepareDesignSystemReferenceImages(
     }
   }
 
-  // Fallback only when no full-page frame exists on this Design System
+  // Priority 3: Fallback to single hero cover when no full-page or multi-frame asset exists.
   if (asset.coverImageUrl && images.length < maxImages) {
     const hero = await resolveMediaBytes(asset.coverImageUrl);
     if (hero) {
@@ -382,7 +496,7 @@ export async function prepareDesignSystemReferenceImages(
         mimeType: hero.mime,
         data: hero.bytes,
       });
-      sliceLabels.push(`\`${name}\`：封面参考图（该设计系统暂无全站长图，使用封面图兜底）`);
+      sliceLabels.push(`\`${name}\`：封面参考图（该设计系统暂无多屏切片，使用封面图兜底）`);
       hasHeroCover = true;
     }
   }
