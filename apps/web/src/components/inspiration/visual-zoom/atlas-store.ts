@@ -1,6 +1,6 @@
 import type { PromptGalleryListItem } from "@designpod/canvas-contracts/inspiration";
 
-const DEFAULT_ATLAS_INDEX_URL = "https://assets.bezier.top/visual-gallery/atlas/v2/index.json";
+const DEFAULT_ATLAS_INDEX_URL = "/api/loom/inspiration/gallery/atlas-index";
 
 /**
  * Compact tuple format produced by `scripts/cloud/build-visual-gallery-atlas.py`:
@@ -95,7 +95,11 @@ export function loadVisualAtlasCatalog(
   if (cachedCatalog) return Promise.resolve(cachedCatalog);
   if (inflightCatalog) return inflightCatalog;
 
-  inflightCatalog = fetch(indexUrl, { mode: "cors", credentials: "omit" })
+  const fetchInit: RequestInit = indexUrl.startsWith("/")
+    ? { credentials: "same-origin" }
+    : { mode: "cors", credentials: "omit" };
+
+  inflightCatalog = fetch(indexUrl, fetchInit)
     .then(async (resp) => {
       if (!resp.ok) return null;
       const raw = (await resp.json()) as RawAtlasIndex;
@@ -269,13 +273,27 @@ export function filterAtlasItems(
 }
 
 export interface CachedAtlasSheet {
-  readonly bitmap: ImageBitmap;
+  readonly bitmap: ImageBitmap | HTMLImageElement;
   readonly loadedAt: number;
+  readonly isBitmap: boolean;
+}
+
+function loadCorsSheetImage(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.referrerPolicy = "no-referrer";
+    img.decoding = "async";
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("atlas_image_load_failed"));
+    img.src = url;
+  });
 }
 
 /**
- * Downloads and decodes immutable 256-poster WebP Sprite Atlas sheets on demand.
- * 4 sheets = 1,024 real posters in ~1 second!
+ * Downloads and decodes immutable 256-poster WebP Sprite Atlas sheets on demand via
+ * CORS-enabled `<img>` (`img-src https:`), bypassing `connect-src 'self'` CSP while keeping
+ * WebGL textures origin-clean. 4 sheets = 1,024 real posters in ~1 second.
  */
 export class AtlasSheetCache {
   private readonly sheets = new Map<number, CachedAtlasSheet>();
@@ -305,16 +323,23 @@ export class AtlasSheetCache {
     const filename = `atlas-${String(sheetIdx).padStart(3, "0")}.webp`;
     const url = `${this.baseUrl}${filename}`;
 
-    void fetch(url, { mode: "cors", credentials: "omit" })
-      .then(async (resp) => {
-        if (!resp.ok) throw new Error(`atlas_http_${resp.status}`);
-        const blob = await resp.blob();
-        const bitmap = await createImageBitmap(blob);
+    void loadCorsSheetImage(url)
+      .then(async (img) => {
+        let source: ImageBitmap | HTMLImageElement = img;
+        let isBitmap = false;
+        if (typeof createImageBitmap === "function") {
+          try {
+            source = await createImageBitmap(img);
+            isBitmap = true;
+          } catch {
+            // Fall back to the already-decoded CORS-clean HTMLImageElement
+          }
+        }
         if (this.disposed) {
-          bitmap.close();
+          if (isBitmap) (source as ImageBitmap).close();
           return;
         }
-        this.sheets.set(sheetIdx, { bitmap, loadedAt: performance.now() });
+        this.sheets.set(sheetIdx, { bitmap: source, loadedAt: performance.now(), isBitmap });
         this.onReady();
       })
       .catch(() => {
@@ -331,7 +356,9 @@ export class AtlasSheetCache {
     this.disposed = true;
     this.inflight.clear();
     for (const entry of this.sheets.values()) {
-      entry.bitmap.close();
+      if (entry.isBitmap) {
+        (entry.bitmap as ImageBitmap).close();
+      }
     }
     this.sheets.clear();
     this.failed.clear();

@@ -3924,6 +3924,34 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     }
   });
 
+  app.get("/api/loom/inspiration/gallery/atlas-index", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    if (!isLoomVisualGalleryEnabled()) {
+      return c.json({ ok: false, error: "Visual gallery is disabled" }, 404);
+    }
+    const payload = await inspirationService.getVisualAtlasIndex();
+    if (!payload) {
+      return c.json({ ok: false, error: "Visual atlas index is unavailable" }, 503);
+    }
+    const ifNoneMatch = c.req.header("if-none-match");
+    if (payload.etag && ifNoneMatch && ifNoneMatch.trim() === payload.etag) {
+      return new Response(null, {
+        status: 304,
+        headers: {
+          ETag: payload.etag,
+          "Cache-Control": "private, max-age=300",
+        },
+      });
+    }
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "private, max-age=300",
+    };
+    if (payload.etag) headers.ETag = payload.etag;
+    return new Response(new Uint8Array(payload.bytes), { status: 200, headers });
+  });
+
   app.get("/api/loom/inspiration/gallery/item/:id", async (c) => {
     const actor = await requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);

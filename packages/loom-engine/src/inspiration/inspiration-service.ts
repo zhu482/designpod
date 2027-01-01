@@ -96,6 +96,8 @@ import {
 } from "./taxonomy.js";
 import { ThumbProxy } from "./thumb-proxy.js";
 import { cleanReferenceSearchQuery } from "./unified-reference-search.js";
+import type { VisualAtlasIndexPayload } from "./visual-atlas-mirror.js";
+import { VisualAtlasIndexMirror } from "./visual-atlas-mirror.js";
 import {
   DATAVIZ_INSPIRATION_CATEGORIES,
   SLIDES_INSPIRATION_CATEGORIES,
@@ -577,6 +579,15 @@ export class LoomInspirationService {
       }
     }
     return this.getGalleryFacets(input);
+  }
+
+  private atlasMirror?: VisualAtlasIndexMirror;
+
+  async getVisualAtlasIndex(): Promise<VisualAtlasIndexPayload | null> {
+    if (!this.atlasMirror) {
+      this.atlasMirror = new VisualAtlasIndexMirror(this.inspirationDir);
+    }
+    return this.atlasMirror.getIndex();
   }
 
   startCollect(): PromptGalleryCollectStatus {

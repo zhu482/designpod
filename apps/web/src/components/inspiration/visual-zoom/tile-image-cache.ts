@@ -150,15 +150,26 @@ export class TileImageCache {
   }
 }
 
+function isSameOriginUrl(url: string): boolean {
+  if (url.startsWith("/") && !url.startsWith("//")) return true;
+  if (typeof window !== "undefined" && window.location?.origin) {
+    return url.startsWith(`${window.location.origin}/`);
+  }
+  return false;
+}
+
 /**
- * Fast path: `fetch` + off-thread `createImageBitmap(blob, { resizeWidth })` avoids
- * main-thread Image decoding jank and immediately downsamples for dense walls.
- * Falls back to `HTMLImageElement` if CORS or bitmap decoding is unavailable.
+ * Loads an origin-clean tile bitmap without violating `connect-src 'self'`:
+ * - Same-origin proxy URLs use authenticated `fetch` + off-thread `createImageBitmap`.
+ * - Cross-origin CDN URLs load via CORS-enabled `<img>` (`img-src https:`) + `createImageBitmap`,
+ *   avoiding CSP blocks and guaranteeing WebGL textures are never tainted.
  */
 async function fetchAndDecodeTile(url: string, targetWidth: number): Promise<CachedTileBitmap> {
-  if (typeof fetch === "function" && typeof createImageBitmap === "function") {
+  const sameOrigin = isSameOriginUrl(url);
+
+  if (sameOrigin && typeof fetch === "function" && typeof createImageBitmap === "function") {
     try {
-      const resp = await fetch(url, { mode: "cors", credentials: "omit" });
+      const resp = await fetch(url, { credentials: "same-origin" });
       if (resp.ok) {
         const blob = await resp.blob();
         const bitmap = await createImageBitmap(blob, {
@@ -174,11 +185,31 @@ async function fetchAndDecodeTile(url: string, targetWidth: number): Promise<Cac
         };
       }
     } catch {
-      // Fall back to standard Image element (e.g., same-origin proxy or opaque origin)
+      // Fall back to same-origin Image element
     }
   }
 
-  const img = await decodeHtmlImage(url);
+  const img = await decodeHtmlImage(url, !sameOrigin);
+  if (typeof createImageBitmap === "function") {
+    try {
+      const naturalW = img.naturalWidth || targetWidth;
+      const resizeW = Math.min(naturalW, targetWidth);
+      const bitmap =
+        resizeW > 0 && resizeW < naturalW
+          ? await createImageBitmap(img, { resizeWidth: resizeW, resizeQuality: "medium" })
+          : await createImageBitmap(img);
+      return {
+        source: bitmap,
+        width: bitmap.width,
+        height: bitmap.height,
+        loadedAt: performance.now(),
+        isBitmap: true,
+      };
+    } catch {
+      // Fall back to the already-decoded origin-clean HTMLImageElement
+    }
+  }
+
   return {
     source: img,
     width: img.naturalWidth || 1,
@@ -188,9 +219,13 @@ async function fetchAndDecodeTile(url: string, targetWidth: number): Promise<Cac
   };
 }
 
-function decodeHtmlImage(url: string): Promise<HTMLImageElement> {
+function decodeHtmlImage(url: string, crossOrigin: boolean): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
+    if (crossOrigin) {
+      img.crossOrigin = "anonymous";
+      img.referrerPolicy = "no-referrer";
+    }
     img.decoding = "async";
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error("image_load_failed"));
