@@ -9,6 +9,7 @@ import type {
   WebInspirationItem,
 } from "@designpod/canvas-contracts/inspiration";
 import { emitLoomCanvasEvent } from "@designpod/canvas-workbench/events";
+import { useTimeout } from "@designpod/chat-ui/hooks";
 import type { Bot } from "@designpod/contracts";
 import type { connectedAppMarks } from "@designpod/core";
 import { humanizeUiError, ListSearchInput, toast } from "@designpod/ui-web";
@@ -528,8 +529,64 @@ const MasonryColumn = memo(function MasonryColumn({
   );
 });
 
-let cachedVisualGalleryEnabled: boolean | null = null;
-let cachedGalleryChannelCounts: GalleryChannelCounts | null = null;
+const VISUAL_GALLERY_CAPABILITY_STORAGE_KEY = "dp:visual-gallery-enabled:v1";
+const GALLERY_CHANNEL_COUNTS_STORAGE_KEY = "dp:gallery-channel-counts:v1";
+
+function isNonTestBrowser(): boolean {
+  if (typeof window === "undefined") return false;
+  if (
+    typeof import.meta !== "undefined" &&
+    (import.meta as { env?: { MODE?: string } }).env?.MODE === "test"
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function readPersistedVisualGalleryEnabled(): boolean | null {
+  if (!isNonTestBrowser()) return null;
+  try {
+    const raw = window.localStorage.getItem(VISUAL_GALLERY_CAPABILITY_STORAGE_KEY);
+    if (raw === "1") return true;
+    if (raw === "0") return false;
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function writePersistedVisualGalleryEnabled(enabled: boolean): void {
+  if (!isNonTestBrowser()) return;
+  try {
+    window.localStorage.setItem(VISUAL_GALLERY_CAPABILITY_STORAGE_KEY, enabled ? "1" : "0");
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function readPersistedGalleryChannelCounts(): GalleryChannelCounts | null {
+  if (!isNonTestBrowser()) return null;
+  try {
+    const raw = window.localStorage.getItem(GALLERY_CHANNEL_COUNTS_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as GalleryChannelCounts;
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writePersistedGalleryChannelCounts(counts: GalleryChannelCounts): void {
+  if (!isNonTestBrowser()) return;
+  try {
+    window.localStorage.setItem(GALLERY_CHANNEL_COUNTS_STORAGE_KEY, JSON.stringify(counts));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+let cachedVisualGalleryEnabled: boolean | null = readPersistedVisualGalleryEnabled();
+let cachedGalleryChannelCounts: GalleryChannelCounts | null = readPersistedGalleryChannelCounts();
 
 export function LoomInspirationView({
   active = true,
@@ -700,14 +757,30 @@ export function LoomInspirationView({
     setGalleryChannel(initialGalleryChannel);
   }, [initialGalleryChannel, visualGalleryEnabled]);
 
+  const [capabilitiesRetryTick, setCapabilitiesRetryTick] = useState(0);
+  const [capabilitiesRetryPending, setCapabilitiesRetryPending] = useState(false);
+  const capabilitiesResolvedRef = useRef(false);
+
+  useTimeout(
+    () => {
+      setCapabilitiesRetryPending(false);
+      setCapabilitiesRetryTick((n) => n + 1);
+    },
+    capabilitiesRetryPending && active ? 1500 : null,
+  );
+
   useEffect(() => {
+    if (!active || capabilitiesResolvedRef.current) return;
     let cancelled = false;
     loomInspirationApi
       .getCapabilities()
       .then((caps) => {
         if (cancelled) return;
+        capabilitiesResolvedRef.current = true;
+        setCapabilitiesRetryPending(false);
         const enabled = Boolean(caps?.visualGalleryEnabled);
         cachedVisualGalleryEnabled = enabled;
+        writePersistedVisualGalleryEnabled(enabled);
         setVisualGalleryEnabled(enabled);
         if (enabled && !userPickedChannelRef.current) {
           setGalleryChannel("visual");
@@ -717,14 +790,15 @@ export function LoomInspirationView({
       })
       .catch(() => {
         if (cancelled) return;
-        cachedVisualGalleryEnabled = false;
-        setVisualGalleryEnabled(false);
-        setGalleryChannel((curr) => (curr === "visual" ? "design-system" : curr));
+        // Preserve any persisted capability snapshot across transient API restarts and retry cleanly.
+        if (capabilitiesRetryTick < 3) {
+          setCapabilitiesRetryPending(true);
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [active, capabilitiesRetryTick]);
 
   // Idle cross-channel pre-warm: once the user enters Inspiration Gallery and the active
   // channel's priority first-fold images settle, warm default pages + first-fold thumbnails
@@ -738,12 +812,27 @@ export function LoomInspirationView({
     });
   }, [active, activeTab, i18n.locale]);
 
+  const [schemaRetryTick, setSchemaRetryTick] = useState(0);
+  const [schemaRetryPending, setSchemaRetryPending] = useState(false);
+  const schemaResolvedRef = useRef(false);
+
+  useTimeout(
+    () => {
+      setSchemaRetryPending(false);
+      setSchemaRetryTick((n) => n + 1);
+    },
+    schemaRetryPending && active ? 1500 : null,
+  );
+
   useEffect(() => {
+    if (!active || schemaResolvedRef.current) return;
     let cancelled = false;
     loomInspirationApi
       .getSchema()
       .then((schema) => {
         if (cancelled || !Array.isArray(schema?.channels)) return;
+        schemaResolvedRef.current = true;
+        setSchemaRetryPending(false);
         const byId = new Map(schema.channels.map((ch) => [ch.id, ch.total]));
         const visualTotal = byId.get("visual");
         const webTotal = byId.get("web");
@@ -758,15 +847,19 @@ export function LoomInspirationView({
           ...(typeof motionTotal === "number" && motionTotal > 0 ? { motion: motionTotal } : {}),
         };
         cachedGalleryChannelCounts = nextCounts;
+        writePersistedGalleryChannelCounts(nextCounts);
         setGalleryChannelCounts(nextCounts);
       })
       .catch(() => {
-        // Non-blocking: sidebar still renders cleanly without counts if schema is unavailable.
+        if (cancelled) return;
+        if (schemaRetryTick < 3) {
+          setSchemaRetryPending(true);
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [active, schemaRetryTick]);
 
   useEffect(() => {
     if (!channelMenuOpen) return;

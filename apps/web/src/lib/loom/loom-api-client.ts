@@ -1017,7 +1017,10 @@ export function resolveInspirationImageUrl(raw: string | null | undefined): stri
 
 export const loomInspirationApi = {
   getCapabilities(): Promise<{ readonly ok: boolean; readonly visualGalleryEnabled: boolean }> {
-    return loomJsonFetch("/api/loom/inspiration/capabilities");
+    return loomJsonFetch("/api/loom/inspiration/capabilities", undefined, {
+      retryTransientGateway: true,
+      retryDelayMs: 1_200,
+    });
   },
   getSchema(): Promise<{
     readonly ok: boolean;
@@ -1027,7 +1030,10 @@ export const loomInspirationApi = {
       readonly total: number;
     }>;
   }> {
-    return loomJsonFetch("/api/loom/inspiration/schema");
+    return loomJsonFetch("/api/loom/inspiration/schema", undefined, {
+      retryTransientGateway: true,
+      retryDelayMs: 1_200,
+    });
   },
   searchMotion(input: MotionInspirationSearchInput = {}): Promise<MotionInspirationSearchResponse> {
     const params = new URLSearchParams();

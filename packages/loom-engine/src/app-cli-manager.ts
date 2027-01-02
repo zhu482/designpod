@@ -1322,6 +1322,7 @@ export class LoomAppCliManager {
             finish({ authUrl, deviceCode, output: buffer });
           }
         };
+        child.stdin?.on("error", () => undefined);
         child.stdout?.on("data", onChunk);
         child.stderr?.on("data", onChunk);
         child.once("exit", (code) => {

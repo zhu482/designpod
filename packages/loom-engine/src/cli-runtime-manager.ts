@@ -1864,6 +1864,19 @@ export class LoomCliRuntimeManager {
       };
       const timer = setTimeout(() => done(null), descriptor.id === "antigravity" ? 15_000 : 6_000);
       timer.unref?.();
+      const safeWriteStdin = (payload: string) => {
+        if (settled || !child.stdin || child.stdin.destroyed || !child.stdin.writable) return;
+        try {
+          child.stdin.write(payload);
+        } catch {
+          done(null);
+        }
+      };
+      // Prevent unhandled `write EPIPE` on child.stdin from crashing the host API server
+      // when a CLI binary closes its pipe or exits before `initialize` / `session/new` flushes.
+      child.stdin?.on("error", () => done(null));
+      child.stdout?.on("error", () => done(null));
+      child.stderr?.on("error", () => undefined);
       child.on("error", () => done(null));
       child.on("close", () => done(null));
       child.stdout?.on("data", (chunk: Buffer) => {
@@ -1885,7 +1898,7 @@ export class LoomCliRuntimeManager {
             if (msg.id === 1) {
               supportsImagePrompt =
                 msg.result?.agentCapabilities?.promptCapabilities?.image === true;
-              child.stdin?.write(
+              safeWriteStdin(
                 `${JSON.stringify({
                   jsonrpc: "2.0",
                   id: 2,
@@ -1956,7 +1969,7 @@ export class LoomCliRuntimeManager {
           }
         }
       });
-      child.stdin?.write(
+      safeWriteStdin(
         `${JSON.stringify({
           jsonrpc: "2.0",
           id: 1,
@@ -2785,6 +2798,22 @@ export class LoomCliRuntimeManager {
           "Please paste the authorization code or full callback URL from your browser",
         ),
       );
+    }
+    if (stdin.destroyed === true || stdin.writable === false) {
+      throw new Error(
+        pickLoomText(
+          locale,
+          "登录进程已关闭输入通道，请重新发起登录",
+          "Sign-in input stream is closed, please restart sign-in",
+        ),
+      );
+    }
+    if (
+      typeof stdin.on === "function" &&
+      typeof stdin.listenerCount === "function" &&
+      stdin.listenerCount("error") === 0
+    ) {
+      stdin.on("error", () => undefined);
     }
     stdin.write(`${sanitized}\n`);
     const note = pickLoomText(
