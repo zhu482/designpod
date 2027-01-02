@@ -91,12 +91,13 @@ let inflightCatalog: Promise<AtlasCatalog | null> | null = null;
  */
 export function loadVisualAtlasCatalog(
   indexUrl = DEFAULT_ATLAS_INDEX_URL,
+  headers?: HeadersInit,
 ): Promise<AtlasCatalog | null> {
   if (cachedCatalog) return Promise.resolve(cachedCatalog);
   if (inflightCatalog) return inflightCatalog;
 
   const fetchInit: RequestInit = indexUrl.startsWith("/")
-    ? { credentials: "same-origin" }
+    ? { credentials: "include", ...(headers ? { headers } : {}) }
     : { mode: "cors", credentials: "omit" };
 
   inflightCatalog = fetch(indexUrl, fetchInit)

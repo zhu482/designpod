@@ -89,6 +89,7 @@ import {
   loomInspirationApi,
   resolveInspirationImageUrl,
 } from "../../../lib/loom/loom-api-client";
+import { withSpaceHeaders } from "../../../lib/query/rpc";
 import { useEventListener } from "../../../lib/use-event-listener";
 import {
   LoomDesignAssetsView,
@@ -1545,7 +1546,7 @@ export function LoomInspirationView({
   useEffect(() => {
     if (!active || activeTab !== "gallery" || galleryChannel !== "visual" || atlasCatalog) return;
     return scheduleLowPriorityWork(() => {
-      void loadVisualAtlasCatalog().then((cat) => {
+      void loadVisualAtlasCatalog(undefined, withSpaceHeaders()).then((cat) => {
         if (cat) setAtlasCatalog(cat);
       });
     });
@@ -1556,7 +1557,7 @@ export function LoomInspirationView({
   useEffect(() => {
     if (!atlasWanted || atlasCatalog || atlasLoadFailed) return;
     let cancelled = false;
-    void loadVisualAtlasCatalog().then((cat) => {
+    void loadVisualAtlasCatalog(undefined, withSpaceHeaders()).then((cat) => {
       if (cancelled) return;
       if (cat) {
         setAtlasCatalog(cat);

@@ -12,6 +12,8 @@ import {
   clampCameraToWall,
   columnsToCameraZoom,
   computeSolidWallLayout,
+  forEachVisibleLayoutTile,
+  hitTestLayoutTiles,
   permuteChunkItemIndex,
 } from "./layout-engine";
 import type { AnimatedTile, CameraViewRect, LayoutTransitionKind } from "./spring-animator";
@@ -57,10 +59,10 @@ interface CameraState {
 const IMAGE_FADE_MS = 240;
 const DRAG_THRESHOLD_PX = 4;
 /**
- * Fixed column count used when streaming incremental non-Atlas search/subject results so
- * appending new batches strictly extends the bottom without shifting any existing tile.
+ * Initial pool target for non-Atlas search/subject queries: expands once up to ~300 items so
+ * the 4-way infinite wall feels rich without periodically jumping while the user pans around.
  */
-const STREAMING_LOCKED_COLS = 18;
+const STREAMING_POOL_TARGET = 300;
 /**
  * Switch from 128px Sprite Atlas cell to full HD thumbnail whenever a card reaches >= 130px wide
  * on screen (~10 columns or closer on desktop), keeping zoomed-in viewing razor-sharp.
@@ -259,24 +261,7 @@ export const VisualGalleryCanvas = memo(function VisualGalleryCanvas({
     if (bg) themeColorsRef.current.bg = bg;
   }, []);
 
-  // Latch streaming layout per filterSignature so even the final appended batch keeps the exact
-  // same locked columns and top anchor (0 layout jumps from first batch to completion).
-  const streamingFilterSigRef = useRef<string | null>(null);
-  if (hasMoreExpansion) {
-    streamingFilterSigRef.current = filterSignature;
-  } else if (streamingFilterSigRef.current !== filterSignature) {
-    streamingFilterSigRef.current = null;
-  }
-  const isStreamingLayout = hasMoreExpansion || streamingFilterSigRef.current === filterSignature;
-
-  const layout: SolidWallLayoutResult = useMemo(
-    () =>
-      computeSolidWallLayout(
-        items,
-        isStreamingLayout ? { lockedCols: STREAMING_LOCKED_COLS, infiniteWrap: false } : undefined,
-      ),
-    [items, isStreamingLayout],
-  );
+  const layout: SolidWallLayoutResult = useMemo(() => computeSolidWallLayout(items), [items]);
   const layoutRef = useRef<SolidWallLayoutResult>(layout);
   layoutRef.current = layout;
 
@@ -483,16 +468,13 @@ export const VisualGalleryCanvas = memo(function VisualGalleryCanvas({
         cam.zoom = cam.targetZoom;
       }
 
-      if (hasMoreRef.current && now - lastNeedCheckRef.current >= 220) {
-        const view = computeCameraViewRect();
-        const b = curLayout.bounds;
-        // Streaming appends strictly extend the bottom edge; only request more when the viewport
-        // approaches the bottom so idle zoomed-out walls never chain-fetch endlessly.
-        const nearBottom = view.maxY >= b.maxY - 650;
-        if (nearBottom) {
-          lastNeedCheckRef.current = now;
-          onNeedMoreRef.current(240);
-        }
+      if (
+        hasMoreRef.current &&
+        itemsRef.current.length < STREAMING_POOL_TARGET &&
+        now - lastNeedCheckRef.current >= 220
+      ) {
+        lastNeedCheckRef.current = now;
+        onNeedMoreRef.current(STREAMING_POOL_TARGET - itemsRef.current.length);
       }
 
       // 2. Step tile spring physics
@@ -717,13 +699,18 @@ export const VisualGalleryCanvas = memo(function VisualGalleryCanvas({
         ctx.restore();
       };
 
-      // Draw all visible chunks seamlessly across the infinite 2D plane
+      // Draw all visible chunks seamlessly across the infinite 2D plane using O(log N) spatial culling
+      const animatorSettled = animator.isSettled();
       for (let cy = minCy; cy <= maxCy; cy += 1) {
         const oy = cy * chunkH;
+        const localMinY = visMinY - oy;
+        const localMaxY = visMaxY - oy;
         for (let cx = minCx; cx <= maxCx; cx += 1) {
           const ox = cx * chunkW;
-          if (cx === 0 && cy === 0) {
-            // Origin chunk uses live spring animator (full FLIP & filter scatter/gather physics!)
+          const localMinX = visMinX - ox;
+          const localMaxX = visMaxX - ox;
+          if (cx === 0 && cy === 0 && !animatorSettled) {
+            // Origin chunk uses live spring animator during active FLIP / filter scatter-gather physics
             for (const tile of animator.getTiles()) {
               drawSingleTile(
                 tile.item,
@@ -738,30 +725,57 @@ export const VisualGalleryCanvas = memo(function VisualGalleryCanvas({
                 tile.phase === "exiting",
               );
             }
+          } else if (cx === 0 && cy === 0 && itemCount > 0) {
+            // Settled origin chunk renders only visible tiles via O(log N) column culling (120fps pan!)
+            forEachVisibleLayoutTile(
+              curLayout,
+              localMinX,
+              localMaxX,
+              localMinY,
+              localMaxY,
+              (tile) => {
+                const item = allItems[tile.index];
+                if (!item) return;
+                drawSingleTile(
+                  item,
+                  tile.x,
+                  tile.y,
+                  tile.w,
+                  tile.h,
+                  1,
+                  1,
+                  tile.dominantHex,
+                  `0,0:${tile.id}`,
+                  false,
+                );
+              },
+            );
           } else if (itemCount > 0) {
-            // Neighboring chunks use deterministic O(1) shuffled item indices so scrolling never repeats
-            for (const tile of curLayout.tiles) {
-              const wx = tile.x + ox;
-              const wy = tile.y + oy;
-              if (wx + tile.w < visMinX || wx > visMaxX || wy + tile.h < visMinY || wy > visMaxY) {
-                continue;
-              }
-              const permIdx = permuteChunkItemIndex(tile.index, itemCount, cx, cy);
-              const shuffledItem = allItems[permIdx];
-              if (!shuffledItem) continue;
-              drawSingleTile(
-                shuffledItem,
-                wx,
-                wy,
-                tile.w,
-                tile.h,
-                1,
-                1,
-                shuffledItem.palette?.[0]?.hex ?? null,
-                `${cx},${cy}:${tile.index}`,
-                false,
-              );
-            }
+            // Neighboring chunks use O(1) sheet-coherent shuffling + O(log N) spatial culling
+            forEachVisibleLayoutTile(
+              curLayout,
+              localMinX,
+              localMaxX,
+              localMinY,
+              localMaxY,
+              (tile) => {
+                const permIdx = permuteChunkItemIndex(tile.index, itemCount, cx, cy);
+                const shuffledItem = allItems[permIdx];
+                if (!shuffledItem) return;
+                drawSingleTile(
+                  shuffledItem,
+                  tile.x + ox,
+                  tile.y + oy,
+                  tile.w,
+                  tile.h,
+                  1,
+                  1,
+                  shuffledItem.palette?.[0]?.hex ?? null,
+                  `${cx},${cy}:${tile.index}`,
+                  false,
+                );
+              },
+            );
           }
         }
       }
@@ -1002,7 +1016,16 @@ export const VisualGalleryCanvas = memo(function VisualGalleryCanvas({
       const worldX = (srcX - vpW * 0.5) / cam.zoom + cam.x;
       const worldY = (srcY - vpH * 0.5) / cam.zoom + cam.y;
 
+      const allItems = itemsRef.current;
+      const itemCount = allItems.length;
+      if (itemCount === 0) return null;
+
       if (!curLayout.infiniteWrap || curLayout.chunkWidth <= 0 || curLayout.chunkHeight <= 0) {
+        if (animator.isSettled()) {
+          const tile = hitTestLayoutTiles(curLayout, worldX, worldY);
+          const item = tile ? allItems[tile.index] : undefined;
+          return tile && item ? { item, hoverKey: `0,0:${tile.id}`, localX, localY } : null;
+        }
         const hit: AnimatedTile | null = hitTestAnimatedTiles(animator, worldX, worldY);
         if (!hit) return null;
         return { item: hit.item, hoverKey: `0,0:${hit.id}`, localX, localY };
@@ -1012,6 +1035,11 @@ export const VisualGalleryCanvas = memo(function VisualGalleryCanvas({
       const cy = Math.floor((worldY + curLayout.chunkHeight * 0.5) / curLayout.chunkHeight);
 
       if (cx === 0 && cy === 0) {
+        if (animator.isSettled()) {
+          const tile = hitTestLayoutTiles(curLayout, worldX, worldY);
+          const item = tile ? allItems[tile.index] : undefined;
+          return tile && item ? { item, hoverKey: `0,0:${tile.id}`, localX, localY } : null;
+        }
         const hit = hitTestAnimatedTiles(animator, worldX, worldY);
         if (!hit) return null;
         return { item: hit.item, hoverKey: `0,0:${hit.id}`, localX, localY };
@@ -1019,26 +1047,12 @@ export const VisualGalleryCanvas = memo(function VisualGalleryCanvas({
 
       const localWorldX = worldX - cx * curLayout.chunkWidth;
       const localWorldY = worldY - cy * curLayout.chunkHeight;
-      const allItems = itemsRef.current;
-      const itemCount = allItems.length;
-      if (itemCount === 0) return null;
-
-      for (let i = curLayout.tiles.length - 1; i >= 0; i -= 1) {
-        const tile = curLayout.tiles[i];
-        if (!tile) continue;
-        if (
-          localWorldX >= tile.x &&
-          localWorldX <= tile.x + tile.w &&
-          localWorldY >= tile.y &&
-          localWorldY <= tile.y + tile.h
-        ) {
-          const permIdx = permuteChunkItemIndex(tile.index, itemCount, cx, cy);
-          const item = allItems[permIdx];
-          if (!item) return null;
-          return { item, hoverKey: `${cx},${cy}:${tile.index}`, localX, localY };
-        }
-      }
-      return null;
+      const tile = hitTestLayoutTiles(curLayout, localWorldX, localWorldY);
+      if (!tile) return null;
+      const permIdx = permuteChunkItemIndex(tile.index, itemCount, cx, cy);
+      const item = allItems[permIdx];
+      if (!item) return null;
+      return { item, hoverKey: `${cx},${cy}:${tile.index}`, localX, localY };
     },
     [],
   );

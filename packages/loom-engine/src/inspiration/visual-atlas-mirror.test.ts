@@ -58,4 +58,33 @@ describe("VisualAtlasIndexMirror", () => {
     expect(second?.etag).toBe('"etag-v1"');
     expect(second?.bytes.toString("utf8")).toBe(SAMPLE_INDEX);
   });
+
+  it("resolves atlas index under assets root even when DESIGNPOD_PRIVATE_GALLERY_URL has a /gallery subpath", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "atlas-mirror-subpath-"));
+    dirs.push(dir);
+    process.env.DESIGNPOD_VISUAL_GALLERY_ENABLED = "1";
+    process.env.DESIGNPOD_ASSETS_MIRROR_URL = "https://assets.example.test";
+    process.env.DESIGNPOD_PRIVATE_GALLERY_URL = "https://assets.example.test/gallery";
+
+    const requestedUrls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      if (url === "https://assets.example.test/visual-gallery/atlas/v2/index.json") {
+        return new Response(SAMPLE_INDEX, {
+          status: 200,
+          headers: { ETag: '"etag-root"' },
+        });
+      }
+      return new Response("not found", { status: 404 });
+    });
+
+    const mirror = new VisualAtlasIndexMirror(dir);
+    const payload = await mirror.getIndex();
+    expect(payload?.etag).toBe('"etag-root"');
+    expect(payload?.bytes.toString("utf8")).toBe(SAMPLE_INDEX);
+    expect(requestedUrls).toEqual([
+      "https://assets.example.test/visual-gallery/atlas/v2/index.json",
+    ]);
+  });
 });

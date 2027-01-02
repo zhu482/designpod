@@ -1,10 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
-import { resolvePrivateVisualGalleryMirror } from "../cloud-mirror.js";
+import {
+  isLoomVisualGalleryEnabled,
+  resolveLoomAssetsMirrorUrl,
+  resolvePrivateVisualGalleryMirror,
+} from "../cloud-mirror.js";
 
 const ATLAS_INDEX_SUBPATH = "/visual-gallery/atlas/v2/index.json";
 const CACHE_TTL_MS = 5 * 60 * 1000;
-const FETCH_TIMEOUT_MS = 15_000;
+const FETCH_TIMEOUT_MS = 25_000;
 
 export interface VisualAtlasIndexPayload {
   readonly bytes: Buffer;
@@ -77,49 +81,98 @@ export class VisualAtlasIndexMirror {
     }
   }
 
+  private resolveUpstreamCandidates(): ReadonlyArray<{
+    readonly url: string;
+    readonly headers: Readonly<Record<string, string>>;
+  }> {
+    if (!isLoomVisualGalleryEnabled()) return [];
+    const seen = new Set<string>();
+    const out: Array<{ readonly url: string; readonly headers: Readonly<Record<string, string>> }> =
+      [];
+    const privateMirror = resolvePrivateVisualGalleryMirror();
+    const privateHeaders = privateMirror?.headers ?? {};
+    const assetsMirror = resolveLoomAssetsMirrorUrl();
+
+    const pushBase = (baseUrl: string | null | undefined, usePrivateHeaders: boolean) => {
+      const clean = baseUrl?.trim().replace(/\/+$/, "");
+      if (!clean) return;
+      const full = `${clean}${ATLAS_INDEX_SUBPATH}`;
+      if (seen.has(full)) return;
+      seen.add(full);
+      out.push({ url: full, headers: usePrivateHeaders ? privateHeaders : {} });
+    };
+
+    // Atlas v2 is published under the shared assets root (`<assetsMirror>/visual-gallery/atlas/v2/index.json`),
+    // even when `DESIGNPOD_PRIVATE_GALLERY_URL` points to a subpath such as `https://assets.bezier.top/gallery`.
+    if (assetsMirror) {
+      let sameOriginAsPrivate = false;
+      if (privateMirror) {
+        try {
+          sameOriginAsPrivate =
+            new URL(assetsMirror).origin === new URL(privateMirror.baseUrl).origin;
+        } catch {
+          sameOriginAsPrivate = false;
+        }
+      }
+      pushBase(assetsMirror, sameOriginAsPrivate);
+    }
+
+    if (privateMirror) {
+      pushBase(privateMirror.baseUrl, true);
+      try {
+        pushBase(new URL(privateMirror.baseUrl).origin, true);
+      } catch {
+        // Ignore malformed URL; already normalized by cloud-mirror.
+      }
+    }
+
+    return out;
+  }
+
   private async refreshOrFallback(): Promise<VisualAtlasIndexPayload | null> {
     const disk = this.memory
       ? { bytes: this.memory.bytes, etag: this.memory.etag }
       : this.readDiskCache();
 
-    const mirror = resolvePrivateVisualGalleryMirror();
-    if (!mirror) {
+    const candidates = this.resolveUpstreamCandidates();
+    if (candidates.length === 0) {
       return disk;
     }
 
-    const url = `${mirror.baseUrl}${ATLAS_INDEX_SUBPATH}`;
-    const headers: Record<string, string> = {
-      Accept: "application/json",
-      ...mirror.headers,
-    };
-    if (disk?.etag) {
-      headers["If-None-Match"] = disk.etag;
-    }
-
-    try {
-      const resp = await fetch(url, {
-        method: "GET",
-        headers,
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      });
-
-      if (resp.status === 304 && disk) {
-        const nextEtag = resp.headers.get("etag") ?? disk.etag;
-        this.memory = { bytes: disk.bytes, etag: nextEtag, fetchedAt: Date.now() };
-        return { bytes: disk.bytes, etag: nextEtag };
+    for (const candidate of candidates) {
+      const headers: Record<string, string> = {
+        Accept: "application/json",
+        ...candidate.headers,
+      };
+      if (disk?.etag) {
+        headers["If-None-Match"] = disk.etag;
       }
 
-      if (resp.ok) {
-        const buf = Buffer.from(await resp.arrayBuffer());
-        if (buf.length >= 32) {
-          const etag = resp.headers.get("etag");
-          this.memory = { bytes: buf, etag, fetchedAt: Date.now() };
-          this.writeDiskCache(buf, etag);
-          return { bytes: buf, etag };
+      try {
+        const resp = await fetch(candidate.url, {
+          method: "GET",
+          headers,
+          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        });
+
+        if (resp.status === 304 && disk) {
+          const nextEtag = resp.headers.get("etag") ?? disk.etag;
+          this.memory = { bytes: disk.bytes, etag: nextEtag, fetchedAt: Date.now() };
+          return { bytes: disk.bytes, etag: nextEtag };
         }
+
+        if (resp.ok) {
+          const buf = Buffer.from(await resp.arrayBuffer());
+          if (buf.length >= 32) {
+            const etag = resp.headers.get("etag");
+            this.memory = { bytes: buf, etag, fetchedAt: Date.now() };
+            this.writeDiskCache(buf, etag);
+            return { bytes: buf, etag };
+          }
+        }
+      } catch {
+        // Try next candidate or fall through to cached disk copy when offline/timeout.
       }
-    } catch {
-      // Fall through to cached disk copy when offline or upstream times out.
     }
 
     if (disk) {

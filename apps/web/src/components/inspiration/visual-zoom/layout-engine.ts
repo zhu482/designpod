@@ -40,6 +40,7 @@ export interface TileLayout {
 
 export interface SolidWallLayoutResult {
   readonly tiles: readonly TileLayout[];
+  readonly colTiles: readonly (readonly TileLayout[])[];
   readonly byId: ReadonlyMap<string, TileLayout>;
   readonly wallCols: number;
   readonly wallRows: number;
@@ -177,6 +178,7 @@ export function computeSolidWallLayout(
   if (count === 0) {
     return {
       tiles: [],
+      colTiles: [],
       byId: new Map(),
       wallCols: 0,
       wallRows: 0,
@@ -286,6 +288,7 @@ export function computeSolidWallLayout(
   const offsetY = isLockedStreaming ? STREAMING_TOP_OFFSET_Y : -chunkHeight * 0.5;
 
   const tiles: TileLayout[] = new Array(count);
+  const colTiles: TileLayout[][] = Array.from({ length: wallCols }, () => []);
   const byId = new Map<string, TileLayout>();
 
   for (let i = 0; i < count; i += 1) {
@@ -303,11 +306,13 @@ export function computeSolidWallLayout(
       dominantHex: raw.dominantHex,
     };
     tiles[i] = tile;
+    colTiles[raw.col]?.push(tile);
     byId.set(tile.id, tile);
   }
 
   return {
     tiles,
+    colTiles,
     byId,
     wallCols,
     wallRows: Math.ceil(count / wallCols),
@@ -323,6 +328,84 @@ export function computeSolidWallLayout(
     chunkHeight,
     infiniteWrap,
   };
+}
+
+/**
+ * O(visible columns * log(rows) + visible tiles) spatial query over a layout chunk.
+ * Eliminates scanning all 25,313 tiles per frame during high-FPS panning & zooming.
+ */
+export function forEachVisibleLayoutTile(
+  layout: SolidWallLayoutResult,
+  localMinX: number,
+  localMaxX: number,
+  localMinY: number,
+  localMaxY: number,
+  visit: (tile: TileLayout) => void,
+): void {
+  const { colTiles, wallCols, bounds } = layout;
+  if (wallCols <= 0 || colTiles.length === 0) return;
+
+  const minCol = Math.max(0, Math.floor((localMinX - bounds.minX) / WORLD_CELL_STRIDE));
+  const maxCol = Math.min(wallCols - 1, Math.floor((localMaxX - bounds.minX) / WORLD_CELL_STRIDE));
+
+  for (let c = minCol; c <= maxCol; c += 1) {
+    const col = colTiles[c];
+    if (!col || col.length === 0) continue;
+
+    // Binary search for the first tile whose bottom edge reaches localMinY
+    let lo = 0;
+    let hi = col.length - 1;
+    let startIdx = col.length;
+    while (lo <= hi) {
+      const mid = (lo + hi) >>> 1;
+      const t = col[mid]!;
+      if (t.y + t.h >= localMinY) {
+        startIdx = mid;
+        hi = mid - 1;
+      } else {
+        lo = mid + 1;
+      }
+    }
+
+    for (let i = startIdx; i < col.length; i += 1) {
+      const t = col[i]!;
+      if (t.y > localMaxY) break;
+      if (t.x + t.w >= localMinX && t.x <= localMaxX) {
+        visit(t);
+      }
+    }
+  }
+}
+
+/**
+ * O(log(rows)) hit test for a single world-local point against a settled layout chunk.
+ */
+export function hitTestLayoutTiles(
+  layout: SolidWallLayoutResult,
+  localX: number,
+  localY: number,
+): TileLayout | null {
+  const { colTiles, wallCols, bounds } = layout;
+  if (wallCols <= 0) return null;
+  const colIdx = Math.floor((localX - bounds.minX) / WORLD_CELL_STRIDE);
+  if (colIdx < 0 || colIdx >= wallCols) return null;
+  const col = colTiles[colIdx];
+  if (!col || col.length === 0) return null;
+
+  let lo = 0;
+  let hi = col.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    const t = col[mid]!;
+    if (localY < t.y) {
+      hi = mid - 1;
+    } else if (localY > t.y + t.h) {
+      lo = mid + 1;
+    } else {
+      return localX >= t.x && localX <= t.x + t.w ? t : null;
+    }
+  }
+  return null;
 }
 
 /**

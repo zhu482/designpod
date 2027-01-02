@@ -43,6 +43,7 @@ export interface CameraViewRect {
 export class GallerySpringAnimator {
   private tiles = new Map<string, AnimatedTile>();
   private loadingPulse = false;
+  private settled = true;
 
   public getTiles(): IterableIterator<AnimatedTile> {
     return this.tiles.values();
@@ -52,12 +53,19 @@ export class GallerySpringAnimator {
     return this.tiles.size;
   }
 
+  public isSettled(): boolean {
+    return this.settled;
+  }
+
   public setLoadingPulse(loading: boolean): void {
+    if (this.loadingPulse === loading) return;
     this.loadingPulse = loading;
+    this.settled = false;
   }
 
   public reset(): void {
     this.tiles.clear();
+    this.settled = true;
   }
 
   public applyTiles(
@@ -165,9 +173,12 @@ export class GallerySpringAnimator {
       tile.delayMs = Math.round(distNorm * 65);
       tile.elapsedMs = 0;
     }
+
+    this.settled = kind === "instant" && !this.loadingPulse;
   }
 
   public step(dtMs: number): boolean {
+    if (this.settled) return false;
     const clampedDt = Math.min(48, Math.max(1, dtMs));
     const dtSec = clampedDt * 0.001;
     const posFactor = 1 - Math.exp(-clampedDt * 0.017);
@@ -244,6 +255,7 @@ export class GallerySpringAnimator {
       this.tiles.delete(id);
     }
 
+    this.settled = !stillAnimating;
     return stillAnimating;
   }
 

@@ -9,6 +9,8 @@ import {
   clampCameraToWall,
   columnsToCameraZoom,
   computeSolidWallLayout,
+  forEachVisibleLayoutTile,
+  hitTestLayoutTiles,
   parseAspectRatio,
   permuteChunkItemIndex,
 } from "./layout-engine";
@@ -124,6 +126,24 @@ describe("visual-zoom solid edge-to-edge wall engine", () => {
       expect(l2.tiles[i]?.w).toBe(l1.tiles[i]?.w);
       expect(l2.tiles[i]?.h).toBe(l1.tiles[i]?.h);
     }
+
+    // O(log N) spatial culling & hit testing match brute-force bounds on 2,560-tile walls
+    const culledIds = new Set<string>();
+    forEachVisibleLayoutTile(layout, -900, 900, -700, 700, (t) => culledIds.add(t.id));
+    const bruteIds = new Set(
+      layout.tiles
+        .filter((t) => t.x + t.w >= -900 && t.x <= 900 && t.y + t.h >= -700 && t.y <= 700)
+        .map((t) => t.id),
+    );
+    expect(culledIds).toEqual(bruteIds);
+    const sampleTile = layout.tiles[1234]!;
+    expect(
+      hitTestLayoutTiles(
+        layout,
+        sampleTile.x + sampleTile.w * 0.5,
+        sampleTile.y + sampleTile.h * 0.5,
+      )?.id,
+    ).toBe(sampleTile.id);
 
     // WebGL optical curvature is 0 when zoomed close (<= 7 cols) and subtle (<= 0.13) at 40 cols,
     // and keeps all 4 screen corners strictly inside [0, vpW] x [0, vpH] (zero white corners!)
