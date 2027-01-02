@@ -998,6 +998,7 @@ export interface RunStreamingHtmlArtifactInput {
    * while AI-generated slots defer to Stage 3 Visual Director for cohesive whole-page art direction.
    */
   readonly deferMultiSlotImagesForVisualDirector?: boolean;
+  readonly pendingVideoSlots?: ReadonlySet<string> | undefined;
   readonly enableStreamSlotsInTests?: boolean;
   readonly enablePerSlideDeckInTests?: boolean;
   readonly enableDedicatedSvgInTests?: boolean;
@@ -1641,6 +1642,7 @@ export async function runStreamingHtmlArtifactGeneration(
       : finalizedStreamBody;
   const postProcessedHtml = (
     await postProcessGeneratedWebpageHtml(withImagesBody, {
+      pendingVideoSlots: input.pendingVideoSlots,
       designSystemText: input.designSystemMarkdown,
       track: input.format === "webpage" ? input.webpageTrack : undefined,
     }).catch(() => ({ html: withImagesBody }))

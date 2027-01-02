@@ -516,6 +516,12 @@ export async function withCanvasProjectLock<T>(
   }
 }
 
+export function mediaInvocationId(ctx: RunContext, executionId: string): string {
+  return createHash("sha256")
+    .update(JSON.stringify([ctx.runId, executionId]))
+    .digest("hex");
+}
+
 export async function applyCanvasOpOnProject(
   canvasStore: LoomCanvasStore,
   key: string,
@@ -540,6 +546,17 @@ export async function applyCanvasOpOnProject(
       projectId,
       changes,
       base: state,
+      imagePreconditions:
+        op.installEdit && typeof op.id === "string" && typeof op.basePath === "string"
+          ? [
+              {
+                id: op.id,
+                path: op.basePath,
+                taskIds: [String(op.baseTaskId ?? "")],
+                version: String(op.baseVersion ?? ""),
+              },
+            ]
+          : [],
       expectedRevision: snapshot.revision,
     });
     const lastAiEdit = nextState.loomLastAiEdit as { nodeIds?: unknown } | undefined;
@@ -984,6 +1001,8 @@ export async function upsertNodeOnCanvas(
   canvasStore: LoomCanvasStore,
   key: string,
   options: {
+    expectedImageTaskId?: string;
+    expectedImageBase?: { path: string; version: string };
     projectId?: string;
     cardId?: string;
     title: string;
@@ -1089,6 +1108,16 @@ export async function upsertNodeOnCanvas(
       agentId: key,
       projectId: resolvedProjectId,
       changes,
+      imagePreconditions:
+        finalOptions.kind === "image" && explicitId && finalOptions.expectedImageTaskId
+          ? [
+              {
+                id: explicitId,
+                taskIds: [finalOptions.expectedImageTaskId],
+                ...finalOptions.expectedImageBase,
+              },
+            ]
+          : [],
       base: state,
       expectedRevision: snapshot.revision,
     });

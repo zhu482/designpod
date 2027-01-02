@@ -290,14 +290,18 @@ function loadCorsSheetImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
+const MAX_CONCURRENT_ATLAS_SHEETS = 6;
+
 /**
  * Downloads and decodes immutable 256-poster WebP Sprite Atlas sheets on demand via
  * CORS-enabled `<img>` (`img-src https:`), bypassing `connect-src 'self'` CSP while keeping
- * WebGL textures origin-clean. 4 sheets = 1,024 real posters in ~1 second.
+ * WebGL textures origin-clean. Uses viewport-distance priority + 6-slot HTTP/2 concurrency
+ * so panning rapidly across chunk boundaries fills the screen center first without connection stalls.
  */
 export class AtlasSheetCache {
   private readonly sheets = new Map<number, CachedAtlasSheet>();
   private readonly inflight = new Set<number>();
+  private readonly queue = new Map<number, number>();
   private readonly failed = new Map<number, number>();
   private readonly baseUrl: string;
   private readonly onReady: () => void;
@@ -308,7 +312,7 @@ export class AtlasSheetCache {
     this.onReady = onReady;
   }
 
-  public getOrLoad(sheetIdx: number): CachedAtlasSheet | null {
+  public getOrLoad(sheetIdx: number, priority = 0): CachedAtlasSheet | null {
     if (this.disposed) return null;
     const hit = this.sheets.get(sheetIdx);
     if (hit) return hit;
@@ -319,6 +323,41 @@ export class AtlasSheetCache {
     }
     if (this.inflight.has(sheetIdx)) return null;
 
+    const existingPriority = this.queue.get(sheetIdx);
+    if (existingPriority === undefined || priority < existingPriority) {
+      this.queue.set(sheetIdx, priority);
+    }
+    return null;
+  }
+
+  public flushQueue(visibleSheets: ReadonlySet<number>): void {
+    if (this.disposed) return;
+    for (const sheetIdx of this.queue.keys()) {
+      if (!visibleSheets.has(sheetIdx)) {
+        this.queue.delete(sheetIdx);
+      }
+    }
+    this.pump();
+  }
+
+  private pump(): void {
+    if (this.disposed) return;
+    while (this.inflight.size < MAX_CONCURRENT_ATLAS_SHEETS && this.queue.size > 0) {
+      let bestSheet: number | null = null;
+      let bestPriority = Number.POSITIVE_INFINITY;
+      for (const [sheetIdx, priority] of this.queue) {
+        if (priority < bestPriority) {
+          bestPriority = priority;
+          bestSheet = sheetIdx;
+        }
+      }
+      if (bestSheet === null) break;
+      this.queue.delete(bestSheet);
+      this.startLoad(bestSheet);
+    }
+  }
+
+  private startLoad(sheetIdx: number): void {
     this.inflight.add(sheetIdx);
     const filename = `atlas-${String(sheetIdx).padStart(3, "0")}.webp`;
     const url = `${this.baseUrl}${filename}`;
@@ -347,13 +386,15 @@ export class AtlasSheetCache {
       })
       .finally(() => {
         this.inflight.delete(sheetIdx);
+        if (!this.disposed) {
+          this.pump();
+        }
       });
-
-    return null;
   }
 
   public dispose(): void {
     this.disposed = true;
+    this.queue.clear();
     this.inflight.clear();
     for (const entry of this.sheets.values()) {
       if (entry.isBitmap) {

@@ -93,6 +93,38 @@ describe("visual-zoom solid edge-to-edge wall engine", () => {
     }
     expect(seen.size).toBe(60);
 
+    // Sheet-coherent bijection for large Atlas catalogs (non-multiple of 256):
+    // covers every item [0..N-1] exactly once AND maps any 256-slot block into a single Atlas sheet
+    const largeTotal = 2531;
+    const seenLarge = new Set<number>();
+    for (let i = 0; i < largeTotal; i += 1) {
+      const mapped = permuteChunkItemIndex(i, largeTotal, 0, -1);
+      expect(mapped).toBeGreaterThanOrEqual(0);
+      expect(mapped).toBeLessThan(largeTotal);
+      seenLarge.add(mapped);
+    }
+    expect(seenLarge.size).toBe(largeTotal);
+    const firstBlockSheets = new Set<number>();
+    for (let i = 0; i < 256; i += 1) {
+      firstBlockSheets.add(Math.floor(permuteChunkItemIndex(i, largeTotal, 0, -1) / 256));
+    }
+    expect(firstBlockSheets.size).toBe(1);
+
+    // Locked-column streaming mode keeps already-placed tiles at exact bit-for-bit identical
+    // coordinates when new items append (zero layout jump on pagination)
+    const batch1 = items.slice(0, 60);
+    const batch2 = items.slice(0, 360);
+    const l1 = computeSolidWallLayout(batch1, { lockedCols: 18, infiniteWrap: false });
+    const l2 = computeSolidWallLayout(batch2, { lockedCols: 18, infiniteWrap: false });
+    expect(l1.infiniteWrap).toBe(false);
+    expect(l2.infiniteWrap).toBe(false);
+    for (let i = 0; i < batch1.length; i += 1) {
+      expect(l2.tiles[i]?.x).toBe(l1.tiles[i]?.x);
+      expect(l2.tiles[i]?.y).toBe(l1.tiles[i]?.y);
+      expect(l2.tiles[i]?.w).toBe(l1.tiles[i]?.w);
+      expect(l2.tiles[i]?.h).toBe(l1.tiles[i]?.h);
+    }
+
     // WebGL optical curvature is 0 when zoomed close (<= 7 cols) and subtle (<= 0.13) at 40 cols,
     // and keeps all 4 screen corners strictly inside [0, vpW] x [0, vpH] (zero white corners!)
     expect(computeOpticalCurvature(4, true)).toBe(0);

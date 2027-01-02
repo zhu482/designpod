@@ -5,6 +5,7 @@ import type { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-a
 import type { ReferenceStrategy } from "@designpod/studio-engine/reference-hub";
 import { parseReferenceStrategy } from "@designpod/studio-engine/reference-hub";
 import { extractDesignSystemMediaDna } from "./brand-media-director.js";
+import { attachmentRoles, creativeIntent } from "./poster-brief.prompt.js";
 import type {
   CreativeSparkResult,
   PosterConceptCard,
@@ -14,11 +15,13 @@ import type {
   ScoredReferenceItem,
 } from "./poster-ideation.js";
 import {
+  REFERENCE_JUDGE_PASS_SCORE,
   runCreativeSpark,
   runHiResReferenceAdaptation,
   runOriginalConceptAuthoring,
   runReferenceJudge,
 } from "./poster-ideation.js";
+import type { PosterProduct } from "./poster-inputs.js";
 import {
   buildMergedBanList,
   collectPosterCopy,
@@ -80,6 +83,10 @@ export interface DirectPosterPromptInput {
   readonly designSystemMarkdown?: string | undefined;
   /** Number of user-supplied real assets already staged; they are sent first to the image model. */
   readonly userAssetCount?: number | undefined;
+  readonly products?: readonly PosterProduct[] | undefined;
+  readonly selectedStyles?: readonly PosterReference[] | undefined;
+  /** Commit automatic picks before any model can bind them by attachment number. */
+  readonly stageReference?: ((ref: PosterReference) => Promise<string>) | undefined;
   /** Preloaded candidate images (bypassing gallery search, useful for user-supplied refs & tests). */
   readonly preloadedCandidates?: readonly PosterReference[] | undefined;
   readonly anchorImage?: AgentInputImage | undefined;
@@ -110,7 +117,7 @@ export interface DirectPosterPromptResult {
   readonly candidateRefCount?: number | undefined;
   /** Full 0–100 scored & ranked candidate diagnostics from Block 2 (reusable for multi-image output). */
   readonly rankedReferences?: readonly ScoredReferenceItem[] | undefined;
-  /** Single chosen & hydrated reference image (0 or 1), appended after user assets. */
+  /** Confirmed explicit or automatically staged visual references. */
   readonly references: readonly PosterReference[];
   readonly pureNoText: boolean;
   readonly qaPlan: PosterQaPlan | null;
@@ -346,30 +353,37 @@ function quotedCopyQaPlan(prompt: string): PosterQaPlan | null {
 /**
  * Clean 3-Block Creative Visual Generation Director:
  *   Node 1: 0ms fast-lane classifier (bypass / refine / extend -> immediate exit)
- *   Block 1: Creative Spark (~2s pure text, low thinking) -> commercial & visual logic + 3 directions
- *            -> parallel 3×2 aesthetic search + composite into ONE numbered 2×3 contact sheet
- *   Block 2: Fast Multimodal Scored Evaluator (~3s, 1 contact sheet) -> concise pros/cons/howToUse
- *            + 0..100 ranking (top passing winner >= 65 hydrated via Step-2 `/v1/items/{id}/payload`)
- *   Block 3: Hi-res (1024px) Reference Adaptation (or Standalone Original when top < 65)
- *            -> deterministic prompt + single hi-res reference + `qaPlan` for P0 Sentinel.
+ *   Generate directions with real product previews, then search by direction.
+ *   Judge one contact sheet against those directions and the same previews.
+ *   Only successfully staged references can participate in adaptation and QA.
  */
 export async function directPosterPrompt(
   input: DirectPosterPromptInput,
 ): Promise<DirectPosterPromptResult> {
   const t0 = Date.now();
-  const lane = classifyPosterFastLane(input.prompt, {
+  const selected = input.selectedStyles ?? [];
+  const products = input.products ?? [];
+  const classified = classifyPosterFastLane(input.prompt, {
     posterMode: input.posterMode,
     editMode: input.editMode,
     hasAnchorImage: Boolean(input.anchorImage),
     userTurnPrompt: input.userTurnPrompt,
   });
 
+  // Pinning a style skips discovery, not creative interpretation. An explicit
+  // verbatim request and a local edit still take precedence.
+  const literal =
+    input.posterMode === "bypass" ||
+    EXPLICIT_BYPASS_RE.test(input.prompt) ||
+    EXPLICIT_BYPASS_RE.test(stripLoomTurnPrefixes(input.userTurnPrompt));
+  const lane =
+    selected.length && !literal && classified !== "layered-pure" ? "fast-director" : classified;
   if (lane === "none" || lane === "bypass") {
     return {
       lane,
       prompt: input.prompt.trim(),
       ...(input.explicitAspectRatio ? { aspectRatio: input.explicitAspectRatio } : {}),
-      references: [],
+      references: selected,
       pureNoText: false,
       qaPlan: lane === "bypass" ? quotedCopyQaPlan(input.prompt) : null,
       usedIdeation: false,
@@ -402,7 +416,7 @@ export async function directPosterPrompt(
   }
 
   const pureNoText = lane === "layered-pure";
-  const userAssetCount = input.userAssetCount ?? 0;
+  const userAssetCount = input.products?.length ?? input.userAssetCount ?? 0;
   const referenceStrategy = parseReferenceStrategy(input.referenceStrategy, "auto");
   const canRunLlm =
     Boolean(input.runtime) &&
@@ -414,18 +428,24 @@ export async function directPosterPrompt(
     return {
       lane,
       referenceStrategy,
+      ...(selected.length ? { track: "adapt_reference" as const } : {}),
       brief: directorBrief,
-      prompt: buildFallbackPrompt(
-        directorBrief,
-        plan,
-        pureNoText,
-        brandPaletteHint,
-        Boolean(input.wantsCutout),
-      ),
+      prompt: [
+        selected.length ? attachmentRoles({ products, references: selected }) : "",
+        buildFallbackPrompt(
+          directorBrief,
+          plan,
+          pureNoText,
+          brandPaletteHint,
+          Boolean(input.wantsCutout),
+        ),
+      ]
+        .filter(Boolean)
+        .join("\n"),
       aspectRatio: plan.aspectRatio,
       archetype: plan.archetype,
       candidateRefCount: 0,
-      references: [],
+      references: selected,
       pureNoText,
       qaPlan: { mode: pureNoText ? "plate" : "full", expectedCopy: [] },
       usedIdeation: false,
@@ -433,7 +453,7 @@ export async function directPosterPrompt(
     };
   }
 
-  // Beat 1: Pure-text Creative Spark (focused 100% on ingenuity & pure aesthetic search direction)
+  // Ground the creative directions in the actual product before searching for styles.
   const spark = await runCreativeSpark({
     runtime: input.runtime,
     runModel: input.runModel,
@@ -447,6 +467,7 @@ export async function directPosterPrompt(
     pureNoText,
     brandPaletteHint,
     userAssetCount,
+    products,
   });
 
   const resolvedAspect = input.explicitAspectRatio?.trim() || spark?.aspectHint || plan.aspectRatio;
@@ -455,7 +476,7 @@ export async function directPosterPrompt(
 
   // Beat 2: Search up to 6 pure-aesthetic candidates + composite ONE numbered 2×3 contact sheet
   const candidates: readonly PosterReference[] =
-    input.posterTrack === "concept" || referenceStrategy === "off"
+    selected.length || input.posterTrack === "concept" || referenceStrategy === "off"
       ? []
       : input.preloadedCandidates
         ? input.preloadedCandidates.slice(0, 6)
@@ -489,7 +510,12 @@ export async function directPosterPrompt(
 
   const contactSheet = candidates.length > 0 ? await buildReferenceContactSheet(candidates) : null;
 
-  // Block 2: Fast Multimodal Scored Evaluator on the 2×3 contact sheet (ranked 0..100, pass >= 65)
+  if (contactSheet) {
+    input.inspirationService?.recordVisualImpressions?.(
+      candidates.filter((c) => c.origin === "public-inspiration").map((c) => c.id),
+    );
+  }
+  // Score a candidate against the idea that produced it and the actual product.
   const judge =
     contactSheet && input.posterTrack !== "concept"
       ? await runReferenceJudge({
@@ -509,8 +535,10 @@ export async function directPosterPrompt(
           wantsText,
           userAssetCount,
           contactSheet,
+          brief: { idea: creativeIdea, avoid: spark?.clicheToAvoid, products },
           candidateMeta: candidates.map((c) => ({
             origin: c.origin,
+            directionIdea: c.directionIdea,
             tone: c.tone,
             style: c.style,
           })),
@@ -518,23 +546,46 @@ export async function directPosterPrompt(
         })
       : null;
 
-  const rawChosen =
-    judge && judge.selectedIndex >= 1 && judge.selectedIndex <= candidates.length
-      ? candidates[judge.selectedIndex - 1]
-      : undefined;
-
-  // Hydrate ONLY the single chosen winner BEFORE Block 3 so Block 3 sees the crisp 1024px original
-  // + 9B pre-extracted skeleton (`dnaZh`, `rawObject`, palette) and logs clean DPO pick telemetry.
-  const chosenRef = rawChosen
-    ? await hydrateChosenReference(input.inspirationService, rawChosen)
-    : undefined;
-
-  // Block 3: Universal Zero-Patch Reference Adaptation OR Standalone Original Authoring
-  const winningRank =
-    judge && judge.selectedIndex >= 1
-      ? judge.ranked.find((r) => r.index === judge.selectedIndex)
-      : undefined;
-
+  const references: PosterReference[] = [...selected];
+  let winningRank: ScoredReferenceItem | undefined;
+  if (judge?.selectedIndex) {
+    for (const rank of judge.ranked) {
+      const candidate = candidates[rank.index - 1];
+      if (!candidate || rank.score < REFERENCE_JUDGE_PASS_SCORE) continue;
+      // A secondary pick must complement the same idea with a different,
+      // explicitly rated feature. Generic style picks stand alone.
+      if (
+        winningRank &&
+        (!winningRank.feature ||
+          !rank.feature ||
+          (candidate.directionIdea ?? creativeIdea) !==
+            (references[0]?.directionIdea ?? creativeIdea) ||
+          references.some((r) => r.role === rank.feature))
+      )
+        continue;
+      const hydrated = await hydrateChosenReference(input.inspirationService, candidate);
+      const path = input.stageReference
+        ? await input.stageReference(hydrated).catch(() => undefined)
+        : undefined;
+      if (input.stageReference && !path) break;
+      if (path && references.some((r) => r.path === path)) continue;
+      winningRank ??= rank;
+      references.push({
+        ...hydrated,
+        path,
+        role: rank.feature ?? "style",
+        position: userAssetCount + references.length + 1,
+      });
+      if (!rank.feature || references.length >= 3) break;
+    }
+  }
+  const chosenRef = references[0];
+  const brief = {
+    products,
+    references,
+    idea: chosenRef?.directionIdea || creativeIdea,
+    avoid: spark?.clicheToAvoid,
+  };
   const concept: PosterConceptCard | null = chosenRef
     ? await runHiResReferenceAdaptation({
         runtime: input.runtime,
@@ -554,11 +605,12 @@ export async function directPosterPrompt(
         visualProof: spark?.visualProof,
         brandPaletteHint,
         userAssetCount,
-        selectedRefIndex: judge!.selectedIndex,
-        selectedRefReason: judge!.reason,
+        brief,
+        selectedRefIndex: winningRank?.index ?? 1,
+        selectedRefReason: judge?.reason ?? "用户指定",
         judgePros: winningRank?.pros,
         judgeCons: winningRank?.cons,
-        howToUse: judge!.howToUse,
+        howToUse: winningRank?.howToUse ?? "",
         chosenRef,
       })
     : await runOriginalConceptAuthoring({
@@ -579,39 +631,56 @@ export async function directPosterPrompt(
         visualProof: spark?.visualProof,
         clicheToAvoid: spark?.clicheToAvoid,
         creativeIdea,
+        products,
         brandPaletteHint,
         userAssetCount,
         judgeReason: judge?.reason,
       });
 
+  const track: PosterTrack = chosenRef ? "adapt_reference" : "original_concept";
+  const referenceImage =
+    references.length > 1
+      ? ((await buildReferenceContactSheet(references)) ?? chosenRef?.image)
+      : chosenRef?.image;
   if (!concept) {
     return {
       lane,
+      track,
       referenceStrategy,
       brief: directorBrief,
       ...(spark ? { spark } : {}),
-      prompt: buildFallbackPrompt(
-        directorBrief,
-        { ...plan, aspectRatio: resolvedAspect },
-        pureNoText,
-        brandPaletteHint,
-        Boolean(input.wantsCutout),
-      ),
+      prompt: [
+        creativeIntent(brief),
+        attachmentRoles(brief),
+        buildFallbackPrompt(
+          directorBrief,
+          { ...plan, aspectRatio: resolvedAspect },
+          pureNoText,
+          brandPaletteHint,
+          Boolean(input.wantsCutout),
+        ),
+      ]
+        .filter(Boolean)
+        .join("\n"),
       aspectRatio: resolvedAspect,
       archetype: plan.archetype,
       candidateRefCount: candidates.length,
-      references: [],
+      references,
       pureNoText,
-      qaPlan: { mode: pureNoText ? "plate" : "full", expectedCopy: [] },
+      qaPlan: {
+        mode: pureNoText ? "plate" : "full",
+        track,
+        expectedCopy: pureNoText ? [] : extractQuotedCopy(directorBrief),
+        ...(referenceImage ? { referenceImage } : {}),
+      },
       usedIdeation: false,
       latencyMs: Date.now() - t0,
     };
   }
 
-  const track: PosterTrack = chosenRef ? "adapt_reference" : "original_concept";
-  const references = chosenRef ? [chosenRef] : [];
-
   const promptCtx = {
+    brief,
+    replicate: chosenRef?.role === "replicate",
     aspectRatio: resolvedAspect,
     pureNoText,
     wantsCutout: Boolean(input.wantsCutout),
@@ -647,7 +716,7 @@ export async function directPosterPrompt(
       ];
   const allowedCopy = effectiveNoText ? [] : [...new Set([...expectedCopy, ...plannedCopy.all])];
 
-  // Merge cloud `rawObject` into QA forbidden list so P0 Sentinel catches any leaked source objects!
+  // Keep the concrete anti-leakage checks separate from the generation prompt.
   const mergedForbidden = chosenRef ? buildMergedBanList(concept, chosenRef) : [];
   const qaReferenceEssence: PosterReferenceEssence | undefined =
     track === "adapt_reference"
@@ -678,7 +747,7 @@ export async function directPosterPrompt(
       expectedCopy,
       ...(allowedCopy.length > 0 ? { allowedCopy } : {}),
       concept,
-      ...(chosenRef ? { referenceImage: chosenRef.image } : {}),
+      ...(referenceImage ? { referenceImage } : {}),
       ...(qaReferenceEssence ? { referenceEssence: qaReferenceEssence } : {}),
     },
     usedIdeation: true,

@@ -620,6 +620,7 @@ export interface LoomMediaGenerateInput {
   readonly voiceInstruction?: string | undefined;
   readonly videoMode?: LoomMediaVideoMode | undefined;
   readonly model?: string | undefined;
+  /** [] pins the selected image model. Omit for automatic CLI failover. */
   readonly fallbackModels?: readonly string[] | undefined;
   readonly prompt?: string | undefined;
   readonly aspect?: string | undefined;
@@ -655,6 +656,7 @@ export interface LoomMediaGenerateInput {
 }
 
 export interface LoomMediaTaskRecord {
+  readonly requestDigest?: string | undefined;
   readonly taskId: string;
   readonly agentId: string;
   readonly projectId?: string | undefined;
@@ -692,7 +694,9 @@ export interface LoomMediaTaskRecord {
   readonly canvasDelivery?:
     | {
         readonly nodeId: string;
-        readonly status: "pending" | "done" | "failed";
+        readonly status: "pending" | "done" | "failed" | "skipped";
+        readonly basePath?: string | undefined;
+        readonly baseVersion?: string | undefined;
         readonly error?: string | undefined;
       }
     | undefined;

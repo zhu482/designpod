@@ -451,7 +451,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
     format === "presentation" && rawPreferredTier === "code-only" && !userExplicitlyForbidsImages
       ? "auto"
       : rawPreferredTier;
-  const editMode = parseArtifactEditMode(call.args.edit_mode);
+  const requestedEditMode = parseArtifactEditMode(call.args.edit_mode);
   const targetSelector =
     typeof call.args.target_selector === "string" && call.args.target_selector.trim()
       ? call.args.target_selector.trim()
@@ -466,9 +466,14 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
   const { canvasStore } = services;
   let projectId: string;
   try {
+    if (requestedSourcePath && requestedSourcePath === requestedOutputPath) {
+      throw new Error(
+        "source_path is read-only. Choose a different output_path or omit source_path for an in-place edit.",
+      );
+    }
     projectId = await resolveTargetProjectId(canvasStore, scoped.key, requestedProjectId);
   } catch (error) {
-    if (pre) {
+    if (pre && !pre.existedBefore) {
       await upsertNodeOnCanvas(canvasStore, scoped.key, {
         projectId: pre.projectId,
         cardId: pre.cardId,
@@ -495,6 +500,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
   //   a fresh side-by-side card linked to the original, matching the in-card derived-node model.
   let requestedCardId = explicitCardId;
   let sourcePath = requestedSourcePath;
+  let targetCardPath: string | undefined;
   let derivedUpstreamCardId: string | undefined;
   let branchedFromCardId: string | undefined;
   const canvasSnap = await canvasStore.getCanvasState(scoped.key, projectId).catch(() => null);
@@ -519,13 +525,14 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       const existingPath = existingLayout.path;
       const existingDs = resolveUpstreamDesignSystemFromCanvasState(stateRec, [requestedCardId]);
       if (
+        (requestedSourcePath && existingPath === requestedSourcePath) ||
         shouldBranchDerivedArtifactCard({
           format,
           existingPath,
           requestedOutputPath,
           requestedDesignSystemId,
           existingDesignSystemId: existingDs?.designSystemId,
-          editMode,
+          editMode: requestedEditMode,
           targetSelector,
           prompt,
         })
@@ -536,8 +543,9 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           sourcePath = existingPath;
         }
         requestedCardId = pre && !pre.existedBefore ? pre.cardId : undefined;
-      } else if (!sourcePath && existingPath) {
-        sourcePath = existingPath;
+      } else {
+        targetCardPath = existingPath;
+        sourcePath ??= existingPath;
       }
     }
   }
@@ -554,10 +562,14 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
   const defaultExt = format === "document" ? "md" : "html";
   const outputPath =
     requestedOutputPath ??
-    (requestedCardId && !branchedFromCardId ? sourcePath : undefined) ??
-    (pre && !pre.existedBefore ? pre.filePath : undefined) ??
+    targetCardPath ??
+    (pre && !pre.existedBefore && pre.filePath !== sourcePath ? pre.filePath : undefined) ??
     `${defaultDir}/${slugifyFilePart(initialTitle, format)}-${randomUUID().slice(0, 6)}.${defaultExt}`;
 
+  // Only patch the file we are writing. A reference can seed generation, but
+  // never becomes a preview's destination or a new card's first version.
+  const referenceOnly = Boolean(sourcePath && sourcePath !== outputPath);
+  const editMode = referenceOnly ? "rewrite" : requestedEditMode;
   const placementX =
     typeof call.args._placementX === "number" && Number.isFinite(call.args._placementX)
       ? call.args._placementX
@@ -602,7 +614,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       title: initialTitle,
       kind: format,
       ...(prompt?.trim() ? { prompt: prompt.trim().slice(0, 2000) } : {}),
-      filePath: activeCardId && !branchedFromCardId ? sourcePath : undefined,
+      filePath: targetCardPath,
       ...(typeof placementX === "number" ? { x: placementX } : {}),
       ...(typeof placementY === "number" ? { y: placementY } : {}),
       ...(upstreamCardId ? { upstreamNodeId: upstreamCardId } : {}),
@@ -767,7 +779,6 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           const read = await canvasStore.readTextFile(scoped.key, existingReadPath);
           if (read.content.trim()) {
             existingContent = read.content;
-            if (!sourcePath) sourcePath = existingReadPath;
           }
         } catch {
           // Non-blocking: generate fresh if source file does not exist yet.
@@ -776,7 +787,12 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
 
       // Preserve a pre-edit baseline snapshot (v1) on the first revision of an existing card
       // so users can always roll back to the original version.
-      if (existingContent && sourcePath) {
+      const targetContent = referenceOnly
+        ? targetCardPath === outputPath
+          ? (await canvasStore.readTextFile(scoped.key, outputPath).catch(() => null))?.content
+          : undefined
+        : existingContent;
+      if (targetContent) {
         try {
           const existingManifest = await listArtifactVersions(
             canvasStore,
@@ -786,8 +802,8 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           if (existingManifest.versions.length === 0) {
             const baseline = await recordArtifactVersion(canvasStore, scoped.key, {
               cardId: cardIdForJob,
-              targetPath: sourcePath,
-              content: existingContent,
+              targetPath: outputPath,
+              content: targetContent,
               source: "initial",
               label: "修改前快照",
             });
@@ -796,7 +812,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
               cardId: cardIdForJob,
               title: initialTitle,
               kind: format,
-              filePath: sourcePath,
+              filePath: outputPath,
               status: "generating",
               statusText: "正在准备局部精修…",
               versionEntry: toCanvasVersionSnapshot(baseline) as unknown as LoomCanvasRecord,
@@ -1396,6 +1412,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       }
 
       const trySurgicalPatch =
+        !referenceOnly &&
         !upstreamProcessState?.hasAnyUserModification &&
         shouldUseSurgicalPatch({
           existingContent,
@@ -1626,7 +1643,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         // handles targeted surgical patching (with strict safety barrier) OR streaming HTML/deck
         // assembly + concurrent image/video hydration + late video backfill.
         const production = await executeUnifiedArtifactProduction({
-          source: existingContent?.trim() ? "canvas-edit" : "chat",
+          source: !referenceOnly && existingContent?.trim() ? "canvas-edit" : "chat",
           format,
           runtime,
           runModel,
@@ -1888,10 +1905,10 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           cardId: cardIdForJob,
           targetPath: saved.path,
           content: generatedBody,
-          source: usedSurgicalPatch ? "surgical-patch" : existingContent ? "rewrite" : "initial",
+          source: usedSurgicalPatch ? "surgical-patch" : targetContent ? "rewrite" : "initial",
           label: usedSurgicalPatch
             ? `局部精修 (${surgicalPatchCount} 处)`
-            : existingContent
+            : targetContent
               ? "重新生成"
               : "初始生成",
         });
@@ -2013,9 +2030,10 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             ...(l1WebpageEntry?.route.isAppUi
               ? {
                   qaProfile: {
-                    route: existingContent?.trim()
-                      ? ("app-edit-patch" as const)
-                      : ("app-ui" as const),
+                    route:
+                      !referenceOnly && existingContent?.trim()
+                        ? ("app-edit-patch" as const)
+                        : ("app-ui" as const),
                     preserveNativeMotion: false,
                     verifyReferenceFidelity: true,
                     sectionOnly: false,
@@ -2367,7 +2385,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             cardId: cardIdForJob,
             title: initialTitle,
             kind: format,
-            filePath: sourcePath ?? outputPath,
+            filePath: outputPath,
             status: "done",
             phase: "updated",
           }).then((restoredCard) =>

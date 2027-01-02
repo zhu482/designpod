@@ -35,7 +35,7 @@ export interface LocalCliMediaAdapterDeps {
   readonly execFileImpl: (
     file: string,
     args: readonly string[],
-    opts: { env: NodeJS.ProcessEnv; timeout: number; cwd?: string },
+    opts: { env: NodeJS.ProcessEnv; timeout: number; cwd?: string; signal?: AbortSignal },
   ) => Promise<{ stdout: string; stderr: string }>;
   readonly spawnImpl: (
     command: string,
@@ -43,6 +43,7 @@ export interface LocalCliMediaAdapterDeps {
     opts: {
       cwd: string;
       env: NodeJS.ProcessEnv;
+      signal?: AbortSignal;
       shell: false;
       stdio: ["pipe", "pipe", "pipe"];
     },
@@ -788,7 +789,9 @@ async function runCodexImageGeneration(
       const args = candidateModel ? [...baseArgs, "--model", candidateModel] : [...baseArgs];
       try {
         stdout = await new Promise<string>((resolvePromise, rejectPromise) => {
+          input.signal?.throwIfAborted();
           const child = deps.spawnImpl(codexBin, args, {
+            signal: input.signal,
             cwd: workDir,
             env,
             shell: false,
@@ -968,7 +971,9 @@ async function runGrokMediaGeneration(
       ];
       try {
         stdout = await new Promise<string>((resolvePromise, rejectPromise) => {
+          imageInput?.signal?.throwIfAborted();
           const child = deps.spawnImpl(grokBin, grokArgs, {
+            signal: imageInput?.signal,
             cwd: workDir,
             env,
             shell: false,
@@ -1242,7 +1247,15 @@ export function createLocalCliMediaAdapter(
         providerId as ExtraMediaCliProviderId,
         input,
         await buildProviderEnv(providerId),
-        deps,
+        input.signal
+          ? {
+              ...deps,
+              execFileImpl: (file, args, opts) => {
+                input.signal?.throwIfAborted();
+                return deps.execFileImpl(file, args, { ...opts, signal: input.signal });
+              },
+            }
+          : deps,
       );
     },
     renderCliVideo: async (providerId, input) => {

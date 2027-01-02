@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -42,11 +43,14 @@ interface QueuedRenderWaiter {
   cleanup: () => void;
 }
 
+// agent-browser scopes tabs by session name across processes, while this queue
+// belongs to a single module instance. Share a session only within that pool.
+const poolId = randomBytes(6).toString("hex");
 const workerSlots: ThumbnailWorkerSlot[] = Array.from(
   { length: MAX_CONCURRENT_RENDERS },
   (_, index) => ({
     id: index,
-    sessionId: `loom-thumb-pool-${index}`,
+    sessionId: `loom-thumb-${poolId}-${index}`,
     busy: false,
     alive: false,
     idleTimer: null,
@@ -120,10 +124,13 @@ function scheduleWorkerIdleClose(slot: ThumbnailWorkerSlot, runner: ThumbnailBro
   slot.idleTimer = setTimeout(() => {
     slot.idleTimer = null;
     if (slot.busy || !slot.alive) return;
+    // Keep the slot leased until close finishes. A new open in the same
+    // session would otherwise race the previous idle timeout.
+    slot.busy = true;
     slot.alive = false;
-    void runner(slot.sessionId, ["close"], { quiet: true, timeoutMs: 5_000 }).catch(
-      () => undefined,
-    );
+    void runner(slot.sessionId, ["close"], { quiet: true, timeoutMs: 5_000 })
+      .catch(() => undefined)
+      .finally(() => releaseWorkerSlot(slot, runner));
   }, WORKER_IDLE_CLOSE_MS);
   slot.idleTimer.unref?.();
 }

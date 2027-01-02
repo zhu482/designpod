@@ -1,3 +1,5 @@
+import type { PosterBrief } from "./poster-brief.prompt.js";
+import { creativeIntent, selectiveImagePrompt } from "./poster-brief.prompt.js";
 import type { PosterConceptCard } from "./poster-ideation.js";
 import type { PosterReference } from "./poster-references.js";
 
@@ -11,13 +13,15 @@ import type { PosterReference } from "./poster-references.js";
  */
 
 export interface PosterPromptContext {
+  readonly brief?: PosterBrief | undefined;
+  readonly replicate?: boolean | undefined;
   readonly aspectRatio: string;
   readonly pureNoText: boolean;
   readonly wantsCutout: boolean;
   readonly brandPaletteHint?: string | undefined;
   /** Count of user-supplied real assets passed first in the image list. */
   readonly userAssetCount: number;
-  /** Count of searched reference images passed after user assets (0 or 1). */
+  /** Number of pinned or automatically selected style references. */
   readonly referenceCount: number;
   /** Hydrated winner reference (carries cloud `rawObject`, `dnaZh`, `paletteSummary`). */
   readonly chosenRef?: PosterReference | undefined;
@@ -99,20 +103,44 @@ export function buildMergedBanList(
 }
 
 /**
- * Universal Zero-Patch Figure-N Reference Adaptation Prompt (`track === "adapt_reference"`):
- * Lets the multimodal image generator inherit global color grading, tonal curve, paper/film
- * texture, typography craft, and text-image mask integration straight from Figure N's pixels,
- * while giving minimal entity-replacement instructions and 1-to-1 text-slot mappings.
- * Concrete `qaBanWords` stay strictly on the backend P0 QA Sentinel (zero pink-elephant leakage).
+ * Only an explicit replicate request can inherit the full layout.
+ * Specific QA ban words stay out of the image generation prompt.
  */
 export function composeReferenceAdaptationPrompt(
   card: PosterConceptCard,
   ctx: PosterPromptContext,
 ): string {
-  const refNum = ctx.userAssetCount + Math.max(1, ctx.referenceCount);
+  const refNum = ctx.chosenRef?.position ?? ctx.userAssetCount + Math.max(1, ctx.referenceCount);
   const noText = ctx.pureNoText || !card.wantsText;
   const parts: string[] = [];
 
+  if (!ctx.replicate) {
+    const brief = ctx.brief ?? {
+      idea: card.idea,
+      references: ctx.chosenRef ? [{ ...ctx.chosenRef, position: refNum }] : [],
+    };
+    parts.push(
+      selectiveImagePrompt(brief, describeAspect(ctx.aspectRatio), noText, ctx.brandPaletteHint),
+    );
+    if (card.subjects.length) parts.push(`画面主体：${card.subjects.join("、")}`);
+    if (card.visualProof?.length) parts.push(`卖点细节：${card.visualProof.join("、")}`);
+    if (card.visualChanges?.length) parts.push(card.visualChanges.map(sentence).join("\n"));
+    if (card.toneAdjust) parts.push(`光影色调：${card.toneAdjust}`);
+    if (noText) {
+      parts.push("画面内严禁出现任何文字、字母、数字或水印。");
+      if (ctx.wantsCutout) parts.push("主体轮廓清晰，背景干净便于抠图。");
+      else if (ctx.pureNoText) parts.push("留出低纹理的标题安全区。");
+    } else {
+      if (card.typographyLayout) parts.push(`文字排版：${card.typographyLayout}`);
+      const lines =
+        card.textSlots?.map((s) => `- ${cleanClause(s.slot)} → 「${s.text}」`) ??
+        buildCopyLines(card);
+      if (lines.length) parts.push(`只呈现以下文案：\n${lines.join("\n")}`);
+    }
+    return parts.filter(Boolean).join("\n\n");
+  }
+
+  parts.push(creativeIntent(ctx.brief ?? {}));
   parts.push(
     noText
       ? `基于图${refNum}进行创作，生成一张${describeAspect(ctx.aspectRatio)}的纯视觉作品（无任何文字）。`
@@ -123,8 +151,9 @@ export function composeReferenceAdaptationPrompt(
   if (ctx.userAssetCount > 0) {
     const assetLines: string[] = [];
     for (let i = 1; i <= ctx.userAssetCount; i += 1) {
+      const position = ctx.brief?.products?.[i - 1]?.position ?? i;
       assetLines.push(
-        `图${i}：用户真实产品/品牌素材——外观、比例、Logo 必须忠实保留，替换图${refNum}主体时自然融入图${refNum}原有光影与色偏，不得另画替代品。`,
+        `图${position}：用户真实产品/品牌素材——外观、比例、Logo 必须忠实保留，替换图${refNum}主体时自然融入图${refNum}原有光影与色偏，不得另画替代品。`,
       );
     }
     parts.push(`实拍素材锁定：\n${assetLines.join("\n")}`);
@@ -222,7 +251,8 @@ export function composePosterImagePrompt(
         : "";
     parts.push([subjectLine, proofLine].filter(Boolean).join("\n"));
   }
-  if (card.idea) parts.push(`创意核心：${sentence(card.idea)}`);
+  if (ctx.brief) parts.push(creativeIntent(ctx.brief));
+  if (card.idea && card.idea !== ctx.brief?.idea) parts.push(`创意核心：${sentence(card.idea)}`);
   if (card.subjectScene) parts.push(`具体画面：${sentence(card.subjectScene)}`);
   if (card.materialAndLight) parts.push(`镜头、光影与材质：${sentence(card.materialAndLight)}`);
 

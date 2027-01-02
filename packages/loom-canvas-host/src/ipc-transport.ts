@@ -350,6 +350,7 @@ export function createIpcCanvasTransport(
           const task = await backend.generateMedia(payload);
           return jsonResponse(toJsonValue(task), 202);
         } catch (error) {
+          const status = error instanceof Error && "status" in error ? Number(error.status) : 0;
           return jsonResponse(
             {
               ok: false,
@@ -358,7 +359,7 @@ export function createIpcCanvasTransport(
                 message: error instanceof Error ? error.message : String(error),
               },
             },
-            400,
+            Number.isInteger(status) && status >= 400 && status <= 599 ? status : 503,
           );
         }
       }

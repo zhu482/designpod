@@ -57,6 +57,11 @@ interface CameraState {
 const IMAGE_FADE_MS = 240;
 const DRAG_THRESHOLD_PX = 4;
 /**
+ * Fixed column count used when streaming incremental non-Atlas search/subject results so
+ * appending new batches strictly extends the bottom without shifting any existing tile.
+ */
+const STREAMING_LOCKED_COLS = 18;
+/**
  * Switch from 128px Sprite Atlas cell to full HD thumbnail whenever a card reaches >= 130px wide
  * on screen (~10 columns or closer on desktop), keeping zoomed-in viewing razor-sharp.
  */
@@ -254,7 +259,24 @@ export const VisualGalleryCanvas = memo(function VisualGalleryCanvas({
     if (bg) themeColorsRef.current.bg = bg;
   }, []);
 
-  const layout: SolidWallLayoutResult = useMemo(() => computeSolidWallLayout(items), [items]);
+  // Latch streaming layout per filterSignature so even the final appended batch keeps the exact
+  // same locked columns and top anchor (0 layout jumps from first batch to completion).
+  const streamingFilterSigRef = useRef<string | null>(null);
+  if (hasMoreExpansion) {
+    streamingFilterSigRef.current = filterSignature;
+  } else if (streamingFilterSigRef.current !== filterSignature) {
+    streamingFilterSigRef.current = null;
+  }
+  const isStreamingLayout = hasMoreExpansion || streamingFilterSigRef.current === filterSignature;
+
+  const layout: SolidWallLayoutResult = useMemo(
+    () =>
+      computeSolidWallLayout(
+        items,
+        isStreamingLayout ? { lockedCols: STREAMING_LOCKED_COLS, infiniteWrap: false } : undefined,
+      ),
+    [items, isStreamingLayout],
+  );
   const layoutRef = useRef<SolidWallLayoutResult>(layout);
   layoutRef.current = layout;
 
@@ -461,15 +483,13 @@ export const VisualGalleryCanvas = memo(function VisualGalleryCanvas({
         cam.zoom = cam.targetZoom;
       }
 
-      if (hasMoreRef.current && now - lastNeedCheckRef.current >= 160) {
+      if (hasMoreRef.current && now - lastNeedCheckRef.current >= 220) {
         const view = computeCameraViewRect();
         const b = curLayout.bounds;
-        const nearEdge =
-          view.minX <= b.minX + 420 ||
-          view.maxX >= b.maxX - 420 ||
-          view.minY <= b.minY + 420 ||
-          view.maxY >= b.maxY - 420;
-        if (nearEdge) {
+        // Streaming appends strictly extend the bottom edge; only request more when the viewport
+        // approaches the bottom so idle zoomed-out walls never chain-fetch endlessly.
+        const nearBottom = view.maxY >= b.maxY - 650;
+        if (nearBottom) {
           lastNeedCheckRef.current = now;
           onNeedMoreRef.current(240);
         }
@@ -527,6 +547,7 @@ export const VisualGalleryCanvas = memo(function VisualGalleryCanvas({
       );
 
       const visibleUrls = new Set<string>();
+      const visibleSheets = new Set<number>();
       const mutedColor = themeColorsRef.current.muted;
       const ringColor = themeColorsRef.current.ring;
       const hoveredKey = hoveredKeyRef.current;
@@ -600,16 +621,19 @@ export const VisualGalleryCanvas = memo(function VisualGalleryCanvas({
           : rawThumb
             ? resolveInspirationImageUrl(rawThumb)
             : "";
+        const priority = Math.hypot(worldX + worldW * 0.5 - cam.x, worldY + worldH * 0.5 - cam.y);
         const atlasSlot = atlasMap?.get(item.id);
-        const atlasSheet =
-          atlasSlot && atlasCache ? atlasCache.getOrLoad(atlasSlot.sheetIdx) : null;
+        let atlasSheet = null;
+        if (atlasSlot && atlasCache) {
+          visibleSheets.add(atlasSlot.sheetIdx);
+          atlasSheet = atlasCache.getOrLoad(atlasSlot.sheetIdx, priority);
+        }
 
         // Upgrade to full HD thumbnail whenever card width >= 130px (~10 cols or closer)
         const needsIndividualThumb = !atlasSlot || screenTileW >= HD_UPGRADE_MIN_SCREEN_PX;
         let cached = null;
         if (needsIndividualThumb && url) {
           visibleUrls.add(url);
-          const priority = Math.hypot(worldX + worldW * 0.5 - cam.x, worldY + worldH * 0.5 - cam.y);
           cached = cache.getOrQueue(url, priority, desiredDecodeWidth);
         }
 
@@ -767,8 +791,9 @@ export const VisualGalleryCanvas = memo(function VisualGalleryCanvas({
         ctx.clip();
 
         const atlasSlot = atlasMap?.get(item.id);
+        if (atlasSlot) visibleSheets.add(atlasSlot.sheetIdx);
         const atlasSheet =
-          atlasSlot && atlasCache ? atlasCache.getOrLoad(atlasSlot.sheetIdx) : null;
+          atlasSlot && atlasCache ? atlasCache.getOrLoad(atlasSlot.sheetIdx, 0) : null;
         if (atlasSheet && atlasSlot) {
           drawCoverSubRect(
             ctx,
@@ -820,6 +845,7 @@ export const VisualGalleryCanvas = memo(function VisualGalleryCanvas({
         lens.present(drawCanvas, curvature, velShiftRef.current.x, velShiftRef.current.y);
       }
 
+      atlasCache?.flushQueue(visibleSheets);
       cache.flushQueue(visibleUrls);
 
       if (cameraMoving || stillAnimating || anyFadingIn || anyShimmering || hoverAnimating) {

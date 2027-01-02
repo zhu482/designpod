@@ -251,6 +251,84 @@ describe("ProjectFilesDrawer + InspirationDrawerTab", () => {
     expect(onOpenInspiration).toHaveBeenCalledTimes(1);
   });
 
+  it("stages a real style file in chat, never publishes context for rejected or unreadable images", async () => {
+    const original = "https://example.invalid/original.png";
+    const image = {
+      base64:
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+      contentType: "image/png",
+    };
+    const read = vi.fn(async () => image);
+    const backend = createMockBackend({
+      getInspirationOriginalUrl: async () => original,
+      fetchInspirationOriginalImage: read,
+      writeFile: vi.fn(async ({ path }: { path: string }) => ({
+        path,
+        size: 68,
+        mtimeMs: 1,
+        mimeType: "image/png",
+      })),
+    });
+    const attach = vi.fn(async (_files: File[]) => {});
+    const context = vi.fn();
+    const notices = vi.fn();
+    window.addEventListener("loom:toast", notices);
+    window.addEventListener("loom:stage-composer-context", context);
+    try {
+      await act(async () => {
+        root.render(
+          <ProjectFilesDrawer
+            open
+            agentId="agent-1"
+            projectId="default"
+            locale="zh-CN"
+            backend={backend}
+            width={320}
+            onWidthChange={vi.fn()}
+            onClose={vi.fn()}
+            onStageChatAttachments={attach}
+          />,
+        );
+      });
+      await flushMicrotasks();
+      const tab = Array.from(
+        container.querySelectorAll<HTMLButtonElement>('.loom-assets-seg-tabs [role="tab"]'),
+      ).find((el) => el.textContent?.trim() === "灵感")!;
+      await act(async () => tab.click());
+      await flushMicrotasks();
+      async function cite() {
+        const btn = container.querySelector<HTMLButtonElement>(
+          '[data-testid="inspiration-card-vis-1"] [aria-label="引用给 AI"]',
+        )!;
+        await act(async () => btn.click());
+        await flushMicrotasks();
+      }
+      await cite();
+      expect(read).toHaveBeenCalledWith(expect.objectContaining({ url: original }));
+      expect(attach.mock.calls[0]?.[0][0]?.size).toBeGreaterThan(0);
+      expect(backend.writeFile).toHaveBeenCalledWith(
+        expect.objectContaining({ base64: image.base64, agentId: "agent-1" }),
+      );
+      expect(backend.addInspirationToCanvas).not.toHaveBeenCalled();
+      const ctx = context.mock.calls[0]![0].detail.hiddenContext;
+      expect(ctx).toContain(`inputs/references/${attach.mock.calls[0]![0][0]!.name}`);
+      expect(ctx).toContain("reference_roles 为 style");
+      attach.mockRejectedValueOnce(new Error("full"));
+      await cite();
+      expect(notices.mock.calls.at(-1)?.[0].detail).toMatchObject({
+        tone: "error",
+        message: expect.stringContaining("请重试"),
+      });
+      read.mockRejectedValue(new Error("offline"));
+      await cite();
+      expect(context).toHaveBeenCalledTimes(1);
+      expect(attach).toHaveBeenCalledTimes(2);
+    } finally {
+      window.removeEventListener("loom:stage-composer-context", context);
+      window.removeEventListener("loom:toast", notices);
+    }
+  });
+
   it("clicking a visual inspiration card adds it to canvas and dispatches locate + refresh events", async () => {
     const backend = createMockBackend();
     const onFilesMutated = vi.fn();
@@ -404,16 +482,16 @@ describe("ProjectFilesDrawer + InspirationDrawerTab", () => {
       );
       expect(focusSpy).toHaveBeenCalledWith({ designSystemId: "ds-ethereal" });
 
-      // Switching scope popover to "页面区块" queries web inspiration section scope
+      // Switching scope popover to "网站区块" queries web inspiration section scope
       await act(async () => {
         scopeBtn.click();
       });
       const sectionChip = Array.from(document.body.querySelectorAll(".loom-insp-filter-chip")).find(
-        (el) => el.textContent?.includes("页面区块"),
-      ) as HTMLButtonElement;
-      expect(sectionChip).not.toBeNull();
+        (el) => el.textContent?.includes("网站区块"),
+      );
+      expect(sectionChip).toBeInstanceOf(HTMLButtonElement);
       await act(async () => {
-        sectionChip.click();
+        (sectionChip as HTMLButtonElement).click();
       });
       await flushMicrotasks();
       expect(backend.searchWebInspiration).toHaveBeenCalledWith(

@@ -47,7 +47,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
    - **工作流编排**：build visual DAGs, convert canvas selections into workflows (\`canvas-to-workflow\`), embed & run inside canvas flow frames (\`workflow-to-canvas\`), or approve/rerun/cancel mid-run.
    - **轻量定时与通知渠道**：use \`schedule_*\` for lightweight routines, and **设置 → 通知渠道** (\`loom_notification\`) for Feishu / DingTalk / WeCom / Slack / Telegram / Webhook delivery.
    - **助手创作习惯**：review/confirm recurring visual & copy preferences in each assistant's **创作习惯** panel (\`loom_habits\`).
-   - **MCP 双向生态与内置应用库**：connect external SaaS/design tools in **应用与 MCP 连接** (built-in catalog includes MasterGo, Figma PAT/Desktop, Pixso, Lanhu, Google Stitch, Google Workspace CLI for Drive/Docs/Sheets/Slides/Gmail/Calendar, Feishu \`lark-cli\`, DingTalk \`dws\`, WeCom, Notion, Linear, GitHub, etc.). When a user asks whether an app is supported or wants to use an unconnected app, call \`find_tool\` and immediately invoke \`connect_app(app: "<id>")\` in the same turn so an interactive setup/connection card appears right in chat rather than replying with plain text only. External agents (Claude Code, Cursor, Codex, Antigravity) can connect to DesignPod via Streamable HTTP MCP at \`/api/mcp\` (12 \`designpod_*\` tools, \`?mode=readonly\` read-only mode, \`designpod://\` resources, and prompts, authenticated via OAuth 2.1 or API key).`,
+   - **MCP 双向生态与内置应用库**：connect external SaaS/design tools in **应用与 MCP 连接** (built-in catalog includes MasterGo, Figma PAT/Desktop, Pixso, Lanhu, Google Stitch, Google Workspace CLI for Drive/Docs/Sheets/Slides/Gmail/Calendar, Feishu \`lark-cli\`, DingTalk \`dws\`, WeCom, Notion, Linear, GitHub, etc.). When a user asks whether an app is supported or wants to use an unconnected app, call \`find_tool\` and immediately invoke \`connect_app(app: "<id>")\` in the same turn so an interactive setup/connection card appears right in chat rather than replying with plain text only. For local development, the repository provides the stdio \`@designpod/mcp-server\` entry point \`loom-mcp-server\`. External agents (Claude Code, Cursor, Codex, Antigravity) can connect to DesignPod via Streamable HTTP MCP at \`/api/mcp\` (12 \`designpod_*\` tools, \`?mode=readonly\` read-only mode, \`designpod://\` resources, and prompts, authenticated via OAuth 2.1 or API key).`,
   },
   {
     name: "DesignPod Web Design",
@@ -203,7 +203,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "DesignPod Skill Creator",
-    description: "Author local skills, assign bots & install marketplace（自建技能/市场安装）",
+    description: "Create, assign & install marketplace skills（本地技能创作/分配/市场安装）",
     body: `Help the user design, refine, persist, assign, and install Agent Skills cleanly while keeping DesignPod's three skill layers strictly isolated: **built-in skills**, **user local skills** (\`AgentSkill\`), and the **official marketplace** (NEVER mix uninstalled marketplace skills into local/active lists).
 
 1. Clarify only high-leverage unknowns:

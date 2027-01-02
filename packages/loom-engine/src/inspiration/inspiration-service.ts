@@ -287,10 +287,18 @@ export class LoomInspirationService {
   }
 
   getRecentVisualPicks(limit = 100): string[] {
-    return this.recentPicks.getRecentIds("visual-reference", limit);
+    return this.recentPicks.getRecentIds("visual-adopted", limit);
   }
 
   recordRecentVisualPicks(ids: readonly string[]): void {
+    this.recentPicks.recordPicks("visual-adopted", ids);
+  }
+
+  getRecentVisualImpressions(limit = 100): string[] {
+    return this.recentPicks.getRecentIds("visual-reference", limit);
+  }
+
+  recordVisualImpressions(ids: readonly string[]): void {
     this.recentPicks.recordPicks("visual-reference", ids);
   }
 

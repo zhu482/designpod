@@ -39,6 +39,7 @@ export interface ApiImageRenderRequest {
   readonly quality?: string | undefined;
   readonly operation?: "cutout" | undefined;
   readonly referenceImages: readonly ReferenceImageInput[];
+  readonly signal?: AbortSignal | undefined;
   readonly fetchImpl?: FetchLike | undefined;
   readonly locale?: string | null | undefined;
 }
@@ -158,10 +159,12 @@ export async function fetchWithRetry(
 ): Promise<Response> {
   let lastError: unknown;
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    init.signal?.throwIfAborted();
     try {
+      const timeoutSignal = AbortSignal.timeout(IMAGE_REQUEST_TIMEOUT_MS);
       const response = await fetchImpl(url, {
         ...init,
-        signal: init.signal ?? AbortSignal.timeout(IMAGE_REQUEST_TIMEOUT_MS),
+        signal: init.signal ? AbortSignal.any([init.signal, timeoutSignal]) : timeoutSignal,
       });
       if (!isTransientStatus(response.status) || attempt === maxAttempts) {
         return response;
@@ -173,9 +176,15 @@ export async function fetchWithRetry(
       }
     } catch (error) {
       lastError = error;
-      if (attempt === maxAttempts) throw error;
+      if (
+        attempt === maxAttempts ||
+        init.signal?.aborted ||
+        (error instanceof Error && error.name === "AbortError")
+      )
+        throw error;
     }
-    await sleep(attempt * 1000);
+    await sleep(attempt * 1000, init.signal ?? undefined);
+    init.signal?.throwIfAborted();
   }
   throw lastError instanceof Error
     ? lastError
@@ -408,11 +417,11 @@ async function pollLoop<T>(opts: {
   const startedAt = Date.now();
   while (Date.now() - startedAt < opts.maxMs) {
     if (opts.signal?.aborted) {
-      throw new Error("Video generation cancelled.");
+      throw new Error("Media generation cancelled.");
     }
     await sleep(opts.pollIntervalMs, opts.signal);
     if (opts.signal?.aborted) {
-      throw new Error("Video generation cancelled.");
+      throw new Error("Media generation cancelled.");
     }
     const elapsedSec = Math.round((Date.now() - startedAt) / 1000);
     const done = await opts.check(elapsedSec);
@@ -617,6 +626,7 @@ export async function renderFalImage(req: ApiImageRenderRequest): Promise<ApiIma
     pollIntervalMs: 1_500,
     maxMs: IMAGE_REQUEST_TIMEOUT_MS,
     locale: req.locale,
+    signal: req.signal,
   });
   const url =
     firstStringUrl(result.images) || firstStringUrl(result.image) || firstStringUrl(result.output);
@@ -931,6 +941,7 @@ export async function renderReplicateImage(
     pollIntervalMs: 1_500,
     maxMs: IMAGE_REQUEST_TIMEOUT_MS,
     locale: req.locale,
+    signal: req.signal,
   });
   const url = firstStringUrl(output);
   if (!url) {
@@ -1124,6 +1135,7 @@ export async function renderKlingImage(req: ApiImageRenderRequest): Promise<ApiI
   const imageUrl = await pollLoop({
     maxMs: IMAGE_REQUEST_TIMEOUT_MS,
     pollIntervalMs: 1_500,
+    signal: req.signal,
     timeoutMessage: pickLoomText(
       req.locale,
       "可灵图像生成超时",
@@ -1438,6 +1450,7 @@ export async function renderDashScopeImage(
     1_500,
     undefined,
     req.locale,
+    req.signal,
   );
   const url = firstStringUrl(output.results);
   if (!url) {
@@ -1816,6 +1829,7 @@ export async function renderBflImage(req: ApiImageRenderRequest): Promise<ApiIma
   const sampleUrl = await pollLoop({
     maxMs: IMAGE_REQUEST_TIMEOUT_MS,
     pollIntervalMs: 1_200,
+    signal: req.signal,
     timeoutMessage: pickLoomText(req.locale, "BFL 图像生成超时", "BFL image generation timed out"),
     check: async () => {
       const pollResp = await fetchWithRetry(
@@ -2004,10 +2018,12 @@ async function pollRunwayTask(
   pollIntervalMs: number,
   onProgress?: (msg: string) => void,
   locale?: string | null,
+  signal?: AbortSignal,
 ): Promise<string> {
   return pollLoop({
     maxMs,
     pollIntervalMs,
+    signal,
     timeoutMessage: pickLoomText(
       locale,
       `Runway 任务超时 (${taskId})`,
@@ -2102,6 +2118,7 @@ export async function renderRunwayImage(req: ApiImageRenderRequest): Promise<Api
     1_500,
     undefined,
     req.locale,
+    req.signal,
   );
   const bytes = await downloadBinary(
     fetchImpl,
@@ -2206,10 +2223,12 @@ async function pollLumaGeneration(
   pollIntervalMs: number,
   onProgress?: (msg: string) => void,
   locale?: string | null,
+  signal?: AbortSignal,
 ): Promise<string> {
   return pollLoop({
     maxMs,
     pollIntervalMs,
+    signal,
     timeoutMessage: pickLoomText(
       locale,
       `Luma 生成超时 (${genId})`,
@@ -2296,6 +2315,7 @@ export async function renderLumaImage(req: ApiImageRenderRequest): Promise<ApiIm
     1_500,
     undefined,
     req.locale,
+    req.signal,
   );
   const bytes = await downloadBinary(
     fetchImpl,

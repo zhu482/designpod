@@ -301,6 +301,9 @@ export async function executeUnifiedArtifactProduction(
   }
 
   const resolvedImages = request.resolvedImages ?? new Map<string, string>();
+  // Planned slots are reserved even when ffmpeg or the video provider completes
+  // after the first HTML pass. Unknown empty shells still get removed.
+  const pendingVideoSlots = new Set(request.prePlannedVideoSpecs?.map((spec) => spec.slot));
   const resolvedVideos = request.resolvedVideos ?? new Map<string, ResolvedArtifactVideoAsset>();
 
   let persistedPath = request.mediaHost?.outputPath ?? "";
@@ -406,6 +409,7 @@ export async function executeUnifiedArtifactProduction(
       request.format === "webpage"
         ? (
             await postProcessGeneratedWebpageHtml(patchedHtml, {
+              pendingVideoSlots,
               designSystemText: request.designSystemMarkdown,
               track: request.webpageTrack,
             }).catch(() => ({ html: patchedHtml }))
@@ -493,6 +497,7 @@ export async function executeUnifiedArtifactProduction(
   const assembler = strategies.assembler ?? runStreamingHtmlArtifactGeneration;
   const skeletonStartAt = Date.now();
   const streamResult = await assembler({
+    pendingVideoSlots,
     runtime: request.runtime,
     runModel: request.runModel,
     botId: request.botId,
@@ -663,6 +668,7 @@ export async function executeUnifiedArtifactProduction(
       const ppStartAt = Date.now();
       html = (
         await postProcessGeneratedWebpageHtml(stage3.html, {
+          pendingVideoSlots,
           designSystemText: request.designSystemMarkdown,
           track: request.webpageTrack,
         }).catch(() => ({ html: stage3.html }))

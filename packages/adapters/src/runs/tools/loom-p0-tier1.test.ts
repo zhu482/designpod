@@ -286,7 +286,14 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
     expect(revised.ok).toBe(true);
     expect(revised.nodeId).toBe(created.nodeId);
     expect(prompts[1]).toContain("局部修改指令");
-    expect(prompts[1]).toContain("转化翻倍");
+    expect(prompts[1]).toContain("Q4 增长");
+    expect(prompts[1]).not.toContain("转化翻倍");
+    const saved = await getLoomServices(dataDir).canvasStore.readTextFile(
+      `${ctx.run.spaceId}::${ctx.bot.id}`,
+      String(revised.filePath),
+    );
+    expect(saved.content).toContain("<h1>终稿</h1>");
+    expect(saved.content).toContain("<h2>转化翻倍</h2>");
 
     // Still ONLY 1 card on canvas (zero duplicates!)
     const readRes = await runTool("loom_canvas_query", ctx, {
@@ -344,12 +351,14 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
       abort: vi.fn(async () => {}),
       async *run(req): AsyncIterable<AgentRuntimeEvent> {
         await new Promise((r) => setTimeout(r, 90));
-        if (req.prompt.includes("故事")) {
+        // Shared creative instructions may mention stories and slides. Route
+        // the fake model by the requested subject, as a real user would.
+        if (req.prompt.includes("深夜面馆小故事")) {
           yield {
             type: "text",
             text: "# 凌晨两点半的面馆\n\n雨落在招牌上，老板多加了一个溏心蛋。",
           };
-        } else if (req.prompt.includes("品牌路演") || req.prompt.includes("loom-slide")) {
+        } else if (req.prompt.includes("品牌路演")) {
           yield {
             type: "text",
             text: '<!DOCTYPE html><html><head><title>品牌路演</title></head><body><section class="loom-slide" data-loom-slide="1"><h1>路演</h1></section></body></html>',

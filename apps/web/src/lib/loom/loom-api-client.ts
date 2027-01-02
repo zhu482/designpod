@@ -2527,6 +2527,10 @@ export function createOdbLoomBackend(options: {
     searchDatavizInspiration: (input) => loomInspirationApi.searchDatavizInspiration(input),
     searchSlidesInspiration: (input) => loomInspirationApi.searchSlidesInspiration(input),
     addInspirationToCanvas: (input) => loomInspirationApi.addToCanvas(input),
+    getInspirationOriginalUrl: async (id) => {
+      const { item } = await loomInspirationApi.getGalleryItem(id);
+      return "imageUrls" in item ? item.imageUrls[0] : item.images[0]?.url;
+    },
     fetchInspirationOriginalImage: (input) => loomInspirationApi.fetchOriginalImage(input),
     resolveInspirationImageUrl: (raw) => resolveInspirationImageUrl(raw),
     resolveInspirationVideoUrl: (rawUrl) => loomInspirationApi.resolveInspirationVideoUrl(rawUrl),

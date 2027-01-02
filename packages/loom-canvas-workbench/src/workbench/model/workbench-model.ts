@@ -75,7 +75,7 @@ export type NativeMediaTask = {
   canvasDelivery?: { status: string; error?: string | null };
   taskId: string;
   clientRequestId?: string;
-  status: "queued" | "running" | "done" | "failed" | "interrupted";
+  status: "queued" | "running" | "done" | "failed" | "interrupted" | "cancelled";
   surface?: string;
   model?: string;
   aspect?: string;
@@ -130,7 +130,11 @@ export function nativeMediaTaskAsImageTask(
       task.file.intentionalStub ||
       task.file.usedStubFallback);
   const completed = task.status === "done" && !invalidResult;
-  const failed = task.status === "failed" || task.status === "interrupted" || invalidResult;
+  const failed =
+    task.status === "failed" ||
+    task.status === "interrupted" ||
+    task.status === "cancelled" ||
+    invalidResult;
   const path = completed && typeof task.file?.name === "string" ? task.file.name : "";
   const model = tracked.models?.[0] || (task.model?.includes("nano-banana") ? "gemini" : "gpt2");
   const ratio = (task.aspect || tracked.ratio || "1:1") as VisualRatio;

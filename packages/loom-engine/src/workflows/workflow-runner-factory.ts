@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, extname, isAbsolute, join, relative } from "node:path";
@@ -41,6 +41,8 @@ export interface LoomWorkflowMediaServiceLike {
   generate(input: {
     agentId: string;
     surface: "image" | "video";
+    clientRequestId?: string;
+    fallbackModels?: readonly string[];
     prompt: string;
     aspect?: string;
     model?: string;
@@ -140,23 +142,36 @@ export function createLoomWorkflowRunner(host: LoomWorkflowRuntimeHost): LoomWor
   const resolveMediaReferencePaths = async (
     compositeKey: string,
     rawPaths: readonly string[] | undefined,
+    required = false,
   ): Promise<string[]> => {
     if (!rawPaths || rawPaths.length === 0) return [];
     const wsRoot = host.canvasStore.getAgentWorkspaceRoot(compositeKey);
     const out: string[] = [];
     for (const raw of rawPaths) {
       const trimmed = typeof raw === "string" ? raw.trim() : "";
+      const missing = () =>
+        new Error(
+          pickLoomText(
+            getLocale(),
+            "工作流参考图不可用，请重新选择。",
+            "Workflow reference image unavailable. Select it again.",
+          ),
+        );
       if (!trimmed) continue;
       if (!isAbsolute(trimmed)) {
         try {
           const abs = await host.canvasStore.resolveSafeFilePath(compositeKey, trimmed);
+          if (!existsSync(abs) && required) throw missing();
           if (existsSync(abs) && !out.includes(trimmed)) out.push(trimmed);
         } catch {
-          // Skip invalid or missing relative path.
+          if (required) throw missing();
         }
         continue;
       }
-      if (!existsSync(trimmed)) continue;
+      if (!existsSync(trimmed)) {
+        if (required) throw missing();
+        continue;
+      }
       const rel = relative(wsRoot, trimmed).replace(/\\/g, "/");
       if (rel && !rel.startsWith("..") && !isAbsolute(rel)) {
         if (!out.includes(rel)) out.push(rel);
@@ -165,15 +180,16 @@ export function createLoomWorkflowRunner(host: LoomWorkflowRuntimeHost): LoomWor
       // Absolute reference image from asset cache or external temp dir: mirror into workspace refs.
       try {
         const safeName = basename(trimmed).replace(/[^a-zA-Z0-9._-]+/g, "_") || "ref.png";
-        const refRel = `workflows/refs/${safeName}`;
+        const bytes = await readFile(trimmed);
+        const refRel = `workflows/refs/${createHash("sha256").update(bytes).digest("hex").slice(0, 16)}-${safeName}`;
         const refAbs = await host.canvasStore.resolveSafeFilePath(compositeKey, refRel);
         if (!existsSync(refAbs)) {
           mkdirSync(join(refAbs, ".."), { recursive: true });
-          writeFileSync(refAbs, await readFile(trimmed));
+          writeFileSync(refAbs, bytes);
         }
         if (!out.includes(refRel)) out.push(refRel);
       } catch {
-        // Non-fatal if cache file cannot be mirrored.
+        if (required) throw missing();
       }
     }
     return out;
@@ -186,10 +202,15 @@ export function createLoomWorkflowRunner(host: LoomWorkflowRuntimeHost): LoomWor
     const locale = getLocale();
     const cleanAgent = sanitizeWorkflowSegment(input.agentId) ?? defaultAgent;
     const compositeKey = `${host.spaceKey}::${cleanAgent}`;
-    const safeRefImages = await resolveMediaReferencePaths(compositeKey, input.images);
+    const safeRefImages = await resolveMediaReferencePaths(
+      compositeKey,
+      input.images,
+      input.surface === "image",
+    );
     const baseMediaReq = {
       agentId: compositeKey,
       surface: input.surface,
+      ...(input.clientRequestId ? { clientRequestId: input.clientRequestId } : {}),
       prompt: input.prompt,
       ...(input.aspect ? { aspect: input.aspect } : {}),
       ...(input.resolution ? { resolution: input.resolution } : {}),
@@ -200,9 +221,17 @@ export function createLoomWorkflowRunner(host: LoomWorkflowRuntimeHost): LoomWor
     let task: Awaited<ReturnType<typeof host.mediaService.generate>>;
     if (input.model) {
       try {
-        task = await host.mediaService.generate({ ...baseMediaReq, model: input.model });
+        task = await host.mediaService.generate({
+          ...baseMediaReq,
+          model: input.model,
+          ...(input.surface === "image" ? { fallbackModels: [] } : {}),
+        });
       } catch (err) {
-        if (input.signal?.aborted) throw err;
+        if (
+          input.signal?.aborted ||
+          !(err instanceof Error && "code" in err && err.code === "MEDIA_MODEL_REMOVED")
+        )
+          throw err;
         // If a card's remembered media model or provider key was removed/disabled, fall back
         // transparently to the user's current default ready image/video model.
         task = await host.mediaService.generate(baseMediaReq);
@@ -781,6 +810,7 @@ export function createLoomWorkflowRunner(host: LoomWorkflowRuntimeHost): LoomWor
             const safeUpstreamImages = await resolveMediaReferencePaths(
               compositeKey,
               input.upstreamImagePaths,
+              input.modality === "image",
             );
             let mappedCanvasCardId = input.mappedCanvasCardId;
             if (input.deliverToCanvas && !mappedCanvasCardId && !input.batchIndex) {

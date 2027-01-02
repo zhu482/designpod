@@ -1510,12 +1510,12 @@ export async function extractWebDeepCaptureViaAgentBrowser(
           const stop = stops[i]!;
           await run(["eval", `window.scrollTo({ top: ${stop.y}, behavior: 'instant' })`]);
           await run(["wait", "520"]);
-          if (i === 1 || i === 3 || i === 6) {
-            // Catch scroll-triggered newsletter/promo/cookie popups before capturing
+          if (i === 0 || i === 1 || i === 3 || i === 6) {
+            // Catch late-hydrating hero cookie dialogs & scroll-triggered promo/chat popups before capturing
             try {
               await run(["eval", WEB_CLEAN_OVERLAYS_SCRIPT]);
             } catch {
-              // Best-effort mid-sweep overlay cleanup
+              // Best-effort overlay cleanup
             }
           }
           const rawShotPath = join(

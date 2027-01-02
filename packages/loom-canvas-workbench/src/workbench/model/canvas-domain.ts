@@ -115,6 +115,8 @@ export type TaskDraft = {
   autoReview?: boolean;
   planParameters?: Record<string, string | boolean>;
   models?: VisualModel[];
+  /** True only when the user explicitly picked a model in the card picker. */
+  modelExplicitlySelected?: boolean;
   visualBusiness?: VisualBusiness;
   visualStyleId?: string;
   visualAssetId?: string;

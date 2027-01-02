@@ -4938,10 +4938,12 @@ export function applyQueuedOp(
       typeof rawOp.filePath === "string" ? sanitizeWorkspaceRelativePath(rawOp.filePath) : null;
     if (!cardId) return null;
 
-    const targetImage = images.find(
-      (img) =>
-        (versionId && img.id === versionId) || (file && img.path === file) || img.id === cardId,
+    // Installing a newly edited file and selecting an existing sibling are distinct operations.
+    const owner = images.find((img) => img.id === cardId);
+    const selected = images.find((img) =>
+      versionId ? img.id === versionId : Boolean(file && img.path === file),
     );
+    const targetImage = rawOp.installEdit ? owner : (selected ?? owner);
     if (targetImage) {
       const siblingGroupKey =
         typeof targetImage.sourceInstanceId === "string" && targetImage.sourceInstanceId
@@ -4951,7 +4953,7 @@ export function applyQueuedOp(
             : null;
       const siblingGroupVal = siblingGroupKey ? targetImage[siblingGroupKey] : null;
 
-      if (siblingGroupKey && siblingGroupVal) {
+      if (siblingGroupKey && siblingGroupVal && !rawOp.installEdit && (selected || !file)) {
         const nextImages = images.map((img) => {
           if (img[siblingGroupKey] !== siblingGroupVal) return img;
           const isSelected = img.id === targetImage.id;
@@ -4982,7 +4984,10 @@ export function applyQueuedOp(
           return {
             ...img,
             path: nextPath,
-            isPrimary: true,
+            ...(siblingGroupKey ? {} : { isPrimary: true }),
+            ...(rawOp.installEdit
+              ? { status: "ready", error: "", ...(rawOp.taskId ? { taskId: rawOp.taskId } : {}) }
+              : {}),
             ...(appendedHistory.length > 0 ? { resultHistory: appendedHistory } : {}),
           };
         });
@@ -5139,6 +5144,31 @@ export function applyQueuedOp(
   }
 
   return null;
+}
+
+export class CanvasImageConflict extends Error {
+  constructor() {
+    super("The image was deleted or changed before delivery.");
+  }
+}
+
+export interface CanvasImagePrecondition {
+  readonly id: string;
+  readonly taskIds?: readonly string[] | undefined;
+  readonly path?: string | undefined;
+  readonly version?: string | undefined;
+}
+
+function checkImageOwnership(state: LoomCanvasRecord, guard: CanvasImagePrecondition): void {
+  const card = asNodeList(state.workbenchImages).find((item) => item.id === guard.id);
+  if (
+    !card ||
+    (guard.taskIds && !guard.taskIds.includes(String(card.taskId ?? ""))) ||
+    (guard.path !== undefined && guard.path !== (card.path ?? "")) ||
+    (guard.version !== undefined && guard.version !== (card.replacementRequestId ?? ""))
+  ) {
+    throw new CanvasImageConflict();
+  }
 }
 
 export class LoomCanvasStore {
@@ -5412,6 +5442,7 @@ export class LoomCanvasStore {
   }
 
   async patchCanvasState(input: {
+    imagePreconditions?: readonly CanvasImagePrecondition[] | undefined;
     agentId: string;
     projectId?: string | undefined;
     changes: LoomCanvasRecord;
@@ -5428,6 +5459,7 @@ export class LoomCanvasStore {
         input.locale,
       );
       const current = await this.readAndDrainLocked(root, targetProjectId, input.locale);
+      for (const guard of input.imagePreconditions ?? []) checkImageOwnership(current.state, guard);
       const nextState: LoomCanvasRecord = { ...current.state };
       for (const [key, localValue] of Object.entries(input.changes)) {
         const baseValue = input.base[key];

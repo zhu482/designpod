@@ -474,7 +474,25 @@ describe("Module 5: skills isolation, unified loom_skills & bilingual triggers",
     expect(byName.get("DesignPod Skill Creator")?.content).toContain('action: "install"');
 
     const odbSkills = BUILTIN_AGENT_SKILLS.filter((s) => s.name.startsWith("DesignPod "));
-    expect(odbSkills.length).toBe(15);
+    expect(odbSkills.map((skill) => skill.name).sort()).toEqual([
+      "DesignPod App Design",
+      "DesignPod Browser",
+      "DesignPod Design Review",
+      "DesignPod Figma",
+      "DesignPod Guide",
+      "DesignPod Motion Craft",
+      "DesignPod Music & Sound",
+      "DesignPod SVG Craft",
+      "DesignPod Skill Creator",
+      "DesignPod Slides",
+      "DesignPod UI Craft",
+      "DesignPod Video Production",
+      "DesignPod Visual Director",
+      "DesignPod Web Design",
+      "DesignPod Web QA",
+      "DesignPod Whiteboard",
+      "DesignPod Workflow Creator",
+    ]);
     for (const skill of odbSkills) {
       expect(/[\u4e00-\u9fff]/.test(skill.description)).toBe(true);
       expect(/[A-Za-z]/.test(skill.description)).toBe(true);

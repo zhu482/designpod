@@ -144,6 +144,7 @@ describe("poster-director (4-Node Creative Visual Closed Loop)", () => {
         const text =
           label === "spark"
             ? JSON.stringify({
+                creativeIdea: "礼盒投下一弯月影",
                 goal: "激发中秋礼赠客群的审美共鸣与早鸟下单",
                 tone: "克制温润的东方轻奢礼赠格调",
                 subjects: ["黑金中秋月饼礼盒", "切面月饼"],
@@ -222,14 +223,10 @@ describe("poster-director (4-Node Creative Visual Closed Loop)", () => {
     // 3. Hydrated ONLY the single chosen winner (#2) BEFORE Block 3 and relayed Block 2 pros/cons!
     expect(getGalleryItemAsync).toHaveBeenCalledTimes(1);
     expect(getGalleryItemAsync).toHaveBeenCalledWith("vis_2", "srch_live_999", 2);
-    expect(llmCalls[2]?.prompt).toContain(
-      "优点（默认原样保住）：暖白宣纸中轴构图与单束斜影契合东方仪式感",
-    );
-    expect(llmCalls[2]?.prompt).toContain(
-      "缺点（按需在实体替换或 toneAdjust 中修掉）：需清空青瓷花瓶与旧印章",
-    );
+    expect(llmCalls[2]?.prompt).toContain("可借特征：暖白宣纸中轴构图与单束斜影契合东方仪式感");
+    expect(llmCalls[2]?.prompt).toContain("规避风险：需清空青瓷花瓶与旧印章");
 
-    // 4. Final prompt inherits pixel tone + textSlots with ZERO pink-elephant ban leakage, while QA keeps forbiddenFromRef!
+    // 4. Final prompt follows the creative direction + textSlots with ZERO pink-elephant ban leakage, while QA keeps forbiddenFromRef!
     expect(res.track).toBe("adapt_reference");
     expect(res.candidateRefCount).toBe(6);
     expect(res.rankedReferences?.map((r) => [r.index, r.score])).toEqual([
@@ -238,7 +235,12 @@ describe("poster-director (4-Node Creative Visual Closed Loop)", () => {
     ]);
     expect(res.references).toHaveLength(1);
     expect(res.references[0]?.id).toBe("vis_2");
-    expect(res.prompt).toContain("全局继承（严格对齐图1像素本身）");
+    for (const text of [llmCalls[1]?.prompt, llmCalls[2]?.prompt, res.prompt]) {
+      expect(text).toContain("礼盒投下一弯月影");
+      expect(text).toContain("大红背景飘桂花配金色爆炸贴");
+    }
+    expect(res.prompt).not.toContain("全局继承");
+    expect(res.prompt).toContain("图1");
     expect(res.prompt).toContain("- 顶部居中主竖排大字位 → 「月相归圆」");
     expect(res.prompt).not.toContain("青瓷花瓶");
     expect(res.qaPlan?.expectedCopy).toEqual(
@@ -417,6 +419,95 @@ describe("poster-director (4-Node Creative Visual Closed Loop)", () => {
     expect(res.prompt).toContain("纯视觉作品（无任何文字）");
     expect(res.prompt).not.toContain("主标题「");
     expect(res.qaPlan?.mode).toBe("plate");
+  });
+
+  it("grounds each step in the product and combines only compatible features of one direction", async () => {
+    const image = {
+      name: "product.jpg",
+      mimeType: "image/jpeg" as const,
+      data: await makeTinyJpeg(),
+    };
+    const refs = ["日晷", "日晷", "纸雕", "日晷", "日晷"].map((directionIdea, i) => ({
+      id: String(i + 1),
+      title: "ref",
+      source: "personal",
+      origin: "personal-library" as const,
+      directionIdea,
+      image: { ...image, name: `ref${i + 1}.jpg` },
+    }));
+    const seen: string[][] = [];
+    const runtime = {
+      async *run(req: { runId: string; currentTurnImages?: { name: string }[] }) {
+        seen.push((req.currentTurnImages ?? []).map((img) => img.name));
+        const result = req.runId.startsWith("visual-ref-judge")
+          ? {
+              items: [
+                { index: 1, score: 95, feature: "lighting" },
+                { index: 2, score: 82, feature: "layout" },
+                { index: 3, score: 91, feature: "palette" },
+                { index: 4, score: 90, feature: "lighting" },
+                { index: 5, score: 69.9, feature: "typography" },
+              ],
+            }
+          : req.runId.startsWith("visual-creative-spark")
+            ? {
+                creativeIdea: "冰雕",
+                goal: "春茶上新",
+                subjects: ["冷萃茶"],
+                clicheToAvoid: "堆砌冰块",
+                aestheticQuery: "逆光",
+              }
+            : { changes: ["瓶身的影子指向正午"], textSlots: [{ slot: "顶部", text: "春茶" }] };
+        yield { type: "done", text: JSON.stringify(result) };
+      },
+    } as unknown as AgentRuntime;
+    const stageReference = vi.fn(async (ref: { id: string }) => `inputs/${ref.id}.jpg`);
+    const input = {
+      prompt: "冷萃茶新品海报",
+      products: [{ position: 1, image }],
+      preloadedCandidates: refs,
+      runtime,
+      runModel: {} as AgentRunModel,
+      enableInTests: true,
+      stageReference,
+    };
+    const result = await directPosterPrompt(input);
+    expect(seen).toEqual([
+      ["product.jpg"],
+      ["reference-candidates-contact-sheet.jpg", "product.jpg"],
+      ["product.jpg", "ref1.jpg", "ref2.jpg"],
+    ]);
+    expect(stageReference).toHaveBeenCalledTimes(2);
+    expect(result.references.map((r) => [r.id, r.role, r.position, r.path])).toEqual([
+      ["1", "lighting", 2, "inputs/1.jpg"],
+      ["2", "layout", 3, "inputs/2.jpg"],
+    ]);
+    expect(result.prompt).toContain("日晷");
+    expect(result.prompt).toContain("图2：只借光向");
+    expect(result.prompt).toContain("图3：只借构图");
+    expect(result.prompt).not.toContain("全局继承");
+    expect(result.prompt).not.toContain("纸雕");
+
+    const failed = await directPosterPrompt({
+      ...input,
+      stageReference: async () => {
+        throw new Error("write failed");
+      },
+    });
+    expect(failed.references).toEqual([]);
+    expect(failed.track).toBe("original_concept");
+    expect(failed.prompt).not.toContain("图2");
+    expect(failed.qaPlan?.referenceImage).toBeUndefined();
+
+    seen.length = 0;
+    const pinned = await directPosterPrompt({
+      ...input,
+      products: [{ position: 2, image }],
+      selectedStyles: [{ ...refs[0]!, role: "replicate", position: 1, path: "pinned.jpg" }],
+    });
+    expect(seen).toEqual([["product.jpg"], ["ref1.jpg", "product.jpg"]]);
+    expect(pinned.prompt).toContain("全局继承");
+    expect(pinned.prompt).toContain("图2：用户真实产品");
   });
 
   it("never prepends Selected choice or workflow acks into detailed tool prompts", () => {

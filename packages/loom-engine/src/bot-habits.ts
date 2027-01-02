@@ -2222,9 +2222,14 @@ export function readConfirmedLoomBotHabitDefaults(
   if (!existsSync(filePath)) return { imageRatio: null, exportFormat: null };
   try {
     const parsed = JSON.parse(readFileSync(filePath, "utf8")) as Partial<StoredBotHabitsFile>;
+    // Explicit toolbox choices take priority over confirmed prose. Inferred
+    // usage (observedDefaults) must never be promoted to a user preference.
+    const defaults = parsed.toolbox?.defaults;
+    const ratio = typeof defaults?.imageRatio === "string" ? defaults.imageRatio.trim() : "";
+    const format = typeof defaults?.exportFormat === "string" ? defaults.exportFormat.trim() : "";
     return {
-      imageRatio: extractRatioFromConfirmedImageRules(parsed.styleRules),
-      exportFormat: extractExportFromConfirmedRules(parsed.styleRules),
+      imageRatio: ratio || extractRatioFromConfirmedImageRules(parsed.styleRules),
+      exportFormat: format.toUpperCase() || extractExportFromConfirmedRules(parsed.styleRules),
     };
   } catch {
     return { imageRatio: null, exportFormat: null };

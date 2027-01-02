@@ -58,7 +58,7 @@ export function resolveAmbientPlaceholderStyle(
 }
 
 const MAX_WARMED_URLS = 600;
-const MAX_CONCURRENT_PRELOADS = 3;
+const MAX_CONCURRENT_PRELOADS = 6;
 const PRIORITY_GATE_MAX_HOLD_MS = 4_000;
 const warmedUrls = new Set<string>();
 const activePreloads = new Set<string>();
@@ -89,7 +89,7 @@ function pruneExpiredPriorityHolds(now: number): void {
   }
 }
 
-function scheduleLowPriorityWork(work: () => void): () => void {
+export function scheduleLowPriorityWork(work: () => void): () => void {
   if (typeof window === "undefined") return () => undefined;
   const win = window as Window & {
     requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
@@ -194,7 +194,7 @@ export function __resetPreloadSchedulerForTests(): void {
 
 /**
  * Warms a bounded batch of upcoming thumbnail URLs into the browser HTTP cache through a shared
- * concurrency-limited queue (max 3 in-flight) that yields to active above-the-fold images.
+ * concurrency-limited queue (max 6 in-flight) that yields to active above-the-fold images.
  */
 export function warmImageUrls(
   urls: readonly (string | null | undefined)[],

@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { auditRenderedDeckHtml } from "./deck-audit.js";
 import {
   auditDeckStatic,
@@ -16,7 +16,10 @@ import {
   buildSingleSlideOrchestratedInstructions,
   loadCombinedSlidesSvgCraftDirective,
 } from "./deck-director.js";
+import { disposeThumbnailWorkers } from "./render-html-thumbnail.js";
 import { buildSlidesGeneratorInstructions, loadSlidesCraftCoreDirective } from "./slides-craft.js";
+
+afterAll(() => disposeThumbnailWorkers());
 
 const SHELL_STYLE = `<style data-loom-deck-runtime="1">
 html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#141414}

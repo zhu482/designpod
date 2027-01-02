@@ -168,7 +168,11 @@ describe("P0 & P1 Loom enhancements", () => {
     });
     expect(turnCtx.projectMetaNote).toContain("<loom-project-meta");
     expect(turnCtx.projectMetaNote).toContain("打造极简硬件官网");
-    expect(turnCtx.projectMetaNote).toContain("Warm Ceramic");
+    // A project can carry legacy design metadata. Only explicit card bindings
+    // may influence a new turn, while the project's active decisions still apply.
+    expect(turnCtx.projectMetaNote).not.toContain("Warm Ceramic");
+    expect(turnCtx.projectMetaNote).not.toContain("ds-ceramic");
+    expect(turnCtx.projectMetaNote).toContain("保留浅灰陶土留白");
     expect(turnCtx.workflowHint).toContain("竞品视觉日报流");
 
     const delegation = buildLoomDelegationContextNote({ dataDir, spaceId, botId });

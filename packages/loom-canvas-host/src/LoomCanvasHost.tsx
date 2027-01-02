@@ -53,6 +53,7 @@ const ProjectFilesDrawerSlot = React.memo(function ProjectFilesDrawerSlot({
   onRevealFile,
   onFilesMutated,
   onOpenInspiration,
+  onStageChatAttachments,
   onDrawerClose,
 }: Pick<
   LoomCanvasHostProps,
@@ -66,6 +67,7 @@ const ProjectFilesDrawerSlot = React.memo(function ProjectFilesDrawerSlot({
   | "onRevealFile"
   | "onFilesMutated"
   | "onOpenInspiration"
+  | "onStageChatAttachments"
 > & {
   onDrawerClose?: () => void;
 }) {
@@ -138,6 +140,7 @@ const ProjectFilesDrawerSlot = React.memo(function ProjectFilesDrawerSlot({
         onRevealFile={onRevealFile}
         onFilesMutated={onFilesMutated}
         onOpenInspiration={onOpenInspiration}
+        onStageChatAttachments={onStageChatAttachments}
       />
     </div>
   );
@@ -402,6 +405,7 @@ export const LoomCanvasHost = React.memo(function LoomCanvasHost(props: LoomCanv
         onRevealFile={props.onRevealFile}
         onFilesMutated={props.onFilesMutated}
         onOpenInspiration={props.onOpenInspiration}
+        onStageChatAttachments={props.onStageChatAttachments}
         onDrawerClose={clearReferenceSelection}
       />
       <div className="loom-canvas-stage">

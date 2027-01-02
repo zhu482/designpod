@@ -33,6 +33,7 @@ export interface LoomWorkflowCanonicalArtifactInput {
   readonly workflowId: string;
   readonly runId: string;
   readonly nodeId: string;
+  readonly loopCount?: number | undefined;
   readonly batchIndex: number;
   readonly modality: LoomWorkflowArtifactModality;
   readonly title: string;
@@ -118,6 +119,7 @@ export interface LoomWorkflowRunnerDeps {
     signal?: AbortSignal | undefined;
   }) => Promise<readonly LoomWorkflowCanvasCardInfo[]>;
   readonly generateMedia?: (input: {
+    clientRequestId?: string;
     agentId: string;
     surface: "image" | "video";
     prompt: string;

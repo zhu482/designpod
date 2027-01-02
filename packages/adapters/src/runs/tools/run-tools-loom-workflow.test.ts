@@ -406,14 +406,15 @@ describe("deferred Step 2 loom tools bridge", () => {
     const listedNames = new Set(listed.map((tool) => tool.name));
     const deferredNames = new Set(deferred.map((tool) => tool.name));
 
-    const expectedDeferred = ["loom_doc", "loom_clip", "loom_skills"];
+    const expectedDeferred = ["loom_clip", "loom_skills"];
 
     for (const name of expectedDeferred) {
       expect(deferredNames.has(name)).toBe(true);
       expect(listedNames.has(name)).toBe(false);
     }
 
-    // loom_canvas, loom_webpage, loom_slides, loom_media and loom_workflow are Tier-1 core native tools
+    expect(listedNames.has("loom_doc")).toBe(true);
+    expect(deferredNames.has("loom_doc")).toBe(false);
     expect(listedNames.has("loom_canvas")).toBe(true);
     expect(listedNames.has("loom_webpage")).toBe(true);
     expect(listedNames.has("loom_slides")).toBe(true);

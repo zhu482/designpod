@@ -11,7 +11,7 @@ import {
   TEAM_CHAT_RULES_MAX_LENGTH,
   ThinkingLevelSchema,
 } from "@designpod/contracts";
-import { scheduleCreateBranch } from "./builtin-work.tool-definition.js";
+import { scheduleCreateBranch, schedulePromptGuidance } from "./builtin-work.tool-definition.js";
 
 const childRoutineTargetProperties = {
   bot_id: { type: "string", description: "Id of a bot in this space." },
@@ -425,7 +425,8 @@ export const fleetTools: ConnectorTool[] = [
   {
     name: "create_child_routine",
     description:
-      "Schedule a routine that wakes a bot in this space in its own thread. Identify it by bot_id or bot_name (exact). Repeats: cron or every/unit (min 1 minute), optionally until endAt. One-shot: runAt, delayMinutes, or delaySeconds. on: events, as in schedule_create.",
+      "Schedule a routine that wakes a bot in this space in its own thread. Identify it by bot_id or bot_name (exact). Repeats: cron or every/unit (min 1 minute), optionally until endAt. One-shot: runAt, delayMinutes, or delaySeconds. on: events, as in schedule_create. " +
+      schedulePromptGuidance,
     inputSchema: createChildRoutineInputSchema,
   },
   {

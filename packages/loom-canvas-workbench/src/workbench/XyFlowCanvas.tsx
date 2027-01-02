@@ -149,7 +149,7 @@ import {
 import { canInnerCanvasElementScroll } from "./canvas-scroll-policy";
 import { countSourceCardImageTasks } from "./image-generation-lineage";
 import type { TaskDraft } from "./model/canvas-domain";
-import { resolveVisualModelSelection } from "./visual-model-routing";
+import { resolveDraftVisualModel } from "./visual-model-routing";
 import "@xyflow/react/dist/style.css";
 import { canvasSelectionChrome } from "../locales/chrome";
 import {
@@ -377,7 +377,21 @@ function MiniMaxImageGeneratorNode({
   const closeResourcePicker = React.useCallback(() => setResourcePickerOpen(false), []);
   const selectedPromptImageRef = React.useRef<string | null>(null);
   const mediaCatalog = useCanvasMediaCatalog();
-  const selectedModel = resolveVisualModelSelection(draft.models?.[0], mediaCatalog);
+  const hasReferenceImages =
+    draft.attachments.some(
+      (attachment) => !attachment.validationError && attachment.mimeType.startsWith("image/"),
+    ) ||
+    Boolean(
+      primaryImage?.path &&
+        primaryImage.status !== "generating" &&
+        primaryImage.status !== "failed",
+    );
+  const selectedModel = resolveDraftVisualModel({
+    draftModel: draft.models?.[0],
+    explicit: draft.modelExplicitlySelected,
+    hasReferenceImages,
+    catalog: mediaCatalog,
+  });
   const modelOptions = mediaCatalog.image.map((model) => ({
     value: model.id,
     label: model.label,
@@ -1101,7 +1115,10 @@ function MiniMaxImageGeneratorNode({
                 resolution={selectedResolution}
                 resolutionOptions={VISUAL_RESOLUTIONS}
                 onModelChange={(model) =>
-                  onDraftPatch(instance.id, { models: [model as VisualModel] })
+                  onDraftPatch(instance.id, {
+                    models: [model as VisualModel],
+                    modelExplicitlySelected: true,
+                  })
                 }
                 onRatioChange={(ratio) =>
                   onDraftPatch(instance.id, {

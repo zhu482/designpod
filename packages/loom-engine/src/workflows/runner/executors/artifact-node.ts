@@ -264,12 +264,14 @@ async function executeCanonicalArtifactItem(params: {
       : "";
   const canonicalPrompt = mediaManifest ? `${item.prompt}\n\n${mediaManifest}` : item.prompt;
 
+  const loopCount = ctx.stepRuns[node.id]?.loopCount ?? 0;
   const res = await deps.generateCanonicalArtifact!({
     agentId: run.agentId || "default",
     ...(run.projectId ? { projectId: run.projectId } : {}),
     workflowId: run.workflowId,
     runId: run.id,
     nodeId: node.id,
+    ...(loopCount > 0 ? { loopCount } : {}),
     batchIndex,
     modality,
     title: item.title,
@@ -346,9 +348,17 @@ async function executeSingleMediaArtifact(params: {
     const mediaPrompt = wantsTransparent
       ? `${item.prompt}\n\n[Background requirement: isolated subject on a clean transparent background (PNG alpha cutout, no backdrop).]`
       : item.prompt;
+    const loopCount = ctx.stepRuns[node.id]?.loopCount ?? 0;
     const mediaRes = await deps.generateMedia({
       agentId: run.agentId || "default",
       surface: modality,
+      ...(modality === "image"
+        ? {
+            clientRequestId: encodeURIComponent(
+              JSON.stringify([run.id, node.id, loopCount, batchIndex]),
+            ),
+          }
+        : {}),
       prompt: mediaPrompt,
       ...(asString(node.config.aspect) ? { aspect: asString(node.config.aspect) } : {}),
       ...(asString(node.config.model) ? { model: asString(node.config.model) } : {}),

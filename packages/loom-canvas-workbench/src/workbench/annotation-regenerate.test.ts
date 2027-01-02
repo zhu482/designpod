@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import type { CanvasMediaSnapshot } from "../platform/media-catalog";
+import { configuredCanvasModels } from "../platform/media-catalog";
 import {
   buildAnnotationRegeneratePatch,
   buildAnnotationRegenerateTarget,
@@ -6,13 +8,10 @@ import {
 import {
   isVisualModelEnabled,
   normalizeVisualModelId,
+  resolveDraftVisualModel,
   resolveImageEditVisualModel,
   visualModelToNativeMediaModel,
 } from "./visual-model-routing";
-import {
-  configuredCanvasModels,
-  type CanvasMediaSnapshot,
-} from "../platform/media-catalog";
 
 const SAMPLE_CATALOG: CanvasMediaSnapshot = {
   ready: true,
@@ -51,13 +50,15 @@ describe("annotation-regenerate & visual model routing", () => {
 
   it("resolves enabled image-edit model for native IDs, uploaded images, disabled models, and t2i-only models", () => {
     expect(resolveImageEditVisualModel("codex-gpt-image-2", SAMPLE_CATALOG)).toBe("codex-gpt2");
-    expect(resolveImageEditVisualModel("grok-cli-imagine", SAMPLE_CATALOG)).toBe("grok-cli-imagine");
+    expect(resolveImageEditVisualModel("grok-cli-imagine", SAMPLE_CATALOG)).toBe(
+      "grok-cli-imagine",
+    );
     expect(resolveImageEditVisualModel("upload", SAMPLE_CATALOG)).toBe("codex-gpt2");
     expect(resolveImageEditVisualModel("video-editor", SAMPLE_CATALOG)).toBe("codex-gpt2");
     expect(resolveImageEditVisualModel("gpt2", SAMPLE_CATALOG)).toBe("codex-gpt2");
-    expect(
-      resolveImageEditVisualModel("doubao-seedream-3-0-t2i-250415", SAMPLE_CATALOG),
-    ).toBe("codex-gpt2");
+    expect(resolveImageEditVisualModel("doubao-seedream-3-0-t2i-250415", SAMPLE_CATALOG)).toBe(
+      "codex-gpt2",
+    );
 
     const withDefaultGrok: CanvasMediaSnapshot = {
       ...SAMPLE_CATALOG,
@@ -148,7 +149,54 @@ describe("annotation-regenerate & visual model routing", () => {
       "grok-cli-imagine",
       "gemini-3.1-flash-image-preview",
     ]);
-    expect(snapshot.image.find((m) => m.id === "gemini-3.1-flash-image-preview")?.default).toBe(false);
-    expect(resolveImageEditVisualModel("gemini-3.1-flash-image-preview", snapshot)).toBe("codex-gpt2");
+    expect(snapshot.image.find((m) => m.id === "gemini-3.1-flash-image-preview")?.default).toBe(
+      false,
+    );
+    expect(resolveImageEditVisualModel("gemini-3.1-flash-image-preview", snapshot)).toBe(
+      "codex-gpt2",
+    );
+  });
+
+  it("switches implicit t2i-only default to an image-edit model when references exist, while preserving explicit user choices", () => {
+    const t2iDefaultCatalog: CanvasMediaSnapshot = {
+      ...SAMPLE_CATALOG,
+      image: SAMPLE_CATALOG.image.map((item) => ({
+        ...item,
+        default: item.id === "doubao-seedream-3-0-t2i-250415",
+      })),
+    };
+    // Fresh card (or auto-filled with default t2i-only model) + reference image -> switches to i2i.
+    expect(
+      resolveDraftVisualModel({
+        draftModel: undefined,
+        hasReferenceImages: true,
+        catalog: t2iDefaultCatalog,
+      }),
+    ).toBe("codex-gpt2");
+    expect(
+      resolveDraftVisualModel({
+        draftModel: "doubao-seedream-3-0-t2i-250415",
+        explicit: false,
+        hasReferenceImages: true,
+        catalog: t2iDefaultCatalog,
+      }),
+    ).toBe("codex-gpt2");
+    // Explicit user choice of a t2i-only model is preserved verbatim so the backend reports incompatibility.
+    expect(
+      resolveDraftVisualModel({
+        draftModel: "doubao-seedream-3-0-t2i-250415",
+        explicit: true,
+        hasReferenceImages: true,
+        catalog: t2iDefaultCatalog,
+      }),
+    ).toBe("doubao-seedream-3-0-t2i-250415");
+    // Without reference images, keep the default t2i-only model.
+    expect(
+      resolveDraftVisualModel({
+        draftModel: "doubao-seedream-3-0-t2i-250415",
+        hasReferenceImages: false,
+        catalog: t2iDefaultCatalog,
+      }),
+    ).toBe("doubao-seedream-3-0-t2i-250415");
   });
 });

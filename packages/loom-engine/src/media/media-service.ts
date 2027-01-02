@@ -3,7 +3,8 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypt
 import { chmod, mkdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import http from "node:http";
 import { tmpdir } from "node:os";
-import path, { dirname, join } from "node:path";
+import path, { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import {
   computeCreationZonePlacement,
@@ -41,16 +42,16 @@ import {
   isDynamicCustomMediaProviderId,
   isLoomMediaCliProviderId,
 } from "@designpod/canvas-contracts/ipc";
-import { isProcessAlive, withAdvisoryFileLock } from "../atomic-fs.js";
 import type { LoomCanvasStore } from "../canvas-store.js";
-import { sanitizeWorkspaceRelativePath } from "../canvas-store.js";
-import { isDynamicRecord, isMissingFileError, writeFileAtomically } from "../fs-utils.js";
+import { CanvasImageConflict, sanitizeWorkspaceRelativePath } from "../canvas-store.js";
+import { isDynamicRecord } from "../fs-utils.js";
 import type { LoomEngineHost } from "../host.js";
 import { imageSizeOfBytes } from "../image-size.js";
 import { pickLoomText, resolveRequestLocale } from "../locale-utils.js";
 import type { LoomWorkspaceMediaOverridesView } from "../workspace-settings-reader.js";
+import { MediaTaskLedger, STARTUP_INTERRUPTED_ERROR_ZH } from "./media-task-ledger.js";
+import { assertReplay, isActive, needsImageDelivery, requestDigest } from "./media-task-policy.js";
 
-const STARTUP_INTERRUPTED_ERROR_ZH = "应用重启，生图任务已中断";
 const STARTUP_INTERRUPTED_ERROR_EN = "Image generation was interrupted because the app restarted";
 const execFileAsync = promisify(execFile);
 
@@ -228,7 +229,6 @@ import {
 } from "./provider-health.js";
 import { loomMediaRuntimeDefaults } from "./runtime.js";
 
-const MAX_PERSISTED_TASKS = 200;
 const BRIDGE_GENERATE_TIMEOUT_MS = 300_000;
 const BRIDGE_VIDEO_TIMEOUT_MS = 12 * 60 * 1000;
 const IMAGE_RECONCILE_STALE_MS = 330_000;
@@ -416,6 +416,7 @@ const EMPTY_SPEECH_CAPABILITY: LoomMediaSpeechCapability = {
 };
 
 export interface LoomMediaServiceDependencies {
+  readonly onImageSettled?: (agentId: string, projectId?: string) => void;
   /** Host callback that marks API keys as secrets. Falls back to the runtime default. */
   readonly host?: Pick<LoomEngineHost, "registerSecretValue">;
   /** OpenBot (or another host) supplies Codex and Grok CLI calls through this plug. */
@@ -452,11 +453,6 @@ export interface LoomMediaServiceDependencies {
   readonly resolveExternalCredentials?: () => Promise<
     Partial<Record<LoomMediaProviderId, ExternalMediaProviderCredential>>
   >;
-}
-
-interface PersistedTasksFile {
-  version: 1;
-  tasks: Array<LoomMediaTaskRecord & { ownerPid?: number }>;
 }
 
 function slugPrompt(prompt: string | undefined, fallback = "image"): string {
@@ -525,132 +521,6 @@ function buildUpdatedCanvasTarget(
   return merged;
 }
 
-function parseMediaProviderIdOrUndefined(raw: unknown): LoomMediaProviderId | undefined {
-  if (typeof raw !== "string") return undefined;
-  return findLoomMediaProvider(raw)?.id;
-}
-
-function parseTaskStatus(raw: unknown): LoomMediaTaskRecord["status"] | undefined {
-  switch (raw) {
-    case "queued":
-    case "running":
-    case "done":
-    case "failed":
-    case "interrupted":
-    case "cancelled":
-      return raw;
-    default:
-      return undefined;
-  }
-}
-
-function parsePersistedTaskRecord(value: unknown): LoomMediaTaskRecord | null {
-  if (!isDynamicRecord(value)) return null;
-  if (
-    typeof value.taskId !== "string" ||
-    typeof value.agentId !== "string" ||
-    typeof value.model !== "string"
-  ) {
-    return null;
-  }
-  const rawAudioMode: LoomMediaAudioMode | undefined =
-    value.audioMode === "music" || value.audioMode === "sfx" || value.audioMode === "speech"
-      ? value.audioMode
-      : undefined;
-  const provider =
-    parseMediaProviderIdOrUndefined(value.provider) ??
-    (rawAudioMode === "speech" && typeof value.provider === "string" && value.provider.trim()
-      ? (value.provider.trim() as LoomMediaProviderId)
-      : undefined);
-  const status = parseTaskStatus(value.status);
-  if (!provider || !status) return null;
-  if (typeof value.createdAt !== "string" || typeof value.updatedAt !== "string") return null;
-  const surface =
-    value.surface === "video" || value.surface === "image" || value.surface === "music"
-      ? value.surface
-      : undefined;
-  const routeReason: LoomMediaAudioRouteReason | undefined =
-    value.routeReason === "user_specified" ||
-    value.routeReason === "dedicated_music" ||
-    value.routeReason === "dedicated_voice" ||
-    value.routeReason === "llm_fallback" ||
-    value.routeReason === "fallback_chain"
-      ? value.routeReason
-      : undefined;
-  const routeSource: LoomMediaAudioRouteSource | undefined =
-    value.routeSource === "music" || value.routeSource === "voice" || value.routeSource === "llm"
-      ? value.routeSource
-      : undefined;
-  const progress = Array.isArray(value.progress)
-    ? value.progress.filter((item): item is string => typeof item === "string")
-    : undefined;
-  const file = (() => {
-    if (!isDynamicRecord(value.file)) return undefined;
-    if (typeof value.file.name !== "string" || typeof value.file.mime !== "string") {
-      return undefined;
-    }
-    return {
-      name: value.file.name,
-      ...(typeof value.file.path === "string" ? { path: value.file.path } : {}),
-      mime: value.file.mime,
-      ...(typeof value.file.width === "number" ? { width: value.file.width } : {}),
-      ...(typeof value.file.height === "number" ? { height: value.file.height } : {}),
-      ...(typeof value.file.bytes === "number" ? { bytes: value.file.bytes } : {}),
-    };
-  })();
-  const canvasDelivery = (() => {
-    if (!isDynamicRecord(value.canvasDelivery)) return undefined;
-    const rawDeliveryStatus = value.canvasDelivery.status;
-    if (
-      typeof value.canvasDelivery.nodeId !== "string" ||
-      (rawDeliveryStatus !== "pending" &&
-        rawDeliveryStatus !== "done" &&
-        rawDeliveryStatus !== "failed")
-    ) {
-      return undefined;
-    }
-    const deliveryStatus: "pending" | "done" | "failed" = rawDeliveryStatus;
-    return {
-      nodeId: value.canvasDelivery.nodeId,
-      status: deliveryStatus,
-      ...(typeof value.canvasDelivery.error === "string"
-        ? { error: value.canvasDelivery.error }
-        : {}),
-    };
-  })();
-  return {
-    taskId: value.taskId,
-    agentId: value.agentId,
-    ...(typeof value.projectId === "string" ? { projectId: value.projectId } : {}),
-    ...(typeof value.clientRequestId === "string"
-      ? { clientRequestId: value.clientRequestId }
-      : {}),
-    ...(surface ? { surface } : {}),
-    ...(rawAudioMode ? { audioMode: rawAudioMode } : {}),
-    ...(typeof value.voiceId === "string" ? { voiceId: value.voiceId } : {}),
-    ...(routeReason ? { routeReason } : {}),
-    ...(routeSource ? { routeSource } : {}),
-    status,
-    model: value.model,
-    provider,
-    ...(typeof value.prompt === "string" ? { prompt: value.prompt } : {}),
-    ...(typeof value.aspect === "string" ? { aspect: value.aspect } : {}),
-    ...(typeof value.resolution === "string" ? { resolution: value.resolution } : {}),
-    ...(typeof value.length === "number" ? { length: value.length } : {}),
-    ...(value.operation === "generate" || value.operation === "cutout"
-      ? { operation: value.operation }
-      : {}),
-    createdAt: value.createdAt,
-    updatedAt: value.updatedAt,
-    ...(progress ? { progress } : {}),
-    ...(file ? { file } : {}),
-    ...(typeof value.providerNote === "string" ? { providerNote: value.providerNote } : {}),
-    ...(typeof value.error === "string" ? { error: value.error } : {}),
-    ...(value.canvasDeliveryOwned === true ? { canvasDeliveryOwned: true } : {}),
-    ...(canvasDelivery ? { canvasDelivery } : {}),
-  };
-}
-
 function readBearerToken(headerValue: string | string[] | undefined): string {
   const raw = Array.isArray(headerValue) ? headerValue[0] : headerValue;
   if (!raw) return "";
@@ -668,12 +538,12 @@ function safeTokenEquals(a: string, b: string): boolean {
 export class LoomMediaService {
   readonly #canvas: LoomCanvasStore;
   readonly #configStore: LoomMediaConfigStore;
-  readonly #tasksPath: string;
-  #tasksLockQueue: Promise<void> = Promise.resolve();
+  readonly #tasks: MediaTaskLedger;
   readonly #deps: Required<
     Omit<
       LoomMediaServiceDependencies,
       | "host"
+      | "onImageSettled"
       | "cliAdapter"
       | "speechBridge"
       | "resolveSpaceMediaOverrides"
@@ -683,21 +553,9 @@ export class LoomMediaService {
   readonly #speechBridge?: LoomMediaSpeechBridge;
   readonly #resolveSpaceMediaOverrides?: LoomMediaServiceDependencies["resolveSpaceMediaOverrides"];
   readonly #resolveExternalCredentials?: LoomMediaServiceDependencies["resolveExternalCredentials"];
+  readonly #onImageSettled: LoomMediaServiceDependencies["onImageSettled"];
   readonly #bridgeToken = randomBytes(32).toString("hex");
 
-  #withTasksLock<T>(fn: () => Promise<T>): Promise<T> {
-    const next = this.#tasksLockQueue.then(fn, fn);
-    this.#tasksLockQueue = next.then(
-      () => undefined,
-      () => undefined,
-    );
-    return next;
-  }
-
-  #tasks = new Map<string, LoomMediaTaskRecord>();
-  #taskOwnerPids = new Map<string, number>();
-  #tasksFileMtimeMs: number | null = null;
-  #tasksLoaded = false;
   #inflightJobs = new Map<string, Promise<LoomMediaTaskRecord>>();
   #inflightControllers = new Map<string, AbortController>();
   #health = new LoomMediaProviderHealthTracker();
@@ -718,7 +576,7 @@ export class LoomMediaService {
       cipher,
       host,
     );
-    this.#tasksPath = join(userDataDir, "loom-media-tasks.json");
+    this.#tasks = new MediaTaskLedger(userDataDir, (id) => this.#inflightJobs.has(id));
     const cli = deps.cliAdapter ?? runtime.cliAdapter ?? unavailableCliAdapter;
     this.#deps = {
       probeCli: deps.probeCli ?? ((force) => cli.probe(force)),
@@ -759,6 +617,7 @@ export class LoomMediaService {
       renderApiMusic: deps.renderApiMusic ?? renderApiMusic,
       testApi: deps.testApi ?? testApiProviderConnection,
     };
+    this.#onImageSettled = deps.onImageSettled;
     this.#speechBridge = deps.speechBridge;
     this.#resolveSpaceMediaOverrides = deps.resolveSpaceMediaOverrides;
     this.#resolveExternalCredentials = deps.resolveExternalCredentials;
@@ -876,7 +735,7 @@ export class LoomMediaService {
   async getConfig(forceCliRefresh = false): Promise<LoomMediaConfigSnapshot> {
     await Promise.all([
       this.#configStore.ensureLoaded(),
-      this.#tasksLoaded ? Promise.resolve() : this.#loadTasks(),
+      this.#tasks.loaded ? Promise.resolve() : this.#loadTasks(),
     ]);
     return this.#withExternalCredentials(async () => {
       const cliStatus = await this.#deps.probeCli(forceCliRefresh);
@@ -1030,6 +889,14 @@ export class LoomMediaService {
       }
       return true;
     });
+    // A targeted lookup can recover a receipt after it has left the history window.
+    if (includeDone && filterIds) {
+      for (const id of filterIds) {
+        if (!id.startsWith("canvas-") || this.#tasks.has(id)) continue;
+        const receipt = await this.#tasks.readReceipt(id);
+        if (receipt?.agentId === query.agentId) tasks.push(receipt);
+      }
+    }
     return { tasks };
   }
 
@@ -1051,8 +918,12 @@ export class LoomMediaService {
       const taskId = input.clientRequestId
         ? this.#taskIdForClientRequest(input.agentId, input.clientRequestId)
         : randomUUID();
-      const existing = this.#tasks.get(taskId);
-      if (existing && existing.agentId === input.agentId) {
+      const digest = requestDigest(input);
+      const existing =
+        this.#tasks.get(taskId) ??
+        (input.clientRequestId ? await this.#tasks.readReceipt(taskId) : undefined);
+      if (existing) {
+        assertReplay(existing, input.agentId, digest);
         return existing;
       }
 
@@ -1177,11 +1048,17 @@ export class LoomMediaService {
           ...(input.canvasDelivery
             ? {
                 canvasDeliveryOwned: true,
-                canvasDelivery: { nodeId: input.canvasDelivery.nodeId, status: "pending" as const },
+                canvasDelivery: {
+                  nodeId: input.canvasDelivery.nodeId,
+                  status: "pending" as const,
+                  basePath: input.canvasDelivery.basePath,
+                  baseVersion: input.canvasDelivery.baseVersion,
+                },
               }
             : {}),
         };
-        await this.#putTask(record);
+        const prior = await this.#tasks.claim(record, digest);
+        if (prior) return prior;
         if (input.canvasDelivery?.kind === "audio") {
           await this.#markCanvasAudioNodeRunning(
             input.agentId,
@@ -1217,11 +1094,7 @@ export class LoomMediaService {
           const message = err instanceof Error ? err.message : String(err);
           return this.#finishTaskFailed(record.taskId, input, message);
         });
-        this.#inflightJobs.set(taskId, jobPromise);
-        void jobPromise.finally(() => {
-          this.#inflightJobs.delete(taskId);
-          this.#inflightControllers.delete(taskId);
-        });
+        this.#trackJob(taskId, jobPromise);
         return record;
       }
 
@@ -1360,12 +1233,18 @@ export class LoomMediaService {
         ...(input.canvasDelivery
           ? {
               canvasDeliveryOwned: true,
-              canvasDelivery: { nodeId: input.canvasDelivery.nodeId, status: "pending" as const },
+              canvasDelivery: {
+                nodeId: input.canvasDelivery.nodeId,
+                status: "pending" as const,
+                basePath: input.canvasDelivery.basePath,
+                baseVersion: input.canvasDelivery.baseVersion,
+              },
             }
           : {}),
       };
 
-      await this.#putTask(record);
+      const prior = await this.#tasks.claim(record, digest);
+      if (prior) return prior;
 
       if (surface === "video" && input.canvasDelivery?.kind === "video") {
         await this.#markCanvasVideoNodeRunning(
@@ -1419,14 +1298,19 @@ export class LoomMediaService {
         const message = err instanceof Error ? err.message : String(err);
         return this.#finishTaskFailed(record.taskId, input, message);
       });
-      this.#inflightJobs.set(taskId, jobPromise);
-      void jobPromise.finally(() => {
-        this.#inflightJobs.delete(taskId);
-        this.#inflightControllers.delete(taskId);
-      });
+      this.#trackJob(taskId, jobPromise);
 
       return record;
     });
+  }
+
+  #trackJob(taskId: string, job: Promise<LoomMediaTaskRecord>) {
+    this.#inflightJobs.set(taskId, job);
+    const cleanup = () => {
+      this.#inflightJobs.delete(taskId);
+      this.#inflightControllers.delete(taskId);
+    };
+    void job.then(cleanup, cleanup);
   }
 
   async cancelTask(
@@ -1435,17 +1319,10 @@ export class LoomMediaService {
     locale?: string | null,
   ): Promise<LoomMediaTaskRecord | null> {
     await this.#loadTasks();
-    const existing = this.#tasks.get(taskId);
-    if (!existing || existing.agentId !== agentId) return null;
-    if (
-      existing.status === "done" ||
-      existing.status === "failed" ||
-      existing.status === "cancelled"
-    ) {
-      return existing;
-    }
-    const controller = this.#inflightControllers.get(taskId);
-    controller?.abort();
+    const existing = this.#resolveTaskForAgent(agentId, taskId);
+    if (!existing) return null;
+    taskId = existing.taskId;
+    if (!isActive(existing)) return existing;
     const cancelReason = pickLoomText(locale, "已取消生成", "Generation cancelled");
     const cancelled: LoomMediaTaskRecord = {
       ...existing,
@@ -1462,7 +1339,12 @@ export class LoomMediaService {
           }
         : {}),
     };
-    await this.#putTask(cancelled);
+    const committed = await this.#putTask(cancelled);
+    if (committed.status !== "cancelled") return committed;
+    this.#inflightControllers.get(taskId)?.abort();
+    if (existing.surface === "image" && existing.canvasDelivery) {
+      await this.#markCanvasNodeFailed(committed, cancelReason);
+    }
     if (existing.surface === "video" && existing.canvasDelivery?.nodeId) {
       await this.#markCanvasVideoNodeFailed(
         existing.agentId,
@@ -1504,8 +1386,22 @@ export class LoomMediaService {
     },
   ): Promise<boolean> {
     await this.#loadTasks();
+    let delivered = false;
+    const targetProject = projectId ?? "default";
+    for (const task of [...this.#tasks.values()]) {
+      if (
+        task.agentId !== agentId ||
+        (task.projectId ?? "default") !== targetProject ||
+        !needsImageDelivery(task) ||
+        this.#inflightJobs.has(task.taskId) ||
+        options?.activeCardIds?.has(task.canvasDelivery!.nodeId)
+      )
+        continue;
+      const saved = await this.#deliverSavedImage(task, options?.locale);
+      if (saved.canvasDelivery?.status === "done") delivered = true;
+    }
     const current = await this.#canvas.getCanvasState(agentId, projectId).catch(() => null);
-    if (!current) return false;
+    if (!current) return delivered;
     const state = current.state ?? {};
     const images = asLoomList(state.workbenchImages);
     const basicNodes = asLoomList(state.workbenchBasicNodes);
@@ -1543,13 +1439,23 @@ export class LoomMediaService {
       };
       if (task) {
         if (task.status === "queued" || task.status === "running") {
-          if (
-            this.#inflightJobs.has(task.taskId) ||
-            isProcessAlive(this.#taskOwnerPids.get(task.taskId))
-          ) {
+          if (this.#inflightJobs.has(task.taskId) || this.#tasks.ownerAlive(task.taskId)) {
             firstPassImages.push(img);
             continue;
           }
+        }
+        if (
+          task.canvasDelivery &&
+          (task.canvasDelivery.nodeId !== id ||
+            task.canvasDelivery.status === "skipped" ||
+            needsImageDelivery(task) ||
+            (task.canvasDelivery.basePath !== undefined &&
+              task.canvasDelivery.basePath !== (img.path ?? "")) ||
+            (task.canvasDelivery.baseVersion !== undefined &&
+              task.canvasDelivery.baseVersion !== (img.replacementRequestId ?? "")))
+        ) {
+          firstPassImages.push(img);
+          continue;
         }
         if (task.status === "done" && task.file?.name) {
           imagesChanged = true;
@@ -1661,7 +1567,7 @@ export class LoomMediaService {
           (cutoutTask && this.#inflightJobs.has(cutoutTask.taskId)) ||
           (cutoutTask &&
             (cutoutTask.status === "queued" || cutoutTask.status === "running") &&
-            isProcessAlive(this.#taskOwnerPids.get(cutoutTask.taskId))),
+            this.#tasks.ownerAlive(cutoutTask.taskId)),
       );
       const isTaskTerminal = Boolean(
         cutoutTask &&
@@ -1712,8 +1618,7 @@ export class LoomMediaService {
       if (task) {
         if (
           (task.status === "queued" || task.status === "running") &&
-          (this.#inflightJobs.has(task.taskId) ||
-            isProcessAlive(this.#taskOwnerPids.get(task.taskId)))
+          (this.#inflightJobs.has(task.taskId) || this.#tasks.ownerAlive(task.taskId))
         ) {
           return node;
         }
@@ -1817,7 +1722,7 @@ export class LoomMediaService {
       return node;
     });
 
-    if (!imagesChanged && !basicChanged) return false;
+    if (!imagesChanged && !basicChanged) return delivered;
 
     const existingEdges = asLoomList(state.workbenchEdges);
     const nextEdges =
@@ -1853,6 +1758,17 @@ export class LoomMediaService {
         ...(projectId ? { projectId } : {}),
         changes,
         base,
+        imagePreconditions: images
+          .filter(
+            (img, index) =>
+              imagesChanged && typeof img.id === "string" && img !== nextImages[index],
+          )
+          .map((img) => ({
+            id: String(img.id),
+            taskIds: [String(img.taskId ?? "")],
+            path: String(img.path ?? ""),
+            version: String(img.replacementRequestId ?? ""),
+          })),
         expectedRevision: current.revision,
       });
       return true;
@@ -1866,16 +1782,22 @@ export class LoomMediaService {
     timeoutMs?: number,
     locale?: string | null,
   ): Promise<LoomMediaTaskRecord> {
-    const existing = this.#tasks.get(taskId);
+    const existing = this.#tasks.get(taskId) ?? (await this.#tasks.readReceipt(taskId));
     if (existing?.status === "cancelled") {
       return existing;
     }
     const resolvedTimeout =
-      timeoutMs ??
+      (timeoutMs && Number.isFinite(timeoutMs) ? timeoutMs : undefined) ??
       (existing?.surface === "video" ? BRIDGE_VIDEO_TIMEOUT_MS : BRIDGE_GENERATE_TIMEOUT_MS);
-    const inflight = this.#inflightJobs.get(taskId);
+    const controller = new AbortController();
+    const inflight =
+      this.#inflightJobs.get(taskId) ??
+      (existing && isActive(existing) ? this.#waitForPeer(taskId, controller.signal) : undefined);
     if (inflight) {
-      if (timeoutMs === 0 || timeoutMs === Number.POSITIVE_INFINITY) {
+      if (
+        (timeoutMs === 0 || timeoutMs === Number.POSITIVE_INFINITY) &&
+        this.#inflightJobs.has(taskId)
+      ) {
         return await inflight;
       }
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -1900,12 +1822,35 @@ export class LoomMediaService {
         ]);
       } finally {
         if (timer) clearTimeout(timer);
+        controller.abort();
       }
     }
     if (!existing) {
       throw new Error(pickLoomText(locale, `找不到任务 ${taskId}`, `Task not found: ${taskId}`));
     }
     return existing;
+  }
+
+  // A replay may be owned by a different process. Wait on the local ledger
+  // only for this server-side join. No active client or filesystem watcher is required.
+  async #waitForPeer(taskId: string, signal: AbortSignal): Promise<LoomMediaTaskRecord> {
+    let backoff = 30;
+    for (;;) {
+      await this.#loadTasks();
+      const task = this.#tasks.get(taskId) ?? (await this.#tasks.readReceipt(taskId));
+      if (!task) throw new Error("Missing media task record");
+      if (!isActive(task)) return task;
+      if (!this.#tasks.ownerAlive(taskId)) {
+        return this.#putTask({
+          ...task,
+          status: "interrupted",
+          updatedAt: new Date().toISOString(),
+          error: STARTUP_INTERRUPTED_ERROR_ZH,
+        });
+      }
+      await delay(backoff, undefined, { signal });
+      backoff = Math.min(backoff * 2, 1000);
+    }
   }
 
   #defaultModelIdForSurface(surface: "image" | "video" | "music"): string | undefined {
@@ -2103,12 +2048,31 @@ export class LoomMediaService {
 
     const canonicalRequested = canonicalizeLoomMediaModelId(requestedModel);
     const defaultCanonical = canonicalizeLoomMediaModelId(this.#defaultModelIdForSurface(surface));
-    const allowConfiguredFallbacks = !(
-      !isSpaceOverrideDefault &&
-      overrideFallbacks === undefined &&
-      canonicalRequested &&
-      canonicalRequested !== defaultCanonical
-    );
+    // Interactive clients send an explicit fallback list ([] pins one provider).
+    // Older integrations that omit the list retain subscription CLI failover.
+    const selectedImage =
+      surface === "image" && !isSpaceOverrideDefault && Boolean(canonicalRequested);
+    if (
+      selectedImage &&
+      !this.#modelSupportsRequest(primary, surface, operation, hasReferenceImages, locale)
+    ) {
+      throw new Error(
+        pickLoomText(
+          locale,
+          "所选模型不支持参考图，请选择支持图片编辑的模型。",
+          "This model does not support reference images. Choose an image editing model.",
+        ),
+      );
+    }
+    const allowConfiguredFallbacks =
+      selectedImage && overrideFallbacks !== undefined
+        ? Boolean(overrideFallbacks?.length)
+        : !(
+            !isSpaceOverrideDefault &&
+            overrideFallbacks === undefined &&
+            canonicalRequested &&
+            canonicalRequested !== defaultCanonical
+          );
 
     const chain: LoomMediaModelSpec[] = [primary];
     const seen = new Set<string>([primary.id]);
@@ -2140,7 +2104,7 @@ export class LoomMediaService {
     // transient CLI/API error (auth, timeout, network, rate limit), automatically fall back to
     // any other healthy & ready local subscription CLI that supports the exact same capability.
     // Never silently incur paid API billing from a free CLI unless explicitly configured above.
-    if (surface === "image") {
+    if (surface === "image" && overrideFallbacks === undefined) {
       const cliCatalog = getLoomMediaModelsCatalog().image.filter(
         (spec) => spec.transport === "cli",
       );
@@ -2222,24 +2186,27 @@ export class LoomMediaService {
     if (explicitId) {
       const found = this.#lookupModelSpec(explicitId, surface);
       if (found) return found;
-      throw new Error(
-        surface === "music"
-          ? pickLoomText(
-              locale,
-              `未知音乐模型：${requestedModel}`,
-              `Unknown music model: ${requestedModel}`,
-            )
-          : surface === "video"
+      throw Object.assign(
+        new Error(
+          surface === "music"
             ? pickLoomText(
                 locale,
                 `未知视频模型：${requestedModel}`,
                 `Unknown video model: ${requestedModel}`,
               )
-            : pickLoomText(
-                locale,
-                `未知生图模型：${requestedModel}`,
-                `Unknown image model: ${requestedModel}`,
-              ),
+            : surface === "video"
+              ? pickLoomText(
+                  locale,
+                  `未知视频模型：${requestedModel}`,
+                  `Unknown video model: ${requestedModel}`,
+                )
+              : pickLoomText(
+                  locale,
+                  `未知生图模型：${requestedModel}`,
+                  `Unknown image model: ${requestedModel}`,
+                ),
+        ),
+        { code: "MEDIA_MODEL_REMOVED" },
       );
     }
 
@@ -2574,6 +2541,15 @@ export class LoomMediaService {
       (value, index, list) =>
         typeof value === "string" && value.trim() && list.indexOf(value) === index,
     );
+    if (surface === "image" && imageUrls.length) {
+      throw new Error(
+        pickLoomText(
+          locale,
+          "请先将参考图导入项目，再使用项目文件生成。",
+          "Import URL references into the project before image generation.",
+        ),
+      );
+    }
     const prompt =
       input.prompt?.trim() ||
       (surface === "music"
@@ -2586,7 +2562,7 @@ export class LoomMediaService {
 
     const onProgress = (msg: string) => {
       if (signal?.aborted) return;
-      void this.#appendTaskProgress(initial.taskId, input, msg);
+      void this.#appendTaskProgress(initial.taskId, input, msg).catch(() => undefined);
     };
     const onProviderTaskId = (providerTaskId: string) => {
       if (signal?.aborted) return;
@@ -2604,7 +2580,7 @@ export class LoomMediaService {
         ...cur,
         providerTaskId: trimmed,
         updatedAt: new Date().toISOString(),
-      });
+      }).catch(() => undefined);
     };
 
     const renderWithModel = async (
@@ -2661,6 +2637,7 @@ export class LoomMediaService {
           resolution: input.resolution,
           operation: input.operation,
           referencePaths,
+          signal,
         });
       }
       const credentials = this.#configStore.resolveCredentials(spec.provider);
@@ -2671,6 +2648,7 @@ export class LoomMediaService {
         aspect: input.aspect,
         resolution: input.resolution,
         quality: input.quality,
+        ...(signal ? { signal } : {}),
         operation: input.operation,
         referenceImages,
         ...(locale != null ? { locale } : {}),
@@ -2692,6 +2670,11 @@ export class LoomMediaService {
           provider: activeModelSpec.provider,
           updatedAt: new Date().toISOString(),
         });
+      }
+      if (surface === "image") {
+        await this.#loadTasks();
+        const state = this.#tasks.get(initial.taskId);
+        if (state && !isActive(state)) return state;
       }
       if (signal?.aborted) {
         const existing = this.#tasks.get(initial.taskId);
@@ -2728,7 +2711,11 @@ export class LoomMediaService {
               "Temporary network or rate-limit hiccup, retrying once automatically…",
             ),
           );
-          await new Promise((resolve) => setTimeout(resolve, process.env.VITEST ? 20 : 1_500));
+          await delay(process.env.VITEST ? 20 : 1_500, undefined, { signal });
+          await this.#loadTasks();
+          const afterDelay = this.#tasks.get(initial.taskId);
+          if (afterDelay && !isActive(afterDelay)) return afterDelay;
+          signal?.throwIfAborted();
           try {
             rendered = await renderWithModel(activeModelSpec);
             this.#health.recordSuccess(activeModelSpec.provider);
@@ -2787,6 +2774,11 @@ export class LoomMediaService {
       throw lastError instanceof Error ? lastError : new Error(String(lastError));
     }
 
+    if (surface === "image") {
+      await this.#loadTasks();
+      const state = this.#tasks.get(initial.taskId);
+      if (state && !isActive(state)) return state;
+    }
     const primaryLabel = localizeMediaModel(primarySpec, locale).label;
     const resolvedProviderNote =
       activeModelSpec.id !== primarySpec.id
@@ -2816,6 +2808,25 @@ export class LoomMediaService {
           updatedAt: new Date().toISOString(),
         }
       );
+    }
+
+    if (surface === "image") {
+      const generated = await this.#putTask({
+        ...(this.#tasks.get(initial.taskId) ?? initial),
+        model: activeModelSpec.id,
+        provider: activeModelSpec.provider,
+        providerNote: resolvedProviderNote,
+        status: "done",
+        updatedAt: new Date().toISOString(),
+        file: {
+          name: saved.path,
+          path: saved.path,
+          mime,
+          bytes: rendered.bytes.length,
+          ...(size ? { width: size.width, height: size.height } : {}),
+        },
+      });
+      return this.#deliverSavedImage(generated, locale);
     }
 
     let deliveryError: string | undefined;
@@ -2860,18 +2871,6 @@ export class LoomMediaService {
           routeSource: "music",
           progress: latestProgress,
         },
-        locale,
-      );
-    } else if (input.canvasDelivery) {
-      deliveryError = await this.#deliverToCanvasImageNode(
-        input.agentId,
-        input.projectId,
-        initial.taskId,
-        input.canvasDelivery.nodeId,
-        saved.path,
-        size?.width,
-        size?.height,
-        input.clientRequestId,
         locale,
       );
     }
@@ -2925,17 +2924,31 @@ export class LoomMediaService {
     return `${requestedOutput.slice(0, -currentExt.length)}${suggestedExt}`;
   }
 
-  async #deliverToCanvasImageNode(
-    agentId: string,
-    projectId: string | undefined,
-    taskId: string,
-    nodeId: string,
-    outputPath: string,
-    naturalWidth?: number,
-    naturalHeight?: number,
-    clientRequestId?: string,
+  async #deliverSavedImage(
+    task: LoomMediaTaskRecord,
     locale?: string | null,
-  ): Promise<string | undefined> {
+  ): Promise<LoomMediaTaskRecord> {
+    if (!needsImageDelivery(task) || !task.file || !task.canvasDelivery) return task;
+    const result = await this.#deliverToCanvasImageNode(task, locale);
+    return this.#putTask({
+      ...task,
+      status: "done",
+      updatedAt: new Date().toISOString(),
+      canvasDelivery: {
+        ...task.canvasDelivery,
+        status: result === null ? "skipped" : result ? "failed" : "done",
+        error: result ?? undefined,
+      },
+    });
+  }
+
+  async #deliverToCanvasImageNode(
+    task: LoomMediaTaskRecord,
+    locale?: string | null,
+  ): Promise<string | null | undefined> {
+    const { agentId, projectId, taskId, clientRequestId } = task;
+    const { nodeId, basePath, baseVersion } = task.canvasDelivery!;
+    const { name: outputPath, width: naturalWidth, height: naturalHeight } = task.file!;
     try {
       const current = await this.#canvas.getCanvasState(agentId, projectId);
       const baseImages = asLoomList(current.state.workbenchImages);
@@ -2961,12 +2974,10 @@ export class LoomMediaService {
             })
             .catch(() => undefined);
         }
-        return pickLoomText(
-          locale,
-          "画布目标卡片已被删除，生成图片已保存在项目文件中",
-          "Target canvas card was deleted; the generated image was saved in project files",
-        );
+        return null;
       }
+      if (!matchesTaskId(target.taskId)) return null;
+      if (target.path === outputPath && target.status === "ready") return undefined;
       const fileUrl = buildLoomFileUrl(agentId, outputPath);
       const displaySize = resolveCanonicalImageCardSize({ naturalWidth, naturalHeight });
       const targetW = typeof target.width === "number" ? target.width : undefined;
@@ -3004,6 +3015,14 @@ export class LoomMediaService {
         return item;
       });
       await this.#canvas.patchCanvasState({
+        imagePreconditions: [
+          {
+            id: nodeId,
+            taskIds: legacyTaskId ? [taskId, legacyTaskId] : [taskId],
+            path: basePath,
+            version: baseVersion,
+          },
+        ],
         agentId,
         projectId,
         changes: { workbenchImages: nextImages },
@@ -3012,6 +3031,7 @@ export class LoomMediaService {
       });
       return undefined;
     } catch (error) {
+      if (error instanceof CanvasImageConflict) return null;
       return error instanceof Error
         ? error.message
         : pickLoomText(locale, "写入画布卡片失败", "Failed to write canvas card");
@@ -3704,9 +3724,31 @@ export class LoomMediaService {
     message: string,
   ): Promise<LoomMediaTaskRecord> {
     const existing = this.#tasks.get(taskId);
-    if (existing?.status === "cancelled") {
-      return existing;
-    }
+    if (existing && !isActive(existing)) return existing;
+    const failed: LoomMediaTaskRecord = {
+      ...(existing ?? {
+        taskId,
+        agentId: input.agentId,
+        createdAt: new Date().toISOString(),
+        model: input.model ?? "unknown",
+        provider: "unknown",
+      }),
+      status: "failed",
+      updatedAt: new Date().toISOString(),
+      error: message,
+      ...(input.canvasDelivery
+        ? {
+            canvasDelivery: {
+              ...existing?.canvasDelivery,
+              nodeId: input.canvasDelivery.nodeId,
+              status: "failed",
+              error: message,
+            },
+          }
+        : {}),
+    };
+    const committed = await this.#putTask(failed);
+    if (committed.status !== "failed") return committed;
     if (input.canvasDelivery?.kind === "video") {
       await this.#markCanvasVideoNodeFailed(
         input.agentId,
@@ -3724,59 +3766,27 @@ export class LoomMediaService {
         message,
       );
     } else if (input.canvasDelivery) {
-      await this.#markCanvasNodeFailed(
-        input.agentId,
-        input.projectId,
-        taskId,
-        input.canvasDelivery.nodeId,
-        message,
-        input.clientRequestId,
-      );
+      await this.#markCanvasNodeFailed(committed, message);
     }
-    const failed: LoomMediaTaskRecord = {
-      ...(existing ?? {
-        taskId,
-        agentId: input.agentId,
-        createdAt: new Date().toISOString(),
-        model: input.model ?? "unknown",
-        provider: "unknown",
-      }),
-      status: "failed",
-      updatedAt: new Date().toISOString(),
-      error: message,
-      ...(input.canvasDelivery
-        ? {
-            canvasDelivery: {
-              nodeId: input.canvasDelivery.nodeId,
-              status: "failed",
-              error: message,
-            },
-          }
-        : {}),
-    };
-    await this.#putTask(failed);
-    return failed;
+    return committed;
   }
 
-  async #markCanvasNodeFailed(
-    agentId: string,
-    projectId: string | undefined,
-    taskId: string,
-    nodeId: string,
-    message: string,
-    clientRequestId?: string,
-  ): Promise<void> {
+  async #markCanvasNodeFailed(task: LoomMediaTaskRecord, message: string): Promise<void> {
+    const { agentId, projectId, taskId, clientRequestId, canvasDelivery } = task;
+    if (!canvasDelivery) return;
+    const { nodeId, basePath, baseVersion } = canvasDelivery;
     try {
       const current = await this.#canvas.getCanvasState(agentId, projectId);
       const baseImages = asLoomList(current.state.workbenchImages);
       const legacyTaskId = clientRequestId ? `canvas-${clientRequestId}` : null;
       const matchesTaskId = (value: unknown): boolean =>
         value === taskId || (legacyTaskId !== null && value === legacyTaskId);
-      const hasTarget = baseImages.some((item) => item.id === nodeId);
+      const target = baseImages.find((item) => item.id === nodeId && matchesTaskId(item.taskId));
+      const hasTarget = Boolean(target);
       const hasMatchingCutoutSource = baseImages.some((item) => matchesTaskId(item.cutoutTaskId));
       if (!hasTarget && !hasMatchingCutoutSource) return;
       const nextImages = baseImages.map((item) => {
-        if (item.id === nodeId) {
+        if (item.id === nodeId && hasTarget) {
           const next: LoomCanvasRecord = {
             ...item,
             taskId,
@@ -3795,6 +3805,16 @@ export class LoomMediaService {
         return item;
       });
       await this.#canvas.patchCanvasState({
+        imagePreconditions: target
+          ? [
+              {
+                id: nodeId,
+                taskIds: [String(target.taskId)],
+                path: basePath ?? String(target.path ?? ""),
+                version: baseVersion ?? String(target.replacementRequestId ?? ""),
+              },
+            ]
+          : [],
         agentId,
         projectId,
         changes: { workbenchImages: nextImages },
@@ -3938,95 +3958,9 @@ export class LoomMediaService {
     return cardId;
   }
 
-  async #mergeTasksFromDiskLocked(recoverOrphans: boolean): Promise<{
-    dirty: boolean;
-    affectedTargets: Map<string, { agentId: string; projectId?: string }>;
-  }> {
-    const affectedTargets = new Map<string, { agentId: string; projectId?: string }>();
-    let dirty = false;
-    try {
-      const fileStat = await stat(this.#tasksPath).catch(() => null);
-      if (!fileStat) {
-        this.#tasksFileMtimeMs = null;
-        return { dirty: false, affectedTargets };
-      }
-      if (this.#tasksLoaded && !recoverOrphans && fileStat.mtimeMs === this.#tasksFileMtimeMs) {
-        return { dirty: false, affectedTargets };
-      }
-      const raw = await readFile(this.#tasksPath, "utf8");
-      const parsed = JSON.parse(raw);
-      if (isDynamicRecord(parsed) && parsed.version === 1 && Array.isArray(parsed.tasks)) {
-        for (const rawTask of parsed.tasks) {
-          const task = parsePersistedTaskRecord(rawTask);
-          if (!task) continue;
-          const ownerPid =
-            isDynamicRecord(rawTask) && typeof rawTask.ownerPid === "number"
-              ? rawTask.ownerPid
-              : undefined;
-          // Never overwrite an active task currently running inside THIS process with stale disk state.
-          if (this.#inflightJobs.has(task.taskId)) continue;
-          const existing = this.#tasks.get(task.taskId);
-          if (existing && Date.parse(existing.updatedAt) > Date.parse(task.updatedAt)) {
-            continue;
-          }
-          if (ownerPid) this.#taskOwnerPids.set(task.taskId, ownerPid);
-          if (
-            recoverOrphans &&
-            (task.status === "queued" || task.status === "running") &&
-            (!ownerPid || !isProcessAlive(ownerPid))
-          ) {
-            dirty = true;
-            const interruptedError = task.error ?? STARTUP_INTERRUPTED_ERROR_ZH;
-            this.#tasks.set(task.taskId, {
-              ...task,
-              status: "interrupted",
-              updatedAt: new Date().toISOString(),
-              error: interruptedError,
-              ...(task.canvasDelivery
-                ? {
-                    canvasDelivery: {
-                      ...task.canvasDelivery,
-                      status: "failed" as const,
-                      error: interruptedError,
-                    },
-                  }
-                : {}),
-            });
-            const targetKey = `${task.agentId}::${task.projectId ?? ""}`;
-            if (!affectedTargets.has(targetKey)) {
-              affectedTargets.set(targetKey, {
-                agentId: task.agentId,
-                ...(task.projectId ? { projectId: task.projectId } : {}),
-              });
-            }
-          } else {
-            this.#tasks.set(task.taskId, task);
-          }
-        }
-      }
-      this.#tasksFileMtimeMs = fileStat.mtimeMs;
-    } catch (error) {
-      if (!isMissingFileError(error) && !this.#tasksLoaded) {
-        this.#tasks.clear();
-      }
-    }
-    return { dirty, affectedTargets };
-  }
-
   async #loadTasks(): Promise<void> {
-    const initialLoad = !this.#tasksLoaded;
-    let affectedTargets = new Map<string, { agentId: string; projectId?: string }>();
-    await this.#withTasksLock(async () => {
-      await withAdvisoryFileLock(`${this.#tasksPath}.lock`, async () => {
-        const res = await this.#mergeTasksFromDiskLocked(initialLoad);
-        affectedTargets = res.affectedTargets;
-        if (res.dirty) await this.#persistTasksUnlocked();
-        if (initialLoad) {
-          this.#health.seedFromTasks(this.#tasks.values());
-        }
-        this.#tasksLoaded = true;
-      });
-    });
+    const { initialLoad, affectedTargets } = await this.#tasks.load();
+    if (initialLoad) this.#health.seedFromTasks(this.#tasks.values());
     if (affectedTargets.size > 0) {
       void Promise.allSettled(
         [...affectedTargets.values()].map((target) =>
@@ -4038,37 +3972,21 @@ export class LoomMediaService {
     }
   }
 
-  async #putTask(task: LoomMediaTaskRecord): Promise<void> {
-    await this.#withTasksLock(async () => {
-      await withAdvisoryFileLock(`${this.#tasksPath}.lock`, async () => {
-        await this.#mergeTasksFromDiskLocked(false);
-        this.#tasks.set(task.taskId, task);
-        this.#taskOwnerPids.set(task.taskId, process.pid);
-        while (this.#tasks.size > MAX_PERSISTED_TASKS) {
-          const oldestKey = this.#tasks.keys().next().value;
-          if (!oldestKey) break;
-          this.#tasks.delete(oldestKey);
-          this.#taskOwnerPids.delete(oldestKey);
-        }
-        await this.#persistTasksUnlocked();
-      });
-    });
-  }
-
-  async #persistTasksUnlocked(): Promise<void> {
-    await mkdir(dirname(this.#tasksPath), { recursive: true });
-    const payload: PersistedTasksFile = {
-      version: 1,
-      tasks: [...this.#tasks.values()].map((t) => {
-        const pid = this.#taskOwnerPids.get(t.taskId);
-        return pid ? { ...t, ownerPid: pid } : t;
-      }),
-    };
-    await writeFileAtomically(this.#tasksPath, `${JSON.stringify(payload, null, 2)}\n`, {
-      createDirectory: true,
-    });
-    const st = await stat(this.#tasksPath).catch(() => null);
-    this.#tasksFileMtimeMs = st?.mtimeMs ?? null;
+  async #putTask(task: LoomMediaTaskRecord): Promise<LoomMediaTaskRecord> {
+    const committed = await this.#tasks.commit(task);
+    if (
+      committed.surface === "image" &&
+      committed.canvasDelivery &&
+      !isActive(committed) &&
+      committed.canvasDelivery.status !== "pending"
+    ) {
+      try {
+        this.#onImageSettled?.(committed.agentId, committed.projectId);
+      } catch {
+        // The committed receipt remains authoritative if client notification fails.
+      }
+    }
+    return committed;
   }
 
   async startBridge(): Promise<number> {

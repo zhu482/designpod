@@ -2,9 +2,12 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { disposeThumbnailWorkers } from "@designpod/studio-engine/web-design";
+import { afterAll, describe, expect, it } from "vitest";
 import { auditAndPolishRenderedArtifact } from "./artifact-visual-loop.js";
 import { SURGICAL_PATCH_INSTRUCTIONS } from "./surgical-patch.js";
+
+afterAll(() => disposeThumbnailWorkers());
 
 const STYLE = `<style>
 html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#141414}

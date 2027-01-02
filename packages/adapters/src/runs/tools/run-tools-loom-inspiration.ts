@@ -333,8 +333,8 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
         const recentVisualIds =
           !process.env.VITEST &&
           isFreshPagedSearch &&
-          typeof inspirationService.getRecentVisualPicks === "function"
-            ? inspirationService.getRecentVisualPicks(100)
+          typeof inspirationService.getRecentVisualImpressions === "function"
+            ? inspirationService.getRecentVisualImpressions(100)
             : [];
         const cloudPoolLimit = !isFreshPagedSearch
           ? requestedLimit
@@ -505,9 +505,9 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
         if (
           !process.env.VITEST &&
           candidateItems.length > 0 &&
-          typeof inspirationService.recordRecentVisualPicks === "function"
+          typeof inspirationService.recordVisualImpressions === "function"
         ) {
-          inspirationService.recordRecentVisualPicks(candidateItems.map((it) => it.id));
+          inspirationService.recordVisualImpressions(candidateItems.map((it) => it.id));
         }
 
         const itemsWithRef = candidateItems.map((item) => ({

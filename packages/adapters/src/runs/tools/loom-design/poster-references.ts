@@ -11,6 +11,7 @@ import {
 } from "@designpod/studio-engine/reference-hub";
 import type { OverlayOptions } from "sharp";
 import sharp from "sharp";
+import type { PosterStyleRole } from "./poster-inputs.js";
 
 /**
  * Clean Phase-B Visual Reference Resolver:
@@ -115,7 +116,12 @@ export interface PosterReference {
   readonly source: string;
   readonly origin?: ReferenceOrigin | undefined;
   readonly image: AgentInputImage;
-  /** Original CDN URL preserved so hi-res 1024px download happens ONLY for the 1 chosen winner. */
+  readonly directionIdea?: string | undefined;
+  readonly role?: PosterStyleRole | undefined;
+  readonly path?: string | undefined;
+  /** 1-based attachment position for an explicit user selection. */
+  readonly position?: number | undefined;
+  /** Candidate URL used as a fallback when the detail payload has no original image. */
   readonly imageUrl?: string | undefined;
   readonly fallbackUrl?: string | undefined;
   /** Server-issued searchId & 1-based rank position for clean Step-2 payload + DPO telemetry. */
@@ -128,7 +134,7 @@ export interface PosterReference {
   readonly vecScore?: number | undefined;
   readonly summary?: string | undefined;
   readonly paletteSummary?: string | undefined;
-  /** Populated ONLY after the single winner is selected (via Step-2 `/v1/items/{id}/payload`). */
+  /** Populated only for chosen references (via Step-2 `/v1/items/{id}/payload`). */
   readonly dnaZh?: string | undefined;
   readonly rawObject?: string | undefined;
   readonly skeletonRaw?: string | undefined;
@@ -235,7 +241,7 @@ export function extractAntiCopyExcludeWords(userPrompt: string): string[] {
 
 const DOWNLOAD_TIMEOUT_MS = 4_500;
 
-async function normalizeImageBuffer(
+export async function normalizeImageBuffer(
   buf: Buffer,
   name: string,
   maxEdge: number,
@@ -278,7 +284,10 @@ export async function collectFirstReferences<C>(
       resolveAll(slots.filter((r): r is PosterReference => r !== null).slice(0, want));
     };
     candidates.forEach((candidate, idx) => {
-      const timer = new Promise<null>((r) => setTimeout(() => r(null), perItemTimeoutMs));
+      let timeout: ReturnType<typeof setTimeout>;
+      const timer = new Promise<null>((resolve) => {
+        timeout = setTimeout(() => resolve(null), perItemTimeoutMs);
+      });
       Promise.race([load(candidate, idx), timer])
         .then((ref) => {
           if (ref && !done) {
@@ -288,6 +297,7 @@ export async function collectFirstReferences<C>(
         })
         .catch(() => undefined)
         .finally(() => {
+          clearTimeout(timeout);
           pending -= 1;
           if (succeeded >= want || pending === 0) finish();
         });
@@ -470,6 +480,7 @@ export async function searchPosterReferences(
       readonly fallbackUrl?: string;
       readonly searchId?: string;
       readonly rankPos: number;
+      readonly directionIdea?: string | undefined;
       readonly domain?: string;
       readonly tone?: string;
       readonly style?: string;
@@ -609,7 +620,8 @@ export async function searchPosterReferences(
               ]
             : lr.items;
         orderedLaneItems.forEach((item, rankIdx) => {
-          const meta = toMeta(item, rankIdx, lr.searchId);
+          const metadata = toMeta(item, rankIdx, lr.searchId);
+          const meta = metadata && { ...metadata, directionIdea: referenceLanes[laneIdx]?.idea };
           if (!meta || pool.has(meta.id)) return;
           if (taken < quota) {
             pool.set(meta.id, meta);
@@ -783,6 +795,7 @@ export async function searchPosterReferences(
         ...(c.fallbackUrl ? { fallbackUrl: c.fallbackUrl } : {}),
         ...(c.searchId ? { searchId: c.searchId } : {}),
         rankPos: c.rankPos,
+        directionIdea: c.directionIdea,
         ...(c.domain ? { domain: c.domain } : {}),
         ...(c.tone ? { tone: c.tone } : {}),
         ...(c.style ? { style: c.style } : {}),
@@ -810,27 +823,21 @@ export async function searchPosterReferences(
           ]
         : primaryRefs;
 
-    if (
-      !process.env.VITEST &&
-      publicRefs.length > 0 &&
-      typeof service.recordRecentVisualPicks === "function"
-    ) {
-      service.recordRecentVisualPicks(publicRefs.map((ref) => ref.id));
-    }
-
     return [...personalRefs, ...publicRefs].slice(0, maxRefs);
   };
 
-  const timeoutMs = input.timeoutMs ?? 8_000;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
       run(),
-      new Promise<PosterReference[]>((resolveTimeout) =>
-        setTimeout(() => resolveTimeout([]), timeoutMs),
-      ),
+      new Promise<PosterReference[]>((resolveTimeout) => {
+        timer = setTimeout(() => resolveTimeout([]), input.timeoutMs ?? 8_000);
+      }),
     ]);
   } catch {
     return [];
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -929,40 +936,27 @@ export async function hydrateChosenReference(
   if (chosen.origin === "personal-library" || !service) {
     return chosen;
   }
-  if (!process.env.VITEST && typeof service.recordRecentVisualPicks === "function") {
-    service.recordRecentVisualPicks([chosen.id]);
-  }
-
   let dnaZh = chosen.dnaZh;
   let rawObject = chosen.rawObject;
   let skeletonRaw = chosen.skeletonRaw;
   let paletteSummary = chosen.paletteSummary;
   let hiResImage = chosen.image;
 
-  // Run Step-2 payload hydration (clean DPO telemetry + 9B DNA) and 1024px download in parallel
-  const [full, upgraded] = await Promise.all([
-    (async () => {
-      try {
-        return typeof service.getGalleryItemAsync === "function"
-          ? await service.getGalleryItemAsync(chosen.id, chosen.searchId, chosen.rankPos)
-          : null;
-      } catch {
-        return null;
-      }
-    })(),
-    (async () => {
-      if (!chosen.imageUrl) return null;
-      try {
-        const bufRes = await service.getOriginalImageBuffer({
-          url: chosen.imageUrl,
-          ...(chosen.fallbackUrl ? { fallbackUrl: chosen.fallbackUrl } : {}),
-        });
-        return await normalizeImageBuffer(bufRes.body, `visual-ref-${chosen.id}.jpg`, 1024, 88);
-      } catch {
-        return null;
-      }
-    })(),
-  ]);
+  // A search result URL may be the attribution page. Only the item's payload
+  // identifies the original pixels; never use a cached thumb as an "upgrade".
+  const full = await Promise.resolve()
+    .then(() => service.getGalleryItemAsync?.(chosen.id, chosen.searchId, chosen.rankPos))
+    .catch(() => null);
+  const url = full?.imageUrls?.[0] || chosen.imageUrl;
+  if (url) {
+    try {
+      const { body } = await service.getOriginalImageBuffer({ url });
+      const upgraded = await normalizeImageBuffer(body, `visual-ref-${chosen.id}.jpg`, 1024, 88);
+      if (upgraded) hiResImage = upgraded;
+    } catch {
+      // Keep the already decoded candidate if its original is unavailable.
+    }
+  }
 
   if (full) {
     dnaZh = full.dnaZh || full.description || dnaZh;
@@ -977,11 +971,10 @@ export async function hydrateChosenReference(
       paletteSummary = formatPaletteSummary(full.palette) ?? paletteSummary;
     }
   }
-  if (upgraded) hiResImage = upgraded;
-
   return {
     ...chosen,
     image: hiResImage,
+    imageUrl: url,
     ...(dnaZh ? { dnaZh } : {}),
     ...(rawObject ? { rawObject } : {}),
     ...(skeletonRaw ? { skeletonRaw } : {}),

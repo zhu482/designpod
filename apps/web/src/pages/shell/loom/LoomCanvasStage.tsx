@@ -250,7 +250,7 @@ export interface LoomCanvasStageProps {
   isActive?: boolean;
   locateCardRequest?: { projectId: string; cardId: string; nonce: number } | null;
   onSendMessage: (text: string, attachments?: File[]) => Promise<void>;
-  onStageAttachments: (files: readonly File[]) => void;
+  onStageAttachments: (files: readonly File[]) => boolean;
   onSwitchToChat?: () => void;
   onOpenWorkflows?: (workflowId?: string) => void;
   onOpenIntegrations?: () => void;
@@ -2555,7 +2555,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
   const handleStageChatAttachments = useCallback(
     async (files: File[]) => {
       if (files.length > 0) {
-        onStageAttachmentsRef.current(files);
+        if (onStageAttachmentsRef.current(files) === false) throw new Error("Attachment rejected");
         const fileCount = files.length;
         showToast(t`Added ${fileCount} attachments to chat`);
       }

@@ -4,7 +4,7 @@ import type {
   PromptGalleryListItem,
 } from "@designpod/canvas-contracts/inspiration";
 import type { LoomPersonalAssetSpace } from "@designpod/canvas-contracts/ipc";
-import { humanizeUiError, InlineFieldError, OptionSelect } from "@designpod/ui-web";
+import { humanizeUiError, InlineFieldError, OptionSelect, toast } from "@designpod/ui-web";
 import type { MessageDescriptor } from "@lingui/core";
 import { t as coreT, msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -17,6 +17,7 @@ import {
   LoaderCircle,
   Plus,
   PlusSquare,
+  Sparkles,
   Star,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -199,7 +200,7 @@ export function LoomInspirationDetailModal({
   onPrev,
   onNext,
   onHide: _onHide,
-  onRemix: _onRemix,
+  onRemix,
   onSaveToLibrary,
   onAddToCanvas,
 }: {
@@ -222,6 +223,7 @@ export function LoomInspirationDetailModal({
   const [quickAddedIds, setQuickAddedIds] = useState<Record<string, boolean>>({});
   const [savingLibrary, setSavingLibrary] = useState(false);
   const [savedLibrary, setSavedLibrary] = useState(false);
+  const [attaching, setAttaching] = useState(false);
   const [addingCanvas, setAddingCanvas] = useState(false);
   const [addedCanvas, setAddedCanvas] = useState(false);
   const [naturalDim, setNaturalDim] = useState<{ w: number; h: number } | null>(null);
@@ -594,18 +596,44 @@ export function LoomInspirationDetailModal({
             <ArrowLeft className="size-[18px]" />
           </AssetIconButton>
         ) : (
-          <button
-            type="button"
-            onClick={() => {
-              setReportSubmitted(false);
-              setReportError(null);
-              setPanelMode("copyright");
-            }}
-            className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-label font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <Flag className="size-3.5" />
-            <span>{isZh ? "版权反馈" : "Copyright"}</span>
-          </button>
+          <>
+            <AssetIconButton
+              label={isZh ? "用于聊天" : t`Use in chat`}
+              disabled={attaching || addingCanvas}
+              onClick={async () => {
+                setAttaching(true);
+                try {
+                  await onRemix(buildPayload());
+                } catch {
+                  toast.error(
+                    isZh
+                      ? "未能附上参考图，请重试。"
+                      : "Could not attach the reference image. Please try again.",
+                  );
+                } finally {
+                  setAttaching(false);
+                }
+              }}
+            >
+              {attaching ? (
+                <LoaderCircle className="size-4 animate-spin" />
+              ) : (
+                <Sparkles className="size-4" />
+              )}
+            </AssetIconButton>
+            <button
+              type="button"
+              onClick={() => {
+                setReportSubmitted(false);
+                setReportError(null);
+                setPanelMode("copyright");
+              }}
+              className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-label font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <Flag className="size-3.5" />
+              <span>{isZh ? "版权反馈" : "Copyright"}</span>
+            </button>
+          </>
         )
       }
       primaryAction={undefined}
@@ -634,7 +662,7 @@ export function LoomInspirationDetailModal({
               </span>
             </AssetSecondaryButton>
             <AssetPrimaryButton
-              disabled={addingCanvas}
+              disabled={addingCanvas || attaching}
               onClick={async () => {
                 setAddingCanvas(true);
                 setSaveError(null);

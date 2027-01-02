@@ -266,7 +266,14 @@ describe("extra official media CLI drivers", () => {
           c.args.includes("--poll=300"),
       ),
     ).toBe(true);
-    expect(fetchImpl).toHaveBeenCalledWith("https://example.invalid/kling.mp4");
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "https://example.invalid/kling.mp4",
+      expect.objectContaining({
+        method: "GET",
+        redirect: "manual",
+        signal: expect.any(AbortSignal),
+      }),
+    );
 
     const pixverseImg = await adapter.renderCliImage!("pixverse-cli", {
       prompt: "minimal studio chair",
@@ -274,7 +281,14 @@ describe("extra official media CLI drivers", () => {
       resolution: "2K",
     });
     expect(pixverseImg.suggestedExt).toBe(".png");
-    expect(fetchImpl).toHaveBeenCalledWith("https://example.invalid/pixverse.png");
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "https://example.invalid/pixverse.png",
+      expect.objectContaining({
+        method: "GET",
+        redirect: "manual",
+        signal: expect.any(AbortSignal),
+      }),
+    );
 
     const mmxImg = await adapter.renderCliImage!("minimax-cli", {
       prompt: "replace subject",

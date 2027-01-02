@@ -1069,7 +1069,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     [t],
   );
   const handleCanvasStageAttachments = useCallback((files: readonly File[]) => {
-    composerRef.current.onAttachmentPick(files);
+    return composerRef.current.onAttachmentPick(files);
   }, []);
   const handleCanvasSwitchToChat = useCallback(() => {
     handleWorkspaceModeChange("chat");
@@ -1860,58 +1860,40 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                       },
                     }}
                     onRemix={async (payload) => {
-                      let attachedFile: File | null = null;
-                      let stagedPath: string | null = null;
-                      try {
-                        const added = await loomInspirationApi.addToCanvas({
-                          agentId: loomAgentId,
-                          projectId: loom.activeProjectId,
-                          url: payload.originalUrl,
-                          fallbackUrl: payload.thumbnailRawUrl,
-                          itemId: payload.itemId,
-                          itemType: payload.itemType,
-                          title: payload.title,
-                          prompt: payload.prompt,
-                          source: payload.sourceLabel,
-                        });
-                        stagedPath = added.relPath ?? null;
-                        emitLoomCanvasEvent("loom:canvas-refresh-now");
-                        recordStarNudgeMilestone("inspiration_added");
-                        if (added.src) {
-                          const ext = extensionFromMime(added.contentType ?? "image/webp");
-                          const filename = `inspiration-ref-${Date.now()}.${ext}`;
-                          const blobRes = await fetch(added.src, { credentials: "include" });
-                          if (blobRes.ok) {
-                            const blob = await blobRes.blob();
-                            attachedFile = tagFileWithCanvasNode(
-                              new File([blob], filename, {
-                                type: added.contentType || blob.type || "image/webp",
-                              }),
-                              added.cardId,
-                            );
-                          }
-                        }
-                      } catch {
-                        // Continue with text-only draft if reference image fetch fails
-                      }
+                      const added = await loomInspirationApi.addToCanvas({
+                        agentId: loomAgentId,
+                        projectId: loom.activeProjectId,
+                        url: payload.originalUrl,
+                        fallbackUrl: payload.thumbnailRawUrl,
+                        itemId: payload.itemId,
+                        itemType: payload.itemType,
+                        title: payload.title,
+                        prompt: payload.prompt,
+                        source: payload.sourceLabel,
+                      });
+                      emitLoomCanvasEvent("loom:canvas-refresh-now");
+                      recordStarNudgeMilestone("inspiration_added");
+                      if (!added.src || !added.relPath) throw new Error("Missing reference");
+                      const res = await fetch(added.src, { credentials: "include" });
+                      if (!res.ok) throw new Error("Could not read reference");
+                      const blob = await res.blob();
+                      const file = tagFileWithCanvasNode(
+                        new File([blob], added.relPath.split("/").pop()!, {
+                          type: blob.type || added.contentType || "",
+                        }),
+                        added.cardId,
+                      );
+                      const { attachInspirationReference } = await import(
+                        "@designpod/canvas-host/workspace"
+                      );
+                      await attachInspirationReference(
+                        payload,
+                        t`Inspiration · ${payload.title.slice(0, 24)}`,
+                        { file, path: added.relPath },
+                        handleCanvasStageAttachments,
+                      );
                       setInspirationOpen(false);
                       handleWorkspaceModeChange("chat");
-                      if (attachedFile) {
-                        composer.onAttachmentPick([attachedFile]);
-                      }
-                      const hiddenDetails = [
-                        `参考灵感「${payload.title}」（来源：${payload.sourceLabel}${payload.aspect ? `，比例：${payload.aspect}` : ""}）`,
-                        stagedPath ? `工作区参考图路径：${stagedPath}` : "",
-                        payload.prompt ? `原始提示词：${payload.prompt}` : "",
-                      ]
-                        .filter(Boolean)
-                        .join("\n");
-                      emitLoomCanvasEvent("loom:stage-composer-context", {
-                        id: `inspiration:${payload.itemId || payload.title}`,
-                        kind: "canvas",
-                        label: t`Inspiration · ${payload.title.slice(0, 24)}`,
-                        hiddenContext: hiddenDetails,
-                      });
                       window.setTimeout(() => focusComposer(), 60);
                       toast.success(t`Added to canvas and attached to composer`);
                     }}

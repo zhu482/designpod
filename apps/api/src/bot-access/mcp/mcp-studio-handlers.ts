@@ -1,7 +1,12 @@
+import { createHash } from "node:crypto";
 import type { LoomMediaGenerateInput, LoomMediaTaskRecord } from "@designpod/canvas-contracts/ipc";
 import { isLoomMediaProviderReady } from "@designpod/canvas-contracts/ipc";
 import type { PublicTask } from "@designpod/contracts";
 import type { LoomLocale } from "@designpod/studio-engine";
+import {
+  readBoundedResponseBytes,
+  safeFetchMedia,
+} from "@designpod/studio-engine/media/api-providers";
 import { getLoomMediaModelsCatalog } from "@designpod/studio-engine/media/models";
 import { matchWorkflowsByIntent } from "@designpod/studio-engine/workflows/workflow-match";
 import type { BotAccess, BotCaller } from "../bot-access.js";
@@ -32,6 +37,79 @@ const TERMINAL_WORKFLOW_STATUSES = new Set([
   "cancelled",
   "waiting_approval",
 ]);
+
+const MAX_MCP_REFERENCE_IMAGE_BYTES = 20 * 1024 * 1024;
+const MCP_REFERENCE_FETCH_TIMEOUT_MS = 30_000;
+
+function detectImageExtFromMagic(bytes: Buffer): ".png" | ".jpg" | ".webp" | ".gif" | null {
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  ) {
+    return ".png";
+  }
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return ".jpg";
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return ".webp";
+  }
+  if (
+    bytes.length >= 6 &&
+    bytes[0] === 0x47 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x38
+  ) {
+    return ".gif";
+  }
+  return null;
+}
+
+export async function stageMcpReferenceImageUrl(
+  ctx: Pick<StudioHandlerContext, "runtime" | "signal">,
+  compositeKey: string,
+  url: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string> {
+  const signal = AbortSignal.any([ctx.signal, AbortSignal.timeout(MCP_REFERENCE_FETCH_TIMEOUT_MS)]);
+  const resp = await safeFetchMedia(fetchImpl, url, { signal });
+  if (!resp.ok) {
+    throw new Error(`Failed to download reference image URL (HTTP ${resp.status}).`);
+  }
+  const bytes = await readBoundedResponseBytes(
+    resp,
+    "mcp-reference-image",
+    MAX_MCP_REFERENCE_IMAGE_BYTES,
+  );
+  const ext = detectImageExtFromMagic(bytes);
+  if (!ext) {
+    throw new Error(
+      "Reference image URL did not return a supported PNG, JPEG, WEBP, or GIF image.",
+    );
+  }
+  const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
+  const relPath = `inputs/references/mcp-${hash}${ext}`;
+  await ctx.runtime.canvasStore.writeFile({
+    agentId: compositeKey,
+    path: relPath,
+    base64: bytes.toString("base64"),
+  });
+  return relPath;
+}
 
 function splitImageRefs(rawRefs: readonly string[]): {
   readonly paths: string[];
@@ -208,6 +286,19 @@ export async function handleMediaTool(
     }
 
     const { paths, urls } = splitImageRefs(rawRefs);
+    const stagedUrlPaths: string[] = [];
+    for (const url of urls) {
+      try {
+        stagedUrlPaths.push(await stageMcpReferenceImageUrl(ctx, scope.compositeKey, url));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return errResult(
+          `Unable to stage reference image URL: ${message}`,
+          "Verify the URL points to a public PNG, JPEG, WEBP, or GIF image, or pass a project-relative file path.",
+        );
+      }
+    }
+    const allPaths = [...paths, ...stagedUrlPaths];
     const generateInput: LoomMediaGenerateInput & { readonly locale?: string | null } = {
       agentId: scope.compositeKey,
       surface: "image",
@@ -217,8 +308,11 @@ export async function handleMediaTool(
       ...(cleanStr(args.aspect) ? { aspect: cleanStr(args.aspect) } : {}),
       ...(cleanStr(args.resolution) ? { resolution: cleanStr(args.resolution) } : {}),
       ...(operation ? { operation } : {}),
-      ...(paths.length === 1 ? { image: paths[0] } : paths.length > 1 ? { images: paths } : {}),
-      ...(urls.length === 1 ? { imageUrl: urls[0] } : urls.length > 1 ? { imageUrls: urls } : {}),
+      ...(allPaths.length === 1
+        ? { image: allPaths[0] }
+        : allPaths.length > 1
+          ? { images: allPaths }
+          : {}),
       ...(cleanStr(args.output_path) ? { output: cleanStr(args.output_path) } : {}),
       locale: ctx.locale,
     };

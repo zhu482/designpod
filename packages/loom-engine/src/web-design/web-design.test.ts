@@ -953,14 +953,17 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
       };
     });
 
+    // An installed matching full design system intentionally bypasses cloud search.
+    const dataDir = await mkdtemp(path.join(os.tmpdir(), "loom-cloud-only-"));
     const res = await retrieveWebDesignReferenceAsync({
+      dataDir,
       title: "RoastLab",
       prompt: "帮我做一个高级感的精品手冲咖啡官网，要有导航栏和联系表单",
       cloudClient: {
         isConfigured: () => true,
         searchChannel: searchChannel as never,
       },
-    });
+    }).finally(() => rm(dataDir, { recursive: true, force: true }));
 
     expect(searchChannel).toHaveBeenCalled();
     expect(res.level).toBe("L1-inspiration");
@@ -1092,7 +1095,9 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
       '<video data-loom-video-slot="pending" data-loom-video-prompt="slow macro pan"></video>',
       '<video src="/real.mp4" autoplay muted loop></video>',
     ].join("\n");
-    const cleaned = stripEmptyUnhydratedVideoSlots(videoSample);
+    const planned = '<video data-loom-video-slot="hero"></video>';
+    const cleaned = stripEmptyUnhydratedVideoSlots(videoSample + planned, new Set(["hero"]));
+    expect(cleaned).toContain(planned);
     expect(cleaned).not.toContain("dead-shell");
     expect(cleaned).toContain("data-loom-video-prompt=");
     expect(cleaned).toContain('src="/real.mp4"');

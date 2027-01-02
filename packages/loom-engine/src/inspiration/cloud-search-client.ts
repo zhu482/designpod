@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import type {
   DesignSystemAsset,
   DesignSystemAssetSummary,
@@ -19,7 +21,7 @@ import type {
   WebInspirationQueryInput,
   WebInspirationResponse,
 } from "@designpod/canvas-contracts/inspiration";
-import { resolveCloudSearchApiConfig } from "../cloud-mirror.js";
+import { isLoomVisualGalleryEnabled, resolveCloudSearchApiConfig } from "../cloud-mirror.js";
 
 export type CloudInspirationChannel = "visual" | "web" | "slides" | "dataviz" | "design_systems";
 
@@ -84,11 +86,97 @@ interface CachedSwrEntry {
   readonly fetchedAt: number;
 }
 
-const SWR_FRESH_TTL_MS = 2 * 60 * 1000;
-const SWR_STALE_TTL_MS = 20 * 60 * 1000;
+const SWR_FRESH_TTL_MS = 10 * 60 * 1000;
+const SWR_STALE_TTL_MS = 24 * 60 * 60 * 1000;
 const SWR_MAX_ENTRIES = 160;
+const SWR_DISK_MAX_ENTRIES = 48;
+const SWR_DISK_DEBOUNCE_MS = 800;
 const SHARED_SWR_CACHE = new Map<string, CachedSwrEntry>();
 const INFLIGHT_SWR_REQUESTS = new Map<string, Promise<unknown>>();
+let swrDiskFilePath: string | null = null;
+let swrDiskHydrated = false;
+let swrDiskFlushTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Configures an optional local disk cache file for default Inspiration catalog SWR entries so
+ * desktop/standalone server restarts serve every channel (Web, Slides, Dataviz, Design Systems,
+ * Visual) in <5ms on cold start while revalidating silently in the background.
+ */
+export function configureCloudSearchSwrDiskCache(filePath: string | null): void {
+  if (swrDiskFlushTimer) {
+    clearTimeout(swrDiskFlushTimer);
+    swrDiskFlushTimer = null;
+  }
+  swrDiskFilePath = filePath;
+  swrDiskHydrated = false;
+}
+
+function hydrateSwrDiskCacheOnce(): void {
+  if (swrDiskHydrated || !swrDiskFilePath) return;
+  swrDiskHydrated = true;
+  try {
+    if (!fs.existsSync(swrDiskFilePath)) return;
+    const raw = fs.readFileSync(swrDiskFilePath, "utf8");
+    const parsed = JSON.parse(raw) as {
+      readonly v?: number;
+      readonly entries?: ReadonlyArray<{
+        readonly key: string;
+        readonly value: unknown;
+        readonly fetchedAt: number;
+      }>;
+    };
+    if (parsed?.v !== 1 || !Array.isArray(parsed.entries)) return;
+    const now = Date.now();
+    for (const entry of parsed.entries) {
+      if (
+        typeof entry?.key === "string" &&
+        typeof entry.fetchedAt === "number" &&
+        now - entry.fetchedAt < SWR_STALE_TTL_MS &&
+        !SHARED_SWR_CACHE.has(entry.key)
+      ) {
+        SHARED_SWR_CACHE.set(entry.key, { value: entry.value, fetchedAt: entry.fetchedAt });
+      }
+    }
+  } catch {
+    // Corrupt or unreadable disk cache is non-fatal; fresh requests repopulate it cleanly.
+  }
+}
+
+function isPersistableSwrKey(key: string): boolean {
+  // Only persist clean first-page catalog/schema/facet reads (skip free-text searches & deep offsets)
+  if (key.includes('"q":') || key.includes('"cursor":') || key.includes('"seed":')) return false;
+  const offsetMatch = /"offset":(\d+)/.exec(key);
+  if (offsetMatch?.[1] && Number(offsetMatch[1]) > 0) return false;
+  return true;
+}
+
+function scheduleSwrDiskFlush(): void {
+  if (!swrDiskFilePath || swrDiskFlushTimer) return;
+  swrDiskFlushTimer = setTimeout(() => {
+    swrDiskFlushTimer = null;
+    if (!swrDiskFilePath) return;
+    try {
+      const now = Date.now();
+      const entries: Array<{ key: string; value: unknown; fetchedAt: number }> = [];
+      for (const [key, entry] of SHARED_SWR_CACHE) {
+        if (!isPersistableSwrKey(key)) continue;
+        if (now - entry.fetchedAt >= SWR_STALE_TTL_MS) continue;
+        entries.push({ key, value: entry.value, fetchedAt: entry.fetchedAt });
+      }
+      const trimmed = entries.slice(-SWR_DISK_MAX_ENTRIES);
+      const dir = path.dirname(swrDiskFilePath);
+      fs.mkdirSync(dir, { recursive: true });
+      const tmp = `${swrDiskFilePath}.${process.pid}.${Date.now()}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify({ v: 1, entries: trimmed }), "utf8");
+      fs.renameSync(tmp, swrDiskFilePath);
+    } catch {
+      // Best-effort disk write; in-memory SWR stays valid regardless.
+    }
+  }, SWR_DISK_DEBOUNCE_MS);
+  if (typeof swrDiskFlushTimer === "object" && "unref" in swrDiskFlushTimer) {
+    swrDiskFlushTimer.unref();
+  }
+}
 
 function canonicalJson(value: unknown): string {
   if (value === null || typeof value !== "object") {
@@ -112,6 +200,9 @@ function writeSwrCache(key: string, value: unknown): void {
     if (oldest === undefined) break;
     SHARED_SWR_CACHE.delete(oldest);
   }
+  if (isPersistableSwrKey(key)) {
+    scheduleSwrDiskFlush();
+  }
 }
 
 export function clearCachedCloudSearchSessions(): void {
@@ -119,6 +210,7 @@ export function clearCachedCloudSearchSessions(): void {
   INFLIGHT_ANON_SESSIONS.clear();
   SHARED_SWR_CACHE.clear();
   INFLIGHT_SWR_REQUESTS.clear();
+  swrDiskHydrated = false;
 }
 
 export interface CloudSchemaFacetOption {
@@ -269,23 +361,46 @@ export class CloudAestheticSearchClient {
 
   /**
    * Non-blocking startup warm-up: pre-acquires the anonymous session token and warms
-   * default first-page gallery responses into the shared SWR cache so first UI open is instant.
+   * the exact default first-page responses the Inspiration UI opens across all channels
+   * so clicking any channel is instant from memory/disk SWR.
    */
   async warmCatalogDefaults(): Promise<void> {
     const cfg = resolveCloudSearchApiConfig();
     if (!cfg) return;
+    hydrateSwrDiskCacheOnce();
     const hasExplicitAuth = Boolean(cfg.headers.Authorization || cfg.headers.authorization);
     if (!hasExplicitAuth) {
       await this.ensureAnonSessionToken(cfg.baseUrl, { timeoutMs: 8_000 });
     }
-    await Promise.allSettled([
+    const jobs: Array<Promise<unknown>> = [
+      this.getSchema(),
       this.searchDesignSystems(
         { granularity: "site", offset: 0, limit: 36, includeCounts: true },
         { timeoutMs: 8_000 },
       ),
-      this.searchChannel("web", { platform: "mobile", offset: 0, limit: 36 }, { timeoutMs: 8_000 }),
-      this.searchChannel("slides", { offset: 0, limit: 36 }, { timeoutMs: 8_000 }),
-    ]);
+      this.searchChannel(
+        "web",
+        { platform: "web", webScope: "b-end", sort: "score", offset: 0, limit: 36 },
+        { timeoutMs: 8_000 },
+      ),
+      this.searchChannel(
+        "web",
+        { platform: "mobile", sort: "score", offset: 0, limit: 36 },
+        { timeoutMs: 8_000 },
+      ),
+      this.searchChannel(
+        "web",
+        { platform: "web", webScope: "section", sort: "score", offset: 0, limit: 36 },
+        { timeoutMs: 8_000 },
+      ),
+      this.searchChannel("slides", { sort: "score", offset: 0, limit: 36 }, { timeoutMs: 8_000 }),
+      this.searchChannel("dataviz", { sort: "score", offset: 0, limit: 36 }, { timeoutMs: 8_000 }),
+    ];
+    if (isLoomVisualGalleryEnabled()) {
+      jobs.push(this.getVisualFacets());
+      jobs.push(this.searchVisual({ mode: "gallery", sort: "score", limit: 60 }));
+    }
+    await Promise.allSettled(jobs);
   }
 
   private async requestJsonSwr<T>(
@@ -296,6 +411,7 @@ export class CloudAestheticSearchClient {
     if (!cfg || !this.useSwrCache) {
       return this.requestJson<T>(path, init);
     }
+    hydrateSwrDiskCacheOnce();
     const cacheKey = `${cfg.baseUrl}|${init.method}|${path}|${canonicalJson(init.body ?? null)}`;
     const now = Date.now();
     const cached = SHARED_SWR_CACHE.get(cacheKey);
@@ -508,12 +624,27 @@ export class CloudAestheticSearchClient {
       ...(input.cursor ? { cursor: input.cursor } : {}),
       ...(input.limit !== undefined ? { limit: input.limit } : {}),
     };
-    const data = await this.requestJson<{
-      readonly searchId?: string | undefined;
-      readonly totalMatched?: number | undefined;
-      readonly items?: readonly CloudRawCard[] | undefined;
-      readonly nextCursor?: string | null | undefined;
-    }>("/v1/search", { method: "POST", body });
+    const isCacheableBrowse =
+      !input.q &&
+      !input.negQuery &&
+      !input.cursor &&
+      !input.excludeIds?.length &&
+      input.sort !== "random" &&
+      input.seed === undefined;
+    const req = isCacheableBrowse
+      ? this.requestJsonSwr<{
+          readonly searchId?: string | undefined;
+          readonly totalMatched?: number | undefined;
+          readonly items?: readonly CloudRawCard[] | undefined;
+          readonly nextCursor?: string | null | undefined;
+        }>("/v1/search", { method: "POST", body })
+      : this.requestJson<{
+          readonly searchId?: string | undefined;
+          readonly totalMatched?: number | undefined;
+          readonly items?: readonly CloudRawCard[] | undefined;
+          readonly nextCursor?: string | null | undefined;
+        }>("/v1/search", { method: "POST", body });
+    const data = await req;
     return {
       items: (data.items ?? []).map(mapCloudCardToListItem),
       nextCursor: data.nextCursor ?? null,

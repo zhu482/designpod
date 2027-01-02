@@ -5,6 +5,33 @@ import { isNonPublicHost } from "../inspiration/public-fetch.js";
 /** Upper bound for downloaded remote media payloads (256 MiB) to prevent OOM. */
 const MAX_REMOTE_MEDIA_DOWNLOAD_BYTES = 256 * 1024 * 1024;
 const MAX_MEDIA_REDIRECTS = 5;
+const REAL_NETWORK_FETCH = Symbol("designpod.realNetworkFetch");
+
+type TaggedFetch = typeof fetch & { [REAL_NETWORK_FETCH]?: true };
+
+export function isRealNetworkFetch(fetchImpl: typeof fetch): boolean {
+  return fetchImpl === fetch || Boolean((fetchImpl as TaggedFetch)[REAL_NETWORK_FETCH]);
+}
+
+/**
+ * Wraps a fetch implementation to attach a caller AbortSignal while preserving
+ * whether the underlying transport hits the real network (and therefore must
+ * still enforce DNS SSRF validation in `safeFetchMedia`).
+ */
+export function bindFetchSignal(baseFetch: typeof fetch, signal?: AbortSignal): typeof fetch {
+  if (!signal) return baseFetch;
+  const wrapped: TaggedFetch = (input, init) => {
+    signal.throwIfAborted();
+    return baseFetch(input, {
+      ...init,
+      signal: init?.signal ? AbortSignal.any([signal, init.signal]) : signal,
+    });
+  };
+  if (isRealNetworkFetch(baseFetch)) {
+    wrapped[REAL_NETWORK_FETCH] = true;
+  }
+  return wrapped;
+}
 
 const SENSITIVE_CREDENTIAL_HEADERS = new Set([
   "authorization",
@@ -110,10 +137,11 @@ export async function safeFetchMedia(
   rawUrl: string,
   options: SafeFetchMediaOptions = {},
 ): Promise<Response> {
-  const checkDns = Boolean(options.resolveHost) || fetchImpl === fetch;
+  const checkDns = Boolean(options.resolveHost) || isRealNetworkFetch(fetchImpl);
   let current = assertSafeMediaDownloadUrl(rawUrl);
 
   for (let hop = 0; hop <= MAX_MEDIA_REDIRECTS; hop += 1) {
+    options.signal?.throwIfAborted();
     if (checkDns) {
       await assertResolvedPublicHost(current, options.resolveHost);
     }

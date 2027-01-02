@@ -48,7 +48,10 @@ const HALLUCINATED_STOCK_BG_URL_RE =
  * `data-loom-video-prompt` (so disabled-video runs never ship hollow black `<video>` boxes
  * while active `full-media` video hydration slots remain intact).
  */
-export function stripEmptyUnhydratedVideoSlots(html: string): string {
+export function stripEmptyUnhydratedVideoSlots(
+  html: string,
+  pendingSlots?: ReadonlySet<string>,
+): string {
   if (!html || !/<video\b/i.test(html)) return html;
   return html.replace(
     /(<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>|<textarea\b[^>]*>[\s\S]*?<\/textarea>)|<video\b([^>]*)>([\s\S]*?)<\/video>/gi,
@@ -57,7 +60,9 @@ export function stripEmptyUnhydratedVideoSlots(html: string): string {
       const hasSrc = /\bsrc\s*=\s*(?:"[^"]+"|'[^']+')/i.test(attrs);
       const hasSourceChild = /<source\b[^>]*\bsrc\s*=/i.test(inner);
       const hasPendingPrompt = /\bdata-loom-video-prompt\s*=\s*(?:"[^"]+"|'[^']+')/i.test(attrs);
-      if (hasSrc || hasSourceChild || hasPendingPrompt) return full;
+      const slot = attrs.match(/\bdata-loom-video-slot\s*=\s*(?:"([^"]+)"|'([^']+)')/i);
+      const planned = slot && pendingSlots?.has(slot[1] ?? slot[2] ?? "");
+      if (hasSrc || hasSourceChild || hasPendingPrompt || planned) return full;
       return "";
     },
   );
@@ -173,6 +178,7 @@ export async function postProcessGeneratedWebpageHtml(
     generateImage?: LoomImageGeneratorCallback;
     imageStyleAnchor?: string;
     maxImageSlots?: number;
+    pendingVideoSlots?: ReadonlySet<string> | undefined;
   },
 ): Promise<PostProcessWebpageResult> {
   const iconRes = await hydrateLoomIconsInHtml(html, {
@@ -185,7 +191,10 @@ export async function postProcessGeneratedWebpageHtml(
     ...(options?.maxImageSlots !== undefined ? { maxSlots: options.maxImageSlots } : {}),
   });
   const sanitizedImagesHtml = optimizeGeneratedWebpageRuntimeHtml(
-    stripEmptyUnhydratedVideoSlots(stripHallucinatedExternalStockImages(imageRes.html)),
+    stripEmptyUnhydratedVideoSlots(
+      stripHallucinatedExternalStockImages(imageRes.html),
+      options?.pendingVideoSlots,
+    ),
   );
   const fontRes = injectWebFontsIntoHtml(sanitizedImagesHtml, {
     pairing: options?.fontPairing,

@@ -33,6 +33,7 @@ import {
   findExistingCardIdByPath,
   getLoomServices,
   inferArtifactKind,
+  mediaInvocationId,
   notifyLoomCanvasUpdated,
   resolveRunLocale,
   resolveSmartCardTitle,
@@ -787,6 +788,18 @@ export async function loomMediaEditImage(ctx: RunContext, call: ToolCall) {
       return call.finish({ error: `Image card "${cardId}" has no image path.` });
     }
 
+    const installEdit = {
+      type: "set-primary-version",
+      id: cardId,
+      installEdit: true,
+      ...(imageCard
+        ? {
+            basePath: String(imageCard.path ?? ""),
+            baseTaskId: String(imageCard.taskId ?? ""),
+            baseVersion: String(imageCard.replacementRequestId ?? ""),
+          }
+        : {}),
+    };
     if (editMode === "inpaint" || editMode === "replace" || editMode === "cutout") {
       const prompt =
         rawString(call.args.prompt)?.trim() ||
@@ -803,9 +816,12 @@ export async function loomMediaEditImage(ctx: RunContext, call: ToolCall) {
         surface: "image",
         prompt,
         images: [currentPath],
+        clientRequestId: mediaInvocationId(ctx, call.executionId),
         ...(editMode === "cutout" ? { operation: "cutout" as const } : {}),
         ...(optString(call.args.aspect_ratio) ? { aspect: optString(call.args.aspect_ratio) } : {}),
-        ...(optString(call.args.model_id) ? { model: optString(call.args.model_id) } : {}),
+        ...(optString(call.args.model_id)
+          ? { model: optString(call.args.model_id), fallbackModels: [] }
+          : {}),
         projectId: targetProjectId,
       });
       const done = await services.mediaService.waitForTask(task.taskId, 330_000);
@@ -813,8 +829,8 @@ export async function loomMediaEditImage(ctx: RunContext, call: ToolCall) {
         return call.finish({ error: done.error || `Image ${editMode} failed (${done.status}).` });
       }
       const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, targetProjectId, {
-        type: "set-primary-version",
-        id: cardId,
+        ...installEdit,
+        taskId: task.taskId,
         filePath: done.file.name,
       });
       await notifyLoomCanvasUpdated(ctx, {
@@ -897,8 +913,7 @@ export async function loomMediaEditImage(ctx: RunContext, call: ToolCall) {
     });
 
     const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, targetProjectId, {
-      type: "set-primary-version",
-      id: cardId,
+      ...installEdit,
       filePath: relOut,
     });
     await notifyLoomCanvasUpdated(ctx, {

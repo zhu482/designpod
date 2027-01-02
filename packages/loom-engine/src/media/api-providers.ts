@@ -57,13 +57,18 @@ import {
 import type { ResolvedProviderCredentials } from "./config-store.js";
 import {
   assertSafeMediaDownloadUrl,
+  bindFetchSignal,
   headersForSameOrigin,
   readBoundedResponseBytes,
   safeFetchMedia,
 } from "./media-url-guard.js";
 import { findLoomMediaProvider, resolveImageDimensions } from "./models.js";
 
-export { assertSafeMediaDownloadUrl } from "./media-url-guard.js";
+export {
+  assertSafeMediaDownloadUrl,
+  readBoundedResponseBytes,
+  safeFetchMedia,
+} from "./media-url-guard.js";
 
 export type {
   ApiImageRenderRequest,
@@ -813,7 +818,13 @@ async function renderMiniMaxImage(req: ApiImageRenderRequest): Promise<ApiImageR
   };
 }
 
-export async function renderApiImage(req: ApiImageRenderRequest): Promise<ApiImageRenderResult> {
+export async function renderApiImage(rawReq: ApiImageRenderRequest): Promise<ApiImageRenderResult> {
+  const req: ApiImageRenderRequest = rawReq.signal
+    ? {
+        ...rawReq,
+        fetchImpl: bindFetchSignal((rawReq.fetchImpl ?? fetch) as typeof fetch, rawReq.signal),
+      }
+    : rawReq;
   const dispatchProvider = getBaseCustomMediaProviderId(req.model.provider) ?? req.model.provider;
   switch (dispatchProvider) {
     case "fal":

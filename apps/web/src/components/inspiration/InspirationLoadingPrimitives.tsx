@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
-import { memo, useEffect, useRef, useState } from "react";
-import { resolveAmbientPlaceholderStyle } from "./inspiration-prefetch";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { resolveAmbientPlaceholderStyle, trackPriorityImageLoad } from "./inspiration-prefetch";
 
 export type InspirationSkeletonVariant =
   | "visual"
@@ -179,8 +179,51 @@ export const InspirationColumnTailSkeletons = memo(function InspirationColumnTai
 });
 
 /**
+ * Computes the exact number of trailing skeleton cards for a CSS Grid so the bottom edge
+ * always lands on a clean full row (never dangling 3+1 orphan blocks).
+ */
+export function computeAlignedGridTailCount(itemCount: number, columns: number): number {
+  const cols = Math.max(1, Math.floor(columns));
+  const rem = Math.max(0, itemCount) % cols;
+  return rem === 0 ? cols : cols - rem;
+}
+
+/**
+ * Column-aligned trailing skeletons for CSS Grid inspiration galleries (e.g. Design Systems).
+ */
+export const InspirationGridTailSkeletons = memo(function InspirationGridTailSkeletons({
+  itemCount,
+  columns,
+  aspectClass = "aspect-[16/10]",
+}: {
+  readonly itemCount: number;
+  readonly columns: number;
+  readonly aspectClass?: string;
+}) {
+  const count = computeAlignedGridTailCount(itemCount, columns);
+  return (
+    <>
+      {Array.from({ length: count }, (_, idx) => (
+        <div key={`grid-tail-${idx}`} aria-hidden="true" className="flex min-w-0 flex-col">
+          <div
+            className={`loom-insp-shimmer ${aspectClass} w-full rounded-2xl border border-border/35 bg-muted/40`}
+          />
+          <div className="mt-2 flex items-center justify-between gap-2 px-1">
+            <div className="loom-insp-shimmer h-3.5 w-2/3 rounded-full bg-muted/50" />
+            <div className="flex items-center gap-1">
+              <span className="size-2 rounded-full bg-muted/60" />
+              <span className="size-2 rounded-full bg-muted/60" />
+            </div>
+          </div>
+        </div>
+      ))}
+    </>
+  );
+});
+
+/**
  * Progressive gallery image with dominant-color ambient underlay, subtle mist shimmer,
- * automatic CDN-to-proxy fallback, and instant zero-flash display for cached images.
+ * automatic CDN-to-proxy fallback, first-fold priority gating, and zero-flash cached display.
  */
 export const ProgressiveGalleryImage = memo(function ProgressiveGalleryImage({
   primarySrc,
@@ -189,6 +232,7 @@ export const ProgressiveGalleryImage = memo(function ProgressiveGalleryImage({
   colorHint,
   hueHint,
   eager = false,
+  trackPriority = false,
   className = "block size-full object-cover",
   containerClassName = "relative size-full overflow-hidden bg-muted/45",
   containerStyle,
@@ -201,6 +245,7 @@ export const ProgressiveGalleryImage = memo(function ProgressiveGalleryImage({
   readonly colorHint?: string | null;
   readonly hueHint?: string | null;
   readonly eager?: boolean;
+  readonly trackPriority?: boolean;
   readonly className?: string;
   readonly containerClassName?: string;
   readonly containerStyle?: CSSProperties;
@@ -210,9 +255,10 @@ export const ProgressiveGalleryImage = memo(function ProgressiveGalleryImage({
   const [useFallback, setUseFallback] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const imgRef = useRef<HTMLImageElement | null>(null);
+  const priorityReleaseRef = useRef<(() => void) | null>(null);
   const activeSrc = useFallback && fallbackSrc ? fallbackSrc : primarySrc;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setUseFallback(false);
     const el = imgRef.current;
     if (el?.complete && el.naturalWidth > 0) {
@@ -221,6 +267,25 @@ export const ProgressiveGalleryImage = memo(function ProgressiveGalleryImage({
       setLoaded(false);
     }
   }, [primarySrc]);
+
+  useEffect(() => {
+    if (!trackPriority || !activeSrc) return;
+    const el = imgRef.current;
+    if (el?.complete && el.naturalWidth > 0) return;
+    const release = trackPriorityImageLoad();
+    priorityReleaseRef.current = release;
+    return () => {
+      release();
+      if (priorityReleaseRef.current === release) {
+        priorityReleaseRef.current = null;
+      }
+    };
+  }, [activeSrc, trackPriority]);
+
+  const releasePriority = () => {
+    priorityReleaseRef.current?.();
+    priorityReleaseRef.current = null;
+  };
 
   const ambientStyle = resolveAmbientPlaceholderStyle(colorHint, hueHint);
   const mergedStyle: CSSProperties | undefined =
@@ -243,6 +308,7 @@ export const ProgressiveGalleryImage = memo(function ProgressiveGalleryImage({
         fetchPriority={eager ? "high" : "low"}
         referrerPolicy="no-referrer"
         onLoad={() => {
+          releasePriority();
           setLoaded(true);
           onLoaded?.();
         }}
@@ -251,10 +317,11 @@ export const ProgressiveGalleryImage = memo(function ProgressiveGalleryImage({
             setUseFallback(true);
             return;
           }
+          releasePriority();
           setLoaded(true);
           onBroken?.();
         }}
-        className={`${className} transition-opacity duration-300 ${
+        className={`${className} transition-all duration-200 ${
           loaded ? "opacity-100" : "opacity-0"
         }`}
       />

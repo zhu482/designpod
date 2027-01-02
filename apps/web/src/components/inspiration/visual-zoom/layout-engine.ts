@@ -99,10 +99,38 @@ function gcd(a: number, b: number): number {
   return x || 1;
 }
 
+const ATLAS_SHEET_BLOCK_SIZE = 256;
+const STREAMING_TOP_OFFSET_Y = -Math.round(WORLD_ROW_STRIDE * 2.5);
+
+export interface SolidWallLayoutOptions {
+  /**
+   * Locks the column count and top-anchored Y origin for incremental streaming appends so
+   * already-placed tiles NEVER shift their `(col, x, y, w, h)` when new batches arrive.
+   */
+  readonly lockedCols?: number | undefined;
+  /** Overrides 4-way infinite chunk wrapping (disabled during incremental streaming appends). */
+  readonly infiniteWrap?: boolean | undefined;
+}
+
+function bijectIndex(index: number, modulus: number, seedA: number, seedB: number): number {
+  if (modulus <= 1) return 0;
+  let h = Math.imul(seedA, 374761393) ^ Math.imul(seedB, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h = (h ^ (h >>> 16)) >>> 0;
+
+  let stride = ((h % Math.max(1, modulus - 1)) + 1) | 1;
+  while (gcd(stride, modulus) !== 1) {
+    stride = (stride + 1) % modulus || 1;
+  }
+  const offset = (h >>> 5) % modulus;
+  return (Math.imul(index, stride) + offset) % modulus;
+}
+
 /**
- * O(1) deterministic bijective permutation of item indices for non-origin infinite chunks `(cx, cy)`.
- * Ensures neighboring chunks show freshly scrambled poster orders with zero repeating grid feel
- * while chunk `(0, 0)` preserves the user's exact active sort order.
+ * O(1) deterministic, sheet-coherent bijective permutation of item indices for non-origin infinite
+ * chunks `(cx, cy)`. Shuffles at the 256-slot Sprite Atlas sheet granularity first and then inside
+ * each block, so neighboring chunks look freshly scrambled with zero grid repetition while pulling
+ * from ~1–2 Atlas sheets instead of all 99 sheets at once across chunk boundaries.
  */
 export function permuteChunkItemIndex(
   slotIndex: number,
@@ -113,27 +141,37 @@ export function permuteChunkItemIndex(
   if (totalCount <= 1 || (chunkX === 0 && chunkY === 0)) {
     return slotIndex % Math.max(1, totalCount);
   }
-  // Mix chunk coordinates into a deterministic 32-bit hash
-  let h = Math.imul(chunkX, 374761393) ^ Math.imul(chunkY, 668265263);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  h = (h ^ (h >>> 16)) >>> 0;
-
-  // Pick a coprime stride so `index -> (index * stride + offset) % N` is a true bijection
-  let stride = ((h % Math.max(1, totalCount - 1)) + 1) | 1;
-  while (gcd(stride, totalCount) !== 1) {
-    stride = (stride + 1) % totalCount || 1;
+  const safeSlot = ((slotIndex % totalCount) + totalCount) % totalCount;
+  const fullBlocks = Math.floor(totalCount / ATLAS_SHEET_BLOCK_SIZE);
+  if (fullBlocks < 2) {
+    return bijectIndex(safeSlot, totalCount, chunkX, chunkY);
   }
-  const offset = (h >>> 5) % totalCount;
-  return (Math.imul(slotIndex, stride) + offset) % totalCount;
+  const fullCount = fullBlocks * ATLAS_SHEET_BLOCK_SIZE;
+  if (safeSlot < fullCount) {
+    const blockIdx = Math.floor(safeSlot / ATLAS_SHEET_BLOCK_SIZE);
+    const inBlock = safeSlot % ATLAS_SHEET_BLOCK_SIZE;
+    const permBlock = bijectIndex(blockIdx, fullBlocks, chunkX, chunkY);
+    const permInBlock = bijectIndex(
+      inBlock,
+      ATLAS_SHEET_BLOCK_SIZE,
+      Math.imul(chunkX, 31) ^ permBlock,
+      Math.imul(chunkY, 17) ^ 0x5bd1e995,
+    );
+    return permBlock * ATLAS_SHEET_BLOCK_SIZE + permInBlock;
+  }
+  const tailSize = totalCount - fullCount;
+  const permTail = bijectIndex(safeSlot - fullCount, tailSize, chunkX ^ 0x51, chunkY ^ 0x29);
+  return fullCount + permTail;
 }
 
 /**
  * Packs ALL items into a seamless, height-normalized masonry rectangle centered at `(0, 0)`.
- * When `items.length >= 15`, every column is normalized to the exact same `chunkHeight` (typically
- * within +-2% of natural height) so chunks tile infinitely in all 4 directions with zero seams.
+ * When `items.length >= 15` (and not in locked-column streaming mode), every column is normalized
+ * to the exact same `chunkHeight` so chunks tile infinitely in all 4 directions with zero seams.
  */
 export function computeSolidWallLayout(
   items: readonly PromptGalleryListItem[],
+  options?: SolidWallLayoutOptions,
 ): SolidWallLayoutResult {
   const count = items.length;
   if (count === 0) {
@@ -149,9 +187,14 @@ export function computeSolidWallLayout(
     };
   }
 
-  const infiniteWrap = count >= INFINITE_WRAP_MIN_ITEMS;
-  const wallCols =
-    count <= 12
+  const isLockedStreaming = typeof options?.lockedCols === "number" && options.lockedCols > 0;
+  const infiniteWrap =
+    options?.infiniteWrap !== undefined
+      ? options.infiniteWrap && count >= INFINITE_WRAP_MIN_ITEMS
+      : !isLockedStreaming && count >= INFINITE_WRAP_MIN_ITEMS;
+  const wallCols = isLockedStreaming
+    ? Math.max(1, Math.min(count, Math.round(options.lockedCols!)))
+    : count <= 12
       ? Math.max(1, Math.min(4, count))
       : Math.max(5, Math.round(Math.sqrt(count * 1.45)));
 
@@ -238,7 +281,9 @@ export function computeSolidWallLayout(
   }
 
   const offsetX = -chunkWidth * 0.5;
-  const offsetY = -chunkHeight * 0.5;
+  // In locked-column streaming mode, anchor the top edge at a constant world Y so appending
+  // new batches strictly extends the bottom without shifting any existing tile upward.
+  const offsetY = isLockedStreaming ? STREAMING_TOP_OFFSET_Y : -chunkHeight * 0.5;
 
   const tiles: TileLayout[] = new Array(count);
   const byId = new Map<string, TileLayout>();

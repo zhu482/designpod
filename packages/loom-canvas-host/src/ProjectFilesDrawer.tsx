@@ -134,6 +134,7 @@ export interface ProjectFilesDrawerProps {
   onOpenArtifact?: (resource: LoomArtifactResource) => void | Promise<void>;
   onRevealFile?: (relativePath?: string) => Promise<boolean> | boolean;
   onFilesMutated?: () => void;
+  onStageChatAttachments?: ((files: File[]) => Promise<void>) | undefined;
   onOpenInspiration?: () => void;
 }
 
@@ -1021,6 +1022,7 @@ export function ProjectFilesDrawer({
   onRevealFile,
   onFilesMutated,
   onOpenInspiration,
+  onStageChatAttachments,
 }: ProjectFilesDrawerProps) {
   const zh = isZhLocale(locale);
   const t = React.useCallback(
@@ -2027,6 +2029,7 @@ export function ProjectFilesDrawer({
         />
       ) : effectiveTab === "inspiration" ? (
         <InspirationDrawerTab
+          onStageChatAttachments={onStageChatAttachments}
           active={open && effectiveTab === "inspiration"}
           agentId={agentId}
           projectId={projectId}

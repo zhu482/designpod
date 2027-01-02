@@ -34,8 +34,12 @@ vi.mock("../run-tools-loom.js", () => ({
     call: { args: Record<string, unknown>; finish: (v: unknown) => Promise<unknown> },
   ) => {
     mockMediaCalls.push(call.args);
-    if (call.args.model === "deleted/old-model") {
-      return call.finish({ error: "Model deleted/old-model is not configured" });
+    if (call.args.model_id === "deleted/old-model") {
+      return call.finish({
+        code: "MEDIA_MODEL_REMOVED",
+        cardId: "card-orphan-guard",
+        error: "Model deleted/old-model is not configured",
+      });
     }
     return call.finish({
       ok: true,
@@ -158,17 +162,34 @@ describe("createWorkflowCanonicalArtifactBridge", () => {
     expect(mockMediaCalls[0]).toMatchObject({
       action: "generate",
       kind: "image",
-      model: "deleted/old-model",
+      model_id: "deleted/old-model",
       aspect_ratio: "3:4",
       reference_strategy: "auto",
       reference_images: ["outputs/images/ref.png"],
       place_on_canvas: false,
       wait: true,
     });
-    expect(mockMediaCalls[1]?.model).toBeUndefined();
+    expect(mockMediaCalls[1]?.model_id).toBeUndefined();
     expect(res.outputPath).toBe("outputs/images/poster-1.png");
     expect(res.cardId).toBeUndefined();
     expect(res.previewUrl).toBe("/api/loom/files/agent/bot-1/outputs/images/poster-1.png");
+
+    // When deliverToCanvas=true and the remembered model was deleted, reuse the first attempt's card_id.
+    mockMediaCalls.length = 0;
+    await bridge({
+      agentId: "bot-1",
+      workflowId: "wf-1",
+      runId: "run-2",
+      nodeId: "n-img",
+      batchIndex: 0,
+      modality: "image",
+      title: "主海报",
+      prompt: "极简咖啡海报",
+      model: "deleted/old-model",
+      deliverToCanvas: true,
+    });
+    expect(mockMediaCalls).toHaveLength(2);
+    expect(mockMediaCalls[1]?.card_id).toBe("card-orphan-guard");
   });
 
   it("structures whiteboard content into DiagramSpec and delegates directly to loomWhiteboard", async () => {

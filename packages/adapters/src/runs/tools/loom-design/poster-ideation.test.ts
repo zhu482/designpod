@@ -96,7 +96,7 @@ describe("parseCreativeSpark (Block 1 logical reasoning & 3 feeling directions)"
 });
 
 describe("Block 2 scored ranking & Block 3 hi-res authoring parsers", () => {
-  it("parses Block 2 scored items sorted high-to-low, picks top >= 65, and returns 0 when all fail threshold", () => {
+  it("parses Block 2 scored items sorted high-to-low, picks top >= 70, and returns 0 when all fail threshold", () => {
     const judged = parseReferenceJudgeResult(
       JSON.stringify({
         items: [
@@ -133,6 +133,13 @@ describe("Block 2 scored ranking & Block 3 hi-res authoring parsers", () => {
       [3, 48],
     ]);
     expect(judged?.selectedIndex).toBe(4);
+    for (const score of [64, 65, 69, 70]) {
+      const threshold = parseReferenceJudgeResult(
+        JSON.stringify({ items: [{ index: 1, score }] }),
+        1,
+      );
+      expect(threshold?.selectedIndex).toBe(score === 70 ? 1 : 0);
+    }
     expect(judged?.selectedScore).toBe(91);
     expect(judged?.howToUse).toContain("双物换两杯挂水珠青柠冷萃");
 

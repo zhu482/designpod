@@ -12,18 +12,15 @@ import {
 } from "../tasks/scratchpad-tools.js";
 import { SCHEDULE_TIMING_FIELDS } from "./schedule-tools.js";
 
+// Shared guidance is sent once per tool instead of once per timing branch.
+export const schedulePromptGuidance =
+  "Use a short name and a self-contained prompt covering steps, sources, outputs and reporting. Prefer connected tools by name, otherwise specify browser steps. Keep standing preferences and swap/skip rules. Make temporary choices conditional, e.g. skip an item only when out of stock. Use the user's IANA timezone unless specified. Local dates use that zone. For repeats, startAt sets the first eligible match (avoid repeating work already done), endAt includes the given day.";
+
 const scheduleCreateProperties = {
-  name: { type: "string", description: "Short label shown in Routines." },
-  prompt: {
-    type: "string",
-    description:
-      'Concrete steps for when the schedule fires: what to use, what to extract, and how to report. Name the connected plugin tools to call when one covers the data (e.g. GITHUB_LIST_RELEASES for owner/repo), preferring them over the computer browser or web search; for a website without one, describe the pages and actions to take in the computer\'s browser. Write the prompt so it makes sense without this chat. It runs in new circumstances: write the user\'s lasting request in full, keeping every standing item and preference, including their swap and skip rules. A decision that only fit this time, such as an item swapped or skipped because it was out of stock or anything the user said "this week" or "this time" about, becomes a condition, never a permanent change ("skip sourdough if it is out of stock", not "skip sourdough").',
-  },
-  timezone: { type: "string", description: "IANA timezone (default: the user's timezone)." },
-  inChat: {
-    type: "boolean",
-    description: "Run as a turn in this chat.",
-  },
+  name: { type: "string" },
+  prompt: { type: "string" },
+  timezone: { type: "string" },
+  inChat: { type: "boolean" },
 };
 
 const scheduleTimingNames = [...SCHEDULE_TIMING_FIELDS, "watch"] as const;
@@ -107,8 +104,6 @@ const startAtSpec = {
 const endAtDescription =
   "ISO date or datetime it stops; a date alone includes that day. Without an offset, read in timezone.";
 
-const endAtSpec = { type: "string", description: endAtDescription };
-
 /**
  * One way to time a routine. Repeats and watches also take events (`on`); the cron branch leaves
  * cron optional, so a routine that only events start matches it alone.
@@ -128,8 +123,8 @@ export function scheduleCreateBranch(
   }
   const repeats = activeNames.has("cron") || activeNames.has("every");
   properties.on = repeats || activeNames.has("watch") ? optionalRoutineEvents : blankScheduleTiming;
-  properties.startAt = repeats ? startAtSpec : blankScheduleTiming;
-  properties.endAt = repeats || activeNames.has("watch") ? endAtSpec : blankScheduleTiming;
+  properties.startAt = repeats ? { type: "string" } : blankScheduleTiming;
+  properties.endAt = repeats || activeNames.has("watch") ? { type: "string" } : blankScheduleTiming;
   return {
     type: "object",
     properties,
@@ -341,7 +336,8 @@ export const workTools: ConnectorTool[] = [
   {
     name: "schedule_create",
     description:
-      'Create a reminder or recurring job for this bot. Use for "remind me in 10 minutes" or "every morning send a joke". Repeats: cron or every/unit (min 1 minute), optionally from startAt and until endAt, when it is deleted; for a limited stretch, one routine with endAt, not one per run. One-shot: runAt, delayMinutes, or delaySeconds. A repeating job carries out the user\'s lasting request each time, not a copy of what was decided today. inChat true only when each run continues work this chat is doing, such as updating a draft or plan written here or fixing something started here; it then waits for work under way here. Otherwise false: it runs on time, seeing this chat\'s latest messages and its own earlier results. on: run on events too, or only (no timing); each run receives the event: webhook, git (a GitHub repo webhook the user adds with the routine URL and key; needs no connected app), chat (your connected chat app, by name), email (to your address from the owner or their domain).',
+      "Create a reminder, repeat or change watch. Choose cron, every/unit (min 1 minute), runAt, delayMinutes or delaySeconds. For a limited repeat use one routine with endAt. Set inChat true only to continue work in this chat after current work finishes. Otherwise use false for on-time execution with recent messages and prior results. Events (on) can trigger alone or alongside repeats: webhook, git (GitHub webhook with routine URL/key, no connected app needed), chat (connected app name), email (owner or domain). " +
+      schedulePromptGuidance,
     inputSchema: scheduleCreateInputSchema,
   },
   {

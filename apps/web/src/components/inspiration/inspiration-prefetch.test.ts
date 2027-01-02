@@ -1,5 +1,6 @@
 import { deferred } from "@designpod/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { computeAlignedGridTailCount } from "./InspirationLoadingPrimitives";
 import {
   __resetPreloadSchedulerForTests,
   PrefetchPageBuffer,
@@ -99,7 +100,7 @@ describe("warmImageUrls scheduler", () => {
     return created;
   }
 
-  it("caps concurrent background preloads at 3 and drains queued items as slots free", () => {
+  it("caps concurrent background preloads at 6 and drains queued items as slots free", () => {
     const created = installMockImage();
     warmImageUrls(
       [
@@ -108,6 +109,9 @@ describe("warmImageUrls scheduler", () => {
         "https://assets.bezier.top/3.webp",
         "https://assets.bezier.top/4.webp",
         "https://assets.bezier.top/5.webp",
+        "https://assets.bezier.top/6.webp",
+        "https://assets.bezier.top/7.webp",
+        "https://assets.bezier.top/8.webp",
       ],
       { force: true },
     );
@@ -116,6 +120,9 @@ describe("warmImageUrls scheduler", () => {
       "https://assets.bezier.top/1.webp",
       "https://assets.bezier.top/2.webp",
       "https://assets.bezier.top/3.webp",
+      "https://assets.bezier.top/4.webp",
+      "https://assets.bezier.top/5.webp",
+      "https://assets.bezier.top/6.webp",
     ]);
 
     created[0]!.onload?.();
@@ -124,10 +131,13 @@ describe("warmImageUrls scheduler", () => {
       "https://assets.bezier.top/2.webp",
       "https://assets.bezier.top/3.webp",
       "https://assets.bezier.top/4.webp",
+      "https://assets.bezier.top/5.webp",
+      "https://assets.bezier.top/6.webp",
+      "https://assets.bezier.top/7.webp",
     ]);
 
     created[1]!.onload?.();
-    expect(created).toHaveLength(5);
+    expect(created).toHaveLength(8);
   });
 
   it("yields background preloads while above-the-fold priority images are active and skips cancelled items", () => {
@@ -145,5 +155,16 @@ describe("warmImageUrls scheduler", () => {
     // Cancelled batch must not start even after priority gate clears
     warmImageUrls(["https://assets.bezier.top/c.webp"], { force: true });
     expect(created.map((img) => img.src)).toEqual(["https://assets.bezier.top/c.webp"]);
+  });
+});
+
+describe("computeAlignedGridTailCount", () => {
+  it("completes partial rows cleanly and adds a full row when already aligned", () => {
+    expect(computeAlignedGridTailCount(36, 3)).toBe(3);
+    expect(computeAlignedGridTailCount(37, 3)).toBe(2);
+    expect(computeAlignedGridTailCount(38, 3)).toBe(1);
+    expect(computeAlignedGridTailCount(36, 4)).toBe(4);
+    expect(computeAlignedGridTailCount(37, 4)).toBe(3);
+    expect(computeAlignedGridTailCount(0, 3)).toBe(3);
   });
 });

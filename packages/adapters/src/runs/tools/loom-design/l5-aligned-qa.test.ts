@@ -329,6 +329,21 @@ describe("Wave 2 lifecycle shim, SVG slot exemption, perf gates & thumbnail cach
     expect(appCodes.has("app-dead-interaction")).toBe(true);
   });
 
+  it("keeps page size gates independent of the injected runtime and webfonts", () => {
+    const small = '<html data-ui-surface="software-app"><body><button>Go</button></body></html>';
+    const withRuntime = injectCanvasLifecycleShim(small).replace(
+      "</body>",
+      `<style data-loom-webfont-bundle="1">${"/* font */".repeat(300)}</style></body>`,
+    );
+    const codes = (html: string) =>
+      [...auditAiSlopSignals(html), ...auditAppUiStaticSignals(html)].map((issue) => issue.code);
+    expect(withRuntime.length).toBeGreaterThan(2500);
+    expect(codes(withRuntime)).toEqual(codes(small));
+    expect(codes(small.replace("Go", "Go ".repeat(900)))).toEqual(
+      expect.arrayContaining(["flat-zero-motion", "app-dead-interaction"]),
+    );
+  });
+
   it("exempts explicit data-loom-svg-slot engineered SVG from slop-large-inline-svg while still flagging unmarked hand-drawn SVG", () => {
     const shapes = Array.from({ length: 12 }, (_, idx) => `<path d="M${idx} 0 L${idx} 40" />`).join(
       "",

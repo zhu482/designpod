@@ -57,30 +57,28 @@ export function isProcessAlive(pid: number | null | undefined): boolean {
 function isStaleLockSync(lockPath: string, staleMs: number): boolean {
   try {
     const info = statSync(lockPath);
-    if (Date.now() - info.mtimeMs > staleMs) return true;
     const raw = readFileSync(lockPath, "utf8").trim();
     const pid = Number(raw.split(":")[0]);
-    if (Number.isInteger(pid) && pid > 0 && !isProcessAlive(pid)) {
-      return true;
-    }
-    return false;
+    // Never evict a live writer. Only age out malformed or partially written locks.
+    if (Number.isInteger(pid) && pid > 0) return !isProcessAlive(pid);
+    return Date.now() - info.mtimeMs > staleMs;
   } catch {
-    return true;
+    // A different waiter may have already replaced the lock.
+    return false;
   }
 }
 
 async function isStaleLockAsync(lockPath: string, staleMs: number): Promise<boolean> {
   try {
     const info = await statAsync(lockPath);
-    if (Date.now() - info.mtimeMs > staleMs) return true;
     const raw = readFileSync(lockPath, "utf8").trim();
     const pid = Number(raw.split(":")[0]);
-    if (Number.isInteger(pid) && pid > 0 && !isProcessAlive(pid)) {
-      return true;
-    }
-    return false;
+    // Never evict a live writer. Only age out malformed or partially written locks.
+    if (Number.isInteger(pid) && pid > 0) return !isProcessAlive(pid);
+    return Date.now() - info.mtimeMs > staleMs;
   } catch {
-    return true;
+    // A different waiter may have already replaced the lock.
+    return false;
   }
 }
 
@@ -138,6 +136,9 @@ export function withAdvisoryFileLockSync<T>(
     }
   }
 
+  if (!acquired) {
+    throw Object.assign(new Error("Timed out waiting for exclusive file access"), { status: 503 });
+  }
   try {
     return fn();
   } finally {
@@ -187,6 +188,8 @@ export async function withAdvisoryFileLock<T>(
     }
   }
 
+  if (!acquired)
+    throw Object.assign(new Error("Timed out waiting for exclusive file access"), { status: 503 });
   try {
     return await fn();
   } finally {

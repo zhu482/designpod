@@ -73,6 +73,7 @@ import {
 } from "../../../components/inspiration/InspirationLoadingPrimitives";
 import {
   PrefetchPageBuffer,
+  scheduleLowPriorityWork,
   warmImageUrls,
 } from "../../../components/inspiration/inspiration-prefetch";
 import type { AtlasCatalog, FacetShardCursor } from "../../../components/inspiration/visual-zoom";
@@ -89,7 +90,10 @@ import {
   resolveInspirationImageUrl,
 } from "../../../lib/loom/loom-api-client";
 import { useEventListener } from "../../../lib/use-event-listener";
-import { LoomDesignAssetsView } from "../../space/LoomDesignAssetsView";
+import {
+  LoomDesignAssetsView,
+  warmDesignSystemMarketDefault,
+} from "../../space/LoomDesignAssetsView";
 import { ShellTopBarSlot } from "../shell-topbar-context";
 import type { DailyReportChatPayload, NewsActionItem } from "./LoomDailyReportView";
 import { LoomDailyReportView } from "./LoomDailyReportView";
@@ -111,13 +115,17 @@ import { LoomInspirationDetailModal } from "./LoomInspirationDetailModal";
 import type { UseLoomSkillPayload } from "./LoomMarketplaceView";
 import { LoomMarketplaceView } from "./LoomMarketplaceView";
 import type { UseMotionPayload } from "./LoomMotionInspirationView";
-import { LoomMotionInspirationView } from "./LoomMotionInspirationView";
+import { LoomMotionInspirationView, warmMotionChannelDefault } from "./LoomMotionInspirationView";
 import type {
   GalleryChannel,
   GalleryChannelCounts,
   PresentationSubScope,
 } from "./LoomWebInspirationView";
-import { GALLERY_CHANNEL_OPTIONS, LoomWebInspirationView } from "./LoomWebInspirationView";
+import {
+  GALLERY_CHANNEL_OPTIONS,
+  LoomWebInspirationView,
+  warmWebChannelDefaults,
+} from "./LoomWebInspirationView";
 
 export type InspirationHubTab = "gallery" | "daily" | "assistants" | "skills" | "apps";
 
@@ -717,6 +725,18 @@ export function LoomInspirationView({
     };
   }, []);
 
+  // Idle cross-channel pre-warm: once the user enters Inspiration Gallery and the active
+  // channel's priority first-fold images settle, warm default pages + first-fold thumbnails
+  // for Slides, Web, Design Systems, and Motion so channel switches render at 0ms.
+  useEffect(() => {
+    if (!active || activeTab !== "gallery") return;
+    return scheduleLowPriorityWork(() => {
+      warmWebChannelDefaults(i18n.locale);
+      warmDesignSystemMarketDefault();
+      warmMotionChannelDefault();
+    });
+  }, [active, activeTab, i18n.locale]);
+
   useEffect(() => {
     let cancelled = false;
     loomInspirationApi
@@ -868,6 +888,7 @@ export function LoomInspirationView({
   const [subject, setSubject] = useState<GallerySubject | undefined>(undefined);
   const [colorPick, setColorPick] = useState<GalleryColorPick | null>(null);
   const [atlasCatalog, setAtlasCatalog] = useState<AtlasCatalog | null>(null);
+  const [atlasLoadFailed, setAtlasLoadFailed] = useState(false);
   const [colorBarArmed, setColorBarArmed] = useState(false);
   // Plain browsing ranks colors on-device from the Atlas palettes so results follow the drag;
   // keyword, image and subject searches still rank by color on the server.
@@ -1519,21 +1540,39 @@ export function LoomInspirationView({
     scrollContainer: galleryScrollEl,
   });
 
-  // Lazy-load the R2 Sprite Atlas catalog for the Infinite Wall, or as soon as the color bar is in play
+  // Pre-warm the compact R2 Sprite Atlas index during idle time on Visual Gallery so switching
+  // to Infinite Wall or touching the color bar starts with all 25k posters ready at 0ms.
+  useEffect(() => {
+    if (!active || activeTab !== "gallery" || galleryChannel !== "visual" || atlasCatalog) return;
+    return scheduleLowPriorityWork(() => {
+      void loadVisualAtlasCatalog().then((cat) => {
+        if (cat) setAtlasCatalog(cat);
+      });
+    });
+  }, [active, activeTab, atlasCatalog, galleryChannel]);
+
+  // Eagerly load the Atlas index as soon as Infinite Wall or the color bar is actively used.
   const atlasWanted = galleryZoom.isInfiniteMode || colorBarArmed || colorPick !== null;
   useEffect(() => {
-    if (!atlasWanted || atlasCatalog) return;
+    if (!atlasWanted || atlasCatalog || atlasLoadFailed) return;
     let cancelled = false;
     void loadVisualAtlasCatalog().then((cat) => {
-      if (!cancelled && cat) setAtlasCatalog(cat);
+      if (cancelled) return;
+      if (cat) {
+        setAtlasCatalog(cat);
+      } else {
+        setAtlasLoadFailed(true);
+      }
     });
     return () => {
       cancelled = true;
     };
-  }, [atlasWanted, atlasCatalog]);
+  }, [atlasWanted, atlasCatalog, atlasLoadFailed]);
 
   // Plain browsing reads straight from the full in-memory Atlas catalog: always on the Infinite Wall,
   // and in Masonry while a color is picked (0ms filter switch across the whole library).
+  const atlasEligible = !committedQuery.trim() && !queryImage && !subject && !atlasLoadFailed;
+  const waitingForAtlasInInfinite = galleryZoom.isInfiniteMode && atlasEligible && !atlasCatalog;
   const usingAtlasCatalog = colorRanksLocally && (galleryZoom.isInfiniteMode || colorPick !== null);
   const atlasItems = useMemo(() => {
     if (!usingAtlasCatalog || !atlasCatalog) return null;
@@ -2697,22 +2736,28 @@ export function LoomInspirationView({
               </div>
             ) : (
               <>
-                <InspirationTopProgressBar active={loadingGallery && items.length > 0} />
+                <InspirationTopProgressBar
+                  active={waitingForAtlasInInfinite || (loadingGallery && items.length > 0)}
+                />
                 {galleryZoom.isInfiniteMode ? (
-                  <VisualGalleryCanvas
-                    items={infiniteDisplayItems}
-                    initialColumns={galleryZoom.entryColumns}
-                    filterSignature={filterSignature}
-                    loading={usingAtlasCatalog ? false : loadingGallery}
-                    hasMoreExpansion={
-                      usingAtlasCatalog ? false : Boolean(nextCursor) || !infiniteExhausted
-                    }
-                    atlasSlotById={atlasCatalog?.slotById}
-                    atlasSheetBaseUrl={atlasCatalog?.sheetBaseUrl}
-                    onNeedMoreItems={handleInfiniteExpand}
-                    onSelect={handleSelectItem}
-                    onAddToCanvas={handleAddCardToCanvas}
-                  />
+                  waitingForAtlasInInfinite ? (
+                    <div className="relative flex size-full flex-1 items-center justify-center bg-muted/20" />
+                  ) : (
+                    <VisualGalleryCanvas
+                      items={infiniteDisplayItems}
+                      initialColumns={galleryZoom.entryColumns}
+                      filterSignature={filterSignature}
+                      loading={usingAtlasCatalog ? false : loadingGallery}
+                      hasMoreExpansion={
+                        usingAtlasCatalog ? false : Boolean(nextCursor) || !infiniteExhausted
+                      }
+                      atlasSlotById={atlasCatalog?.slotById}
+                      atlasSheetBaseUrl={atlasCatalog?.sheetBaseUrl}
+                      onNeedMoreItems={handleInfiniteExpand}
+                      onSelect={handleSelectItem}
+                      onAddToCanvas={handleAddCardToCanvas}
+                    />
+                  )
                 ) : (
                   <>
                     <div

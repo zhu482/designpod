@@ -1,5 +1,15 @@
 import type { ConnectorTool } from "@designpod/adapter-kit";
 
+export const POSTER_INPUT_ROLES = [
+  "product",
+  "style",
+  "layout",
+  "lighting",
+  "typography",
+  "palette",
+  "replicate",
+] as const;
+
 export const DESIGNPOD_TOOL_NAMES = [
   "loom_canvas_query",
   "loom_canvas",
@@ -28,7 +38,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_canvas_query",
     description:
-      "Read-only query for ACTIVE project canvas & workspace (当前项目画布统一查询，不跨项目). Action→key args: overview(kind?,query?,include_raw_state?); get_card(card_id|design_system_id,include_content?); read_file(path).",
+      "Query active canvas only (画布查询). overview uses query/kind, get_card takes card_id or design_system_id, read_file takes path.",
     inputSchema: {
       type: "object",
       properties: {
@@ -53,10 +63,10 @@ export const loomTools: ConnectorTool[] = [
             "whiteboard",
           ],
         },
-        query: { type: "string", description: "Keyword filter (overview)." },
-        card_id: { type: "string", description: "Card ID (get_card)." },
-        design_system_id: { type: "string", description: "Canvas design-system ID (get_card)." },
-        path: { type: "string", minLength: 1, description: "Workspace file path (read_file)." },
+        query: { type: "string" },
+        card_id: { type: "string" },
+        design_system_id: { type: "string" },
+        path: { type: "string", minLength: 1 },
         include_content: {
           type: "boolean",
           description: "Include file/text content (default true).",
@@ -75,7 +85,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_canvas",
     description:
-      "Loom Canvas OS & projects (画布编排/落盘/Figma导入/项目). Supports card upsert/write/Figma import, move/resize/rename/duplicate/delete, align/auto_layout/group, edges & downstream refresh, viewport/view_settings, design-system placement, card version history, and project CRUD/meta/deliverables. Emit action, kind/path, title BEFORE content/text.",
+      "Manage canvas cards, Figma imports, relations, layout, versions and projects (画布编排). Emit action, kind/path and title before text/content.",
     inputSchema: {
       type: "object",
       properties: {
@@ -115,7 +125,6 @@ export const loomTools: ConnectorTool[] = [
             "mark_deliverable",
             "unmark_deliverable",
           ],
-          description: "Emit FIRST.",
         },
         kind: {
           type: "string",
@@ -134,13 +143,13 @@ export const loomTools: ConnectorTool[] = [
             "reasoning",
           ],
           description:
-            "Prefer 'brief' (with brief_data) for visual direction, storyboards, architectures, PRDs, and comparisons. Use 'note'/'document' for long prose, 'table' for raw data; use dedicated App tools for webpage/slides/clip.",
+            "Prefer brief + brief_data for plans, storyboards, PRDs and comparisons. Use note/document for prose, table for data and dedicated apps for web/slides/clip.",
         },
-        path: { type: "string", description: "Path (write_file)." },
-        card_title: { type: "string", description: "Title (write_file)." },
+        path: { type: "string" },
+        card_title: { type: "string" },
         add_to_canvas: { type: "boolean", description: "Place card (default true)." },
-        text: { type: "string", description: "Emit LAST (write_file)." },
-        url: { type: "string", description: "Figma URL." },
+        text: { type: "string" },
+        url: { type: "string" },
         bypass_cache: { type: "boolean" },
         filename: { type: "string" },
         notes: { type: "string" },
@@ -154,8 +163,7 @@ export const loomTools: ConnectorTool[] = [
         status_text: { type: "string" },
         content: {
           type: "string",
-          description:
-            "Emit LAST (upsert_card body for note/document/table; omit when kind='brief' and populate brief_data instead).",
+          description: "Emit last for note/document/table. For brief, send brief_data instead.",
         },
         brief_data: {
           type: "object",
@@ -247,13 +255,13 @@ export const loomTools: ConnectorTool[] = [
           type: "string",
           enum: ["free", "table"],
           description:
-            "Group layout mode for action='group': use 'table' for any ordered row matrix (paired deliverables like brief+page/copy+visual, multi-option comparisons, sequential steps/journeys, before/after revisions, or shot lists).",
+            "Use table for ordered rows: paired cards, comparisons, steps, revisions or shots.",
         },
         rows: {
           type: "array",
           items: { type: "array", items: { type: "string" } },
           description:
-            "Ordered rows of card IDs for action='group' with group_layout='table' (e.g. [[briefA, pageA], [briefB, pageB]]); passing an existing group_id reorders or updates rows in place.",
+            "Table rows of card IDs, e.g. [[briefA,pageA],[briefB,pageB]]. Reuse group_id to update in place.",
         },
         group_id: { type: "string" },
         name: { type: "string" },
@@ -308,7 +316,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_media",
     description:
-      "Loom Media App (生图/视频/音频/配乐/音效/配音/修图/诊断). Actions: generate(kind,title,prompt,audio_mode?,voice_id?,aspect_ratio?,reference_images?,video_mode?); edit_image(card_id|file_path,edit_mode,prompt?); update_visual(card_id,prompt?,ratio?,models?,run?); list_models(surface?); list_tasks(limit?); get_task(task_id). Emit action, kind, title BEFORE prompt.",
+      "生图/视频/音乐/配音/修图与模型诊断. Emit action first. For generate send kind and title before a concise prompt. edit_image takes card_id or file_path. update_visual uses card_id, ratio, models, image_count and run.",
     inputSchema: {
       type: "object",
       properties: {
@@ -322,12 +330,10 @@ export const loomTools: ConnectorTool[] = [
             "list_tasks",
             "get_task",
           ],
-          description: "Emit FIRST.",
         },
         kind: {
           type: "string",
           enum: ["image", "video", "music", "audio"],
-          description: "Emit SECOND for generate.",
         },
         audio_mode: {
           type: "string",
@@ -342,15 +348,14 @@ export const loomTools: ConnectorTool[] = [
           type: "string",
           description: "Optional tone/pacing instruction when audio_mode is speech.",
         },
-        title: { type: "string", description: "Emit THIRD for generate." },
-        card_id: { type: "string", description: "Target card ID (edit_image, update_visual)." },
-        file_path: { type: "string", description: "Optional workspace image path (edit_image)." },
+        title: { type: "string" },
+        card_id: { type: "string" },
+        file_path: { type: "string" },
         project_id: { type: "string" },
         aspect_ratio: { type: "string", description: "e.g. 1:1, 16:9, 9:16, 3:4, 4:3, 21:9." },
         ratio: {
           type: "string",
           enum: ["1:1", "3:4", "4:3", "9:16", "16:9"],
-          description: "Aspect ratio for update_visual.",
         },
         resolution: { type: "string", description: "1K/2K/4K (image) or 720p/1080p (video)." },
         length: {
@@ -365,19 +370,23 @@ export const loomTools: ConnectorTool[] = [
         models: {
           type: "array",
           items: { type: "string" },
-          description: "Model IDs for update_visual.",
         },
         image_count: {
           type: "integer",
           minimum: 1,
           maximum: 4,
-          description: "Output count for update_visual.",
         },
         run: { type: "boolean", description: "Queue execution immediately for update_visual." },
         reference_images: {
           type: "array",
           items: { type: "string" },
           description: "Workspace paths, personal-asset:<id>, or inspiration:<channel>:<id>.",
+        },
+        reference_roles: {
+          type: "array",
+          items: { type: "string", enum: [...POSTER_INPUT_ROLES] },
+          description:
+            "Optional image roles in reference_images order. Product locks identity. For style examples choose only the feature to borrow. Use replicate only on explicit full layout requests.",
         },
         place_on_canvas: {
           type: "boolean",
@@ -426,8 +435,6 @@ export const loomTools: ConnectorTool[] = [
         limit: { type: "integer", minimum: 1, maximum: 50 },
         prompt: {
           type: "string",
-          description:
-            "Emit AFTER action/kind/title. Keep poster brief concise for Poster Director.",
         },
       },
       required: ["action"],
@@ -437,7 +444,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_webpage",
     description:
-      "Webpage App (网页生成/改版/局部修改/字体图标/视觉审计/导出). Action→key args: generate(title,prompt,design_system_id?,design_brief?,card_id? for revision); patch(card_id|file_path,find,replace|append_body); audit(file_path|card_id,capture_screenshots?,check_mobile?); list_fonts(query?,mood?); list_icons(query?); check_image_capability(); export(card_id|file_path,format:'pdf'|'html'). Emit action, card_id/title BEFORE prompt.",
+      "网页生成/修改/审计/导出. Emit action and card_id/title before prompt. Generate with title and prompt. Patch by find/replace or append_body. Audit/export by card_id or file_path.",
     inputSchema: {
       type: "object",
       properties: {
@@ -452,7 +459,6 @@ export const loomTools: ConnectorTool[] = [
             "check_image_capability",
             "export",
           ],
-          description: "Emit FIRST.",
         },
         title: { type: "string" },
         card_id: {
@@ -550,14 +556,13 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_slides",
     description:
-      "Presentation / Slides App (PPT生成/单页精修/导出PPTX·PDF). Action→key args: generate(title,prompt,slides?,design_system_id?,card_id?|output_path?,edit_mode?,target_selector? for targeted single-slide revision); update_slide(card_id|file_path,slide_action:'update'|'add'|'delete'|'reorder'|'set_aspect_ratio',slide_index?,body_html?,title?,order?,aspect_ratio?); export(card_id|file_path,format:'pptx'|'pdf'|'html'). Emit action, card_id/title BEFORE prompt.",
+      "PPT 生成/精修/导出. Send action and card_id/title before prompt. Use target_selector for single-slide revisions. update_slide needs slide_action. Indices are 1-based.",
     inputSchema: {
       type: "object",
       properties: {
         action: {
           type: "string",
           enum: ["generate", "update_slide", "export"],
-          description: "Emit FIRST.",
         },
         title: { type: "string" },
         card_id: {
@@ -614,22 +619,18 @@ export const loomTools: ConnectorTool[] = [
         slide_action: {
           type: "string",
           enum: ["update", "add", "delete", "reorder", "set_aspect_ratio"],
-          description: "Required for update_slide.",
         },
         slide_index: {
           type: "integer",
           minimum: 1,
-          description: "1-based slide number (page 1=1, page 2=2).",
         },
         from_index: {
           type: "integer",
           minimum: 1,
-          description: "1-based source slide number (reorder).",
         },
         to_index: {
           type: "integer",
           minimum: 1,
-          description: "1-based destination slide number (reorder).",
         },
         order: { type: "array", items: { type: "integer", minimum: 1 } },
         body_html: { type: "string" },
@@ -645,7 +646,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_library",
     description:
-      "Personal Asset Library & user-owned DESIGN.md (个人资产库与自建设计规范): overview, search (assets & custom DESIGN.md with previews), use (stage & inspect), save, organize (folders/spaces/move/update/delete/analyze/lineage), and custom DESIGN.md (get/extract/import/patch/rollback/delete/audit/export).",
+      "Personal assets and user-owned DESIGN.md (个人资产库与设计规范). Search, stage via use, save, organize, analyze and version.",
     inputSchema: {
       type: "object",
       properties: {
@@ -743,7 +744,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_workflow",
     description:
-      "Loom Workflow lifecycle (工作流查询/配方检索/编排/校验/蒸馏/运行). Actions: list|list_presets|capabilities(); list_blueprints(intent?); get_blueprint(blueprint_id); validate(nodes,edges); get|delete(workflow_id); match_intent(intent); save(name,nodes,edges|from_canvas_project); patch(workflow_id,patch_nodes?|add_nodes?|remove_node_ids?|add_edges?|remove_edge_ids?); duplicate(workflow_id,name?); distill_from_chat(name?,goal?,parameterize?,include_approval_gates?,save?,thread_id?,message_limit?); distill_from_canvas(from_canvas_project?|project_id?,node_ids?,name?,goal?,parameterize?,save?); start(workflow_id,trigger_input?,asset_ids?,image_paths?,canvas_card_ids?,inherit_turn_images?,project_id?); get_status|status|cancel(run_id,include_diagnostics?); approve_step(run_id,answers?|skipped?|regenerate?); rerun_step(run_id,node_id,cascade?). When summaryCardPosted or resultCardPosted is true, an interactive card is already rendered in chat: reply in 1-2 short plain sentences without repeating step lists or exposing internal IDs.",
+      "工作流编排、蒸馏、运行与审批. Validate nodes and edges before saving. Use workflow_id for definitions, run_id for execution, node_id for reruns. For summaryCardPosted/resultCardPosted reply briefly without repeating steps or exposing IDs.",
     inputSchema: {
       type: "object",
       properties: {
@@ -813,7 +814,7 @@ export const loomTools: ConnectorTool[] = [
               config: {
                 type: "object",
                 description:
-                  "Node-specific configuration matching action='capabilities' nodeCatalog. Key fields: trigger(triggerType,defaultInput,includeCanvasContext,scenario,scheduleFreq,scheduleTime); asset(assetIds,text); llm(executionMode,prompt,system,model,reasoning,agentId,skills,assetIds); condition(rule,routes,maxLoops); approval(mode,questionPrompt,maxQuestions,allowedTypes,allowOther,questions); artifact(kind,title,prompt,countMode,count,maxCount,referenceStrategy,designSystemId,deliverToCanvas,detailLevel,slideCount,model,aspect,resolution,background,length); notify(target,title,message,filePath,targetBotId,channelIds,webhookUrl); browser(action,url,instruction); subworkflow(workflowId,inputTemplate); note(text).",
+                  "Use action='capabilities' nodeCatalog for each kind's config, then validate. Key examples: llm(prompt,model,agentId,skills), artifact(kind,title,prompt,countMode,count,referenceStrategy,designSystemId,deliverToCanvas,model,aspect,resolution), approval(mode,questions).",
               },
             },
             required: ["id", "kind", "title"],
@@ -870,7 +871,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_browser",
     description:
-      "Built-in Loom canvas browser (画布内置浏览器; use loom_user_chrome for user's own logged-in Chrome). Action→key args: open(url,mode?:'desktop'|'tablet'|'mobile',place_on_canvas?); snapshot(node_id|session_id,interactive?) returns @eN elements, @sN sections & design tokens; act(node_id|session_id,actions[]|interaction,snapshot_after?); collect(node_id|session_id,mode:'screenshot'|'text'|'images'|'design_tokens',target?:'@sN'|'@eN'|selector,padding?,add_to_canvas?).",
+      "Built-in canvas browser (画布浏览器). Use loom_user_chrome for signed-in tabs. Open a URL then use node_id/session_id to snapshot, act or collect design tokens and screenshots.",
     inputSchema: {
       type: "object",
       properties: {
@@ -890,7 +891,7 @@ export const loomTools: ConnectorTool[] = [
         actions: { type: "array", items: { type: "object", additionalProperties: true } },
         snapshot_after: {
           type: "boolean",
-          description: "Return updated design snapshot after act (default true for actions[]).",
+          description: "Snapshot after act (default true for batches).",
         },
         interaction: {
           type: "string",
@@ -916,7 +917,7 @@ export const loomTools: ConnectorTool[] = [
           type: "integer",
           minimum: 0,
           maximum: 80,
-          description: "Optional px padding when cropping target in collect(mode:'screenshot').",
+          description: "Screenshot crop padding (px).",
         },
         text: { type: "string" },
         value: { type: "string" },
@@ -936,7 +937,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_user_chrome",
     description:
-      "Control the user's running Chrome/Edge/Arc/Chromium via persistent local CDP, reusing logged-in sessions and open tabs. Supports design snapshots (@eN + @sN + tokens), batched act, pixel-accurate section screenshot crops, and design_tokens collection to canvas.",
+      "Use the user's signed-in Chrome/Edge/Arc/Chromium via local CDP. Defaults: new tab, interactive snapshot, snapshot after act. Tab indices start at 0. Crop padding in px.",
     inputSchema: {
       type: "object",
       properties: {
@@ -955,24 +956,22 @@ export const loomTools: ConnectorTool[] = [
             "design_tokens",
             "eval",
           ],
-          description: "Browser op.",
         },
         cdp: { type: "string", description: "CDP port/URL (omit to auto-discover)." },
         url: { type: "string", description: "URL or query (open)." },
-        new_tab: { type: "boolean", description: "New tab (default true)." },
-        tab_index: { type: "integer", minimum: 0, description: "0-based tab index." },
-        interactive: { type: "boolean", description: "Interactive @eN only (default true)." },
+        new_tab: { type: "boolean" },
+        tab_index: { type: "integer", minimum: 0 },
+        interactive: { type: "boolean" },
         annotate: { type: "boolean", description: "Draw @eN boxes on screenshot." },
-        full_page: { type: "boolean", description: "Full-page screenshot." },
+        full_page: { type: "boolean" },
         target: {
           type: "string",
-          description: "@sN section ref, @eN element ref, or CSS selector for cropped screenshot.",
+          description: "Crop to @sN, @eN or CSS selector.",
         },
         padding: {
           type: "integer",
           minimum: 0,
           maximum: 80,
-          description: "Optional px padding when cropping target in screenshot.",
         },
         actions: {
           type: "array",
@@ -982,12 +981,11 @@ export const loomTools: ConnectorTool[] = [
         },
         snapshot_after: {
           type: "boolean",
-          description: "Return snapshot after act (default true).",
         },
-        expression: { type: "string", description: "JS expression (eval)." },
-        save_to_canvas: { type: "boolean", description: "Save screenshot or tokens to canvas." },
-        title: { type: "string", description: "Canvas card title." },
-        project_id: { type: "string", description: "Project ID." },
+        expression: { type: "string" },
+        save_to_canvas: { type: "boolean" },
+        title: { type: "string" },
+        project_id: { type: "string" },
       },
       required: ["action"],
       additionalProperties: false,
@@ -996,7 +994,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_doc",
     description:
-      "Document & Table App (长文档生成/局部精修/飞书文档导入与带图发布/表格精准编辑/导出). Action→key args: generate(title,prompt,card_id?); patch(card_id|file_path,find+replace|patches[]|append_text,selected_excerpt?); import_external(app:'feishu',doc_url); publish_external(app:'feishu',card_id|file_path,mode?,cover_image_path?,confirm_write?); patch_table(card_id|file_path,table_action,...); export(card_id|file_path,format:'pdf'|'html'|'csv'|'tsv'|'json').",
+      "文档与表格. Generate or patch by card_id/file_path. Import and publish Feishu docs with explicit write confirmation. Edit tables and export.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1010,7 +1008,6 @@ export const loomTools: ConnectorTool[] = [
             "publish_external",
             "export",
           ],
-          description: "Emit FIRST.",
         },
         app: { type: "string", enum: ["feishu"] },
         doc_url: { type: "string" },
@@ -1255,7 +1252,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_inspiration",
     description:
-      "Public Inspiration Center (gallery/web/dataviz/slides showcases, lossless Motion Library blocks via search_motion/get_motion, official DESIGN.md presets, news & Daily Reports), unified cross-modality style recommendation (`recommend_styles`), adopt official specs to Personal Library, or pin refs to canvas.",
+      "Public inspiration (灵感库), official DESIGN.md, motion blocks, news and daily reports. Use recommend_styles for visual choices, adopt specs to library or pin to canvas.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1619,7 +1616,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_whiteboard",
     description:
-      "Explicit Canvas Whiteboard App (画布白板，仅当用户明确要求放到白板/画布或修改已有白板卡时调用；普通流程图/架构图/导图请在对话正文直接流式输出 ```diagram 代码块). Actions: draw(title,diagram|mindmap|mermaid|diagram_type,replace_board?); edit(elements?|element_id?|delete_element_ids?|append_to_topic?|update_topic?|delete_topic?|add_summary?); inspect|clear(card_id?|file_path?).",
+      "画布白板. Only for explicit canvas/whiteboard requests or existing boards. For ordinary diagrams, stream a ```diagram block in chat.",
     inputSchema: {
       type: "object",
       properties: {

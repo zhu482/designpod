@@ -313,7 +313,7 @@ async function buildSlidesCandidates(input: {
         maxRefs: 2,
       });
       for (const hit of personalHits) {
-        const refId = `personal:${hit.assetId}`;
+        const refId = hit.id;
         entries.push({
           candidate: {
             id: refId,
@@ -463,7 +463,7 @@ async function buildVisualCandidates(input: {
         maxRefs: 2,
       });
       for (const hit of personalHits) {
-        const refId = `personal:${hit.assetId}`;
+        const refId = hit.id;
         entries.push({
           candidate: {
             id: refId,
@@ -706,7 +706,7 @@ export async function recommendStyleCandidates(input: {
   }
 
   const usageInstruction =
-    "Pass `askUserOptions` (preserving each option's real `imageUrl` and `id`) directly into `ask_user.options` — never replace real reference images with ad-hoc `colors` swatches. You may append one plain-text skip option (e.g. direct auto-generate). Once the user chooses an option, pass its exact `binding` (`design_system_id` or `reference_images`) straight to the generation tool so output matches what the user picked.";
+    "Pass `askUserOptions` (preserving each option's real `imageUrl` and `id`) directly into `ask_user.options` — never replace real reference images with ad-hoc `colors` swatches. You may append one plain-text skip option (e.g. direct auto-generate). Once the user chooses an option, pass its exact `binding` (`design_system_id` or `reference_images`) straight to the generation tool so output matches what the user picked. For loom_media, pair each picked style with reference_roles entry style. When adding product photos, mark them product in the same order as reference_images.";
 
   return {
     channel,

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { AgentInputImage } from "@designpod/adapter-kit";
@@ -118,7 +118,7 @@ export function parseStringListArg(raw: unknown, maxItems: number): string[] {
 
 export function extractPersonalAssetId(rawRef: string): string | undefined {
   const m =
-    rawRef.match(/^personal-asset:([a-zA-Z0-9._-]+)$/) ??
+    rawRef.match(/^personal(?:-asset)?:([a-zA-Z0-9._-]+)$/) ??
     rawRef.match(/^\/api\/loom\/files\/personal-asset\/([a-zA-Z0-9._-]+)$/);
   return m?.[1];
 }
@@ -239,7 +239,7 @@ export async function stageReferenceImageToWorkspace(input: {
     const mime = detectImageMimeType(bytes);
     if (!mime) return undefined;
     const ext = extForImageMime(mime);
-    const relPath = `inputs/references/insp-${insp.kind}-${randomUUID().slice(0, 8)}.${ext}`;
+    const relPath = `inputs/references/insp-${insp.kind}-${createHash("sha256").update(bytes).digest("hex").slice(0, 16)}.${ext}`;
     await input.canvasStore.writeFile({
       agentId: input.scopedKey,
       path: relPath,

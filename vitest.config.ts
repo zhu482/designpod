@@ -95,7 +95,19 @@ export default defineConfig({
   test: {
     // Load the markdown renderer's shipped TypeScript source through vite so
     // react-native can be mocked in node tests.
-    server: { deps: { inline: [/react-native-markdown-display/] } },
+    // Drawnix loads extensionless roughjs ESM paths and CommonJS laser-pen
+    // exports through Plait. Keep the entire import chain in Vite's resolver.
+    server: {
+      deps: {
+        inline: [
+          /react-native-markdown-display/,
+          /@drawnix\//,
+          /@plait(?:-board)?\//,
+          /roughjs\//,
+          /laser-pen\//,
+        ],
+      },
+    },
     environment: "node",
     setupFiles: ["./packages/testkit/src/pin-test-env.ts"],
     restoreMocks: true,

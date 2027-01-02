@@ -93,6 +93,7 @@ import {
   refreshCanvasMediaCatalog,
   useCanvasMediaCatalog,
 } from "./platform/media-catalog";
+import type { Submission } from "./platform/media-submission";
 import { useCanvasMediaSubmission } from "./platform/media-submission";
 import { canvasObjectReference, registerCanvasObjects } from "./platform/object-bridge";
 import { requireCanvasPopoverRenderer, useCanvasUiHost } from "./platform/ui-host";
@@ -241,7 +242,6 @@ import {
 import type { ImageTask, NativeMediaTask } from "./workbench/model/workbench-model";
 import {
   backendStyleId,
-  matchesNativeMediaTask,
   nativeMediaTaskAsImageTask,
   normalizeTaskDrafts,
   sameViewportValue,
@@ -257,6 +257,7 @@ import {
   placeCardInViewport,
 } from "./workbench/viewport-card-placement";
 import {
+  resolveDraftVisualModel,
   resolveImageEditVisualModel,
   resolveVisualModelSelection,
   visualModelToNativeMediaModel,
@@ -6635,6 +6636,7 @@ function FlowHome({
       submit: () =>
         submitMedia({
           surface: "image",
+          fallbackModels: [],
           model,
           operation: "cutout",
           clientRequestId: requestId,
@@ -7350,14 +7352,12 @@ function FlowHome({
       setFeedback((current) => ({ ...current, [instance.id]: shell.errors.needPromptOrReference }));
       return;
     }
-    const requestedModel = draft.models?.[0] || defaultVisualModel;
-    // Reference images require an image-edit/i2i capable model; if the user picked a t2i-only
-    // model (or left a stale provenance tag), automatically switch to a healthy i2i model so
-    // attached reference images are never silently dropped.
-    const model =
-      imageAttachments.length > 0
-        ? resolveImageEditVisualModel(requestedModel, getCanvasMediaSnapshot())
-        : requestedModel;
+    const model = resolveDraftVisualModel({
+      draftModel: draft.models?.[0],
+      explicit: draft.modelExplicitlySelected,
+      hasReferenceImages: imageAttachments.length > 0,
+      catalog: getCanvasMediaSnapshot(),
+    });
     let modelId: string;
     try {
       modelId = visualModelToNativeMediaModel(model);
@@ -7390,9 +7390,21 @@ function FlowHome({
       setSendingId(instance.id);
       setFeedback((current) => ({ ...current, [instance.id]: shell.toasts.imageJobQueued }));
     }
-    let pendingAttempt: { targetId: string; taskId: string } | null = null;
+    const attempts: Array<{ targetId: string; tracked: ActiveImageTask; body: Submission }> = [];
+    const rejectAttempt = (targetId: string, taskId: string, message: string) => {
+      removeActiveImageTask(instance.id, taskId);
+      setImages((current) =>
+        (Array.isArray(current) ? current : []).map((image) =>
+          image.id === targetId &&
+          image.taskId === taskId &&
+          image.status === "generating" &&
+          !image.path
+            ? { ...image, status: "failed", error: message }
+            : image,
+        ),
+      );
+    };
     try {
-      const accepted: Array<{ task: NativeMediaTask; tracked: ActiveImageTask }> = [];
       for (const [jobIndex, job] of jobs.entries()) {
         const lineage = resolveImageGenerationLineage({
           instanceId: instance.id,
@@ -7423,6 +7435,9 @@ function FlowHome({
         };
         const mediaRequest: Record<string, unknown> = {
           surface: "image",
+          // Pin a single provider only when the user explicitly chose a model on this card;
+          // implicit default runs keep Settings fallbackImageModels and zero-cost CLI failover active.
+          ...(draft.modelExplicitlySelected ? { fallbackModels: [] } : {}),
           model: modelId,
           prompt,
           aspect: job.ratio,
@@ -7436,7 +7451,6 @@ function FlowHome({
           lineage: { sourceNodeIds: [lineage.sourceNodeId] },
         };
         const targetId = `img-slot-media-${predictedTaskId}`;
-        pendingAttempt = { targetId, taskId: predictedTaskId };
         await syncImageTaskSlots(
           instance,
           nativeMediaTaskAsImageTask({ taskId: predictedTaskId, status: "queued" }, tracked),
@@ -7451,74 +7465,86 @@ function FlowHome({
             image.id === targetId ? { ...image, mediaRequest } : image,
           ),
         );
-        await flushCanvas();
-        const target = (getCanvasSnapshot().workbenchImages as WorkbenchImage[]).find(
-          (image) => image.id === targetId,
-        );
-        if (!target) throw new Error(shell.errors.targetDeletedBeforeRun);
-        const response = await submitMedia({
-          ...mediaRequest,
-          output: outputPath,
-          clientRequestId: requestId,
-          canvasDelivery: {
-            nodeId: targetId,
-            kind: "image",
-            basePath: target.path || "",
-            baseVersion: target.replacementRequestId || "",
-            fileUrl: imageFileUrl(outputPath),
+        attempts.push({
+          targetId,
+          tracked,
+          body: {
+            ...mediaRequest,
+            output: outputPath,
+            clientRequestId: requestId,
+            canvasDelivery: {
+              nodeId: targetId,
+              kind: "image",
+              basePath: "",
+              baseVersion: "",
+              fileUrl: imageFileUrl(outputPath),
+            },
           },
         });
-        const payload = (await response.json().catch(() => null)) as
-          | NativeMediaTask
-          | { error?: string | { message?: string } }
-          | null;
-        if (!response.ok || !payload || !("taskId" in payload)) {
-          const responseError =
-            payload && "error" in payload
-              ? typeof payload.error === "string"
-                ? payload.error
-                : payload.error?.message
-              : "";
-          throw new Error(responseError || shell.errors.createImageJobHttp(response.status));
+      }
+      const results = await submitMedia.batch(
+        attempts.map((item) => item.body),
+        (body) =>
+          ((getCanvasSnapshot().workbenchImages ?? []) as WorkbenchImage[]).some(
+            (image) =>
+              image.id === body.canvasDelivery.nodeId &&
+              image.taskId === `canvas-${body.clientRequestId}`,
+          ),
+      );
+      let accepted = 0;
+      let firstFailure = "";
+      for (const [index, result] of results.entries()) {
+        const { targetId, tracked } = attempts[index]!;
+        const predictedTaskId = tracked.taskId;
+        try {
+          if (result.status === "rejected") throw result.reason;
+          const response = result.value;
+          const payload = (await response.json().catch(() => null)) as
+            | NativeMediaTask
+            | { error?: string | { message?: string } }
+            | null;
+          if (!response.ok || !payload || !("taskId" in payload)) {
+            const responseError =
+              payload && "error" in payload
+                ? typeof payload.error === "string"
+                  ? payload.error
+                  : payload.error?.message
+                : "";
+            throw new Error(responseError || shell.errors.createImageJobHttp(response.status));
+          }
+          if (payload.taskId !== predictedTaskId) {
+            reconcileAcceptedImageTaskId(instance.id, targetId, predictedTaskId, payload.taskId);
+            tracked.taskId = payload.taskId;
+          }
+          appendActiveImageTask(instance.id, tracked);
+          accepted++;
+          if (!payload.canvasDeliveryOwned)
+            await syncImageTaskSlots(
+              instance,
+              nativeMediaTaskAsImageTask(payload, tracked),
+              tracked.parentImageId,
+              undefined,
+              tracked.parentGroupId,
+              () => true,
+              tracked.embedInSource,
+            );
+        } catch (error) {
+          const message = error instanceof Error ? error.message : shell.errors.unknownError;
+          firstFailure ||= message;
+          rejectAttempt(targetId, predictedTaskId, message);
         }
-        pendingAttempt = null;
-        if (payload.taskId !== predictedTaskId) {
-          reconcileAcceptedImageTaskId(instance.id, targetId, predictedTaskId, payload.taskId);
-          tracked.taskId = payload.taskId;
-        }
-        appendActiveImageTask(instance.id, tracked);
-        accepted.push({ task: payload, tracked });
-        if (!payload.canvasDeliveryOwned)
-          await syncImageTaskSlots(
-            instance,
-            nativeMediaTaskAsImageTask(payload, tracked),
-            tracked.parentImageId,
-            undefined,
-            tracked.parentGroupId,
-            () => true,
-            tracked.embedInSource,
-          );
       }
       if (!requestLineage.parentImageId) {
         setFeedback((current) => ({
           ...current,
-          [instance.id]: shell.toasts.submittedImagesGenerating(accepted.length),
+          [instance.id]: accepted
+            ? shell.toasts.submittedImagesGenerating(accepted)
+            : shell.errors.createImageJob(firstFailure),
         }));
-      }
+      } else if (firstFailure) showImageToast(requestLineage.parentImageId, firstFailure);
     } catch (error) {
       const rawError = error instanceof Error ? error.message : shell.errors.unknownError;
-      if (pendingAttempt) {
-        const failedAttempt = pendingAttempt;
-        pendingAttempt = null;
-        removeActiveImageTask(instance.id, failedAttempt.taskId);
-        setImages((current) =>
-          (Array.isArray(current) ? current : []).map((image) =>
-            image.id === failedAttempt.targetId && image.status === "generating" && !image.path
-              ? { ...image, status: "failed", error: rawError }
-              : image,
-          ),
-        );
-      }
+      for (const item of attempts) rejectAttempt(item.targetId, item.tracked.taskId, rawError);
       const message = shell.errors.createImageJob(rawError);
       if (requestLineage.parentImageId) showImageToast(requestLineage.parentImageId, message);
       else setFeedback((current) => ({ ...current, [instance.id]: message }));
@@ -7582,6 +7608,16 @@ function FlowHome({
   const pendingImageTasksRef = React.useRef(pendingImageTasks);
   pendingImageTasksRef.current = pendingImageTasks;
 
+  // Reconcile whenever any tracked image card settles, changes taskId, or is deleted
+  // (e.g. peer update, manual deletion while generating, or definitive outbox rejection).
+  const trackedImageCardsSignature = React.useMemo(
+    () =>
+      (Array.isArray(images) ? images : [])
+        .filter((item) => Boolean(item.taskId))
+        .map((item) => `${item.id}:${item.taskId}:${item.status ?? ""}`)
+        .join("|"),
+    [images],
+  );
   const activeImageTasksKey = React.useMemo(
     () =>
       pendingImageTasks
@@ -7595,16 +7631,43 @@ function FlowHome({
 
   React.useEffect(() => {
     if (!activeImageTasksKey) return;
+    let refreshRequested = false;
     let disposed = false;
     let polling = false;
     const controller = new AbortController();
-    const poll = async () => {
-      if (disposed || polling) return;
+    const refresh = async () => {
+      if (disposed) return;
+      if (polling) {
+        refreshRequested = true;
+        return;
+      }
       if (typeof document !== "undefined" && document.hidden) return;
       const currentPending = pendingImageTasksRef.current;
       if (!currentPending.length) return;
       polling = true;
       try {
+        const ids = currentPending
+          .filter(({ task }) => task.nativeMedia)
+          .map(({ task }) => task.taskId);
+        const tasks = new Map<string, NativeMediaTask>();
+        for (let start = 0; start < ids.length; start += 40) {
+          const response = await projectFetch(
+            "/media/tasks?includeDone=1&taskIds=" +
+              encodeURIComponent(ids.slice(start, start + 40).join(",")),
+            { signal: controller.signal },
+          );
+          const result = (await response.json().catch(() => null)) as {
+            tasks?: NativeMediaTask[];
+            error?: string;
+          } | null;
+          if (!response.ok || !Array.isArray(result?.tasks))
+            throw new Error(result?.error || shell.errors.queryImageJobFailed);
+          for (const task of result.tasks) {
+            tasks.set(task.taskId, task);
+            if (task.clientRequestId) tasks.set(`canvas-${task.clientRequestId}`, task);
+          }
+        }
+        if (disposed) return;
         await Promise.all(
           currentPending.map(async ({ instance, task: tracked }) => {
             if (
@@ -7612,26 +7675,13 @@ function FlowHome({
               finalizedImageTasksRef.current.has(tracked.taskId)
             )
               return;
-            const keepActiveTask = false;
             let terminalTask = false;
             let resolvedTaskId = tracked.taskId;
             let recoveredLocally = false;
             try {
               let task: ImageTask;
               if (tracked.nativeMedia) {
-                const response = await projectFetch(
-                  `/media/tasks?includeDone=1&taskIds=${encodeURIComponent(tracked.taskId)}`,
-                  { signal: controller.signal },
-                );
-                const payload = (await response.json().catch(() => null)) as {
-                  tasks?: NativeMediaTask[];
-                  error?: string;
-                } | null;
-                if (!response.ok || !payload)
-                  throw new Error(payload?.error || shell.errors.queryImageJobFailed);
-                let nativeTask = payload.tasks?.find((item) =>
-                  matchesNativeMediaTask(item, tracked.taskId),
-                );
+                let nativeTask = tasks.get(tracked.taskId);
                 if (nativeTask && nativeTask.taskId !== tracked.taskId) {
                   resolvedTaskId = nativeTask.taskId;
                   reconcileAcceptedImageTaskId(
@@ -7642,6 +7692,20 @@ function FlowHome({
                   );
                 }
                 if (!nativeTask) {
+                  const snapshot = getCanvasSnapshot();
+                  const submissions = snapshot.workbenchMediaSubmissions as
+                    | Record<string, Submission>
+                    | undefined;
+                  if (submissions?.[tracked.taskId.replace(/^canvas-/, "")]) return;
+                  if (
+                    tracked.backendOwned &&
+                    imagesRef.current.some(
+                      (item) => item.taskId === tracked.taskId && item.status === "failed",
+                    )
+                  ) {
+                    terminalTask = true;
+                    return;
+                  }
                   // Legacy versions expired task rows. Retain the existing
                   // deterministic-file fallback for those historical tasks;
                   // new task receipts remain durable across refresh/restart.
@@ -7687,11 +7751,20 @@ function FlowHome({
                   tracked.backendOwned &&
                   nativeTask.canvasDelivery?.status === "pending" &&
                   nativeTask.status !== "failed" &&
-                  nativeTask.status !== "interrupted"
+                  nativeTask.status !== "interrupted" &&
+                  nativeTask.status !== "cancelled"
                 ) {
                   return;
                 }
-                if (tracked.backendOwned && nativeTask.canvasDelivery?.error)
+                if (tracked.backendOwned && nativeTask.canvasDelivery?.status === "skipped") {
+                  terminalTask = true;
+                  return;
+                }
+                if (
+                  tracked.backendOwned &&
+                  nativeTask.canvasDelivery?.error &&
+                  !nativeTask.file?.name
+                )
                   nativeTask = {
                     ...nativeTask,
                     status: "failed",
@@ -7754,7 +7827,7 @@ function FlowHome({
                 );
               }
               if (disposed) return;
-              if (disposed || !["completed", "failed"].includes(task.status)) return;
+              if (!["completed", "failed"].includes(task.status)) return;
 
               terminalTask = true;
               finalizingImageTasksRef.current.add(tracked.taskId);
@@ -7798,7 +7871,7 @@ function FlowHome({
               }
               // 任务已进入终态就必须退出源卡的 busy 计数。
               // 交付失败只影响结果卡，不能让已完成的来源节点永久显示“生成中”。
-              if (!disposed && terminalTask && !keepActiveTask) {
+              if (!disposed && terminalTask) {
                 removeActiveImageTask(instance.id, tracked.taskId);
                 if (resolvedTaskId !== tracked.taskId) {
                   removeActiveImageTask(instance.id, resolvedTaskId);
@@ -7807,19 +7880,44 @@ function FlowHome({
             }
           }),
         );
+      } catch (error) {
+        if (!disposed && !controller.signal.aborted) {
+          const message = error instanceof Error ? error.message : shell.errors.queryImageJobFailed;
+          setFeedback((current) => ({
+            ...current,
+            ...Object.fromEntries(currentPending.map(({ instance }) => [instance.id, message])),
+          }));
+        }
       } finally {
         polling = false;
+        if (refreshRequested && !disposed) {
+          refreshRequested = false;
+          void refresh();
+        }
       }
     };
-    void poll();
-    const timer = window.setInterval(poll, 1500);
+    const wake = () => {
+      void refresh();
+    };
+    const off = onLoomCanvasEvent("loom:canvas-refresh-now", wake);
+    window.addEventListener("focus", wake);
+    window.addEventListener("online", wake);
+    document.addEventListener("visibilitychange", wake);
+    // Slow safety-net sweep (>=30s) so active cards never stay stuck if WebSocket is unavailable
+    // (e.g. hidden tab or offline gap) and a card was skipped/deleted without bumping canvas revision.
+    const sweepTimer = window.setInterval(wake, 30_000);
+    wake();
     return () => {
       disposed = true;
+      off();
+      window.clearInterval(sweepTimer);
+      window.removeEventListener("focus", wake);
+      window.removeEventListener("online", wake);
+      document.removeEventListener("visibilitychange", wake);
       controller.abort();
-      window.clearInterval(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeImageTasksKey]);
+  }, [activeImageTasksKey, trackedImageCardsSignature]);
 
   const cardCallbacksHandlersRef = React.useRef({
     history,

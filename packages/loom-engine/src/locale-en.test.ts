@@ -9,8 +9,10 @@ import { LoomCliRuntimeManager } from "./cli-runtime-manager.js";
 import {
   localizeTaxonomyLabel,
   PURPOSE_BUCKETS,
+  PURPOSE_IDS,
   PURPOSE_LABELS_EN,
   STYLE_BUCKETS,
+  STYLE_IDS,
   STYLE_LABELS_EN,
 } from "./inspiration/taxonomy.js";
 import { renderApiImage, testApiProviderConnection } from "./media/api-providers.js";
@@ -119,8 +121,10 @@ describe("English localization across @designpod/studio-engine", () => {
   });
 
   it("preserves taxonomy buckets/IDs and exposes English labels + localizeTaxonomyLabel", () => {
-    expect(PURPOSE_BUCKETS[0]).toBe("海报·品牌");
-    expect(STYLE_BUCKETS[0]).toBe("摄影写实");
+    expect(PURPOSE_IDS[PURPOSE_BUCKETS[0]]).toBe("purpose.commercial_poster");
+    expect(STYLE_IDS[STYLE_BUCKETS[0]]).toBe("medium.photography");
+    const ids = [...Object.values(PURPOSE_IDS), ...Object.values(STYLE_IDS)];
+    expect(new Set(ids).size).toBe(PURPOSE_BUCKETS.length + STYLE_BUCKETS.length);
     for (const bucket of PURPOSE_BUCKETS) {
       expect(PURPOSE_LABELS_EN[bucket]).toBeTruthy();
       expect(localizeTaxonomyLabel(bucket)).toBe(bucket);

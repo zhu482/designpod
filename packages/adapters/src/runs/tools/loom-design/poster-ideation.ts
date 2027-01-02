@@ -3,6 +3,15 @@ import type { VisualSubjectMode } from "@designpod/canvas-contracts/inspiration"
 import type { ReferenceSearchLaneSpec } from "@designpod/studio-engine/inspiration/visual-reference-lanes";
 import { inferNeedsHuman } from "@designpod/studio-engine/inspiration/visual-reference-lanes";
 import type { ReferenceOrigin, ReferenceStrategy } from "@designpod/studio-engine/reference-hub";
+import type { PosterBrief } from "./poster-brief.prompt.js";
+import {
+  attachmentRoles,
+  creativeIntent,
+  judgeDirectionInstructions,
+  referenceInputs,
+  selectiveDesignInstructions,
+  selectiveDesignSchema,
+} from "./poster-brief.prompt.js";
 import { extractJsonObject, runPosterLlm } from "./poster-llm.js";
 import type {
   PosterReference,
@@ -15,21 +24,8 @@ import type {
 } from "./poster-references.js";
 import { normalizeVisualCategory } from "./poster-references.js";
 
-/**
- * Clean 3-Block Creative Visual Director:
- * - Block 1 (`runCreativeSpark`): Pure-text commercial & visual logic reasoning — defines goal &
- *   aligned tone, derives concrete `visualProof` from selling points, tears up clichés, and
- *   proposes 3 distinct creative directions with pure aesthetic feeling queries (no engineering jargon).
- * - Block 2 (`runReferenceJudge`): Fast multimodal scored evaluator viewing ONE numbered 2×3
- *   contact sheet — outputs concise pros/cons/howToUse + 0..100 score sorted high-to-low so
- *   single-image runs pick the top passing winner (`score >= 65`, or `0` to fall back to original)
- *   and future multi-image runs reuse the full ranked list without re-judging.
- * - Block 3 (`runHiResReferenceAdaptation` / `runOriginalConceptAuthoring`): Views the single
- *   hydrated 1024px winner image to emit a minimal, zero-patch edit spec (`toneAdjust`, `changes`,
- *   `textSlots`, `qaBanWords`) — letting the image model inherit pixel-accurate global color grade,
- *   paper/film texture, typography craft, and text-image integration straight from the reference.
- */
-
+// Creative direction stays attached to its search results through evaluation
+// and authoring. Only explicit replication inherits an entire composition.
 export type PosterTrack = "adapt_reference" | "original_concept";
 export type PosterTrackHint = "auto" | "commercial" | "concept";
 
@@ -75,10 +71,11 @@ export interface CreativeSparkResult {
   readonly aspectHint?: string | undefined;
 }
 
-export const REFERENCE_JUDGE_PASS_SCORE = 65;
+export const REFERENCE_JUDGE_PASS_SCORE = 70;
 
 export interface ScoredReferenceItem {
   readonly index: number;
+  readonly feature?: "layout" | "lighting" | "typography" | "palette" | undefined;
   readonly score: number;
   readonly pros: string;
   readonly cons: string;
@@ -390,6 +387,7 @@ export async function runCreativeSpark(input: {
   readonly pureNoText: boolean;
   readonly brandPaletteHint?: string | undefined;
   readonly userAssetCount: number;
+  readonly products?: PosterBrief["products"];
   readonly timeoutMs?: number | undefined;
 }): Promise<CreativeSparkResult | null> {
   const prompt = [
@@ -409,6 +407,7 @@ export async function runCreativeSpark(input: {
     runtime: input.runtime,
     runModel: input.runModel,
     label: "visual-creative-spark",
+    images: input.products?.map((p) => p.image),
     instructions: CREATIVE_SPARK_SYSTEM,
     prompt,
     timeoutMs: input.timeoutMs ?? CREATIVE_SPARK_TIMEOUT_MS,
@@ -432,11 +431,11 @@ const REFERENCE_JUDGE_SYSTEM = [
   "评审与打分原则：",
   "1. 商业氛围匹配或可顺畅转化：看候选图的情绪温度能不能自然接住本次主题。例如热闹清爽的半价促销，优先选鲜活有食欲、有活力的商业视觉；阴冷寡淡、毫无购买欲的高冷护肤/严肃展讯图必须压低分。",
   "2. 文字排版与字形巧思（有字海报的核心加分项）：重点审视候选图原本的文字设计水准！优先高分录取字形有美感（灵动手写/书法、高对比衬线/宋、圆润复古美术字、立体膨胀字）且排版有巧思（主次大小强反差、高低错落、斜切/竖排穿插、主体遮挡、印章贴纸角标组合）的图；若原图只在角落死板平铺一行毫无设计感的默认小黑体，必须明显扣分。",
-  "3. 骨架可迁移性（三条硬淘汰红线，直接压至 64 分以下）：",
+  "3. 骨架可迁移性（三条硬淘汰红线，直接判为不可用）：",
   "   - 同品类同器型换皮图（如卖饮品选双手碰酒瓶/饮料罐，极易像抄图换皮）；",
   "   - 绑死在不可迁移单一双关梗上的文化招贴或书封（如电影节胶片变鱼尾，换商品创意即塌）；",
   "   - 非真人需求却有大面积人物躯干或脸部占满画面抢戏。",
-  "4. howToUse 交接清晰：点明①必须保留原图哪处核心视觉装置/构图骨架，②画面氛围与文字字形排版该怎么顺着这张图的风格落地。",
+  judgeDirectionInstructions,
   "",
   "按 4 档拉开分差（严禁全打 70～80 分）：",
   "- 85–95（首选级）：氛围契合、构图骨架可跨界借用，且原图文字排版自带鲜明设计感。",
@@ -450,9 +449,9 @@ const REFERENCE_JUDGE_SYSTEM = [
 
 const REFERENCE_JUDGE_SCHEMA = `{
   "items": [
-    { "index": 1, "score": 88, "pros": "≤22字构图与字形排版优点", "cons": "≤22字缺点或注意点", "howToUse": "≤55字：保住哪处核心骨架 + 氛围与文字排版怎么顺势改造" }
+    { "index": 1, "score": 88, "feature": "lighting", "pros": "≤22字构图与字形排版优点", "cons": "≤22字缺点或注意点", "howToUse": "≤55字：保住哪处核心骨架 + 氛围与文字排版怎么顺势改造" }
   ],
-  "summary": "≤35字总结优先选用哪几张（全低于65分则写建议原创）"
+  "summary": "≤35字总结优先选用哪几张（全低于${REFERENCE_JUDGE_PASS_SCORE}分则写建议原创）"
 }`;
 
 export interface ReferenceJudgeInput {
@@ -465,10 +464,12 @@ export interface ReferenceJudgeInput {
   readonly wantsText: boolean;
   readonly userAssetCount?: number | undefined;
   readonly copyDensityHint?: string | undefined;
+  readonly brief?: PosterBrief | undefined;
   readonly contactSheet: AgentInputImage;
   readonly candidateMeta: ReadonlyArray<{
     readonly title?: string | undefined;
     readonly origin?: ReferenceOrigin | undefined;
+    readonly directionIdea?: string | undefined;
     readonly tone?: string | undefined;
     readonly style?: string | undefined;
     readonly paletteSummary?: string | undefined;
@@ -501,6 +502,8 @@ export function buildReferenceJudgeUserPrompt(input: ReferenceJudgeInput): strin
     const attrs = [m.style, m.tone === "dark" ? "深底" : m.tone === "light" ? "浅底" : ""]
       .filter(Boolean)
       .join(" · ");
+    const direction = m.directionIdea || input.brief?.idea;
+    if (direction) return `- 编号 ${idx + 1}（${origin} ${attrs}）创意方向：${direction}`;
     return `- 编号 ${idx + 1}（${origin}${attrs ? ` · ${attrs}` : ""}）`;
   });
 
@@ -530,6 +533,8 @@ export function buildReferenceJudgeUserPrompt(input: ReferenceJudgeInput): strin
       : "",
     `画幅与文案体量：${input.aspectRatio} / ${copyDensity}`,
     assetNote,
+    input.brief?.avoid ? creativeIntent({ avoid: input.brief.avoid }) : "",
+    input.brief?.products?.length ? "第一张是候选拼图，之后为用户产品图，只对拼图编号打分。" : "",
     libNote,
     `候选拼图编号 1～${count}：\n${metaLines.join("\n")}`,
     `严格按此 JSON 输出：\n${REFERENCE_JUDGE_SCHEMA}`,
@@ -556,10 +561,17 @@ export function parseReferenceJudgeResult(
         typeof rec.index === "number" && Number.isFinite(rec.index) ? Math.trunc(rec.index) : 0;
       if (index < 1 || index > candidateCount || byIndex.has(index)) continue;
       const rawScore =
-        typeof rec.score === "number" && Number.isFinite(rec.score) ? Math.round(rec.score) : 0;
+        typeof rec.score === "number" && Number.isFinite(rec.score) ? Math.floor(rec.score) : 0;
       const score = Math.max(0, Math.min(100, rawScore));
+      const feature = rec.feature;
       byIndex.set(index, {
         index,
+        ...(feature === "layout" ||
+        feature === "lighting" ||
+        feature === "typography" ||
+        feature === "palette"
+          ? { feature }
+          : {}),
         score,
         pros: str(rec.pros, 120),
         cons: str(rec.cons, 120),
@@ -608,7 +620,7 @@ export async function runReferenceJudge(
     label: "visual-ref-judge",
     instructions: REFERENCE_JUDGE_SYSTEM,
     prompt: buildReferenceJudgeUserPrompt(input),
-    images: [input.contactSheet],
+    images: [input.contactSheet, ...(input.brief?.products ?? []).map((p) => p.image)],
     timeoutMs: input.timeoutMs ?? REFERENCE_JUDGE_TIMEOUT_MS,
     botId: input.botId,
     spaceId: input.spaceId,
@@ -834,11 +846,14 @@ export async function runHiResReferenceAdaptation(input: {
   readonly judgePros?: string | undefined;
   readonly judgeCons?: string | undefined;
   readonly howToUse: string;
+  readonly brief?: PosterBrief | undefined;
   readonly chosenRef: PosterReference;
 }): Promise<PosterConceptCard | null> {
+  const brief = input.brief ?? { references: [input.chosenRef] };
+  const replicate = input.chosenRef.role === "replicate";
   const judgeLines = [
-    input.judgePros ? `优点（默认原样保住）：${input.judgePros}` : "",
-    input.judgeCons ? `缺点（按需在实体替换或 toneAdjust 中修掉）：${input.judgeCons}` : "",
+    input.judgePros ? `可借特征：${input.judgePros}` : "",
+    input.judgeCons ? `规避风险：${input.judgeCons}` : "",
     input.howToUse ? `改造方向：${input.howToUse}` : "",
   ].filter(Boolean);
 
@@ -846,19 +861,16 @@ export async function runHiResReferenceAdaptation(input: {
     `用户原需求：${input.userPrompt.trim()}`,
     input.goal ? `目标：${input.goal}` : "",
     input.toneAlignment ? `格调定位：${input.toneAlignment}` : "",
-    input.subjects.length > 0
-      ? `参考主角（顺着原图景别自然融入，不硬塞）：${input.subjects.join("、")}`
-      : "",
+    input.subjects.length > 0 ? `本次主角：${input.subjects.join("、")}` : "",
     input.visualProof && input.visualProof.length > 0
-      ? `参考感官细节（按原图受光影调自然融入）：\n${input.visualProof.map((v) => `- ${v}`).join("\n")}`
+      ? `卖点细节：\n${input.visualProof.map((v) => `- ${v}`).join("\n")}`
       : "",
+    creativeIntent(brief),
+    attachmentRoles(brief),
     judgeLines.length > 0 ? `块 2 诊断交接：\n${judgeLines.join("\n")}` : "",
     `画幅与文字模式：${input.aspectRatio} / ${input.pureNoText || !input.wantsText ? "纯画面无字（textSlots 必须为空数组 []）" : "图字一体直出"}`,
     input.brandPaletteHint ? `品牌色硬约束：${input.brandPaletteHint.trim()}` : "",
-    input.userAssetCount > 0
-      ? `用户已附带 ${input.userAssetCount} 张真实产品/品牌素材图（生图时为图1..图${input.userAssetCount}），替换主体时必须忠实保留其外观与标识。`
-      : "",
-    `严格按此 JSON 输出：\n${HIRES_ADAPTATION_SCHEMA}`,
+    `严格按此 JSON 输出：\n${replicate ? HIRES_ADAPTATION_SCHEMA : selectiveDesignSchema}`,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -867,9 +879,9 @@ export async function runHiResReferenceAdaptation(input: {
     runtime: input.runtime,
     runModel: input.runModel,
     label: "visual-ref-adapt",
-    instructions: HIRES_ADAPTATION_SYSTEM,
+    instructions: replicate ? HIRES_ADAPTATION_SYSTEM : selectiveDesignInstructions,
     prompt,
-    images: [input.chosenRef.image],
+    images: referenceInputs(brief),
     timeoutMs: input.timeoutMs ?? HIRES_ADAPTATION_TIMEOUT_MS,
     botId: input.botId,
     spaceId: input.spaceId,
@@ -881,7 +893,7 @@ export async function runHiResReferenceAdaptation(input: {
   return parseHiResAdaptationResult(raw, {
     selectedRefIndex: input.selectedRefIndex,
     selectedRefReason: input.selectedRefReason,
-    defaultIdea: input.howToUse || input.goal || "",
+    defaultIdea: brief.idea || input.howToUse || input.goal || "",
     wantsTextDefault: !input.pureNoText && input.wantsText,
     subjects: input.subjects,
     visualProof: input.visualProof,
@@ -908,6 +920,7 @@ export async function runOriginalConceptAuthoring(input: {
   readonly visualProof?: readonly string[] | undefined;
   readonly clicheToAvoid?: string | undefined;
   readonly creativeIdea: string;
+  readonly products?: PosterBrief["products"];
   readonly brandPaletteHint?: string | undefined;
   readonly userAssetCount: number;
   readonly judgeReason?: string | undefined;
@@ -936,6 +949,7 @@ export async function runOriginalConceptAuthoring(input: {
     runtime: input.runtime,
     runModel: input.runModel,
     label: "visual-original-author",
+    images: input.products?.map((p) => p.image),
     instructions: ORIGINAL_AUTHORING_SYSTEM,
     prompt,
     timeoutMs: input.timeoutMs ?? HIRES_ADAPTATION_TIMEOUT_MS,

@@ -5,12 +5,18 @@ import type {
   MotionInspirationPreviewTheme,
 } from "@designpod/canvas-contracts/inspiration";
 import { useTimeout } from "@designpod/chat-ui/hooks";
+import { bestEffort } from "@designpod/logging/best-effort";
 import { humanizeUiError, toast } from "@designpod/ui-web";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { Check, Copy, RefreshCw, Sparkles } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  InspirationTopProgressBar,
+  ProgressiveGalleryImage,
+} from "../../../components/inspiration/InspirationLoadingPrimitives";
+import { shouldAutoPrefetch } from "../../../components/inspiration/inspiration-prefetch";
 import { loomInspirationApi } from "../../../lib/loom/loom-api-client";
 import {
   AssetEditorialCard,
@@ -145,8 +151,44 @@ const CARD_STAGE_WIDTH = 960;
 const CARD_STAGE_HEIGHT = 600;
 const HOVER_PREVIEW_DELAY_MS = 120;
 
+let cachedMotionDefault: {
+  readonly items: readonly MotionInspirationIndexItem[];
+  readonly facets: MotionInspirationFacets;
+} | null = null;
+let motionWarmAttempted = false;
+
+function sortMotionItems(
+  list: readonly MotionInspirationIndexItem[],
+): readonly MotionInspirationIndexItem[] {
+  return [...list].sort((a, b) => {
+    const ra = ENERGY_ORDER[a.energy_role ?? ""] ?? 9;
+    const rb = ENERGY_ORDER[b.energy_role ?? ""] ?? 9;
+    if (ra !== rb) return ra - rb;
+    return (b.quality_score ?? 0) - (a.quality_score ?? 0);
+  });
+}
+
+/**
+ * Background pre-warms the default unfiltered Motion channel catalog so switching to Motion opens at 0ms.
+ */
+export function warmMotionChannelDefault(): void {
+  if (!shouldAutoPrefetch() || motionWarmAttempted || cachedMotionDefault) return;
+  motionWarmAttempted = true;
+  void bestEffort(
+    "inspiration.warm.motion",
+    loomInspirationApi.searchMotion({ limit: 500 }).then((res) => {
+      if (!res || res.items.length === 0) return;
+      cachedMotionDefault = {
+        items: sortMotionItems(res.items),
+        facets: res.facets,
+      };
+    }),
+  );
+}
+
 const MotionGalleryCard = memo(function MotionGalleryCard({
   item,
+  index,
   previewTheme,
   livePreviewActive,
   onHoverStart,
@@ -155,6 +197,7 @@ const MotionGalleryCard = memo(function MotionGalleryCard({
   onUseMotion,
 }: {
   readonly item: MotionInspirationIndexItem;
+  readonly index: number;
   readonly previewTheme: MotionInspirationPreviewTheme;
   readonly livePreviewActive: boolean;
   readonly onHoverStart: (id: string) => void;
@@ -164,7 +207,6 @@ const MotionGalleryCard = memo(function MotionGalleryCard({
 }) {
   const { t, i18n } = useLingui();
   const stageBoxRef = useRef<HTMLDivElement | null>(null);
-  const [posterLoaded, setPosterLoaded] = useState(false);
   const [posterBroken, setPosterBroken] = useState(false);
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [stageScale, setStageScale] = useState(0.38);
@@ -175,7 +217,6 @@ const MotionGalleryCard = memo(function MotionGalleryCard({
   );
 
   useEffect(() => {
-    setPosterLoaded(false);
     setPosterBroken(false);
   }, [posterUrl]);
 
@@ -226,27 +267,15 @@ const MotionGalleryCard = memo(function MotionGalleryCard({
         ref={stageBoxRef}
         className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-border/55 bg-muted/40 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(12,18,24,0.09)]"
       >
-        {!posterLoaded && !posterBroken ? (
-          <div
-            aria-hidden="true"
-            className="loom-insp-shimmer pointer-events-none absolute inset-0 opacity-70"
-          />
-        ) : null}
-
         {!posterBroken ? (
-          <img
-            src={posterUrl}
+          <ProgressiveGalleryImage
+            primarySrc={posterUrl}
             alt={displayName}
-            loading="lazy"
-            decoding="async"
-            onLoad={() => setPosterLoaded(true)}
-            onError={() => {
-              setPosterBroken(true);
-              setPosterLoaded(true);
-            }}
-            className={`block size-full object-cover transition-opacity duration-200 ${
-              posterLoaded ? "opacity-100" : "opacity-0"
-            }`}
+            eager={index < 12}
+            trackPriority={index < 6}
+            className="block size-full object-cover"
+            containerClassName="relative size-full overflow-hidden"
+            onBroken={() => setPosterBroken(true)}
           />
         ) : null}
 
@@ -326,9 +355,15 @@ export function LoomMotionInspirationView({
   const [energyRole, setEnergyRole] = useState<string>("");
   const [feel, setFeel] = useState<string>("");
   const [category, setCategory] = useState<string>("");
-  const [items, setItems] = useState<readonly MotionInspirationIndexItem[]>([]);
-  const [facets, setFacets] = useState<MotionInspirationFacets | null>(null);
-  const [loading, setLoading] = useState(true);
+  const initialDefaultMotion =
+    !searchQuery.trim() && shouldAutoPrefetch() ? cachedMotionDefault : null;
+  const [items, setItems] = useState<readonly MotionInspirationIndexItem[]>(
+    () => initialDefaultMotion?.items ?? [],
+  );
+  const [facets, setFacets] = useState<MotionInspirationFacets | null>(
+    () => initialDefaultMotion?.facets ?? null,
+  );
+  const [loading, setLoading] = useState(() => initialDefaultMotion === null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -359,6 +394,14 @@ export function LoomMotionInspirationView({
   }, []);
 
   useEffect(() => {
+    const isUnfiltered = !searchQuery.trim() && !energyRole && !feel && !category;
+    if (isUnfiltered && shouldAutoPrefetch() && cachedMotionDefault) {
+      setItems(cachedMotionDefault.items);
+      setFacets(cachedMotionDefault.facets);
+      setLoading(false);
+      setLoadError(null);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     setLoadError(null);
@@ -372,12 +415,10 @@ export function LoomMotionInspirationView({
       })
       .then((res) => {
         if (cancelled) return;
-        const sorted = [...res.items].sort((a, b) => {
-          const ra = ENERGY_ORDER[a.energy_role ?? ""] ?? 9;
-          const rb = ENERGY_ORDER[b.energy_role ?? ""] ?? 9;
-          if (ra !== rb) return ra - rb;
-          return (b.quality_score ?? 0) - (a.quality_score ?? 0);
-        });
+        const sorted = sortMotionItems(res.items);
+        if (isUnfiltered && shouldAutoPrefetch()) {
+          cachedMotionDefault = { items: sorted, facets: res.facets };
+        }
         setItems(sorted);
         setFacets(res.facets);
         setLoading(false);
@@ -656,11 +697,13 @@ export function LoomMotionInspirationView({
           </div>
         ) : (
           <>
+            <InspirationTopProgressBar active={loading && items.length > 0} />
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {items.map((item) => (
+              {items.map((item, idx) => (
                 <MotionGalleryCard
                   key={item.id}
                   item={item}
+                  index={idx}
                   previewTheme={previewTheme}
                   livePreviewActive={!selectedId && activeHoverId === item.id}
                   onHoverStart={handleCardHoverStart}

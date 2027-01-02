@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { listArtifactVersions } from "@designpod/studio-engine/artifact-versions";
 import { resolveFfmpegBinary } from "@designpod/studio-engine/web-design";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RunContext } from "../assembly/run-context.js";
@@ -516,9 +517,28 @@ describe("loom_webpage three-tier routing & video hydration closure", () => {
     expect(res3.nodeId).not.toBe(res2.nodeId);
     expect(res3.filePath).not.toBe(res1.filePath);
 
-    // Original file content stays completely untouched
+    // Choosing a destination does not make the reference an editable baseline.
+    const tc4 = makeToolCall({
+      ...tc3.call.args,
+      output_path: "outputs/pages/derived.html",
+    });
+    await loomGenerateArtifact(ctx3, tc4.call);
+    const res4 = tc4.getResult() as typeof res3;
+    expect(res4).toMatchObject({ ok: true, filePath: "outputs/pages/derived.html" });
+    expect(res4.nodeId).not.toBe(res1.nodeId);
+
+    const conflict = makeToolCall({ ...tc3.call.args, output_path: res1.filePath });
+    await loomGenerateArtifact(ctx3, conflict.call);
+    expect(conflict.getResult()).toMatchObject({ error: expect.stringContaining("source_path") });
+
     const services = getLoomServices(dataDir);
     const agentKey = "space-test::bot-video-test";
+    for (const result of [res2, res3, res4]) {
+      const history = await listArtifactVersions(services.canvasStore, agentKey, result.nodeId);
+      expect(history.versions.map((version) => version.source)).toEqual(["initial"]);
+      const derived = await services.canvasStore.readTextFile(agentKey, result.filePath);
+      expect(derived.content).toContain("Awesomic 新风格");
+    }
     const originalFile = await services.canvasStore.readTextFile(agentKey, res1.filePath);
     expect(originalFile.content).toContain("原版内容");
   });

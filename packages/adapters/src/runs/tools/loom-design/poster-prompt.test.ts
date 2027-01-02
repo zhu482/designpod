@@ -67,6 +67,7 @@ describe("poster-prompt", () => {
       wantsCutout: false,
       userAssetCount: 1,
       referenceCount: 1,
+      replicate: true,
       chosenRef: hydratedRef,
     });
 

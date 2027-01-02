@@ -5,6 +5,7 @@ import type {
   WebInspirationTone,
   WebInspirationWebScope,
 } from "@designpod/canvas-contracts/inspiration";
+import { bestEffort } from "@designpod/logging/best-effort";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -29,10 +30,11 @@ import {
   InspirationColumnTailSkeletons,
   InspirationMasonrySkeleton,
   InspirationTopProgressBar,
+  ProgressiveGalleryImage,
 } from "../../../components/inspiration/InspirationLoadingPrimitives";
 import {
   PrefetchPageBuffer,
-  resolveAmbientPlaceholderStyle,
+  shouldAutoPrefetch,
   warmImageUrls,
 } from "../../../components/inspiration/inspiration-prefetch";
 import { resolveGalleryImageSources } from "../../../lib/loom/gallery-image-url";
@@ -101,6 +103,146 @@ function estimateInitialWebColumnCount(isMobileView: boolean): number {
 }
 
 const webInspirationCache = new Map<string, WebInspirationResponse>();
+const WEB_INSPIRATION_SNAPSHOT_KEY = "dp:web-insp-first-page:v1";
+const WEB_INSPIRATION_SNAPSHOT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const WEB_INSPIRATION_SNAPSHOT_MAX_ENTRIES = 8;
+
+interface PersistedWebSnapshotRecord {
+  readonly at: number;
+  readonly response: WebInspirationResponse;
+}
+
+function readPersistedWebSnapshot(cacheKey: string): WebInspirationResponse | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(WEB_INSPIRATION_SNAPSHOT_KEY);
+    if (!raw) return null;
+    const store = JSON.parse(raw) as Record<string, PersistedWebSnapshotRecord>;
+    const entry = store?.[cacheKey];
+    if (
+      !entry ||
+      typeof entry.at !== "number" ||
+      Date.now() - entry.at > WEB_INSPIRATION_SNAPSHOT_MAX_AGE_MS ||
+      !Array.isArray(entry.response?.items) ||
+      entry.response.items.length === 0 ||
+      entry.response.refreshing
+    ) {
+      return null;
+    }
+    return entry.response;
+  } catch {
+    return null;
+  }
+}
+
+function writePersistedWebSnapshot(cacheKey: string, response: WebInspirationResponse): void {
+  if (typeof window === "undefined" || response.refreshing || response.items.length === 0) return;
+  try {
+    const raw = window.localStorage.getItem(WEB_INSPIRATION_SNAPSHOT_KEY);
+    const store: Record<string, PersistedWebSnapshotRecord> = raw
+      ? (JSON.parse(raw) as Record<string, PersistedWebSnapshotRecord>)
+      : {};
+    store[cacheKey] = { at: Date.now(), response };
+    const entries = Object.entries(store);
+    if (entries.length > WEB_INSPIRATION_SNAPSHOT_MAX_ENTRIES) {
+      entries.sort((a, b) => (b[1]?.at ?? 0) - (a[1]?.at ?? 0));
+      const trimmed: Record<string, PersistedWebSnapshotRecord> = {};
+      for (const [k, v] of entries.slice(0, WEB_INSPIRATION_SNAPSHOT_MAX_ENTRIES)) {
+        trimmed[k] = v;
+      }
+      window.localStorage.setItem(WEB_INSPIRATION_SNAPSHOT_KEY, JSON.stringify(trimmed));
+      return;
+    }
+    window.localStorage.setItem(WEB_INSPIRATION_SNAPSHOT_KEY, JSON.stringify(store));
+  } catch {
+    // non-fatal storage quota / privacy mode
+  }
+}
+
+const warmedWebChannelLocales = new Set<string>();
+
+/**
+ * Background pre-warms default first-page feeds and first-fold CDN thumbnails for Presentations
+ * (slides & dataviz) and UI Inspiration (sections & desktop apps) so channel switches open at 0ms.
+ */
+export function warmWebChannelDefaults(locale: string): void {
+  if (!shouldAutoPrefetch()) return;
+  const safeLocale = locale || "en";
+  if (warmedWebChannelLocales.has(safeLocale)) return;
+  warmedWebChannelLocales.add(safeLocale);
+
+  const targets: Array<{
+    readonly feedKey: "slides" | "dataviz" | "web";
+    readonly query: Record<string, unknown>;
+    readonly load: () => Promise<WebInspirationResponse>;
+    readonly warmCount: number;
+  }> = [
+    {
+      feedKey: "slides",
+      query: { sort: "score", offset: 0, limit: 36 },
+      load: () =>
+        loomInspirationApi.searchSlidesInspiration({ sort: "score", offset: 0, limit: 36 }),
+      warmCount: 12,
+    },
+    {
+      feedKey: "web",
+      query: { platform: "web", webScope: "section", sort: "score", offset: 0, limit: 36 },
+      load: () =>
+        loomInspirationApi.searchWebInspiration({
+          platform: "web",
+          webScope: "section",
+          sort: "score",
+          offset: 0,
+          limit: 36,
+        }),
+      warmCount: 12,
+    },
+    {
+      feedKey: "web",
+      query: { platform: "web", webScope: "b-end", sort: "score", offset: 0, limit: 36 },
+      load: () =>
+        loomInspirationApi.searchWebInspiration({
+          platform: "web",
+          webScope: "b-end",
+          sort: "score",
+          offset: 0,
+          limit: 36,
+        }),
+      warmCount: 8,
+    },
+    {
+      feedKey: "dataviz",
+      query: { sort: "score", offset: 0, limit: 36 },
+      load: () =>
+        loomInspirationApi.searchDatavizInspiration({ sort: "score", offset: 0, limit: 36 }),
+      warmCount: 8,
+    },
+  ];
+
+  for (const target of targets) {
+    const cacheKey = `${target.feedKey}:${safeLocale}:${JSON.stringify(target.query)}`;
+    const existing = webInspirationCache.get(cacheKey);
+    if (existing && !existing.refreshing && existing.items.length > 0) {
+      warmImageUrls(
+        existing.items.map((it) => resolveGalleryImageSources(it.thumbnailUrl).primary),
+        { maxCount: target.warmCount },
+      );
+      continue;
+    }
+    void bestEffort(
+      `inspiration.warm.${target.feedKey}`,
+      target.load().then((res) => {
+        if (!res || res.refreshing || res.items.length === 0) return;
+        webInspirationCache.set(cacheKey, res);
+        writePersistedWebSnapshot(cacheKey, res);
+        warmImageUrls(
+          res.items.map((it) => resolveGalleryImageSources(it.thumbnailUrl).primary),
+          { maxCount: target.warmCount },
+        );
+      }),
+    );
+  }
+}
 
 /**
  * Maps canonical Chinese backend bucket values (escaped as `\uXXXX` to keep UI source free of
@@ -312,28 +454,18 @@ const WebInspirationCard = memo(function WebInspirationCard({
 }) {
   const { t, i18n } = useLingui();
   const [loaded, setLoaded] = useState(false);
-  const [useFallbackSrc, setUseFallbackSrc] = useState(false);
   const [broken, setBroken] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [videoActivated, setVideoActivated] = useState(false);
   const [videoPlaying, setVideoPlaying] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const imgRef = useRef<HTMLImageElement | null>(null);
 
   const imgSources = useMemo(
     () => resolveGalleryImageSources(item.thumbnailUrl),
     [item.thumbnailUrl],
   );
-  const imgSrc = useFallbackSrc ? imgSources.fallback : imgSources.primary;
-  const ambientStyle = useMemo(() => resolveAmbientPlaceholderStyle(item.color), [item.color]);
-
-  useEffect(() => {
-    const el = imgRef.current;
-    if (el?.complete && el.naturalWidth > 0) {
-      setLoaded(true);
-    }
-  }, [imgSrc]);
+  const imgSrc = imgSources.primary;
 
   const previewVideo = loomInspirationApi.resolveInspirationVideoUrl(
     item.previewVideoUrl || item.videoUrl,
@@ -394,7 +526,7 @@ const WebInspirationCard = memo(function WebInspirationCard({
     >
       <div
         className="relative w-full overflow-hidden rounded-2xl border border-border/55 bg-muted/40 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(12,18,24,0.09)]"
-        style={{ aspectRatio: String(lockedRatio), ...ambientStyle }}
+        style={{ aspectRatio: String(lockedRatio) }}
       >
         <button
           type="button"
@@ -402,42 +534,26 @@ const WebInspirationCard = memo(function WebInspirationCard({
           aria-label={item.title}
           className="block size-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {!loaded && !broken ? (
-            <div
-              aria-hidden="true"
-              className="loom-insp-shimmer pointer-events-none absolute inset-0 opacity-75"
-            />
-          ) : null}
           {broken ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-4 text-center text-muted-foreground/70">
               <Globe className="size-5 opacity-55" aria-hidden="true" />
               <span className="truncate text-caption">{item.sourceName}</span>
             </div>
           ) : (
-            <img
-              ref={imgRef}
-              src={imgSrc}
+            <ProgressiveGalleryImage
+              primarySrc={imgSources.primary}
+              fallbackSrc={imgSources.fallback}
               alt={item.title}
-              loading={eager ? "eager" : "lazy"}
-              decoding="async"
-              fetchPriority={eager ? "high" : "low"}
-              referrerPolicy="no-referrer"
-              onLoad={() => setLoaded(true)}
-              onError={() => {
-                if (
-                  !useFallbackSrc &&
-                  imgSources.fallback &&
-                  imgSources.fallback !== imgSources.primary
-                ) {
-                  setUseFallbackSrc(true);
-                  return;
-                }
+              colorHint={item.color}
+              eager={eager}
+              trackPriority={index < 6}
+              className="block size-full object-cover object-top group-hover:scale-[1.015]"
+              containerClassName="relative size-full overflow-hidden"
+              onLoaded={() => setLoaded(true)}
+              onBroken={() => {
                 setBroken(true);
                 setLoaded(true);
               }}
-              className={`block size-full object-cover object-top transition-all duration-300 group-hover:scale-[1.015] ${
-                loaded ? "opacity-100" : "opacity-0"
-              }`}
             />
           )}
 
@@ -609,12 +725,21 @@ export function LoomWebInspirationView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
-  const initialCacheHit = useMemo(() => {
+  const initialCacheState = useMemo(() => {
     const key = `${activeFeedKey}:${i18n.locale}:${JSON.stringify(initialCacheQuery)}`;
-    const hit = webInspirationCache.get(key);
-    return hit && !hit.refreshing && hit.items.length > 0 ? hit : null;
+    const mem = webInspirationCache.get(key);
+    if (mem && !mem.refreshing && mem.items.length > 0) {
+      return { hit: mem, fromPersisted: false };
+    }
+    const persisted = shouldAutoPrefetch() ? readPersistedWebSnapshot(key) : null;
+    if (persisted) {
+      return { hit: persisted, fromPersisted: true };
+    }
+    return { hit: null, fromPersisted: false };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const initialCacheHit = initialCacheState.hit;
+  const initialFromPersistedRef = useRef(initialCacheState.fromPersisted);
 
   const [data, setData] = useState<WebInspirationResponse | null>(() => initialCacheHit);
   const [items, setItems] = useState<WebInspirationItem[]>(() =>
@@ -804,6 +929,17 @@ export function LoomWebInspirationView({
         if (!append) {
           if (!res.refreshing && res.items.length > 0) {
             webInspirationCache.set(cacheKey, res);
+            if (
+              !category &&
+              !style &&
+              !sourceId &&
+              !searchQuery.trim() &&
+              tone === "all" &&
+              !colorHue &&
+              sort === "score"
+            ) {
+              writePersistedWebSnapshot(cacheKey, res);
+            }
             if (webInspirationCache.size > 32) {
               const oldest = webInspirationCache.keys().next().value as string | undefined;
               if (oldest !== undefined) webInspirationCache.delete(oldest);
@@ -877,9 +1013,11 @@ export function LoomWebInspirationView({
   );
 
   useEffect(() => {
+    const silentHydrate = initialFromPersistedRef.current;
+    initialFromPersistedRef.current = false;
     const timer = window.setTimeout(
       () => {
-        void loadWebItems();
+        void loadWebItems(silentHydrate ? { silent: true } : undefined);
       },
       searchQuery ? 160 : 0,
     );
@@ -939,7 +1077,7 @@ export function LoomWebInspirationView({
           void loadWebItems({ append: true, offset: itemsLengthRef.current });
         }
       },
-      { root, rootMargin: "900px 0px" },
+      { root, rootMargin: "480px 0px" },
     );
     observer.observe(sentinel);
     return () => observer.disconnect();

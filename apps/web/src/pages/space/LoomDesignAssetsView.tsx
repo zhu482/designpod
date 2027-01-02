@@ -5,6 +5,7 @@ import type {
 } from "@designpod/canvas-contracts/design-system";
 import type { DesignSystemFilterCounts } from "@designpod/canvas-contracts/design-system-filters";
 import { emitLoomCanvasEvent, onLoomCanvasEvent } from "@designpod/canvas-workbench/events";
+import { bestEffort } from "@designpod/logging/best-effort";
 import {
   Button,
   FailureStateCard,
@@ -56,13 +57,14 @@ import {
   matchesDesignSystemFilters,
 } from "../../components/design-system/design-system-filters";
 import {
+  InspirationGridTailSkeletons,
   InspirationMasonrySkeleton,
   InspirationTopProgressBar,
+  ProgressiveGalleryImage,
 } from "../../components/inspiration/InspirationLoadingPrimitives";
 import {
   PrefetchPageBuffer,
-  resolveAmbientPlaceholderStyle,
-  trackPriorityImageLoad,
+  shouldAutoPrefetch,
   warmImageUrls,
 } from "../../components/inspiration/inspiration-prefetch";
 import { resolveGalleryImageSources } from "../../lib/loom/gallery-image-url";
@@ -78,6 +80,13 @@ type SourceFilter = "all" | "preset" | "custom";
 type ToneFilter = "all" | "light" | "dark";
 type CreateMode = "url" | "image" | "markdown";
 const GALLERY_PAGE_SIZE = 36;
+
+function computeDesignSystemGridColumns(width: number): number {
+  if (width >= 1340) return 4;
+  if (width >= 840) return 3;
+  if (width >= 580) return 2;
+  return 1;
+}
 
 function findScrollContainer(el: HTMLElement | null): HTMLElement | null {
   if (!el) return null;
@@ -178,14 +187,8 @@ const DesignSystemGalleryCard = memo(function DesignSystemGalleryCard({
 }) {
   const { t } = useLingui();
   const [imgLoaded, setImgLoaded] = useState(false);
-  const [useFallbackSrc, setUseFallbackSrc] = useState(false);
   const [imgBroken, setImgBroken] = useState(false);
-  const imgRef = useRef<HTMLImageElement | null>(null);
   const palette = useMemo(() => summaryToMiniPalette(item), [item]);
-  const ambientStyle = useMemo(
-    () => resolveAmbientPlaceholderStyle(palette.accent1 || palette.background),
-    [palette.accent1, palette.background],
-  );
   const dots = useMemo(
     () =>
       item.previewTheme?.dots && item.previewTheme.dots.length > 0
@@ -197,29 +200,8 @@ const DesignSystemGalleryCard = memo(function DesignSystemGalleryCard({
     () => resolveGalleryImageSources(item.coverImageUrl, { allowDirectCdn: item.isPreset }),
     [item.coverImageUrl, item.isPreset],
   );
-  const coverSrc = useFallbackSrc ? coverSources.fallback : coverSources.primary;
-  const priorityReleaseRef = useRef<(() => void) | null>(null);
-  const eager = index < 9;
-  const isFirstFoldPriority = index < 6;
-  useEffect(() => {
-    const el = imgRef.current;
-    if (el?.complete && el.naturalWidth > 0) {
-      setImgLoaded(true);
-      priorityReleaseRef.current?.();
-      priorityReleaseRef.current = null;
-      return;
-    }
-    if (!isFirstFoldPriority || !coverSrc) return;
-    const release = trackPriorityImageLoad();
-    priorityReleaseRef.current = release;
-    return () => {
-      release();
-      if (priorityReleaseRef.current === release) {
-        priorityReleaseRef.current = null;
-      }
-    };
-  }, [coverSrc, isFirstFoldPriority]);
-  const hasCover = Boolean(coverSrc) && !imgBroken;
+  const eager = index < 12;
+  const hasCover = Boolean(coverSources.primary) && !imgBroken;
   const showDelete = scope !== "market" && !item.isPreset;
 
   return (
@@ -235,53 +217,25 @@ const DesignSystemGalleryCard = memo(function DesignSystemGalleryCard({
       className="group flex min-w-0 flex-col"
     >
       {/* Pure Full-Bleed Card Frame */}
-      <div
-        style={hasCover ? ambientStyle : undefined}
-        className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-border/55 bg-muted/40 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(12,18,24,0.09)]"
-      >
+      <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-border/55 bg-muted/40 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(12,18,24,0.09)]">
         <button
           type="button"
           onClick={() => onOpenDetail(item.id)}
           aria-label={item.name}
           className="block size-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {hasCover && !imgLoaded ? (
-            <div
-              aria-hidden="true"
-              className="loom-insp-shimmer pointer-events-none absolute inset-0 opacity-75"
-            />
-          ) : null}
           {hasCover ? (
-            <img
-              ref={imgRef}
-              src={coverSrc}
+            <ProgressiveGalleryImage
+              primarySrc={coverSources.primary}
+              fallbackSrc={coverSources.fallback}
               alt={item.name}
-              loading={eager ? "eager" : "lazy"}
-              decoding="async"
-              fetchPriority={eager ? "high" : "low"}
-              referrerPolicy="no-referrer"
-              onLoad={() => {
-                priorityReleaseRef.current?.();
-                priorityReleaseRef.current = null;
-                setImgLoaded(true);
-              }}
-              onError={() => {
-                if (
-                  !useFallbackSrc &&
-                  coverSources.fallback &&
-                  coverSources.fallback !== coverSources.primary
-                ) {
-                  setUseFallbackSrc(true);
-                  return;
-                }
-                priorityReleaseRef.current?.();
-                priorityReleaseRef.current = null;
-                setImgBroken(true);
-                setImgLoaded(true);
-              }}
-              className={`block size-full object-cover object-top transition-all duration-300 group-hover:scale-[1.015] ${
-                imgLoaded ? "opacity-100" : "opacity-0"
-              }`}
+              colorHint={palette.accent1 || palette.background}
+              eager={eager}
+              trackPriority={index < 6}
+              containerClassName="relative size-full overflow-hidden bg-muted/40"
+              className="block size-full object-cover object-top group-hover:scale-[1.015]"
+              onLoaded={() => setImgLoaded(true)}
+              onBroken={() => setImgBroken(true)}
             />
           ) : (
             <div className="relative size-full">
@@ -472,6 +426,72 @@ function writePersistedMarketSnapshot(key: string, response: DesignSystemSearchR
   }
 }
 
+const DEFAULT_MARKET_QUERY_KEY = JSON.stringify({
+  scope: "market",
+  q: "",
+  tag: "",
+  tone: "all",
+  hue: "",
+  domain: "",
+  cat: "",
+  style: "",
+  layout: "",
+  font: "",
+});
+let marketWarmAttempted = false;
+
+/**
+ * Background pre-warms the default unfiltered Design Systems market page (36 cards + counts)
+ * and its first-fold CDN covers so switching to UI Inspiration / Full Site opens at 0ms.
+ */
+export function warmDesignSystemMarketDefault(): void {
+  if (!shouldAutoPrefetch() || marketWarmAttempted) return;
+  if (typeof loomDesignSystemsApi.search !== "function") return;
+  marketWarmAttempted = true;
+
+  if (
+    cachedMarketFirstPage &&
+    cachedMarketFirstPage.key === DEFAULT_MARKET_QUERY_KEY &&
+    Date.now() - cachedMarketFirstPage.at < DESIGN_SYSTEMS_CACHE_TTL_MS
+  ) {
+    warmImageUrls(
+      cachedMarketFirstPage.response.items.map(
+        (it) =>
+          resolveGalleryImageSources(it.coverImageUrl, { allowDirectCdn: it.isPreset }).primary,
+      ),
+      { maxCount: 12 },
+    );
+    return;
+  }
+
+  void bestEffort(
+    "design-systems.warm.market",
+    loomDesignSystemsApi
+      .search({
+        scope: "market",
+        offset: 0,
+        limit: GALLERY_PAGE_SIZE,
+        includeCounts: true,
+      })
+      .then((res) => {
+        if (!res || res.items.length === 0) return;
+        cachedMarketFirstPage = {
+          at: Date.now(),
+          key: DEFAULT_MARKET_QUERY_KEY,
+          response: res,
+        };
+        writePersistedMarketSnapshot(DEFAULT_MARKET_QUERY_KEY, res);
+        warmImageUrls(
+          res.items.map(
+            (it) =>
+              resolveGalleryImageSources(it.coverImageUrl, { allowDirectCdn: it.isPreset }).primary,
+          ),
+          { maxCount: 12 },
+        );
+      }),
+  );
+}
+
 /**
  * Refero-inspired Editorial Design Assets Gallery & Detail View.
  * Renders as:
@@ -612,7 +632,9 @@ export function LoomDesignAssetsView({
   const [error, setError] = useState<string | null>(null);
 
   const [visibleCount, setVisibleCount] = useState(GALLERY_PAGE_SIZE);
+  const [gridColumns, setGridColumns] = useState(3);
   const rootContainerRef = useRef<HTMLDivElement>(null);
+  const gridContainerRef = useRef<HTMLDivElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const detailRequestSeqRef = useRef(0);
   const listReqSeqRef = useRef(0);
@@ -879,9 +901,12 @@ export function LoomDesignAssetsView({
   const loadMoreMarket = useCallback(async () => {
     if (!isServerPaginated || !serverHasMore || loadingMoreRef.current) return;
     loadingMoreRef.current = true;
-    setLoadingMore(true);
     const seq = listReqSeqRef.current;
     const offset = assetsRef.current.length;
+    const alreadyWarm = prefetcherRef.current?.hasReady(marketQueryKey, String(offset)) ?? false;
+    if (!alreadyWarm) {
+      setLoadingMore(true);
+    }
     try {
       const res = await prefetcherRef.current!.consumeOrFetch(marketQueryKey, String(offset), () =>
         fetchMarketPage(offset, false),
@@ -1188,6 +1213,24 @@ export function LoomDesignAssetsView({
   filteredLengthRef.current = filtered.length;
 
   useEffect(() => {
+    const el = gridContainerRef.current;
+    if (!el) return;
+    const updateCols = (width: number) => {
+      if (width <= 0) return;
+      const next = computeDesignSystemGridColumns(width);
+      setGridColumns((prev) => (prev === next ? prev : next));
+    };
+    updateCols(el.clientWidth);
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width ?? el.clientWidth;
+      updateCols(w);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [loading]);
+
+  useEffect(() => {
     if (!hasMore || loading || loadingMore || loadingDetail || activeModalId) return;
     const node = loadMoreRef.current;
     if (!node) return;
@@ -1203,44 +1246,26 @@ export function LoomDesignAssetsView({
       });
     };
 
-    let observer: IntersectionObserver | null = null;
-    if (typeof IntersectionObserver !== "undefined") {
-      observer = new IntersectionObserver(
-        (entries) => {
-          if (scrollRoot && scrollRoot.clientHeight <= 0) return;
-          if (
-            entries.some(
-              (e) =>
-                e.isIntersecting &&
-                (e.boundingClientRect.width > 0 || e.boundingClientRect.height > 0),
-            )
-          ) {
-            loadNextPage();
-          }
-        },
-        { root: scrollRoot, rootMargin: "900px 0px" },
-      );
-      observer.observe(node);
-    }
-
-    const rafId = window.requestAnimationFrame(() => {
-      if (scrollRoot) {
-        if (scrollRoot.clientHeight <= 0 || scrollRoot.scrollHeight <= 0) return;
-        if (scrollRoot.scrollTop + scrollRoot.clientHeight >= scrollRoot.scrollHeight - 900) {
+    if (typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (scrollRoot && scrollRoot.clientHeight <= 0) return;
+        if (
+          entries.some(
+            (e) =>
+              e.isIntersecting &&
+              (e.boundingClientRect.width > 0 || e.boundingClientRect.height > 0),
+          )
+        ) {
           loadNextPage();
         }
-      } else {
-        const rect = node.getBoundingClientRect();
-        if (rect.width === 0 && rect.height === 0) return;
-        if (rect.top <= window.innerHeight + 900) {
-          loadNextPage();
-        }
-      }
-    });
+      },
+      { root: scrollRoot, rootMargin: "480px 0px" },
+    );
+    observer.observe(node);
 
     return () => {
-      window.cancelAnimationFrame(rafId);
-      observer?.disconnect();
+      observer.disconnect();
     };
   }, [
     activeModalId,
@@ -1251,7 +1276,6 @@ export function LoomDesignAssetsView({
     loadingDetail,
     loadingMore,
     visibleCount,
-    visibleItems.length,
   ]);
 
   const handleExport = useCallback(
@@ -1715,6 +1739,7 @@ export function LoomDesignAssetsView({
           /* Pure Full-Bleed Gallery Cards (1 -> 2 -> 3 default -> 4 max cols via @container) */
           <>
             <div
+              ref={gridContainerRef}
               className="@container transition-opacity duration-150"
               style={refreshing ? { opacity: 0.72 } : undefined}
             >
@@ -1735,39 +1760,22 @@ export function LoomDesignAssetsView({
                     onDelete={handleDeleteSync}
                   />
                 ))}
-                {loadingMore
-                  ? Array.from({ length: 4 }, (_, sIdx) => (
-                      <div
-                        key={`tail-sk-${sIdx}`}
-                        aria-hidden="true"
-                        className="flex min-w-0 flex-col"
-                      >
-                        <div className="loom-insp-shimmer aspect-[16/10] w-full rounded-2xl border border-border/35 bg-muted/40" />
-                        <div className="mt-2 flex items-center justify-between gap-2 px-1">
-                          <div className="loom-insp-shimmer h-3.5 w-2/3 rounded-full bg-muted/50" />
-                          <div className="flex items-center gap-1">
-                            <span className="size-2 rounded-full bg-muted/60" />
-                            <span className="size-2 rounded-full bg-muted/60" />
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  : null}
+                {loadingMore ? (
+                  <InspirationGridTailSkeletons
+                    itemCount={visibleItems.length}
+                    columns={gridColumns}
+                  />
+                ) : null}
               </div>
             </div>
 
             <div
               ref={loadMoreRef}
-              className="mt-6 flex min-h-10 items-center justify-center gap-3 py-3 text-label text-muted-foreground"
+              className="mt-4 flex min-h-8 items-center justify-center gap-3 py-3 text-label text-muted-foreground"
             >
-              {hasMore ? (
-                <span className="inline-flex items-center gap-2 opacity-60">
-                  <LoaderCircle className="size-3.5 animate-spin" />
-                  <span className="tabular-nums">
-                    {t`Loaded ${visibleItems.length} / ${matchedTotalCount} design systems`}
-                  </span>
-                </span>
-              ) : matchedTotalCount > 0 ? (
+              {loadingMore ? (
+                <span className="sr-only">{t`Loading more design systems…`}</span>
+              ) : !hasMore && matchedTotalCount > 0 ? (
                 <span className="tabular-nums">{t`Showing all ${visibleItems.length} design systems`}</span>
               ) : null}
             </div>

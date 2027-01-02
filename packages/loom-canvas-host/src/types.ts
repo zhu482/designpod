@@ -431,6 +431,7 @@ export interface LoomCanvasBackend {
     readonly height?: number | undefined;
     readonly contentType?: string | undefined;
   }>;
+  readonly getInspirationOriginalUrl?: (id: string) => Promise<string | undefined>;
   readonly fetchInspirationOriginalImage?: (
     input: LoomInspirationFetchImageInput,
   ) => Promise<LoomInspirationImageDataResult>;

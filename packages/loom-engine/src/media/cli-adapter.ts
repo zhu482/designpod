@@ -6,6 +6,7 @@ import type {
 
 /** What a host must supply so the engine can ask a local CLI to draw or film. */
 export interface LoomMediaCliRenderInput {
+  readonly signal?: AbortSignal | undefined;
   readonly prompt: string;
   readonly aspect?: string | undefined;
   readonly resolution?: string | undefined;

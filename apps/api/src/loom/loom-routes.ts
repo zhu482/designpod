@@ -131,7 +131,10 @@ import type {
 } from "@designpod/studio-engine/design-system";
 import { extractDesignSystemAsset } from "@designpod/studio-engine/design-system";
 import { imageSizeOfBytes } from "@designpod/studio-engine/image-size";
-import { CloudAestheticSearchClient } from "@designpod/studio-engine/inspiration/cloud-search-client";
+import {
+  CloudAestheticSearchClient,
+  configureCloudSearchSwrDiskCache,
+} from "@designpod/studio-engine/inspiration/cloud-search-client";
 import { isValidReportDate } from "@designpod/studio-engine/inspiration/daily-report/report";
 import {
   LoomInspirationImageNotFoundError,
@@ -496,6 +499,15 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     resolveUserId: () => mediaActorUserIdStorage.getStore(),
   });
   const mediaService = new LoomMediaService(engineDataRoot, cipher, canvasStore, {
+    // The canvas write can precede the final task receipt. Wake readers after both commits.
+    onImageSettled: (agentId, projectId) => {
+      bestEffort(
+        "loom.media.onImageSettled",
+        canvasStore
+          .getCanvasRevision(agentId, projectId)
+          .then((revision) => broadcastCanvasRevision({ agentId, projectId, revision })),
+      );
+    },
     cliAdapter: createLocalCliMediaAdapter({
       dataDir: deps.dataDir,
       resolveProviderEnv: async (providerId) =>
@@ -3020,6 +3032,20 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       );
       return c.json({ ...task, agentId: body.agentId }, 202);
     } catch (error) {
+      const status = error instanceof Error && "status" in error ? error.status : undefined;
+      if (
+        status === 408 ||
+        status === 429 ||
+        status === 500 ||
+        status === 502 ||
+        status === 503 ||
+        status === 504
+      ) {
+        return c.json(
+          { ok: false, error: String(error instanceof Error ? error.message : error) },
+          status,
+        );
+      }
       return jsonError(c, error, 400);
     }
   });
@@ -7200,9 +7226,15 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   });
 
   if (process.env.VITEST !== "true" && process.env.NODE_ENV !== "test") {
+    configureCloudSearchSwrDiskCache(
+      join(engineDataRoot, "loom-inspiration", "cache", "cloud-swr-v1.json"),
+    );
     void bestEffort(
       "cloud-search.startup-warmup",
-      new CloudAestheticSearchClient().warmCatalogDefaults(),
+      Promise.allSettled([
+        new CloudAestheticSearchClient().warmCatalogDefaults(),
+        ...(isLoomVisualGalleryEnabled() ? [inspirationService.getVisualAtlasIndex()] : []),
+      ]),
     );
   }
 

@@ -1,11 +1,10 @@
-import {
-  emitLoomCanvasEvent,
-  type LoomCanvasCollabDragNodePosition,
-  type LoomCanvasCollabLocalCursorDetail,
-  type LoomCanvasCollabLocalDragDetail,
-  type LoomCanvasCollabPeer,
-  onLoomCanvasEvent,
+import type {
+  LoomCanvasCollabDragNodePosition,
+  LoomCanvasCollabLocalCursorDetail,
+  LoomCanvasCollabLocalDragDetail,
+  LoomCanvasCollabPeer,
 } from "@designpod/canvas-workbench";
+import { emitLoomCanvasEvent, onLoomCanvasEvent } from "@designpod/canvas-workbench";
 import { memo, useEffect, useRef, useState } from "react";
 import {
   buildLoomCanvasCollabWsUrl,
@@ -248,7 +247,9 @@ export const CanvasCollabPresence = memo(function CanvasCollabPresence({
       socket = ws;
 
       ws.addEventListener("open", () => {
+        if (!alive || socket !== ws) return;
         reconnectDelayMs = 1_500;
+        emitLoomCanvasEvent("loom:canvas-refresh-now", { agentId, projectId: normalizedProjectId });
       });
 
       ws.addEventListener("message", (event) => {
@@ -393,7 +394,10 @@ export const CanvasCollabPresence = memo(function CanvasCollabPresence({
         window.clearTimeout(reconnectTimer);
         reconnectTimer = null;
       }
-      if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+      if (
+        socket &&
+        (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)
+      ) {
         socket.close();
       }
       socket = null;

@@ -170,9 +170,9 @@ async function invokeCanonicalTool(
   ctx: RunContext,
   name: string,
   args: Record<string, unknown>,
+  executionId = `wf-canon-${randomUUID().slice(0, 10)}`,
 ): Promise<Record<string, unknown>> {
   let finished: unknown;
-  const executionId = `wf-canon-${randomUUID().slice(0, 10)}`;
   const call: ToolCall = {
     name,
     args,
@@ -203,7 +203,10 @@ async function invokeCanonicalTool(
   }
   const rec = payload as Record<string, unknown>;
   if (typeof rec.error === "string" && rec.error.trim()) {
-    throw new Error(rec.error.trim());
+    throw Object.assign(new Error(rec.error.trim()), {
+      code: rec.code,
+      ...(typeof rec.cardId === "string" && rec.cardId.trim() ? { cardId: rec.cardId.trim() } : {}),
+    });
   }
   return rec;
 }
@@ -399,31 +402,42 @@ export function createWorkflowCanonicalArtifactBridge(
         }
       }
 
-      const buildMediaArgs = (includeModel: boolean): Record<string, unknown> => ({
-        action: "generate",
-        kind: input.modality,
-        title: input.title,
-        prompt: input.prompt,
-        ...(input.aspect ? { aspect_ratio: input.aspect } : {}),
-        ...(includeModel && input.model ? { model: input.model } : {}),
-        ...(input.resolution ? { resolution: input.resolution } : {}),
-        ...(typeof input.length === "number" ? { duration: input.length } : {}),
-        ...(input.modality === "image" && input.background === "transparent"
-          ? { operation: "cutout" }
-          : {}),
-        ...(effectiveDesignSystemId ? { design_system_id: effectiveDesignSystemId } : {}),
-        ...(input.upstreamImagePaths && input.upstreamImagePaths.length > 0
-          ? { reference_images: [...input.upstreamImagePaths] }
-          : {}),
-        ...(input.projectId ? { project_id: input.projectId } : {}),
-        ...(input.deliverToCanvas && input.mappedCanvasCardId
-          ? { card_id: input.mappedCanvasCardId }
-          : {}),
-        reference_strategy: referenceStrategy,
-        place_on_canvas: input.deliverToCanvas,
-        wait: true,
-        wait_timeout_ms: 240_000,
-      });
+      const invocation = JSON.stringify([
+        input.workflowId,
+        input.runId,
+        input.nodeId,
+        input.loopCount ?? 0,
+        input.batchIndex,
+      ]);
+      const buildMediaArgs = (
+        includeModel: boolean,
+        fallbackCardId?: string,
+      ): Record<string, unknown> => {
+        const effectiveCardId = fallbackCardId ?? input.mappedCanvasCardId;
+        return {
+          action: "generate",
+          kind: input.modality,
+          title: input.title,
+          prompt: input.prompt,
+          ...(input.aspect ? { aspect_ratio: input.aspect } : {}),
+          ...(includeModel && input.model ? { model_id: input.model } : {}),
+          ...(input.resolution ? { resolution: input.resolution } : {}),
+          ...(typeof input.length === "number" ? { length: input.length } : {}),
+          ...(input.modality === "image" && input.background === "transparent"
+            ? { operation: "cutout" }
+            : {}),
+          ...(effectiveDesignSystemId ? { design_system_id: effectiveDesignSystemId } : {}),
+          ...(input.upstreamImagePaths && input.upstreamImagePaths.length > 0
+            ? { reference_images: [...input.upstreamImagePaths] }
+            : {}),
+          ...(input.projectId ? { project_id: input.projectId } : {}),
+          ...(input.deliverToCanvas && effectiveCardId ? { card_id: effectiveCardId } : {}),
+          reference_strategy: referenceStrategy,
+          place_on_canvas: input.deliverToCanvas,
+          wait: true,
+          wait_timeout_ms: 240_000,
+        };
+      };
 
       let mediaResult: Record<string, unknown>;
       try {
@@ -432,15 +446,27 @@ export function createWorkflowCanonicalArtifactBridge(
           toolCtx,
           "loom_media",
           buildMediaArgs(true),
+          invocation,
         );
       } catch (err) {
-        if (!input.model || input.signal?.aborted) throw err;
-        // Remembered media model on a card may have been disconnected/deleted; retry once with default.
+        if (
+          !input.model ||
+          input.signal?.aborted ||
+          !(err instanceof Error && "code" in err && err.code === "MEDIA_MODEL_REMOVED")
+        )
+          throw err;
+        // Reuse the placeholder card created on the first attempt so retrying with the default
+        // model never leaves a duplicate failed orphan card behind on the canvas.
+        const priorCardId =
+          "cardId" in err && typeof err.cardId === "string" && err.cardId.trim()
+            ? err.cardId.trim()
+            : undefined;
         mediaResult = await invokeCanonicalTool(
           loomGenerateMedia,
           toolCtx,
           "loom_media",
-          buildMediaArgs(false),
+          buildMediaArgs(false, priorCardId),
+          invocation,
         );
       }
 
@@ -451,7 +477,11 @@ export function createWorkflowCanonicalArtifactBridge(
           : undefined;
       if (!outputPath && mediaResult.pending === true && typeof taskRec?.taskId === "string") {
         const waited = await services.mediaService.waitForTask(taskRec.taskId, 240_000);
-        if (waited.status === "failed" || waited.status === "interrupted") {
+        if (
+          waited.status === "failed" ||
+          waited.status === "interrupted" ||
+          waited.status === "cancelled"
+        ) {
           throw new Error(
             waited.error || pickLoomText(locale, "媒体生成失败", "Media generation failed"),
           );

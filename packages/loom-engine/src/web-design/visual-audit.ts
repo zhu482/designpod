@@ -375,6 +375,15 @@ export function detectLargeHandDrawnSvgs(html: string): readonly LargeInlineSvgF
   return findings.sort((a, b) => b.primitiveCount - a.primitiveCount);
 }
 
+function authoredPageLength(html: string): number {
+  // Compare the authored page before and after post-processing. The host's
+  // lifecycle script and font bundle must not push a small page over a size gate.
+  return html.replace(
+    /<script\b[^>]*\bdata-loom-lifecycle-shim\s*=[^>]*>[\s\S]*?<\/script>|<style\b[^>]*\bdata-loom-webfont-bundle\s*=[^>]*>[\s\S]*?<\/style>/gi,
+    "",
+  ).length;
+}
+
 /**
  * Deterministic static AI-slop detector (synthesizing Hallmark `sloplint`, TasteSkill `gate`,
  * and Unslop `signs.md`). Scans HTML/CSS in <1ms with zero browser overhead so Loom catches
@@ -527,7 +536,7 @@ export function auditAiSlopSignals(html: string): readonly WebpageAuditIssue[] {
   }
 
   // Anti-flatness floor: discourage defensive barebones static pages that omit typography & motion
-  if (html.length >= 2500) {
+  if (authoredPageLength(html) >= 2500) {
     const hasWebFont =
       /(?:fonts\.googleapis\.com|fonts\.loli\.net|fonts\.gstatic\.com|fontsapi\.zeoseven\.com|cn-fontsource|@free-fonts|@font-face|fontsource|typekit)/i.test(
         html,
@@ -632,7 +641,7 @@ export function auditAppUiStaticSignals(
     /\b(?:addEventListener|onclick|oninput|onchange|onsubmit|onkeydown)\b/i.test(
       `${scriptBlocks}\n${markupWithoutScript}`,
     );
-  if (html.length >= 1200 && !hasRealJsBinding) {
+  if (authoredPageLength(html) >= 1200 && !hasRealJsBinding) {
     issues.push({
       severity: "error",
       code: "app-dead-interaction",

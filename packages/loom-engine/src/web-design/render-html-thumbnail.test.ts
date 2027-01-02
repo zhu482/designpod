@@ -2,13 +2,14 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ThumbnailBrowserRunner } from "./render-html-thumbnail.js";
 import {
   buildFullPageBackdropExpandScript,
   disposeThumbnailWorkers,
   prepareThumbnailHtml,
   renderHtmlThumbnailsToBuffers,
+  withWarmBrowserSession,
 } from "./render-html-thumbnail.js";
 
 describe("prepareThumbnailHtml", () => {
@@ -118,13 +119,62 @@ describe("prepareThumbnailHtml", () => {
 });
 
 describe("renderHtmlThumbnailsToBuffers warm pool, priority, abort & dual JPEG", () => {
+  function gate() {
+    let resolve!: () => void;
+    const promise = new Promise<void>((ready) => {
+      resolve = ready;
+    });
+    return { promise, resolve };
+  }
+
+  it("isolates browser sessions across independently loaded pools while reusing each slot", async () => {
+    const sessionId = (session: { sessionId: string }) => Promise.resolve(session.sessionId);
+    const first = await withWarmBrowserSession({}, sessionId);
+    expect(first).toBeTruthy();
+    expect(await withWarmBrowserSession({}, sessionId)).toBe(first);
+    vi.resetModules();
+    const other = await import("./render-html-thumbnail.js");
+    const second = await other.withWarmBrowserSession({}, sessionId);
+    expect(second).toBeTruthy();
+    expect(second).not.toBe(first);
+  });
+
+  it("does not reopen a session while its idle close is in flight", async () => {
+    const closed = gate();
+    const closing: string[] = [];
+    const runner: ThumbnailBrowserRunner = async (id, args) => {
+      if (args[0] === "screenshot") await writeFile(args[args.length - 1]!, Buffer.from("jpeg"));
+      if (args[0] === "close") {
+        closing.push(id);
+        await closed.promise;
+      }
+      return true;
+    };
+    vi.useFakeTimers();
+    try {
+      await renderHtmlThumbnailsToBuffers(
+        "<html><body>preview</body></html>",
+        { absPath: "/tmp/ws/outputs/pages/preview.html", workspaceDir: "/tmp/ws" },
+        runner,
+      );
+      vi.advanceTimersToNextTimer();
+      expect(closing).toHaveLength(1);
+      const active = await withWarmBrowserSession({}, async (session) => session.sessionId);
+      expect(active).toBeTruthy();
+      expect(active).not.toBe(closing[0]);
+    } finally {
+      closed.resolve();
+      vi.useRealTimers();
+      await disposeThumbnailWorkers(runner);
+    }
+  });
+
   it("captures dual JPEG buffers from one page open, reuses fixed pool sessions, prioritizes high over low, and cancels aborted queued work", async () => {
     const calls: Array<{ sessionId: string; args: string[] }> = [];
     const openedOrder: string[] = [];
-    let releaseSlowOpens!: () => void;
-    const slowGate = new Promise<void>((resolve) => {
-      releaseSlowOpens = resolve;
-    });
+    const bothBusy = gate();
+    const firstGate = gate();
+    const secondGate = gate();
     let gatedCount = 0;
 
     const fakeJpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
@@ -135,7 +185,12 @@ describe("renderHtmlThumbnailsToBuffers warm pool, priority, abort & dual JPEG",
         // Hold the first two concurrent renders until queued tasks pile up.
         if (gatedCount < 2) {
           gatedCount += 1;
-          await slowGate;
+          if (gatedCount === 2) bothBusy.resolve();
+          await (gatedCount === 1 ? firstGate : secondGate).promise;
+        } else {
+          // Only one slot becomes free at first, so filesystem timing cannot
+          // reorder the two queued opens after the scheduler chose a winner.
+          secondGate.resolve();
         }
       }
       if (args[0] === "screenshot") {
@@ -171,7 +226,7 @@ describe("renderHtmlThumbnailsToBuffers warm pool, priority, abort & dual JPEG",
       );
 
       // Let both slots acquire and reach "open".
-      await new Promise((r) => setTimeout(r, 20));
+      await bothBusy.promise;
 
       const lowQueuedRuns: string[] = [];
       const lowRunner: ThumbnailBrowserRunner = async (sessionId, args) => {
@@ -228,8 +283,8 @@ describe("renderHtmlThumbnailsToBuffers warm pool, priority, abort & dual JPEG",
       const abortedResult = await queuedAborted;
       expect(abortedResult).toEqual({ hero: null, canvas: null });
 
-      // Release initial two slots; high must execute before queued low.
-      releaseSlowOpens();
+      // Release one slot. The high-priority task should get it.
+      firstGate.resolve();
       const [r1, r2, rLow, rHigh] = await Promise.all([slow1, slow2, queuedLow, queuedHigh]);
 
       expect(r1.hero?.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
@@ -242,7 +297,9 @@ describe("renderHtmlThumbnailsToBuffers warm pool, priority, abort & dual JPEG",
       expect(lowQueuedRuns).toEqual(["high", "low"]);
 
       // Fixed warm pool sessions reused across renders; healthy renders reset to about:blank instead of closing.
-      expect(new Set(openedOrder)).toEqual(new Set(["loom-thumb-pool-0", "loom-thumb-pool-1"]));
+      expect(openedOrder).toHaveLength(4);
+      expect(openedOrder[0]).not.toBe(openedOrder[1]);
+      expect(new Set(openedOrder)).toEqual(new Set(openedOrder.slice(0, 2)));
       const closeCallsBeforeDispose = calls.filter((c) => c.args[0] === "close");
       expect(closeCallsBeforeDispose).toHaveLength(0);
       expect(calls.some((c) => c.args[0] === "open" && c.args[1] === "about:blank")).toBe(true);
@@ -273,7 +330,9 @@ describe("renderHtmlThumbnailsToBuffers warm pool, priority, abort & dual JPEG",
       // Disposing closes both warm sessions cleanly.
       await disposeThumbnailWorkers(fakeRunner);
       const closeCallsAfterDispose = calls.filter((c) => c.args[0] === "close");
-      expect(closeCallsAfterDispose.length).toBeGreaterThanOrEqual(2);
+      expect(closeCallsAfterDispose.map((call) => call.sessionId).sort()).toEqual(
+        openedOrder.slice(0, 2).sort(),
+      );
     } finally {
       await disposeThumbnailWorkers(fakeRunner);
     }

@@ -15,6 +15,7 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
   let tmpDir: string;
   let app: Hono;
   let closeLoom: () => void;
+  let mediaService: ReturnType<typeof mountLoomRoutes>["mediaService"];
   let currentActor: Actor | null;
 
   beforeEach(() => {
@@ -36,6 +37,7 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
       },
     });
     closeLoom = mounted.close;
+    mediaService = mounted.mediaService;
   });
 
   afterEach(() => {
@@ -380,6 +382,24 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
     });
   });
 
+  it.each([400, 408, 429, 503])("preserves media submission failure status %i", async (status) => {
+    vi.spyOn(mediaService, "generate").mockRejectedValueOnce(
+      Object.assign(new Error("rejected"), { status }),
+    );
+    const result = await app.request("/api/loom/media/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        agentId: "bot-1",
+        prompt: "vase",
+        surface: "image",
+        clientRequestId: "one",
+      }),
+    });
+    expect(result.status).toBe(status);
+    expect(await result.json()).toMatchObject({ ok: false, error: "rejected" });
+  });
+
   it("exposes POST /api/loom/media/test for provider connectivity diagnostics", async () => {
     const invalidRes = await app.request("/api/loom/media/test", {
       method: "POST",
@@ -425,6 +445,7 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
       "minimax-cli",
       "ark-cli",
       "opencode",
+      "antigravity",
       "kimi",
       "hermes",
       "deepseek-cli",
@@ -499,7 +520,9 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
           seenImagePaths.push(...imagePaths);
           expect(existsSync(imagePaths[0]!)).toBe(true);
         }
-        return `RESULT:${prompt.slice(0, 12)}`;
+        return prompt.includes("Generate 4 storyboard shots")
+          ? "Generated shots"
+          : "Generated text";
       },
     );
 
@@ -525,10 +548,10 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
         body: JSON.stringify({ prompt: "Write brand intro", outputKind: "text" }),
       });
       expect(textRes.status).toBe(200);
-      expect(await textRes.json()).toEqual({ content: "RESULT:Write brand " });
+      expect(await textRes.json()).toEqual({ content: "Generated text" });
       expect(mockRunPrompt).toHaveBeenLastCalledWith(
         { userId: "user-1", spaceId: "space-a" },
-        "Write brand intro",
+        expect.stringMatching(/\S[\s\S]*\n\nWrite brand intro$/),
         undefined,
         {
           agentId: "bot-1",
@@ -551,9 +574,10 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
         },
       );
       expect(storyboardRes.status).toBe(200);
+      expect(await storyboardRes.json()).toEqual({ content: "Generated shots" });
       expect(mockRunPrompt).toHaveBeenLastCalledWith(
         { userId: "user-1", spaceId: "space-a" },
-        "Generate 4 storyboard shots",
+        expect.stringMatching(/\S[\s\S]*Generate 4 storyboard shots/),
         [expect.stringMatching(/img-0\.png$/)],
         {
           agentId: undefined,
@@ -812,7 +836,11 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
     } finally {
       ws.close();
       mounted.close();
-      await vi.waitFor(() => expect(mockUnsub).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() => {
+        expect(subscribers.has(LOOM_CANVAS_REVISION_TOPIC)).toBe(true);
+        expect(mockUnsub).toHaveBeenCalledTimes(subscribers.size);
+        for (const listeners of subscribers.values()) expect(listeners.size).toBe(0);
+      });
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });

@@ -12,6 +12,7 @@ import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MountedLoomHandles } from "../loom/loom-routes.js";
 import type { BotAccess } from "./bot-access.js";
+import { stageMcpReferenceImageUrl } from "./mcp/mcp-studio-handlers.js";
 import { mountMcpRoute } from "./mcp-route.js";
 
 const tempDirs: string[] = [];
@@ -530,5 +531,43 @@ describe("HTTP /api/mcp DesignPod v2 Server", () => {
     });
     expect(cancelRes.result.isError).toBeFalsy();
     expect(cancelWorkflowRunSpy).toHaveBeenCalledWith("space-1", "wf-run-99");
+
+    // 4. URL references in edit_image are SSRF-guarded and staged into workspace files instead of imageUrl
+    const ssrfRes = await call(5, "designpod_media", {
+      action: "edit_image",
+      prompt: "Change background",
+      reference_image: "http://127.0.0.1/private.png",
+    });
+    expect(ssrfRes.result.isError).toBe(true);
+    expect(JSON.stringify(ssrfRes.result)).toMatch(/non-public host/i);
+
+    const pngBytes = Buffer.from(ONE_PIXEL_PNG_BASE64, "base64");
+    const stagedRel = await stageMcpReferenceImageUrl(
+      {
+        runtime: { canvasStore } as never,
+        signal: new AbortController().signal,
+      },
+      "space-1::bot-main",
+      "https://cdn.example/reference.png",
+      vi.fn(async () => new Response(pngBytes, { status: 200 })) as unknown as typeof fetch,
+    );
+    expect(stagedRel).toMatch(/^inputs\/references\/mcp-[a-f0-9]{16}\.png$/);
+    const stat = await canvasStore.statFile("space-1::bot-main", stagedRel);
+    expect(stat.exists).toBe(true);
+
+    // Non-image content returned from a URL is rejected instead of saved as a broken PNG.
+    await expect(
+      stageMcpReferenceImageUrl(
+        {
+          runtime: { canvasStore } as never,
+          signal: new AbortController().signal,
+        },
+        "space-1::bot-main",
+        "https://cdn.example/not-an-image.html",
+        vi.fn(
+          async () => new Response("<html>forbidden</html>", { status: 200 }),
+        ) as unknown as typeof fetch,
+      ),
+    ).rejects.toThrow(/supported PNG, JPEG, WEBP, or GIF/i);
   });
 });

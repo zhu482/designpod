@@ -42,11 +42,17 @@ import {
 import { isZhLocale, pickLocaleText } from "./locale-utils";
 import type { LoomCanvasBackend } from "./types";
 
+import {
+  attachInspirationReference,
+  stageDrawerReference,
+} from "./workspace/inspiration-reference";
+
 export type InspirationDrawerChannel = "visual" | "web" | "dataviz" | "slides";
 export type InspirationWebScope = "full-site" | "all" | "section" | "b-end" | "mobile";
 export type InspirationSlidesScope = "slides" | "dataviz";
 
 export interface InspirationDrawerTabProps {
+  onStageChatAttachments?: ((files: File[]) => Promise<void>) | undefined;
   active: boolean;
   agentId: string;
   projectId?: string | undefined;
@@ -1202,6 +1208,7 @@ export function InspirationDrawerTab({
   locale,
   backend,
   onNotice,
+  onStageChatAttachments,
   onFilesMutated,
 }: InspirationDrawerTabProps) {
   const zh = isZhLocale(locale);
@@ -2044,34 +2051,28 @@ export function InspirationDrawerTab({
   );
 
   const handleCiteMediaToAi = React.useCallback(
-    (item: UnifiedInspirationCardItem) => {
-      const hiddenDetails = [
-        `参考灵感「${item.title}」（来源：${item.sourceLabel}）`,
-        item.liveUrl ? `线上地址：${item.liveUrl}` : "",
-        item.originalUrl ? `参考图地址：${item.originalUrl}` : "",
-        item.prompt
-          ? `原始提示词：${item.prompt}`
-          : item.description
-            ? `说明：${item.description}`
-            : "",
-      ]
-        .filter(Boolean)
-        .join("\n");
-      window.dispatchEvent(
-        new CustomEvent("loom:stage-composer-context", {
-          detail: {
-            id: `inspiration:${item.id}`,
-            kind: "canvas",
-            label: zh
-              ? `灵感 · ${item.title.slice(0, 18)}`
-              : `Inspire · ${item.title.slice(0, 18)}`,
-            hiddenContext: hiddenDetails,
-          },
-        }),
-      );
-      onNotice(t("已加入下方对话引用", "Added reference to composer"));
+    async (item: UnifiedInspirationCardItem) => {
+      if (busyId) return;
+      setBusyId(item.id);
+      try {
+        if (!onStageChatAttachments) throw new Error("Chat unavailable");
+        const image = await stageDrawerReference(backend, agentId, item);
+        await attachInspirationReference(
+          item,
+          (zh ? "灵感 · " : "Inspire · ") + item.title.slice(0, 18),
+          image,
+          onStageChatAttachments,
+        );
+        onFilesMutated?.();
+      } catch {
+        onNotice(
+          t("未能附上参考图，请重试。", "Could not attach the reference image. Please try again."),
+        );
+      } finally {
+        setBusyId(null);
+      }
     },
-    [onNotice, t, zh],
+    [agentId, backend, busyId, onFilesMutated, onNotice, onStageChatAttachments, t, zh],
   );
 
   const handleAddDesignSystemToCanvas = React.useCallback(

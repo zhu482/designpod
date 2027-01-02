@@ -200,13 +200,18 @@ describe("poster-references (Phase B 6-candidate + 2x3 contact sheet + payload h
 
     const hydrated = await hydrateChosenReference(mockService, {
       ...makeRef("cloud_3"),
-      imageUrl: "https://assets.bezier.top/visual-gallery/images/cloud_3.webp",
+      imageUrl: "https://example.invalid/thumb.webp",
       searchId: "srch_abc",
       rankPos: 3,
     });
 
     expect(getGalleryItemAsync).toHaveBeenCalledTimes(1);
     expect(getGalleryItemAsync).toHaveBeenCalledWith("cloud_3", "srch_abc", 3);
+    expect(mockService.getOriginalImageBuffer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: "https://assets.bezier.top/visual-gallery/images/cloud_3.webp",
+      }),
+    );
     expect(hydrated.dnaZh).toContain("高留白暖白纸底占65%");
     expect(hydrated.rawObject).toBe("青瓷花瓶, 枯枝, 书法题字");
     const meta = await sharp(Buffer.from(hydrated.image.data)).metadata();
@@ -339,13 +344,20 @@ describe("poster-references (Phase B 6-candidate + 2x3 contact sheet + payload h
       domain: "editorial_poster",
       category: "commercial_poster",
       referenceLanes: [
-        { query: "午后阳光洒下明快光斑的街头愉悦", subjectMode: "no_human", tone: "light" },
-        { query: "成双鲜活形体与飞溅水珠碰撞的促销热力", subjectMode: "no_human" },
+        {
+          idea: "街角光斑",
+          query: "午后阳光洒下明快光斑的街头愉悦",
+          subjectMode: "no_human",
+          tone: "light",
+        },
+        { idea: "碰撞", query: "成双鲜活形体与飞溅水珠碰撞的促销热力", subjectMode: "no_human" },
         { query: "夏夜霓虹边缘清冽水雾的冷暖反差", subjectMode: "no_human", tone: "dark" },
       ],
       maxRefs: 6,
     });
 
+    expect(refs[0]?.directionIdea).toBe("街角光斑");
+    expect(refs[2]?.directionIdea).toBe("碰撞");
     expect(seenQueries).toHaveLength(3);
     expect(seenQueries.map((q) => q.subjectMode)).toEqual(["no_human", "no_human", "no_human"]);
     expect(seenQueries.map((q) => q.tone)).toEqual(["light", undefined, "dark"]);

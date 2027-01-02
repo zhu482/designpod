@@ -108,11 +108,12 @@ export const WEB_CLEAN_OVERLAYS_SCRIPT = String.raw`(() => {
     document.head.appendChild(st);
   }
 
-  // Heuristic sweep: hide persistent fixed/floating cookie bars, promo modals, and chat widgets
+  // Heuristic sweep: hide persistent fixed/floating cookie bars, promo modals, discount pills,
+  // accessibility launchers, and chat widgets (including open Shadow DOM hosts)
   const vw = window.innerWidth || 1440;
   const vh = window.innerHeight || 900;
-  const OVERLAY_RE = /\b(cookies?|we use cookies|your privacy|privacy preferences|consent|accept all|reject all|manage preferences|cookie settings|subscribe to our|join our newsletter|get \d+%\s*off|sign up for \d+%|first order|leave a message|chat with us)\b/i;
-  const ID_CLS_RE = /(cookie|consent|gdpr|ccpa|onetrust|cookiebot|cookieyes|didomi|usercentrics|axeptio|klaviyo|intercom|crisp|drift|zendesk|gorgias|tidio|hubspot-messages|privy|optinmonster|justuno|newsletter-popup|promo-modal|exit-intent)/i;
+  const OVERLAY_RE = /\b(cookies?|cookie settings|we use cookies|your privacy|privacy preferences|consent|accept all|reject all|manage preferences|subscribe to our|join our newsletter|get \d+%\s*off|\d+%\s*off|sign up for \d+%|first order|leave a message|chat with us|accessibility)\b/i;
+  const ID_CLS_RE = /(cookie|consent|gdpr|ccpa|onetrust|cookiebot|cookieyes|didomi|usercentrics|transcend|ketch|trustarc|axeptio|klaviyo|intercom|crisp|drift|zendesk|gorgias|tidio|hubspot-messages|privy|optinmonster|justuno|accessibe|userway|audioeye|accessibility-widget|newsletter-popup|promo-modal|exit-intent|floating-cta|discount-badge)/i;
 
   const isNavLike = (el) => {
     const tag = (el.tagName || "").toLowerCase();
@@ -122,41 +123,72 @@ export const WEB_CLEAN_OVERLAYS_SCRIPT = String.raw`(() => {
     return r.top <= 16 && r.height <= 120 && r.width >= vw * 0.4 && !ID_CLS_RE.test((el.id || "") + " " + (typeof el.className === "string" ? el.className : ""));
   };
 
-  const candidates = document.querySelectorAll('div, aside, section, dialog, iframe, [role="dialog"], [aria-modal="true"]');
-  for (let i = 0; i < Math.min(candidates.length, 1200); i += 1) {
-    const el = candidates[i];
-    if (!el || el === document.body || el === document.documentElement) continue;
-    if (el.getAttribute("data-dp-hidden-overlay") === "1") continue;
-    const cs = getComputedStyle(el);
-    if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) continue;
-    const pos = cs.position;
-    const z = Number.parseInt(cs.zIndex, 10) || 0;
-    const isDialog = el.tagName === "DIALOG" || el.getAttribute("role") === "dialog" || el.getAttribute("aria-modal") === "true";
-    if (pos !== "fixed" && !isDialog) continue;
-    if (isNavLike(el)) continue;
+  const hideEl = (el) => {
+    el.setAttribute("data-dp-hidden-overlay", "1");
+    try {
+      el.style.setProperty("display", "none", "important");
+      el.style.setProperty("visibility", "hidden", "important");
+      el.style.setProperty("opacity", "0", "important");
+      el.style.setProperty("pointer-events", "none", "important");
+    } catch {}
+  };
 
-    const r = el.getBoundingClientRect();
-    if (r.width < 40 || r.height < 28) continue;
-    // Never hide full-page scroll containers that hold the actual site content
-    if (r.width >= vw * 0.96 && r.height >= vh * 0.96 && !isDialog && z < 50 && (el.innerText || "").length > 900) continue;
+  const sweepRoot = (root) => {
+    const candidates = root.querySelectorAll('div, aside, section, dialog, iframe, button, a, [role="dialog"], [aria-modal="true"]');
+    for (let i = 0; i < Math.min(candidates.length, 1400); i += 1) {
+      const el = candidates[i];
+      if (!el || el === document.body || el === document.documentElement) continue;
+      if (el.shadowRoot) {
+        const hostIdCls = (el.id || "") + " " + (el.tagName || "") + " " + (typeof el.className === "string" ? el.className : "");
+        if (ID_CLS_RE.test(hostIdCls)) {
+          hideEl(el);
+          continue;
+        }
+        try { sweepRoot(el.shadowRoot); } catch {}
+      }
+      if (el.getAttribute("data-dp-hidden-overlay") === "1") continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) continue;
+      const pos = cs.position;
+      const z = Number.parseInt(cs.zIndex, 10) || 0;
+      const isDialog = el.tagName === "DIALOG" || el.getAttribute("role") === "dialog" || el.getAttribute("aria-modal") === "true";
+      if (pos !== "fixed" && !isDialog) continue;
+      if (isNavLike(el)) continue;
 
-    const idCls = (el.id || "") + " " + (typeof el.className === "string" ? el.className : "");
-    const txt = (el.innerText || "").trim().slice(0, 600);
-    const isFullBackdrop = r.width >= vw * 0.85 && r.height >= vh * 0.85 && z >= 20 && txt.length < 400;
-    const isCornerOrBottomFloat =
-      pos === "fixed" &&
-      (r.bottom >= vh - 90 || r.left >= vw * 0.55 || r.right <= vw * 0.45) &&
-      r.height <= vh * 0.65;
+      const r = el.getBoundingClientRect();
+      if (r.width < 24 || r.height < 24) continue;
+      // Never hide full-page scroll containers that hold the actual site content
+      if (r.width >= vw * 0.96 && r.height >= vh * 0.96 && !isDialog && z < 50 && (el.innerText || "").length > 900) continue;
 
-    if (
-      ID_CLS_RE.test(idCls) ||
-      isFullBackdrop ||
-      (isDialog && (OVERLAY_RE.test(txt) || z >= 20)) ||
-      (isCornerOrBottomFloat && OVERLAY_RE.test(txt))
-    ) {
-      el.setAttribute("data-dp-hidden-overlay", "1");
+      const idCls = (el.id || "") + " " + (typeof el.className === "string" ? el.className : "");
+      const aria = (el.getAttribute("aria-label") || "") + " " + (el.getAttribute("title") || "");
+      const txt = ((el.innerText || "") + " " + aria).trim().slice(0, 700);
+      const isFullBackdrop = r.width >= vw * 0.85 && r.height >= vh * 0.85 && z >= 20 && txt.length < 400;
+      const isSmallCornerBubble =
+        pos === "fixed" &&
+        r.width <= 96 &&
+        r.height <= 96 &&
+        r.bottom >= vh - 120 &&
+        (r.right >= vw - 120 || r.left <= 120);
+      const isStickyBottomCardOrPill =
+        pos === "fixed" &&
+        r.bottom >= vh - 160 &&
+        r.height <= vh * 0.72 &&
+        r.width <= vw * 0.96;
+
+      if (
+        ID_CLS_RE.test(idCls) ||
+        ID_CLS_RE.test(aria) ||
+        isFullBackdrop ||
+        isSmallCornerBubble ||
+        (isDialog && (OVERLAY_RE.test(txt) || z >= 20)) ||
+        (isStickyBottomCardOrPill && OVERLAY_RE.test(txt))
+      ) {
+        hideEl(el);
+      }
     }
-  }
+  };
+  sweepRoot(document);
 
   // Unlock body/html scroll if a dismissed modal had locked overflow
   if (getComputedStyle(document.body).overflow === "hidden") {
