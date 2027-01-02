@@ -101,6 +101,7 @@ function gcd(a: number, b: number): number {
 }
 
 const ATLAS_SHEET_BLOCK_SIZE = 256;
+const MACRO_BLOCK_COLS = 16;
 const STREAMING_TOP_OFFSET_Y = -Math.round(WORLD_ROW_STRIDE * 2.5);
 
 export interface SolidWallLayoutOptions {
@@ -194,11 +195,32 @@ export function computeSolidWallLayout(
     options?.infiniteWrap !== undefined
       ? options.infiniteWrap && count >= INFINITE_WRAP_MIN_ITEMS
       : !isLockedStreaming && count >= INFINITE_WRAP_MIN_ITEMS;
-  const wallCols = isLockedStreaming
-    ? Math.max(1, Math.min(count, Math.round(options.lockedCols!)))
-    : count <= 12
-      ? Math.max(1, Math.min(4, count))
-      : Math.max(5, Math.round(Math.sqrt(count * 1.45)));
+
+  // For large catalogs (>= 2 Sprite Atlas sheets), cluster each 256-item Atlas sheet into a
+  // 16-column 2D macro-block spiraled outward from the center so any viewport touches only
+  // ~2–4 Atlas sheets instead of 14–16 row-striped sheets (cuts per-screen transfer by 4–6x).
+  const useSheetMacroBlocks = infiniteWrap && count >= ATLAS_SHEET_BLOCK_SIZE * 2;
+  let macroCols = 1;
+  let macroRows = 1;
+  let wallCols: number;
+
+  if (useSheetMacroBlocks) {
+    const numBlocks = Math.ceil(count / ATLAS_SHEET_BLOCK_SIZE);
+    const ideal = Math.sqrt(numBlocks * 1.35);
+    const candA = Math.max(2, Math.floor(ideal));
+    const candB = Math.max(2, Math.ceil(ideal));
+    const wasteA = candA * Math.ceil(numBlocks / candA) - numBlocks;
+    const wasteB = candB * Math.ceil(numBlocks / candB) - numBlocks;
+    macroCols = wasteA <= wasteB ? candA : candB;
+    macroRows = Math.ceil(numBlocks / macroCols);
+    wallCols = macroCols * MACRO_BLOCK_COLS;
+  } else {
+    wallCols = isLockedStreaming
+      ? Math.max(1, Math.min(count, Math.round(options.lockedCols!)))
+      : count <= 12
+        ? Math.max(1, Math.min(4, count))
+        : Math.max(5, Math.round(Math.sqrt(count * 1.45)));
+  }
 
   const colHeights = new Float64Array(wallCols);
   const colTileIndices: number[][] = Array.from({ length: wallCols }, () => []);
@@ -214,13 +236,13 @@ export function computeSolidWallLayout(
     readonly dominantHex: string | null;
   }> = new Array(count);
 
-  for (let i = 0; i < count; i += 1) {
+  const placeItemInColRange = (i: number, colStart: number, colEnd: number) => {
     const item = items[i];
-    if (!item) continue;
+    if (!item) return;
 
-    let bestCol = 0;
-    let bestH = colHeights[0] ?? 0;
-    for (let c = 1; c < wallCols; c += 1) {
+    let bestCol = colStart;
+    let bestH = colHeights[colStart] ?? 0;
+    for (let c = colStart + 1; c < colEnd; c += 1) {
       const h = colHeights[c] ?? 0;
       if (h < bestH) {
         bestH = h;
@@ -246,6 +268,50 @@ export function computeSolidWallLayout(
     };
     colTileIndices[bestCol]?.push(i);
     colHeights[bestCol] = y + h + WORLD_GAP;
+  };
+
+  if (useSheetMacroBlocks) {
+    const numBlocks = Math.ceil(count / ATLAS_SHEET_BLOCK_SIZE);
+    const centerMc = (macroCols - 1) * 0.5;
+    const centerMr = (macroRows - 1) * 0.5;
+    const slots: Array<{ readonly mc: number; readonly mr: number; readonly distSq: number }> = [];
+    for (let mr = 0; mr < macroRows; mr += 1) {
+      for (let mc = 0; mc < macroCols; mc += 1) {
+        const dmc = mc - centerMc;
+        const dmr = mr - centerMr;
+        slots.push({ mc, mr, distSq: dmc * dmc + dmr * dmr });
+      }
+    }
+    slots.sort((a, b) => a.distSq - b.distSq || a.mr - b.mr || a.mc - b.mc);
+
+    const macroGrid: Array<Array<number | undefined>> = Array.from(
+      { length: macroCols },
+      () => new Array<number | undefined>(macroRows),
+    );
+    for (let b = 0; b < numBlocks; b += 1) {
+      const slot = slots[b];
+      if (!slot) break;
+      macroGrid[slot.mc]![slot.mr] = b;
+    }
+
+    // Pack each macro-column top-to-bottom so every `colTileIndices[c]` stays strictly sorted by y.
+    for (let mc = 0; mc < macroCols; mc += 1) {
+      const colStart = mc * MACRO_BLOCK_COLS;
+      const colEnd = colStart + MACRO_BLOCK_COLS;
+      for (let mr = 0; mr < macroRows; mr += 1) {
+        const b = macroGrid[mc]?.[mr];
+        if (b === undefined) continue;
+        const startIdx = b * ATLAS_SHEET_BLOCK_SIZE;
+        const endIdx = Math.min(count, startIdx + ATLAS_SHEET_BLOCK_SIZE);
+        for (let i = startIdx; i < endIdx; i += 1) {
+          placeItemInColRange(i, colStart, colEnd);
+        }
+      }
+    }
+  } else {
+    for (let i = 0; i < count; i += 1) {
+      placeItemInColRange(i, 0, wallCols);
+    }
   }
 
   const chunkWidth = wallCols * WORLD_CELL_STRIDE;
@@ -288,7 +354,6 @@ export function computeSolidWallLayout(
   const offsetY = isLockedStreaming ? STREAMING_TOP_OFFSET_Y : -chunkHeight * 0.5;
 
   const tiles: TileLayout[] = new Array(count);
-  const colTiles: TileLayout[][] = Array.from({ length: wallCols }, () => []);
   const byId = new Map<string, TileLayout>();
 
   for (let i = 0; i < count; i += 1) {
@@ -306,9 +371,18 @@ export function computeSolidWallLayout(
       dominantHex: raw.dominantHex,
     };
     tiles[i] = tile;
-    colTiles[raw.col]?.push(tile);
     byId.set(tile.id, tile);
   }
+
+  // Construct colTiles from colTileIndices so every column stays strictly sorted by ascending y.
+  const colTiles: TileLayout[][] = colTileIndices.map((indices) => {
+    const col: TileLayout[] = [];
+    for (const idx of indices) {
+      const tile = tiles[idx];
+      if (tile) col.push(tile);
+    }
+    return col;
+  });
 
   return {
     tiles,

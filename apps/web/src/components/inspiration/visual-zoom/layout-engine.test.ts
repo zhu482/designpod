@@ -128,14 +128,26 @@ describe("visual-zoom solid edge-to-edge wall engine", () => {
     }
 
     // O(log N) spatial culling & hit testing match brute-force bounds on 2,560-tile walls
+    // AND 16x16 sheet-block clustering keeps a wide 24-col viewport inside <= 6 Atlas sheets
     const culledIds = new Set<string>();
-    forEachVisibleLayoutTile(layout, -900, 900, -700, 700, (t) => culledIds.add(t.id));
+    const culledSheets = new Set<number>();
+    forEachVisibleLayoutTile(layout, -3000, 3000, -1800, 1800, (t) => {
+      culledIds.add(t.id);
+      culledSheets.add(Math.floor(t.index / 256));
+    });
     const bruteIds = new Set(
       layout.tiles
-        .filter((t) => t.x + t.w >= -900 && t.x <= 900 && t.y + t.h >= -700 && t.y <= 700)
+        .filter((t) => t.x + t.w >= -3000 && t.x <= 3000 && t.y + t.h >= -1800 && t.y <= 1800)
         .map((t) => t.id),
     );
     expect(culledIds).toEqual(bruteIds);
+    expect(culledSheets.size).toBeLessThanOrEqual(6);
+    expect(culledSheets.has(0)).toBe(true);
+    for (const col of layout.colTiles) {
+      for (let i = 1; i < col.length; i += 1) {
+        expect(col[i]!.y).toBeGreaterThanOrEqual(col[i - 1]!.y);
+      }
+    }
     const sampleTile = layout.tiles[1234]!;
     expect(
       hitTestLayoutTiles(
