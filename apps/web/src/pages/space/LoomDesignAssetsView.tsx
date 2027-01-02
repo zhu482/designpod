@@ -27,6 +27,7 @@ import {
   Layers,
   LoaderCircle,
   Plus,
+  RefreshCw,
   Search,
   Sparkles,
   Trash2,
@@ -67,6 +68,7 @@ import {
   shouldAutoPrefetch,
   warmImageUrls,
 } from "../../components/inspiration/inspiration-prefetch";
+import { useInfiniteScrollSentinel } from "../../components/inspiration/use-infinite-scroll-sentinel";
 import { resolveGalleryImageSources } from "../../lib/loom/gallery-image-url";
 import type { DesignSystemSearchResponse } from "../../lib/loom/loom-api-client";
 import { loomDesignSystemsApi } from "../../lib/loom/loom-api-client";
@@ -629,16 +631,17 @@ export function LoomDesignAssetsView({
   );
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [visibleCount, setVisibleCount] = useState(GALLERY_PAGE_SIZE);
   const [gridColumns, setGridColumns] = useState(3);
   const rootContainerRef = useRef<HTMLDivElement>(null);
   const gridContainerRef = useRef<HTMLDivElement>(null);
-  const loadMoreRef = useRef<HTMLDivElement>(null);
   const detailRequestSeqRef = useRef(0);
   const listReqSeqRef = useRef(0);
   const loadingMoreRef = useRef(false);
+  const serverOffsetRef = useRef<number>(initialMarketHit?.items.length ?? 0);
   const prefetcherRef = useRef<PrefetchPageBuffer<DesignSystemSearchResponse> | null>(null);
   if (!prefetcherRef.current) {
     prefetcherRef.current = new PrefetchPageBuffer<DesignSystemSearchResponse>();
@@ -777,6 +780,7 @@ export function LoomDesignAssetsView({
           Date.now() - cachedMarketFirstPage.at < DESIGN_SYSTEMS_CACHE_TTL_MS
         ) {
           const hit = cachedMarketFirstPage.response;
+          serverOffsetRef.current = hit.items.length;
           setAssets(hit.items);
           setServerTotal(hit.total);
           setServerCatalogTotal(hit.catalogTotal);
@@ -791,6 +795,7 @@ export function LoomDesignAssetsView({
           setRefreshing(false);
           loadingMoreRef.current = false;
           setLoadingMore(false);
+          setLoadMoreError(false);
           if (hit.hasMore) {
             scheduleMarketPrefetch(marketQueryKey, hit.items.length);
           }
@@ -802,6 +807,7 @@ export function LoomDesignAssetsView({
         prefetcherRef.current?.clear();
         loadingMoreRef.current = false;
         setLoadingMore(false);
+        setLoadMoreError(false);
         const hasExisting = assetsRef.current.length > 0;
         if (!silent) {
           if (hasExisting) {
@@ -820,6 +826,7 @@ export function LoomDesignAssetsView({
               writePersistedMarketSnapshot(marketQueryKey, res);
             }
           }
+          serverOffsetRef.current = res.items.length;
           setAssets(res.items);
           setServerTotal(res.total);
           setServerCatalogTotal(res.catalogTotal);
@@ -901,8 +908,9 @@ export function LoomDesignAssetsView({
   const loadMoreMarket = useCallback(async () => {
     if (!isServerPaginated || !serverHasMore || loadingMoreRef.current) return;
     loadingMoreRef.current = true;
+    setLoadMoreError(false);
     const seq = listReqSeqRef.current;
-    const offset = assetsRef.current.length;
+    const offset = Math.max(serverOffsetRef.current, assetsRef.current.length);
     const alreadyWarm = prefetcherRef.current?.hasReady(marketQueryKey, String(offset)) ?? false;
     if (!alreadyWarm) {
       setLoadingMore(true);
@@ -914,7 +922,8 @@ export function LoomDesignAssetsView({
       if (listReqSeqRef.current !== seq) return;
       const existingIds = new Set(assetsRef.current.map((x) => x.id));
       const freshItems = res.items.filter((x) => !existingIds.has(x.id));
-      const nextOffset = offset + freshItems.length;
+      const nextOffset = offset + res.items.length;
+      serverOffsetRef.current = nextOffset;
       setAssets((prev) => {
         const seen = new Set(prev.map((x) => x.id));
         const fresh = res.items.filter((x) => !seen.has(x.id));
@@ -925,17 +934,13 @@ export function LoomDesignAssetsView({
         scheduleMarketPrefetch(marketQueryKey, nextOffset);
       }
     } catch {
-      // Non-fatal: keep existing items visible on transient tail load error
+      if (listReqSeqRef.current === seq) {
+        setLoadMoreError(true);
+      }
     } finally {
       if (listReqSeqRef.current === seq) {
+        loadingMoreRef.current = false;
         setLoadingMore(false);
-        if (typeof window !== "undefined") {
-          window.requestAnimationFrame(() => {
-            loadingMoreRef.current = false;
-          });
-        } else {
-          loadingMoreRef.current = false;
-        }
       }
     }
   }, [fetchMarketPage, isServerPaginated, marketQueryKey, scheduleMarketPrefetch, serverHasMore]);
@@ -1230,53 +1235,23 @@ export function LoomDesignAssetsView({
     return () => observer.disconnect();
   }, [loading]);
 
-  useEffect(() => {
-    if (!hasMore || loading || loadingMore || loadingDetail || activeModalId) return;
-    const node = loadMoreRef.current;
-    if (!node) return;
+  const handleLoadNextPage = useCallback(() => {
+    if (isServerPaginated) {
+      void loadMoreMarket();
+      return;
+    }
+    startTransition(() => {
+      setVisibleCount((prev) => Math.min(filteredLengthRef.current, prev + GALLERY_PAGE_SIZE));
+    });
+  }, [isServerPaginated, loadMoreMarket]);
 
-    const scrollRoot = findScrollContainer(node);
-    const loadNextPage = () => {
-      if (isServerPaginated) {
-        void loadMoreMarket();
-        return;
-      }
-      startTransition(() => {
-        setVisibleCount((prev) => Math.min(filteredLengthRef.current, prev + GALLERY_PAGE_SIZE));
-      });
-    };
-
-    if (typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (scrollRoot && scrollRoot.clientHeight <= 0) return;
-        if (
-          entries.some(
-            (e) =>
-              e.isIntersecting &&
-              (e.boundingClientRect.width > 0 || e.boundingClientRect.height > 0),
-          )
-        ) {
-          loadNextPage();
-        }
-      },
-      { root: scrollRoot, rootMargin: "480px 0px" },
-    );
-    observer.observe(node);
-
-    return () => {
-      observer.disconnect();
-    };
-  }, [
-    activeModalId,
-    hasMore,
-    isServerPaginated,
-    loadMoreMarket,
-    loading,
-    loadingDetail,
-    loadingMore,
-    visibleCount,
-  ]);
+  const loadMoreRef = useInfiniteScrollSentinel({
+    enabled:
+      hasMore && !loading && !loadingMore && !loadMoreError && !loadingDetail && !activeModalId,
+    onLoadMore: handleLoadNextPage,
+    preloadMarginPx: 720,
+    recheckKey: `${marketQueryKey}:${visibleItems.length}:${loadingMore ? 1 : 0}:${hasMore ? 1 : 0}`,
+  });
 
   const handleExport = useCallback(
     async (id: string) => {
@@ -1775,6 +1750,15 @@ export function LoomDesignAssetsView({
             >
               {loadingMore ? (
                 <span className="sr-only">{t`Loading more design systems…`}</span>
+              ) : loadMoreError && hasMore ? (
+                <button
+                  type="button"
+                  onClick={() => void loadMoreMarket()}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-card/90 px-4 py-1.5 text-label font-medium text-foreground shadow-[0_2px_8px_rgba(20,21,24,0.04)] transition-colors hover:bg-card"
+                >
+                  <RefreshCw className="size-3.5" />
+                  <span>{t`Failed to load, click to retry`}</span>
+                </button>
               ) : !hasMore && matchedTotalCount > 0 ? (
                 <span className="tabular-nums">{t`Showing all ${visibleItems.length} design systems`}</span>
               ) : null}

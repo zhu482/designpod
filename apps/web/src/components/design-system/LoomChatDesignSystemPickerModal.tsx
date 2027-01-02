@@ -2,11 +2,12 @@ import type { DesignSystemAssetSummary } from "@designpod/canvas-contracts/desig
 import { bestEffort } from "@designpod/logging/best-effort";
 import { ListSearchInput } from "@designpod/ui-web";
 import { useLingui } from "@lingui/react/macro";
-import { Check, X } from "lucide-react";
+import { Check, RefreshCw, X } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { resolveGalleryImageSources } from "../../lib/loom/gallery-image-url";
 import { loomDesignSystemsApi } from "../../lib/loom/loom-api-client";
+import { useInfiniteScrollSentinel } from "../inspiration/use-infinite-scroll-sentinel";
 
 export interface LoomChatDesignSystemPickerModalProps {
   readonly open: boolean;
@@ -90,6 +91,7 @@ export function LoomChatDesignSystemPickerModal({
   const [assets, setAssets] = useState<readonly DesignSystemAssetSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query.trim());
@@ -104,7 +106,11 @@ export function LoomChatDesignSystemPickerModal({
   const [selectedId, setSelectedId] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const [scrollContainerEl, setScrollContainerEl] = useState<HTMLDivElement | null>(null);
+  const setScrollContainerNode = useCallback((node: HTMLDivElement | null) => {
+    scrollContainerRef.current = node;
+    setScrollContainerEl(node);
+  }, []);
   const reqSeqRef = useRef(0);
   const loadingMoreRef = useRef(false);
   const assetsLenRef = useRef(0);
@@ -121,6 +127,7 @@ export function LoomChatDesignSystemPickerModal({
       setSubmitting(false);
       setAssets([]);
       setHasMore(false);
+      setLoadMoreError(false);
       setError(null);
       return;
     }
@@ -148,6 +155,7 @@ export function LoomChatDesignSystemPickerModal({
     const seq = ++reqSeqRef.current;
     loadingMoreRef.current = false;
     setLoadingMore(false);
+    setLoadMoreError(false);
     setLoading(true);
     setError(null);
     if (scrollContainerRef.current) {
@@ -198,21 +206,22 @@ export function LoomChatDesignSystemPickerModal({
     if (!open || !hasMore || loadingMoreRef.current) return;
     loadingMoreRef.current = true;
     setLoadingMore(true);
+    setLoadMoreError(false);
     const seq = reqSeqRef.current;
     const apiScope = sourceTab === "custom" ? "library" : sourceTab === "preset" ? "market" : "all";
-    void bestEffort(
-      "chat-ds-picker.load-more",
-      loomDesignSystemsApi.search({
+    const offset = assetsLenRef.current;
+    void loomDesignSystemsApi
+      .search({
         scope: apiScope,
         ...(deferredQuery ? { q: deferredQuery } : {}),
         tone: toneFilter,
-        offset: assetsLenRef.current,
+        offset,
         limit: PAGE_BATCH,
         includeCounts: false,
-      }),
-    )
+      })
       .then((res) => {
-        if (!res || reqSeqRef.current !== seq) return;
+        if (reqSeqRef.current !== seq) return;
+        assetsLenRef.current = offset + res.items.length;
         setAssets((prev) => {
           const seen = new Set(prev.map((x) => x.id));
           const fresh = res.items.filter((x) => !seen.has(x.id));
@@ -220,10 +229,15 @@ export function LoomChatDesignSystemPickerModal({
         });
         setHasMore(res.hasMore && res.items.length > 0);
       })
+      .catch(() => {
+        if (reqSeqRef.current === seq) {
+          setLoadMoreError(true);
+        }
+      })
       .finally(() => {
         if (reqSeqRef.current === seq) {
-          setLoadingMore(false);
           loadingMoreRef.current = false;
+          setLoadingMore(false);
         }
       });
   }, [deferredQuery, hasMore, open, sourceTab, toneFilter]);
@@ -231,22 +245,13 @@ export function LoomChatDesignSystemPickerModal({
   const counts = tabCounts;
   const visible = assets;
 
-  useEffect(() => {
-    if (!open || !hasMore || loading || loadingMore) return;
-    const root = scrollContainerRef.current;
-    const sentinel = sentinelRef.current;
-    if (!root || !sentinel || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          loadMore();
-        }
-      },
-      { root, rootMargin: "320px 0px" },
-    );
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [assets.length, hasMore, loadMore, loading, loadingMore, open]);
+  const sentinelRef = useInfiniteScrollSentinel({
+    enabled: open && hasMore && !loading && !loadingMore && !loadMoreError,
+    onLoadMore: loadMore,
+    root: scrollContainerEl,
+    preloadMarginPx: 360,
+    recheckKey: `${sourceTab}:${toneFilter}:${deferredQuery}:${assets.length}:${loadingMore ? 1 : 0}`,
+  });
 
   const selectedAsset = useMemo(
     () => assets.find((item) => item.id === selectedId) ?? null,
@@ -372,14 +377,7 @@ export function LoomChatDesignSystemPickerModal({
         </div>
 
         <div
-          ref={scrollContainerRef}
-          onScroll={(event) => {
-            if (!hasMore || loadingMore) return;
-            const el = event.currentTarget;
-            if (el.scrollTop + el.clientHeight >= el.scrollHeight - 360) {
-              loadMore();
-            }
-          }}
+          ref={setScrollContainerNode}
           className="rk-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-1 pt-2 pb-4"
         >
           {loading ? (
@@ -451,7 +449,21 @@ export function LoomChatDesignSystemPickerModal({
                 );
               })}
               {hasMore ? (
-                <div ref={sentinelRef} className="col-span-full h-4 w-full" aria-hidden="true" />
+                <div
+                  ref={sentinelRef}
+                  className="col-span-full flex min-h-6 w-full items-center justify-center py-2"
+                >
+                  {loadMoreError ? (
+                    <button
+                      type="button"
+                      onClick={() => loadMore()}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-card/90 px-4 py-1.5 text-label font-medium text-foreground shadow-[0_2px_8px_rgba(20,21,24,0.04)] transition-colors hover:bg-card"
+                    >
+                      <RefreshCw className="size-3.5" />
+                      <span>{t`Failed to load, click to retry`}</span>
+                    </button>
+                  ) : null}
+                </div>
               ) : null}
             </div>
           )}

@@ -31,6 +31,7 @@ import {
   InspirationTopProgressBar,
 } from "../../../components/inspiration/InspirationLoadingPrimitives";
 import { warmImageUrls } from "../../../components/inspiration/inspiration-prefetch";
+import { useInfiniteScrollSentinel } from "../../../components/inspiration/use-infinite-scroll-sentinel";
 import { loomInspirationApi } from "../../../lib/loom/loom-api-client";
 import type { ExploreChannelOption } from "./LoomExploreFilterSidebar";
 import {
@@ -323,6 +324,11 @@ export function LoomDailyReportView({
   const isZh = i18n.locale.toLowerCase().startsWith("zh");
   const currentKind: DailyReportKind = activeKind;
   const mainScrollRef = useRef<HTMLElement | null>(null);
+  const [mainScrollEl, setMainScrollEl] = useState<HTMLElement | null>(null);
+  const setMainScrollNode = useCallback((node: HTMLElement | null) => {
+    mainScrollRef.current = node;
+    setMainScrollEl(node);
+  }, []);
   const streamSectionRef = useRef<HTMLElement | null>(null);
 
   // Native AI Digest (LearnPrompt Top 20 + agents-radar topic digests)
@@ -339,7 +345,6 @@ export function LoomDailyReportView({
   const [refreshingFeed, setRefreshingFeed] = useState(false);
   const [visibleFeedCount, setVisibleFeedCount] = useState(NEWS_WATERFALL_PAGE_SIZE);
   const [streamColumnCount, setStreamColumnCount] = useState(3);
-  const loadMoreFeedRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const el = streamSectionRef.current ?? mainScrollRef.current;
@@ -491,22 +496,6 @@ export function LoomDailyReportView({
       if (pollAiDigestTimerRef.current) window.clearTimeout(pollAiDigestTimerRef.current);
     };
   }, []);
-
-  useEffect(() => {
-    const sentinel = loadMoreFeedRef.current;
-    const root = mainScrollRef.current;
-    if (!sentinel || !root || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setVisibleFeedCount((prev) => prev + NEWS_WATERFALL_PAGE_SIZE);
-        }
-      },
-      { root, rootMargin: "0px 0px 600px 0px", threshold: 0 },
-    );
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [currentKind, feedData, visibleFeedCount]);
 
   const handleRefreshNews = useCallback(async () => {
     if (refreshingFeed) return;
@@ -677,6 +666,18 @@ export function LoomDailyReportView({
     );
   }, [otherFeedItems, visibleFeedCount]);
 
+  const handleLoadMoreNews = useCallback(() => {
+    setVisibleFeedCount((prev) => prev + NEWS_WATERFALL_PAGE_SIZE);
+  }, []);
+
+  const loadMoreFeedRef = useInfiniteScrollSentinel({
+    enabled: !loadingFeed && visibleFeedCount < otherFeedItems.length,
+    onLoadMore: handleLoadMoreNews,
+    root: mainScrollEl,
+    preloadMarginPx: 600,
+    recheckKey: `${currentKind}:${streamSourceId ?? ""}:${visibleFeedCount}:${otherFeedItems.length}`,
+  });
+
   const handleBatchTopicSummary = useCallback(() => {
     if (selectedFeedItems.length === 0) return;
     const actionItems = selectedFeedItems.map(feedItemToActionItem);
@@ -817,7 +818,7 @@ export function LoomDailyReportView({
 
       {/* Main Content: ONE Top Digest Module + Masonry Waterfall Below */}
       <main
-        ref={mainScrollRef}
+        ref={setMainScrollNode}
         className="rk-scroll relative min-w-0 flex-1 overflow-y-auto px-7 py-6 pb-24"
       >
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-7">

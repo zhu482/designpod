@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfirm } from "../../../components/ConfirmDialog";
+import { useInfiniteScrollSentinel } from "../../../components/inspiration/use-infinite-scroll-sentinel";
 import { loomDesignSystemsApi, loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
 import { subscribePersonalAssetsChanged } from "../../../lib/query/space-changes";
 import { useEventListener } from "../../../lib/use-event-listener";
@@ -114,7 +115,6 @@ export function LoomLibraryView({
   const [playingAudioKey, setPlayingAudioKey] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
-  const loadMoreRef = useRef<HTMLDivElement>(null);
 
   const showToast = useCallback((msgText: string) => {
     if (/fail|error|unable|timeout|失败|错误|异常|未能|超时|无法/i.test(msgText)) {
@@ -398,21 +398,21 @@ export function LoomLibraryView({
   const remainingCount = visibleItems.length - renderedItems.length;
   const hasMoreItems = remainingCount > 0;
 
-  useEffect(() => {
-    if (!hasMoreItems || viewMode === "graph" || modalityFilter === "design-systems") return;
-    const sentinel = loadMoreRef.current;
-    if (!sentinel || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setRenderLimit((prev) => prev + LIBRARY_PAGE_SIZE);
-        }
-      },
-      { rootMargin: "320px" },
-    );
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [hasMoreItems, modalityFilter, viewMode]);
+  const handleLoadMoreLibrary = useCallback(() => {
+    setRenderLimit((prev) => prev + LIBRARY_PAGE_SIZE);
+  }, []);
+
+  const loadMoreRef = useInfiniteScrollSentinel({
+    enabled:
+      active &&
+      hasMoreItems &&
+      !loadingPersonal &&
+      viewMode !== "graph" &&
+      modalityFilter !== "design-systems",
+    onLoadMore: handleLoadMoreLibrary,
+    preloadMarginPx: 600,
+    recheckKey: `${viewMode}:${modalityFilter}:${renderedItems.length}:${visibleItems.length}`,
+  });
 
   const masonryColumns = useMemo(() => {
     const cols: [LibraryItem[], LibraryItem[], LibraryItem[], LibraryItem[]] = [[], [], [], []];

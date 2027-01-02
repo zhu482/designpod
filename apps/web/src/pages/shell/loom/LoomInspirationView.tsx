@@ -77,6 +77,7 @@ import {
   scheduleLowPriorityWork,
   warmImageUrls,
 } from "../../../components/inspiration/inspiration-prefetch";
+import { useInfiniteScrollSentinel } from "../../../components/inspiration/use-infinite-scroll-sentinel";
 import type { AtlasCatalog, FacetShardCursor } from "../../../components/inspiration/visual-zoom";
 import {
   buildFacetShardQueue,
@@ -1021,7 +1022,6 @@ export function LoomInspirationView({
     galleryScrollRef.current = node;
     setGalleryScrollEl(node);
   }, []);
-  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
   const loadingMoreRef = useRef(false);
   const nextCursorRef = useRef<string | null>(null);
   const requestSeqRef = useRef(0);
@@ -1119,6 +1119,7 @@ export function LoomInspirationView({
         if (!bypassCache) {
           const hit = queryCacheRef.current.get(cacheKey);
           if (hit) {
+            nextCursorRef.current = hit.nextCursor;
             setItems(hit.items);
             setNextCursor(hit.nextCursor);
             setLoadingGallery(false);
@@ -1155,11 +1156,13 @@ export function LoomInspirationView({
             const oldest = queryCacheRef.current.keys().next().value as string | undefined;
             if (oldest !== undefined) queryCacheRef.current.delete(oldest);
           }
+          nextCursorRef.current = res.nextCursor;
           setItems(nextList);
           setNextCursor(res.nextCursor);
           setLastSearchId(res.searchId);
           galleryScrollRef.current?.scrollTo({ top: 0 });
         } else {
+          nextCursorRef.current = res.nextCursor;
           setItems((prev) => {
             const seen = new Set(prev.map((x) => x.id));
             const fresh = res.items.filter((x) => !seen.has(x.id));
@@ -1307,46 +1310,6 @@ export function LoomInspirationView({
     if (!colorPick) return;
     galleryScrollRef.current?.scrollTo({ top: 0 });
   }, [colorPick]);
-
-  // Automatic infinite scroll via IntersectionObserver (preloads 1200px before bottom)
-  useEffect(() => {
-    if (
-      !active ||
-      activeTab !== "gallery" ||
-      galleryChannel !== "visual" ||
-      !nextCursor ||
-      loadingGallery ||
-      loadMoreError
-    )
-      return;
-    const root = galleryScrollRef.current;
-    const sentinel = loadMoreSentinelRef.current;
-    if (!root || !sentinel || typeof IntersectionObserver === "undefined") return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          void fetchGallery(true, nextCursorRef.current);
-        }
-      },
-      {
-        root,
-        rootMargin: "0px 0px 900px 0px",
-        threshold: 0,
-      },
-    );
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [
-    active,
-    activeTab,
-    galleryChannel,
-    fetchGallery,
-    items.length,
-    loadMoreError,
-    loadingGallery,
-    nextCursor,
-  ]);
 
   const loadDailyData = useCallback(
     async (kind: DailyReportKind, date?: string) => {
@@ -1684,25 +1647,33 @@ export function LoomInspirationView({
   );
   const localHasMore = atlasItems !== null && localVisibleCount < atlasItems.length;
 
-  useEffect(() => {
-    if (!localHasMore || galleryZoom.isInfiniteMode) return;
-    const root = galleryScrollRef.current;
-    const sentinel = loadMoreSentinelRef.current;
-    if (!root || !sentinel || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        setLocalPage((prev) => ({
-          key: filterSignature,
-          count:
-            (prev.key === filterSignature ? prev.count : LOCAL_MASONRY_PAGE) + LOCAL_MASONRY_PAGE,
-        }));
-      },
-      { root, rootMargin: "0px 0px 900px 0px", threshold: 0 },
-    );
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [filterSignature, galleryZoom.isInfiniteMode, localHasMore, localVisibleCount]);
+  const handleMasonryLoadMore = useCallback(() => {
+    if (localHasMore) {
+      setLocalPage((prev) => ({
+        key: filterSignature,
+        count:
+          (prev.key === filterSignature ? prev.count : LOCAL_MASONRY_PAGE) + LOCAL_MASONRY_PAGE,
+      }));
+      return;
+    }
+    if (nextCursorRef.current && !loadingMoreRef.current && !loadMoreError) {
+      void fetchGallery(true, nextCursorRef.current);
+    }
+  }, [fetchGallery, filterSignature, loadMoreError, localHasMore]);
+
+  const masonrySentinelRef = useInfiniteScrollSentinel({
+    enabled:
+      active &&
+      activeTab === "gallery" &&
+      galleryChannel === "visual" &&
+      !galleryZoom.isInfiniteMode &&
+      !loadingGallery &&
+      (localHasMore || (Boolean(nextCursor) && !loadMoreError)),
+    onLoadMore: handleMasonryLoadMore,
+    root: galleryScrollEl,
+    preloadMarginPx: 900,
+    recheckKey: `${filterSignature}:${masonryItems.length}:${loadingMore ? 1 : 0}:${nextCursor ?? ""}`,
+  });
 
   // Balanced shortest-column masonry layout using each card's real aspect ratio
   const columns = useMemo(() => {
@@ -2874,7 +2845,7 @@ export function LoomInspirationView({
 
                     {/* Infinite scroll sentinel & status footer */}
                     <div
-                      ref={loadMoreSentinelRef}
+                      ref={masonrySentinelRef}
                       className="flex min-h-8 items-center justify-center py-3 text-label text-muted-foreground"
                     >
                       {loadingMore ? (

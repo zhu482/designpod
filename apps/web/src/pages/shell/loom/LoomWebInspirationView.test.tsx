@@ -550,4 +550,104 @@ describe("LoomWebInspirationView brand launch sync cache resilience", () => {
 
     expect(searchWebInspirationMock).toHaveBeenCalledTimes(1);
   });
+
+  it("recovers cleanly via retry button when a tail page load fails", async () => {
+    const observers: Array<{ callback: IntersectionObserverCallback }> = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          observers.push({ callback });
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+
+    const makeItem = (id: string) => ({
+      id,
+      title: `Item ${id}`,
+      url: "https://example.com",
+      thumbnailUrl: "https://assets.bezier.top/web/media/sample.webp",
+      sourceId: "mobbin",
+      sourceLabel: "Mobbin",
+      scope: "module" as const,
+      platform: "web" as const,
+      webScope: "section" as const,
+      carrier: "screenshot" as const,
+      category: "Hero 首屏",
+      styles: ["极简克制"],
+      tags: [],
+      score: 9,
+    });
+
+    searchWebInspirationMock.mockReset();
+    searchWebInspirationMock
+      .mockResolvedValueOnce({
+        ...emptySyncResponse(false),
+        total: 120,
+        browsableTotal: 120,
+        hasMore: true,
+        capped: false,
+        items: [makeItem("web:p1")],
+      })
+      .mockRejectedValueOnce(new Error("transient network error"))
+      .mockResolvedValueOnce({
+        ...emptySyncResponse(false),
+        total: 120,
+        browsableTotal: 120,
+        hasMore: false,
+        capped: false,
+        items: [makeItem("web:p2")],
+      });
+
+    await act(async () => {
+      root.render(
+        <I18nProvider i18n={i18n}>
+          <LoomWebInspirationView
+            mode="web"
+            initialPlatform="web"
+            initialWebScope="section"
+            searchQuery=""
+            sort="latest"
+            seed={12}
+            refreshSignal={0}
+            onSwitchChannel={vi.fn()}
+            onExtractDesignSystem={vi.fn()}
+          />
+        </I18nProvider>,
+      );
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      await Promise.resolve();
+    });
+
+    // Trigger page 2 via sentinel intersection (which rejects).
+    await act(async () => {
+      observers
+        .at(-1)
+        ?.callback(
+          [{ isIntersecting: true } as IntersectionObserverEntry],
+          {} as IntersectionObserver,
+        );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const retryBtn = Array.from(host.querySelectorAll("button")).find((btn) =>
+      btn.textContent?.includes("Failed to load"),
+    );
+    expect(retryBtn).toBeDefined();
+
+    // Clicking retry loads page 2 and clears the error button.
+    await act(async () => {
+      retryBtn?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(searchWebInspirationMock).toHaveBeenCalledTimes(3);
+    expect(host.textContent).toContain("Item web:p2");
+  });
 });

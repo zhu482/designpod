@@ -19,6 +19,7 @@ import {
   Pipette,
   Play,
   Presentation,
+  RefreshCw,
 } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { DesignSystemColorHue } from "../../../components/design-system/design-system-filters";
@@ -37,6 +38,7 @@ import {
   shouldAutoPrefetch,
   warmImageUrls,
 } from "../../../components/inspiration/inspiration-prefetch";
+import { useInfiniteScrollSentinel } from "../../../components/inspiration/use-infinite-scroll-sentinel";
 import { resolveGalleryImageSources } from "../../../lib/loom/gallery-image-url";
 import { loomInspirationApi } from "../../../lib/loom/loom-api-client";
 import type { ExploreChannelOption, ExploreSegmentedOption } from "./LoomExploreFilterSidebar";
@@ -747,6 +749,7 @@ export function LoomWebInspirationView({
   );
   const [loading, setLoading] = useState(() => initialCacheHit === null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
   const [extractingId, setExtractingId] = useState<string | null>(null);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [detailOverrideItem, setDetailOverrideItem] = useState<WebInspirationItem | null>(null);
@@ -782,8 +785,13 @@ export function LoomWebInspirationView({
   const onRefreshingChangeRef = useRef(onRefreshingChange);
   onRefreshingChangeRef.current = onRefreshingChange;
   const loadingMoreRef = useRef(false);
+  const loadSeqRef = useRef(0);
   const scrollContainerRef = useRef<HTMLElement | null>(null);
-  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
+  const [scrollContainerEl, setScrollContainerEl] = useState<HTMLElement | null>(null);
+  const setScrollContainerNode = useCallback((node: HTMLElement | null) => {
+    scrollContainerRef.current = node;
+    setScrollContainerEl(node);
+  }, []);
   const prefetchBufferRef = useRef<PrefetchPageBuffer<WebInspirationResponse> | null>(null);
   if (!prefetchBufferRef.current) {
     prefetchBufferRef.current = new PrefetchPageBuffer<WebInspirationResponse>();
@@ -899,6 +907,11 @@ export function LoomWebInspirationView({
         prefetchBufferRef.current?.clear();
         const hit = webInspirationCache.get(cacheKey);
         if (hit && !hit.refreshing && hit.items.length > 0) {
+          loadSeqRef.current += 1;
+          loadingMoreRef.current = false;
+          setLoadingMore(false);
+          setLoadMoreError(false);
+          itemsLengthRef.current = hit.items.length;
           setData(hit);
           setItems([...hit.items]);
           setLoading(false);
@@ -910,14 +923,22 @@ export function LoomWebInspirationView({
       if (append) {
         if (loadingMoreRef.current) return;
         loadingMoreRef.current = true;
+        setLoadMoreError(false);
         const alreadyWarm =
           prefetchBufferRef.current?.hasReady(baseQueryKey, String(offset)) ?? false;
         if (!alreadyWarm) {
           setLoadingMore(true);
         }
-      } else if (!opts?.silent) {
-        setLoading(true);
+      } else {
+        loadSeqRef.current += 1;
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+        setLoadMoreError(false);
+        if (!opts?.silent) {
+          setLoading(true);
+        }
       }
+      const seq = loadSeqRef.current;
       if (opts?.forceRefresh) onRefreshingChange?.(true);
       try {
         const res = append
@@ -925,6 +946,7 @@ export function LoomWebInspirationView({
               fetchChannelPage(offset),
             )
           : await fetchChannelPage(offset);
+        if (seq !== loadSeqRef.current) return;
         let nextLoadedCount = res.items.length;
         if (!append) {
           if (!res.refreshing && res.items.length > 0) {
@@ -947,11 +969,13 @@ export function LoomWebInspirationView({
           } else {
             webInspirationCache.delete(cacheKey);
           }
+          itemsLengthRef.current = res.items.length;
           setData(res);
           setItems([...res.items]);
         } else {
           nextLoadedCount = offset + res.items.length;
           const settledPage = res.items.length === 0 ? { ...res, hasMore: false } : res;
+          itemsLengthRef.current = nextLoadedCount;
           setData(settledPage);
           setItems((prev) => {
             const seen = new Set(prev.map((x) => x.id));
@@ -975,21 +999,20 @@ export function LoomWebInspirationView({
           }, 2200);
         }
       } catch {
+        if (seq === loadSeqRef.current && append) {
+          setLoadMoreError(true);
+        }
         onRefreshingChange?.(false);
       } finally {
-        if (append) {
-          setLoadingMore(false);
-          if (typeof window !== "undefined") {
-            window.requestAnimationFrame(() => {
-              loadingMoreRef.current = false;
-            });
-          } else {
+        if (seq === loadSeqRef.current) {
+          if (append) {
             loadingMoreRef.current = false;
+            setLoadingMore(false);
+          } else if (!opts?.silent) {
+            setLoading(false);
           }
-        } else if (!opts?.silent) {
-          setLoading(false);
+          if (opts?.forceRefresh) onRefreshingChange?.(false);
         }
-        if (opts?.forceRefresh) onRefreshingChange?.(false);
       }
     },
     [
@@ -1066,22 +1089,19 @@ export function LoomWebInspirationView({
   const itemsLengthRef = useRef(items.length);
   itemsLengthRef.current = items.length;
 
-  useEffect(() => {
-    const sentinel = loadMoreSentinelRef.current;
-    const root = scrollContainerRef.current;
-    if (!sentinel || !root || !hasMore || loading) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (root.clientHeight <= 0) return;
-        if (entries.some((e) => e.isIntersecting) && !loadingMoreRef.current) {
-          void loadWebItems({ append: true, offset: itemsLengthRef.current });
-        }
-      },
-      { root, rootMargin: "480px 0px" },
-    );
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [hasMore, items.length, loadWebItems, loading]);
+  const handleLoadMoreWeb = useCallback(() => {
+    if (!loadingMoreRef.current && !loadMoreError) {
+      void loadWebItems({ append: true, offset: itemsLengthRef.current });
+    }
+  }, [loadMoreError, loadWebItems]);
+
+  const loadMoreSentinelRef = useInfiniteScrollSentinel({
+    enabled: hasMore && !loading && !loadMoreError,
+    onLoadMore: handleLoadMoreWeb,
+    root: scrollContainerEl,
+    preloadMarginPx: 720,
+    recheckKey: `${activeFeedKey}:${items.length}:${loadingMore ? 1 : 0}:${hasMore ? 1 : 0}`,
+  });
 
   const moduleCategories = data?.moduleCategories ?? [];
   const contextualCategories = data?.categories ?? [];
@@ -1513,7 +1533,7 @@ export function LoomWebInspirationView({
 
       {/* Main Waterfall Area — 100% pure full-bleed waterfall with zero top filter clutter */}
       <main
-        ref={scrollContainerRef}
+        ref={setScrollContainerNode}
         className="rk-scroll relative flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4"
       >
         {/* Content Masonry Waterfall */}
@@ -1621,6 +1641,17 @@ export function LoomWebInspirationView({
                         )
                       : t`Loading more web inspiration…`}
                 </span>
+              ) : loadMoreError && hasMore ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void loadWebItems({ append: true, offset: itemsLengthRef.current })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-card/90 px-4 py-1.5 text-label font-medium text-foreground shadow-[0_2px_8px_rgba(20,21,24,0.04)] transition-colors hover:bg-card"
+                >
+                  <RefreshCw className="size-3.5" />
+                  <span>{t`Failed to load, click to retry`}</span>
+                </button>
               ) : !hasMore ? (
                 <span>
                   {isDatavizMode
